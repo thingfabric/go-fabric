@@ -291,7 +291,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	}
 	reader := t.peerReader()
 	if reader == nil {
-		t.logger().Info("matter.timesync.trusted_source_unreachable", slog.String("reason", "no peer reader"))
+		t.logger().InfoContext(ctx, "matter.timesync.trusted_source_unreachable", slog.String("reason", "no peer reader"))
 		return false
 	}
 	utcPath := timeSyncRootPath(timeSyncAttrUTCTime)
@@ -300,7 +300,7 @@ func (t *TimeSynchronization) timeFromTrustedNode(ctx context.Context) bool {
 	vals, err := reader.ReadPeerAttributes(rctx, tts.FabricIndex, tts.NodeId, []im.ConcreteAttributePath{utcPath, granPath})
 	cancel()
 	if err != nil {
-		t.logger().Info("matter.timesync.trusted_source_unreachable", slog.String("reason", err.Error()))
+		t.logger().InfoContext(ctx, "matter.timesync.trusted_source_unreachable", slog.String("reason", err.Error()))
 		return false
 	}
 	var utc spec.Nullable[uint64]
@@ -366,7 +366,7 @@ func (t *TimeSynchronization) fallbackNTP(ctx context.Context) {
 	}
 	if err != nil {
 		if ctx.Err() == nil {
-			t.logger().Info("matter.timesync.ntp_failed", slog.String("host", server), slog.String("reason", err.Error()))
+			t.logger().InfoContext(ctx, "matter.timesync.ntp_failed", slog.String("host", server), slog.String("reason", err.Error()))
 			t.emitTimeFailure()
 		}
 		return

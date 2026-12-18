@@ -268,7 +268,7 @@ func (s *ManagementServer) Refresh(ctx context.Context) error {
 // failure is logged, the command's answer stands.
 func (s *ManagementServer) refreshAfter(ctx context.Context) {
 	if err := s.Refresh(context.WithoutCancel(ctx)); err != nil {
-		s.logger.Warn("threadbr.management.refresh_failed", slog.Any("err", err))
+		s.logger.WarnContext(ctx, "threadbr.management.refresh_failed", slog.Any("err", err))
 	}
 }
 
@@ -433,7 +433,7 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 		running()
 	}
 	if err := s.br.RevertActiveDataset(ctx); err != nil {
-		s.logger.Warn("threadbr.management.revert_failed", slog.Any("err", err))
+		s.logger.WarnContext(ctx, "threadbr.management.revert_failed", slog.Any("err", err))
 	}
 	if a != nil && a.result != nil {
 		a.result <- contract.StatusTimeout
@@ -446,7 +446,7 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 // (LogErrorOnFailure).
 func (s *ManagementServer) OnCommissioningComplete(ctx context.Context) {
 	if err := s.br.CommitActiveDataset(ctx); err != nil {
-		s.logger.Warn("threadbr.management.commit_failed", slog.Any("err", err))
+		s.logger.WarnContext(ctx, "threadbr.management.commit_failed", slog.Any("err", err))
 	}
 }
 

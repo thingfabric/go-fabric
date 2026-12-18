@@ -1431,7 +1431,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		// The written value passed the same limits before the Sink ran, so
 		// the reconcile fits it on any setpoint the setters can store;
 		// should it not, the state the Sink consented to is stored.
-		s.logger().Warn("matter.thermostat.sink_reconcile_failed",
+		s.logger().WarnContext(ctx, "matter.thermostat.sink_reconcile_failed",
 			slog.Uint64("attribute", uint64(attrID)), slog.Int("value", primary), slog.String("reason", err.Error()))
 		next = st
 	}
@@ -1441,7 +1441,7 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID datatype.At
 		for _, c := range moved {
 			attrs = append(attrs, slog.Int(fmt.Sprintf("0x%04X", c.AttrID), int(c.Value)))
 		}
-		s.logger().Warn("matter.thermostat.sink_companions_moved", attrs...)
+		s.logger().WarnContext(ctx, "matter.thermostat.sink_companions_moved", attrs...)
 	}
 	changed := s.commitSetpoints(next)
 	s.mu.Unlock()
@@ -1782,7 +1782,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 	now := s.setpointState()
 	stored, err := now.assignMoved(cur, next, set)
 	if err != nil {
-		s.logger().Warn("matter.thermostat.sink_reconcile_failed",
+		s.logger().WarnContext(ctx, "matter.thermostat.sink_reconcile_failed",
 			slog.String("command", what), slog.String("reason", err.Error()))
 		stored = next
 	}
@@ -1792,7 +1792,7 @@ func (s *ThermostatServer) applyCommandSetpoints(ctx context.Context, cur, next 
 		for _, c := range moved {
 			attrs = append(attrs, slog.Int(fmt.Sprintf("0x%04X", c.AttrID), int(c.Value)))
 		}
-		s.logger().Warn("matter.thermostat.sink_companions_moved", attrs...)
+		s.logger().WarnContext(ctx, "matter.thermostat.sink_companions_moved", attrs...)
 	}
 	changed := s.commitSetpoints(stored)
 	s.mu.Unlock()

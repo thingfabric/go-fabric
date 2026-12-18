@@ -40,7 +40,7 @@ func (rec *reachRecorder) cutLocked(fabric uint8, trigger string) {
 	rec.queue.run(func() {
 		ctx := context.WithoutCancel(rec.n.life)
 		if _, err := rec.report(ctx, fabric, trigger, false); err != nil {
-			rec.log.Debug(nodeReportLogs+".reachability", "fabric_index", int(fabric), "err", err)
+			rec.log.DebugContext(ctx, nodeReportLogs+".reachability", "fabric_index", int(fabric), "err", err)
 		}
 	})
 }

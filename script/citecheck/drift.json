@@ -1253,7 +1253,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 577,
+    "line": 576,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1262,7 +1262,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 700,
+    "line": 699,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1861,7 +1861,7 @@
   },
   {
     "file": "controller/client/cache.go",
-    "line": 130,
+    "line": 131,
     "citation": "DatasourceCache.ts:199-201",
     "resolved": "packages/node/src/storage/client/DatasourceCache.ts",
     "identifier": "invalidateVersion",
@@ -2068,7 +2068,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 470,
+    "line": 474,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -2315,7 +2315,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 333,
+    "line": 334,
     "citation": "DeviceAttestationValidator.ts:235",
     "resolved": "packages/protocol/src/certificate/DeviceAttestationValidator.ts",
     "identifier": "considerTestCertificates",
@@ -2324,7 +2324,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 894,
+    "line": 895,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "db021da0",
@@ -3038,7 +3038,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 748,
+    "line": 749,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
@@ -3057,7 +3057,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1350,
+    "line": 1354,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",

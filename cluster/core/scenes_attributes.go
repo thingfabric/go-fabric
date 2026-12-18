@@ -349,7 +349,7 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 		}
 		if applier, ok := srv.(SceneValuesApplier); ok {
 			if err := applier.MatterApplySceneValues(ctx, presentValues(cv), transitionMs); err != nil {
-				s.cfg.State.logger().Warn("scenes: a cluster refused the recalled scene values", "cluster", cv.ClusterID, "err", err)
+				s.cfg.State.logger().WarnContext(ctx, "scenes: a cluster refused the recalled scene values", "cluster", cv.ClusterID, "err", err)
 			}
 			continue
 		}

@@ -128,7 +128,7 @@ func HoldUntilICDPeerAwake(ctx context.Context, w *icd.PeerWakefulness, peer Pee
 		if due, ok := w.NextCheckInDue(); ok {
 			attrs = append(attrs, slog.Time("next_check_in", due))
 		}
-		log.Info("matter.controller.client.icd_hold", attrs...)
+		log.InfoContext(ctx, "matter.controller.client.icd_hold", attrs...)
 	}
 	switch w.AwaitAwake(ctx, timeout) {
 	case icd.AwaitAborted:

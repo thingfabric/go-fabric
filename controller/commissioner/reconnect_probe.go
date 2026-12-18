@@ -290,7 +290,7 @@ func (p *reconnectProbe) sleep(ctx context.Context, d time.Duration) bool {
 // once is one probe; false ends the probing.
 func (p *reconnectProbe) once(probing context.Context) bool {
 	if s := p.ia.Session(); s == nil || s.IsClosed() {
-		p.f.log.Debug("matter.controller.commissioning.reconnect_probe_ended", slog.String("reason", "session closed"))
+		p.f.log.DebugContext(probing, "matter.controller.commissioning.reconnect_probe_ended", slog.String("reason", "session closed"))
 		return false
 	}
 	ctx, cancel := context.WithCancel(probing)
@@ -300,7 +300,7 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 	report, err := p.ia.Read(ctx, interaction.ReadRequest{Attributes: p.f.probePaths()})
 	if err != nil {
 		if probing.Err() == nil {
-			p.f.log.Debug("matter.controller.commissioning.reconnect_probe_ended", slog.Any("err", err))
+			p.f.log.DebugContext(probing, "matter.controller.commissioning.reconnect_probe_ended", slog.Any("err", err))
 		}
 		return false
 	}
@@ -311,9 +311,9 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 	p.logged = r.key()
 	p.mu.Unlock()
 	if changed {
-		p.f.log.Info("matter.controller.commissioning.reconnect_probe", r.logAttrs()...)
+		p.f.log.InfoContext(probing, "matter.controller.commissioning.reconnect_probe", r.logAttrs()...)
 		if r.interfacesOver > 0 {
-			p.f.log.Warn("matter.controller.commissioning.reconnect_probe_interfaces_dropped",
+			p.f.log.WarnContext(probing, "matter.controller.commissioning.reconnect_probe_interfaces_dropped",
 				slog.Int("max", maxProbedInterfaces()), slog.Int("dropped", r.interfacesOver))
 		}
 	}

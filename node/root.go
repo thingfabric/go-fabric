@@ -123,7 +123,7 @@ func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformatio
 	}
 	applied, err := mattercore.OTAUpdateApplied(ctx, d.st, basicInfo.OtaNodeInformation().SoftwareVersion)
 	if err != nil {
-		d.logger.Warn("matter.ota.boot_reason_unknown", slog.Any("err", err))
+		d.logger.WarnContext(ctx, "matter.ota.boot_reason_unknown", slog.Any("err", err))
 		return d.bootReason
 	}
 	if applied {
@@ -245,7 +245,8 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	opcredsCfg.Store = d.st
 	opcredsCfg.Keystore = cfg.OperationalKeystore
-	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg) //nolint:contextcheck // the constructor takes no context; it reads the store once
+	opcredsCfg.Context = ctx
+	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg) //nolint:contextcheck // New's ctx reaches the constructor as opcredsCfg.Context
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
@@ -559,7 +560,7 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 	if ok {
 		if uerr := json.Unmarshal([]byte(v), &labels); uerr != nil {
 			labels = nil
-			logger.Warn("label.restore", slog.String("key", key), slog.Any("err", uerr))
+			logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", uerr))
 		}
 		labels = shortenStoredLabels(logger, key, labels)
 	}
@@ -836,7 +837,7 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole
 		// A malformed stored acceptance reads as none: the commissioner
 		// acknowledges the terms again (TCAcknowledgementsRequired true);
 		// the node starts.
-		d.logger.Warn("node.terms.restore", slog.Any("err", err))
+		d.logger.WarnContext(ctx, "node.terms.restore", slog.Any("err", err))
 	}
 	return gc, nil
 }

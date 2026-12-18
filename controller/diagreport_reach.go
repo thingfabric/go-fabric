@@ -451,10 +451,10 @@ func (rec *reachRecorder) cutOnce(node string) {
 	rec.mu.Unlock()
 	go func() {
 		defer rec.wg.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), 4*reachProbeLimit)
+		ctx, cancel := context.WithTimeout(rec.c.lifeValues(), 4*reachProbeLimit)
 		defer cancel()
 		if _, err := rec.c.reachabilityReport(ctx, "", node, diagreport.TriggerOffline, false); err != nil {
-			rec.log.Debug(diagReportLogs+".reachability", slog.String("node_id", node), slog.Any("err", err))
+			rec.log.DebugContext(ctx, diagReportLogs+".reachability", slog.String("node_id", node), slog.Any("err", err))
 		}
 	}()
 }

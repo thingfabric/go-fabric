@@ -498,7 +498,7 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 	}
 	counter.OnChange(func(v uint32) {
 		if err := s.saveCounter(context.WithoutCancel(ctx), v); err != nil {
-			s.logger.Warn("icd.management.persist_counter", slog.Any("err", err))
+			s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
 		}
 	})
 	return counter, nil
@@ -531,7 +531,7 @@ func (s *ICDManagement) coveredCheckIn(ctx context.Context, counter *icd.Counter
 		return true
 	}
 	if err := s.saveCounter(ctx, next); err != nil {
-		s.logger.Warn("icd.management.persist_counter", slog.Any("err", err))
+		s.logger.WarnContext(ctx, "icd.management.persist_counter", slog.Any("err", err))
 		return false
 	}
 	return true
@@ -858,10 +858,10 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 			})
 			switch {
 			case err != nil:
-				s.logger.Warn("icd.management.checkin_failed", slog.Uint64("fabric_index", uint64(fabricIndex)),
+				s.logger.WarnContext(ctx, "icd.management.checkin_failed", slog.Uint64("fabric_index", uint64(fabricIndex)),
 					slog.Uint64("node_id", uint64(reg.CheckInNodeID)), slog.Any("err", err))
 			case !ok:
-				s.logger.Debug("icd.management.checkin_not_sent", slog.Uint64("fabric_index", uint64(fabricIndex)),
+				s.logger.DebugContext(ctx, "icd.management.checkin_not_sent", slog.Uint64("fabric_index", uint64(fabricIndex)),
 					slog.Uint64("node_id", uint64(reg.CheckInNodeID)))
 			}
 		}

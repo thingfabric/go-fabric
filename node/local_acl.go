@@ -28,7 +28,7 @@ func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex datatype.Fa
 		Targets: []contract.ACLTarget{{Endpoint: &ep, Cluster: &cl}},
 	})
 	if err != nil {
-		n.logger.Warn(event+"_add", slog.Any("err", err))
+		n.logger.WarnContext(ctx, event+"_add", slog.Any("err", err))
 		return false
 	}
 	return added

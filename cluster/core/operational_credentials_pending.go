@@ -141,13 +141,13 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 		// A failure of the ACL clear is logged: the removal that follows
 		// takes the ACL rows with it as well (review II, R2-P6-err-1022).
 		if err := o.store.ReplaceACL(ctx, idx, nil); err != nil {
-			o.logger().Warn("matter.opcreds.pending_noc.acl_clear_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
+			o.logger().WarnContext(ctx, "matter.opcreds.pending_noc.acl_clear_failed", slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}
 		if err := o.store.RemoveFabric(ctx, idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 			return fmt.Errorf("core: OperationalCredentials: remove the uncommitted fabric %d: %w", idx, err)
 		}
 		o.rolledBack = append(o.rolledBack, fab)
-		o.logger().Warn("matter.opcreds.pending_noc.fabric_reverted", slog.Int("fabric_index", int(idx)))
+		o.logger().WarnContext(ctx, "matter.opcreds.pending_noc.fabric_reverted", slog.Int("fabric_index", int(idx)))
 	case pendingNOCUpdate:
 		fab, err := o.store.GetFabric(ctx, m.FabricIndex)
 		switch {
@@ -158,7 +158,7 @@ func (o *OperationalCredentials) recoverPendingNOCKey(ctx context.Context, key s
 			if err := o.restoreUpdateNOC(ctx, m.updateRevert()); err != nil {
 				return fmt.Errorf("core: OperationalCredentials: restore the credentials of fabric %d: %w", m.FabricIndex, err)
 			}
-			o.logger().Warn("matter.opcreds.pending_noc.update_reverted", slog.Int("fabric_index", int(m.FabricIndex)))
+			o.logger().WarnContext(ctx, "matter.opcreds.pending_noc.update_reverted", slog.Int("fabric_index", int(m.FabricIndex)))
 		}
 	default:
 		return fmt.Errorf("core: OperationalCredentials: pending NOC marker with op %q", m.Op)

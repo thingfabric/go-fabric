@@ -513,7 +513,7 @@ func originOf(info *UpdateInfo) string {
 // changed outside the store.
 func (i *Images) recordOrigin(ctx context.Context, name string, info *UpdateInfo) {
 	if err := i.blobs.Put(ctx, name+originSuffix, []byte(originOf(info))); err != nil {
-		i.log.Warn("ota.images.origin_not_recorded", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.origin_not_recorded", slog.String("file", name), slog.Any("err", err))
 		_ = i.forgetOrigin(ctx, name) // logged; the record is gone or the store is failing
 	}
 }
@@ -522,7 +522,7 @@ func (i *Images) recordOrigin(ctx context.Context, name string, info *UpdateInfo
 // than a missing record is logged and returned (review II, 5b-dcl R9).
 func (i *Images) forgetOrigin(ctx context.Context, name string) error {
 	if err := i.blobs.Delete(ctx, name+originSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		i.log.Warn("ota.images.origin_not_removed", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.origin_not_removed", slog.String("file", name), slog.Any("err", err))
 		return fmt.Errorf("%w: remove the provenance record of %s: %w", ErrOTA, name, err)
 	}
 	return nil
@@ -634,7 +634,7 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 			return
 		}
 		if err := w.Abort(); err != nil {
-			i.log.Warn("ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
+			i.log.WarnContext(ctx, "ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
 		}
 	}()
 	if err := checkFile(io.TeeReader(io.MultiReader(bytes.NewReader(raw), r), w), info); err != nil {
@@ -658,7 +658,7 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	}
 	i.recordMeta(ctx, name, spec)
 	i.recordOrigin(ctx, name, info)
-	i.log.Debug("ota.images.stored", slog.String("file", name))
+	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
 	st, _ := i.entry(ctx, name)
 	return st, nil
 }
@@ -730,7 +730,7 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 	}
 	i.recordMeta(ctx, name, spec)
 	i.recordOrigin(ctx, name, info)
-	i.log.Debug("ota.images.stored", slog.String("file", name))
+	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
 	st, _ := i.entry(ctx, name)
 	return st, nil
 }
@@ -780,7 +780,7 @@ func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 		err = i.blobs.Put(ctx, name+metaSuffix, []byte(strconv.FormatUint(uint64(spec), 10)))
 	}
 	if err != nil {
-		i.log.Warn("ota.images.meta_not_stored", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.meta_not_stored", slog.String("file", name), slog.Any("err", err))
 	}
 }
 
@@ -798,12 +798,12 @@ func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 		if perr == nil && v > 0 {
 			return uint32(v)
 		}
-		i.log.Warn("ota.images.meta_invalid_removed", slog.String("file", name))
+		i.log.WarnContext(ctx, "ota.images.meta_invalid_removed", slog.String("file", name))
 	} else {
-		i.log.Warn("ota.images.meta_unreadable_removed", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.meta_unreadable_removed", slog.String("file", name), slog.Any("err", err))
 	}
 	if err := i.blobs.Delete(ctx, name+metaSuffix); err != nil {
-		i.log.Warn("ota.images.meta_not_removed", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.meta_not_removed", slog.String("file", name), slog.Any("err", err))
 	}
 	return 0
 }
@@ -836,7 +836,7 @@ func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
 	defer closeBlob(b)
 	h, _, _, err := otaimage.ReadHeader(blobReader(b))
 	if err != nil {
-		i.log.Warn("ota.images.unreadable", slog.String("file", name), slog.Any("err", err))
+		i.log.WarnContext(ctx, "ota.images.unreadable", slog.String("file", name), slog.Any("err", err))
 		return StoredImage{}, false
 	}
 	st := StoredImage{
@@ -957,7 +957,7 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 		deleted++
 	}
 	if deleted > 0 {
-		i.log.Info("ota.images.deleted", slog.Int("count", deleted))
+		i.log.InfoContext(ctx, "ota.images.deleted", slog.Int("count", deleted))
 	}
 	return deleted, nil
 }
@@ -993,7 +993,7 @@ func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
 		return nil, fmt.Errorf("%w: OTA file not found: %s: %w", ErrOTA, filename, fs.ErrNotExist)
 	}
 	if !i.servable(ctx, filename) {
-		i.log.Warn("dcl.ota.no_checksum", slog.String("file", filename),
+		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", filename),
 			slog.String("message", fmt.Sprintf("OTA image %s: the stored image is not bound to a ledger checksum; not served", filename)))
 		return nil, fmt.Errorf("%w: stored OTA image %s is not bound to a ledger checksum; ImagesConfig.AllowUnverifiedLedgerImages admits it: %w",
 			ErrOTA, filename, fs.ErrNotExist)
@@ -1129,7 +1129,7 @@ func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint
 			continue
 		}
 		if !i.servable(ctx, st.Filename) {
-			i.log.Debug("ota.images.unverified_not_offered", slog.String("file", st.Filename))
+			i.log.DebugContext(ctx, "ota.images.unverified_not_offered", slog.String("file", st.Filename))
 			continue
 		}
 		out = append(out, st)
@@ -1249,14 +1249,14 @@ func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool
 		unverified, why = !i.vouched(ctx, name), "the stored image is not bound to a ledger checksum"
 	}
 	if unverified && !i.allowUnverified {
-		i.log.Warn("dcl.ota.no_checksum", slog.String("file", name), slog.String("source", info.Source),
+		i.log.WarnContext(ctx, "dcl.ota.no_checksum", slog.String("file", name), slog.String("source", info.Source),
 			slog.String("message", fmt.Sprintf("OTA image %s (%s): %s; not downloaded or served", name, info.SoftwareVersionString, why)))
 		return "", fmt.Errorf("%w: OTA image %s (%s): %s, so the image is not downloaded or served; ImagesConfig.AllowUnverifiedLedgerImages admits it",
 			ErrOTA, name, info.SoftwareVersionString, why)
 	}
 	got, err := i.downloadUpdate(ctx, info, force)
 	if err == nil && unverified {
-		i.log.Warn("dcl.ota.no_checksum_admitted", slog.String("file", name), slog.String("source", info.Source),
+		i.log.WarnContext(ctx, "dcl.ota.no_checksum_admitted", slog.String("file", name), slog.String("source", info.Source),
 			slog.String("message", fmt.Sprintf("OTA image %s (%s): %s; admitted by AllowUnverifiedLedgerImages", got, info.SoftwareVersionString, why)))
 	}
 	return got, err
@@ -1276,7 +1276,7 @@ func (i *Images) downloadUpdate(ctx context.Context, info UpdateInfo, force bool
 		closeBlob(b)
 	}
 	if check == storedValid {
-		i.log.Info("ota.images.reused", slog.String("file", name))
+		i.log.InfoContext(ctx, "ota.images.reused", slog.String("file", name))
 		if info.SpecificationVersion != 0 {
 			i.recordMeta(ctx, name, info.SpecificationVersion)
 		}
@@ -1386,7 +1386,7 @@ func (i *Images) downloadInto(ctx context.Context, s BlobStreamer, name string, 
 	}
 	i.recordMeta(ctx, name, info.SpecificationVersion)
 	i.recordOrigin(ctx, name, &info)
-	i.log.Debug("ota.images.stored", slog.String("file", name))
+	i.log.DebugContext(ctx, "ota.images.stored", slog.String("file", name))
 	return nil
 }
 

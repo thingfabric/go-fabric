@@ -521,7 +521,7 @@ func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex dataty
 				cs.exchanges.CloseSession(ctx, s)
 			}
 			if _, err := cs.resumption.DeleteResumptionRecord(context.WithoutCancel(ctx), addr); err != nil {
-				n.logger.Warn("case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+				n.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			}
 		}
 	}
@@ -701,7 +701,7 @@ func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error 
 			if !n.bindSync.persisted[b] {
 				key := bindingKey(ep)
 				if err := b.Persist(n.persisted.bindingConfig(context.WithoutCancel(ctx), key)); err != nil {
-					n.logger.Warn("binding.restore", slog.String("key", key), slog.Any("err", err))
+					n.logger.WarnContext(ctx, "binding.restore", slog.String("key", key), slog.Any("err", err))
 					if n.bindSync.persisted == nil {
 						n.bindSync.persisted = map[*mattercore.Binding]bool{}
 					}
@@ -806,7 +806,9 @@ func (t nodeTopology) ClientClusters(id datatype.EndpointNumber) []datatype.Clus
 // HasGroupKey implements [binding.Topology]: the fabric's GroupKeyMap maps
 // the group to a key set it holds (groups.Manager.HasUsableKey).
 func (t nodeTopology) HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool {
-	ok, err := t.n.groups.HasUsableKey(context.Background(), fabricIndex, groupID)
+	// Under the node's lifetime: a lookup Stop cancels is no key, and
+	// not logged.
+	ok, err := t.n.groups.HasUsableKey(t.n.life, fabricIndex, groupID)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		t.n.logger.Debug("binding.group_key.lookup_failed", slog.Any("err", err))
 	}

@@ -266,14 +266,14 @@ func (t *TimeSynchronization) load(ctx context.Context, key string, into any) bo
 	}
 	raw, ok, err := t.cfg.Store.GetSetting(ctx, store.Setting(key))
 	if err != nil {
-		t.logger().Warn("matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
+		t.logger().WarnContext(ctx, "matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
 		return false
 	}
 	if !ok {
 		return false
 	}
 	if err := json.Unmarshal([]byte(raw), into); err != nil {
-		t.logger().Warn("matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
+		t.logger().WarnContext(ctx, "matter.timesync.load_failed", slog.String("key", key), slog.String("reason", err.Error()))
 		return false
 	}
 	return true
@@ -406,7 +406,7 @@ func (t *TimeSynchronization) updateDSTOffsetStateLocked(ctx context.Context, p 
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
 	t.state.dstOffset = nil
 	if err := t.save(ctx, timeSyncKeyDSTOffset, []timesyncdef.DSTOffsetStruct{}); err != nil {
-		t.logger().Warn("matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
+		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 		return err
 	}
 	p.changed(timesyncdef.AttrDstOffset)
@@ -799,7 +799,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 	err := t.setTrustedTimeSourceLocked(ctx, tts, &p)
 	t.mu.Unlock()
 	if err != nil {
-		t.logger().Warn("matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
+		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 	}
 	t.flush(contract.OriginFrom(ctx), &p)
 	t.requestTime() // :584-587
@@ -838,7 +838,7 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 	}
 	err := t.setTrustedTimeSourceLocked(ctx, nil, &p)
 	if err != nil {
-		t.logger().Warn("matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
+		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 		err = fmt.Errorf("core: TimeSynchronization: store the TrustedTimeSource without fabric %d: %w", fabricIndex, err)
 	}
 	t.mu.Unlock()
@@ -976,7 +976,7 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 			if offsets, ok := t.cfg.DSTOffsetsFor(*name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
 				t.state.dstOffset = slices.Clone(offsets)
 				if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
-					t.logger().Warn("matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
+					t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 				}
 				p.changed(timesyncdef.AttrDstOffset)
 				resp.DstOffsetRequired = false

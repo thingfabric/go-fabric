@@ -141,7 +141,7 @@ func lookupResumption(ctx context.Context, log *slog.Logger, event string, find 
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("handshake: resumption lookup: %w", context.Cause(ctx))
 		}
-		log.Warn(event, slog.Any("err", err))
+		log.WarnContext(ctx, event, slog.Any("err", err))
 		return nil, nil
 	}
 	if !ok {

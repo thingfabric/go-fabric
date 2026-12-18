@@ -834,17 +834,17 @@ func (p *Peer) Close(ctx context.Context) {
 // ctx's values without its cancellation, as a forgotten peer must not
 // stay resumable.
 func (p *Peer) Delete(ctx context.Context) {
-	p.log.Info("matter.controller.peer.removing")
+	p.log.InfoContext(ctx, "matter.controller.peer.removing")
 	p.Close(ctx)
 	forget := context.WithoutCancel(ctx)
 	if r := p.set.ctx.Resumption; r != nil {
 		if _, err := r.DeleteResumptionRecord(forget, p.address); err != nil {
-			p.log.Error("matter.controller.peer.resumption_delete_failed", slog.Any("err", err))
+			p.log.ErrorContext(ctx, "matter.controller.peer.resumption_delete_failed", slog.Any("err", err))
 		}
 	}
 	if st := p.set.ctx.Store; st != nil {
 		if err := st.DeletePeer(forget, p.address); err != nil {
-			p.log.Error("matter.controller.peer.delete_failed", slog.Any("err", err))
+			p.log.ErrorContext(ctx, "matter.controller.peer.delete_failed", slog.Any("err", err))
 		}
 	}
 }

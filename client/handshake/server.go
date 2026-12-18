@@ -579,7 +579,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 			s.Close()
 			return err
 		}
-		c.log.Debug("matter.controller.case_server.success_failed_after_transmission",
+		c.log.DebugContext(ctx, "matter.controller.case_server.success_failed_after_transmission",
 			slog.Int("session_id", int(s.ID())), slog.Any("err", err))
 	}
 	if err := c.completeEstablishmentOf(s, fabric); err != nil {
@@ -639,7 +639,7 @@ func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 // client logs it (CaseClient.ts:369-381). The session was handed over
 // already ([CASEServer.handOver]).
 func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) {
-	c.log.Info("matter.controller.case_server.session",
+	c.log.InfoContext(ctx, "matter.controller.case_server.session",
 		slog.Int("session_id", int(s.ID())), slog.Bool("resumed", s.Resumed()),
 		slog.Int("fabric_index", int(fabric.Identity.FabricIndex)), slog.Uint64("node_id", uint64(s.PeerNodeID())))
 	if c.cfg.Resumption != nil {
@@ -648,7 +648,7 @@ func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabri
 		rec.Initiator = false
 		// Without ctx's cancellation, as the CASE client saves (WB-7b).
 		if err := c.cfg.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
-			c.log.Warn("matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
+			c.log.WarnContext(ctx, "matter.controller.case_server.resumption_save_failed", slog.Any("err", err))
 		}
 	}
 }

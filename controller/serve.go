@@ -396,6 +396,6 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 	c.served.withdraw = func(ctx context.Context) error {
 		return adv.Withdraw(ctx, svc.InstanceName, mdns.ServiceTypeOperational)
 	}
-	c.log.Info("controller.serve.advertised", slog.String("instance", svc.InstanceName), slog.Int("port", int(opCfg.Port)))
+	c.log.InfoContext(ctx, "controller.serve.advertised", slog.String("instance", svc.InstanceName), slog.Int("port", int(opCfg.Port)))
 	return nil
 }

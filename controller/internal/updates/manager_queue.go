@@ -226,13 +226,13 @@ func (m *Manager) logAnnouncement(ctx context.Context, p exchange.PeerAddress, e
 	case err == nil:
 	case ctx.Err() != nil:
 		if errors.Is(context.Cause(ctx), errAnnouncementTimeout) {
-			m.log.Info("ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", softwareupdate.ProgressTimeout))
+			m.log.InfoContext(ctx, "ota.manager.announce_unanswered", slog.String("node", peerString(p)), slog.Duration("within", softwareupdate.ProgressTimeout))
 			m.signal(p, pairsignal.OTAAnnounceUnanswered, 0, 0)
 		}
 	case errors.Is(err, exchange.ErrSessionClosed) || errors.Is(err, peer.ErrClosed):
-		m.log.Debug("ota.manager.announce_closed", slog.String("node", peerString(p)), slog.Any("err", err))
+		m.log.DebugContext(ctx, "ota.manager.announce_closed", slog.String("node", peerString(p)), slog.Any("err", err))
 	default:
-		m.log.Info("ota.manager.announce_failed", slog.String("node", peerString(p)), slog.Any("err", err))
+		m.log.InfoContext(ctx, "ota.manager.announce_failed", slog.String("node", peerString(p)), slog.Any("err", err))
 		m.signal(p, pairsignal.OTAAnnounceFailed, 0, 0)
 	}
 }

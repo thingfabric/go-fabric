@@ -51,6 +51,11 @@ type groupHost interface {
 	// groupMemberships lists the groups with member endpoints, from the
 	// GroupMessaging port attached at the time of the call.
 	groupMemberships(ctx context.Context) ([]groups.Membership, error)
+	// groupContext is the context a reconcile run reads the port under:
+	// the bridge's run ([Bridge.handlerContext]). A run reads only while
+	// a socket is attached, which start does after the run began and
+	// stop undoes before Stop cancels it.
+	groupContext() context.Context
 	clk() clock.Clock
 	groupLogger() *slog.Logger
 }
@@ -163,11 +168,11 @@ func (g *groupMembership) reconcile(h groupHost) {
 // addresses from the port and calls the socket with the component lock released,
 // and commits each outcome under it. It reports whether a join failed.
 func (g *groupMembership) reconcileOnce(h groupHost, member multicastMember, joined map[string]net.IP) bool {
-	ctx, cancel := clock.WithTimeout(context.Background(), h.clk(), 5*time.Second)
+	ctx, cancel := clock.WithTimeout(h.groupContext(), h.clk(), 5*time.Second)
 	defer cancel()
 	memberships, err := h.groupMemberships(ctx)
 	if err != nil {
-		h.groupLogger().Warn("matter.groups.memberships", slog.Any("err", err))
+		h.groupLogger().WarnContext(ctx, "matter.groups.memberships", slog.Any("err", err))
 		return false
 	}
 	wanted := make(map[string]net.IP, len(memberships))
@@ -186,13 +191,13 @@ func (g *groupMembership) reconcileOnce(h groupHost, member multicastMember, joi
 			continue
 		}
 		if err := member.LeaveGroup(addr); err != nil {
-			h.groupLogger().Warn("matter.groups.leave", slog.String("address", key), slog.Any("err", err))
+			h.groupLogger().WarnContext(ctx, "matter.groups.leave", slog.String("address", key), slog.Any("err", err))
 			continue
 		}
 		g.mu.Lock()
 		delete(g.joined, key)
 		g.mu.Unlock()
-		h.groupLogger().Debug("matter.groups.left", slog.String("address", key))
+		h.groupLogger().DebugContext(ctx, "matter.groups.left", slog.String("address", key))
 	}
 	failed := false
 	for key, addr := range wanted {
@@ -223,7 +228,7 @@ func (g *groupMembership) reconcileOnce(h groupHost, member multicastMember, joi
 		}
 		g.joined[key] = addr
 		g.mu.Unlock()
-		h.groupLogger().Debug("matter.groups.joined", slog.String("address", key))
+		h.groupLogger().DebugContext(ctx, "matter.groups.joined", slog.String("address", key))
 	}
 	return failed
 }

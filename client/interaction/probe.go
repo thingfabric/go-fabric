@@ -76,13 +76,13 @@ func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
 		c.probeFailed(ictx, err)
 		return false
 	}
-	c.log.Info("matter.controller.interaction.probe", slog.String("result", "success"))
+	c.log.InfoContext(ictx, "matter.controller.interaction.probe", slog.String("result", "success"))
 	return true
 }
 
 // probeFailed logs a failed probe unless it was aborted (:398-406).
 func (c *Interaction) probeFailed(ctx context.Context, err error) {
 	if ctx.Err() == nil {
-		c.log.Info("matter.controller.interaction.probe", slog.String("result", "failed"), slog.Any("err", err))
+		c.log.InfoContext(ctx, "matter.controller.interaction.probe", slog.String("result", "failed"), slog.Any("err", err))
 	}
 }

@@ -353,13 +353,13 @@ func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 	}
 	data, err := st.load(context.WithoutCancel(ctx))
 	if err != nil {
-		st.logger().Warn("core: ScenesManagement: the store did not load the scene table", "err", err)
+		st.logger().WarnContext(ctx, "core: ScenesManagement: the store did not load the scene table", "err", err)
 		return fmt.Errorf("%w: %w", errScenesNotLoaded, err)
 	}
 	st.table = nil
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &st.table); err != nil {
-			st.logger().Warn("core: ScenesManagement: the stored scene table does not decode; it loads as empty and the next change replaces it",
+			st.logger().WarnContext(ctx, "core: ScenesManagement: the stored scene table does not decode; it loads as empty and the next change replaces it",
 				"err", err)
 			st.table = nil
 		}
@@ -372,7 +372,7 @@ func (st *ScenesState) ensureLoaded(ctx context.Context) error {
 		}
 		st.pending = nil
 		if err := st.store(ctx, false); err != nil {
-			st.logger().Warn("core: ScenesManagement: the store refused the scene table changes that waited for its load; they are kept and stored with the next change",
+			st.logger().WarnContext(ctx, "core: ScenesManagement: the store refused the scene table changes that waited for its load; they are kept and stored with the next change",
 				"err", err)
 		}
 	}
@@ -518,7 +518,7 @@ func (st *ScenesState) changeKeyed(ctx context.Context, command bool, fabric dat
 		// at db91886c:
 		// an error that is no status error answers FAILURE and is logged
 		// at error level.
-		st.logger().Error("core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
+		st.logger().ErrorContext(ctx, "core: ScenesManagement: the store refused the scene table; the command is undone and answers FAILURE",
 			"fabric", fabric, "err", err)
 		st.table, st.monitor = prev, prevMonitor
 		// The fabric's entry as it was: restored and its counts
@@ -832,7 +832,7 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 	// stored global scene would be missed (review II, R2-P6-store-1203).
 	if err := st.ensureLoaded(ctx); err != nil {
 		st.mu.Unlock()
-		st.logger().Warn("core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
+		st.logger().WarnContext(ctx, "core: ScenesManagement: OnWithRecallGlobalScene recalls nothing: the scene table does not load",
 			"fabric", fabricIndex, "err", err)
 		return
 	}
@@ -890,10 +890,10 @@ func (s *ScenesManagement) MatterHeldFabrics() []datatype.FabricIndex { return s
 
 // readPlain is MatterRead's read with no request behind it, which sees
 // every fabric's entry whole.
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (s *ScenesManagement) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return s.readScoped(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+// The read runs as the node's own (contract.InternalSubject) with ctx's
+// other values (#814).
+func (s *ScenesManagement) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.readScoped(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 }
 
 // readScoped is MatterRead's read by its reader:
@@ -979,7 +979,7 @@ func (s *ScenesManagement) MatterRead(ctx context.Context, attrID datatype.Attri
 	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return s.readPlain(attrID)
+	return s.readPlain(ctx, attrID)
 }
 
 // scenesInst is the definition bound to SN (scene names) and the optional

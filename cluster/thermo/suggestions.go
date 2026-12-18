@@ -187,7 +187,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 	}
 	kept := slices.DeleteFunc(slices.Clone(stored), func(sg tdef.ThermostatSuggestionStruct) bool { return !s.presetFor(sg.PresetHandle) })
 	if dropped := len(stored) - len(kept); dropped > 0 {
-		s.logger().Info("matter.thermostat.suggestions_dropped",
+		s.logger().InfoContext(ctx, "matter.thermostat.suggestions_dropped",
 			slog.Int("count", dropped), slog.String("reason", "stored thermostat suggestions that name no preset"))
 	}
 	s.suggest.list = kept
@@ -264,7 +264,7 @@ func (s *ThermostatServer) saveSuggestions(ctx context.Context) {
 		return
 	}
 	if err := st.SaveSuggestions(ctx, enc, cloneOverride(overridden)); err != nil {
-		s.logger().Warn("matter.thermostat.suggestions_not_saved", slog.String("reason", err.Error()))
+		s.logger().WarnContext(ctx, "matter.thermostat.suggestions_not_saved", slog.String("reason", err.Error()))
 		return
 	}
 	s.mu.Lock()
@@ -630,7 +630,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 	s.notifySuggestionChanges(ctx, tx, removed, currentChanged, reasonChanged)
 	if follow != nil {
 		if err := s.activatePreset(ctx, follow); err != nil {
-			s.logger().Warn("matter.thermostat.suggestion_not_followed",
+			s.logger().WarnContext(ctx, "matter.thermostat.suggestion_not_followed",
 				slog.String("preset_handle", handleKey(follow)), slog.String("reason", err.Error()))
 		}
 	}

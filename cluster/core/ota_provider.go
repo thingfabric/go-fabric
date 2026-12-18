@@ -571,7 +571,7 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 	if delay == 0 {
 		delay = otaConsentRetry
 	}
-	p.logger.Info("ota.provider.consent", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Int("token_bytes", len(token)), slog.Int("state", int(state)))
+	p.logger.InfoContext(ctx, "ota.provider.consent", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Int("token_bytes", len(token)), slog.Int("state", int(state)))
 	switch state {
 	case OTAConsentGranted:
 		return provdef.QueryImageResponse{}, false, nil

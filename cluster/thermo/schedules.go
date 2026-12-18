@@ -309,7 +309,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	previous := s.activeScheduleHandle
 	s.activeScheduleHandle = handle
 	s.mu.Unlock()
-	s.logger().Info("matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
+	s.logger().InfoContext(ctx, "matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
 	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
 	s.emitActiveScheduleChange(ctx, previous, handle)
 	return nil

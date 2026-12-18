@@ -94,12 +94,12 @@ func probe(ctx context.Context, mgr *exchange.Manager, s *exchange.Session, over
 	err = readEmpty(ctx, x)
 	if err != nil {
 		if ctx.Err() == nil {
-			log.Info("matter.controller.peer.probe", slog.String("result", "failed"), slog.Any("err", err))
+			log.InfoContext(ctx, "matter.controller.peer.probe", slog.String("result", "failed"), slog.Any("err", err))
 		}
 		x.Close()
 		return false
 	}
-	log.Info("matter.controller.peer.probe", slog.String("result", "success"))
+	log.InfoContext(ctx, "matter.controller.peer.probe", slog.String("result", "success"))
 	return true
 }
 

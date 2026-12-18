@@ -192,7 +192,7 @@ func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype
 	}
 	keys, err := c.groups.IPKKeys(ctx, fabricIndex)
 	if err != nil {
-		c.logger.Warn("case.identity.ipk_keys_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		c.logger.WarnContext(ctx, "case.identity.ipk_keys_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 	for _, k := range keys {
 		if len(k) != sigma.OperationalIPKSize {
@@ -251,7 +251,7 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.Fa
 	if c.latest == f {
 		c.latest = &entry
 	}
-	c.logger.Info("case.identity.ipk_rotated", slog.Int("fabric_index", int(fabricIndex)), slog.Int("keys", len(ipks)))
+	c.logger.InfoContext(ctx, "case.identity.ipk_rotated", slog.Int("fabric_index", int(fabricIndex)), slog.Int("keys", len(ipks)))
 }
 
 // ResolveFabricIndex implements [sigma.FabricIndexResolver]: a resumed
@@ -427,7 +427,7 @@ func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec sto
 		return
 	}
 	if err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
-		c.logger.Warn("case.resumption.remove_failed", slog.Int("fabric_index", int(rec.FabricIndex)), slog.Any("err", err))
+		c.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(rec.FabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -551,7 +551,7 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	c.byIdx[fabricIndex] = entry
 	c.latest = entry
 	c.mu.Unlock()
-	c.logger.Info("case.identity.loaded",
+	c.logger.InfoContext(ctx, "case.identity.loaded",
 		slog.Int("fabric_index", int(fabricIndex)),
 		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
 		slog.Uint64("node_id", uint64(fabric.NodeID)))
@@ -747,7 +747,7 @@ func wireSecurity(
 	// CASE, likewise per exchange. A single responder lands in `Finished`
 	// after the first Sigma3 and rejects every later Sigma1.
 	caseProvider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter { //nolint:contextcheck // the adapter outlives this call; its callbacks run per handshake
-		adapter, err := buildCaseAdapter(sessions, ids, responderParams, logger, events.opened)
+		adapter, err := buildCaseAdapter(pase.life, sessions, ids, responderParams, logger, events.opened)
 		if err != nil {
 			logger.Warn("case.build_failed", slog.Any("err", err))
 			return nil
@@ -834,7 +834,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 		if rerr != nil && !errors.Is(rerr, store.ErrResumptionNotFound) {
 			// A store that could not answer: logged, then a full CASE
 			// as without a record (WB-7d, BD-Matter-ResumptionLookupError).
-			logger.Warn("case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
+			logger.WarnContext(ctx, "case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
 		}
 		if rerr == nil {
 			resumption = &sigma.ResumptionRecord{
@@ -899,7 +899,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				}
 				rec.SessionParameters = initiatorRecordParameters(res, recordParams, known)
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
-					logger.Debug("case.initiator.resumption_persist", slog.Any("err", err))
+					logger.DebugContext(ctx, "case.initiator.resumption_persist", slog.Any("err", err))
 				}
 				return nil
 			},
@@ -1301,7 +1301,11 @@ func (h *handshakeStake) release(id datatype.SessionID) {
 //
 // onOpened, when set, learns the id of the session the handshake opened
 // (the node's OnSessionOpened).
-func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, responderParams *sessionparams.Parameters, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) (*bridge.CaseAdapter, error) {
+//
+// life is the node's lifetime: the resumption store calls run under its
+// values without its cancellation (context.WithoutCancel), so a
+// handshake that completes while Stop runs still saves its record.
+func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *caseIdentities, responderParams *sessionparams.Parameters, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) (*bridge.CaseAdapter, error) {
 	current := ids.current()
 	// The handshake stakes its session id once its Sigma1 is accepted, not
 	// here: a Sigma1 that starts no handshake stakes nothing, so it cannot
@@ -1351,7 +1355,8 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	// at b25ed960). Here the record is built at the install and saved at
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
-	responder.SetResumptionStore(resumptionLookup{sessions: sessions, claims: &ids.claims, logger: ids.logger})
+	storeCtx := context.WithoutCancel(life)
+	responder.SetResumptionStore(resumptionLookup{ctx: storeCtx, sessions: sessions, claims: &ids.claims, logger: ids.logger})
 
 	adapter := bridge.NewCaseAdapter(responder)
 	// The staked id goes back when the handshake fails or its adapter is
@@ -1361,7 +1366,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 	adapter.SetOnUnfinished(held.release)
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
-	establishing := newCaseEstablishment(adapter, sessions, ids, logger, onOpened)
+	establishing := newCaseEstablishment(storeCtx, adapter, sessions, ids, logger, onOpened)
 	adapter.SetOnEstablished(func(est sigma.Established) error {
 		// Everything is taken from the session the handshake step built
 		// (est) rather than captured at factory time — the destination
@@ -1435,7 +1440,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 			// :217 at b25ed960; Fable P-5a).
 			params := est.PeerSessionParams
 			if est.Resume.Resumed {
-				if prev, err := sessions.LookupResumption(context.Background(), est.Resume.PresentedResumptionID); err == nil {
+				if prev, err := sessions.LookupResumption(storeCtx, est.Resume.PresentedResumptionID); err == nil {
 					params = prev.SessionParameters
 				}
 			}
@@ -1477,6 +1482,9 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 // session itself, so the completion or the close reaches that session and
 // never another one that holds its id by then (decision 159).
 type caseEstablishment struct {
+	// ctx is what the record's save runs under: the node's lifetime
+	// without its cancellation ([buildCaseAdapter]).
+	ctx      context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange adapter
 	sessions *operational.Manager
 	// ids saves an established session's record and holds the resume
 	// claims ([caseIdentities.persistAdmitted], [resumeClaims]).
@@ -1516,8 +1524,8 @@ func (p *pendingCASE) discard(claims *resumeClaims) {
 
 // newCaseEstablishment is the bookkeeping of adapter, whose completion hook
 // it installs ([bridge.CaseAdapter.SetOnEstablishmentCompletion]).
-func newCaseEstablishment(adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
-	e := &caseEstablishment{sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
+func newCaseEstablishment(ctx context.Context, adapter *bridge.CaseAdapter, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID datatype.SessionID)) *caseEstablishment {
+	e := &caseEstablishment{ctx: ctx, sessions: sessions, ids: ids, onOpened: onOpened, logger: logger, afterPut: ids.testAfterAdmit}
 	adapter.SetOnEstablishmentCompletion(e.complete)
 	if ids.testEstablishment != nil {
 		ids.testEstablishment(e)
@@ -1568,7 +1576,7 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 		if entry.Session() != nil {
 			peer = entry.Session().PeerNodeID()
 		}
-		s.logger.Info("case.session_established",
+		s.logger.InfoContext(s.ctx, "case.session_established",
 			slog.Int("session_id", int(entry.SessionID())),
 			slog.Int("fabric_index", int(entry.FabricIndex())),
 			slog.Uint64("node_id", uint64(peer)))
@@ -1590,7 +1598,7 @@ func (s *caseEstablishment) save(p *pendingCASE) {
 		s.ids.testBeforeRecord()
 	}
 	if p.hasRec {
-		if err := s.ids.persistAdmitted(context.Background(), s.sessions, p.gen, p.rec); err != nil {
+		if err := s.ids.persistAdmitted(s.ctx, s.sessions, p.gen, p.rec); err != nil {
 			if s.logger != nil {
 				s.logger.Warn("case.resumption.persist_failed", slog.Any("err", err))
 			}
@@ -1633,6 +1641,9 @@ func (s *caseEstablishment) take(id datatype.SessionID) *pendingCASE {
 // resumptionLookup serves the CASE responder's resumption records from the
 // session manager's store, each id to one resume at a time.
 type resumptionLookup struct {
+	// ctx is what the lookups run under: the node's lifetime without its
+	// cancellation ([buildCaseAdapter]).
+	ctx      context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange responder
 	sessions *operational.Manager
 	claims   *resumeClaims
 	// logger receives a lookup the store could not answer (WB-7d).
@@ -1691,7 +1702,7 @@ func (c *resumeClaims) release(id []byte) {
 
 // GetByID implements [sigma.ResumptionStore].
 func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord, error) {
-	rec, err := l.sessions.LookupResumption(context.Background(), resumptionID)
+	rec, err := l.sessions.LookupResumption(l.ctx, resumptionID)
 	if err != nil {
 		// The sigma responder reads any error as no record and answers
 		// with a full CASE; a store that could not answer is logged first

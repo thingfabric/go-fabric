@@ -99,7 +99,7 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		perr, err := r.complete(ctx, n, addr, o)
 		if err != nil {
 			if derr := r.deleteNode(context.WithoutCancel(ctx), n, nil); derr != nil {
-				r.log.Warn("matter.controller.client.registry.complete_cleanup_failed", slog.String("node", n.ID()), slog.Any("err", derr))
+				r.log.WarnContext(ctx, "matter.controller.client.registry.complete_cleanup_failed", slog.String("node", n.ID()), slog.Any("err", derr))
 			}
 			return err
 		}
@@ -123,14 +123,14 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 			return nil, err
 		}
 		pd := p.Descriptor()
-		perr = n.updateRecord(func(rec *Record) { rec.applyPeer(pd) }) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		perr = n.updateRecord(func(rec *Record) { rec.applyPeer(pd) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	n.mu.Lock()
 	n.settings.defaultSubscription = o.DefaultSubscription.clone()
 	n.settings.autoSubscribe = o.AutoSubscribe == nil || *o.AutoSubscribe
 	n.cfg.NoInitialRead = o.NoInitialRead
 	n.newlyCommissioned = true
-	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+	perr = errors.Join(perr, n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.mu.Unlock()
 	if err := n.Start(ctx); err != nil {
 		return nil, err
@@ -151,8 +151,8 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 		return nil, &commissioner.CommissioningError{Kind: commissioner.ErrCommissioning, Message: fmt.Sprintf("CommissioningComplete failed for %d: %d %q", addr.NodeID, resp.ErrorCode, resp.DebugText)}
 	}
 	now := r.clock.Now()
-	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
-	r.log.Info("matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
+	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
 	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil
 }

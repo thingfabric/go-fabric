@@ -196,7 +196,7 @@ func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 	if r.store == nil {
 		r.store = &MemoryStore{}
 	}
-	r.ctx, r.cancel = context.WithCancel(context.Background())
+	r.ctx, r.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	r.icdTables = map[datatype.FabricIndex]*icd.PeerTable{}
 	// Check-Ins arrive unsecured on the exchange manager
 	// (SecureChannelProtocol.ts:135-166).
@@ -212,7 +212,7 @@ func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 			// A node that cannot load is kept, unavailable, with the
 			// cause — its id stays visible and the others load
 			// (Peers.ts:144-161 at db021da0).
-			r.log.Warn("matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
+			r.log.WarnContext(ctx, "matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
 			if n, err = r.unavailable(ctx, id, stored, err); err != nil {
 				continue
 			}
@@ -277,7 +277,7 @@ func (r *Registry) restore(ctx context.Context, id string) (n *Node, addr *PeerA
 	}
 	var p *peer.Peer
 	if rec.PeerAddress != nil {
-		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		if p, err = r.cfg.Peers.AddKnownPeer(rec.knownDescriptor()); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 			return nil, addr, err
 		}
 	}
@@ -367,10 +367,10 @@ func (r *Registry) build(ctx context.Context, id string, p *peer.Peer) (*Node, e
 	if n.Record().DiscoveredAt.IsZero() {
 		// CommissioningClient.initialize (CommissioningClient.ts:125-127).
 		now := r.clock.Now()
-		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.DiscoveredAt = now })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	if p != nil {
-		r.bindPeer(n, p) //nolint:contextcheck // the node's own store write runs under ownStoreIO: a cancelled caller must not cut it off
+		r.bindPeer(n, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		// The Check-In receive path of a stored registration is re-armed
 		// with the registry (IcdClient.ts:107-115, :413-420).
 		n.icd.restoreReceivePath()
@@ -571,7 +571,7 @@ func (r *Registry) Start(ctx context.Context) error {
 				continue
 			}
 			if err := n.Start(ctx); err != nil {
-				r.log.Warn("matter.controller.client.registry.start_failed", slog.String("node", n.ID()), slog.Any("err", err))
+				r.log.WarnContext(ctx, "matter.controller.client.registry.start_failed", slog.String("node", n.ID()), slog.Any("err", err))
 			}
 		}
 	}
@@ -667,9 +667,9 @@ func (r *Registry) Erase(ctx context.Context) {
 		if err == nil {
 			continue
 		}
-		r.log.Warn("matter.controller.client.registry.delete_failed", slog.String("node", n.ID()), slog.Any("err", err))
+		r.log.WarnContext(ctx, "matter.controller.client.registry.delete_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		if err := n.Close(ctx); err != nil {
-			r.log.Warn("matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
+			r.log.WarnContext(ctx, "matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		}
 		r.remove(n)
 	}
@@ -796,7 +796,7 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	n, err := r.build(ownStoreIO(), id, nil)
+	n, err := r.build(r.storeIO(), id, nil)
 	if err != nil {
 		return nil, err
 	}

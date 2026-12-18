@@ -124,10 +124,12 @@ type OTASoftwareUpdateRequestor struct {
 	// announcedDuringQuery are the announcements that arrived while a
 	// query ran, handled once it ends (announceOtaProvider).
 	announcedDuringQuery []otaAnnouncement
-	runCtx               context.Context
-	cancelRun            context.CancelFunc
-	wg                   sync.WaitGroup
-	started, stopped     bool
+	// runCtx is the background work's context (goRun) and cancelRun ends
+	// it; Start replaces both, Stop calls cancelRun. Guarded by mu.
+	runCtx           context.Context //nolint:containedctx // the background work's lifetime, from construction (then Start) to Stop
+	cancelRun        context.CancelFunc
+	wg               sync.WaitGroup
+	started, stopped bool
 	// bdxMaxImageSize caps the bytes a BDX download takes
 	// ([otaBdxMaxImageSize]; a test lowers it).
 	bdxMaxImageSize uint64
@@ -667,7 +669,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 func (r *OTASoftwareUpdateRequestor) handleUpdatedDefaultOtaProviders(ctx context.Context, fabric datatype.FabricIndex, entries []otadef.ProviderLocation) {
 	for _, p := range entries {
 		if p.FabricIndex == fabric {
-			r.logger.Info("matter.ota.default_provider_changed", slog.Int("fabric_index", int(fabric)), slog.Uint64("provider", uint64(p.ProviderNodeId)))
+			r.logger.InfoContext(ctx, "matter.ota.default_provider_changed", slog.Int("fabric_index", int(fabric)), slog.Uint64("provider", uint64(p.ProviderNodeId)))
 			r.addActiveOtaProvider(ctx, p, nil)
 			break
 		}
@@ -714,7 +716,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	if r.queryRunning {
 		r.deferAnnouncementLocked(otaAnnouncement{ctx: context.WithoutCancel(ctx), fabric: fabric, req: req})
 		r.mu.Unlock()
-		r.logger.Info("matter.ota.announcement_after_query", slog.Uint64("provider", uint64(req.ProviderNodeId)))
+		r.logger.InfoContext(ctx, "matter.ota.announcement_after_query", slog.Uint64("provider", uint64(req.ProviderNodeId)))
 		return nil, nil
 	}
 	r.mu.Unlock()
@@ -777,7 +779,7 @@ func (r *OTASoftwareUpdateRequestor) announceOtaProvider(ctx context.Context, fa
 		metadata = *req.MetadataForNode
 	}
 	r.addActiveOtaProvider(ctx, provider, metadata)
-	r.logger.Info("matter.ota.provider_announced",
+	r.logger.InfoContext(ctx, "matter.ota.provider_announced",
 		slog.Int("reason", int(req.AnnouncementReason)), slog.Int("fabric_index", int(fabric)),
 		slog.Uint64("provider", uint64(req.ProviderNodeId)), slog.Int("endpoint", int(req.Endpoint)), slog.Int("vendor_id", int(req.VendorId)))
 	// :408-416: Urgent or UpdateAvailable query soon, a simple announcement
@@ -883,7 +885,7 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 				rows[i] = store.OTAProviderLocation{FabricIndex: d.FabricIndex, ProviderNodeID: d.ProviderNodeId, Endpoint: d.Endpoint}
 			}
 			if err := r.cfg.Store.ReplaceDefaultOTAProviders(context.WithoutCancel(ctx), p.FabricIndex, rows); err != nil {
-				r.logger.Warn("matter.ota.persist_defaults", slog.Any("err", err))
+				r.logger.WarnContext(ctx, "matter.ota.persist_defaults", slog.Any("err", err))
 			}
 		}
 		r.changed(otadef.AttrDefaultOtaProviders)
@@ -1032,6 +1034,17 @@ func (r *OTASoftwareUpdateRequestor) Start(ctx context.Context) error {
 		return errors.New("core: OTA requestor already started")
 	}
 	r.started = true
+	// From Start on the background work — the scheduled queries, the
+	// report of the previous update — runs under Start's values without its
+	// cancellation, so a host's store and provider ports see them; Stop
+	// still ends it (#814). Work begun before Start keeps the constructor's
+	// context, which Stop ends as well.
+	prevCancel := r.cancelRun
+	runCtx, cancelRun := context.WithCancel(context.WithoutCancel(ctx))
+	r.runCtx, r.cancelRun = runCtx, func() { prevCancel(); cancelRun() }
+	if r.stopped {
+		cancelRun()
+	}
 	r.mu.Unlock()
 	if err := r.load(ctx); err != nil {
 		r.mu.Lock()
@@ -1101,11 +1114,16 @@ func (r *OTASoftwareUpdateRequestor) Stop() {
 	r.mu.Lock()
 	r.stopped = true
 	r.stopTimerLocked()
+	cancelRun := r.cancelRun
 	r.mu.Unlock()
-	r.cancelRun()
+	cancelRun()
 	r.wg.Wait()
 }
 
+// goRun runs fn in the background under runCtx — the requestor's own
+// context, never a caller's.
+//
+//nolint:contextcheck // runCtx is the background work's context by design (#814)
 func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 	r.mu.Lock()
 	if r.stopped {
@@ -1113,10 +1131,11 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 		return
 	}
 	r.wg.Add(1)
+	ctx := r.runCtx
 	r.mu.Unlock()
 	go func() {
 		defer r.wg.Done()
-		fn(r.runCtx)
+		fn(ctx)
 	}()
 }
 
@@ -1196,7 +1215,7 @@ func (r *OTASoftwareUpdateRequestor) load(ctx context.Context) error {
 	var st persistedState
 	if ok {
 		if err := json.Unmarshal(raw, &st); err != nil {
-			r.logger.Warn("matter.ota.state_unreadable", slog.Any("err", err))
+			r.logger.WarnContext(ctx, "matter.ota.state_unreadable", slog.Any("err", err))
 			st = persistedState{}
 		}
 	}
@@ -1272,7 +1291,7 @@ func (r *OTASoftwareUpdateRequestor) persistOwing(ctx context.Context, dropped d
 	}
 	r.mu.Unlock()
 	if err != nil {
-		r.logger.Warn("matter.ota.persist_state", slog.Any("err", err))
+		r.logger.WarnContext(ctx, "matter.ota.persist_state", slog.Any("err", err))
 	}
 	return err
 }

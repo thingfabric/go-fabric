@@ -147,7 +147,7 @@ func (p persisted) loadUint32(ctx context.Context, key string) (uint32, error) {
 	}
 	n, err := strconv.ParseUint(v, 10, 32)
 	if err != nil {
-		p.logger.Warn("config_version.restore", slog.String("key", key), slog.Any("err", err))
+		p.logger.WarnContext(ctx, "config_version.restore", slog.String("key", key), slog.Any("err", err))
 		return 0, nil
 	}
 	return uint32(n), nil
@@ -211,7 +211,7 @@ func (p persisted) SaveNodeLabel(ctx context.Context, key device.SourceKey, labe
 		return nil
 	}
 	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(endpointLabelKeyRoot+k), label); err != nil {
-		p.logger.Warn("label.persist", slog.Any("err", err))
+		p.logger.WarnContext(ctx, "label.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the NodeLabel of %s: %w", k, err)
 	}
 	return nil
@@ -266,7 +266,7 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
 		err := p.st.SetSettings(context.WithoutCancel(ctx), map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
-			p.logger.Warn("label.persist", slog.Any("err", err))
+			p.logger.WarnContext(ctx, "label.persist", slog.Any("err", err))
 		}
 		return err
 	})
@@ -283,7 +283,7 @@ func (p persisted) LoadScenes(ctx context.Context, key device.SourceKey) ([]byte
 	}
 	v, found, err := p.st.GetSetting(ctx, store.Setting(scenesKeyRoot+k))
 	if err != nil {
-		p.logger.Warn("scenes.load", slog.Any("err", err))
+		p.logger.WarnContext(ctx, "scenes.load", slog.Any("err", err))
 		return nil, fmt.Errorf("node: load the scene table of %s: %w", k, err)
 	}
 	if !found {
@@ -301,7 +301,7 @@ func (p persisted) SaveScenes(ctx context.Context, key device.SourceKey, table [
 		return nil
 	}
 	if err := p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(scenesKeyRoot+k), string(table)); err != nil {
-		p.logger.Warn("scenes.persist", slog.Any("err", err))
+		p.logger.WarnContext(ctx, "scenes.persist", slog.Any("err", err))
 		return fmt.Errorf("node: persist the scene table of %s: %w", k, err)
 	}
 	return nil
@@ -423,7 +423,7 @@ func keepOperationalTime(ctx context.Context, clk Clock, st Settings, g *General
 			return
 		case <-tick.C():
 			if err := storeOperationalTime(ctx, st, g); err != nil {
-				logger.Warn("gendiag.operational_hours.persist", slog.Any("err", err))
+				logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
 			}
 		}
 	}
@@ -512,7 +512,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	// (review II, R2-P6-store-1010, decision 158).
 	fabrics, ok := p.st.(mattercore.FabricSource)
 	if !ok {
-		p.logger.Warn("binding.no_fabric_source", slog.String("key", key),
+		p.logger.WarnContext(ctx, "binding.no_fabric_source", slog.String("key", key),
 			slog.String("reason", "the store lists no fabrics; request writes to this Binding are refused"))
 	}
 	return mattercore.BindingConfig{
@@ -526,7 +526,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 			if err := json.Unmarshal([]byte(v), &stored); err != nil {
 				// A list that does not decode restores nothing; the next
 				// change overwrites it.
-				p.logger.Warn("binding.restore", slog.String("key", key), slog.Any("err", err))
+				p.logger.WarnContext(ctx, "binding.restore", slog.String("key", key), slog.Any("err", err))
 				return nil, nil
 			}
 			out := make([]bindingdef.TargetStruct, 0, len(stored))
@@ -545,7 +545,7 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 				err = p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(key), string(b))
 			}
 			if err != nil {
-				p.logger.Warn("binding.persist", slog.String("key", key), slog.Any("err", err))
+				p.logger.WarnContext(ctx, "binding.persist", slog.String("key", key), slog.Any("err", err))
 			}
 			return err
 		},

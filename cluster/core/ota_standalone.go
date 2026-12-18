@@ -214,18 +214,18 @@ func (m *otaStandaloneManager) EndQuery(a *OTAUpdateAttempt) {
 // nil: the transfer's last block stands in for its session's activity and
 // the query's session is active now). A query admitted for the
 // requestor's restart cancels its running transfer.
-func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
+func (m *otaStandaloneManager) AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
 	m.mu.Lock()
 	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
 	if running != nil && !restart && !admitted {
-		m.logger.Info("ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", running.String()))
+		m.logger.InfoContext(ctx, "ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", running.String()))
 	}
 	m.unlock(nil)
 	if !restart {
 		return admitted
 	}
 	if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
-		m.logger.Warn("ota.provider.reboot_cancel_failed", slog.Any("err", err))
+		m.logger.WarnContext(ctx, "ota.provider.reboot_cancel_failed", slog.Any("err", err))
 		return false
 	}
 	m.mu.Lock()
@@ -302,7 +302,7 @@ func (m *otaStandaloneManager) AttemptFor(peer OTAPeer, token []byte) *OTAUpdate
 }
 
 // ApplyUpdate implements [OTAUpdateManager].
-func (m *otaStandaloneManager) ApplyUpdate(_ context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool {
+func (m *otaStandaloneManager) ApplyUpdate(ctx context.Context, peer OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool {
 	m.mu.Lock()
 	a, allowed := m.set.ApplyUpdate(peer, token, newVersion)
 	var reports []otaStatusReport
@@ -312,7 +312,7 @@ func (m *otaStandaloneManager) ApplyUpdate(_ context.Context, peer OTAPeer, toke
 	case a != nil:
 		reports = append(reports, m.setStatus(a, OTAUpdateCancelled, 0))
 	default:
-		m.logger.Info("ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
+		m.logger.InfoContext(ctx, "ota.provider.apply_version_zero_unknown_token", slog.Uint64("node_id", uint64(peer.NodeID)))
 	}
 	m.unlock(reports)
 	return allowed
@@ -340,14 +340,14 @@ func (m *otaStandaloneManager) BDXTransferOptionsFor(peer OTAPeer) bdx.ScopeConf
 // attempts end (their transfer listeners with them) and each of its
 // requestors loses the BDX scope its query enabled — a transfer of it that
 // still runs is closed (owner decision 167).
-func (m *otaStandaloneManager) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
+func (m *otaStandaloneManager) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.mu.Lock()
 	peers := m.set.DropFabric(fabricIndex)
 	m.unlock(nil)
 	if m.bdx != nil {
 		for _, peer := range peers {
 			if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
-				m.logger.Info("ota.provider.bdx_close_failed", slog.Any("err", err))
+				m.logger.InfoContext(ctx, "ota.provider.bdx_close_failed", slog.Any("err", err))
 			}
 		}
 	}

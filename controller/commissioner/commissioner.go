@@ -456,7 +456,7 @@ func (c *Commissioner) disarmPASE(ctx context.Context, s *exchange.Session, ch C
 		defer cancel()
 	}
 	if _, err := c.sessionInteraction(mgr, s).Invoke(ctx, rootEndpoint, gencomm.ArmFailSafeRequest{Breadcrumb: initialBreadcrumb}, interaction.InvokeOptions{}); err != nil {
-		c.log.Error("matter.controller.commissioning.reset_failsafe_failed", slog.Any("err", err))
+		c.log.ErrorContext(ctx, "matter.controller.commissioning.reset_failsafe_failed", slog.Any("err", err))
 	}
 }
 
@@ -516,7 +516,7 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 // a device's candidates (CommissioningConnection.ts) — has no counterpart:
 // a Channel is the attempt's only address here.
 func (c *Commissioner) establishOverChannel(ctx context.Context, ch Channel, timeout time.Duration, passcode uint32, log *slog.Logger) (*exchange.Session, error) {
-	log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
+	log.InfoContext(ctx, "matter.controller.commissioning.establish_pase", slog.String("peer", ch.Route().String()), slog.String("channel", "ble"))
 	pctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	paired := make(chan struct{})
@@ -632,7 +632,7 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 // (:413-492): PASE over UDP with the device's TXT session parameters
 // (:454-463); a wrong passcode is handshake.ErrPasscodeMismatch.
 func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, log *slog.Logger, onPBKDF func()) (*exchange.Session, error) {
-	log.Info("matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
+	log.InfoContext(ctx, "matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
 	return handshake.PASE(ctx, c.ctx.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
 		PeerParameters:       txtParameters(cand.device.TXTData),
 		SuppressPeerLoss:     suppressPeerLoss,
@@ -788,7 +788,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		return Result{}, err
 	}
 	defer c.releaseAddress(address)
-	c.logFor(opts).Info("matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
+	c.logFor(opts).InfoContext(ctx, "matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
 	mgr := c.ctx.Exchanges
 	if opts.Channel != nil {
 		mgr = opts.Channel.Exchanges()

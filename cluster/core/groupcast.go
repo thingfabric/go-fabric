@@ -339,10 +339,9 @@ func (*Groupcast) featureMap() uint32 {
 
 // readPlain is MatterRead's read with no request behind it, a local one,
 // which sees Membership whole.
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (g *Groupcast) readPlain(attrID datatype.AttributeID) (any, bool) {
-	return g.read(context.Background(), attrID, false, 0, true)
+// ctx carries the group port's I/O only (#814).
+func (g *Groupcast) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return g.read(ctx, attrID, false, 0, true)
 }
 
 // readScoped is MatterRead's read by its reader for the
@@ -366,7 +365,7 @@ func (g *Groupcast) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return g.readPlain(attrID)
+	return g.readPlain(ctx, attrID)
 }
 
 func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, local bool) (any, bool) {

@@ -540,7 +540,7 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 // MatterInvoke implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := gencommCmdName(cmdID)
-	g.logger().Info("matter.gencomm.cmd",
+	g.logger().InfoContext(ctx, "matter.gencomm.cmd",
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
 	var (
@@ -554,11 +554,11 @@ func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.
 		resp, err = g.dispatchCmd(ctx, cmdID, fields)
 	}
 	if err != nil {
-		g.logger().Warn("matter.gencomm.cmd_err",
+		g.logger().WarnContext(ctx, "matter.gencomm.cmd_err",
 			slog.String("command_name", cmdName),
 			slog.Any("err", err))
 	} else {
-		g.logger().Info("matter.gencomm.cmd_ok",
+		g.logger().InfoContext(ctx, "matter.gencomm.cmd_ok",
 			slog.String("command_name", cmdName),
 			slog.String("response_type", fmt.Sprintf("%T", resp)))
 	}
@@ -898,9 +898,31 @@ type failSafeWatch struct {
 // watcher serves the window: before, every arm and re-arm started a
 // goroutine that slept to its own deadline, so a commissioner that
 // re-armed every few seconds left one parked per re-arm until that
-// deadline (review II, W2-conc-15). Caller holds g.mu.
+// deadline (review II, W2-conc-15).
+//
+// The watcher runs under ctx without its cancellation and deadline
+// (context.WithoutCancel): the arm's context carries the request's values
+// to the expiry hook, but it does not bound the window — an arm whose
+// caller's context ends before the deadline (a host's ArmFailSafeFor
+// under a timeout, a request context that ends with its exchange) still
+// expires and rolls back (#814). The watcher ends only by its timer,
+// by stopFailSafeWatchLocked (re-arm, disarm, expiry) and by close.
+//
+// Mirrors matter.js packages/protocol/src/common/FailsafeTimer.ts:#startFailsafeTimer
+// (:96-100): the timer belongs to the FailsafeTimer, not to the arming
+// exchange, and ends by expire, complete, reArm or close (:38-94);
+// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:#armFailSafe
+// arms a new fail-safe with the session, not the exchange (:101-107), and
+// the timer gets the fabric and the expiry callback only
+// (packages/protocol/src/common/FailsafeContext.ts:69-74); a re-arm passes
+// its exchange (:90-95), which reArm uses only to expire at once on
+// expiry 0 (FailsafeTimer.ts:61-65) — the timer it restarts (:70) is not
+// bound to it. Handing the arm's values to the expiry hook has no
+// matter.js counterpart.
+// Caller holds g.mu.
 func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()
+	ctx = context.WithoutCancel(ctx)
 	w := &failSafeWatch{
 		timer:       g.clock.NewTimer(clock.Until(g.clock, expiresAt)),
 		stop:        make(chan struct{}),
@@ -959,15 +981,13 @@ func (g *GeneralCommissioning) stopFailSafeWatchLocked() {
 	close(w.stop)
 }
 
-// watchFailSafeExpiry blocks until w's timer fires (or w is stopped, or
-// ctx is cancelled) and runs the expiry (the role's FailSafeExpired) iff the fail-safe is
+// watchFailSafeExpiry blocks until w's timer fires (or w is stopped) and
+// runs the expiry (the role's FailSafeExpired) iff the fail-safe is
 // still armed and due at that moment. Runs in the one goroutine
 // [GeneralCommissioning.startFailSafeWatchLocked] starts per window.
 func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex, w *failSafeWatch) {
 	defer w.timer.Stop()
 	select {
-	case <-ctx.Done():
-		return
 	case <-w.stop:
 		return
 	case <-w.timer.C():
@@ -1226,7 +1246,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		if err := commit(ctx); err != nil {
 			if termsWritten {
 				if werr := g.persistTermsLocked(context.WithoutCancel(ctx), g.tcCommitted); werr != nil {
-					g.logger().Error("matter.gencomm.terms.write_back_failed", slog.Any("err", werr))
+					g.logger().ErrorContext(ctx, "matter.gencomm.terms.write_back_failed", slog.Any("err", werr))
 				}
 			}
 			g.mu.Unlock()

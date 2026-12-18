@@ -144,7 +144,7 @@ func (c *Interaction) invokeBatch(ctx context.Context, cmds []CommandRequest, re
 			var ok bool
 			i, ok = index[e.CommandRef]
 			if !e.HasCommandRef || !ok {
-				c.log.Warn("matter.controller.interaction.invoke_response_discarded",
+				c.log.WarnContext(ctx, "matter.controller.interaction.invoke_response_discarded",
 					slog.Uint64("endpoint", uint64(e.Path.Endpoint)), slog.Uint64("cluster", uint64(e.Path.Cluster)), slog.Uint64("command", uint64(e.Path.Command)))
 				continue
 			}

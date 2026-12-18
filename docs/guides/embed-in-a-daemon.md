@@ -97,6 +97,15 @@ under the values of the request that armed it. The hook cannot end
 serving: the node keeps only the values of what it returns and cancels its
 own context at `Stop`. A hook that returns nil fails `Start`.
 
+The node's own calls into the daemon's ports outside a request carry
+values too: its event-number store and its session-resumption lookups
+those of `node.New`'s context, the subscription persistence, group
+membership and BLE calls those of the hook. Every log record the module
+writes with a context in scope uses that context, so a `slog.Handler`
+that reads `surfaceKey{}` sees it.
+A daemon that also runs a `controller.Controller` sets the controller's
+`Config.HandlerContext` the same way; `controller.New` calls it once.
+
 Commits: [`3cfa56c`](https://github.com/SukramJ/go-zendure2mqtt/commit/3cfa56c7d53387fdf83b11367964a76c378f1d29)
 (the block), [`6de3e76`](https://github.com/SukramJ/go-zendure2mqtt/commit/6de3e768459e99250cf83693451665588872567d)
 (`NodeConfig`).

@@ -124,6 +124,9 @@ func (b *Bridge) groupMemberships(ctx context.Context) ([]groups.Membership, err
 	return b.groupMessagingPort().Memberships(ctx)
 }
 
+// groupContext implements [groupHost].
+func (b *Bridge) groupContext() context.Context { return b.handlerContext() }
+
 // groupLogger implements [groupHost].
 func (b *Bridge) groupLogger() *slog.Logger { return b.logger }
 
@@ -168,14 +171,14 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	}
 	msg, err := port.Decode(ctx, buf)
 	if err != nil {
-		b.logger.Debug("matter.rx.group.drop", slog.String("src", srcString(src)), slog.Any("err", err))
+		b.logger.DebugContext(ctx, "matter.rx.group.drop", slog.String("src", srcString(src)), slog.Any("err", err))
 		if ev, ok := decodeFailureEvent(srcIP, err); ok {
 			port.ReportGroupMessage(ev)
 		}
 		return err
 	}
 	if msg.Duplicate {
-		b.logger.Debug("matter.rx.group.duplicate",
+		b.logger.DebugContext(ctx, "matter.rx.group.duplicate",
 			slog.String("src", srcString(src)), slog.Int("group_id", int(msg.GroupID)),
 			slog.Uint64("source_node_id", uint64(msg.SourceNodeID)), slog.Uint64("counter", uint64(msg.Header.MessageCounter)))
 		// Mirrors the ExchangeManager DuplicateMessageError branch for a
@@ -199,14 +202,14 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		return fmt.Errorf("bridge: group message: protocol header consumed %d > %d bytes", bodyOffset, len(msg.Payload))
 	}
 	if (proto.HasVendorID && proto.VendorID != 0) || proto.ProtocolID != im.InteractionModelProtocolID || !proto.Initiator {
-		b.logger.Debug("matter.rx.group.not_interaction",
+		b.logger.DebugContext(ctx, "matter.rx.group.not_interaction",
 			slog.Int("protocol_id", int(proto.ProtocolID)), slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	}
 	if action := classifyIMOpcode(proto.Opcode, message.SessionGroup, 0); action != imGateProceed {
 		// Read, Subscribe and Timed are unicast-only (§8.5.7): matter.js
 		// throws InvalidAction and, on a group session, sends nothing.
-		b.logger.Debug("matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
+		b.logger.DebugContext(ctx, "matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	}
 	dispatcher := b.groupDispatcher()
@@ -259,7 +262,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	default:
 		return nil
 	}
-	b.logger.Debug("matter.rx.group",
+	b.logger.DebugContext(ctx, "matter.rx.group",
 		slog.String("src", srcString(src)), slog.Int("fabric_index", int(msg.FabricIndex)),
 		slog.Int("group_id", int(msg.GroupID)), slog.Int("opcode", int(proto.Opcode)),
 		slog.Bool("valid_mapping", msg.HasValidMapping), slog.String("status", status.String()))

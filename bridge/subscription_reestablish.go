@@ -108,7 +108,7 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 	b.resumption.former = nil
 	if len(former) == 0 {
 		b.resumption.mu.Unlock()
-		b.logger.Debug("matter.subscription.reestablish.none")
+		b.logger.DebugContext(ctx, "matter.subscription.reestablish.none")
 		return ReestablishResult{}
 	}
 	block := &peerBlockList{peers: make(map[peerKey]struct{})}
@@ -155,7 +155,7 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 	for _, id := range done {
 		idStrs = append(idStrs, strconv.FormatUint(uint64(id), 10))
 	}
-	b.logger.Info("matter.subscription.reestablished",
+	b.logger.InfoContext(ctx, "matter.subscription.reestablished",
 		slog.Int("reestablished", len(done)),
 		slog.Int("former", len(former)),
 		slog.String("ids", strings.Join(idStrs, ",")))
@@ -165,7 +165,7 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 // reestablishPeer runs one peer's share of ReestablishFormerSubscriptions.
 func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscription.PeerSubscription, block *peerBlockList) []uint32 {
 	if block.has(k) {
-		b.logger.Debug("matter.subscription.reestablish.skip_peer",
+		b.logger.DebugContext(ctx, "matter.subscription.reestablish.skip_peer",
 			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)))
 		return nil
 	}
@@ -174,7 +174,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	cancel()
 	if err != nil {
 		block.add(k)
-		b.logger.Debug("matter.subscription.reestablish.connect_failed",
+		b.logger.DebugContext(ctx, "matter.subscription.reestablish.connect_failed",
 			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
 		return nil
@@ -188,7 +188,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	// (`peerSubscriptions.reverse()`); review II, R2-P2-sess-01.
 	for _, rec := range slices.Backward(recs) {
 		if block.has(k) {
-			b.logger.Debug("matter.subscription.reestablish.skip",
+			b.logger.DebugContext(ctx, "matter.subscription.reestablish.skip",
 				slog.Int("subscription_id", int(rec.SubscriptionID)))
 			continue
 		}
@@ -203,7 +203,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 			ok = append(ok, rec.SubscriptionID)
 			continue
 		}
-		b.logger.Debug("matter.subscription.reestablish.failed",
+		b.logger.DebugContext(ctx, "matter.subscription.reestablish.failed",
 			slog.Int("subscription_id", int(rec.SubscriptionID)),
 			slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
@@ -348,7 +348,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	b.activateSubscription(sub, b.clk().Now())
 	b.signalSubscriptionEstablished(sub.ID, rec.MaxIntervalCeiling, "reestablished")
-	b.logger.Info("matter.subscription.reestablished_one",
+	b.logger.InfoContext(ctx, "matter.subscription.reestablished_one",
 		slog.Int("subscription_id", int(sub.ID)),
 		slog.Int("session_id", int(link.sessionID)),
 		slog.Int("max_interval", int(sub.MaxIntervalCeiling)),

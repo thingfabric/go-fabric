@@ -103,7 +103,7 @@ func (p persisted) loadSurface(ctx context.Context, storeKey string) (digest [32
 	}
 	var st storedSurface
 	if err := json.Unmarshal([]byte(v), &st); err != nil {
-		p.logger.Warn("surface.restore", slog.String("key", storeKey), slog.Any("err", err))
+		p.logger.WarnContext(ctx, "surface.restore", slog.String("key", storeKey), slog.Any("err", err))
 		return digest, nil, false, nil
 	}
 	if len(st.Surface.Endpoints) == 1 {
@@ -112,7 +112,7 @@ func (p persisted) loadSurface(ctx context.Context, storeKey string) (digest [32
 	}
 	b, derr := hex.DecodeString(st.Digest)
 	if derr != nil || len(b) != len(digest) {
-		p.logger.Warn("surface.restore", slog.String("key", storeKey), slog.String("value", st.Digest))
+		p.logger.WarnContext(ctx, "surface.restore", slog.String("key", storeKey), slog.String("value", st.Digest))
 		return digest, nil, false, nil //nolint:nilerr // a stored digest that does not decode counts as none, as an undecodable surface does
 	}
 	copy(digest[:], b)
@@ -136,7 +136,7 @@ func (p persisted) storeSurface(ctx context.Context, storeKey string, ep surface
 		err = p.st.SetSetting(ctx, store.Setting(storeKey), v)
 	}
 	if err != nil {
-		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
+		p.logger.WarnContext(ctx, "surface.persist", slog.String("key", storeKey), slog.Any("err", err))
 	}
 }
 
@@ -150,7 +150,7 @@ func (p persisted) forgetSurface(ctx context.Context, key string) {
 		return
 	}
 	if err := p.st.SetSetting(ctx, store.Setting(storeKey), ""); err != nil {
-		p.logger.Warn("surface.persist", slog.String("key", storeKey), slog.Any("err", err))
+		p.logger.WarnContext(ctx, "surface.persist", slog.String("key", storeKey), slog.Any("err", err))
 	}
 }
 
@@ -208,7 +208,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 		case err != nil:
 			// Neither a first assembly nor a known surface: nothing is
 			// stored over it, and the next announcement compares again.
-			n.logger.Warn("surface.restore", slog.String("key", e.storeKey), slog.Any("err", err))
+			n.logger.WarnContext(ctx, "surface.restore", slog.String("key", e.storeKey), slog.Any("err", err))
 		case !ok:
 			n.persisted.storeSurface(ctx, e.storeKey, e.surface)
 		case before != after:
@@ -237,13 +237,13 @@ func (n *Node) announceSurface(ctx context.Context) {
 	versions, err := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
 		for _, d := range raise {
 			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
-				n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+				n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		n.logger.Warn("surface.configuration_version", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
 	}
 	// The raised versions and the new surfaces are one write: a surface
 	// stored without its raised version would keep the next start from
@@ -254,13 +254,13 @@ func (n *Node) announceSurface(ctx context.Context) {
 	for i := range drifts {
 		v, err := surfaceValue(drifts[i].surface)
 		if err != nil {
-			n.logger.Warn("surface.persist", slog.String("key", drifts[i].storeKey), slog.Any("err", err))
+			n.logger.WarnContext(ctx, "surface.persist", slog.String("key", drifts[i].storeKey), slog.Any("err", err))
 			continue
 		}
 		values[store.Setting(drifts[i].storeKey)] = v
 	}
 	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
-		n.logger.Warn("configuration_version.persist", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "configuration_version.persist", slog.Any("err", err))
 	}
 	at := n.cfg.Clock.Now()
 	announced := make([]SurfaceChange, 0, len(drifts))
@@ -284,7 +284,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 		for i := range d.changes {
 			lines = append(lines, d.changes[i].String())
 		}
-		n.logger.Info("surface changed",
+		n.logger.InfoContext(ctx, "surface changed",
 			slog.String("key", d.key),
 			slog.Int("endpoint", int(d.ep.ID)),
 			slog.String("from", hex.EncodeToString(d.before[:])[:12]),

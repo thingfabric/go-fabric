@@ -39,6 +39,11 @@ func (h *lockCheckingGroupHost) clk() clock.Clock {
 	return h.Bridge.clk()
 }
 
+func (h *lockCheckingGroupHost) groupContext() context.Context {
+	h.check("groupContext")
+	return h.Bridge.groupContext()
+}
+
 func (h *lockCheckingGroupHost) groupLogger() *slog.Logger {
 	h.check("groupLogger")
 	return h.Bridge.groupLogger()

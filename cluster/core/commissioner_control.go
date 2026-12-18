@@ -304,7 +304,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
-		c.log.Warn("matter.commissioner_control.approval_not_case",
+		c.log.WarnContext(ctx, "matter.commissioner_control.approval_not_case",
 			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
@@ -321,17 +321,29 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.step, c.request = ccApproving, request
 	c.wg.Add(1)
 	c.mu.Unlock()
-	c.log.Info("matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
+	c.log.InfoContext(ctx, "matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
 		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
 		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
-	go c.approve(request) //nolint:contextcheck // the approval outlives the request; the server's own context bounds it
+	actx, release := c.detach(ctx)
+	go c.approve(actx, release, request)
 	return nil, nil
 }
 
-// approve asks the Approver and reports its decision.
-func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
+// detach is the context of work a command starts that outlives it: the
+// request's values — the host's handler context among them (#814) —
+// without its cancellation, ended by the server's own context (Close).
+// The work calls the returned cancel when it ends.
+func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(req))
+	stop := context.AfterFunc(c.ctx, cancel)
+	return ctx, func() { stop(); cancel() }
+}
+
+// approve asks the Approver and reports its decision; ctx is
+// [CommissionerControl.detach]'s.
+func (c *CommissionerControl) approve(ctx context.Context, release context.CancelFunc, request CommissioningApprovalRequest) {
 	defer c.wg.Done()
-	ctx := c.ctx
+	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, c.cfg.ApprovalTimeout)
@@ -363,7 +375,7 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 	if status != contract.StatusTimeout {
 		switch {
 		case d.err != nil:
-			c.log.Warn("matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
+			c.log.WarnContext(ctx, "matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
 		case d.approved:
 			status = contract.StatusSuccess
 		}
@@ -375,11 +387,11 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 		c.step, c.request = ccIdle, CommissioningApprovalRequest{}
 	}
 	c.mu.Unlock()
-	c.log.Info("matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
+	c.log.InfoContext(ctx, "matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
 	if err := c.EmitEvent(commctrldef.EventCommissioningRequestResult, commctrldef.CommissioningRequestResultEvent{
 		RequestId: request.RequestID, ClientNodeId: request.ClientNodeID, StatusCode: status, FabricIndex: request.FabricIndex,
 	}); err != nil && !errors.Is(err, specserver.ErrNotMounted) { // not in the topology: no event log
-		c.log.Warn("matter.commissioner_control.event_failed", slog.Any("err", err))
+		c.log.WarnContext(ctx, "matter.commissioner_control.event_failed", slog.Any("err", err))
 	}
 }
 
@@ -403,7 +415,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
-		c.log.Warn("matter.commissioner_control.commission_not_case",
+		c.log.WarnContext(ctx, "matter.commissioner_control.commission_not_case",
 			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
@@ -424,7 +436,8 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	}
 	c.wg.Add(1)
 	c.mu.Unlock()
-	go c.commission(rc) //nolint:contextcheck // the commissioning follows the response; the server's own context bounds it
+	cctx, release := c.detach(ctx)
+	go c.commission(cctx, release, rc)
 	return resp, nil
 }
 
@@ -505,15 +518,16 @@ func (c *CommissionerControl) mintPasscode() (passcode uint32, discriminator uin
 // commission is CCD HandleCommissionNode (:177-204), scheduled after the
 // response (CCC:217-226): the host commissions the client's node; the
 // state is reset whatever the outcome.
-func (c *CommissionerControl) commission(rc ReverseCommissioning) {
+func (c *CommissionerControl) commission(ctx context.Context, release context.CancelFunc, rc ReverseCommissioning) {
 	defer c.wg.Done()
+	defer release()
 	defer c.reset()
-	ctx, cancel := context.WithTimeout(c.ctx, rc.CommissioningTimeout)
+	ctx, cancel := context.WithTimeout(ctx, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
-		c.log.Warn("matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
+		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
 			slog.String("message", "Failed to reverse commission the fabric bridge"))
 		return
 	}
-	c.log.Info("matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))
+	c.log.InfoContext(ctx, "matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))
 }

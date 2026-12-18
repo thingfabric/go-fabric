@@ -131,7 +131,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	}
 	initial, err := s.read(ctx)
 	if err != nil {
-		s.logger.Warn("threadbr.diagnostics.refresh_failed", slog.Any("err", err))
+		s.logger.WarnContext(ctx, "threadbr.diagnostics.refresh_failed", slog.Any("err", err))
 	}
 	var handlers map[datatype.CommandID]specserver.CommandHandler
 	if cfg.Features&tnd.FeatureErrorCounts != 0 {

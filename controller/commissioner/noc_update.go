@@ -455,7 +455,7 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 	}
 	switch done.kind {
 	case completionCompleted:
-		u.c.log.Info("matter.controller.noc_update.updated", slog.String("peer", peerName(address)), slog.Bool("recovered", recovered))
+		u.c.log.InfoContext(ctx, "matter.controller.noc_update.updated", slog.String("peer", peerName(address)), slog.Bool("recovered", recovered))
 		if installed.refusal != nil {
 			return CertificateUpdateResult{}, &CertificateUpdateError{
 				Outcome: CertificateUpdateNewInPlace, FabricIndexOnPeer: fabricIndex, Cause: installed.refusal,
@@ -601,7 +601,7 @@ func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
 	u.seam.disconnect(dctx, u.peer, fabricChangedError{reason: reason})
 	cancel()
 	if err := u.seam.deleteResumptionRecord(context.WithoutCancel(ctx), u.address); err != nil {
-		u.c.log.Info("matter.controller.noc_update.resumption_delete_failed", slog.String("peer", peerName(u.address)), slog.Any("err", err))
+		u.c.log.InfoContext(dctx, "matter.controller.noc_update.resumption_delete_failed", slog.String("peer", peerName(u.address)), slog.Any("err", err))
 	}
 	u.seam.closeForPeer(u.address)
 }
@@ -865,7 +865,7 @@ func (u *nocUpdate) disarmFailsafe(ctx context.Context, ia *interaction.Interact
 		}
 		err = errors.New(commissioningErrorText(resp.ErrorCode, resp.DebugText))
 	}
-	u.c.log.Info("matter.controller.noc_update.disarm_failed", slog.String("peer", peerName(u.address)), slog.Any("err", err))
+	u.c.log.InfoContext(ctx, "matter.controller.noc_update.disarm_failed", slog.String("peer", peerName(u.address)), slog.Any("err", err))
 	return false
 }
 

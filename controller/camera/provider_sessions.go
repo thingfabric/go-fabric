@@ -179,7 +179,7 @@ func offerWithClockRetry(ctx context.Context, fields spec.Encodable, invoke func
 		return resp, refusal
 	}
 	if err := syncTime(ctx); err != nil {
-		log.Info("camera.offer.clock_push_failed", slog.Any("err", err))
+		log.InfoContext(ctx, "camera.offer.clock_push_failed", slog.Any("err", err))
 		return nil, refusal
 	}
 	resp, err := invoke(ctx)
@@ -520,7 +520,7 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, cleanup func(con
 	cctx, cancel := cleanup(ctx)
 	defer cancel()
 	if _, err := p.nodes.invokeProvider(cctx, t, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonOutOfResources}); err != nil {
-		p.log.Warn("camera.session.cleanup_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
+		p.log.WarnContext(cctx, "camera.session.cleanup_failed", slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 	}
 }
 
@@ -742,7 +742,7 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, fields wpdef.P
 	}
 	if session, ok := p.trackableSession(t, fields, resp); ok && !p.tracks(k) {
 		if err := p.requestor.upsert(session); err != nil {
-			p.log.Warn("camera.reoffer.untracked", slog.Int("webrtc_session_id", int(k.id)), slog.Any("err", err))
+			p.log.WarnContext(ctx, "camera.reoffer.untracked", slog.Int("webrtc_session_id", int(k.id)), slog.Any("err", err))
 		}
 	}
 	if !p.tracks(k) {

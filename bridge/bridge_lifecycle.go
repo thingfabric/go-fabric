@@ -251,7 +251,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// more, so a failed Start leaves the store untouched. Mirrors matter.js
 	// ServerNetworkRuntime running SubscriptionsServer.beginRun ahead of
 	// installing the InteractionServer.
-	b.beginSubscriptionRun()
+	b.beginSubscriptionRun(base)
 
 	serveCtx, cancel := context.WithCancel(base)
 	// Before the serve goroutines start: the first datagram they hand to
@@ -267,7 +267,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 			// The listener's own close ends Serve with nil, so an error
 			// here means the socket is gone or failed every read: the node
 			// no longer receives, which the operator must see.
-			b.logger.Warn("matter.udp.serve.exit", slog.Any("err", err))
+			b.logger.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", err))
 		}
 	}()
 
@@ -283,7 +283,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 			// so an error means TCP is not served: the operator must see
 			// it (review II, R2-P3-ctl-lan-04).
 			if err := tcpListener.Serve(serveCtx, b.handleTCPMessage, b.handleTCPClose); err != nil {
-				b.logger.Warn("matter.tcp.serve.exit", slog.Any("err", err))
+				b.logger.WarnContext(serveCtx, "matter.tcp.serve.exit", slog.Any("err", err))
 			}
 		}()
 	}
@@ -320,13 +320,13 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// follow membership changes from here on (ServerGroupNetworking).
 	b.startGroupNetworking(listener)
 
-	b.logger.Info(
+	b.logger.InfoContext(ctx,
 		"matter.bridge.started",
 		slog.String("listen", listener.LocalAddr().String()),
 		slog.Int("endpoints", b.endpointCount()),
 	)
 	if tcpListener != nil {
-		b.logger.Info("matter.tcp.listening",
+		b.logger.InfoContext(ctx, "matter.tcp.listening",
 			slog.String("listen", tcpListener.Addr().String()),
 			slog.Bool("incoming", b.cfg.TCP.Incoming),
 			slog.Bool("outgoing", b.cfg.TCP.Outgoing))
@@ -337,7 +337,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 		// Advertise failure is non-fatal — the bridge is live and a
 		// commissioner can still find it via direct addressing. Log
 		// loudly so operators know to investigate.
-		b.logger.Warn("matter.mdns.publish",
+		b.logger.WarnContext(ctx, "matter.mdns.publish",
 			slog.Any("err", err),
 			slog.String("hint", "bridge is operational; commissioners may need a direct address until DNS-SD recovers"))
 	}
@@ -437,11 +437,11 @@ func (b *Bridge) claimStart(ctx context.Context) (release func(), err error) {
 }
 
 // startAckPump runs the ACK pump of the run Start is bringing up until
-// Stop cancels it.
-//
-//nolint:contextcheck // the pump runs in a fresh context torn down explicitly via the stored pumpCancel (Stop)
+// Stop cancels it. Its context carries the run's values ([Bridge.runValues];
+// Start calls it after the serve context is in place) and is torn down
+// explicitly through the stored pumpCancel, after the serve context.
 func (b *Bridge) startAckPump() {
-	pumpCtx, pumpCancel := context.WithCancel(context.Background())
+	pumpCtx, pumpCancel := context.WithCancel(b.runValues())
 	pumpDone := make(chan struct{})
 	go func() {
 		defer close(pumpDone)
@@ -666,7 +666,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// A BDX responder (an OTA image transfer) runs under the handler
 	// context the cancel above ended; it is gone before Stop returns.
 	if !b.waitBDXResponders(ctx) {
-		b.logger.Warn("matter.bridge.stop.bdx_responder_timeout", slog.Any("err", ctx.Err()))
+		b.logger.WarnContext(ctx, "matter.bridge.stop.bdx_responder_timeout", slog.Any("err", ctx.Err()))
 		incomplete = append(incomplete, fmt.Errorf("bridge: BDX responders: %w", ctx.Err()))
 	}
 
@@ -681,7 +681,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
 	// Node.stop (:193-196), which takes the node offline and disposes none.
 	if err := b.reconcileQuiescers(ctx, b.Topology()); err != nil {
-		b.logger.Warn("matter.bridge.stop.server_close_incomplete", slog.Any("err", err))
+		b.logger.WarnContext(ctx, "matter.bridge.stop.server_close_incomplete", slog.Any("err", err))
 		incomplete = append(incomplete, err)
 	}
 
@@ -725,8 +725,9 @@ func (b *Bridge) closeAdvertiser() {
 	active := b.advertiser.Active()
 	for i := range active {
 		svc := &active[i]
-		withdrawCtx, withdrawCancel := clock.WithTimeout(context.Background(), b.clk(), b.cfg.AdvertiseTimeout)
-		//nolint:contextcheck // shutdown path: mDNS withdraw must run on a fresh timeout ctx, not the cancelled serve ctx
+		// Shutdown path: the run's values, not its (cancelled)
+		// cancellation, bounded by the withdraw's own timeout.
+		withdrawCtx, withdrawCancel := clock.WithTimeout(b.runValues(), b.clk(), b.cfg.AdvertiseTimeout)
 		if err := b.advertiser.Withdraw(withdrawCtx, svc.InstanceName, svc.ServiceType); err != nil {
 			b.logger.Debug("matter.mdns.withdraw",
 				slog.String("instance", svc.InstanceName),
@@ -791,22 +792,22 @@ func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 func (b *Bridge) waitServeStopped(ctx context.Context, listener *udp.Listener, tcpListener *tcp.Listener, done, tcpDone <-chan struct{}) []error {
 	var incomplete []error
 	if done != nil && !closedBefore(ctx, done) {
-		b.logger.Warn("matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
+		b.logger.WarnContext(ctx, "matter.bridge.stop.serve_timeout", slog.Any("err", ctx.Err()))
 		incomplete = append(incomplete, fmt.Errorf("bridge: UDP serve loop: %w", ctx.Err()))
 	}
 	if listener != nil {
 		if err := listener.WaitIdle(ctx); err != nil {
-			b.logger.Warn("matter.bridge.stop.handlers_timeout", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.bridge.stop.handlers_timeout", slog.Any("err", err))
 			incomplete = append(incomplete, fmt.Errorf("bridge: UDP handlers: %w", err))
 		}
 	}
 	if tcpDone != nil && !closedBefore(ctx, tcpDone) {
-		b.logger.Warn("matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
+		b.logger.WarnContext(ctx, "matter.bridge.stop.tcp_serve_timeout", slog.Any("err", ctx.Err()))
 		incomplete = append(incomplete, fmt.Errorf("bridge: TCP serve loop: %w", ctx.Err()))
 	}
 	if tcpListener != nil {
 		if err := tcpListener.WaitIdle(ctx); err != nil {
-			b.logger.Warn("matter.bridge.stop.tcp_handlers_timeout", slog.Any("err", err))
+			b.logger.WarnContext(ctx, "matter.bridge.stop.tcp_handlers_timeout", slog.Any("err", err))
 			incomplete = append(incomplete, fmt.Errorf("bridge: TCP handlers: %w", err))
 		}
 	}
@@ -881,4 +882,13 @@ func (b *Bridge) handlerContext() context.Context {
 		return b.handlerCtx
 	}
 	return context.Background()
+}
+
+// runValues is the handler context without its cancellation
+// (context.WithoutCancel): the host's values ([Config].HandlerContext)
+// for work that runs to its end even once Stop has cancelled the run —
+// a store write, a disconnect, an mDNS withdrawal, a fail-safe rollback.
+// What bounds such work is its own timeout, never the run (#814).
+func (b *Bridge) runValues() context.Context {
+	return context.WithoutCancel(b.handlerContext())
 }

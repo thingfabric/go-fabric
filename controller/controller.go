@@ -332,6 +332,20 @@ type Config struct {
 	// icd.checkins_missed); nil records nothing. node/metrics/expvar
 	// implements it.
 	Metrics contract.Metrics
+	// HandlerContext, when set, derives the context the controller's
+	// handlers run under from the base the controller would use without it
+	// (context.Background()) — net/http's Server.BaseContext for Matter,
+	// the controller's twin of [thingfabric.dev/go-fabric/node.Config].HandlerContext.
+	// Every request a node sends to what the controller serves under its
+	// own identity (the camera requestor, the OTA provider) and every
+	// report a node pushes on a subscription is handled under a context
+	// that carries the values the hook added. It is called once, by
+	// [New], before the controller opens its socket. Only its values
+	// count: the controller derives its own cancellation from
+	// context.WithoutCancel of the result and ends it at [Controller.Close],
+	// so a hook cannot end serving. nil keeps context.Background(); a hook
+	// that returns nil fails New with [ErrConfiguration].
+	HandlerContext func(context.Context) context.Context
 
 	// editRegistry, set only through the test seam
 	// internal/controllerseam.EditRegistry, edits the node registry's
@@ -467,6 +481,15 @@ type Controller struct {
 	// open and read them before Close began or returns closed. closeDone
 	// is closed when the Close that set closed returns; a second Close
 	// waits for it (review II, R2-P2-stop-01).
+	// life carries New's values to the work the controller begins on its
+	// own, after New returned — the diagnostic reports it cuts without a
+	// caller (diagreport_reach.go, diagreport_ota.go), the update
+	// manager's lifetime (ota.go) — and ends when Close returns;
+	// endLife ends it. Work that must finish within Close (a report being
+	// kept) runs under context.WithoutCancel(life): its values, never its
+	// end.
+	life         context.Context
+	endLife      context.CancelFunc
 	closeMu      sync.RWMutex
 	closed       bool
 	closeDone    chan struct{}
@@ -512,6 +535,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err := checkRequired(&cfg); err != nil {
 		return nil, err
 	}
+	handlers, err := handlerBase(cfg.HandlerContext)
+	if err != nil {
+		return nil, err
+	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.Default()
@@ -529,6 +556,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	clk := clock.Or(cfg.Clock)
 	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
 	rec := diagrecord.NewStartRecorder(diagreport.RoleController, diagreport.TriggerStart, clk.Now, captures)
@@ -598,6 +626,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// bound to it (commissioner.Interaction).
 	c.openSubscriptions(interaction.SubscriptionsConfig{
 		Logger: log, Clock: clk, ReportStarted: c.reportStarted, MaxReportBytesPerSession: cfg.MaxReportBytesPerSession,
+		BaseContext: handlers,
 	})
 	//nolint:contextcheck // the constructors take no context; the peers they adopt resolve on their own
 	if c.com, err = commissioner.New(commissioner.Context{
@@ -776,7 +805,7 @@ func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.St
 	// later open scrubs them (review II, fx-csql F2, decision 132).
 	for _, owed := range []func(context.Context) (bool, error){st.ScrubOwed, nodes.ScrubOwed} {
 		if o, err := owed(ctx); err != nil || o {
-			log.Warn("matter.store.seal_scrub_owed",
+			log.WarnContext(ctx, "matter.store.seal_scrub_owed",
 				slog.String("detail", "the sealed values' former bytes may remain in the database file until a later start scrubs it"),
 				slog.Any("err", err))
 			break
@@ -873,7 +902,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 			// the controller deaf, which the operator must see, as the
 			// node's bridge says it (bridge/bridge_lifecycle.go,
 			// matter.udp.serve.exit; R2-P6-test-2519).
-			log.Warn("matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
+			log.WarnContext(serveCtx, "matter.udp.serve.exit", slog.Any("err", cmp.Or(err, errServeEnded)))
 		}
 	}()
 	c.stop = func() { cancel(); <-served; _ = l.Close() }
@@ -911,7 +940,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	if !first {
 		return c.awaitLaterClose(ctx, done)
 	}
-	defer close(done)
+	defer c.finishClose(done)
 	var errs []error
 	if c.subs != nil {
 		// Before a served component stops: a QueryImage that arrived after
@@ -992,6 +1021,41 @@ func (c *Controller) Close(ctx context.Context) error {
 	// ends first): the gauge reads none once the stack is down.
 	c.gauge(MetricSessionsOpen, 0)
 	return errors.Join(errs...)
+}
+
+// finishClose ends the controller's lifetime and releases a later Close,
+// as the first Close returns.
+func (c *Controller) finishClose(done chan struct{}) {
+	if c.endLife != nil {
+		c.endLife()
+	}
+	close(done)
+}
+
+// lifeValues is the context of work that must finish once begun, Close
+// waiting for it: New's values (life), never its end.
+func (c *Controller) lifeValues() context.Context {
+	if c == nil || c.life == nil {
+		return context.Background()
+	}
+	return context.WithoutCancel(c.life)
+}
+
+// handlerBase is the base of the context the controller's handlers run
+// under ([Config].HandlerContext): context.Background(), or what hook
+// derives from it with its cancellation and deadline stripped
+// (context.WithoutCancel) — the registry ends its own derivation at
+// Close. A hook that returns nil is [ErrConfiguration].
+func handlerBase(hook func(context.Context) context.Context) (context.Context, error) {
+	base := context.Background()
+	if hook == nil {
+		return base, nil
+	}
+	derived := hook(base)
+	if derived == nil {
+		return nil, fmt.Errorf("%w: HandlerContext returned a nil context", ErrConfiguration)
+	}
+	return context.WithoutCancel(derived), nil
 }
 
 // awaitLaterClose is a Close after the first: it waits for the first to

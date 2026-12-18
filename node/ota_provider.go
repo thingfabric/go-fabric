@@ -274,7 +274,7 @@ func (n *Node) ensureOTAProviderACL(ctx context.Context) {
 		// No entry is written until the next Start or
 		// CommissioningComplete: a granted requestor refused meanwhile
 		// is refused for this (review II, R2-C2-err-2456).
-		n.logger.Warn("ota.provider.acl_list_failed", slog.Any("err", err))
+		n.logger.WarnContext(ctx, "ota.provider.acl_list_failed", slog.Any("err", err))
 		return
 	}
 	for i := range fabrics {
@@ -296,6 +296,6 @@ func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.
 	// setStateOf(AccessControlServer) runs without a remote actor and
 	// #handleAccessControlListChange returns before its events
 	// (AccessControlServer.ts:286-302 at db91886c).
-	n.logger.Info("ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
+	n.logger.InfoContext(ctx, "ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
 		slog.String("hint", "anyone in the fabric may access the OTA Software Update Provider cluster"))
 }

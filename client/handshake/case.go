@@ -132,7 +132,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabr
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
 			if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
-				log.Debug("matter.controller.case.invalid_param_failed", slog.Any("err", serr))
+				log.DebugContext(ctx, "matter.controller.case.invalid_param_failed", slog.Any("err", serr))
 			}
 		}
 		x.Close()
@@ -147,7 +147,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, r route.Route, fabric Fabr
 		// handshake's end and the save would leave the peer's older record
 		// resumable (WB-7b).
 		if err := opts.Resumption.SaveResumptionRecord(context.WithoutCancel(ctx), rec); err != nil {
-			log.Warn("matter.controller.case.resumption_save_failed", slog.Any("err", err))
+			log.WarnContext(ctx, "matter.controller.case.resumption_save_failed", slog.Any("err", err))
 		}
 	}
 	return s, resumed, nil
@@ -284,7 +284,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 	// The session is registered before Success goes out; a failure to
 	// send Success leaves it valid (:220-233).
 	if err := sendStatus(context.WithoutCancel(ctx), c.x, mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess); err != nil {
-		c.log.Info("matter.controller.case.resume_success_failed", slog.Any("err", err))
+		c.log.InfoContext(ctx, "matter.controller.case.resume_success_failed", slog.Any("err", err))
 	}
 	return s, rec, nil
 }

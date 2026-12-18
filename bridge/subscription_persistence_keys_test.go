@@ -40,7 +40,7 @@ func TestSaveBoundsTheFabricWithoutLoadingRows(t *testing.T) {
 		b.AttachSubscriptionManager(m)
 		st := &loadCountingStore{Store: memstore.New()}
 		b.AttachSubscriptionStore(st)
-		b.beginSubscriptionRun()
+		b.beginSubscriptionRun(context.Background())
 		st.loads.Store(0)
 
 		save := func() uint32 {
@@ -91,7 +91,7 @@ func TestFailedStoreWriteFallsBackToLoading(t *testing.T) {
 		b.AttachSubscriptionManager(m)
 		st := &failingSaveStore{loadCountingStore: loadCountingStore{Store: memstore.New()}}
 		b.AttachSubscriptionStore(st)
-		b.beginSubscriptionRun()
+		b.beginSubscriptionRun(context.Background())
 		st.fail.Store(true)
 		b.persistSubscription(context.Background(), liveSubscription(t, b, m, 0xA1, true))
 		st.fail.Store(false)
