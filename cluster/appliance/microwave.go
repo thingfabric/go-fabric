@@ -93,7 +93,12 @@ type MicrowaveServer struct {
 
 	srv  *specserver.Server
 	oven mwo.Oven
-	// op serialises a command's checks and its CookTime update.
+	// op serialises a command's checks and its CookTime update. The
+	// update is stored under op through a [specserver.Tx] and told when
+	// the Tx commits, after op is released (reentry): an observer may call
+	// the server back from the change — a host setter, or a command that
+	// takes op again. The store stays in op's order; only the telling may
+	// not be, and a [contract.Change] names attributes, not values.
 	op sync.Mutex
 }
 
@@ -295,6 +300,8 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: SetCookingParameters fields %T", fields)
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
 	// Only in Stopped (:206-207).
@@ -365,7 +372,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		return nil, hostError("SetCookingParameters", err)
 	}
 	// On success CookTime becomes the requested one (:312-315).
-	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values(values))
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values(values))
 }
 
 // addMoreTime is chip's HandleAddMoreTime
@@ -375,6 +382,8 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: AddMoreTime fields %T", fields)
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
 	// Not in Error (:323-324).
@@ -390,7 +399,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if err := s.oven.ModifyCookTime(ctx, final); err != nil {
 		return nil, hostError("AddMoreTime", err)
 	}
-	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
 }
 
 // hostError is the answer to the host's refusal of cmd: the status a
