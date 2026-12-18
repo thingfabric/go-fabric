@@ -120,6 +120,7 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 	if !servesEndpoints(cfg) {
 		return nil
 	}
+	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base (concept v15 §D)
 	if err := c.composeTree(cfg, log); err != nil {
 		return err
 	}

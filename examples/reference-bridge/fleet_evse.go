@@ -189,7 +189,7 @@ func (c nowClock) Now() time.Time { return c.now() }
 // app's four EnergyEvseMode modes; the zap file sets no CurrentMode, the
 // first is taken.
 func (e *demoEvse) device(ctx context.Context, opts device.Options) (*device.EnergyEvse, error) {
-	e.build()
+	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request (concept v15 §D)
 	mode := func(label string, m uint8, tags ...evsemdef.ModeTag) evsemdef.ModeOptionStruct {
 		o := evsemdef.ModeOptionStruct{Label: label, Mode: m}
 		for _, t := range tags {
@@ -366,7 +366,7 @@ func (e *demoEvse) startTime(target, now uint32, required int64) *uint32 {
 // (EnergyEvseEventTriggers.cpp:195-274; DEMTestEventTriggers.cpp:366-463);
 // false for a trigger that is not one of them.
 func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
-	e.build()
+	e.build() //nolint:contextcheck // assembly: the charger's constructor reads no request (concept v15 §D)
 	e.triggers.Lock()
 	defer e.triggers.Unlock()
 	trigger &= smokeTriggerMask
