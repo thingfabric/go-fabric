@@ -96,10 +96,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		ActiveMessageIds: new([][]byte),
 	}
@@ -131,11 +131,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 1 {
 		t.Errorf("a patch of every field sets %d values, want 1", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -146,16 +146,16 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleCancelMessagesRequest: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordMessageQueued(MessageQueuedEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordMessageQueued(MessageQueuedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMessageQueued(t.Context(), MessageQueuedEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordMessageQueued(t.Context(), MessageQueuedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessageQueued on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMessagePresented(MessagePresentedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMessagePresented(MessagePresentedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMessagePresented(t.Context(), MessagePresentedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMessagePresented(t.Context(), MessagePresentedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessagePresented on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMessageComplete(MessageCompleteEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMessageComplete(MessageCompleteEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMessageComplete(t.Context(), MessageCompleteEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMessageComplete(t.Context(), MessageCompleteEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessageComplete on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

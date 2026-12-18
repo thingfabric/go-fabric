@@ -69,19 +69,19 @@ type heldLevelSource struct {
 	notify  []func()
 }
 
-func (s *heldLevelSource) CurrentLevel() (uint8, bool) {
+func (s *heldLevelSource) CurrentLevel(context.Context) (uint8, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.level, true
 }
 
-func (s *heldLevelSource) Options() levelcontroldef.OptionsBitmap {
+func (s *heldLevelSource) Options(context.Context) levelcontroldef.OptionsBitmap {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.options
 }
 
-func (s *heldLevelSource) OnLevel() (uint8, bool) {
+func (s *heldLevelSource) OnLevel(context.Context) (uint8, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.onLevel == nil {
@@ -140,7 +140,8 @@ func (*heldLevelSource) StopWithOnOff(context.Context, levelcontroldef.StopWithO
 }
 
 // OnMatterValueChanged implements contract.ChangeNotifier.
-func (s *heldLevelSource) OnMatterValueChanged(cb func()) func() {
+func (s *heldLevelSource) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	s.mu.Lock()
 	s.notify = append(s.notify, cb)
 	i := len(s.notify) - 1
@@ -171,17 +172,17 @@ func newDimmable(t *testing.T, src *heldLevelSource, transitions bool) *dimmable
 		t.Fatal(err)
 	}
 	d := &dimmable{light: light, src: src, typed: &levelLog{}, untyped: &levelLog{}, as: &levelLog{}}
-	light.LevelControl().OnChanged(func(s levelcontroldef.State, c contract.Change) {
+	light.LevelControl().OnChanged(func(_ context.Context, s levelcontroldef.State, c contract.Change) {
 		if s.CurrentLevel != nil && slices.Contains(c.Attributes, levelcontroldef.AttrCurrentLevel) {
 			d.typed.add(*s.CurrentLevel, c.Origin)
 		}
 	})
-	light.OnChanged(levelcontroldef.ClusterID, func(c contract.Change) {
-		if l := light.LevelControl().Get().CurrentLevel; l != nil && slices.Contains(c.Attributes, levelcontroldef.AttrCurrentLevel) {
+	light.OnChanged(levelcontroldef.ClusterID, func(_ context.Context, c contract.Change) {
+		if l := light.LevelControl().Get(context.Background()).CurrentLevel; l != nil && slices.Contains(c.Attributes, levelcontroldef.AttrCurrentLevel) {
 			d.untyped.add(*l, c.Origin)
 		}
 	})
-	light.LevelControl().OnChangedAsync(func(s levelcontroldef.State, c contract.Change) {
+	light.LevelControl().OnChangedAsync(func(_ context.Context, s levelcontroldef.State, c contract.Change) {
 		if s.CurrentLevel != nil && slices.Contains(c.Attributes, levelcontroldef.AttrCurrentLevel) {
 			d.as.add(*s.CurrentLevel, c.Origin)
 		}
@@ -196,7 +197,7 @@ func (d *dimmable) hostSet(level uint8) error {
 		d.src.set(level)
 		return nil
 	}
-	return d.light.LevelControl().Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(level))})
+	return d.light.LevelControl().Set(context.Background(), levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(level))})
 }
 
 // reportedLevels collects the CurrentLevel values a subscription reports
@@ -236,7 +237,7 @@ func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNum
 	sub, err := fabrictest.Subscribe(parityCtx(t), pair, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{lifecycleAttr(ep, levelcontroldef.ClusterID, levelcontroldef.AttrCurrentLevel)},
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: r.update,
+		Updated: func(_ context.Context, rep *interaction.Report) error { return r.update(rep) },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -409,7 +410,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var changes []contract.Change
-	thermo.Thermostat().OnChanged(func(_ thermostatdef.State, c contract.Change) {
+	thermo.Thermostat().OnChanged(func(_ context.Context, _ thermostatdef.State, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c)
 		mu.Unlock()
@@ -422,7 +423,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	sub, err := fabrictest.Subscribe(ctx, pair, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{path},
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			rmu.Lock()
 			defer rmu.Unlock()
 			if !primed {
@@ -446,7 +447,7 @@ func TestThermostatControllerWriteReachesOnChanged(t *testing.T) {
 	if got := heat.get(); !slices.Equal(got, []int16{2250}) {
 		t.Errorf("the Sink saw %v, want the controller's 2250", got)
 	}
-	if got := thermo.Thermostat().Get().OccupiedHeatingSetpoint; got != 2250 {
+	if got := thermo.Thermostat().Get(context.Background()).OccupiedHeatingSetpoint; got != 2250 {
 		t.Errorf("Get serves %d after the write, want 2250", got)
 	}
 	mu.Lock()

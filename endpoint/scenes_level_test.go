@@ -27,15 +27,15 @@ import (
 type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
-func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
+func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
+	return p.srv.SetAttributes(ctx, specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl
 // server's scenes port end to end, through the dispatcher: mounting
 // ScenesManagement hands it the endpoint's server, so a MoveToLevel the
 // ExecuteIfOff gate refuses leaves the current scene valid (matter.js
-// LevelControlServer.ts:269-276 at db021da0, the gate before
+// LevelControlServer.ts:269-276 at db91886c, the gate before
 // #invalidateScenes), while a MoveToLevelWithOnOff ends it (:293); and a
 // scene's CurrentLevel outside MinLevel..MaxLevel is not recalled
 // (#applySceneValues, :746-758).

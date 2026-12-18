@@ -4,11 +4,13 @@
 package alarmbase
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
 
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -35,8 +37,10 @@ var (
 // Delegate is asked. The call holds the command queue from its first read
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
-// is stored (R2-P6-conc-1586).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// is stored (R2-P6-conc-1586). ctx is the host's, entered as
+// [Server.SetMask] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	s.op.Lock()
@@ -76,20 +80,20 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	// checked above under the queue, cannot be refused after them.
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	if len(thresholds) > 0 {
-		if err := s.setThresholds(tx, thresholds); err != nil {
+		if err := s.setThresholds(ctx, tx, thresholds); err != nil {
 			return err
 		}
 	}
 	if setMask {
-		if err := s.setMask(tx, contract.OriginHostSet, mask); err != nil {
+		if err := s.setMask(ctx, tx, contract.OriginHostSet, mask); err != nil {
 			return err
 		}
 	}
 	if setState {
-		return s.setState(tx, contract.OriginHostSet, state, false)
+		return s.setState(ctx, tx, contract.OriginHostSet, state, false)
 	}
 	return nil
 }

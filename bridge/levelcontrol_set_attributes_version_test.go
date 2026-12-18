@@ -75,7 +75,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				}
 				set := func(values map[datatype.AttributeID]any) {
 					t.Helper()
-					if err := srv.SetAttributes(specbase.Values(values)); err != nil {
+					if err := srv.SetAttributes(context.Background(), specbase.Values(values)); err != nil {
 						t.Fatal(err)
 					}
 				}

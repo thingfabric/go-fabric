@@ -30,8 +30,8 @@ func TestBlockedOwnWindowConsultsNoFabricCounterW2B2a(t *testing.T) {
 		return 0, nil
 	})
 	w.SetBlocked(context.Background(), errors.New("attestation unavailable"))
-	if err := w.OpenOwnWindow(context.Background(), 0); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen() {
-		t.Fatalf("OpenOwnWindow = %v (open %v), want ErrCommissioningBlocked and closed", err, w.IsOpen())
+	if err := w.OpenOwnWindow(context.Background(), 0); !errors.Is(err, ErrCommissioningBlocked) || w.IsOpen(context.Background()) {
+		t.Fatalf("OpenOwnWindow = %v (open %v), want ErrCommissioningBlocked and closed", err, w.IsOpen(context.Background()))
 	}
 	if n := counted.Load(); n != 0 {
 		t.Fatalf("the fabric counter was consulted %d times while blocked, want 0", n)
@@ -49,8 +49,8 @@ func TestBlockedWindowWithArmedFailSafeIsNotBusyW2B2a(t *testing.T) {
 	w.SetBlocked(context.Background(), errors.New("attestation unavailable"))
 	w.SetFailSafeCheckerForTest(armedFailSafeW2B2a{})
 	err := w.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600})
-	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, core.ErrAdmCommBusy) || w.IsOpen() {
-		t.Fatalf("OpenWindow = %v (open %v), want ErrCommissioningBlocked, not Busy, and closed", err, w.IsOpen())
+	if !errors.Is(err, ErrCommissioningBlocked) || errors.Is(err, core.ErrAdmCommBusy) || w.IsOpen(context.Background()) {
+		t.Fatalf("OpenWindow = %v (open %v), want ErrCommissioningBlocked, not Busy, and closed", err, w.IsOpen(context.Background()))
 	}
 }
 
@@ -98,7 +98,7 @@ func TestWindowRefusalPrecedenceW2B2a(t *testing.T) {
 			if errors.Is(tc.want, ErrStopped) && errors.Is(err, ErrCommissioningBlocked) {
 				t.Fatalf("open = %v: a stopped window answers ErrStopped alone", err)
 			}
-			if w.IsOpen() {
+			if w.IsOpen(context.Background()) {
 				t.Fatal("the window opened")
 			}
 		})

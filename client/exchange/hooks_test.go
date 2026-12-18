@@ -60,9 +60,9 @@ func (r *hookRecorder) snapshot() (sends []int, receipts int) {
 }
 
 // TestOnSendAndOnReceive: OnSend sees 0 for a first transmission and the
-// retransmission number after (MessageExchange.ts:768, :943); OnReceive
+// retransmission number after (MessageExchange.ts:825, :1017); OnReceive
 // sees every message the exchange takes, the ack included
-// (MessageExchange.ts:499 at db021da0).
+// (MessageExchange.ts:512 at db91886c).
 func TestOnSendAndOnReceive(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})
@@ -91,8 +91,8 @@ func TestOnSendAndOnReceive(t *testing.T) {
 // TestReceiveNotifierSeesEveryMessage: the receive notifier is called with
 // every message the exchange takes — a standalone ack, a reliable message
 // and its duplicate — with the duplicate flag onMessageReceived takes
-// (MessageExchange.ts:475 at db021da0), on the receive path: it has run
-// when the datagram's delivery returns (the call at :499 precedes the
+// (MessageExchange.ts:488 at db91886c), on the receive path: it has run
+// when the datagram's delivery returns (the call at :512 precedes the
 // acknowledgement bookkeeping).
 func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 	t.Parallel()
@@ -131,7 +131,7 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 // is accepted without options; SetReceiveNotifier installs its notifier,
 // which sees the messages that follow, and a second call leaves the first
 // notifier in place — matter.js MessageExchange's onReceive setter
-// (MessageExchange.ts:385-389 at db021da0).
+// (MessageExchange.ts:398-402 at db91886c).
 func TestSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, testSetReceiveNotifierOnAPeerOpenedExchange)
@@ -168,10 +168,10 @@ func testSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 // TestQueueNotifierSeesOnlyQueuedMessages: the queue notifier hears of a
 // message only when the exchange queues it for Next — a BDX BlockAckEof
 // whose piggybacked acknowledgement names the wrong counter is dropped by
-// the acknowledgement checks (MessageExchange.ts:522-534 at db021da0) and
+// the acknowledgement checks (MessageExchange.ts:535-547 at db91886c) and
 // never reaches it, a standalone ack and a duplicate neither; the
 // BlockAckEof with the right acknowledgement does, before Next returns it.
-// The receive notifier, matter.js's (:499), sees all of them.
+// The receive notifier, matter.js's (:512), sees all of them.
 func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	t.Parallel()
 	const bdxProtocol, blockEOF, blockAckEOF = 2, 0x12, 0x14

@@ -77,7 +77,7 @@ func TestSubscribe(t *testing.T) {
 		updates := make(chan *interaction.Report, 4)
 		done := subscribeAsync(c, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff}, MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Hour),
-			Updated: func(r *interaction.Report) error { updates <- r; return nil },
+			Updated: func(_ context.Context, r *interaction.Report) error { updates <- r; return nil },
 		})
 		req := s.next(t)
 		sr, err := im.UnmarshalSubscribeRequestTLV(tlv.NewDecoder(req.payload))
@@ -141,7 +141,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
 		closed := make(chan struct{}, 4)
-		req := interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Closed: func() { closed <- struct{}{} }}
+		req := interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}, Closed: func(_ context.Context) { closed <- struct{}{} }}
 		sub := subscribed(t, s, c, req, 1)
 		timeout := 30*time.Second + 2*c.MaximumPeerResponseTime(interaction.SubscriptionProcessingTime, false)
 		s.clock.waitTimer(t, timeout)
@@ -241,7 +241,7 @@ func TestSubscribeRefused(t *testing.T) {
 // timeout would reach it. connectedhomeip's subscription that loses its id
 // still ends at its own liveness timeout (src/app/ReadClient.cpp:976-993
 // at 6170af84); matter.js replaces the entry silently
-// (ClientSubscriptions.ts:140 at db021da0) (review II, R2-P6-fsm-2105).
+// (ClientSubscriptions.ts:140 at db91886c) (review II, R2-P6-fsm-2105).
 func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -249,8 +249,8 @@ func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 		closed := make(chan struct{}, 2)
 		req := interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Updated:    func(*interaction.Report) error { return nil },
-			Closed:     func() { closed <- struct{}{} },
+			Updated:    func(context.Context, *interaction.Report) error { return nil },
+			Closed:     func(_ context.Context) { closed <- struct{}{} },
 		}
 		first := subscribed(t, s, c, req, 5)
 		second := subscribed(t, s, c, req, 5)

@@ -35,7 +35,7 @@ func (p *platform) known(a *launcherdef.ApplicationStruct) bool {
 }
 
 func (p *platform) status(s basicdef.ApplicationStatusEnum) {
-	_ = p.app.SetAttributes(basicdef.Patch{Status: &s})
+	_ = p.app.SetAttributes(context.Background(), basicdef.Patch{Status: &s})
 }
 
 func (p *platform) LaunchApp(_ context.Context, st *launcherdef.State, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
@@ -411,7 +411,7 @@ func TestContentControl(t *testing.T) {
 			t.Fatalf("0x%02X: %v", s.cmd, err)
 		}
 	}
-	st := srv.State()
+	st := srv.State(context.Background())
 	if !st.Enabled || st.RemainingScreenTime != 300 || st.ScreenDailyTime != 3600 || !st.BlockUnrated ||
 		st.OnDemandRatingThreshold != "G" || len(st.BlockChannelList) != 1 || len(st.BlockApplicationList) != 1 || len(st.BlockContentTimeWindow) != 1 {
 		t.Errorf("state %+v", st)
@@ -440,7 +440,7 @@ func TestContentControl(t *testing.T) {
 			t.Fatalf("0x%02X: %v", s.cmd, err)
 		}
 	}
-	if st := srv.State(); st.Enabled || st.BlockUnrated || len(st.BlockChannelList) != 0 {
+	if st := srv.State(context.Background()); st.Enabled || st.BlockUnrated || len(st.BlockChannelList) != 0 {
 		t.Errorf("state %+v", st)
 	}
 	if !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdUpdatePin) || !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdResetPin) || !slices.Contains(srv.MatterDescribe().TimedCommands, ccdef.CmdEnable) {
@@ -449,10 +449,10 @@ func TestContentControl(t *testing.T) {
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	if err := srv.EmitRemainingScreenTimeExpired(); err != nil {
+	if err := srv.EmitRemainingScreenTimeExpired(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEnteringBlockContentTimeWindow(); err != nil {
+	if err := srv.EmitEnteringBlockContentTimeWindow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(ev.events) != 2 {

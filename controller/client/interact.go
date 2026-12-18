@@ -59,7 +59,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 		r.DataVersionFilters = n.s.withKnownVersions(sc, r.DataVersionFilters, true)
 	}
 	// The read records versions only while its epoch stays current
-	// (ClientStructure.ts:335-341 at db021da0).
+	// (ClientStructure.ts:349-355 at db91886c).
 	in := n.s.epoch
 	n.mu.RUnlock()
 	ia, err := n.interaction()
@@ -74,7 +74,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 		return nil, err
 	}
 	n.noteICDActive()
-	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	n.applyIn(ctx, sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return rep, nil
 }
 
@@ -86,7 +86,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 // caches it across a SIT⇄LIT flip. Mirrors matter.js
 // ClientNodeInteraction.#awaitModeIcdRouting
 // (packages/node/src/node/client/ClientNodeInteraction.ts:321-324 at
-// db021da0), applied at :81-84 (read) and :189-192 (write). An invoke
+// db91886c), applied at :81-84 (read) and :189-192 (write). An invoke
 // takes routeInvoke instead.
 func (n *Node) routeICD(r *interaction.ClientRequest) {
 	if n.icd == nil || r.Network != "" {
@@ -116,14 +116,14 @@ func (n *Node) noteICDActive() {
 }
 
 // Subscribe subscribes through the node — ClientNodeInteraction.subscribe
-// (ClientNodeInteraction.ts:119-182 at db021da0): the cached versions go
+// (ClientNodeInteraction.ts:119-182 at db91886c): the cached versions go
 // along as filters (:123-124, :136, no changes-omitted refresh), as for a
 // read none for a cluster the caller filters and none with the other
 // fabric filter than the cache's ([structure.withKnownVersions]); the
 // interval bounds are the node's for the request's (:137-141); each
 // report is applied to the image before req.Updated sees it (:147-159),
 // its store writes and hooks on the node's job queue, off the report's
-// exchange (ClientStructure.ts:417-439); a sustained subscription's
+// exchange (ClientStructure.ts:431-453); a sustained subscription's
 // re-subscriptions send the versions then current (:161-168) and the
 // event minimum past the highest event it delivered itself, the
 // request's own event filters until then (SustainedSubscription.ts:379-384).
@@ -133,7 +133,7 @@ func (n *Node) noteICDActive() {
 // versions, and its reports are applied by the scope of the request that
 // produced them. Mirrors matter.js
 // packages/node/src/node/client/ClientNodeInteraction.ts:119-182 at
-// db021da0 (callerRefresh :125, sent :129-132, refreshRequest :162-168).
+// db91886c (callerRefresh :125, sent :129-132, refreshRequest :162-168).
 // With IncludeKnownVersions no version goes along, in the first request
 // nor in a re-subscription's (withKnownVersions, :123-124).
 //
@@ -160,7 +160,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	}
 	// sentMu guards sent and sentIn, the scope and the cache epoch the next
 	// report is applied by, which a re-subscription's RefreshRequest
-	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at db021da0).
+	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at db91886c).
 	var sentMu sync.Mutex
 	sent := newScope(req.Attributes, req.NoFabricFilter)
 	r := req
@@ -170,7 +170,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	n.mu.RUnlock()
 	floor, ceiling := n.IntervalBounds(req.MinIntervalFloor, req.MaxIntervalCeiling)
 	r.MinIntervalFloor, r.MaxIntervalCeiling = &floor, &ceiling
-	r.Updated = func(rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	r.Updated = func(ctx context.Context, rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		sentMu.Lock()
 		sc, in := sent, sentIn
 		sentMu.Unlock()
@@ -179,9 +179,9 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		// report's final StatusResponse waits for neither (W4-ctlim-04,
 		// ClientStructure.ts:417-439; the caller's updated iterates the
 		// mutate inline, ClientNodeInteraction.ts:146-158).
-		n.applyDeferred(sc, rep, emitEvents != nil && emitEvents(), in)
+		n.applyDeferred(ctx, sc, rep, emitEvents != nil && emitEvents(), in)
 		if req.Updated != nil {
-			return req.Updated(rep)
+			return req.Updated(ctx, rep)
 		}
 		return nil
 	}
@@ -267,7 +267,7 @@ func (n *Node) Write(ctx context.Context, writes []WriteRequest, opts WriteOptio
 // icdLit routing a read or write takes. Mirrors matter.js
 // ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts:213-216 at
-// db021da0: `if (request.network === undefined) request = { ...request,
+// db91886c: `if (request.network === undefined) request = { ...request,
 // network: "unlimited" }`), where #awaitModeIcdRouting is applied to read
 // (:81-84) and write (:189-192) only. A caller that named a network keeps
 // it. Applied to the caller's copy.
@@ -306,8 +306,8 @@ func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.
 // Result (NoCommandResponse for one the peer did not answer). The commands
 // go in batches of the peer's [Node.MaxPathsPerInvoke], each batch on an
 // exchange of its own, in parallel — matter.js ClientInteraction.invoke
-// with #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:654-737
-// at db021da0) behind ClientNodeInteraction.invoke
+// with #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:675-746
+// at db91886c) behind ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts). A batch's
 // exchange failure is the error and the Err of each of its commands'
 // Results; the Results of the other batches stand.

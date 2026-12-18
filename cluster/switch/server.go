@@ -48,6 +48,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/clock"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
@@ -201,7 +202,13 @@ type Server struct {
 // press logic, not the store, holds it (review #91, issue #768).
 type positionSource struct{ s *Server }
 
-func (p positionSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (p positionSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
+	return p.value(attrID)
+}
+
+// value is the position reported last for CurrentPosition; false for
+// every other attribute.
+func (p positionSource) value(attrID datatype.AttributeID) (any, bool) {
 	if attrID != swdef.AttrCurrentPosition {
 		return nil, false
 	}
@@ -215,7 +222,7 @@ func (p positionSource) MatterAttribute(attrID datatype.AttributeID) (any, bool)
 // the store, so the promoted Value would answer the position of New
 // (review C6 N5).
 func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
-	if v, ok := (positionSource{s}).MatterAttribute(attrID); ok {
+	if v, ok := (positionSource{s}).value(attrID); ok {
 		return v, true
 	}
 	return s.Server.Value(attrID)
@@ -224,6 +231,7 @@ func (s *Server) Value(attrID datatype.AttributeID) (any, bool) {
 // result is one decided consequence of an input (SwitchBaseServer.Result,
 // :389-399): an event to emit, or a write of currentPosition.
 type result struct {
+	ctx      context.Context // the deciding input's
 	event    datatype.EventID
 	payload  any
 	position uint8
@@ -242,6 +250,7 @@ const (
 // delivery is one entry of the outbox: an event, or a change of
 // currentPosition or rawPosition.
 type delivery struct {
+	ctx      context.Context // the deciding input's: the emit and the report run under it
 	kind     changeKind
 	event    datatype.EventID
 	payload  any
@@ -453,28 +462,33 @@ func (s *Server) assertPositionInRange(position uint8) error {
 // (#assertPositionInRange, the rawPosition$Changing reactor :85); an
 // unchanged one changes nothing, as an unchanged state value fires no
 // $Changed event in matter.js.
-func (s *Server) SetRawPosition(position uint8) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the events and
+// the change's observers — a debounced position's after its timer
+// included — see it, and the call is not abortable.
+func (s *Server) SetRawPosition(ctx context.Context, position uint8) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	if err := s.assertPositionInRange(position); err != nil {
 		s.mu.Unlock()
 		return err
 	}
-	s.setRawPositionLocked(position)
+	s.setRawPositionLocked(ctx, position)
 	s.mu.Unlock()
 	s.drain()
 	return nil
 }
 
-// setRawPositionLocked stores a raw position and reacts to its change;
-// the caller holds s.mu.
-func (s *Server) setRawPositionLocked(position uint8) {
+// setRawPositionLocked stores a raw position and reacts to its change,
+// decided under ctx; the caller holds s.mu.
+func (s *Server) setRawPositionLocked(ctx context.Context, position uint8) {
 	if position == s.rawPosition {
 		return
 	}
 	old := s.rawPosition
 	s.rawPosition = position
-	s.push(delivery{kind: changeRawPosition, oldValue: old, newValue: position})
-	s.handleRawPosition(position)
+	s.push(delivery{ctx: ctx, kind: changeRawPosition, oldValue: old, newValue: position})
+	s.handleRawPosition(ctx, position)
 }
 
 // SetCurrentPosition reports a position the host debounced itself,
@@ -482,14 +496,16 @@ func (s *Server) setRawPositionLocked(position uint8) {
 // SwitchServer.ts:177-190, the currentPosition$Changed reactor :91). The
 // written position supersedes position writes still queued, not the
 // events queued before it. A position outside the range is refused with
-// CONSTRAINT_ERROR (:86); an unchanged one changes nothing.
-func (s *Server) SetCurrentPosition(position uint8) error {
+// CONSTRAINT_ERROR (:86); an unchanged one changes nothing. ctx is the
+// host's, entered as [Server.SetRawPosition] enters it.
+func (s *Server) SetCurrentPosition(ctx context.Context, position uint8) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	if err := s.assertPositionInRange(position); err != nil {
 		s.mu.Unlock()
 		return err
 	}
-	s.writeCurrentPosition(position)
+	s.writeCurrentPosition(ctx, position)
 	s.mu.Unlock()
 	s.drain()
 	return nil
@@ -497,20 +513,20 @@ func (s *Server) SetCurrentPosition(position uint8) error {
 
 // writeCurrentPosition is a write of currentPosition: matter.js runs the
 // currentPosition$Changed reactor (#handleWrittenPosition) before any
-// later observer, so its events leave before the change. The caller holds
-// s.mu.
-func (s *Server) writeCurrentPosition(position uint8) {
+// later observer, so its events leave before the change, which is
+// reported under ctx. The caller holds s.mu.
+func (s *Server) writeCurrentPosition(ctx context.Context, position uint8) {
 	if position == s.currentPosition {
 		return
 	}
 	old := s.currentPosition
 	s.currentPosition = position
-	s.handleWrittenPosition(position)
-	s.push(delivery{kind: changeCurrentPosition, oldValue: old, newValue: position})
+	s.handleWrittenPosition(ctx, position)
+	s.push(delivery{ctx: ctx, kind: changeCurrentPosition, oldValue: old, newValue: position})
 }
 
 // handleRawPosition mirrors matter.js SwitchServer.ts:128-151.
-func (s *Server) handleRawPosition(position uint8) {
+func (s *Server) handleRawPosition(ctx context.Context, position uint8) {
 	s.debounceTimer.stop()
 
 	// Nothing is left to debounce for the decided position, such as after
@@ -522,22 +538,22 @@ func (s *Server) handleRawPosition(position uint8) {
 	// With a debounce delay the raw position is debounced, else it is used
 	// at once (:136-143).
 	if s.debounceDelay > 0 {
-		s.startTimer(&s.debounceTimer, s.debounceDelay, func() { s.handleDebouncedPosition(position) })
+		s.startTimer(ctx, &s.debounceTimer, s.debounceDelay, func(ctx context.Context) { s.handleDebouncedPosition(ctx, position) })
 		return
 	}
 
 	// With nothing queued currentPosition equals the decided position, so
 	// a direct write is decided correctly (:145-150).
 	if len(s.results) > 0 {
-		s.handleDebouncedPosition(position)
+		s.handleDebouncedPosition(ctx, position)
 	} else {
-		s.writeCurrentPosition(position)
+		s.writeCurrentPosition(ctx, position)
 	}
 }
 
 // handleDebouncedPosition mirrors matter.js SwitchServer.ts:153-157.
-func (s *Server) handleDebouncedPosition(position uint8) {
-	if s.queuePosition(position) {
+func (s *Server) handleDebouncedPosition(ctx context.Context, position uint8) {
+	if s.queuePosition(ctx, position) {
 		s.resultsQueued()
 	}
 }
@@ -545,19 +561,19 @@ func (s *Server) handleDebouncedPosition(position uint8) {
 // queuePosition decides a change to position and queues its events and
 // its write of currentPosition; false if the position is unchanged.
 // Mirrors matter.js SwitchServer.ts:164-171.
-func (s *Server) queuePosition(position uint8) bool {
+func (s *Server) queuePosition(ctx context.Context, position uint8) bool {
 	if position == s.previouslyReportedPosition {
 		return false
 	}
-	s.decidePosition(position)
-	s.results = append(s.results, result{isWrite: true, position: position})
+	s.decidePosition(ctx, position)
+	s.results = append(s.results, result{ctx: ctx, isWrite: true, position: position})
 	return true
 }
 
 // handleWrittenPosition mirrors matter.js SwitchServer.ts:177-190: a write
 // by the application is an input of its own; the server's own writes were
 // decided when they were queued.
-func (s *Server) handleWrittenPosition(position uint8) {
+func (s *Server) handleWrittenPosition(ctx context.Context, position uint8) {
 	if int(position) == s.positionBeingWritten {
 		s.positionBeingWritten = -1
 		return
@@ -568,7 +584,7 @@ func (s *Server) handleWrittenPosition(position uint8) {
 	s.results = slices.DeleteFunc(s.results, func(r result) bool { return r.isWrite })
 
 	if position != s.previouslyReportedPosition {
-		s.decidePosition(position)
+		s.decidePosition(ctx, position)
 	}
 	s.applyResults()
 }
@@ -594,11 +610,11 @@ func (s *Server) applyResults() bool {
 		r := s.results[0]
 		s.results = s.results[1:]
 		if !r.isWrite {
-			s.push(delivery{kind: changeEvent, event: r.event, payload: r.payload})
+			s.push(delivery{ctx: r.ctx, kind: changeEvent, event: r.event, payload: r.payload})
 			continue
 		}
 		s.positionBeingWritten = int(r.position)
-		s.writeCurrentPosition(r.position)
+		s.writeCurrentPosition(r.ctx, r.position)
 		break
 	}
 	return len(s.results) > 0
@@ -607,20 +623,20 @@ func (s *Server) applyResults() bool {
 // queueEvent mirrors matter.js SwitchServer.ts:219-227. An event the
 // feature selection does not emit is dropped when it is applied, as
 // matter.js's `event(server.events)?.emit` finds no such event.
-func (s *Server) queueEvent(event datatype.EventID, payload any) {
-	s.results = append(s.results, result{event: event, payload: payload})
+func (s *Server) queueEvent(ctx context.Context, event datatype.EventID, payload any) {
+	s.results = append(s.results, result{ctx: ctx, event: event, payload: payload})
 }
 
 // decidePosition decides the events of a change to position and starts or
 // stops the timers it affects. Mirrors matter.js SwitchServer.ts:230-326.
-func (s *Server) decidePosition(position uint8) {
+func (s *Server) decidePosition(ctx context.Context, position uint8) {
 	previousPosition := s.previouslyReportedPosition
 	s.previouslyReportedPosition = position
 
 	if s.ls {
 		// Generated when the latching switch is moved to a new position
 		// (:234-238).
-		s.queueEvent(swdef.EventSwitchLatched, swdef.SwitchLatchedEvent{NewPosition: position})
+		s.queueEvent(ctx, swdef.EventSwitchLatched, swdef.SwitchLatchedEvent{NewPosition: position})
 		return
 	}
 
@@ -643,7 +659,7 @@ func (s *Server) decidePosition(position uint8) {
 	// Momentary switch (:253-262).
 	if isPressed && isNewPress {
 		if !s.multiPressReportingAborted {
-			s.queueEvent(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: position})
+			s.queueEvent(ctx, swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: position})
 			s.currentPressReported = true
 		} else if !isMove {
 			s.currentPressReported = false
@@ -657,11 +673,11 @@ func (s *Server) decidePosition(position uint8) {
 			if s.currentIsLongPress {
 				// Released after a LongPress since the previous
 				// InitialPress (:266-270).
-				s.queueEvent(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition})
+				s.queueEvent(ctx, swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition})
 			} else if s.currentLongPressPosition >= 0 && !s.as && s.currentPressReported {
 				// Released with no LongPress since the previous
 				// InitialPress (:271-280).
-				s.queueEvent(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
+				s.queueEvent(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
 			}
 			s.longPressTimer.stop()
 			s.currentIsLongPress = false
@@ -675,12 +691,12 @@ func (s *Server) decidePosition(position uint8) {
 			s.longPressTimer.stop()
 			s.currentIsLongPress = false
 			s.currentLongPressPosition = int(position)
-			s.startTimer(&s.longPressTimer, s.longPressDelay, s.handleLongPress)
+			s.startTimer(ctx, &s.longPressTimer, s.longPressDelay, s.handleLongPress)
 		}
 	case s.msr && !isPressed && s.currentPressReported:
 		// Without MSL a release is short, even after a long hold
 		// (:297-301).
-		s.queueEvent(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
+		s.queueEvent(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
 	}
 
 	if !isPressed {
@@ -692,21 +708,21 @@ func (s *Server) decidePosition(position uint8) {
 		if !isPressed {
 			if s.multiPressSequenceActive {
 				s.previousMultiPressPosition = int(previousPosition)
-				s.startTimer(&s.multiPressTimer, s.multiPressDelay, s.handleMultiPressComplete)
+				s.startTimer(ctx, &s.multiPressTimer, s.multiPressDelay, s.handleMultiPressComplete)
 			}
 		} else if !isMove {
 			s.multiPressTimer.stop()
 			if !s.multiPressSequenceActive {
 				s.multiPressSequenceActive = true
 			} else if !s.multiPressReportingAborted {
-				s.countFurtherPress(position)
+				s.countFurtherPress(ctx, position)
 			}
 		}
 	}
 }
 
 // countFurtherPress mirrors matter.js SwitchServer.ts:328-340.
-func (s *Server) countFurtherPress(position uint8) {
+func (s *Server) countFurtherPress(ctx context.Context, position uint8) {
 	s.currentNumberOfPresses++
 	counted := s.currentNumberOfPresses
 
@@ -716,7 +732,7 @@ func (s *Server) countFurtherPress(position uint8) {
 	}
 
 	if !s.as {
-		s.queueEvent(swdef.EventMultiPressOngoing, swdef.MultiPressOngoingEvent{
+		s.queueEvent(ctx, swdef.EventMultiPressOngoing, swdef.MultiPressOngoingEvent{
 			NewPosition: position, CurrentNumberOfPressesCounted: uint8(counted), //nolint:gosec // counted ≤ multiPressMax, a uint8
 		})
 	}
@@ -726,12 +742,12 @@ func (s *Server) countFurtherPress(position uint8) {
 // long-press delay. Mirrors matter.js SwitchServer.ts:343-354: a long press
 // only starts a cycle of its own; inside a multi-press sequence it counts
 // as a press.
-func (s *Server) handleLongPress() {
+func (s *Server) handleLongPress(ctx context.Context) {
 	position := s.currentLongPressPosition
 	if position < 0 || s.currentNumberOfPresses > 1 {
 		return
 	}
-	s.queueEvent(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: uint8(position)}) //nolint:gosec // a position, a uint8
+	s.queueEvent(ctx, swdef.EventLongPress, swdef.LongPressEvent{NewPosition: uint8(position)}) //nolint:gosec // a position, a uint8
 	s.currentIsLongPress = true
 	s.endMultiPressSequence()
 	s.resultsQueued()
@@ -739,13 +755,13 @@ func (s *Server) handleLongPress() {
 
 // handleMultiPressComplete runs when the switch stayed released for the
 // multi-press delay. Mirrors matter.js SwitchServer.ts:357-370.
-func (s *Server) handleMultiPressComplete() {
+func (s *Server) handleMultiPressComplete(ctx context.Context) {
 	if prev := s.previousMultiPressPosition; prev >= 0 {
 		total := s.currentNumberOfPresses
 		if s.multiPressReportingAborted {
 			total = 0
 		}
-		s.queueEvent(swdef.EventMultiPressComplete, swdef.MultiPressCompleteEvent{
+		s.queueEvent(ctx, swdef.EventMultiPressComplete, swdef.MultiPressCompleteEvent{
 			PreviousPosition:            uint8(prev),  //nolint:gosec // a position, a uint8
 			TotalNumberOfPressesCounted: uint8(total), //nolint:gosec // ≤ multiPressMax + 1, a uint8 count
 		})
@@ -766,19 +782,22 @@ func (s *Server) endMultiPressSequence() {
 // for the switch state lock, then drops pending debounced positions,
 // timers and results not applied yet, so nothing from before the reset is
 // reported or written after it, and continues from the current position.
-// Mirrors matter.js SwitchServer.ts:98-119.
-func (s *Server) ResetState() {
+// Mirrors matter.js SwitchServer.ts:98-119. ctx is the host's, entered as
+// [Server.SetRawPosition] enters it.
+func (s *Server) ResetState(ctx context.Context) {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	for s.held {
 		s.lockFree.Wait()
 	}
-	s.resetLocked()
+	s.resetLocked(ctx)
 	s.mu.Unlock()
 	s.drain()
 }
 
-// resetLocked is resetState's body (:106-116) under the lock.
-func (s *Server) resetLocked() {
+// resetLocked is resetState's body (:106-116) under the lock, decided
+// under ctx.
+func (s *Server) resetLocked(ctx context.Context) {
 	s.debounceTimer.stop()
 	s.multiPressTimer.stop()
 	s.longPressTimer.stop()
@@ -789,7 +808,7 @@ func (s *Server) resetLocked() {
 	s.currentIsLongPress = false
 	s.currentPressReported = false
 	s.endMultiPressSequence()
-	s.setRawPositionLocked(s.currentPosition)
+	s.setRawPositionLocked(ctx, s.currentPosition)
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -837,10 +856,12 @@ func (s *Server) release() {
 }
 
 // startTimer arms slot to run fn under s.mu after d, unless it is stopped
-// or re-armed first; the caller holds s.mu.
-func (s *Server) startTimer(slot *timerSlot, d time.Duration, fn func()) {
+// or re-armed first; the caller holds s.mu. fn decides under ctx — the
+// context of the input that armed the timer — entered (hostcall.Enter,
+// concept v15 A15): its host values, none of its request's.
+func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duration, fn func(ctx context.Context)) {
 	slot.stop()
-	gen := slot.gen
+	gen, armed := slot.gen, hostcall.Enter(ctx)
 	slot.t = s.clock.AfterFunc(d, func() {
 		s.mu.Lock()
 		if slot.gen != gen {
@@ -848,7 +869,7 @@ func (s *Server) startTimer(slot *timerSlot, d time.Duration, fn func()) {
 			return
 		}
 		slot.t = nil
-		fn()
+		fn(armed)
 		s.mu.Unlock()
 		s.drain()
 	})
@@ -883,13 +904,13 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 	switch d.kind {
 	case changeEvent:
 		// An event outside EventList is dropped (#queueEvent :225).
-		_ = s.EmitEvent(d.event, d.payload)
+		_ = s.EmitEvent(d.ctx, d.event, d.payload)
 		return
 	case changeCurrentPosition:
 		// Validated on input; CurrentPosition is served and reportable,
 		// so the report cannot fail. The Source answers the new value.
 		s.reported.Store(uint32(d.newValue))
-		_ = s.MarkChanged(swdef.AttrCurrentPosition)
+		_ = s.MarkChanged(d.ctx, swdef.AttrCurrentPosition)
 	case changeRawPosition:
 	}
 	if observe != nil {
@@ -904,27 +925,31 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 // decision machine is not involved: the host decided the gesture.
 
 // FireInitialPress implements [contract.SwitchEventEmitter]: InitialPress,
-// then CurrentPosition moves to newPosition (when it is a position).
-func (s *Server) FireInitialPress(newPosition uint8) error {
-	return s.gesture(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
+// then CurrentPosition moves to newPosition (when it is a position). ctx
+// is the host's, entered as [Server.SetRawPosition] enters it.
+func (s *Server) FireInitialPress(ctx context.Context, newPosition uint8) error {
+	return s.gesture(ctx, swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: newPosition}, newPosition, true)
 }
 
 // FireShortRelease implements [contract.SwitchEventEmitter]: ShortRelease
-// (MSR), then CurrentPosition returns to the neutral position.
-func (s *Server) FireShortRelease(previousPosition uint8) error {
-	return s.gesture(swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+// (MSR), then CurrentPosition returns to the neutral position. ctx is the
+// host's, entered as [Server.SetRawPosition] enters it.
+func (s *Server) FireShortRelease(ctx context.Context, previousPosition uint8) error {
+	return s.gesture(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 // FireLongPress implements [contract.SwitchEventEmitter]: LongPress (MSL);
-// CurrentPosition stays.
-func (s *Server) FireLongPress(newPosition uint8) error {
-	return s.gesture(swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
+// CurrentPosition stays. ctx is the host's, entered as
+// [Server.SetRawPosition] enters it.
+func (s *Server) FireLongPress(ctx context.Context, newPosition uint8) error {
+	return s.gesture(ctx, swdef.EventLongPress, swdef.LongPressEvent{NewPosition: newPosition}, 0, false)
 }
 
 // FireLongRelease implements [contract.SwitchEventEmitter]: LongRelease
-// (MSL), then CurrentPosition returns to the neutral position.
-func (s *Server) FireLongRelease(previousPosition uint8) error {
-	return s.gesture(swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
+// (MSL), then CurrentPosition returns to the neutral position. ctx is the
+// host's, entered as [Server.SetRawPosition] enters it.
+func (s *Server) FireLongRelease(ctx context.Context, previousPosition uint8) error {
+	return s.gesture(ctx, swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition}, s.neutral(), true)
 }
 
 func (s *Server) neutral() uint8 {
@@ -936,8 +961,10 @@ func (s *Server) neutral() uint8 {
 // gesture emits one narrated event and, with move, writes position to
 // CurrentPosition; the decided position and rawPosition follow it, so a
 // later position input is decided from there. An event the server does
-// not serve is not queued and answers [ErrEventNotServed].
-func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) error {
+// not serve is not queued and answers [ErrEventNotServed]. Both are
+// delivered under ctx, entered.
+func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload any, position uint8, move bool) error {
+	ctx = hostcall.Enter(ctx)
 	var err error
 	served := slices.Contains(s.MatterDescribe().Events, event)
 	if !served {
@@ -945,12 +972,12 @@ func (s *Server) gesture(event datatype.EventID, payload any, position uint8, mo
 	}
 	s.mu.Lock()
 	if served {
-		s.push(delivery{kind: changeEvent, event: event, payload: payload})
+		s.push(delivery{ctx: ctx, kind: changeEvent, event: event, payload: payload})
 	}
 	if move && position < s.positions() && position != s.currentPosition {
 		old := s.currentPosition
 		s.currentPosition, s.rawPosition, s.previouslyReportedPosition = position, position, position
-		s.push(delivery{kind: changeCurrentPosition, oldValue: old, newValue: position})
+		s.push(delivery{ctx: ctx, kind: changeCurrentPosition, oldValue: old, newValue: position})
 	}
 	s.mu.Unlock()
 	s.drain()

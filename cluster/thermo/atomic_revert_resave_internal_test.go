@@ -69,7 +69,7 @@ func TestRevertedPresetsReachTheStoreAfterAFailedRestore(t *testing.T) {
 	if got := s.Presets(); len(got) != len(before) {
 		t.Fatalf("presets %d after the refused commit, want the %d before it", len(got), len(before))
 	}
-	s.SetOccupiedHeatingSetpoint(1900) // ends nothing: no preset is active
+	s.SetOccupiedHeatingSetpoint(context.Background(), 1900) // ends nothing: no preset is active
 	ports.mu.Lock()
 	defer ports.mu.Unlock()
 	if !bytes.Equal(ports.lastPresets, EncodePresets(before)) {

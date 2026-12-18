@@ -38,10 +38,10 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
 	t.Cleanup(srv.Close)
-	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetForecast(triggerForecast(demEpoch(clk.Now()))); err != nil {
+	if err := srv.SetForecast(context.Background(), triggerForecast(demEpoch(clk.Now()))); err != nil {
 		t.Fatal(err)
 	}
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
@@ -95,7 +95,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
 	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
-	if err := srv.UpdateTariff(delayed); err != nil {
+	if err := srv.UpdateTariff(context.Background(), delayed); err != nil {
 		t.Fatal(err)
 	}
 	_ = srv.MatterClose(context.Background())
@@ -135,10 +135,10 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(3)
 	t.Cleanup(srv.Close)
-	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetForecast(triggerForecast(demEpoch(clk.Now()))); err != nil {
+	if err := srv.SetForecast(context.Background(), triggerForecast(demEpoch(clk.Now()))); err != nil {
 		t.Fatal(err)
 	}
 	_ = srv.MatterClose(context.Background())

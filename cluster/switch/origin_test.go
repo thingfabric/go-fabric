@@ -31,7 +31,7 @@ func TestSwitchOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			one := uint8(1)
-			if err := wrapseam.Wrap[swdef.Server](srv).Set(swdef.Patch{CurrentPosition: &one}); err != nil {
+			if err := wrapseam.Wrap[swdef.Server](srv).Set(context.Background(), swdef.Patch{CurrentPosition: &one}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

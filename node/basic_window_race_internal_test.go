@@ -5,6 +5,7 @@ package node
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"errors"
 	"log/slog"
@@ -99,7 +100,7 @@ func TestBasicWindowRefusedAfterItsInstallKeepsTheAdministratorsAcceptor(t *test
 	if adminErr != nil {
 		t.Fatalf("administrator OpenWindow: %v", adminErr)
 	}
-	if w := n.br.CommissioningWindow(); !w.IsOpen() || w.IsOwnWindow() {
+	if w := n.br.CommissioningWindow(); !w.IsOpen(context.Background()) || w.IsOwnWindow() {
 		t.Fatal("the administrator's basic window is not open")
 	}
 	n.window.installMu.Lock()

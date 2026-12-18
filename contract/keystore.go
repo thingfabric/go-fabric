@@ -40,8 +40,9 @@ import (
 // its state itself.
 type OperationalKeystore interface {
 	// HasPending reports whether a key from New is pending: neither
-	// committed nor reverted, activated or not.
-	HasPending() bool
+	// committed nor reverted, activated or not. ctx is the caller's, with
+	// its cancellation, as Has's is.
+	HasPending(ctx context.Context) bool
 	// Has reports whether a signature for fabric would succeed now: the
 	// fabric has a committed key or an activated pending key. A pending
 	// key that is not activated does not count.

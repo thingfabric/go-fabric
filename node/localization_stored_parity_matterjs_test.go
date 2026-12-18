@@ -26,7 +26,7 @@ import (
 )
 
 // The stored-value cases of matter.js's three localization server tests
-// (all at b25ed960, #4901): a value a controller wrote is stored, the
+// (all at db91886c, #4901): a value a controller wrote is stored, the
 // node restarts with a list that no longer holds it, and the server starts
 // with a supported value, with one warning. In matter.js the stored value
 // is the server's state at initialize, which replaces it
@@ -154,7 +154,7 @@ func localizationRun(t *testing.T, st store.Port, eps *epmem.Store, locales []st
 // stored-value cases of matter.js's describe
 // "LocalizationConfigurationServer"
 // (packages/node/test/behaviors/localization-configuration/LocalizationConfigurationServerTest.ts
-// :152-169, :171-186 at b25ed960). matter.js's detected locale is en-US
+// :152-169, :171-186 at db91886c). matter.js's detected locale is en-US
 // (EnglishServer :16-21); the node has no detection, its start value is
 // the first of Config.Locales, which is en-US in the first case and the
 // list's first in the second, where matter.js takes the first because the

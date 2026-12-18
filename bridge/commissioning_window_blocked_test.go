@@ -38,7 +38,7 @@ func TestCommissioningWindow_BlockEndsACommissioningAfterTheWindowClosed(t *test
 		t.Fatalf("ArmFailSafe over PASE: %+v, %v", resp, err)
 	}
 	clk.Advance(181 * time.Second)
-	if w.IsOpen() {
+	if w.IsOpen(context.Background()) {
 		t.Fatal("the 180 s window is open 181 s later")
 	}
 	closes := closer.calls.Load()

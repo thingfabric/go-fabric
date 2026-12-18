@@ -65,9 +65,9 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 		// HostName empty → the advertiser's MAC-derived default (mdns defaultHostName) so the
 		// SRV target resolves via macOS Bonjour / Linux avahi A/AAAA.
 		HostName: "",
-		// T key: matter.js ServerNetworkRuntime.ts:345 at db021da0 sets
+		// T key: matter.js ServerNetworkRuntime.ts:345 at db91886c sets
 		// supportedTransports {tcpClient: outgoing, tcpServer: incoming}
-		// for the operational advertisement only (MdnsAdvertisement.ts:205-206).
+		// for the operational advertisement only (MdnsAdvertisement.ts:213-214).
 		TCPClient: b.cfg.TCP.Outgoing,
 		TCPServer: b.cfg.TCP.Incoming,
 		// The node's reported intervals (DeviceAdvertiser.ts:361-364); the
@@ -109,7 +109,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // advertiser re-announces what it still holds, so the stale
 // <compressedID>-<nodeID> instance keeps answering until its TTL and
 // commissioners resolve an identity that no longer exists. Mirrors
-// matter.js DeviceAdvertiser.ts:80-107, :109-112 at db021da0 (close the fabric's
+// matter.js DeviceAdvertiser.ts:80-107, :109-112 at db91886c (close the fabric's
 // advertisements on update/delete before re-advertising). fabricIndex
 // is the fabric the identity belonged to: the bridge forgets the
 // instance it recorded for it, so no broadcast event reaches it again,
@@ -176,7 +176,7 @@ func (b *Bridge) forgetOperationalInstance(fabricIndex datatype.FabricIndex, ins
 // instance name of fabricIndex's operational service. Index 0 (a session
 // without a fabric) and an index with no announced service report false,
 // and the event does nothing — matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-179 at db021da0
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-179 at db91886c
 // returns when the session has no fabric, and
 // packages/protocol/src/advertisement/Advertiser.ts:69-75 at db91886c
 // (advertisementForFabric) finds no advertisement for a fabric that has

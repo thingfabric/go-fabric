@@ -39,7 +39,7 @@ func TestOwedFabricRemovalAckedAfterTheQueuedHookRan(t *testing.T) {
 	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n := newNode(t, cfg)
 	entered, release := make(chan node.FabricInfo, 1), make(chan struct{})
-	n.ObserveAsync(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+	n.ObserveAsync(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		entered <- info
 		<-release
 	}})
@@ -84,12 +84,12 @@ func TestOwedFabricRemovalSurvivesAFullCallbackQueue(t *testing.T) {
 	cfg.Store = withStore(cfg.Store, func(f *storeFields) { f.Credentials = counting })
 	n := newNode(t, cfg)
 	entered, release := make(chan struct{}), make(chan struct{})
-	n.ObserveAsync(node.Observers{OnFabricRemoved: func(node.FabricInfo) {
+	n.ObserveAsync(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) {
 		close(entered)
 		<-release
 	}})
 	var second atomic.Int32
-	n.ObserveAsync(node.Observers{OnFabricRemoved: func(node.FabricInfo) {
+	n.ObserveAsync(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) {
 		if got := counting.acks.Load(); got != 0 {
 			t.Errorf("%d acknowledgements before the second hook ran; want none", got)
 		}

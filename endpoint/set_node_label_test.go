@@ -60,7 +60,7 @@ func TestSetNodeLabelReturnsTheStoresRefusal(t *testing.T) {
 	refused := errors.New("store refused")
 	p := &labelStore{refuse: refused}
 	e := &Endpoint{FriendlyName: "spec", SourceKey: StringKey("k"), persistence: p}
-	if err := e.SetNodeLabel("renamed"); !errors.Is(err, refused) {
+	if err := e.SetNodeLabel(context.Background(), "renamed"); !errors.Is(err, refused) {
 		t.Fatalf("SetNodeLabel = %v, want the store's refusal", err)
 	}
 	if got := e.NodeLabel(); got != "spec" {
@@ -69,7 +69,7 @@ func TestSetNodeLabelReturnsTheStoresRefusal(t *testing.T) {
 	p.mu.Lock()
 	p.refuse = nil
 	p.mu.Unlock()
-	if err := e.SetNodeLabel("renamed"); err != nil {
+	if err := e.SetNodeLabel(context.Background(), "renamed"); err != nil {
 		t.Fatalf("SetNodeLabel: %v", err)
 	}
 	if got, saves := p.stored(); got != "renamed" || saves != 1 || e.NodeLabel() != "renamed" {
@@ -106,7 +106,7 @@ func labelEndpoint(p Persistence) *Endpoint {
 // label changes nothing and stores nothing, and a write back to the label
 // both were built with changes it. Mirrors matter.js, whose write locks
 // the endpoint's datasource and compares with the held values
-// (Datasource.ts:1345-1350, :1446-1457, :1476-1481 at db021da0).
+// (Datasource.ts:1554-1559, :1662-1673, :1692-1697 at db91886c).
 func TestNodeLabelWritesOnTwoServerInstances(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -144,7 +144,7 @@ func TestNodeLabelServedIsStoredLast(t *testing.T) {
 			label := fmt.Sprintf("label-%d", i)
 			wg.Go(func() {
 				if i%2 == 0 {
-					if err := ep.SetNodeLabel(label); err != nil {
+					if err := ep.SetNodeLabel(context.Background(), label); err != nil {
 						t.Errorf("SetNodeLabel: %v", err)
 					}
 					return

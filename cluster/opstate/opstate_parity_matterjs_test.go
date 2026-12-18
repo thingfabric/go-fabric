@@ -4,6 +4,7 @@
 package opstate_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -203,10 +204,10 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]datatype.EventID, 0, len(js.Events))
@@ -301,9 +302,9 @@ func TestParityMatterJS_OperationalStateEnumValues(t *testing.T) {
 // TestParityMatterJS_OperationalStateManufacturerRanges pins the host
 // setters to the manufacturer ranges the snapshot carries as enum range
 // members (OperationalStateEnum ManufacturerStates and ErrorStateEnum
-// ManufacturerError, 128..191; matter.js 9892fa39): a value inside is
+// ManufacturerError, 128..191; matter.js db91886c): a value inside is
 // accepted, as matter.js packages/node/src/behavior/state/validation/
-// ValueValidator.ts:172-178 accepts it, and the first value past the range
+// ValueValidator.ts:167-180 accepts it, and the first value past the range
 // stays refused.
 func TestParityMatterJS_OperationalStateManufacturerRanges(t *testing.T) {
 	t.Parallel()
@@ -325,7 +326,7 @@ func TestParityMatterJS_OperationalStateManufacturerRanges(t *testing.T) {
 		id   opstate.ErrorID
 		want error
 	}{{0x80, nil}, {0xBF, nil}, {0xC0, opstate.ErrUnknownError}, {0x7F, opstate.ErrUnknownError}} {
-		if err := srv.SetOperationalError(opstate.ErrorState{ID: c.id, Label: "mfg"}); !errors.Is(err, c.want) {
+		if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: c.id, Label: "mfg"}); !errors.Is(err, c.want) {
 			t.Errorf("error 0x%02X: err = %v, want %v", uint8(c.id), err, c.want)
 		}
 	}

@@ -79,7 +79,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 // UpOrOpen Opening, DownOrClose Closing, StopMotion Stopped — as matter.js's
 // WindowCoveringServer does without position awareness
 // (WindowCoveringServer.ts:123-127, :420-446, :487-504, :518-560 at
-// db021da0).
+// db91886c).
 func TestLiftWithoutPositionAwareness(t *testing.T) {
 	t.Parallel()
 	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift})

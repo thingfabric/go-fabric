@@ -126,7 +126,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	}
 	// b saves its record after the establishment, a before its connect
 	// returns: the resume below needs b's (matter.js CaseServer.ts:331,
-	// :356-357 and CaseClient.ts:336-384 at b25ed960; #578).
+	// :356-357 and CaseClient.ts:336-384 at db91886c; #578).
 	mine, err := a.Node().Store().GetResumptionByPeer(ctx, af[0].FabricIndex, bf[0].NodeID)
 	if err != nil {
 		t.Fatalf("a's resumption record of b: %v", err)

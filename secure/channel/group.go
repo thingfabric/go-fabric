@@ -16,12 +16,12 @@ import (
 // The send half of a group session: the AEAD seal of a group message and
 // the privacy obfuscation of its header — the counterparts of the
 // candidate decrypt and deobfuscation groups.Manager.Decode runs. Mirrors
-// matter.js packages/protocol/src/session/GroupSession.ts:297-325 (encode)
-// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at db021da0.
+// matter.js packages/protocol/src/session/GroupSession.ts:298-326 (encode)
+// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at db91886c.
 
 // ErrNotGroupHeader is returned by [EncryptGroup] for a header that is not
 // a group-session header carrying a destination group id. Mirrors the
-// UnexpectedDataError of GroupSession.ts:300-303 at db021da0 ("Group ID
+// UnexpectedDataError of GroupSession.ts:301-304 at db91886c ("Group ID
 // and source node ID are required for GroupSession encode").
 var ErrNotGroupHeader = errors.New("channel: group encode needs a group-session header with a destination group id")
 
@@ -39,18 +39,18 @@ const privacyHeaderOffset = 4
 // EncryptGroup seals payload — the protocol header and the application
 // payload — under an operational group key and returns the packet header
 // bytes it authenticated and the ciphertext with its 16-byte MIC. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:297-325 at db021da0) line
+// matter.js GroupSession.encode (GroupSession.ts:298-326 at db91886c) line
 // by line:
 //
-//   - :300-303 the header must name a destination group and a source node
+//   - :301-304 the header must name a destination group and a source node
 //     id ([ErrNotGroupHeader], [ErrSourceNodeMismatch]);
-//   - :305 headerBytes = MessageCodec.encodePacketHeader(packetHeader) —
+//   - :306 headerBytes = MessageCodec.encodePacketHeader(packetHeader) —
 //     [message.Header.MarshalPacket], with its group constraint;
-//   - :306 securityFlags = headerBytes[3];
-//   - :309 nonce = Session.generateNonce(securityFlags, messageId,
+//   - :307 securityFlags = headerBytes[3];
+//   - :310 nonce = Session.generateNonce(securityFlags, messageId,
 //     header.sourceNodeId) — the 13-byte nonce of Matter §4.7.1.1 with the
 //     header's source node id (below);
-//   - :310 ciphertext = crypto.encrypt(operationalGroupKey, payload,
+//   - :311 ciphertext = crypto.encrypt(operationalGroupKey, payload,
 //     nonce, headerBytes) — AES-CCM, the unobfuscated header bytes as AAD.
 //
 // The header is the one the caller built (sessionId already the group
@@ -60,7 +60,7 @@ const privacyHeaderOffset = 4
 // and rebuild the nonce from. sourceNodeID names the sender's node id and
 // must agree with the header ([ErrSourceNodeMismatch]); a nonce from any
 // other id would seal a message no receiver can open. Mirrors matter.js
-// packages/protocol/src/session/GroupSession.ts:300-309 at db021da0
+// packages/protocol/src/session/GroupSession.ts:301-310 at db91886c
 // ("Receivers derive the nonce from the header, so the header's source
 // node ID is the only one used").
 func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {

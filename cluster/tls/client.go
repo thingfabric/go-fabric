@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -111,7 +112,9 @@ type ClientManagement struct {
 	// pub serialises publish: its snapshot under mu and its store are one
 	// step, so a later list is never overwritten by an earlier one (review
 	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu.
+	// before mu. The store goes through a [specserver.Tx] committed after
+	// pub is released (reentry), so a change listener may call the server
+	// back — a command or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
@@ -163,7 +166,7 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}
 	m.srv, m.Elements, m.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(ctx, specbase.Values{
 		tcldef.AttrMaxProvisioned:       cfg.MaxProvisioned,
 		tcldef.AttrProvisionedEndpoints: m.listValue(),
 	}); err != nil {
@@ -214,12 +217,15 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 	return nil
 }
 
-func (m *ClientManagement) publish() {
+// publish stores the list under ctx, the change's.
+func (m *ClientManagement) publish(ctx context.Context) {
+	tx := m.srv.Begin(ctx)
+	defer tx.Commit() // after pub's release: see pub
 	m.pub.Lock()
 	defer m.pub.Unlock()
 	var v spec.List[tcldef.TLSEndpointStruct]
 	m.locked(func() { v = m.listValue() })
-	_ = m.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
 }
 
 func cloneEndpoints(r endpointRecord) endpointRecord {
@@ -241,7 +247,11 @@ func (m *ClientManagement) ProvisionedEndpoint(fabricIndex datatype.FabricIndex,
 // MutateEndpointReferenceCount implements [tcldef.Host]: delta moves the
 // count, never below 0; past 255 is [ErrReferenceCount]. Mirrors chip's
 // example delegate (tls-client-management-instance.cpp:410-432).
-func (m *ClientManagement) MutateEndpointReferenceCount(fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the save and the
+// change's observers see it, and the call is not abortable.
+func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error {
+	ctx = hostcall.Enter(ctx)
 	var err error
 	m.locked(func() {
 		i := m.index(fabricIndex, endpointID)
@@ -260,12 +270,12 @@ func (m *ClientManagement) MutateEndpointReferenceCount(fabricIndex datatype.Fab
 		} else {
 			e.ReferenceCount = 0 // :426
 		}
-		err = m.commitLocked(context.Background(), prev)
+		err = m.commitLocked(ctx, prev)
 	})
 	if err != nil {
 		return err
 	}
-	m.publish()
+	m.publish(ctx)
 	return nil
 }
 
@@ -324,7 +334,7 @@ func (m *ClientManagement) provision(ctx context.Context, fields any) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	m.publish() // :209
+	m.publish(ctx) // :209
 	return tcldef.ProvisionEndpointResponse{EndpointId: id}, nil
 }
 
@@ -447,7 +457,7 @@ func (m *ClientManagement) remove(ctx context.Context, fields any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	m.publish() // :266
+	m.publish(ctx) // :266
 	return nil, nil
 }
 
@@ -472,7 +482,7 @@ func (m *ClientManagement) MatterDropFabric(ctx context.Context, fabricIndex dat
 	if !changed || err != nil {
 		return err
 	}
-	m.publish()
+	m.publish(ctx)
 	return nil
 }
 
@@ -491,8 +501,9 @@ func (m *ClientManagement) MatterHeldFabrics() []datatype.FabricIndex {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (m *ClientManagement) MatterDataVersion() datatype.DataVersion { return m.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (m *ClientManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (m *ClientManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return m.srv.OnAttributeChange(cb)
 }
 

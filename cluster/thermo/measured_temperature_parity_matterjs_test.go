@@ -17,10 +17,10 @@ import (
 // F-db021da0-21): the measured input adds LocalTemperatureCalibration × 10
 // to a non-null value; the direct setter stores as given; a null measurement
 // sets the attribute null; with LTNE the attribute stays null — matter.js
-// ThermostatServer.ts:511-527 at db021da0: the calibration :512-514, the
-// write unless LTNE :516-519 (the guard :517), a null measurement setting
-// the attribute null :518 and leaving the internal value :523; the handler
-// of the external measurement :497-501.
+// ThermostatServer.ts:993-1009 at db91886c: the calibration :994-996, the
+// write unless LTNE :998-1001 (the guard :999), a null measurement setting
+// the attribute null :1000 and leaving the internal value :1005; the handler
+// of the external measurement :979-983.
 func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 	t.Parallel()
 	read := func(srv *thermo.ThermostatServer) any {
@@ -35,21 +35,21 @@ func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := int16(2150)
-	srv.SetMeasuredTemperature(&m)
+	srv.SetMeasuredTemperature(context.Background(), &m)
 	if got := read(srv); got != int16(2100) {
 		t.Errorf("measured 2150 with calibration -5 reads %v, want 2100", got)
 	}
-	srv.SetLocalTemperature(&m)
+	srv.SetLocalTemperature(context.Background(), &m)
 	if got := read(srv); got != int16(2150) {
 		t.Errorf("the direct setter's 2150 reads %v, want it uncalibrated", got)
 	}
-	srv.SetMeasuredTemperature(nil)
+	srv.SetMeasuredTemperature(context.Background(), nil)
 	if got := read(srv); got != nil {
 		t.Errorf("a null measurement reads %v, want null", got)
 	}
 
 	ltne, _ := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
-	ltne.SetMeasuredTemperature(&m)
+	ltne.SetMeasuredTemperature(context.Background(), &m)
 	if got := read(ltne); got != nil {
 		t.Errorf("a measurement under LTNE reads %v, want null", got)
 	}

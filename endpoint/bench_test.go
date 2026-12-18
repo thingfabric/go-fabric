@@ -55,7 +55,7 @@ type benchTempSource struct{ value float64 }
 func (benchTempSource) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementTemperature
 }
-func (s benchTempSource) MatterFloatValue() (float64, bool) { return s.value, true }
+func (s benchTempSource) MatterFloatValue(context.Context) (float64, bool) { return s.value, true }
 
 // benchSpecs builds n bridged-endpoint specs with stable keys, so a repeated
 // Assemble over the same store reuses the persisted endpoint ids — which is

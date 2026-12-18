@@ -44,7 +44,7 @@ func (v AttributeValues) Value(attrID datatype.AttributeID) (Node, bool) {
 //
 // It is the decode matter.js applies to every reported attribute as it
 // arrives, by the attribute's schema, an unknown one as unknown
-// (packages/protocol/src/action/client/InputChunk.ts:291-302 at db021da0,
+// (packages/protocol/src/action/client/InputChunk.ts:291-302 at db91886c,
 // decodeAttributeGroup; globals by their cluster-independent schema,
 // :58-74).
 func DecodeAttribute(def *Cluster, attrID datatype.AttributeID, n Node) (any, error) {

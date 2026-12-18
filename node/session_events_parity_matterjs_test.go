@@ -55,18 +55,18 @@ func (l *sessionLog) lastOf(kind string) node.SessionInfo {
 
 // TestSessionEventsParity ports the emission points of matter.js
 // SessionsBehavior (packages/node/src/behavior/system/sessions/
-// SessionsBehavior.ts at 862ad75f): `opened` for an established session
-// but not a PASE one (:57-64), `subscriptionsChanged` when a subscription
-// is added to it (:75-93), and `closed` for an announced session (:66-73)
+// SessionsBehavior.ts at db91886c): `opened` for an established session
+// but not a PASE one (:58-65), `subscriptionsChanged` when a subscription
+// is added to it (:76-95), and `closed` for an announced session (:67-74)
 // — here when the fabric is removed and its sessions go (W5-api-19).
 func TestSessionEventsParity(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
 	log := &sessionLog{}
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
-		cfg.Observers.OnSessionOpened = func(s node.SessionInfo) { log.add("opened", s) }
-		cfg.Observers.OnSessionClosed = func(s node.SessionInfo) { log.add("closed", s) }
-		cfg.Observers.OnSubscriptionsChanged = func(s node.SessionInfo) { log.add("subscriptions", s) }
+		cfg.Observers.OnSessionOpened = func(_ context.Context, s node.SessionInfo) { log.add("opened", s) }
+		cfg.Observers.OnSessionClosed = func(_ context.Context, s node.SessionInfo) { log.add("closed", s) }
+		cfg.Observers.OnSubscriptionsChanged = func(_ context.Context, s node.SessionInfo) { log.add("subscriptions", s) }
 	}}})
 	ctx := parityCtx(t)
 	if err := site.Eventually(ctx, "a CASE session announced", func() bool { return log.count("opened") > 0 }); err != nil {

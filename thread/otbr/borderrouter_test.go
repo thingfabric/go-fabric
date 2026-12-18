@@ -55,7 +55,7 @@ func TestBorderRouterReads(t *testing.T) {
 	for _, camel := range []bool{false, true} {
 		br, _ := newBR(t, otbrtest.Options{Camel: camel, Active: fakeDataset(t)})
 		ctx := context.Background()
-		if br.BorderRouterName() != "go-fabric OTBR" || br.Client() == nil {
+		if br.BorderRouterName(context.Background()) != "go-fabric OTBR" || br.Client() == nil {
 			t.Error("name or client")
 		}
 		if id, err := br.BorderAgentID(ctx); err != nil || len(id) != 16 {

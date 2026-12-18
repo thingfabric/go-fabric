@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -140,7 +141,7 @@ func (n *Node) watchMatterTime() {
 	if ts == nil {
 		return
 	}
-	unwatch := ts.OnAttributeChange(func(c contract.Change) {
+	unwatch := ts.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if !slices.Contains(c.Attributes, tsdef.AttrUtcTime) {
 			return
 		}

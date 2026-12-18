@@ -42,7 +42,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 		ct.TariffPeriodStruct{Label: spec.ValueOf(strings.Repeat("L", 100)), DayEntryIds: []uint32{20}, TariffComponentIds: []uint32{10}},
 		ct.TariffPeriodStruct{Label: spec.ValueOf(strings.Repeat("M", 100)), DayEntryIds: []uint32{21, 22}, TariffComponentIds: []uint32{10}},
 	)
-	if err := srv.UpdateTariff(tariff); err != nil {
+	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
 	day := read(t, srv, ct.AttrCurrentDay).(ct.DayStruct)
@@ -58,7 +58,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 		t.Error("a next day entry after the walk ran out")
 	}
 	clock.Advance(2 * time.Hour) // 02:00: entry 21, 01:00 to 10:00
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 21 {
@@ -70,7 +70,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 		t.Errorf("NextDayEntryDate %v", read(t, srv, ct.AttrNextDayEntryDate))
 	}
 	clock.Advance(21*time.Hour + 30*time.Minute) // 23:30: entry 20, across midnight
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if e := read(t, srv, ct.AttrCurrentDayEntry).(ct.DayEntryStruct); e.DayEntryId != 20 {
@@ -96,7 +96,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	tariff = sample2()
 	tariff.StartDate = ptrTo(today)
 	tariff.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
-	if err := srv2.UpdateTariff(tariff); err != nil {
+	if err := srv2.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
 	if d, ok := read(t, srv2, ct.AttrCurrentDay).(ct.DayStruct); !ok || d.Date != today {
@@ -110,13 +110,13 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	extra.Duration = ptrTo(uint16(10))
 	tariff.DayEntries = append(tariff.DayEntries, extra)
 	tariff.DayPatterns[0].DayEntryIds = append([]uint32{5}, tariff.DayPatterns[0].DayEntryIds...)
-	if err := srv3.UpdateTariff(tariff); err != nil {
+	if err := srv3.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, srv3, ct.AttrCurrentDayEntry) != nil {
 		t.Error("a day entry without a period became current")
 	}
-	if err := srv3.SyncTime(); !errors.Is(err, energy.ErrTariffUnknownID) {
+	if err := srv3.SyncTime(context.Background()); !errors.Is(err, energy.ErrTariffUnknownID) {
 		t.Errorf("SyncTime: %v", err)
 	}
 	// No current day: the only calendar period starts another day.
@@ -124,11 +124,11 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 	tariff = sample2()
 	tariff.StartDate = ptrTo(today)
 	tariff.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(today), DayPatternIds: []uint32{0}}}
-	if err := srv4.UpdateTariff(tariff); err != nil {
+	if err := srv4.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
 	clock4.Advance(48 * time.Hour)
-	if err := srv4.SyncTime(); err == nil {
+	if err := srv4.SyncTime(context.Background()); err == nil {
 		t.Error("SyncTime found a day two days after the only calendar period")
 	}
 }
@@ -152,10 +152,10 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 	for i := range tariff.DayEntries { // both are "[RNDM]" (review II, R2-P6-par-1304)
 		tariff.DayEntries[i].RandomizationType, tariff.DayEntries[i].RandomizationOffset = nil, nil
 	}
-	if err := srv.UpdateTariff(tariff); err != nil {
+	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Errorf("an entry without randomization under no RNDM: %v", err)
 	}
-	if err := srv.ClearTariff(); err != nil {
+	if err := srv.ClearTariff(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
@@ -183,7 +183,7 @@ func TestCommodityTariffNoRandomization(t *testing.T) {
 	} {
 		tariff := sample2()
 		c.mutate(&tariff)
-		if err := srv.UpdateTariff(tariff); !errors.Is(err, c.want) {
+		if err := srv.UpdateTariff(context.Background(), tariff); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}

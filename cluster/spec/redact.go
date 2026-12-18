@@ -40,7 +40,7 @@ const redactedText = "(redacted)"
 // array model whose value is not an array and for an object model whose
 // value is not a plain object (matter.js
 // packages/model/src/logic/SecretRedaction.ts:107-108, :114-115 at
-// b25ed960): a value whose shape the model cannot walk may hold the
+// db91886c): a value whose shape the model cannot walk may hold the
 // secret anywhere (review II, R2-C2-sec-1303, owner decision 525).
 //
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at db91886c

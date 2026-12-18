@@ -72,7 +72,7 @@ func TestRestartRollsBackAnUncommittedFabricWithItsRemoval(t *testing.T) {
 		removed []node.FabricInfo
 	)
 	again := newNode(t, minimalConfig(openDB(t, path)))
-	again.Observe(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+	again.Observe(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		removed = append(removed, info)
 		mu.Unlock()
@@ -124,7 +124,7 @@ func TestRestartRollsBackAnUncommittedUpdateWithItsConsequences(t *testing.T) {
 		updated []node.FabricInfo
 	)
 	again := newNode(t, minimalConfig(openDB(t, path)))
-	again.Observe(node.Observers{OnFabricUpdated: func(info node.FabricInfo) {
+	again.Observe(node.Observers{OnFabricUpdated: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		updated = append(updated, info)
 		mu.Unlock()
@@ -248,7 +248,7 @@ type removalRecorder struct {
 }
 
 func (r *removalRecorder) observe(n *node.Node) {
-	n.Observe(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+	n.Observe(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		r.mu.Lock()
 		r.removed = append(r.removed, info)
 		r.mu.Unlock()

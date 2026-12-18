@@ -110,7 +110,7 @@ flowchart TD
   L3["model-and-protocol (165)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
-  L0["foundation (26)"]
+  L0["foundation (27)"]
   L8 -->|6| L7
   L8 -->|32| L6
   L8 -->|10| L5
@@ -125,23 +125,23 @@ flowchart TD
   L7 -->|55| L3
   L7 -->|15| L2
   L7 -->|6| L1
-  L7 -->|11| L0
+  L7 -->|12| L0
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|253| L3
   L6 -->|39| L2
   L6 -->|20| L1
-  L6 -->|63| L0
+  L6 -->|64| L0
   L5 -->|32| L4
   L5 -->|153| L3
   L5 -->|1| L1
-  L5 -->|15| L0
+  L5 -->|17| L0
   L4 -->|282| L3
   L4 -->|14| L2
-  L4 -->|92| L0
+  L4 -->|118| L0
   L3 -->|22| L2
   L3 -->|12| L1
-  L3 -->|455| L0
+  L3 -->|457| L0
   L2 -->|7| L1
   L2 -->|34| L0
   L1 -->|11| L0
@@ -249,7 +249,7 @@ flowchart TD
 | `controller/topology` | Package topology is the network graph of the controller's commissioned nodes: a port of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
-| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at db021da0) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
+| `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at db91886c) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports (phase 32). |
 
@@ -287,7 +287,7 @@ flowchart TD
 | `cluster/jointfabric` | Package jointfabric serves the two clusters of a Joint Fabric administrator (device type 0x0130): JointFabricDatastore (0x0752), the fabric's registry of nodes, administrators, groups, key sets, endpoints, bindings and ACLs that the administrator keeps in step with the nodes, and JointFabricAdministrator (0x0753), the administrator's joint commissioning window, its ICAC and its trust verification of a commissioner that announces itself (the JCMCommissionee). |
 | `cluster/levelcontrol` | Package levelcontrol contains the Matter LevelControl cluster server (0x0008) — the cluster Matter offers for a characteristic that moves along a continuous scale, as against the labelled choices of ModeSelect. |
 | `cluster/light` | Package light provides standalone Matter cluster-server implementations for light device types (OnOffLight, DimmableLight, ColorTemperatureLight, ExtendedColorLight). |
-| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101): a semantic port of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at db021da0). |
+| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101): a semantic port of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at db91886c). |
 | `cluster/measurement` | Package measurement contains generic, Source-driven cluster server implementations for the read-only Matter measurement clusters (Temperature, Humidity, Illuminance, Pressure, Flow, BooleanState, OccupancySensing, AirQuality). |
 | `cluster/media` | Package media holds the servers of the media and content clusters (ADR 0022): MediaPlayback, KeypadInput, ContentLauncher, ApplicationLauncher, ApplicationBasic, AccountLogin, AudioOutput, Channel, TargetNavigator, MediaInput, LowPower, WakeOnLan, ContentControl and ContentAppObserver. |
 | `cluster/modebase` | Package modebase contains one server for the Matter ModeBase cluster family, instantiated for the derivations the appliance device types use: LaundryWasherMode (0x0051, LaundryWasher and LaundryDryer), RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode, RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode, WaterHeaterMode and DeviceEnergyManagementMode (ids from their generated definitions). |
@@ -304,7 +304,7 @@ flowchart TD
 | `cluster/tls` | Package tls holds the kit's servers of the two TLS clusters a camera's push transport depends on: TlsCertificateManagement (\[CertificateManagement\]) keeps the root certificates and the client certificates of every fabric, TlsClientManagement (\[ClientManagement\]) the TLS endpoints they provision. |
 | `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
-| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at db91886c); a release node always reports the release the module implements — and a hook on an ICDManagement server's RegisterClient and UnregisterClient commands, which counts or refuses them as matter.js's CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274, :298-312 at db021da0). |
+| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at db91886c); a release node always reports the release the module implements — and a hook on an ICDManagement server's RegisterClient and UnregisterClient commands, which counts or refuses them as matter.js's CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274, :298-312 at db91886c). |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 
 ### model-and-protocol
@@ -525,7 +525,7 @@ flowchart TD
 
 ### foundation
 
-26 packages.
+27 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -539,6 +539,7 @@ flowchart TD
 | `internal/deepcopy` | Package deepcopy holds the one list copy the cluster servers share: a list of generated values copied entry by entry through each entry's generated Clone (clustergen, review II decision 142), so a list a server hands out or takes in shares no list, octet string or pointer with the state it serves. |
 | `internal/der` | Package der is the module's one decoder of DER as a tree of nodes, for input nobody vouches for: a device's attestation certificates and Certification Declaration (controller/attestation) and a CRL from the network (controller/dcl). |
 | `internal/forward` | Package forward holds the switches of Matter behaviour implemented ahead of a released specification revision — matter.js Specification.ForwardFeature and isForwardFeatureEnabled (packages/model/src/common/Specification.ts:77-106): off in every release, with no supported configuration or API to change them; matter.js's tests enable one feature through the MatterHooks harness hook, this module's through \[Enable\], which only its own tests reach (the package is internal). |
+| `internal/hostcall` | Package hostcall is the entry of a host call: the context a host hands a method that changes module state — a generated typed server's Set, MarkChanged and Record&lt;Event&gt;, a kit server's host mutator, specserver's SetAttributes and EmitEvent — passes \[Enter\] before any of the call's work sees it (concept v15 §D, class A; issue #811). |
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
 | `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at db91886c). |

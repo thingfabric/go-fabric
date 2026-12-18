@@ -27,7 +27,7 @@ import (
 
 type fakeChime struct{}
 
-func (fakeChime) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
+func (fakeChime) InstalledChimeSounds(context.Context) ([]chimedef.ChimeSoundStruct, error) {
 	return []chimedef.ChimeSoundStruct{{ChimeId: 1, Name: "Ding"}}, nil
 }
 func (fakeChime) PlayChimeSound(context.Context, uint8) error { return nil }
@@ -147,11 +147,11 @@ func (fakePush) SetTransportStatus(context.Context, []uint16, padef.TransportSta
 func (fakePush) ManuallyTriggerTransport(context.Context, uint16, padef.TriggerActivationReasonEnum, *padef.TransportMotionTriggerTimeControlStruct) error {
 	return nil
 }
-func (fakePush) TransportBusy(uint16) bool { return false }
+func (fakePush) TransportBusy(context.Context, uint16) bool { return false }
 func (fakePush) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *uint16, *uint16) error {
 	return nil
 }
-func (fakePush) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
+func (fakePush) CMAFSessionNumber(context.Context, uint16) (uint64, bool) { return 0, false }
 
 func cameraCases() []struct {
 	cluster datatype.ClusterID

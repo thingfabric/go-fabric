@@ -82,7 +82,7 @@ func writeLabels(t *testing.T, value []userlabeldef.LabelStruct, opts client.Wri
 	if o := oversized(); len(o) != 0 {
 		t.Fatalf("oversized datagrams %v", o)
 	}
-	return statuses, cp.light.UserLabel().Get().LabelList
+	return statuses, cp.light.UserLabel().Get(context.Background()).LabelList
 }
 
 func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want []userlabeldef.LabelStruct) {
@@ -103,7 +103,7 @@ func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want [
 // TestClientChunkedWriteParity ports matter.js's ClientChunkedWriteTest
 // (packages/node/test/node/ClientChunkedWriteTest.ts at 862ad75f) on
 // fabrictest: the write chunking of sendWriteCommand
-// (InteractionMessenger.ts:1269-1450 at db021da0) against the module's device.
+// (InteractionMessenger.ts:1326-1512 at db91886c) against the module's device.
 func TestClientChunkedWriteParity(t *testing.T) {
 	t.Parallel()
 
@@ -218,7 +218,7 @@ func TestClientWriteRefusedBeforeSending(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
-			if got := cp.light.UserLabel().Get().LabelList; len(got) != 0 {
+			if got := cp.light.UserLabel().Get(context.Background()).LabelList; len(got) != 0 {
 				t.Fatalf("LabelList has %d entries after a refused write", len(got))
 			}
 		})

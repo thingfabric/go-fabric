@@ -109,7 +109,7 @@ func TestTilt_ConfigStatusAndAttributes(t *testing.T) {
 }
 
 // TestTilt_CommandsMoveBothAxes: UpOrOpen and DownOrClose set both targets
-// (WindowCoveringServer.ts:521-535, :545-559 at db021da0) and reach the
+// (WindowCoveringServer.ts:521-535, :545-559 at db91886c) and reach the
 // Mover as one GoTo with both; GoToTiltPercentage moves tilt alone
 // (:598-606); StopMotion snaps both targets to the positions (:491-496).
 func TestTilt_CommandsMoveBothAxes(t *testing.T) {
@@ -136,7 +136,7 @@ func TestTilt_CommandsMoveBothAxes(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(7500) {
 		t.Errorf("lift target %v, want 7500", v)
 	}
-	srv.SetCurrentPosition(u16(7500), u16(2600))
+	srv.SetCurrentPosition(context.Background(), u16(7500), u16(2600))
 	invoke(wcdef.CmdStopMotion, nil)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrTargetPositionTiltPercent100ths); v != uint16(2600) {
 		t.Errorf("tilt target after stop %v, want 2600 (the position)", v)
@@ -228,18 +228,18 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var reported []datatype.AttributeID
-	unsub := srv.OnAttributeChange(func(change contract.Change) {
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
 		reported = append(reported, ids...)
 		mu.Unlock()
 	})
 	defer unsub()
-	srv.SetOperationalStatus(0b0000_0101) // opening, as the host reports it
-	srv.SetTargetPosition(u16(0), u16(0)) // tilt ignored on a lift-only server
-	srv.SetTargetPosition(u16(0), nil)    // unchanged: not reported
-	srv.SetTargetPosition(nil, nil)
-	srv.SetTargetPosition(u16(12000), nil) // clamped
+	srv.SetOperationalStatus(context.Background(), 0b0000_0101) // opening, as the host reports it
+	srv.SetTargetPosition(context.Background(), u16(0), u16(0)) // tilt ignored on a lift-only server
+	srv.SetTargetPosition(context.Background(), u16(0), nil)    // unchanged: not reported
+	srv.SetTargetPosition(context.Background(), nil, nil)
+	srv.SetTargetPosition(context.Background(), u16(12000), nil) // clamped
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrTargetPositionLiftPercent100ths); v != uint16(10000) {
 		t.Errorf("target %v, want 10000", v)
 	}
@@ -267,7 +267,7 @@ type settingMover struct {
 }
 
 func (m *settingMover) GoTo(context.Context, *uint16, *uint16) error {
-	m.srv.SetTargetPosition(u16(4242), nil)
+	m.srv.SetTargetPosition(context.Background(), u16(4242), nil)
 	return errors.New("drive refused")
 }
 

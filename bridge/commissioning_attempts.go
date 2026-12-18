@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"log/slog"
 	"net"
 	"strconv"
@@ -31,7 +32,7 @@ func (b *Bridge) paseWindowClosed() bool {
 	if provider != nil || win == nil {
 		return false
 	}
-	return !win.IsOpen()
+	return !win.isOpen()
 }
 
 // paseWindowSettleBound bounds [Bridge.awaitPaseAcceptorOfOpening]: a
@@ -72,7 +73,7 @@ func (b *Bridge) awaitPaseAcceptorOfOpening() (waited bool) {
 	b.mu.RLock()
 	win := b.commissioningWindow
 	b.mu.RUnlock()
-	if win == nil || attached || !win.IsOpen() || !win.claimSettleWait() {
+	if win == nil || attached || !win.isOpen() || !win.claimSettleWait() {
 		return false
 	}
 	timer := b.clk().NewTimer(paseWindowSettleBound)
@@ -157,7 +158,7 @@ const (
 )
 
 // String is the reason matter.js logs for the attempt
-// (DeviceCommissioner.ts:171, :251 at b25ed960).
+// (DeviceCommissioner.ts:171, :251 at db91886c).
 func (a failedAttempt) String() string {
 	if a == attemptFailSafeEnded {
 		return "fail-safe ended without commissioning"
@@ -204,7 +205,7 @@ type PASESessionIDLister interface {
 // bridge has scheduled ([Bridge.paseSessionsCloser]) is closing from that
 // moment, as a matter.js session is from initiateClose on
 // (packages/protocol/src/session/Session.ts:190-192 `isClosing`, :304-311
-// at b25ed960), though it stays in the table until the response its close
+// at db91886c), though it stays in the table until the response its close
 // follows is out. A registry
 // without the capability reports none.
 func (b *Bridge) paseSessionExists() bool {
@@ -247,9 +248,9 @@ func (b *Bridge) paseSessionExists() bool {
 // only (not missing-handler or state-replay retransmits), an expired
 // pairing claim, a repeated PBKDFParamRequest and the peer's failure
 // StatusReport; only it moves [contract.MetricPASEFailures].
-func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
+func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) {
 	if reason == attemptPASEPairing {
-		b.count(contract.MetricPASEFailures)
+		b.count(ctx, contract.MetricPASEFailures)
 	}
 	n := b.gate.countAttempt()
 	if b.logger != nil {
@@ -266,14 +267,14 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 		return
 	}
 	cooldown := b.engagePaseLockout()
-	b.count(contract.MetricPASELockouts)
+	b.count(ctx, contract.MetricPASELockouts)
 	win := b.CommissioningWindow()
 	b.logger.Warn("matter.rx.sc.pase_bruteforce",
 		slog.Int("max_errors", paseMaxErrors),
 		slog.Duration("lockout", cooldown),
 		slog.String("reason", reason.String()),
 		slog.String("hint", "too many failed commissioning attempts; closing the commissioning window and refusing PASE for the lockout period"))
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(ctx, diagevent.Event{
 		Kind:     diagevent.KindPairing,
 		Severity: diagevent.SeverityError,
 		Message: "Pairing was locked after too many failed attempts. It unlocks " +

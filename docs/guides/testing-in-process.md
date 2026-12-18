@@ -329,7 +329,7 @@ hanging it.
 ```go
 // A change made locally reaches the subscriber once the clock passes the
 // subscription's floor.
-pair.Device.Act(func(*node.Node) error { return plug.OnOff().Set(onoffdef.Patch{OnOff: new(true)}) })
+pair.Device.Act(func(*node.Node) error { return plug.OnOff().Set(ctx, onoffdef.Patch{OnOff: new(true)}) })
 err := site.Eventually(ctx, "the report", func() bool { return reported() })
 ```
 

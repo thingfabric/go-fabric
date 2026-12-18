@@ -17,7 +17,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientEventNotificationTest.ts
-// at 862ad75f, the subscriptions a host opens itself (:737-790): their
+// at db91886c, the subscriptions a host opens itself (:807-860): their
 // events reach the host's own Updated only — never the node's Event hook
 // nor its stored event number (ClientNodeInteraction.ts:115-118 at
 // db91886c, a host's subscription leaves emitEvents unset) — and a
@@ -30,7 +30,7 @@ type eventNumbers struct {
 	n  []uint64
 }
 
-func (e *eventNumbers) updated(r *interaction.Report) error {
+func (e *eventNumbers) updated(_ context.Context, r *interaction.Report) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for i := range r.Events {

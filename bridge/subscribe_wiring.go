@@ -314,7 +314,9 @@ func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, 
 		}
 		clusterID := srv.MatterDescribe().ID
 		attrs := srv.MatterDescribe().Reportable
-		set.add(notifier.OnMatterValueChanged(func() {
+		// The change's ctx is not read: the version bump and the dirty
+		// marks are the module's and run whatever becomes of it.
+		set.add(notifier.OnMatterValueChanged(func(context.Context) {
 			// A command running against the cluster advances the
 			// version once when it ends (invokeCommitTable).
 			if b.wiring.invokeCommits.hold(root.ID, clusterID, attrs) {
@@ -363,7 +365,7 @@ func (b *Bridge) wireRootNotifiers(set *listenerSet, mgr *subscription.Manager, 
 // [contract.AttributeReportNotifier] has its attributes marked dirty
 // through its report view — a quieter attribute by its throttle, as
 // matter.js's ServerBehaviorBacking subscribes a QuietEvent's `quiet`
-// observable (ServerBehaviorBacking.ts:253-261 at db021da0) — and the version
+// observable (ServerBehaviorBacking.ts:258-266 at db91886c) — and the version
 // advanced through OnAttributeChange, which tells of every change at once
 // ([quieterVersion]); any other server is subscribed through
 // OnAttributeChange alone. It takes no lock of b's; the rewire calls it
@@ -384,8 +386,8 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			clusterID := srv.MatterDescribe().ID
 			r, reports := srv.(contract.AttributeReportNotifier)
 			if !reports {
-				set.add(notifier.OnAttributeChange(func(change contract.Change) {
-					b.reportServerChange(mgr, ep, clusterID, change, true)
+				set.add(notifier.OnAttributeChange(func(ctx context.Context, change contract.Change) {
+					b.reportServerChange(ctx, mgr, ep, clusterID, change, true)
 				}))
 				continue
 			}
@@ -393,11 +395,13 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 			// once advances the version before its report marks it dirty.
 			// The report advances nothing ([Bridge.quieterChanged]).
 			settle := set.settlerFor(ep, clusterID)
-			set.add(notifier.OnAttributeChange(func(change contract.Change) {
+			// The change listener takes nothing from the change's ctx:
+			// the version advance is the module's.
+			set.add(notifier.OnAttributeChange(func(_ context.Context, change contract.Change) {
 				b.quieterChanged(ep, clusterID, change, settle)
 			}))
-			set.add(r.OnAttributeReport(func(change contract.Change) {
-				b.reportServerChange(mgr, ep, clusterID, change, false)
+			set.add(r.OnAttributeReport(func(ctx context.Context, change contract.Change) {
+				b.reportServerChange(ctx, mgr, ep, clusterID, change, false)
 			}))
 		}
 	}
@@ -410,11 +414,18 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 // held there. A controller's write is one commit with one advance, the
 // dispatcher's (endpoint/dispatcher.go WriteAuthorized), so the change the
 // write itself reports does not advance it again (matter.js
-// Datasource.ts:1446-1457 at db021da0, advanceVersion once per commit),
+// Datasource.ts:1662-1673 at db91886c, advanceVersion once per commit),
 // and a change with another origin made while a write to the endpoint is
 // applied is held and settled against the write's record when it ends
 // ([Bridge.holdWritten]).
-func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.Endpoint, clusterID datatype.ClusterID, change contract.Change, advance bool) {
+//
+// ctx is the change's, as the server's notify seam handed it (its
+// cancellation stripped there): it reaches the host's hook and nothing
+// else. The hold, the advance and the marks are decided by the change's
+// origin and the bridge's tables, never by a value of ctx, and run to
+// their end whatever becomes of it; the report itself goes out under the
+// subscription's run context.
+func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manager, ep *endpointpkg.Endpoint, clusterID datatype.ClusterID, change contract.Change, advance bool) {
 	attrIDs := change.Attributes
 	if len(attrIDs) == 0 {
 		return
@@ -424,13 +435,13 @@ func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.E
 	// dispatcher's advance (Fable read 5b-write R3). A write's own change
 	// told by a server without a report view waits the same way: matter.js
 	// advances the version before the commit's changes are handed on
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457,
-	// :1319 at db021da0), so no report carries the written value under the
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
+	// :1527 at db91886c), so no report carries the written value under the
 	// version from before the write (review II, F-db021da0-59).
 	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
 		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
 		if hook := b.onAttributeChange.Load(); hook != nil {
-			(*hook)(ep.ID, clusterID, change)
+			(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
 		}
 		return
 	}
@@ -444,7 +455,7 @@ func (b *Bridge) reportServerChange(mgr *subscription.Manager, ep *endpointpkg.E
 		})
 	}
 	if hook := b.onAttributeChange.Load(); hook != nil {
-		(*hook)(ep.ID, clusterID, change)
+		(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
 	}
 }
 
@@ -590,9 +601,9 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // advances the touched clusters' endpoint-hosted DataVersion BEFORE dirty-
 // marking (so the shipped report carries the post-change version and a
 // controller's DataVersionFilter misses on the next read — mirrors matter.js
-// Datasource.ts:1456-1457 at db021da0, where a commit advances the version in
+// Datasource.ts:1672-1673 at db91886c, where a commit advances the version in
 // its first phase, ahead of the change notifications of postCommit,
-// :1286-1326), then marks every path dirty on the Subscribe manager. The
+// :1494-1534), then marks every path dirty on the Subscribe manager. The
 // unsubscribe is tracked so a reassemble tears every listener down.
 //
 // A path whose attribute has the quieter quality ("Q" in its definition)
@@ -601,12 +612,12 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // of the same notification as one commit, and only the dirty-marking waits
 // for the throttle. matter.js advances the version at the commit that
 // changed a value, a quieter property's included
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0, #noteIfChanged :1476-1493), and broadcasts a quieter property
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c, #noteIfChanged :1692-1709), and broadcasts a quieter property
 // only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:251-262),
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-267),
 // whose advanceVersionFor adds an advance for a dynamic property alone
-// (Datasource.ts:679-688). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
+// (Datasource.ts:845-854). Review II, R2-P4-nv-05b, R2-P4-dr-sub-03.
 func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Manager, ep *endpointpkg.Endpoint, notifier contract.ChangeNotifier, pathSet []im.ConcreteAttributePath) {
 	epID := ep.ID
 	energy := newElectricalEnergyEvents(b, ep, notifier)
@@ -620,8 +631,11 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		direct = append(direct, p)
 	}
 	values := set.pathValuesFor(ep, direct)
-	set.add(notifier.OnMatterValueChanged(func() {
-		defer energy.check()
+	// The notification's ctx reaches the event the energy check emits and
+	// the throttles of the quieter paths; the bump and the marks take
+	// nothing from it.
+	set.add(notifier.OnMatterValueChanged(func(ctx context.Context) {
+		defer energy.check(ctx)
 		// Only the attributes whose value moved are reported, and only
 		// their clusters' DataVersions advance: matter.js Datasource
 		// compares the new state with the old one and broadcasts the
@@ -662,7 +676,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 			// mark that would pass the throttle (review II, N4-x3-1).
 			if b.wiring.invokeCommits.isOpen(epID, qp.path.Cluster) {
 				inCommit := map[datatype.ClusterID]struct{}{qp.path.Cluster: {}}
-				if qp.check(inCommit) && !b.wiring.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
+				if qp.check(ctx, inCommit) && !b.wiring.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
 					// The commit ended meanwhile: the change is its own.
 					if _, done := bumped[qp.path.Cluster]; !done {
 						ep.BumpClusterDataVersion(qp.path.Cluster)
@@ -672,7 +686,7 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 				continue
 			}
 			if !b.wiring.writeHolds.holdQuiet(epID, qp) {
-				qp.check(bumped)
+				qp.check(ctx, bumped)
 			}
 		}
 	}))
@@ -739,7 +753,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // packages/node/src/endpoint/properties/Behaviors.ts:56-57, :781-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
 // change the old instance held back is dropped with it (Observable.ts:1276-1280,
-// Behaviors.ts:471-474) — at b25ed9604f.
+// Behaviors.ts:471-474) — at db91886c.
 //
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one
@@ -768,7 +782,10 @@ type quietPath struct {
 // wiring parked for p, taken up and compared once with its last value — a
 // change no live wiring saw advances the version and goes to the throttle,
 // as a notification's would ([quietPath.check]) —, or a new one, reading
-// its first value.
+// its first value. A change found in the gap has no request behind it: its
+// throttle is told under the run's values.
+//
+//nolint:contextcheck // the rewiring gap's change has no request: the run's values, not the reassembly's caller
 func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *endpointpkg.Endpoint, p im.ConcreteAttributePath) *quietPath {
 	if qp, ok := l.quiet[p]; ok {
 		return qp
@@ -801,7 +818,9 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 			}
 			l.reclaimed[ep.ID] = bumped
 		}
-		qp.check(bumped)
+		// No request: the gap's change is found at the rewire, under the
+		// run's values.
+		qp.check(b.runValues(), bumped)
 	}
 	if l.quiet == nil {
 		l.quiet = make(map[im.ConcreteAttributePath]*quietPath)
@@ -852,8 +871,9 @@ func (qp *quietPath) park() {
 }
 
 // reported is the throttle's report: the path marked dirty on the wiring's
-// manager, or owed to the next wiring while qp is parked.
-func (qp *quietPath) reported() {
+// manager, or owed to the next wiring while qp is parked. The throttle's
+// ctx is not read: the mark is the module's.
+func (qp *quietPath) reported(context.Context) {
 	qp.sinkMu.Lock()
 	mgr := qp.mgr
 	if mgr == nil {
@@ -927,8 +947,9 @@ func (qp *quietPath) read() (attributeReading, bool) {
 // notification already (or owed by a command's commit), which check adds
 // it to — and tells the throttle, with the nullness of the old and the new
 // value; a value no server answers counts as null. It reports whether the
-// value changed.
-func (qp *quietPath) check(bumped map[datatype.ClusterID]struct{}) bool {
+// value changed. ctx is the change's: the throttle reports under it
+// ([clusterpkg.Quieter.Changed]); the reading takes nothing from it.
+func (qp *quietPath) check(ctx context.Context, bumped map[datatype.ClusterID]struct{}) bool {
 	qp.mu.Lock()
 	defer qp.mu.Unlock()
 	if qp.ep == nil {
@@ -945,7 +966,7 @@ func (qp *quietPath) check(bumped map[datatype.ClusterID]struct{}) bool {
 		qp.ep.BumpClusterDataVersion(qp.path.Cluster)
 		bumped[qp.path.Cluster] = struct{}{}
 	}
-	qp.q.Changed(wasNull, isNull)
+	qp.q.Changed(ctx, wasNull, isNull)
 	return true
 }
 
@@ -1052,8 +1073,8 @@ type pathValues struct {
 // cluster server that forwards its notifier are told of one change twice,
 // and the first to read it reports it — one change, one DataVersion
 // advance, as one matter.js commit advances a cluster's version once
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c).
 type pathMemory struct {
 	// ep is the endpoint whose paths the memory holds.
 	ep *endpointpkg.Endpoint

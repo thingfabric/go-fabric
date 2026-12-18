@@ -31,7 +31,7 @@ import (
 //
 // matter.js's controller is a ServerNode with the ControllerBehavior: the
 // behavior and the peers on one node (ControllerBehavior.ts:43-50,
-// Peers.ts:109,:549-552,:574-579 at db021da0). matterjs-server composes its
+// Peers.ts:115,:554-557,:579-584 at db91886c). matterjs-server composes its
 // controller so, and adds the OTA provider and the camera controller with
 // its WebRtcTransportRequestor as endpoints
 // (packages/ws-controller/src/controller/ControllerNode.ts:33,:140-147 at
@@ -105,7 +105,7 @@ type served struct {
 	requestor  *CameraRequestor
 
 	mu        sync.Mutex
-	listeners map[uint64]func(CameraSignal)
+	listeners map[uint64]func(context.Context, CameraSignal)
 	nextID    uint64
 	withdraw  func(context.Context) error
 }
@@ -120,6 +120,7 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 	if !servesEndpoints(cfg) {
 		return nil
 	}
+	//nolint:contextcheck // assembly: the tree's constructors read no request; their own Background is the no-request base (concept v15 §D)
 	if err := c.composeTree(cfg, log); err != nil {
 		return err
 	}
@@ -128,7 +129,7 @@ func (c *Controller) serveEndpoints(ctx context.Context, cfg Config, log *slog.L
 
 // composeTree builds the tree and installs it.
 func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
-	s := &served{listeners: map[uint64]func(CameraSignal){}}
+	s := &served{listeners: map[uint64]func(context.Context, CameraSignal){}}
 	var endpoints []*endpoint.Endpoint
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
@@ -269,20 +270,20 @@ type cameraPort struct {
 	ring *diagevent.Ring
 }
 
-func (p cameraPort) Offer(_ context.Context, session wrdef.WebRTCSessionStruct, req wrdef.OfferRequest) {
-	p.s.emit(CameraSignal{Kind: CameraSignalOffer, Session: session, SDP: req.Sdp, Offer: req})
+func (p cameraPort) Offer(ctx context.Context, session wrdef.WebRTCSessionStruct, req wrdef.OfferRequest) {
+	p.s.emit(ctx, CameraSignal{Kind: CameraSignalOffer, Session: session, SDP: req.Sdp, Offer: req})
 }
 
-func (p cameraPort) Answer(_ context.Context, session wrdef.WebRTCSessionStruct, sdp string) {
-	p.s.emit(CameraSignal{Kind: CameraSignalAnswer, Session: session, SDP: sdp})
+func (p cameraPort) Answer(ctx context.Context, session wrdef.WebRTCSessionStruct, sdp string) {
+	p.s.emit(ctx, CameraSignal{Kind: CameraSignalAnswer, Session: session, SDP: sdp})
 }
 
-func (p cameraPort) IceCandidates(_ context.Context, session wrdef.WebRTCSessionStruct, candidates []wrdef.ICECandidateStruct) {
-	p.s.emit(CameraSignal{Kind: CameraSignalICECandidates, Session: session, Candidates: candidates})
+func (p cameraPort) IceCandidates(ctx context.Context, session wrdef.WebRTCSessionStruct, candidates []wrdef.ICECandidateStruct) {
+	p.s.emit(ctx, CameraSignal{Kind: CameraSignalICECandidates, Session: session, Candidates: candidates})
 }
 
-func (p cameraPort) End(_ context.Context, session wrdef.WebRTCSessionStruct, reason wrdef.WebRTCEndReasonEnum) {
-	p.s.emit(CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
+func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, reason wrdef.WebRTCEndReasonEnum) {
+	p.s.emit(ctx, CameraSignal{Kind: CameraSignalEnd, Session: session, Reason: reason})
 }
 
 // Refused is the requestor's refusal observer: a command for a session it
@@ -306,25 +307,28 @@ func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16,
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 		severity = diagevent.SeverityWarning
 	}
-	p.ring.Record(DiagnosticEvent{
+	p.ring.Record(ctx, DiagnosticEvent{
 		Kind: diagevent.KindCamera, Severity: severity,
 		Message: fmt.Sprintf("The controller refused node %s's WebRTC %s for session %d: no such session.", nodeHex(node), signal, id),
 		Detail:  map[string]string{"node_id": nodeHex(node), "fabric_index": strconv.Itoa(int(fabricIndex)), "webrtc_session_id": strconv.Itoa(int(id)), "kind": string(signal)},
 	})
-	p.s.emit(CameraSignal{Kind: CameraSignalRefused, Session: wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
+	p.s.emit(ctx, CameraSignal{Kind: CameraSignalRefused, Session: wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: node, FabricIndex: fabricIndex}, Refused: signal})
 }
 
 var _ wrdef.RequestorRefusals = cameraPort{}
 
-func (s *served) emit(sig CameraSignal) {
+// emit fans sig out to the listeners under the command's ctx without its
+// cancellation: the command is served when they run.
+func (s *served) emit(ctx context.Context, sig CameraSignal) {
+	ctx = context.WithoutCancel(ctx)
 	s.mu.Lock()
-	fns := make([]func(CameraSignal), 0, len(s.listeners))
+	fns := make([]func(context.Context, CameraSignal), 0, len(s.listeners))
 	for _, fn := range s.listeners {
 		fns = append(fns, fn)
 	}
 	s.mu.Unlock()
 	for _, fn := range fns {
-		fn(sig)
+		fn(ctx, sig)
 	}
 }
 
@@ -341,8 +345,10 @@ func (c *Controller) CameraRequestor() *CameraRequestor {
 // OnCameraSignal calls fn for every command a camera invokes on the
 // requestor, on the serving goroutine; the camera service subscribes
 // here. The returned function unsubscribes. Without [Config.Camera], and
-// once Close has begun, fn is never called.
-func (c *Controller) OnCameraSignal(fn func(CameraSignal)) (unsubscribe func()) {
+// once Close has begun, fn is never called. ctx is the context of the
+// command the camera invoked, without its cancellation: the handler base
+// ([Config].HandlerContext) with the request's values.
+func (c *Controller) OnCameraSignal(fn func(ctx context.Context, sig CameraSignal)) (unsubscribe func()) {
 	s := c.served
 	if _, ok := c.open(); !ok || s == nil || fn == nil {
 		return func() {}

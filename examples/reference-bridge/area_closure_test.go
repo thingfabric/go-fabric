@@ -48,14 +48,14 @@ func TestVacuumServesItsAreas(t *testing.T) {
 	}
 	srv := mountedServer(t, vac, sa.ClusterID)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if err := f.vacuum.setRunMode(rvcCleaning); err != nil {
+	if err := f.vacuum.setRunMode(ctx, rvcCleaning); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{areaKitchen}})
 	if err != nil || resp.(sa.SelectAreasResponse).Status != sa.SelectAreasStatusInvalidInMode {
 		t.Errorf("select while cleaning: %+v %v", resp, err)
 	}
-	if err := f.vacuum.setRunMode(rvcIdle); err != nil {
+	if err := f.vacuum.setRunMode(ctx, rvcIdle); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{areaKitchen, areaLivingRoom}})
@@ -66,7 +66,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 	if resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusInvalidInMode {
 		t.Errorf("skip while idle: %+v", resp)
 	}
-	if err := f.vacuum.setRunMode(rvcCleaning); err != nil {
+	if err := f.vacuum.setRunMode(ctx, rvcCleaning); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{SkippedArea: areaKitchen})
@@ -74,7 +74,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 		t.Errorf("skip while cleaning: %+v", resp)
 	}
 	// Back to Idle: every Progress entry Skipped.
-	if err := f.vacuum.setRunMode(rvcIdle); err != nil {
+	if err := f.vacuum.setRunMode(ctx, rvcIdle); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range readMounted(t, vac, sa.ClusterID, sa.AttrProgress).(spec.List[sa.ProgressStruct]) {
@@ -82,7 +82,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 			t.Errorf("Progress %+v after Idle, want Skipped", p)
 		}
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "Reset"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "Reset"}); err != nil {
 		t.Fatal(err)
 	}
 	if sel := readMounted(t, vac, sa.ClusterID, sa.AttrSelectedAreas).([]uint32); len(sel) != 0 {

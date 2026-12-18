@@ -73,11 +73,11 @@ func runAttestation(t *testing.T, store attestation.PAAStore, policy attestation
 	run := &attestationRun{device: p.Device}
 	var mu sync.Mutex
 	if decide := policy.Decide; decide != nil {
-		policy.Decide = func(f []attestation.Finding) (bool, string, error) {
+		policy.Decide = func(ctx context.Context, f []attestation.Finding) (bool, string, error) {
 			mu.Lock()
 			run.findings, run.invoked = f, run.invoked+1
 			mu.Unlock()
-			return decide(f)
+			return decide(ctx, f)
 		}
 	}
 	found, err := p.Controller.Discover(parityCtx(t), discovery.ByLongDiscriminator(p.Device.Discriminator()), 90*time.Second)
@@ -137,8 +137,8 @@ func (r *attestationRun) has(check attestation.Check) (attestation.Level, bool) 
 }
 
 var (
-	accept = func([]attestation.Finding) (bool, string, error) { return true, "", nil }
-	reject = func([]attestation.Finding) (bool, string, error) { return false, "", nil }
+	accept = func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }
+	reject = func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", nil }
 )
 
 const rejectedByPolicy = `finding\(s\) and was rejected by policy`
@@ -206,10 +206,10 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 	t.Run("emits TrustedAsTestCertificate for the test PAA and the test CD signer, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
-		// ClientAttestationTest.ts:519-530 at b25ed960: the message names the
-		// error finding (P2-D, #4939, :524); two TrustedAsTestCertificate
-		// findings, both errors (:526-527), one naming the test CD signer
-		// (:528).
+		// ClientAttestationTest.ts:558-569 at db91886c: the message names the
+		// error finding (P2-D, #4939, :563); two TrustedAsTestCertificate
+		// findings, both errors (:565-566), one naming the test CD signer
+		// (:567).
 		r.expectRejected(t, `Device attestation rejected by policy: PAA .* is a test/development certificate`)
 		var levels []attestation.Level
 		cdSigner := false
@@ -276,7 +276,7 @@ func TestClientAttestationCallbackContractParity(t *testing.T) {
 	correct := func() attestation.PAAStore { return attestationStore(true, secattestation.TestPAANoVIDCert) }
 	wrong := func() attestation.PAAStore { return attestationStore(true, secattestation.TestPAAFFF1Cert) }
 	reason := func(msg string) attestation.Policy {
-		return attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return false, msg, nil }}
+		return attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, msg, nil }}
 	}
 
 	t.Run("string return on success-path findings wraps the synthesized error as cause", func(t *testing.T) {
@@ -299,7 +299,9 @@ func TestClientAttestationCallbackContractParity(t *testing.T) {
 	})
 	t.Run("callback throw propagates verbatim (no wrapping)", func(t *testing.T) {
 		t.Parallel()
-		r := runAttestation(t, wrong(), attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return false, "", customRejection{} }})
+		r := runAttestation(t, wrong(), attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) {
+			return false, "", customRejection{}
+		}})
 		if r.err == nil || r.err.Error() != "custom rejection" || errors.Unwrap(r.err) != nil {
 			t.Fatalf("commission: %v, want the callback's error verbatim", r.err)
 		}
@@ -308,7 +310,7 @@ func TestClientAttestationCallbackContractParity(t *testing.T) {
 		return func(t *testing.T) {
 			t.Helper()
 			t.Parallel()
-			r := runAttestation(t, store, attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) {
+			r := runAttestation(t, store, attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) {
 				return false, "", &attestation.Error{Check: attestation.AttestationSignatureInvalid, Message: "from callback"}
 			}})
 			var ae *attestation.Error

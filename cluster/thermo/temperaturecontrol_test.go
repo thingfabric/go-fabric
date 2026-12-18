@@ -157,7 +157,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	s := &setter{}
 	num := newTC(t, numberConfig(s))
 	var notes [][]datatype.AttributeID
-	num.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
+	num.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	for _, c := range []struct {
 		name string
 		req  any
@@ -243,26 +243,26 @@ func TestTemperatureControlHostSetters(t *testing.T) {
 	t.Parallel()
 	num := newTC(t, numberConfig(&setter{}))
 	before := num.MatterDataVersion()
-	if err := num.SetTemperatureSetpoint(-1800); err != nil || num.MatterDataVersion() != before {
+	if err := num.SetTemperatureSetpoint(context.Background(), -1800); err != nil || num.MatterDataVersion() != before {
 		t.Errorf("same setpoint: %v", err)
 	}
-	if err := num.SetTemperatureSetpoint(-1700); err != nil || num.MatterDataVersion() == before {
+	if err := num.SetTemperatureSetpoint(context.Background(), -1700); err != nil || num.MatterDataVersion() == before {
 		t.Errorf("new setpoint: %v", err)
 	}
-	if err := num.SetTemperatureSetpoint(-1750); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := num.SetTemperatureSetpoint(context.Background(), -1750); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("off-step setpoint: %v", err)
 	}
-	if err := num.SetSelectedTemperatureLevel(0); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := num.SetSelectedTemperatureLevel(context.Background(), 0); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("level on TN: %v", err)
 	}
 	lvl := newTC(t, levelConfig(&setter{}))
-	if err := lvl.SetSelectedTemperatureLevel(0); err != nil {
+	if err := lvl.SetSelectedTemperatureLevel(context.Background(), 0); err != nil {
 		t.Errorf("level 0: %v", err)
 	}
-	if err := lvl.SetSelectedTemperatureLevel(5); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := lvl.SetSelectedTemperatureLevel(context.Background(), 5); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("level 5: %v", err)
 	}
-	if err := lvl.SetTemperatureSetpoint(0); !errors.Is(err, thermo.ErrTemperatureControlValue) {
+	if err := lvl.SetTemperatureSetpoint(context.Background(), 0); !errors.Is(err, thermo.ErrTemperatureControlValue) {
 		t.Errorf("setpoint on TL: %v", err)
 	}
 }

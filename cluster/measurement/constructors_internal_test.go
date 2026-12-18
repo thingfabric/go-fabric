@@ -27,13 +27,13 @@ func TestElectricalSensorMaterialiser(t *testing.T) {
 		t.Errorf("a source without readings mounted %d servers", len(got))
 	}
 	e := energyOf{r: specReadings{stubFloatSrc(1)}}
-	if v, ok := e.MatterFloatValue(); !ok || v != 10 {
+	if v, ok := e.MatterFloatValue(context.Background()); !ok || v != 10 {
 		t.Errorf("energyOf value = %v, %v; want the counter 10", v, ok)
 	}
 	if e.MatterMeasurementClass() != contract.MeasurementElectrical {
 		t.Error("energyOf class is not Electrical")
 	}
-	e.OnMatterValueChanged(func() {})()
+	e.OnMatterValueChanged(func(context.Context) {})()
 }
 
 // TestPowerTopologyServesTheNodeSurface: the NODE topology answers its

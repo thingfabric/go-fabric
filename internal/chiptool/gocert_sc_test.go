@@ -87,7 +87,7 @@ func (th *goTH) commissionableAmong(names *discovery.Names, d uint16, port int, 
 	defer cancel()
 	var found *discovery.Device
 	foreign, other := 0, 0
-	_, err := sc.FindCommissionable(ctx, discovery.ByLongDiscriminator(d), func(dev discovery.Device) {
+	_, err := sc.FindCommissionable(ctx, discovery.ByLongDiscriminator(d), func(_ context.Context, dev discovery.Device) {
 		if found != nil {
 			return
 		}

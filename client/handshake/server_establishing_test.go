@@ -33,7 +33,7 @@ func isSuccess(d []byte) bool {
 // TestCASEServerResponderSessionEstablishing: the CASE responder's session
 // is registered establishing and established when its Success first went
 // out (full handshake) or the initiator's Success arrived (resumption) —
-// matter.js CaseServer.ts:177-211, :307-357 at b25ed960.
+// matter.js CaseServer.ts:177-211, :307-357 at db91886c.
 func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 	t.Parallel()
 	t.Run("is listed but not handed over while the Success goes out", func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// initiator's Success: the session is never established, not
 		// handed over, its record not moved, and the handshake answered
 		// with InvalidParam — CaseServer.ts:204-211, :367-376, :84-96 at
-		// b25ed960 with Fabric.ts:493-496.
+		// db91886c with Fabric.ts:493-496.
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
@@ -195,7 +195,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		first := r.accepted(t)
 		// The session is handed over at its Success's first transmission,
 		// before the responder saves its record (CaseServer.ts:331, :357 at
-		// b25ed960): the record's id is read off the initiator's, which it
+		// db91886c): the record's id is read off the initiator's, which it
 		// saved on that Success, before its CASE returned.
 		before, ok, _ := r.nodeStore.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 		if !ok {

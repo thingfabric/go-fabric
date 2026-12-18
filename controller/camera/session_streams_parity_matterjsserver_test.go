@@ -239,7 +239,7 @@ func (f *ssFixture) sessions() []wrdef.WebRTCSessionStruct {
 	return slices.Clone(f.held)
 }
 
-func (f *ssFixture) upsert(s wrdef.WebRTCSessionStruct) error {
+func (f *ssFixture) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error {
 	// The offer of a new session is recorded before the requestor holds it.
 	if _, ok := f.ps.offerOf(f.ps.key(target{5, 1}, s.Id)); ok {
 		f.step(fmt.Sprintf("offer:%d", s.Id))
@@ -254,7 +254,7 @@ func (f *ssFixture) upsert(s wrdef.WebRTCSessionStruct) error {
 	return nil
 }
 
-func (f *ssFixture) remove(wrdef.SessionKey) {}
+func (f *ssFixture) remove(context.Context, wrdef.SessionKey) {}
 
 func newSSFixture() *ssFixture {
 	f := &ssFixture{revision: 2, known: true, clk: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))}

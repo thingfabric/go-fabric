@@ -12,7 +12,7 @@ package node
 // saves after the initiator's Success on a resume and after the Success's
 // send on a full handshake, only for an established session
 // (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357 at
-// b25ed960).
+// db91886c).
 
 import (
 	"bytes"

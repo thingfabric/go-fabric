@@ -19,7 +19,7 @@ import (
 func TestLifecycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	n := newScriptedNode(t, client.NodeConfig{ID: "peer1"}, func(n *client.Node) { n.OnConnectionStateChanged(func(client.ConnectionState) {}) }).node
+	n := newScriptedNode(t, client.NodeConfig{ID: "peer1"}, func(n *client.Node) { n.OnConnectionStateChanged(func(context.Context, client.ConnectionState) {}) }).node
 	if n.ID() != "peer1" || n.ConnectionState() != client.Disconnected || n.ConnectionState().String() != "Disconnected" {
 		t.Fatalf("fresh node %q %v", n.ID(), n.ConnectionState())
 	}

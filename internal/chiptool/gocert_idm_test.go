@@ -7,6 +7,7 @@ package chiptool
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -599,7 +600,7 @@ func (th *goTH) subscribeOne(n *client.Node, minFloor, maxCeiling time.Duration,
 	}
 	sub, err = n.Subscribe(th.ctx, client.SubscribeRequest{
 		Attributes: paths, MinIntervalFloor: interaction.Interval(minFloor), MaxIntervalCeiling: interaction.Interval(maxCeiling),
-		Updated: func(r *client.Report) error {
+		Updated: func(_ context.Context, r *client.Report) error {
 			for _, p := range paths {
 				if v, ok := r.Value(p.Endpoint, p.Cluster, p.Attribute); ok {
 					reports[p].add(describeNode(v))
@@ -828,7 +829,7 @@ func caseIDM64() goCertCase {
 		primed := make(chan uint32, 1)
 		sub, err := n.Subscribe(th.ctx, client.SubscribeRequest{
 			Events: []im.ConcreteEventPath{startUpEvent}, MinIntervalFloor: interaction.Interval(minFloor), MaxIntervalCeiling: interaction.Interval(maxCeiling),
-			Updated: func(r *client.Report) error {
+			Updated: func(_ context.Context, r *client.Report) error {
 				select {
 				case primed <- r.SubscriptionID:
 				default:

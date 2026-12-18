@@ -110,7 +110,7 @@ func TestAttributeSubscriptionResponseParity(t *testing.T) {
 			levelcontrol.AttrOnLevel: uint64(100), levelcontrol.AttrStartUpCurrentLevel: uint64(7),
 		}
 		if err := s.m.pair.Device.Act(func(*node.Node) error {
-			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(specbase.Values(five))
+			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(context.Background(), specbase.Values(five))
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       append(append([]im.ConcreteAttributePath(nil), paths...), attrPath(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)),
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			if !primed {
 				primed = true
 				return nil
@@ -189,7 +189,10 @@ func (s *subscribed) write(t *testing.T, path im.ConcreteAttributePath, v spec.E
 // flipProbe changes the probe locally.
 func (s *subscribed) flipProbe(t *testing.T) {
 	t.Helper()
-	if err := s.m.pair.Device.Act(func(*node.Node) error { _ = s.light.OnOff().Set(onoffdef.Patch{OnOff: new(true)}); return nil }); err != nil {
+	if err := s.m.pair.Device.Act(func(*node.Node) error {
+		_ = s.light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 }

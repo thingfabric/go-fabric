@@ -126,17 +126,17 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st := d.MediaInput().Get(); st.CurrentInput != 1 || len(st.InputList) != 2 {
+	if st := d.MediaInput().Get(context.Background()); st.CurrentInput != 1 || len(st.InputList) != 2 {
 		t.Fatalf("MediaInput state %+v, want the declaration's", st)
 	}
 	more := slices.Concat(inputs, []inputdef.InputInfoStruct{{Index: 3, Name: "USB"}})
-	if err := d.MediaInput().Set(inputdef.Patch{InputList: &more}); err != nil {
+	if err := d.MediaInput().Set(context.Background(), inputdef.Patch{InputList: &more}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Server(inputdef.ClusterID).MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 3}); err != nil {
 		t.Fatalf("SelectInput 3 after the typed Set: %v", err)
 	}
-	if st := d.MediaInput().Get(); st.CurrentInput != 3 || len(st.InputList) != 3 {
+	if st := d.MediaInput().Get(context.Background()); st.CurrentInput != 3 || len(st.InputList) != 3 {
 		t.Errorf("MediaInput state %+v after the command", st)
 	}
 

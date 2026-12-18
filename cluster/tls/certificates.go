@@ -113,7 +113,9 @@ type CertificateManagement struct {
 	// pub serialises publish: its snapshot under mu and its store are one
 	// step, so a later list is never overwritten by an earlier one (review
 	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu.
+	// before mu. The store goes through a [specserver.Tx] committed after
+	// pub is released (reentry), so a change listener may call the server
+	// back — a command or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
@@ -182,7 +184,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 	values := c.listValues()
 	values[tcmdef.AttrMaxRootCertificates] = cfg.MaxRootCertificates
 	values[tcmdef.AttrMaxClientCertificates] = cfg.MaxClientCertificates
-	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
+	if err := srv.SetAttributes(ctx, specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCertificateConfig, err)
 	}
 	return c, nil
@@ -297,12 +299,15 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 	return nil
 }
 
-func (c *CertificateManagement) publish() {
+// publish stores both lists under ctx, the change's.
+func (c *CertificateManagement) publish(ctx context.Context) {
+	tx := c.srv.Begin(ctx)
+	defer tx.Commit() // after pub's release: see pub
 	c.pub.Lock()
 	defer c.pub.Unlock()
 	var values map[datatype.AttributeID]any
 	c.locked(func() { values = c.listValues() })
-	_ = c.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values))
 }
 
 func cloneRecord(r certificateRecord) certificateRecord {
@@ -383,7 +388,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 	if err != nil {
 		return nil, err
 	}
-	c.publish() // :279
+	c.publish(ctx) // :279
 	return tcmdef.ProvisionRootCertificateResponse{Caid: caid}, nil
 }
 
@@ -508,7 +513,7 @@ func (c *CertificateManagement) removeRoot(ctx context.Context, fields any) (any
 	if err != nil {
 		return nil, err
 	}
-	c.publish() // :372
+	c.publish(ctx) // :372
 	return nil, nil
 }
 
@@ -620,7 +625,7 @@ func (c *CertificateManagement) clientCSR(ctx context.Context, fields any) (any,
 		c.port.RemoveClientKey(ctx, fabric, ccdid)
 		return nil, err
 	}
-	c.publish()
+	c.publish(ctx)
 	return tcmdef.ClientCsrResponse{Ccdid: ccdid, Csr: csr, NonceSignature: sig}, nil
 }
 
@@ -694,7 +699,7 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 	if err != nil {
 		return nil, err
 	}
-	c.publish() // :457
+	c.publish(ctx) // :457
 	return nil, nil
 }
 
@@ -806,7 +811,7 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 		return nil, err
 	}
 	c.port.RemoveClientKey(ctx, fabric, req.Ccdid)
-	c.publish() // :549
+	c.publish(ctx) // :549
 	return nil, nil
 }
 
@@ -872,7 +877,7 @@ func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricInde
 	for _, id := range dropped {
 		c.port.RemoveClientKey(ctx, fabricIndex, id)
 	}
-	c.publish()
+	c.publish(ctx)
 	return nil
 }
 
@@ -881,8 +886,9 @@ func (c *CertificateManagement) MatterDataVersion() datatype.DataVersion {
 	return c.srv.MatterDataVersion()
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (c *CertificateManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return c.srv.OnAttributeChange(cb)
 }
 

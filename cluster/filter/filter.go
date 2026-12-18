@@ -42,6 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -190,8 +191,8 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 	}
 	// The initial values go in as a device-side change: the server holds
 	// no value before, so this is the one data-version bump construction
-	// makes.
-	if err := s.setState(contract.OriginHostSet, cfg.Initial, fixed); err != nil {
+	// makes. No request: construction runs before the server is served.
+	if err := s.setState(context.Background(), contract.OriginHostSet, cfg.Initial, fixed); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -247,8 +248,9 @@ func (s *Server) values(st State) map[datatype.AttributeID]any {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
+// gets the change's context, its cancellation stripped.
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -278,14 +280,22 @@ func (s *Server) State() State {
 
 // SetState records a change the device made — the resource wearing down,
 // a filter swapped. It is refused when the state breaks the model.
-func (s *Server) SetState(st State) error { return s.setState(contract.OriginHostSet, st, nil) }
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. The call is not
+// abortable.
+func (s *Server) SetState(ctx context.Context, st State) error {
+	return s.setState(hostcall.Enter(ctx), contract.OriginHostSet, st, nil)
+}
 
 // setState holds st to the model and stores it with the extra attribute
 // values; the generated server reports the served attributes that
 // changed. It cannot refuse what check admits: the definition's own
 // checks of these attributes (the percent's "max 100", the enum's
-// conformance, the nullable range) are the same ones.
-func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.AttributeID]any) error {
+// conformance, the nullable range) are the same ones. The listeners see
+// ctx.
+func (s *Server) setState(ctx context.Context, origin contract.Origin, st State, extra map[datatype.AttributeID]any) error {
 	if err := s.check(st); err != nil {
 		return err
 	}
@@ -294,7 +304,7 @@ func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.A
 	s.mu.Lock()
 	s.last = st
 	s.mu.Unlock()
-	return s.srv.SetAttributesFrom(origin, specbase.Values(values))
+	return s.srv.SetAttributesFrom(ctx, origin, specbase.Values(values))
 }
 
 // MatterRead resolves an attribute.
@@ -362,7 +372,7 @@ func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 			st.LastChangedTime = &t
 		}
 	}
-	return nil, s.setState(contract.OriginCommand, st, nil)
+	return nil, s.setState(ctx, contract.OriginCommand, st, nil)
 }
 
 // matterNow is the Matter time LastChangedTime takes: the node's, or

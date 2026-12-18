@@ -65,6 +65,10 @@ type Change struct {
 // originKey is the context key of a request's origin.
 type originKey struct{}
 
+// ModuleRequestKey marks originKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (originKey) ModuleRequestKey() {}
+
 // WithOrigin returns ctx carrying the origin of the request it serves: the
 // dispatcher stamps a controller's write with [OriginControllerWrite] and
 // a command with [OriginCommand] before it hands them to a cluster

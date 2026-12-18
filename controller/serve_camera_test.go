@@ -42,7 +42,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	port := &testCameraPort{offered: make(chan wpdef.OfferArgs, 1)}
 	cam := newTestCamera(t, port)
 	// The SDP travels over TCP: a large-message command requires it
-	// (ClientInteraction.ts:1235 at db021da0), and a requestor refuses one
+	// (ClientInteraction.ts:1259 at db91886c), and a requestor refuses one
 	// on any other session (InvalidTransportType). matterjs-server runs its
 	// controller with TCP (ControllerNode.ts:113-114 at 0bd06f2). Both take
 	// both roles: the controller opens TCP for its ProvideOffer, the camera
@@ -74,7 +74,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	}
 
 	signals := make(chan controller.CameraSignal, 4)
-	defer c.OnCameraSignal(func(s controller.CameraSignal) { signals <- s })()
+	defer c.OnCameraSignal(func(_ context.Context, s controller.CameraSignal) { signals <- s })()
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
@@ -144,7 +144,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	// The camera service (wave C) keeps the requestor's table; here the
 	// test registers the session the camera will answer on.
-	if err := c.CameraRequestor().UpsertSession(wrdef.WebRTCSessionStruct{
+	if err := c.CameraRequestor().UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: session, PeerNodeId: cameraNodeID, PeerEndpointId: ep, StreamUsage: wrdef.StreamUsageEnum(usage), FabricIndex: c.Fabric().FabricIndex,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -213,7 +213,7 @@ func newTestCamera(t *testing.T, port *testCameraPort) *device.Camera {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires (decision 17), matter.js's
 				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at db021da0).
+				// :162, :166 at db91886c).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

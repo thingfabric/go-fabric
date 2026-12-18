@@ -211,11 +211,14 @@ type BlobStreamer interface {
 // goroutine.
 type BlobWriter interface {
 	io.Writer
-	// Commit makes the written bytes the file's content.
-	Commit() error
+	// Commit makes the written bytes the file's content. ctx is the
+	// storing operation's, with its cancellation: a Commit that ends with
+	// it leaves the file as it was.
+	Commit(ctx context.Context) error
 	// Abort discards the written bytes and leaves the file as it was; it
-	// does nothing after Commit.
-	Abort() error
+	// does nothing after Commit. ctx is the storing operation's without
+	// its cancellation: the cleanup runs although the operation ended.
+	Abort(ctx context.Context) error
 }
 
 // MemoryBlobs keeps the files in memory. Safe for concurrent use.
@@ -633,7 +636,7 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 		if committed {
 			return
 		}
-		if err := w.Abort(); err != nil {
+		if err := w.Abort(context.WithoutCancel(ctx)); err != nil {
 			i.log.WarnContext(ctx, "ota.images.abort_failed", slog.String("file", name), slog.Any("err", err))
 		}
 	}()
@@ -648,7 +651,7 @@ func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *Up
 	if err := i.forgetOrigin(ctx, name); err != nil {
 		return StoredImage{}, err
 	}
-	if err := w.Commit(); err != nil {
+	if err := w.Commit(ctx); err != nil {
 		return StoredImage{}, fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	committed = true
@@ -1371,11 +1374,11 @@ func (i *Images) downloadInto(ctx context.Context, s BlobStreamer, name string, 
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	if err := i.fetch(ctx, info, w); err != nil {
-		_ = w.Abort()
+		_ = w.Abort(context.WithoutCancel(ctx))
 		return fmt.Errorf("%w: %w", ErrOTA, err)
 	}
-	if err := w.Commit(); err != nil {
-		_ = w.Abort()
+	if err := w.Commit(ctx); err != nil {
+		_ = w.Abort(context.WithoutCancel(ctx))
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	if err := i.verifyStored(ctx, s, name, info); err != nil {

@@ -87,7 +87,7 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 				t.Fatalf("write: %v", st)
 			}
 			srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-			if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+			if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -184,7 +184,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	if _, ok := endpointOf(t, n, nvHeat.key); ok {
 		t.Fatal("the device is still served after Forget")
 	}
-	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
@@ -449,7 +449,7 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 		t.Fatal("the new Device is not served")
 	}
 	srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	path := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
@@ -549,7 +549,7 @@ func (s *readCountingStore) GetSetting(ctx context.Context, key store.SettingKey
 // the key are erased with its nonvolatile values — and the erasure reads
 // none of the keys it deletes (N-finp-1): of the forgotten key's settings
 // Forget reads only the endpoint-number reservation that names its parts. matter.js erases the persisted
-// data of an endpoint it deletes (packages/node/src/endpoint/Endpoint.ts:984-992 at db021da0).
+// data of an endpoint it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at db91886c).
 func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -652,7 +652,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 // TestNonVolatileWriteOfTheHeldValueStoresNothing (F-db021da0-47): a
 // controller's write of the value the server holds, under a key the store
 // never held, stores nothing — matter.js notes and stores no unchanged
-// field (Datasource.ts:1446-1452, :1476-1481 at db021da0); a write that
+// field (Datasource.ts:1662-1668, :1692-1697 at db91886c); a write that
 // changes the value is stored.
 func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	t.Parallel()

@@ -97,24 +97,24 @@ func newLiveHooks() *liveHooks {
 
 // observe registers the recorder on n.
 func (h *liveHooks) observe(n *client.Node) {
-	n.OnEndpointInstalled(func(ep *client.Endpoint) {
+	n.OnEndpointInstalled(func(_ context.Context, ep *client.Endpoint) {
 		h.mu.Lock()
 		h.installed = append(h.installed, uint16(ep.Number()))
 		h.mu.Unlock()
 	})
-	n.OnClusterDeleted(func(ep *client.Endpoint, c *client.Cluster) {
+	n.OnClusterDeleted(func(_ context.Context, ep *client.Endpoint, c *client.Cluster) {
 		h.mu.Lock()
 		h.deleted = append(h.deleted, c.Name())
 		h.mu.Unlock()
 	})
-	n.OnChanged(func() {
+	n.OnChanged(func(_ context.Context) {
 		select {
 		case h.changed <- struct{}{}:
 		default:
 		}
 	})
-	n.OnConnectionStateChanged(func(s client.ConnectionState) { h.state <- s })
-	n.OnEvent(func(client.RecordedEvent) {
+	n.OnConnectionStateChanged(func(_ context.Context, s client.ConnectionState) { h.state <- s })
+	n.OnEvent(func(context.Context, client.RecordedEvent) {
 		h.mu.Lock()
 		h.events++
 		h.mu.Unlock()
@@ -161,14 +161,14 @@ func tree(n *client.Node) []string {
 
 // TestLiveClientNode: the client node over a commissioned node.Node — the
 // initial read of a newly commissioned node and the default subscription
-// (NetworkClient.ts:131-238 at db021da0) install the tree the node's
-// Descriptors describe (ClientStructure.ts:987-1145); a toggle on the node
+// (NetworkClient.ts:131-238 at db91886c) install the tree the node's
+// Descriptors describe (ClientStructure.ts:1005-1120); a toggle on the node
 // reaches the image through the subscription; the node restarted on its
 // database delivers again; a lost subscription is re-established with the
 // refreshed versions and event minimum (ClientNodeInteraction.ts:161-168,
 // SustainedSubscription.ts:379-384); the plug removed from the node is
-// erased from the image (ClientStructure.ts:1107-1144); a second client
-// node on the store loads the tree without a read (ClientStructure.ts:211-262,
+// erased from the image (ClientStructure.ts:1533-1566); a second client
+// node on the store loads the tree without a read (ClientStructure.ts:223-276,
 // loadCache).
 func TestLiveClientNode(t *testing.T) {
 	t.Parallel()
@@ -262,7 +262,7 @@ func TestLiveClientNode(t *testing.T) {
 	}
 
 	// A toggle on the node reaches the image.
-	lv.srv.Set(true)
+	lv.srv.Set(context.Background(), true)
 	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoffdef.AttrOnOff); return v == true })
 
 	// The node restarts on its database: the subscription delivers again.
@@ -270,7 +270,7 @@ func TestLiveClientNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitFor(t, lv, "the subscription after the restart", n.SubscriptionActive)
-	lv.srv.Set(false)
+	lv.srv.Set(context.Background(), false)
 	h.waitFor(t, lv, "OnOff false after the restart", func() bool {
 		cl := n.Endpoint(datatype.EndpointNumber(lv.plugEP)).Cluster(onoffdef.ClusterID)
 		v, _ := cl.Decoded(onoffdef.AttrOnOff)

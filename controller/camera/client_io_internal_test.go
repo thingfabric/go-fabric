@@ -41,7 +41,7 @@ func TestClientIOTimePush(t *testing.T) {
 func TestClientIOAbandon(t *testing.T) {
 	f := newPSFixture()
 	f.batch()
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 9 }))
+	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 9 }))
 	io := &clientIO{svc: f.svc}
 	if err := io.abandonSession(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9); err != nil {
 		t.Fatal(err)

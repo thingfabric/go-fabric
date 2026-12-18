@@ -14,11 +14,11 @@
 // split into a REPLACE-ALL followed by ListIndex=null appends; any other
 // entry that does not fit one message is answered ResourceExhausted for
 // its path. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:470-797 at
-// db021da0 (sendDataReport fills a message from its payload iterator,
-// pulled at :555 — the read response's generator,
+// packages/protocol/src/interaction/InteractionMessenger.ts:471-798 at
+// db91886c (sendDataReport fills a message from its payload iterator,
+// pulled at :556 — the read response's generator,
 // AttributeReadResponse.ts:64 — and sendAndResetReport awaits
-// sendDataReportMessage, :510, before it pulls further).
+// sendDataReportMessage, :511, before it pulls further).
 //
 // The chunker resolves every value once, when it admits the report: the
 // attribute value or event payload is encoded alone, on an encoder of its

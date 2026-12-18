@@ -136,19 +136,19 @@ func TestKitchenAlarmsAndControls(t *testing.T) {
 		}
 	}
 	one, zero := uint8(1), uint8(0)
-	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &one}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &one}); err != nil {
 		t.Fatal(err)
 	}
 	if v := readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrState); v != uint32(fridgeDoorOpen) {
 		t.Errorf("State after the door opened %v", v)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &zero}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "SetRefrigeratorDoorStatus", EndpointID: fridge.ID, DoorOpen: &zero}); err != nil {
 		t.Fatal(err)
 	}
 	if st, mask := readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrState), readMounted(t, fridge, refrigeratoralarm.ClusterID, dishwasheralarm.AttrMask); st != uint32(0) || mask != uint32(0) {
 		t.Errorf("after the door closed: State %v Mask %v", st, mask)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "SetRefrigeratorDoorStatus"}); err == nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "SetRefrigeratorDoorStatus"}); err == nil {
 		t.Error("SetRefrigeratorDoorStatus without DoorOpen applied")
 	}
 }

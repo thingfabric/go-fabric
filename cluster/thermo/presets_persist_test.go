@@ -92,7 +92,7 @@ func TestPresetStoreHoldsThePairAfterAConcurrentClear(t *testing.T) {
 				<-ps.entered
 				cleared := make(chan struct{})
 				go func() {
-					srv.SetOccupiedHeatingSetpoint(1900) // host: a direct change ends the active preset
+					srv.SetOccupiedHeatingSetpoint(context.Background(), 1900) // host: a direct change ends the active preset
 					close(cleared)
 				}()
 				synctest.Wait()

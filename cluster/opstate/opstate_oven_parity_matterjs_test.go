@@ -151,13 +151,13 @@ func TestOvenCavityCommands(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil); err == nil {
 		t.Error("Pause accepted")
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalState); v != uint8(opstate.StateError) || len(rec.all()) != 1 {
 		t.Errorf("state %v, events %v", v, rec.all())
 	}
-	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v.(opdef.ErrorStateStruct).ErrorStateId != 0 {

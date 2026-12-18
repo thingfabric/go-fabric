@@ -26,38 +26,38 @@ import (
 // reaction ([specserver.Config.AroundStore]), not a method of the wrapper.
 var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error{
 	"ThermostatUIServer.Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.Set(tsuic.AttrKeypadLockout, v)
+		return srv.Set(context.Background(), tsuic.AttrKeypadLockout, v)
 	},
 	"ThermostatUIServer.SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: v})
+		return srv.SetAttributes(context.Background(), specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	"ThermostatUIServer.SetAttributesFrom": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
+		return srv.SetAttributesFrom(context.Background(), contract.OriginCommand, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	// A host Set with the controller-write origin is a Set all the same
 	// (StorePath, review PR 2, C-3): it reaches no Sink, so it saves first.
 	"ThermostatUIServer.SetAttributesFrom(OriginControllerWrite)": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributesFrom(contract.OriginControllerWrite, specbase.Values{tsuic.AttrKeypadLockout: v})
+		return srv.SetAttributesFrom(context.Background(), contract.OriginControllerWrite, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	"ThermostatUIServer.SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.SetAttributesKept(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
+		return srv.SetAttributesKept(context.Background(), contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
 	},
 	"ThermostatUIServer.MatterWrite": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint64(v))
 		return err
 	},
 	"Tx.SetAttributes": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v})
 	},
 	"Tx.SetAttributesKept": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributesKept(contract.OriginHostSet, specbase.Values{tsuic.AttrKeypadLockout: v}, func() {})
 	},
 	"Server.Set": func(srv *thermo.ThermostatUIServer, v tsuic.KeypadLockoutEnum) error {
-		return srv.Server.Set(tsuic.AttrKeypadLockout, v) //nolint:staticcheck // QF1008: the embedded field is the path under test
+		return srv.Server.Set(context.Background(), tsuic.AttrKeypadLockout, v) //nolint:staticcheck // QF1008: the embedded field is the path under test
 	},
 }
 
@@ -140,10 +140,10 @@ func TestThermostatUIKeypadListenerSetsAgain(t *testing.T) {
 				settings := &flakySettings{values: map[string]string{}}
 				srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
 				again := true
-				srv.OnAttributeChange(func(contract.Change) {
+				srv.OnAttributeChange(func(context.Context, contract.Change) {
 					if again {
 						again = false
-						_ = srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout2)
+						_ = srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout2)
 					}
 				})
 				done := make(chan error, 1)

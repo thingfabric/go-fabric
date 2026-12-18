@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -97,7 +98,7 @@ type BasicInformation struct {
 	// non-volatile attribute (NodeLabel / Location) is about to serve,
 	// before they are served; its error fails the write. See
 	// [BasicInformation.SetOnPersistentWrite].
-	onPersistentWrite func(nodeLabel, location string) error
+	onPersistentWrite func(ctx context.Context, nodeLabel, location string) error
 
 	// Capability metadata.
 	capabilityMinima     CapabilityMinimaStruct
@@ -643,7 +644,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	case basicInfoAttrSerialNumber:
 		// Served only when the host stated it: matter.js's
 		// BasicInformationServer defaults no serialNumber
-		// (BasicInformationServer.ts:54-75, :89-91 at db021da0), and an
+		// (BasicInformationServer.ts:54-75, :89-91 at db91886c), and an
 		// unset optional attribute is not listed (ValidatedElements.ts:252,
 		// :270-278). No value is derived from UniqueID (owner decision 166).
 		if b.serialNumber == "" {
@@ -772,10 +773,10 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 // or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
 // and a store failure commit nothing (commitLabel). Mirrors matter.js's
 // one commit path for a controller's write and a host's set of the
-// behavior state, Datasource.ts at db021da0: #computePostCommitChanges
-// (:1427-1466) collects the changed store fields (:1446-1454) and calls
-// advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
-// the store fields, and postCommit (:1286) emits the change events.
+// behavior state, Datasource.ts at db91886c: #computeStoredChanges
+// (:1651-1686) collects the changed store fields (:1662-1670) and calls
+// advanceVersion (:1672-1682), commit1 (:1444, store.set :1469) writes
+// the store fields, and postCommit (:1494) emits the change events.
 //
 // It names the written attribute when [BasicInformation.writeChanged] reports a change.
 func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -788,10 +789,10 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.Attr
 
 // commitLabel sets NodeLabel or Location to s. An unchanged value commits
 // nothing: no store write, no advance, no report — the write still
-// succeeds. Mirrors matter.js Datasource.ts:1477-1495 at db021da0
+// succeeds. Mirrors matter.js Datasource.ts:1693-1711 at db91886c
 // (#noteIfChanged returns early when oldval === newval or
 // isDeepEqual(newval, oldval)), so a commit without a change neither
-// advances the version nor broadcasts (:1456-1466).
+// advances the version nor broadcasts (:1672-1682).
 //
 // A moved value is persisted first, through the persistence hook with
 // the values the cluster is about to serve; only when the store accepted
@@ -799,10 +800,10 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.Attr
 // report the attribute with the context's origin. A store failure fails
 // the write and changes nothing served: no advance, no report — the host
 // gets the error, a controller's write FAILURE. Mirrors matter.js's
-// commit order at db021da0: commit1 (Datasource.ts:1227-1261) hands the
-// changed store fields to store.set, commit2 (:1267-1281) makes the
-// values canonical, postCommit (:1286-1324) emits the change events, and
-// a failed store write rolls back (:1329-1340) to the canonical values
+// commit order at db91886c: commit1 (Datasource.ts:1424-1469) hands the
+// changed store fields to store.set, commit2 (:1475-1489) makes the
+// values canonical, postCommit (:1494-1532) emits the change events, and
+// a failed store write rolls back (:1539-1550) to the canonical values
 // with nothing emitted.
 //
 // writeMu holds from the compare through the store write to the set and
@@ -827,7 +828,7 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 	}
 	*cur = s
 	if persist != nil {
-		if err := persist(label, loc); err != nil {
+		if err := persist(ctx, label, loc); err != nil {
 			b.writeMu.Unlock()
 			return false, fmt.Errorf("core: BasicInformation 0x%04X write not persisted: %w", attrID, err)
 		}
@@ -841,17 +842,17 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 	b.mu.Unlock()
 	b.dataVersion.Bump()
 	b.writeMu.Unlock()
-	b.changes.NotifyFrom(contract.OriginFrom(ctx), attrID)
+	b.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	return true, nil
 }
 
 // checkLabelWrite holds a NodeLabel or Location write to the attribute's
 // constraint — NodeLabel "max 32", Location "2"
 // (packages/model/src/standard/elements/basic-information.element.ts:36,
-// :40 at db021da0) — and refuses a violation with CONSTRAINT_ERROR, as
+// :40 at db91886c) — and refuses a violation with CONSTRAINT_ERROR, as
 // matter.js's string-length validator does. Mirrors matter.js
-// packages/node/src/behavior/state/validation/constraint.ts:200-211 at
-// db021da0 (ConstraintError, "String length of … is not within bounds");
+// packages/node/src/behavior/state/validation/constraint.ts:204-215 at
+// db91886c (ConstraintError, "String length of … is not within bounds");
 // the refusal used to surface as FAILURE. A value that is no string — the
 // bridge's stand-in for a string its schema refused, one too long before
 // its IS1 among them — is CONSTRAINT_ERROR as well, the definition's
@@ -886,8 +887,12 @@ func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID datatype.Comman
 //
 // [BasicInformation.RestoreNodeLabel] is the boot-time restore and stays
 // distinct: it neither persists nor reports.
+//
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the persistence hook and the listeners see it.
 func (b *BasicInformation) SetNodeLabel(ctx context.Context, label string) error {
-	_, err := b.MatterWrite(contract.WithOrigin(ctx, contract.OriginHostSet), basicInfoAttrNodeLabel, label)
+	_, err := b.MatterWrite(contract.WithOrigin(hostcall.Enter(ctx), contract.OriginHostSet), basicInfoAttrNodeLabel, label)
 	return err
 }
 
@@ -923,7 +928,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // shortenStored cuts a stored string attribute's value to its numeric
 // maximum in UTF-8 bytes, between two runes, and warns when it cut — as
 // matter.js's datasource does with a stored value at load
-// (Datasource.ts:149-165 at b25ed960; a bound that is not a numeric
+// (Datasource.ts:149-165 at db91886c; a bound that is not a numeric
 // maximum leaves the value, :150-153). NodeLabel and Location are not
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.
@@ -964,12 +969,14 @@ func (b *BasicInformation) OtaNodeInformation() OtaNodeInformation {
 // whose value differs is reported to the server's change listeners with
 // the host's origin, and the DataVersion advances once when one does; the
 // values held change nothing. Mirrors matter.js: a change of the state is
-// broadcast whoever makes it (ServerBehaviorBacking.ts:163-168, suppressed
-// only for changesOmitted and quieter, :230-243; SoftwareVersion is
+// broadcast whoever makes it (ServerBehaviorBacking.ts:168-173, suppressed
+// only for changesOmitted and quieter, :235-248; SoftwareVersion is
 // neither, basic-information.element.ts:51-52), and a value equal to the
-// held one advances nothing and names nothing (Datasource.ts:1456-1457,
-// :1476-1481 at db021da0; N-flake-1).
-func (b *BasicInformation) SetSoftwareVersion(version uint32, versionString string) error {
+// held one advances nothing and names nothing (Datasource.ts:1672-1673,
+// :1692-1697 at db91886c; N-flake-1). ctx is the host's, entered as
+// [BasicInformation.SetNodeLabel] enters it; the listeners see it.
+func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint32, versionString string) error {
+	ctx = hostcall.Enter(ctx)
 	if versionString == "" || len(versionString) > 64 {
 		return fmt.Errorf("core: SoftwareVersionString must be 1 to 64 bytes (got %d)", len(versionString))
 	}
@@ -988,7 +995,7 @@ func (b *BasicInformation) SetSoftwareVersion(version uint32, versionString stri
 		return nil
 	}
 	b.dataVersion.Bump()
-	b.changes.NotifyFrom(contract.OriginHostSet, changed...)
+	b.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	return nil
 }
 
@@ -1016,8 +1023,11 @@ func (b *BasicInformation) RestoreLocation(s string) error {
 // non-nil one fails the write with nothing served changed (see
 // commitLabel). The daemon persists them so a commissioner-set label
 // survives a restart; matter.js gets the same via its persistent
-// behavior state. Pass nil to detach.
-func (b *BasicInformation) SetOnPersistentWrite(fn func(nodeLabel, location string) error) {
+// behavior state. Pass nil to detach. fn gets the write's context with
+// its cancellation — a controller's write request, or the host's entered
+// context of [BasicInformation.SetNodeLabel]: the store's error fails the
+// write, so a store that gives up on a cancelled context fails it too.
+func (b *BasicInformation) SetOnPersistentWrite(fn func(ctx context.Context, nodeLabel, location string) error) {
 	b.mu.Lock()
 	b.onPersistentWrite = fn
 	b.mu.Unlock()
@@ -1041,8 +1051,10 @@ func (b *BasicInformation) MatterDescribe() contract.ClusterDescription {
 // NodeLabel or Location write, a controller's or the host's
 // ([BasicInformation.SetNodeLabel]). The bridge marks the attribute for
 // the subscriptions that cover it and tells the node's observers; the
-// root's DataVersion this server advanced itself before it fired.
-func (b *BasicInformation) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// root's DataVersion this server advanced itself before it fired. cb gets
+// the context of the write or of the host's call, without its
+// cancellation.
+func (b *BasicInformation) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return b.changes.OnAttributeChange(cb)
 }
 
@@ -1083,7 +1095,10 @@ func (b *BasicInformation) SetEndpoint(endpoint datatype.EndpointNumber) {
 // after topology assembly. Mirrors matter.js
 // packages/node/src/behaviors/basic-information/BasicInformationServer.ts
 // where the startup event is emitted with the softwareVersion value.
-func (b *BasicInformation) EmitStartUp() {
+//
+// ctx is the host's, entered as [BasicInformation.SetNodeLabel] enters
+// it; the event emitter sees it.
+func (b *BasicInformation) EmitStartUp(ctx context.Context) {
 	b.mu.RLock()
 	emitter := b.emitter
 	endpoint := b.endpoint
@@ -1096,7 +1111,7 @@ func (b *BasicInformation) EmitStartUp() {
 	}
 	b.logger().Info("matter.basic_information.emit_startup",
 		slog.Any("endpoint", endpoint), slog.Any("sw_version", swVersion))
-	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventStartUp,
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, basicInfoClusterID, basicInfoEventStartUp,
 		bidef.StartUpEvent{SoftwareVersion: swVersion},
 		b.inst().EventPriority(basicInfoEventStartUp))
 }
@@ -1105,7 +1120,8 @@ func (b *BasicInformation) EmitStartUp() {
 // priority Critical, no fields). No-op when the emitter has not been
 // wired yet — the daemon calls this in its shutdown hook. Mirrors
 // matter.js basic-information.element.ts:111 at db91886c.
-func (b *BasicInformation) EmitShutDown() {
+// ctx is the host's, entered as [BasicInformation.EmitStartUp] enters it.
+func (b *BasicInformation) EmitShutDown(ctx context.Context) {
 	b.mu.RLock()
 	emitter := b.emitter
 	endpoint := b.endpoint
@@ -1113,7 +1129,7 @@ func (b *BasicInformation) EmitShutDown() {
 	if emitter == nil {
 		return
 	}
-	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventShutDown,
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, basicInfoClusterID, basicInfoEventShutDown,
 		bidef.ShutDownEvent{},
 		b.inst().EventPriority(basicInfoEventShutDown))
 }
@@ -1122,7 +1138,9 @@ func (b *BasicInformation) EmitShutDown() {
 // Info) with the given fabricIndex. Called by the OperationalCredentials
 // cluster's RemoveFabric handler so subscribers learn which fabric
 // departed. No-op when the emitter has not been wired yet.
-func (b *BasicInformation) EmitLeave(fabricIndex datatype.FabricIndex) {
+// ctx is the caller's — the RemoveFabric command's — entered as
+// [BasicInformation.EmitStartUp] enters it.
+func (b *BasicInformation) EmitLeave(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.mu.RLock()
 	emitter := b.emitter
 	endpoint := b.endpoint
@@ -1130,7 +1148,7 @@ func (b *BasicInformation) EmitLeave(fabricIndex datatype.FabricIndex) {
 	if emitter == nil {
 		return
 	}
-	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventLeave,
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, basicInfoClusterID, basicInfoEventLeave,
 		bidef.LeaveEvent{FabricIndex: fabricIndex},
 		b.inst().EventPriority(basicInfoEventLeave))
 }
@@ -1142,7 +1160,8 @@ func (b *BasicInformation) EmitLeave(fabricIndex datatype.FabricIndex) {
 // Reachable is always exposed, so this method should be called whenever
 // the reachability state of the bridge or a bridged device changes.
 // No-op when the emitter has not been wired yet.
-func (b *BasicInformation) EmitReachableChanged(reachable bool) {
+// ctx is the host's, entered as [BasicInformation.EmitStartUp] enters it.
+func (b *BasicInformation) EmitReachableChanged(ctx context.Context, reachable bool) {
 	b.mu.RLock()
 	emitter := b.emitter
 	endpoint := b.endpoint
@@ -1150,7 +1169,7 @@ func (b *BasicInformation) EmitReachableChanged(reachable bool) {
 	if emitter == nil {
 		return
 	}
-	emitter.MatterEmitEvent(endpoint, basicInfoClusterID, basicInfoEventReachableChanged,
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, basicInfoClusterID, basicInfoEventReachableChanged,
 		bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 		b.inst().EventPriority(basicInfoEventReachableChanged))
 }
@@ -1162,8 +1181,10 @@ func (b *BasicInformation) EmitReachableChanged(reachable bool) {
 // decrease. The uint32 wraps to 1, never 0. Mirrors matter.js
 // BasicInformationServer.increaseConfigurationVersion /
 // nextConfigurationVersion. Subscribers learn of it through the owner's
-// attribute-change path (bridge.Bridge.IncreaseNodeConfigurationVersion).
-func (b *BasicInformation) IncreaseConfigurationVersion() uint32 {
+// attribute-change path (bridge.Bridge.IncreaseNodeConfigurationVersion),
+// which reports it under the ctx it was handed; the server itself reports
+// nothing and does not read ctx.
+func (b *BasicInformation) IncreaseConfigurationVersion(context.Context) uint32 {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.configurationVersion++

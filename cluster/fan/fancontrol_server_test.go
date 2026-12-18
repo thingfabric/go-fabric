@@ -47,7 +47,7 @@ type fanSettings struct {
 	SpeedSetting   *fanSetting
 }
 
-func (d *device) FanState() fandef.State {
+func (d *device) FanState(context.Context) fandef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -118,7 +118,7 @@ func (d *device) last() fanSettings {
 // plainDevice is the port without a stepper of its own.
 type plainDevice struct{ d *device }
 
-func (p plainDevice) FanState() fandef.State { return p.d.FanState() }
+func (p plainDevice) FanState(ctx context.Context) fandef.State { return p.d.FanState(ctx) }
 func (p plainDevice) ApplyFanSettings(ctx context.Context, patch fandef.Patch) error {
 	return p.d.ApplyFanSettings(ctx, patch)
 }
@@ -518,8 +518,8 @@ func TestDataVersionMovesOnWrites(t *testing.T) {
 // as it was — at the top without Wrap, or a host stepper that changed
 // nothing — leaves the DataVersion; one that moved the fan advances it
 // once. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1480 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1692-1696 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()
@@ -560,8 +560,8 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 // PercentSetting or SpeedSetting, which "shall NOT change" the value —
 // leaves the DataVersion; a write that changed the fan advances it once,
 // as Step does. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1481 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1692-1697 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
 func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	t.Parallel()

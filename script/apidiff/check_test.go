@@ -22,6 +22,7 @@ Incompatible changes:
 - ./script/apidiff.change: removed
 - ./node/old: removed
 - ./cluster/media.(*stateful[State]).State: changed from func() A to func() B
+- ./cluster/media.(*stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State]).State: changed from func() A to func() B
 `
 
 var root = target{Dir: ".", Path: module, Name: rootName}
@@ -35,6 +36,16 @@ func TestParse(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("parse:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// TestSplitGenericReceiver: a generic receiver's type argument names a
+// package path of its own; the symbol's package is the one before the
+// receiver (review #811 Fable L5).
+func TestSplitGenericReceiver(t *testing.T) {
+	c := split("./cluster/media.(*stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State]).State", module)
+	if c.Package != "cluster/media" || c.Symbol != "stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State].State" {
+		t.Errorf("split = %+v", c)
 	}
 }
 

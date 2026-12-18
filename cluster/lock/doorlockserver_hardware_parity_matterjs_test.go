@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at 862ad75f: describe("lock hardware") (:1474-1683) — the hardware
+// at db91886c: describe("lock hardware") (:1565-1774) — the hardware
 // handler ([lock.LockOperationHandler], matter.js handleLockOperation):
 // when it moves, what it is told, how a failure is reported and that
 // operations never overlap, on setUpScheduledLock with the test hardware

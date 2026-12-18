@@ -428,7 +428,7 @@ type RequestCheck struct {
 	// Supervision onValidationError, which answers errors[0]
 	// (ProtocolService.ts:693-694 at db91886c), and whose command skips the
 	// request schema's own check (modelValidatedCommands,
-	// CommandInvokeResponse.ts:317, :359 at b25ed960).
+	// CommandInvokeResponse.ts:317, :359 at db91886c).
 	Refusal contract.Status
 	// Ref is the reference line of the departure.
 	Ref string

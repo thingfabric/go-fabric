@@ -18,7 +18,7 @@ import (
 
 // TestStartUpColorTemperatureMiredsIsApplied holds the construction to
 // matter.js packages/node/src/behaviors/color-control/ColorControlServer.ts
-// :376-393 at db021da0 (initializeColorTemperature, run with the CT
+// :376-393 at db91886c (initializeColorTemperature, run with the CT
 // feature, :364-366): unless the boot reason is SoftwareUpdateCompleted or
 // an Aggregator owns the endpoint, a non-null StartUpColorTemperatureMireds,
 // cropped to the physical range, that differs from the cropped current
@@ -80,7 +80,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 // ColorTemperatureMireds is cropped to the range the server works in, where
 // an unset (0) physical maximum is 0xFEFF and an unset minimum 0. Mirrors
 // matter.js packages/node/src/behaviors/color-control/ColorControlServer.ts
-// :1790-1796 at db021da0 (#cropColorTemperature over
+// :1790-1796 at db91886c (#cropColorTemperature over
 // minimumColorTemperatureMireds and maximumColorTemperatureMireds,
 // :239-253, MIN_TEMPERATURE_VALUE 0 and MAX_TEMPERATURE_VALUE 0xfeff,
 // :54-55).

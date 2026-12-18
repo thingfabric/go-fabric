@@ -20,7 +20,7 @@ import (
 type removingSelector struct{ srv *servicearea.Server }
 
 func (r *removingSelector) SelectAreas(context.Context, []uint32) (status sa.SelectAreasStatus, text string, err error) {
-	if err := r.srv.SetSupportedAreas([]sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}); err != nil {
+	if err := r.srv.SetSupportedAreas(context.Background(), []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}); err != nil {
 		return 0, "", err
 	}
 	return sa.SelectAreasStatusSuccess, "", nil
@@ -57,9 +57,11 @@ func TestProgressIsCopiedDeep(t *testing.T) {
 		name string
 		set  func(*servicearea.Server, []sa.ProgressStruct) error
 	}{
-		{"SetProgress", func(srv *servicearea.Server, p []sa.ProgressStruct) error { return srv.SetProgress(p) }},
+		{"SetProgress", func(srv *servicearea.Server, p []sa.ProgressStruct) error {
+			return srv.SetProgress(context.Background(), p)
+		}},
 		{"SetAttributes", func(srv *servicearea.Server, p []sa.ProgressStruct) error {
-			return srv.SetAttributes(specbase.Values{sa.AttrProgress: p})
+			return srv.SetAttributes(context.Background(), specbase.Values{sa.AttrProgress: p})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -2,10 +2,10 @@
 // Copyright (C) 2026 SukramJ.
 
 // The LIT ICD part of the port of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at db021da0 (:157-183):
+// packages/node/test/node/ServerSubscriptionTest.ts at db91886c (:217-243):
 // a LIT-capable ICD publisher grants its IdleModeDuration as the
 // subscription's MaxInterval, above or below the ceiling the controller
-// requests (ServerSubscription.ts:302-312). The device is a fabrictest node
+// requests (ServerSubscription.ts:305-315). The device is a fabrictest node
 // with the test's LIT_CONFIG (icd-helpers.ts) as node.Config.ICD; matter.js's
 // ServerSubscription with a mocked exchange is a subscription over the wire.
 package node_test

@@ -729,7 +729,7 @@ func (p *Prover) Close() {
 // and with its SensitiveDataBuffer (src/crypto/CHIPCryptoPALOpenSSL.cpp:
 // 1119-1154, src/crypto/CHIPCryptoPAL.h:299-306 at 6170af84), matter.js
 // does not (packages/protocol/src/session/pase/PaseServer.ts:174-190 at
-// db021da0 hands Ke on and drops the rest to the collector).
+// db91886c hands Ke on and drops the rest to the collector).
 //
 // It is a best effort, and Go sets its limit: the runtime gives no
 // guarantee that the bytes overwritten here were the only copy. Values

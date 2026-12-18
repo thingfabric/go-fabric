@@ -5,7 +5,7 @@ package client_test
 
 // "delivers the timestamps the report decoder resolved", the case matter.js
 // #4832 added to packages/node/test/node/ClientEventNotificationTest.ts at
-// db021da0: three InitialPress events of one ReportData message — a
+// db91886c: three InitialPress events of one ReportData message — a
 // system timestamp and two system deltas — reach the node's event
 // delivery with the delta as the wire value and the absolute time the
 // report decoder resolved (InputChunk.ts:360-405). matter.js observes

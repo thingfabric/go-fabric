@@ -26,7 +26,7 @@ import (
 
 // Properties are a node's physical properties — matter.js
 // PhysicalDeviceProperties (packages/protocol/src/peer/PhysicalDeviceProperties.ts:32-61
-// at db021da0) as NodePhysicalProperties computes them from the image
+// at db91886c) as NodePhysicalProperties computes them from the image
 // (packages/node/src/node/NodePhysicalProperties.ts:30-194). A pointer
 // field is nil while unknown.
 type Properties struct {
@@ -327,7 +327,7 @@ const (
 )
 
 // intervalBounds is PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:64-177 at b25ed960): an ICD's floor is 0,
+// (PhysicalDeviceProperties.ts:64-177 at db91886c): an ICD's floor is 0,
 // announced only when the caller gave one (:107-115); the default floor is
 // 1 s for a Thread node before Matter 1.3 without a Generic Switch, else 0
 // (:116-128); the device ceiling by the node's kind (:130-137); an ICD's

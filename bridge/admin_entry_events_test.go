@@ -28,7 +28,7 @@ type eventSpy struct {
 	events []datatype.EventID
 }
 
-func (s *eventSpy) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (s *eventSpy) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster != acdef.ClusterID {
 		return
 	}

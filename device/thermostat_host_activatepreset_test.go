@@ -42,7 +42,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 	if host == nil {
 		t.Fatal("the kit's Thermostat has no Host")
 	}
-	before := srv.Get().OccupiedHeatingSetpoint
+	before := srv.Get(context.Background()).OccupiedHeatingSetpoint
 	if before == heat {
 		t.Fatalf("the preset's setpoint %d is already in effect; the test proves nothing", heat)
 	}
@@ -51,7 +51,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 		if err := host.ActivatePreset(ctx, home); err != nil {
 			t.Fatal(err)
 		}
-		st := srv.Get()
+		st := srv.Get(context.Background())
 		if st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, home) {
 			t.Errorf("ActivePresetHandle %v, want %q", st.ActivePresetHandle, home)
 		}
@@ -65,7 +65,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 		if specserver.StatusOf(err) != contract.StatusInvalidCommand {
 			t.Fatalf("unknown handle: %v, want INVALID_COMMAND", err)
 		}
-		if st := srv.Get(); st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, home) {
+		if st := srv.Get(context.Background()); st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, home) {
 			t.Errorf("ActivePresetHandle %v after the refusal, want %q", st.ActivePresetHandle, home)
 		}
 	})
@@ -74,7 +74,7 @@ func TestThermostatHostActivatePreset(t *testing.T) { //nolint:tparallel // the 
 		if err := host.ActivatePreset(ctx, nil); err != nil {
 			t.Fatal(err)
 		}
-		st := srv.Get()
+		st := srv.Get(context.Background())
 		if st.ActivePresetHandle != nil {
 			t.Errorf("ActivePresetHandle %q, want null", *st.ActivePresetHandle)
 		}

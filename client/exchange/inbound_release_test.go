@@ -16,7 +16,7 @@ import (
 )
 
 // TestInitiatingMessageOutlivesTheReleaseOfTheSessionItFound holds
-// matter.js ExchangeManager.ts:244-256 and :307-327 at b25ed960: a peer's
+// matter.js ExchangeManager.ts:244-256 and :307-327 at db91886c: a peer's
 // initiating message either lands on the inbound unsecured session of
 // the peer's previous message before that session is released, or finds
 // no session and gets a new one — it is never dropped. The second

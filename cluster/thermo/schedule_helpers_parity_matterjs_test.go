@@ -265,7 +265,7 @@ func (p *thermostatPair) subscribeSchedules(ctx context.Context, t *testing.T) *
 		Attributes:         []im.ConcreteAttributePath{p.attrPath(schedulesAttribute)},
 		MinIntervalFloor:   &floor,
 		MaxIntervalCeiling: &ceiling,
-		Updated: func(rep *interaction.Report) error {
+		Updated: func(_ context.Context, rep *interaction.Report) error {
 			for i := range rep.Attributes {
 				if rep.Attributes[i].Path.Attribute != schedulesAttribute {
 					continue

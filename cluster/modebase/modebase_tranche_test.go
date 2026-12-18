@@ -193,7 +193,7 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 		}
 	}
 	// The device still moves CurrentMode out of band.
-	if err := srv.SetCurrentMode(1); err != nil || current(srv) != 1 {
+	if err := srv.SetCurrentMode(context.Background(), 1); err != nil || current(srv) != 1 {
 		t.Errorf("SetCurrentMode: %v", err)
 	}
 }

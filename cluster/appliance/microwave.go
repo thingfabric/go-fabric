@@ -93,7 +93,12 @@ type MicrowaveServer struct {
 
 	srv  *specserver.Server
 	oven mwo.Oven
-	// op serialises a command's checks and its CookTime update.
+	// op serialises a command's checks and its CookTime update. The
+	// update is stored under op through a [specserver.Tx] and told when
+	// the Tx commits, after op is released (reentry): an observer may call
+	// the server back from the change — a host setter, or a command that
+	// takes op again. The store stays in op's order; only the telling may
+	// not be, and a [contract.Change] names attributes, not values.
 	op sync.Mutex
 }
 
@@ -152,7 +157,8 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.WattRating != nil {
 		values[mwo.AttrWattRating] = *cfg.WattRating
 	}
-	if err := srv.SetAttributes(specbase.Values(values)); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(values)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrMicrowaveValue, err)
 	}
 	if s.HasFeature(mwo.FeaturePowerAsNumber) {
@@ -169,7 +175,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		if err := s.checkPower(power); err != nil {
 			return nil, fmt.Errorf("%w: PowerSetting: %w", ErrMicrowaveValue, err)
 		}
-		if err := srv.Set(mwo.AttrPowerSetting, power); err != nil {
+		if err := srv.Set(context.Background(), mwo.AttrPowerSetting, power); err != nil { // no request: the constructor's
 			return nil, fmt.Errorf("%w: %w", ErrMicrowaveValue, err)
 		}
 	}
@@ -179,8 +185,9 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *MicrowaveServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *MicrowaveServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *MicrowaveServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -222,35 +229,40 @@ func (s *MicrowaveServer) uint8Value(id datatype.AttributeID) uint8 {
 
 // SetCookTime records a CookTime the device changed: 1 to MaxCookTime,
 // or CONSTRAINT_ERROR (SetCookTimeSec, MicrowaveOvenControlCluster.cpp:88-95).
-func (s *MicrowaveServer) SetCookTime(seconds uint32) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *MicrowaveServer) SetCookTime(ctx context.Context, seconds uint32) error {
 	if seconds < 1 || seconds > s.MaxCookTime() {
 		return spec.Errorf(contract.StatusConstraintError, "appliance: CookTime %d outside 1..%d", seconds, s.MaxCookTime())
 	}
-	return s.srv.Set(mwo.AttrCookTime, seconds)
+	return s.srv.Set(ctx, mwo.AttrCookTime, seconds)
 }
 
 // SetPowerSetting records a PowerSetting the device changed (PWRNUM),
-// checked as SetCookingParameters checks a requested one.
-func (s *MicrowaveServer) SetPowerSetting(power uint8) error {
+// checked as SetCookingParameters checks a requested one. ctx is the
+// host's, entered as [MicrowaveServer.SetCookTime] enters it.
+func (s *MicrowaveServer) SetPowerSetting(ctx context.Context, power uint8) error {
 	if !s.HasFeature(mwo.FeaturePowerAsNumber) {
 		return fmt.Errorf("%w: PowerSetting needs PWRNUM", ErrMicrowaveValue)
 	}
 	if err := s.checkPower(power); err != nil {
 		return err
 	}
-	return s.srv.Set(mwo.AttrPowerSetting, power)
+	return s.srv.Set(ctx, mwo.AttrPowerSetting, power)
 }
 
 // SetSelectedWattIndex records a SelectedWattIndex the device changed
-// (WATTS), an index into SupportedWatts.
-func (s *MicrowaveServer) SetSelectedWattIndex(index uint8) error {
+// (WATTS), an index into SupportedWatts. ctx is the host's, entered as
+// [MicrowaveServer.SetCookTime] enters it.
+func (s *MicrowaveServer) SetSelectedWattIndex(ctx context.Context, index uint8) error {
 	if !s.HasFeature(mwo.FeaturePowerInWatts) {
 		return fmt.Errorf("%w: SelectedWattIndex needs WATTS", ErrMicrowaveValue)
 	}
 	if index > s.maxWattIndex() {
 		return spec.Errorf(contract.StatusConstraintError, "appliance: watt index %d above %d", index, s.maxWattIndex())
 	}
-	return s.srv.Set(mwo.AttrSelectedWattIndex, index)
+	return s.srv.Set(ctx, mwo.AttrSelectedWattIndex, index)
 }
 
 // powerLimits are chip's: the defaults, or the PWRLMTS attributes
@@ -288,19 +300,21 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: SetCookingParameters fields %T", fields)
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
 	// Only in Stopped (:206-207).
-	if st := s.oven.OperationalState(); st != operationalStopped {
+	if st := s.oven.OperationalState(ctx); st != operationalStopped {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "appliance: OperationalState %d is not Stopped", st)
 	}
 	// StartAfterSetting needs OperationalState's Start (:209-217).
-	if req.StartAfterSetting != nil && !s.oven.StartSupported() {
+	if req.StartAfterSetting != nil && !s.oven.StartSupported(ctx) {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: StartAfterSetting without OperationalState Start")
 	}
 	start := req.StartAfterSetting != nil && *req.StartAfterSetting
 	// CookMode defaults to the Normal mode, which must exist (:220-226).
-	normal, ok := s.oven.NormalMode()
+	normal, ok := s.oven.NormalMode(ctx)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: no Normal mode")
 	}
@@ -308,7 +322,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 	if req.CookMode != nil {
 		mode = *req.CookMode
 	}
-	if !s.oven.SupportedMode(mode) {
+	if !s.oven.SupportedMode(ctx, mode) {
 		return nil, spec.Errorf(contract.StatusConstraintError, "appliance: CookMode %d not supported", mode)
 	}
 	// CookTime defaults to 30 s and lies within 1..MaxCookTime (:228-230).
@@ -358,7 +372,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		return nil, hostError("SetCookingParameters", err)
 	}
 	// On success CookTime becomes the requested one (:312-315).
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values))
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values(values))
 }
 
 // addMoreTime is chip's HandleAddMoreTime
@@ -368,10 +382,12 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "appliance: AddMoreTime fields %T", fields)
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
 	// Not in Error (:323-324).
-	if st := s.oven.OperationalState(); st == operationalStateErr {
+	if st := s.oven.OperationalState(ctx); st == operationalStateErr {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "appliance: OperationalState is Error")
 	}
 	// The sum may not pass MaxCookTime (:327-330).
@@ -383,7 +399,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if err := s.oven.ModifyCookTime(ctx, final); err != nil {
 		return nil, hostError("AddMoreTime", err)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{mwo.AttrCookTime: final})
 }
 
 // hostError is the answer to the host's refusal of cmd: the status a

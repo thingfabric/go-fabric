@@ -29,7 +29,7 @@ type boundFixture struct {
 func newBoundFixture(t *testing.T) *boundFixture {
 	t.Helper()
 	b := &boundFixture{x: newReuseFixture(t, 42), ended: make(chan SessionEnd, 4)}
-	b.x.s.cfg.Observer.SessionEnded = func(e SessionEnd) { b.ended <- e }
+	b.x.s.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { b.ended <- e }
 	b.sess = b.x.start(t, "a")
 	return b
 }
@@ -37,7 +37,7 @@ func newBoundFixture(t *testing.T) *boundFixture {
 // signal delivers one camera command for session 42.
 func (b *boundFixture) signal(sig controller.CameraSignal) {
 	sig.Session = wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}
-	b.x.s.onSignal(sig)
+	b.x.s.onSignal(context.Background(), sig)
 }
 
 func candidateSignal(i int) controller.CameraSignal {

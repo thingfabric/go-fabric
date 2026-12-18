@@ -34,14 +34,14 @@ import (
 type hostNotifier struct {
 	mu   sync.Mutex
 	next int
-	cbs  map[int]func()
+	cbs  map[int]func(context.Context)
 }
 
-func (n *hostNotifier) OnMatterValueChanged(cb func()) func() {
+func (n *hostNotifier) OnMatterValueChanged(cb func(context.Context)) func() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.cbs == nil {
-		n.cbs = map[int]func(){}
+		n.cbs = map[int]func(context.Context){}
 	}
 	id := n.next
 	n.next++
@@ -51,13 +51,13 @@ func (n *hostNotifier) OnMatterValueChanged(cb func()) func() {
 
 func (n *hostNotifier) fire() {
 	n.mu.Lock()
-	cbs := make([]func(), 0, len(n.cbs))
+	cbs := make([]func(context.Context), 0, len(n.cbs))
 	for _, cb := range n.cbs {
 		cbs = append(cbs, cb)
 	}
 	n.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 
@@ -110,9 +110,9 @@ type notifyingLevelPort struct {
 	onLevel *uint8
 }
 
-func (p *notifyingLevelPort) CurrentLevel() (uint8, bool)   { return 100, true }
-func (p *notifyingLevelPort) Options() lvldef.OptionsBitmap { return 0 }
-func (p *notifyingLevelPort) OnLevel() (uint8, bool) {
+func (p *notifyingLevelPort) CurrentLevel(context.Context) (uint8, bool)   { return 100, true }
+func (p *notifyingLevelPort) Options(context.Context) lvldef.OptionsBitmap { return 0 }
+func (p *notifyingLevelPort) OnLevel(context.Context) (uint8, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.onLevel == nil {
@@ -296,11 +296,11 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // attribute fires inside the write or after it, and a later notification
 // that moved nothing advances nothing and reports nothing. matter.js
 // writes each attribute data in a transaction of its own
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-435
-// at db021da0, openForWrite then commit), and a commit advances the
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
+// at db91886c, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0).
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c).
 func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Parallel()
 	write := func(h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v uint64) func() {
@@ -460,10 +460,10 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	}
 	before := ep.ClusterDataVersion(onoffdef.ClusterID)
 	// The first write changed nothing of the endpoint.
-	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
+	b.settleWrite(context.Background(), first, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
 	// The second changed OnTime; its dispatcher advanced the cluster.
 	ep.BumpClusterDataVersion(onoffdef.ClusterID)
-	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoffdef.AttrOnTime}}}}))
+	b.settleWrite(context.Background(), second, recordOf([]im.WriteResult{{Path: p, Status: contract.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoffdef.AttrOnTime}}}}))
 	if got := ep.ClusterDataVersion(onoffdef.ClusterID) - before; got != 1 {
 		t.Errorf("DataVersion advanced %d times, want once", got)
 	}

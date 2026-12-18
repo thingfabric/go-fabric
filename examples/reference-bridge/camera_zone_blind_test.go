@@ -32,7 +32,7 @@ func TestZoneTickBlindDurationZero(t *testing.T) {
 			blind:   true, remainingBlind: c.blind,
 		}}
 		for i, kept := range c.keptAfter {
-			cam.zoneTick()
+			cam.zoneTick(t.Context())
 			cam.mu.Lock()
 			n, armed := len(cam.triggers), cam.timer != nil
 			var remaining uint32

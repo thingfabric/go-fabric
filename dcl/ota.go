@@ -320,8 +320,8 @@ func (o *OTAVersions) IsApplicable(v SoftwareVersion, current uint32) bool {
 // image ([VerifyImage]) before it serves it. When the record states the image's size
 // (OTAFileSize), at most that many bytes are copied: a longer answer is an
 // OTAError, not an image held in full. matter.js streams the answer to
-// storage without a bound (DclOtaUpdateService.ts:703, :571) and checks
-// the size on verification (:408, OtaImageReader.file with otaFileSize);
+// storage without a bound (DclOtaUpdateService.ts:703, :592) and checks
+// the size on verification (:429, OtaImageReader.file with otaFileSize);
 // the bound keeps that verdict without
 // buffering what an OTA host sends past the announced size.
 //
@@ -332,9 +332,9 @@ func (o *OTAVersions) IsApplicable(v SoftwareVersion, current uint32) bool {
 // at the bound, and one longer than its announced size at that size. All
 // three are an OTAError that names the bound and wraps
 // [ErrOTAImageTooLarge]. The bound is this module's, as the CRL
-// download's is (maxCRLSize): matter.js at db021da0 has none —
-// packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693 fetches with a
-// timeout only, :703 hands the body to store, :571 writes the stream to
+// download's is (maxCRLSize): matter.js at db91886c has none —
+// packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 fetches with a
+// timeout only, :724 hands the body to store, :592 writes the stream to
 // storage — where this module's callers hold the image in memory
 // (controller/softwareupdate, Images.DownloadUpdate and UpdateInfoFromURL).
 func (o *OTAVersions) Download(ctx context.Context, u SoftwareVersion, w io.Writer) error {

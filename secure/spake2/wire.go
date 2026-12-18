@@ -236,7 +236,7 @@ func decodeSingleOctet(payload []byte, wantTag uint8, msgName string) ([]byte, e
 
 // uint16Member returns el's value when el is an unsigned integer of at
 // most 0xFFFF, [ErrWireMalformed] otherwise: matter.js's TlvUInt16
-// (packages/types/src/tlv/TlvNumber.ts:277 at db021da0) refuses an element
+// (packages/types/src/tlv/TlvNumber.ts:277 at db91886c) refuses an element
 // of another type (:124-131) and a value above its maximum (:155) instead
 // of masking it.
 func uint16Member(el tlv.Element, name string) (uint16, error) {
@@ -279,7 +279,7 @@ func memberTag(el tlv.Element, name string) (uint8, error) {
 // the members of an unknown container never count as the message's
 // fields and its end never ends the message — as matter.js's TlvObject
 // decode skips a context-tagged field it does not declare
-// (packages/types/src/tlv/TlvObject.ts:216-219 at db021da0) and refuses a
+// (packages/types/src/tlv/TlvObject.ts:216-219 at db91886c) and refuses a
 // member whose tag is not context-specific (:212-214, [memberTag]).
 // Inside the skipped member the tag forms are not looked at, as
 // matter.js's TlvAny reads them (packages/types/src/tlv/TlvAny.ts:87-90);
@@ -362,7 +362,7 @@ type PBKDFParamRequest struct {
 //
 // Tags 1-4 are mandatory and typed, as matter.js's TlvPbkdfParamRequest
 // declares them (packages/protocol/src/session/pase/PaseMessages.ts:70-73
-// at db021da0: ByteString of 32, UInt16, UInt16, Boolean): a request that
+// at db91886c: ByteString of 32, UInt16, UInt16, Boolean): a request that
 // lacks one, or carries one of another type or above its width, is
 // [ErrWireMalformed] — matter.js's decode throws (TlvObject.ts:252-261,
 // TlvNumber.ts:124-131, :155, TlvBoolean.ts:22-24), and a missing

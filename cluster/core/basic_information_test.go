@@ -547,7 +547,7 @@ func TestBasicInfo_EmitStartUp_FiresEvent(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(0)
 
-	b.EmitStartUp()
+	b.EmitStartUp(context.Background())
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -589,7 +589,7 @@ func TestBasicInfo_EmitShutDown_FiresEvent(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(0)
 
-	b.EmitShutDown()
+	b.EmitShutDown(context.Background())
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -624,7 +624,7 @@ func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(0)
 
-	b.EmitLeave(3)
+	b.EmitLeave(context.Background(), 3)
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -657,7 +657,7 @@ func TestBasicInfo_EmitLeave_FiresEvent(t *testing.T) {
 func TestBasicInfo_EmitStartUp_NoOpWhenEmitterNil(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	b.EmitStartUp()
+	b.EmitStartUp(context.Background())
 }
 
 // TestBasicInfo_EmitShutDown_NoOpWhenEmitterNil asserts no panic when
@@ -665,7 +665,7 @@ func TestBasicInfo_EmitStartUp_NoOpWhenEmitterNil(t *testing.T) {
 func TestBasicInfo_EmitShutDown_NoOpWhenEmitterNil(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	b.EmitShutDown()
+	b.EmitShutDown(context.Background())
 }
 
 // TestBasicInfo_EmitLeave_NoOpWhenEmitterNil asserts no panic when
@@ -673,7 +673,7 @@ func TestBasicInfo_EmitShutDown_NoOpWhenEmitterNil(t *testing.T) {
 func TestBasicInfo_EmitLeave_NoOpWhenEmitterNil(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
-	b.EmitLeave(1)
+	b.EmitLeave(context.Background(), 1)
 }
 
 // TestBasicInfo_CapabilityMinima_FloorsAtSpecMinimum pins the
@@ -823,7 +823,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnNodeLabelWrite(t *testing.T) {
 	b := newValidBasicInfo(t)
 	var calls int
 	var gotLabel, gotLoc string
-	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
+	b.SetOnPersistentWrite(func(_ context.Context, nodeLabel, location string) error {
 		calls++
 		gotLabel = nodeLabel
 		gotLoc = location
@@ -852,7 +852,7 @@ func TestBasicInfo_PersistentWriteHook_FiresOnLocationWrite(t *testing.T) {
 	b := newValidBasicInfo(t)
 	var calls int
 	var gotLabel, gotLoc string
-	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
+	b.SetOnPersistentWrite(func(_ context.Context, nodeLabel, location string) error {
 		calls++
 		gotLabel = nodeLabel
 		gotLoc = location
@@ -880,7 +880,7 @@ func TestBasicInfo_PersistentWriteHook_NotFiredByRestoreNodeLabel(t *testing.T) 
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	var calls int
-	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { calls++; return nil })
 
 	if err := b.RestoreNodeLabel("restored-label"); err != nil {
 		t.Fatalf("RestoreNodeLabel: %v", err)
@@ -897,7 +897,7 @@ func TestBasicInfo_PersistentWriteHook_NotFiredByRestoreLocation(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	var calls int
-	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { calls++; return nil })
 
 	if err := b.RestoreLocation("FR"); err != nil {
 		t.Fatalf("RestoreLocation: %v", err)
@@ -914,7 +914,7 @@ func TestBasicInfo_PersistentWriteHook_DetachedByNil(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	var calls int
-	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { calls++; return nil })
 	b.SetOnPersistentWrite(nil)
 
 	if _, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, "no-hook"); err != nil {
@@ -934,7 +934,7 @@ type fakeEventEmitter struct {
 	priority  contract.EventPriority
 }
 
-func (f *fakeEventEmitter) MatterEmitEvent(ep datatype.EndpointNumber, clID datatype.ClusterID, evID datatype.EventID, payload any, pri contract.EventPriority) {
+func (f *fakeEventEmitter) MatterEmitEvent(_ context.Context, ep datatype.EndpointNumber, clID datatype.ClusterID, evID datatype.EventID, payload any, pri contract.EventPriority) {
 	f.endpoint = ep
 	f.clusterID = clID
 	f.eventID = evID
@@ -979,13 +979,13 @@ func TestBasicInfo_EmitReachableChanged(t *testing.T) {
 	}
 
 	// No-op without emitter wired — must not panic.
-	bi.EmitReachableChanged(false)
+	bi.EmitReachableChanged(context.Background(), false)
 
 	// Wire emitter and verify.
 	em := &fakeEventEmitter{}
 	bi.SetMatterEventEmitter(em)
 	bi.SetEndpoint(0)
-	bi.EmitReachableChanged(true)
+	bi.EmitReachableChanged(context.Background(), true)
 
 	const wantCluster datatype.ClusterID = 0x0028
 	const wantEvent datatype.EventID = 0x0003
@@ -1412,7 +1412,7 @@ func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) 
 		t.Fatal(err)
 	}
 	var calls int
-	b.SetOnPersistentWrite(func(string, string) error { calls++; return nil })
+	b.SetOnPersistentWrite(func(context.Context, string, string) error { calls++; return nil })
 	before := b.MatterDataVersion()
 	_, err = b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0010, true)
 	var sc interface{ MatterStatusCode() contract.Status }

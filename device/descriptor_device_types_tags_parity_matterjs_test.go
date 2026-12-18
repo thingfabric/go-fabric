@@ -4,7 +4,7 @@
 package device
 
 // Further device types and semantic tags on a device, after matter.js's
-// bridge test instance at 862ad75f
+// bridge test instance at db91886c
 // (support/chip-testing/src/BridgeTestInstance.ts): its composed device
 // declares deviceTypeList [BridgedNode rev 3, PowerSource 0x0011 rev 1]
 // (:323-335), its two sensors CommonNumberTag One and Two through

@@ -367,15 +367,21 @@ func (*offerProbe) IceCandidates(context.Context, wrdef.WebRTCSessionStruct, []w
 }
 func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCEndReasonEnum) {}
 
-// blockNextChange makes the requestor's next change notification wait
+// blockNextChange makes the requestor's next change wait, once stored,
 // until the returned release, so the change holds the requestor's table
 // (its publication lock) meanwhile — the Go form of a transaction that
 // holds matter.js's lock (holdRequestor :1184-1199, endHoldingTheLock
-// :1301-1336). entered is closed when the notification waits.
+// :1301-1336). A change listener no longer stands for it: the change is
+// told after the lock is released, as matter.js runs its post-commit
+// handlers after the transaction released its locks
+// (packages/general/src/transaction/Tx.ts at db91886c: #executeCommit
+// finalizes :727, #reset releases the locks :551-556, then succeeded runs
+// the post-commit executor :697-702). entered is closed when the change
+// waits.
 func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func()) {
 	in, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	unsubscribe := r.OnAttributeChange(func(contract.Change) {
+	camera.SetChangeHeldHook(r, func() {
 		first := false
 		once.Do(func() { first = true })
 		if first {
@@ -386,7 +392,6 @@ func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func
 	var done sync.Once
 	return in, func() {
 		done.Do(func() { close(gate) })
-		unsubscribe()
 	}
 }
 
@@ -412,7 +417,7 @@ func ids(sessions []wrdef.WebRTCSessionStruct) []uint16 {
 // TestParityMatterJS_RequestorSignalsAgainstChanges is the part of
 // "signals invoked through the interaction server" (:1040-1446) that is
 // about the requestor's lock: Go's is the publication lock a change of
-// the table holds through its notification.
+// the table holds while it stores.
 func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:gocognit,funlen // one subtest per matter.js case
 	session := func(id uint16) wrdef.WebRTCSessionStruct {
 		return makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))
@@ -421,7 +426,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		r := newRequestor(t, nil)
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
-		go func() { _ = r.UpsertSession(session(8)) }()
+		go func() { _ = r.UpsertSession(context.Background(), session(8)) }()
 		wait(t, entered)
 		ended := goEnd(r, 7)
 		pending(t, ended)
@@ -439,7 +444,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		r := newRequestor(t, rec)
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
-		go func() { _ = r.UpsertSession(session(8)) }()
+		go func() { _ = r.UpsertSession(context.Background(), session(8)) }()
 		wait(t, entered)
 		first, second := goEnd(r, 7), goEnd(r, 7)
 		release()
@@ -471,7 +476,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
+			_ = r.SetAttributes(context.Background(), specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)
@@ -492,7 +497,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		ended := goEnd(r, 5)
 		wait(t, entered)
 		registered := make(chan error, 1)
-		go func() { registered <- r.UpsertSession(session(7)) }()
+		go func() { registered <- r.UpsertSession(context.Background(), session(7)) }()
 		pending(t, registered)
 
 		release()
@@ -514,7 +519,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		wait(t, entered)
 		removed := make(chan error, 1)
 		go func() {
-			r.RemoveSession(wrdef.KeyOf(session(7)))
+			r.RemoveSession(context.Background(), wrdef.KeyOf(session(7)))
 			removed <- nil
 		}()
 		pending(t, removed)

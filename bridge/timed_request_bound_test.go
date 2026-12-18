@@ -84,8 +84,8 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 		// A TimedRequest again on an exchange that already waits is not
 		// counted against the bound: it is the one the exchange's own window
 		// answers InvalidAction, ending that window (matter.js
-		// packages/protocol/src/protocol/MessageExchange.ts:1066-1070 at
-		// db021da0); another session's entries do not count.
+		// packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at
+		// db91886c); another session's entries do not count.
 		send(peerSess, uint16(sessionID), 0x3000, peerAddr)
 		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != contract.StatusInvalidAction {
 			t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")

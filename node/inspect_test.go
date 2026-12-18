@@ -46,20 +46,20 @@ func TestObserveAfterStart(t *testing.T) {
 		events = append(events, s)
 		mu.Unlock()
 	}
-	cfg.Observers.OnFabricAdded = func(node.FabricInfo) { record("config:added") }
+	cfg.Observers.OnFabricAdded = func(context.Context, node.FabricInfo) { record("config:added") }
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	removed := make(chan node.FabricInfo, 1)
 	unsubscribe := n.Observe(node.Observers{
-		OnFabricAdded:           func(node.FabricInfo) { record("first:added") },
-		OnCommissioningComplete: func(datatype.FabricIndex) { record("first:complete") },
-		OnFabricRemoved:         func(info node.FabricInfo) { record("first:removed"); removed <- info },
+		OnFabricAdded:           func(context.Context, node.FabricInfo) { record("first:added") },
+		OnCommissioningComplete: func(context.Context, datatype.FabricIndex) { record("first:complete") },
+		OnFabricRemoved:         func(_ context.Context, info node.FabricInfo) { record("first:removed"); removed <- info },
 	})
 	defer unsubscribe()
-	n.Observe(node.Observers{OnFabricAdded: func(node.FabricInfo) { record("second:added") }})
-	gone := n.Observe(node.Observers{OnFabricAdded: func(node.FabricInfo) { record("gone:added") }})
+	n.Observe(node.Observers{OnFabricAdded: func(context.Context, node.FabricInfo) { record("second:added") }})
+	gone := n.Observe(node.Observers{OnFabricAdded: func(context.Context, node.FabricInfo) { record("gone:added") }})
 	gone()
 	gone()
 
@@ -98,7 +98,7 @@ func TestWindowSnapshot(t *testing.T) {
 	ctx := context.Background()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	seen := make(chan node.WindowSnapshot, 8)
-	cfg.Observers.OnWindowTransition = func(s node.WindowSnapshot) { seen <- s }
+	cfg.Observers.OnWindowTransition = func(_ context.Context, s node.WindowSnapshot) { seen <- s }
 	n := newNode(t, cfg)
 	if got := n.Window(); got.Kind != node.WindowNone || got.Open {
 		t.Errorf("Window before Start = %+v, want none", got)

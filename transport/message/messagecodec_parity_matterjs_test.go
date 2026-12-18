@@ -252,7 +252,7 @@ func TestMessageCodecEncode(t *testing.T) {
 }
 
 // matter.js decodeFixedHeader refuses three header shapes before it reads
-// the counter (MessageCodec.ts:230-247 at db021da0, UnexpectedDataError):
+// the counter (MessageCodec.ts:232-249 at db91886c, UnexpectedDataError):
 // a unicast session with a destination group id (chip
 // MessageHeader.cpp:209-212 at 6170af84 agrees), an unsecured message
 // with both or neither of the source and the destination node id
@@ -293,7 +293,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Run("the unsecured node-id rule is the decoder's, not the encoder's", func(t *testing.T) {
 		t.Parallel()
 		// matter.js's encodePacketHeader refuses only the group case
-		// (MessageCodec.ts:480-496 at db021da0); the senders name one node
+		// (MessageCodec.ts:482-498 at db91886c); the senders name one node
 		// id by construction.
 		for _, h := range []Header{
 			{MessageCounter: 1},
@@ -315,7 +315,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 }
 
 // The reserved DSIZ 0b11 is never encoded: every decoder discards it
-// (matter.js MessageCodec.ts:218-221 at db021da0, chip
+// (matter.js MessageCodec.ts:220-223 at db91886c, chip
 // MessageHeader.cpp:192-195 at 6170af84), and matter.js derives its flags
 // from the fields present, so it cannot build one.
 func TestMessageCodecEncodeRefusesTheReservedDestSize(t *testing.T) {

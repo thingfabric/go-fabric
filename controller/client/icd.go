@@ -245,10 +245,10 @@ type ICDClient struct {
 
 // icdObservers are an ICD client's observers, one list per event.
 type icdObservers struct {
-	checkedIn                 observe.Listeners[ICDCheckIn]
-	registered, unregistered  observe.Listeners[struct{}]
-	keyRefreshed, checkInMiss observe.Listeners[struct{}]
-	availableChanged          observe.Listeners[bool]
+	checkedIn                 observe.Listeners[event[ICDCheckIn]]
+	registered, unregistered  observe.Listeners[event[struct{}]]
+	keyRefreshed, checkInMiss observe.Listeners[event[struct{}]]
+	availableChanged          observe.Listeners[event[bool]]
 }
 
 // icdListenerFailed is the log message of a panicking ICD observer.
@@ -386,39 +386,47 @@ func (c *ICDClient) Wakefulness() *icd.PeerWakefulness {
 
 // Observer registrations; each returns the function that removes it, and
 // the observers of an event run in registration order, a panic in one
-// logged and the others run (ADR 0025 principle 8).
+// logged and the others run (ADR 0025 principle 8). Each observer gets
+// the node's handler base as ctx ([Node]'s observers): a Check-In and a
+// missed one are incoming traffic, and a registration, an unregistration
+// or a key refresh is announced after the operation that stored it
+// committed, so no operation's cancellation reaches the observer.
 
 // OnCheckIn registers fn for every accepted Check-In.
-func (c *ICDClient) OnCheckIn(fn func(ICDCheckIn)) (stop func()) { return c.on.checkedIn.Add(fn) }
+func (c *ICDClient) OnCheckIn(fn func(ctx context.Context, in ICDCheckIn)) (stop func()) {
+	return own(&c.on.checkedIn, fn)
+}
 
 // OnRegistered registers fn for every stored registration.
-func (c *ICDClient) OnRegistered(fn func()) (stop func()) { return c.on.registered.Add(signal(fn)) }
+func (c *ICDClient) OnRegistered(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&c.on.registered, fn)
+}
 
 // OnUnregistered registers fn for every cleared registration (Unregister,
 // Forget, decommission).
-func (c *ICDClient) OnUnregistered(fn func()) (stop func()) {
-	return c.on.unregistered.Add(signal(fn))
+func (c *ICDClient) OnUnregistered(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&c.on.unregistered, fn)
 }
 
 // OnKeyRefreshed registers fn for every stored key refresh.
-func (c *ICDClient) OnKeyRefreshed(fn func()) (stop func()) {
-	return c.on.keyRefreshed.Add(signal(fn))
+func (c *ICDClient) OnKeyRefreshed(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&c.on.keyRefreshed, fn)
 }
 
 // OnCheckInMissed registers fn for every missed Check-In of a registered
 // LIT peer (IcdClient.ts:812-814).
-func (c *ICDClient) OnCheckInMissed(fn func()) (stop func()) {
-	return c.on.checkInMiss.Add(signal(fn))
+func (c *ICDClient) OnCheckInMissed(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&c.on.checkInMiss, fn)
 }
 
 // OnAvailableChanged registers fn for every change of Available.
-func (c *ICDClient) OnAvailableChanged(fn func(bool)) (stop func()) {
-	return c.on.availableChanged.Add(fn)
+func (c *ICDClient) OnAvailableChanged(fn func(ctx context.Context, available bool)) (stop func()) {
+	return own(&c.on.availableChanged, fn)
 }
 
 // emitSignal tells the observers of a value-less event.
-func (c *ICDClient) emitSignal(l *observe.Listeners[struct{}], event string) {
-	l.Emit(c.log, icdListenerFailed, event, struct{}{})
+func (c *ICDClient) emitSignal(l *observe.Listeners[event[struct{}]], name string) {
+	l.Emit(c.log, icdListenerFailed, name, event[struct{}]{ctx: c.n.values()})
 }
 
 // LITSupported is matter.js IcdClient.litSupported (IcdClient.ts:967-974):
@@ -800,7 +808,7 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	// registration stays committed in memory (review II, R2-C2-store-2350;
 	// matter.js: #commitIfOwned on failure follows the committed
 	// registration again and rethrows, and register awaits it,
-	// IcdClient.ts:356-372, :576-591 at b25ed960).
+	// IcdClient.ts:356-372, :576-591 at db91886c).
 	return stored
 }
 
@@ -1011,7 +1019,7 @@ func (c *ICDClient) onAvailableChanged(v bool) {
 	c.available = v
 	c.mu.Unlock()
 	if changed {
-		c.on.availableChanged.Emit(c.log, icdListenerFailed, "available_changed", v)
+		c.on.availableChanged.Emit(c.log, icdListenerFailed, "available_changed", event[bool]{ctx: c.n.values(), v: v})
 	}
 }
 
@@ -1095,7 +1103,7 @@ func (c *ICDClient) onCheckIn(in icd.ReceivedCheckIn) {
 	c.mu.Unlock()
 	c.commitMu.Unlock()
 	c.flushAnnouncements()
-	c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold})
+	c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", event[ICDCheckIn]{ctx: c.n.values(), v: ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold}})
 }
 
 // refreshKey never fails: the next Check-In under the old key retries
@@ -1153,7 +1161,7 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 		entry.PendingKey = key
 		// A pending key the store refused is not offered: the refresh
 		// fails, the key stays pending in memory and the next Check-In
-		// retries (IcdClient.ts:882-901, :860-869 at db021da0; the commit
+		// retries (IcdClient.ts:882-901, :860-869 at db91886c; the commit
 		// that persists it rejects).
 		if err := c.persist(&ICDRegistration{
 			Key: entry.Key, PendingKey: key, CounterStart: entry.CounterStart, LastOffset: entry.LastOffset,
@@ -1390,7 +1398,7 @@ func (c *ICDClient) onDecommissioned() {
 // R2-P6-store-2354; Fable fact note fable-6b-w2 G1): matter.js removes
 // the peer on decommission only
 // (packages/node/src/behavior/system/icd/IcdClient.ts:104, :426-437 at
-// db021da0), and its dispose removes nothing (:930-934).
+// db91886c), and its dispose removes nothing (:930-934).
 func (c *ICDClient) onDeleted() {
 	c.mu.Lock()
 	// Closed at once: until close runs inside the node's Close — after its

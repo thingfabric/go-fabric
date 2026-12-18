@@ -17,7 +17,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/behavior/system/icd/IcdClientTest.ts
-// at 862ad75f, the operation cases whose outcome a Go test observes
+// at db91886c, the operation cases whose outcome a Go test observes
 // without matter.js's transaction model: a forget begun by a Check-In
 // listener (:1285-1304), unregister() over a key refresh waiting for its
 // response (:1404-1429), the registration operations joined, refused and
@@ -82,7 +82,7 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		p.requestRefreshOnNextCheckIn(t)
 		var forgetting atomic.Pointer[started]
 		var once atomic.Bool
-		p.icd().OnCheckIn(func(client.ICDCheckIn) {
+		p.icd().OnCheckIn(func(context.Context, client.ICDCheckIn) {
 			if once.CompareAndSwap(false, true) {
 				forgetting.Store(start(func() error { return p.icd().Forget(parityCtx(t)) }))
 			}

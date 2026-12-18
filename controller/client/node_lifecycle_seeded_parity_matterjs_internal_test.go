@@ -75,7 +75,7 @@ func newSeededNode(t *testing.T, st Store) *seededNode {
 	t.Helper()
 	s := &seededNode{logs: &logRecorder{}}
 	n, err := NewNode(context.Background(), NodeConfig{ID: "n", Store: st, Interaction: interaction.Bind(nil, interaction.Config{}), observe: func(n *Node) {
-		n.OnSeeded(func() {
+		n.OnSeeded(func(_ context.Context) {
 			s.mu.Lock()
 			s.hits++
 			s.mu.Unlock()
@@ -192,17 +192,17 @@ func TestNodeLifecycleSeededParity(t *testing.T) {
 		s := newSeededNode(t, &MemoryStore{})
 		var mu sync.Mutex
 		var order []string
-		s.n.OnClusterInstalled(func(ep *Endpoint, c *Cluster) {
+		s.n.OnClusterInstalled(func(_ context.Context, ep *Endpoint, c *Cluster) {
 			mu.Lock()
 			order = append(order, "installed")
 			mu.Unlock()
 		})
-		s.n.OnEndpointInstalled(func(ep *Endpoint) {
+		s.n.OnEndpointInstalled(func(_ context.Context, ep *Endpoint) {
 			mu.Lock()
 			order = append(order, "endpoint")
 			mu.Unlock()
 		})
-		s.n.OnSeeded(func() {
+		s.n.OnSeeded(func(_ context.Context) {
 			mu.Lock()
 			order = append(order, "seeded")
 			mu.Unlock()

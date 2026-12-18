@@ -34,13 +34,13 @@ type fakeSource struct {
 	changeErr error
 }
 
-func (f *fakeSource) ModeDescription() string { return f.description }
+func (f *fakeSource) ModeDescription(context.Context) string { return f.description }
 
-func (f *fakeSource) ModeNamespace() (uint8, bool) { return f.namespace, f.hasNamespace }
+func (f *fakeSource) ModeNamespace(context.Context) (uint8, bool) { return f.namespace, f.hasNamespace }
 
-func (f *fakeSource) SupportedModes() []msdef.ModeOptionStruct { return f.modes }
+func (f *fakeSource) SupportedModes(context.Context) []msdef.ModeOptionStruct { return f.modes }
 
-func (f *fakeSource) CurrentMode() uint8 { return f.current }
+func (f *fakeSource) CurrentMode(context.Context) uint8 { return f.current }
 
 func (f *fakeSource) ChangeToMode(_ context.Context, newMode uint8) error {
 	if f.changeErr != nil {
@@ -319,11 +319,11 @@ func TestAdvertisedSurface(t *testing.T) {
 // changes does.
 type notifyingSource struct {
 	*fakeSource
-	cb    func()
+	cb    func(context.Context)
 	unsub int
 }
 
-func (n *notifyingSource) OnMatterValueChanged(cb func()) func() {
+func (n *notifyingSource) OnMatterValueChanged(cb func(context.Context)) func() {
 	n.cb = cb
 	return func() { n.unsub++ }
 }
@@ -333,8 +333,8 @@ func (n *notifyingSource) OnMatterValueChanged(cb func()) func() {
 // new mode. The bridge's before/after comparison of the command then
 // advances the endpoint's DataVersion only for the second. Mirrors
 // matter.js packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70
-// at db021da0 (changeToMode writes state.currentMode) under
-// packages/node/src/behavior/state/managed/Datasource.ts:1476-1480
+// at db91886c (changeToMode writes state.currentMode) under
+// packages/node/src/behavior/state/managed/Datasource.ts:1692-1696
 // (#noteIfChanged returns for an equal value).
 func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
@@ -364,7 +364,7 @@ func (n notifyingInCommand) ChangeToMode(ctx context.Context, mode uint8) error 
 		return err
 	}
 	if n.cb != nil {
-		n.cb()
+		n.cb(context.Background())
 	}
 	return nil
 }
@@ -375,7 +375,7 @@ func (n notifyingInCommand) ChangeToMode(ctx context.Context, mode uint8) error 
 // while the command runs, not at all when it stays silent; the server adds
 // no report of its own. Mirrors matter.js
 // packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db021da0 (changeToMode assigns state.currentMode once).
+// db91886c (changeToMode assigns state.currentMode once).
 func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -390,7 +390,7 @@ func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 			t.Parallel()
 			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
 			fired := 0
-			defer srv.OnMatterValueChanged(func() { fired++ })()
+			defer srv.OnMatterValueChanged(func(context.Context) { fired++ })()
 			if got := currentMode(srv); got != uint8(2) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
@@ -413,7 +413,7 @@ type earlyNotifying struct{ *notifyingSource }
 
 func (n earlyNotifying) ChangeToMode(ctx context.Context, mode uint8) error {
 	if n.cb != nil {
-		n.cb()
+		n.cb(context.Background())
 	}
 	return n.fakeSource.ChangeToMode(ctx, mode)
 }
@@ -441,7 +441,7 @@ func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
 			var reported []any
-			defer srv.OnMatterValueChanged(func() { reported = append(reported, currentMode(srv)) })()
+			defer srv.OnMatterValueChanged(func(context.Context) { reported = append(reported, currentMode(srv)) })()
 			if _, err := srv.MatterInvoke(contract.WithSubject(t.Context(), contract.InternalSubject()), msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
@@ -476,13 +476,13 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	}
 
 	fired := 0
-	unsub := srv.OnMatterValueChanged(func() { fired++ })
+	unsub := srv.OnMatterValueChanged(func(context.Context) { fired++ })
 	if src.cb == nil {
 		t.Fatal("the server did not subscribe to the port's notifier")
 	}
 
 	src.current = 1
-	src.cb()
+	src.cb(context.Background())
 	if fired != 1 {
 		t.Errorf("subscriber fired %d times, want 1", fired)
 	}
@@ -511,7 +511,7 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv := mustServer(modeselect.New(modeselect.Config{Source: tc.src}))
-			unsub := srv.OnMatterValueChanged(func() { t.Error("callback fired without a notifying port") })
+			unsub := srv.OnMatterValueChanged(func(context.Context) { t.Error("callback fired without a notifying port") })
 			if unsub == nil {
 				t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
 			}

@@ -21,7 +21,7 @@ import (
 )
 
 // bridgeSimCommands are the five backchannel names
-// (packages/testing/src/device/backchannel.ts:145-152 at db021da0).
+// (packages/testing/src/device/backchannel.ts:154-161 at db91886c).
 var bridgeSimCommands = []string{
 	"toggleBridgedLights", "warmBridgedTemperatureSensors", "renameBridgedLights", "addBridgedLight", "removeBridgedLight",
 }
@@ -39,7 +39,7 @@ var bridgeSimCommands = []string{
 func TestBridgeSimFlag(t *testing.T) {
 	plain := newFleet()
 	for _, name := range bridgeSimCommands {
-		err := plain.applyPipeCommand(pipeCommand{Name: name})
+		err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: name})
 		if err == nil || !strings.Contains(err.Error(), "--bridge-sim") {
 			t.Errorf("%s without --bridge-sim: %v, want a refusal naming the flag", name, err)
 		}
@@ -57,7 +57,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := sim.numberPowerSource(); err != nil {
+	if err := sim.numberPowerSource(ctx); err != nil {
 		t.Fatal(err)
 	}
 	br := n.Bridge()
@@ -124,7 +124,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	if got := readMounted(t, composed, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(got.([]datatype.EndpointNumber), append([]datatype.EndpointNumber{composed.ID}, partNos...)) {
 		t.Errorf("composed EndpointList %v, want %d and its parts %v (:344-348)", got, composed.ID, partNos)
 	}
-	if got := sim.composed.PowerSource().Get(); got.BatChargeLevel != psdef.BatChargeLevelOk || got.Description != "Battery" {
+	if got := sim.composed.PowerSource().Get(ctx); got.BatChargeLevel != psdef.BatChargeLevelOk || got.Description != "Battery" {
 		t.Errorf("composed PowerSource BatChargeLevel %v, Description %q", got.BatChargeLevel, got.Description)
 	}
 	if label := readMounted(t, composed, bdbidef.ClusterID, bdbidef.AttrNodeLabel); label != bridgeSimComposedLabel {
@@ -132,21 +132,21 @@ func TestBridgeSimFlag(t *testing.T) {
 	}
 
 	// toggleBridgedLights: Light 1 only; Light 2 is not there yet.
-	on := sim.light1.light.isOn()
-	if err := f.applyPipeCommand(pipeCommand{Name: "toggleBridgedLights"}); err != nil {
+	on := sim.light1.light.isOn(ctx)
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "toggleBridgedLights"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readMounted(t, light1, onoffdef.ClusterID, onoffdef.AttrOnOff); got != !on {
 		t.Errorf("Light 1 OnOff %v after the toggle, want %v", got, !on)
 	}
 	for _, l := range sim.actionLights {
-		if l.OnOff().Get().OnOff {
+		if l.OnOff().Get(ctx).OnOff {
 			t.Errorf("%s toggled", l.Spec().FriendlyName)
 		}
 	}
 
 	// warmBridgedTemperatureSensors: each of the four one degree up.
-	if err := f.applyPipeCommand(pipeCommand{Name: "warmBridgedTemperatureSensors"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "warmBridgedTemperatureSensors"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range sim.sensors {
@@ -157,7 +157,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	}
 
 	// renameBridgedLights: "Light 1b".
-	if err := f.applyPipeCommand(pipeCommand{Name: "renameBridgedLights"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "renameBridgedLights"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readMounted(t, byID(light1.ID), bdbidef.ClusterID, bdbidef.AttrNodeLabel); got != "Light 1b" {
@@ -167,7 +167,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	// addBridgedLight: a fresh number, named by the root and the
 	// Aggregator; a second add changes nothing.
 	for range 2 {
-		if err := f.applyPipeCommand(pipeCommand{Name: "addBridgedLight"}); err != nil {
+		if err := f.applyPipeCommand(ctx, pipeCommand{Name: "addBridgedLight"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -186,7 +186,7 @@ func TestBridgeSimFlag(t *testing.T) {
 	// removeBridgedLight: Light 1 gone from the topology and both
 	// PartsLists; a second remove changes nothing; Light 2 stays.
 	for range 2 {
-		if err := f.applyPipeCommand(pipeCommand{Name: "removeBridgedLight"}); err != nil {
+		if err := f.applyPipeCommand(ctx, pipeCommand{Name: "removeBridgedLight"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -200,10 +200,10 @@ func TestBridgeSimFlag(t *testing.T) {
 	}
 
 	// The toggle now reaches Light 2 alone.
-	if err := f.applyPipeCommand(pipeCommand{Name: "toggleBridgedLights"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "toggleBridgedLights"}); err != nil {
 		t.Fatal(err)
 	}
-	if !sim.light2.light.isOn() {
+	if !sim.light2.light.isOn(ctx) {
 		t.Error("Light 2 not toggled on")
 	}
 }

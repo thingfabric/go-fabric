@@ -23,7 +23,7 @@ type droppingSchedulePort struct {
 }
 
 func (d *droppingSchedulePort) SetActiveSchedule(context.Context, []byte) error {
-	return d.srv.SetSchedules(d.keep)
+	return d.srv.SetSchedules(context.Background(), d.keep)
 }
 
 func (d *droppingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {
@@ -38,7 +38,7 @@ func TestSetActiveScheduleRequestDoesNotStoreAHandleDroppedMeanwhile(t *testing.
 	t.Parallel()
 	port := &droppingSchedulePort{keep: []tdef.ScheduleStruct{builtInSchedule(2)}}
 	// Schedule 1 is not built in: the host may drop it (a built-in
-	// schedule cannot be removed, ThermostatServer.ts:3064-3070 at b25ed960).
+	// schedule cannot be removed, ThermostatServer.ts:3056-3062 at db91886c).
 	dropped := builtInSchedule(1)
 	dropped.BuiltIn = spec.ValueOf(false)
 	cfg := mschConfig(withSchedules(dropped, builtInSchedule(2)))

@@ -133,13 +133,13 @@ func TestCameraProviderSignalsReachTheRequestor(t *testing.T) {
 	}
 
 	// The session, registered on both sides by the hosts.
-	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
+	if err := prov.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
+	if err := req.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
@@ -215,14 +215,14 @@ func TestCameraProviderLargeSignalOverTCP(t *testing.T) {
 	camEp, _ := pair.Device.EndpointOf("cam:1")
 	camFabric, ctlFabric := oneFabric(t, pair.Device), oneFabric(t, ctlDev)
 	prov := cam.Server(wpdef.ClusterID).(*camera.Provider)
-	if err := prov.UpsertSession(wpdef.WebRTCSessionStruct{
+	if err := prov.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: ctlFabric.NodeID, PeerEndpointId: ctlEp, FabricIndex: camFabric.FabricIndex, StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	req := ctl.Server(wrdef.ClusterID).(*camera.Requestor)
-	if err := req.UpsertSession(wrdef.WebRTCSessionStruct{
+	if err := req.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{
 		Id: 1, PeerNodeId: camFabric.NodeID, PeerEndpointId: camEp, FabricIndex: ctlFabric.FabricIndex, StreamUsage: wrdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", review II R2-P6-par-1304)
 	}); err != nil {

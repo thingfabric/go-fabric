@@ -102,7 +102,9 @@ func TestParityMatterJS_ThermostatUserInterfaceConfigurationServerTest(t *testin
 		}
 
 		first := addSensor()
-		if err := act(t, dev, func(context.Context) error { return first.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout5) }); err != nil {
+		if err := act(t, dev, func(context.Context) error {
+			return first.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout5)
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if err := dev.Restart(parityCtx(t)); err != nil {

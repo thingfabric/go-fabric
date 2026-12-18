@@ -24,8 +24,8 @@ import (
 // and 2, brief BY-1 §1): every path that changes CurrentLevel reaches the
 // change listeners — the host's OnChanged — at once, with its origin, as
 // every observer of matter.js's currentLevel$Changed sees each committed
-// change (packages/node/src/behavior/state/managed/Datasource.ts:1486-1492
-// at db021da0); a controller's write reaches them as the written attribute.
+// change (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708
+// at db91886c); a controller's write reaches them as the written attribute.
 
 func moveTo(level uint8) spectest.OriginCase {
 	return spectest.OriginCase{
@@ -50,14 +50,14 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 		tb.Helper()
 		onOff = &typedOnOff{}
 		typed, srv := heldServer(t, onOff)
-		if err := typed.Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(10))), OnLevel: ptr(spec.ValueOf(uint8(77)))}); err != nil {
+		if err := typed.Set(context.Background(), lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(10))), OnLevel: ptr(spec.ValueOf(uint8(77)))}); err != nil {
 			tb.Fatal(err)
 		}
 		return srv
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{lvldef.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := wrapseam.Wrap[lvldef.Server](srv).Set(lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(20)))}); err != nil {
+			if err := wrapseam.Wrap[lvldef.Server](srv).Set(context.Background(), lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(20)))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -130,7 +130,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 // and the last once the quieter's interval has passed — matter.js's
 // QuietEvent throttles only its `online` view
 // (packages/node/src/behavior/Events.ts:269-296, ServerBehaviorBacking.ts
-// :253-261 at db021da0).
+// :258-266 at db91886c).
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -139,14 +139,14 @@ func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 			t.Fatal(err)
 		}
 		var host []contract.Origin
-		srv.OnAttributeChange(func(c contract.Change) {
+		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if slices.Contains(c.Attributes, lvldef.AttrCurrentLevel) {
 				host = append(host, c.Origin)
 			}
 		})
 		onWire := listen(t, srv)
 		for _, l := range []uint8{20, 30, 40} {
-			if err := srv.SetAttributes(specbase.Values{lvldef.AttrCurrentLevel: l}); err != nil {
+			if err := srv.SetAttributes(context.Background(), specbase.Values{lvldef.AttrCurrentLevel: l}); err != nil {
 				t.Fatal(err)
 			}
 		}

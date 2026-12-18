@@ -27,8 +27,8 @@ import (
 type OneCommitSetter interface {
 	MatterDescribe() contract.ClusterDescription
 	MatterRead(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
-	SetAttributes(patch specserver.Patch) error
-	OnAttributeChange(cb func(change contract.Change)) (unsubscribe func())
+	SetAttributes(ctx context.Context, patch specserver.Patch) error
+	OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func())
 }
 
 // SetIsOneCommit is the guard behind F-db91886c-10: one host set is one
@@ -80,14 +80,14 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		reports []contract.Change
 		early   bool // a report came before the first change
 	)
-	unsubscribe := srv.OnAttributeChange(func(c contract.Change) {
+	unsubscribe := srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c)
 		mu.Unlock()
 	})
 	unreport := func() {}
 	if rn, ok := srv.(contract.AttributeReportNotifier); ok {
-		unreport = rn.OnAttributeReport(func(c contract.Change) {
+		unreport = rn.OnAttributeReport(func(_ context.Context, c contract.Change) {
 			mu.Lock()
 			if len(changes) == 0 {
 				early = true
@@ -96,7 +96,7 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 			mu.Unlock()
 		})
 	}
-	err := srv.SetAttributes(specbase.Values(values))
+	err := srv.SetAttributes(context.Background(), specbase.Values(values))
 	unsubscribe()
 	unreport()
 	mu.Lock()

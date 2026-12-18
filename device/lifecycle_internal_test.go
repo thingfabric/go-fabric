@@ -264,15 +264,15 @@ func TestPortConfigurationAndHookRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	lamp.OnChangedAsync(onoffdef.ClusterID, nil)()
-	lamp.OnChanged(0xFFFF, func(contract.Change) {})()
+	lamp.OnChanged(0xFFFF, func(context.Context, contract.Change) {})()
 }
 
 // levelPort is a LevelSource in the generated requests.
 type levelPort struct{ level uint8 }
 
-func (p *levelPort) CurrentLevel() (uint8, bool)                            { return p.level, true }
-func (p *levelPort) Options() lvldef.OptionsBitmap                          { return 0 }
-func (p *levelPort) OnLevel() (uint8, bool)                                 { return 0, false }
+func (p *levelPort) CurrentLevel(context.Context) (uint8, bool)             { return p.level, true }
+func (p *levelPort) Options(context.Context) lvldef.OptionsBitmap           { return 0 }
+func (p *levelPort) OnLevel(context.Context) (uint8, bool)                  { return 0, false }
 func (p *levelPort) SetOptions(context.Context, lvldef.OptionsBitmap) error { return nil }
 func (p *levelPort) SetOnLevel(context.Context, *uint8) error               { return nil }
 func (p *levelPort) MoveToLevel(_ context.Context, r lvldef.MoveToLevelRequest) error {

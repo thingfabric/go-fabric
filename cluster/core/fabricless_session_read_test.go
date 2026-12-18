@@ -200,9 +200,9 @@ func TestCurrentFabricIndexOnFabriclessSessionIsZero(t *testing.T) {
 // whole, whatever the SetCurrentFabric hooks hold (the fixture sets them
 // to fabric 1). Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
-// :342-345 at db021da0 (mayRead grants a local actor every attribute and
+// :342-345 at db91886c (mayRead grants a local actor every attribute and
 // every fabric-sensitive field) and
-// packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list for a remote actor only).
 func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 	t.Parallel()

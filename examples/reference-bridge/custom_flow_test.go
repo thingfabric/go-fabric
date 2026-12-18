@@ -113,7 +113,7 @@ func TestUserIntentFlowWaitsForThePipe(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	readPipe(devices, strings.NewReader(`{"Name": "UserIntentCommissioningStart"}`), slog.New(slog.NewTextHandler(&logs, nil)))
+	readPipe(t.Context(), devices, strings.NewReader(`{"Name": "UserIntentCommissioningStart"}`), slog.New(slog.NewTextHandler(&logs, nil)))
 	if !strings.Contains(logs.String(), "msg=apppipe.applied name=UserIntentCommissioningStart") {
 		t.Fatalf("the pipe command was not applied:\n%s", logs.String())
 	}
@@ -158,19 +158,19 @@ func TestCustomFlowOpensAtStart(t *testing.T) {
 func TestUserIntentCommissioningStartReportsTheNodesError(t *testing.T) {
 	t.Parallel()
 	_, devices, adv := flowNode(t, 1)
-	err := devices.applyPipeCommand(pipeCommand{Name: "UserIntentCommissioningStart"})
+	err := devices.applyPipeCommand(t.Context(), pipeCommand{Name: "UserIntentCommissioningStart"})
 	if !errors.Is(err, node.ErrNotStarted) {
 		t.Fatalf("UserIntentCommissioningStart before Start = %v, want node.ErrNotStarted", err)
 	}
 	var logs bytes.Buffer
-	readPipe(devices, strings.NewReader(`{"Name": "UserIntentCommissioningStart"}`), slog.New(slog.NewTextHandler(&logs, nil)))
+	readPipe(t.Context(), devices, strings.NewReader(`{"Name": "UserIntentCommissioningStart"}`), slog.New(slog.NewTextHandler(&logs, nil)))
 	if !strings.Contains(logs.String(), "msg=apppipe.error name=UserIntentCommissioningStart") {
 		t.Fatalf("the refused command was not logged as apppipe.error:\n%s", logs.String())
 	}
 	if _, ok := commissionableMode(adv); ok {
 		t.Fatal("a refused UserIntentCommissioningStart published a commissionable record")
 	}
-	if err := newFleet().applyPipeCommand(pipeCommand{Name: "UserIntentCommissioningStart"}); err == nil {
+	if err := newFleet().applyPipeCommand(t.Context(), pipeCommand{Name: "UserIntentCommissioningStart"}); err == nil {
 		t.Fatal("UserIntentCommissioningStart without a node: nil, want an error")
 	}
 }

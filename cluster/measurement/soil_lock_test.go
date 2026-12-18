@@ -21,7 +21,7 @@ type reentrantSoil struct {
 	nested bool
 }
 
-func (s *reentrantSoil) MatterFloatValue() (float64, bool) {
+func (s *reentrantSoil) MatterFloatValue(_ context.Context) (float64, bool) {
 	if !s.nested {
 		s.nested = true
 		s.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), soildef.AttrSoilMoistureMeasuredValue)

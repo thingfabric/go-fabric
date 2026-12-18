@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at 862ad75f: describe("OperatingMode") (:1419-1471) inside
+// at db91886c: describe("OperatingMode") (:1510-1562) inside
 // "authorization of lock operations" — SupportedOperatingModes and the
 // writes it admits, on setUpScheduledLock (doorlockserver_harness_test.go).
 // matter.js writes through the controller's client endpoint (setStateOf);

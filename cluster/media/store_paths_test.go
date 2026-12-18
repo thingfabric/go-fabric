@@ -4,6 +4,7 @@
 package media_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/media"
@@ -22,10 +23,10 @@ func TestEveryStorePathIsTheState(t *testing.T) {
 		t.Parallel()
 		app := newApp(t)
 		hidden := basicdef.ApplicationStatusActiveHidden
-		if err := app.SetAttributesFrom(contract.OriginHostSet, basicdef.Patch{Status: &hidden}); err != nil {
+		if err := app.SetAttributesFrom(context.Background(), contract.OriginHostSet, basicdef.Patch{Status: &hidden}); err != nil {
 			t.Fatal(err)
 		}
-		if got := app.State().Status; got != hidden {
+		if got := app.State(context.Background()).Status; got != hidden {
 			t.Errorf("State().Status = %v after SetAttributesFrom, want %v", got, hidden)
 		}
 	})
@@ -38,12 +39,12 @@ func TestEveryStorePathIsTheState(t *testing.T) {
 			t.Fatal(err)
 		}
 		two := uint8(2)
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		if err := tx.SetAttributes(contract.OriginHostSet, inputdef.Patch{CurrentInput: &two}); err != nil {
 			t.Fatal(err)
 		}
 		tx.Commit()
-		if got := srv.State().CurrentInput; got != 2 {
+		if got := srv.State(context.Background()).CurrentInput; got != 2 {
 			t.Errorf("State().CurrentInput = %d after a Tx, want 2", got)
 		}
 		if _, err := invoke(t, srv, inputdef.Definition, inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 1, Name: "z"}); err != nil {

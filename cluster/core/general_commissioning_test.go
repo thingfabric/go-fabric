@@ -279,8 +279,8 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 
 // TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit: an
 // ExpiryLengthSeconds above FailSafeExpiryLengthSeconds arms, as matter.js arms or
-// extends with the value as sent (GeneralCommissioningServer.ts:89-106 at
-// db021da0) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
+// extends with the value as sent (GeneralCommissioningServer.ts:90-107 at
+// db91886c) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
 // at 6170af84); the cumulative limit's own timer ends the window
 // (FailsafeTimer.ts:33-35, FailSafeContext.cpp:112-119). The server used to
 // answer ValueOutsideRange (W3-clusec-05).
@@ -983,8 +983,8 @@ func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 
 // TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
 // PASE session arms the fail-safe with the current Breadcrumb, fresh or
-// not, as matter.js does (GeneralCommissioningServer.ts:65 `breadcrumb:
-// this.state.breadcrumb`, written back at :117-119, at db021da0) — a value
+// not, as matter.js does (GeneralCommissioningServer.ts:66 `breadcrumb:
+// this.state.breadcrumb`, written back at :118-120, at db91886c) — a value
 // written while the fail-safe was disarmed stays, and nothing moved that
 // a subscriber would miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
@@ -1308,7 +1308,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	var got [][]datatype.AttributeID
-	unsub := gc.OnAttributeChange(func(c contract.Change) { got = append(got, c.Attributes) })
+	unsub := gc.OnAttributeChange(func(_ context.Context, c contract.Change) { got = append(got, c.Attributes) })
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, v := range []uint64{6, 6, 0} {
 		if _, err := gc.MatterWrite(ctx, 0x0000, v); err != nil {
@@ -1347,7 +1347,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 				})
 				var mu sync.Mutex
 				var got [][]datatype.AttributeID
-				unsub := gc.OnAttributeChange(func(c contract.Change) {
+				unsub := gc.OnAttributeChange(func(_ context.Context, c contract.Change) {
 					mu.Lock()
 					defer mu.Unlock()
 					got = append(got, c.Attributes)
@@ -1376,7 +1376,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 // R2-P1-core-02: a Breadcrumb that changes — written, or reset by the
 // fail-safe timer's expiry — advances the cluster's DataVersion, so a
 // DataVersionFilter of the version a controller holds does not hide it.
-// Mirrors matter.js Datasource.ts:1456-1457 at db021da0 (`if (changes) {
+// Mirrors matter.js Datasource.ts:1672-1673 at db91886c (`if (changes) {
 // this.#internals.advanceVersion();`) and chip
 // DefaultServerCluster.cpp:100-102 at 6170af84 (NotifyAttributeChanged →
 // IncreaseDataVersion). An unchanged write
@@ -1435,7 +1435,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 		Clock:                       clk,
 	})
 	reset := make(chan struct{}, 1)
-	defer gc.OnAttributeChange(func(c contract.Change) {
+	defer gc.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, 0x0000) {
 			reset <- struct{}{}
 		}

@@ -4,6 +4,7 @@
 package appliance
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -35,8 +36,9 @@ var (
 // [WasherServer.SetSpinSpeedCurrent] and [WasherServer.SetNumberOfRinses]
 // check them, stored and reported; the Listener is not called.
 // SpinSpeeds and SupportedRinses are the configuration's: a different
-// value is refused ([specserver.ErrNotHeld]).
-func (s *WasherServer) SetAttributes(patch specserver.Patch) error {
+// value is refused ([specserver.ErrNotHeld]). ctx is the host's, entered
+// as [WasherServer.SetSpinSpeedCurrent] enters it.
+func (s *WasherServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -63,15 +65,16 @@ func (s *WasherServer) SetAttributes(patch specserver.Patch) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(specbase.Values(values))
+	return s.srv.SetAttributes(ctx, specbase.Values(values))
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedDrynessLevel, checked as [DryerServer.SetSelectedDrynessLevel]
 // checks it, stored and reported; the Listener is not called.
 // SupportedDrynessLevels is the configuration's: a different value is
-// refused ([specserver.ErrNotHeld]).
-func (s *DryerServer) SetAttributes(patch specserver.Patch) error {
+// refused ([specserver.ErrNotHeld]). ctx is the host's, entered as
+// [WasherServer.SetSpinSpeedCurrent] enters it.
+func (s *DryerServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -94,7 +97,7 @@ func (s *DryerServer) SetAttributes(patch specserver.Patch) error {
 			}
 		}
 	}
-	return s.srv.SetAttributes(specbase.Values(values))
+	return s.srv.SetAttributes(ctx, specbase.Values(values))
 }
 
 // isConfigured reports whether v, a value [specserver.Elements.CheckSet]

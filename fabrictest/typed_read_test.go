@@ -73,18 +73,18 @@ func TestTypedReadOverTheWire(t *testing.T) {
 	}
 	v := read(lightEP, onoffdef.ClusterID)
 	gotOnOff, absent := onoffdef.StateFrom(v)
-	spectest.EqualState(t, gotOnOff, light.OnOff().Get())
+	spectest.EqualState(t, gotOnOff, light.OnOff().Get(ctx))
 	unserved(t, v, absent)
 	v = read(lightEP, levelcontroldef.ClusterID)
 	gotLevel, absent := levelcontroldef.StateFrom(v)
-	spectest.EqualState(t, gotLevel, light.LevelControl().Get())
+	spectest.EqualState(t, gotLevel, light.LevelControl().Get(ctx))
 	unserved(t, v, absent)
 	if l := gotLevel.CurrentLevel; l == nil || *l != 42 {
 		t.Errorf("CurrentLevel %v, want 42", l)
 	}
 	v = read(thermoEP, thermostatdef.ClusterID)
 	gotThermo, absent := thermostatdef.StateFrom(v)
-	spectest.EqualState(t, gotThermo, thermo.Thermostat().Get())
+	spectest.EqualState(t, gotThermo, thermo.Thermostat().Get(ctx))
 	unserved(t, v, absent)
 	if gotThermo.OccupiedHeatingSetpoint != 2100 {
 		t.Errorf("OccupiedHeatingSetpoint %d, want 2100", gotThermo.OccupiedHeatingSetpoint)
@@ -106,8 +106,8 @@ func TestTypedReadOverTheWire(t *testing.T) {
 	if err := fabrictest.Write(ctx, pair, client.AttributeAt(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), spec.Uint16(30)); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := onoffdef.StateFrom(read(lightEP, onoffdef.ClusterID)); st.OnTime != 30 || light.OnOff().Get().OnTime != 30 {
-		t.Errorf("OnTime: controller %d, device %d, want 30", st.OnTime, light.OnOff().Get().OnTime)
+	if st, _ := onoffdef.StateFrom(read(lightEP, onoffdef.ClusterID)); st.OnTime != 30 || light.OnOff().Get(ctx).OnTime != 30 {
+		t.Errorf("OnTime: controller %d, device %d, want 30", st.OnTime, light.OnOff().Get(ctx).OnTime)
 	}
 }
 

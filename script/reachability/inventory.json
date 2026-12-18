@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11834,
-  "initializers": 405,
+  "entry_points": 11894,
+  "initializers": 407,
   "entry_packages": [
     ".",
     "bdx",
@@ -244,6 +244,7 @@
     "internal/diagrecord",
     "internal/failsafetest",
     "internal/forward",
+    "internal/hostcall",
     "internal/idvalue",
     "internal/inflight",
     "internal/memnet",
@@ -324,9 +325,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29130,
-    "reachable": 22505,
-    "whitelisted": 6606,
+    "total_exported": 29153,
+    "reachable": 22512,
+    "whitelisted": 6622,
     "unreachable": 19
   },
   "by_package": [
@@ -396,14 +397,14 @@
       "package": "bdx",
       "identifier": "ServerSession.InitType",
       "file": "bdx/responder.go",
-      "line": 572,
+      "line": 577,
       "kind": "method"
     },
     {
       "package": "bdx",
       "identifier": "ServerSession.Scope",
       "file": "bdx/responder.go",
-      "line": 566,
+      "line": 571,
       "kind": "method"
     },
     {
@@ -424,7 +425,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 727,
+      "line": 736,
       "kind": "method"
     },
     {
@@ -438,35 +439,35 @@
       "package": "cluster/jointfabric",
       "identifier": "Datastore.FriendlyName",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 654,
+      "line": 668,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.SetAnchorVendorID",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 755,
+      "line": 769,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.Status",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 661,
+      "line": 675,
       "kind": "method"
     },
     {
       "package": "controller/client",
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
-      "line": 415,
+      "line": 423,
       "kind": "method"
     },
     {
       "package": "controller/client",
       "identifier": "ICDClient.OnRegistered",
       "file": "controller/client/icd.go",
-      "line": 395,
+      "line": 401,
       "kind": "method"
     },
     {
@@ -494,21 +495,21 @@
       "package": "node",
       "identifier": "ICD.OnModeChangeAsync",
       "file": "node/icd.go",
-      "line": 320,
+      "line": 332,
       "kind": "method"
     },
     {
       "package": "node",
       "identifier": "Node.OTAProviderEndpoint",
       "file": "node/ota_provider.go",
-      "line": 207,
+      "line": 213,
       "kind": "method"
     },
     {
       "package": "node",
       "identifier": "Node.OnOTAProviderStatusAsync",
       "file": "node/ota_provider.go",
-      "line": 177,
+      "line": 182,
       "kind": "method"
     },
     {
@@ -2349,6 +2350,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestChangeContextReachesTheHooksAndAbortsNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/change_context_test.go",
+      "line": 38
+    },
+    {
+      "package": "bridge",
       "identifier": "TestChangeWiringHostCallbacksOutsideTheLocks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/change_wiring_test.go",
@@ -2947,7 +2955,7 @@
       "identifier": "TestCommissioningGateLockFreeAfterEachStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_gate_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "bridge",
@@ -2982,7 +2990,7 @@
       "identifier": "TestConcurrentWritesStampTheirOwnAttributeData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 162
+      "line": 163
     },
     {
       "package": "bridge",
@@ -3066,7 +3074,7 @@
       "identifier": "TestCumulativeEnergyMeasuredEvent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/energy_measured_event_test.go",
-      "line": 110
+      "line": 112
     },
     {
       "package": "bridge",
@@ -4039,14 +4047,14 @@
       "identifier": "TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_pase_wrongpasscode_test.go",
-      "line": 118
+      "line": 119
     },
     {
       "package": "bridge",
       "identifier": "TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_pase_wrongpasscode_test.go",
-      "line": 179
+      "line": 180
     },
     {
       "package": "bridge",
@@ -4278,6 +4286,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_acks_routes_w2b2b_test.go",
       "line": 60
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestEmitEventUnderACancelledContextRecordsIt",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/change_context_test.go",
+      "line": 87
     },
     {
       "package": "bridge",
@@ -5142,10 +5157,17 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestHealthProbeRecordsUnderTheProbeValues",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/change_context_test.go",
+      "line": 106
+    },
+    {
+      "package": "bridge",
       "identifier": "TestHeldChangeAdvancesOncePerAttributeData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "bridge",
@@ -5166,14 +5188,14 @@
       "identifier": "TestHoldOutsideAnAttributeDataFollowsTheRecord",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 72
+      "line": 73
     },
     {
       "package": "bridge",
       "identifier": "TestHostChangeAdvancesOnceOnAHandOffServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/host_change_version_test.go",
-      "line": 46
+      "line": 48
     },
     {
       "package": "bridge",
@@ -5642,7 +5664,7 @@
       "identifier": "TestMetricsPortAttach",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/metrics_internal_test.go",
-      "line": 47
+      "line": 48
     },
     {
       "package": "bridge",
@@ -5712,7 +5734,7 @@
       "identifier": "TestNodeLabelWriteBoundsTheLengthBeforeIS1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/is1_write_bound_parity_matterjs_test.go",
-      "line": 26
+      "line": 27
     },
     {
       "package": "bridge",
@@ -6104,7 +6126,7 @@
       "identifier": "TestPASEFailuresShareOneBudgetAcrossTransports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_budget_transports_test.go",
-      "line": 75
+      "line": 77
     },
     {
       "package": "bridge",
@@ -6125,7 +6147,7 @@
       "identifier": "TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_pairing_in_progress_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "bridge",
@@ -6230,7 +6252,7 @@
       "identifier": "TestPaseAdapter_HappyPathPake3_StillEstablishes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_pase_wrongpasscode_test.go",
-      "line": 216
+      "line": 217
     },
     {
       "package": "bridge",
@@ -6300,7 +6322,7 @@
       "identifier": "TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_pbkdf_request_fields_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "bridge",
@@ -6356,7 +6378,7 @@
       "identifier": "TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_pase_wrongpasscode_test.go",
-      "line": 86
+      "line": 87
     },
     {
       "package": "bridge",
@@ -6391,7 +6413,7 @@
       "identifier": "TestPaseAdapter_TheCallbackOwnsKe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/securechannel_pase_wrongpasscode_test.go",
-      "line": 253
+      "line": 254
     },
     {
       "package": "bridge",
@@ -6650,7 +6672,7 @@
       "identifier": "TestPhasedClustersEndWithTheirEndpointsHold",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 109
+      "line": 110
     },
     {
       "package": "bridge",
@@ -6937,7 +6959,7 @@
       "identifier": "TestQuieterHeldInTwoAttributeDataAdvancesOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 134
+      "line": 135
     },
     {
       "package": "bridge",
@@ -7588,14 +7610,14 @@
       "identifier": "TestReporterTargetsRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/reporter_test.go",
-      "line": 20
+      "line": 21
     },
     {
       "package": "bridge",
       "identifier": "TestReporterUnderWriterPressure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/reporter_test.go",
-      "line": 53
+      "line": 54
     },
     {
       "package": "bridge",
@@ -9583,7 +9605,7 @@
       "identifier": "TestUnattributedHeldChangeAdvancesOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_hold_phase_test.go",
-      "line": 207
+      "line": 208
     },
     {
       "package": "bridge",
@@ -10605,7 +10627,7 @@
       "identifier": "TestScanner_FindWithoutKeepReturnsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_bound_test.go",
-      "line": 57
+      "line": 59
     },
     {
       "package": "client/discovery",
@@ -11732,21 +11754,21 @@
       "identifier": "TestAssemblerEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
-      "line": 130
+      "line": 131
     },
     {
       "package": "client/interaction",
       "identifier": "TestAssemblerLists",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
-      "line": 83
+      "line": 84
     },
     {
       "package": "client/interaction",
       "identifier": "TestAssemblerTagCompression",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
-      "line": 50
+      "line": 51
     },
     {
       "package": "client/interaction",
@@ -11795,7 +11817,7 @@
       "identifier": "TestEncodeFitting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
-      "line": 163
+      "line": 164
     },
     {
       "package": "client/interaction",
@@ -11949,7 +11971,7 @@
       "identifier": "TestSetActiveAnnouncesGoingLiveAgain",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
-      "line": 220
+      "line": 221
     },
     {
       "package": "client/interaction",
@@ -13111,7 +13133,7 @@
       "identifier": "TestQuieterStaleFlushDoesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/attribute_changes_internal_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "cluster/alarm",
@@ -13153,14 +13175,14 @@
       "identifier": "EndsHeld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
-      "line": 38
+      "line": 45
     },
     {
       "package": "cluster/camera",
       "identifier": "LockDeliver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
-      "line": 31
+      "line": 38
     },
     {
       "package": "cluster/camera",
@@ -13168,6 +13190,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
       "line": 13
+    },
+    {
+      "package": "cluster/camera",
+      "identifier": "SetChangeHeldHook",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/camera/export_test.go",
+      "line": 32
     },
     {
       "package": "cluster/camera",
@@ -13189,6 +13218,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
       "line": 18
+    },
+    {
+      "package": "cluster/camera",
+      "identifier": "TestAfterOpClosedTellsAtOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/camera/state_internal_test.go",
+      "line": 21
     },
     {
       "package": "cluster/closure",
@@ -13517,7 +13553,7 @@
       "identifier": "TestAFailedJoinKeepsTheReportedLinkConnected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_link_test.go",
-      "line": 26
+      "line": 27
     },
     {
       "package": "cluster/core",
@@ -13643,21 +13679,21 @@
       "identifier": "TestActionsCommandStatuses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/actions_test.go",
-      "line": 83
+      "line": 87
     },
     {
       "package": "cluster/core",
       "identifier": "TestActionsEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/actions_test.go",
-      "line": 158
+      "line": 162
     },
     {
       "package": "cluster/core",
       "identifier": "TestActionsListsAreTheHosts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/actions_test.go",
-      "line": 48
+      "line": 49
     },
     {
       "package": "cluster/core",
@@ -13671,7 +13707,7 @@
       "identifier": "TestActionsRequestShapes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/actions_test.go",
-      "line": 129
+      "line": 133
     },
     {
       "package": "cluster/core",
@@ -14014,7 +14050,7 @@
       "identifier": "TestGeneralDiagnosticsFaultsChangedWhileAttaching",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/general_diagnostics_faults_attach_test.go",
-      "line": 33
+      "line": 34
     },
     {
       "package": "cluster/core",
@@ -14231,7 +14267,7 @@
       "identifier": "TestOTAProviderAttemptStatusObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 706
+      "line": 707
     },
     {
       "package": "cluster/core",
@@ -14266,14 +14302,14 @@
       "identifier": "TestOTAProviderNeverLogsTheUpdateToken",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_token_test.go",
-      "line": 20
+      "line": 21
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTAProviderRefusesDefaultManagerSettingsBesideAManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 689
+      "line": 690
     },
     {
       "package": "cluster/core",
@@ -14385,7 +14421,7 @@
       "identifier": "TestOTAProvider_RebootJudgedBySessionActivity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 596
+      "line": 597
     },
     {
       "package": "cluster/core",
@@ -14742,7 +14778,7 @@
       "identifier": "TestOTAStandaloneManagerUnderItsLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 636
+      "line": 637
     },
     {
       "package": "cluster/core",
@@ -14756,7 +14792,7 @@
       "identifier": "TestOTAUpdateAttemptZeroValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 664
+      "line": 665
     },
     {
       "package": "cluster/core",
@@ -14819,7 +14855,7 @@
       "identifier": "TestParityMatterJS_EthernetNetworkDiagnostics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/diagnostics_root_test.go",
-      "line": 99
+      "line": 101
     },
     {
       "package": "cluster/core",
@@ -15180,6 +15216,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestThreadRefreshEntersTheHostsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_thread_hostcall_test.go",
+      "line": 25
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestThreadSecondConnectIsBusy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_p6_test.go",
@@ -15369,6 +15412,13 @@
     },
     {
       "package": "cluster/energy",
+      "identifier": "HeldTimerContexts",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/export_test.go",
+      "line": 10
+    },
+    {
+      "package": "cluster/energy",
       "identifier": "TestCommodityWireValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/energy/commodity_wire_internal_test.go",
@@ -15379,14 +15429,35 @@
       "identifier": "TestEnergyServersWithoutTheNodesTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/energy/mattertime_internal_test.go",
-      "line": 61
+      "line": 62
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestEventQueueRequestWaitsForItsEvent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 66
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestEventQueueReturnsEmitErrors",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 38
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestHostSetEmitsAfterItsCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 119
     },
     {
       "package": "cluster/energy",
       "identifier": "TestNodeTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/energy/mattertime_internal_test.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "cluster/fan",
@@ -15533,7 +15604,7 @@
       "identifier": "TestAdministratorFabricIndexReadsAnyStoredForm",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/admin_fabric_index_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "cluster/jointfabric",
@@ -15681,6 +15752,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_rules_test.go",
       "line": 483
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestDatastoreSetterEntersTheHostsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/datastore_hostcall_test.go",
+      "line": 33
     },
     {
       "package": "cluster/jointfabric",
@@ -16100,21 +16178,21 @@
       "identifier": "TestRawPayloadKeepsTheDecoderStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/levelcontrol/lifecycle_internal_test.go",
-      "line": 220
+      "line": 226
     },
     {
       "package": "cluster/levelcontrol",
       "identifier": "TestSetAttributesAllOrNothingOverAPort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/levelcontrol/lifecycle_internal_test.go",
-      "line": 198
+      "line": 204
     },
     {
       "package": "cluster/levelcontrol",
       "identifier": "TestSupersededTransitionKeepsTheNewCoupling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/levelcontrol/lifecycle_internal_test.go",
-      "line": 154
+      "line": 158
     },
     {
       "package": "cluster/light",
@@ -16205,14 +16283,14 @@
       "identifier": "TestElectricalPowerReadingBoundsParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/reading_bounds_parity_matterjs_test.go",
-      "line": 122
+      "line": 129
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestElectricalPowerReportsItsServedReadings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 255
+      "line": 258
     },
     {
       "package": "cluster/measurement",
@@ -16226,7 +16304,7 @@
       "identifier": "TestElectricalValuesDecodeThroughTheGeneratedCodecs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 135
+      "line": 138
     },
     {
       "package": "cluster/measurement",
@@ -16268,14 +16346,14 @@
       "identifier": "TestParityMatterJS_ConcentrationClustersShareRevision",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/parity_matterjs_test.go",
-      "line": 291
+      "line": 295
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/parity_matterjs_test.go",
-      "line": 220
+      "line": 224
     },
     {
       "package": "cluster/measurement",
@@ -16324,42 +16402,42 @@
       "identifier": "TestServersMatchTheGeneratedDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 66
+      "line": 69
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMaterializedReadKeepsNoPreviousReading",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 159
+      "line": 161
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementIsReadOnlyAndHasNoCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 115
+      "line": 117
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementMeasuredValueFollowsChipBounds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 76
+      "line": 78
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementReadsLimitsAsGiven",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 48
+      "line": 50
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMoistureMaterializes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 137
+      "line": 139
     },
     {
       "package": "cluster/measurement",
@@ -16373,7 +16451,7 @@
       "identifier": "TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 192
+      "line": 195
     },
     {
       "package": "cluster/measurement",
@@ -16429,7 +16507,7 @@
       "identifier": "TestReplacedPassphraseIsZeroed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/netinfra/wifimgmt_internal_test.go",
-      "line": 13
+      "line": 14
     },
     {
       "package": "cluster/onoff",
@@ -16471,49 +16549,49 @@
       "identifier": "TestErrorStateOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 181
+      "line": 182
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestFieldOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 143
+      "line": 144
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestLabelOfFollowsTheConformance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 236
+      "line": 237
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestSetAttributesStopsAtASetterThatRefuses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 43
+      "line": 44
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestStringOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 165
+      "line": 166
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestStringsOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 203
+      "line": 204
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestUintOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 115
+      "line": 116
     },
     {
       "package": "cluster/sensing",
@@ -16534,7 +16612,7 @@
       "identifier": "TestHeldServerReadsTheServersState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/servicearea/held_internal_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "cluster/servicearea",
@@ -16542,6 +16620,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/servicearea/typed_coverage_internal_test.go",
       "line": 101
+    },
+    {
+      "package": "cluster/servicearea",
+      "identifier": "TestLocalReadIsTheServersReadAsTheModule",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/servicearea/held_internal_test.go",
+      "line": 54
     },
     {
       "package": "cluster/servicearea",
@@ -21406,7 +21491,7 @@
       "identifier": "TestStaleTimerRunDoesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/server_test.go",
-      "line": 223
+      "line": 226
     },
     {
       "package": "cluster/switch",
@@ -21427,84 +21512,84 @@
       "identifier": "TestSwitchServerCustomValidators",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 401
+      "line": 402
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerDebounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 427
+      "line": 428
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerLS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 680
+      "line": 681
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSASMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1303
+      "line": 1304
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 720
+      "line": 721
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 896
+      "line": 897
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 813
+      "line": 814
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1643
+      "line": 1644
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSNotMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 868
+      "line": 869
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerResetState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1697
+      "line": 1698
     },
     {
       "package": "cluster/switch",
       "identifier": "TestTimersRunOnTheSystemClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/server_test.go",
-      "line": 191
+      "line": 194
     },
     {
       "package": "cluster/switch",
       "identifier": "TestValueIsTheReportedPosition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/store_paths_test.go",
-      "line": 68
+      "line": 70
     },
     {
       "package": "cluster/switch",
@@ -21637,7 +21722,14 @@
       "identifier": "TestHeldServerReadsTheServersState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/valve/held_internal_test.go",
-      "line": 21
+      "line": 22
+    },
+    {
+      "package": "cluster/valve",
+      "identifier": "TestLocalReadIsTheServersReadAsTheModule",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/valve/held_internal_test.go",
+      "line": 48
     },
     {
       "package": "cluster/valve",
@@ -22071,14 +22163,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1401
+      "line": 1418
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1397
+      "line": 1414
     },
     {
       "package": "controller",
@@ -22442,7 +22534,7 @@
       "identifier": "TestTraceEscapesControlCharacters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/trace_printable_internal_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "controller",
@@ -23163,7 +23255,7 @@
       "identifier": "TestCloseEndsRawSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 287
+      "line": 289
     },
     {
       "package": "controller/camera",
@@ -23240,7 +23332,7 @@
       "identifier": "TestDeviceIOImageParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 390
+      "line": 394
     },
     {
       "package": "controller/camera",
@@ -23373,7 +23465,7 @@
       "identifier": "TestNewRawSessionCloseWindowLeavesNoEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 254
+      "line": 256
     },
     {
       "package": "controller/camera",
@@ -23485,7 +23577,7 @@
       "identifier": "TestProviderDeviceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 247
+      "line": 251
     },
     {
       "package": "controller/camera",
@@ -23548,7 +23640,7 @@
       "identifier": "TestReOfferCloseWindowLeavesNoEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 221
+      "line": 223
     },
     {
       "package": "controller/camera",
@@ -23576,14 +23668,14 @@
       "identifier": "TestReportDropsListedRawSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_report_internal_test.go",
-      "line": 23
+      "line": 24
     },
     {
       "package": "controller/camera",
       "identifier": "TestReportKeepsSessionAnsweredDuringItsDrop",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/raw_report_internal_test.go",
-      "line": 83
+      "line": 84
     },
     {
       "package": "controller/camera",
@@ -24882,6 +24974,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "TestFireAnswersANilContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/fire_nil_ctx_internal_test.go",
+      "line": 14
+    },
+    {
+      "package": "controller/client",
       "identifier": "TestFlushDoesNotWriteAnErasedClusterBack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/flush_erase_internal_test.go",
@@ -25193,7 +25292,7 @@
       "identifier": "TestParityMatterJS_ClientEventNotificationDelayed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 546
+      "line": 552
     },
     {
       "package": "controller/client",
@@ -25480,98 +25579,98 @@
       "identifier": "TestStructureAttributeListAndFeatures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 378
+      "line": 384
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureBridge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 229
+      "line": 235
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 519
+      "line": 525
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureHookPanics",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 617
+      "line": 623
     },
     {
       "package": "controller/client",
       "identifier": "TestStructurePartsCycleRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 710
+      "line": 716
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureReload",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 439
+      "line": 445
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureRetractedClaim",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 692
+      "line": 698
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureRootListErases",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 303
+      "line": 309
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureServerList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 340
+      "line": 346
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureTree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 259
+      "line": 265
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureUnknownCompositionWaits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 279
+      "line": 285
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureVersionAndFabricFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 413
+      "line": 419
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureVersionFilters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 641
+      "line": 647
     },
     {
       "package": "controller/client",
       "identifier": "TestStructureWalksEndOnACycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
-      "line": 783
+      "line": 789
     },
     {
       "package": "controller/client",
@@ -25830,7 +25929,7 @@
       "identifier": "TestAcceptedFailedAttestation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 394
+      "line": 396
     },
     {
       "package": "controller/commissioner",
@@ -25942,7 +26041,7 @@
       "identifier": "TestCommissionForgetsTheDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 442
+      "line": 444
     },
     {
       "package": "controller/commissioner",
@@ -26180,7 +26279,7 @@
       "identifier": "TestEstablishPASE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 363
+      "line": 365
     },
     {
       "package": "controller/commissioner",
@@ -26341,7 +26440,7 @@
       "identifier": "TestForgetCommissionedByPeripheralAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
-      "line": 493
+      "line": 495
     },
     {
       "package": "controller/commissioner",
@@ -27699,7 +27798,7 @@
       "identifier": "TestManagerAppliedUpdateNodeGoneParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
-      "line": 300
+      "line": 301
     },
     {
       "package": "controller/internal/updates",
@@ -27825,7 +27924,7 @@
       "identifier": "TestManagerFailedApplyKeepsArmedParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
-      "line": 273
+      "line": 274
     },
     {
       "package": "controller/internal/updates",
@@ -28539,7 +28638,7 @@
       "identifier": "TestServiceCloseWaitsForTheObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/close_wait_internal_test.go",
-      "line": 15
+      "line": 16
     },
     {
       "package": "controller/topology",
@@ -29106,7 +29205,7 @@
       "identifier": "TestADeclarationMustStateItsOwnCluster",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 408
+      "line": 409
     },
     {
       "package": "device",
@@ -29127,7 +29226,7 @@
       "identifier": "TestAHookForAClusterThatIsNotMounted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 420
+      "line": 421
     },
     {
       "package": "device",
@@ -29155,7 +29254,7 @@
       "identifier": "TestAPartIsNotBoundOnItsOwn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 364
+      "line": 365
     },
     {
       "package": "device",
@@ -29316,7 +29415,7 @@
       "identifier": "TestClientListCarriesTheMandatoryClientClusters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 495
+      "line": 496
     },
     {
       "package": "device",
@@ -29344,14 +29443,14 @@
       "identifier": "TestCommodityTariffRunsOnTheDeclaredTimeSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 173
+      "line": 174
     },
     {
       "package": "device",
       "identifier": "TestComposesWithoutADefinition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 432
+      "line": 433
     },
     {
       "package": "device",
@@ -29407,7 +29506,7 @@
       "identifier": "TestDeclaredClosureAndValveAheadFeatures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_declared_ahead_test.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "device",
@@ -29421,7 +29520,7 @@
       "identifier": "TestDefaultSelectionKeepsTheClusterMandatedFeatures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 523
+      "line": 524
     },
     {
       "package": "device",
@@ -29477,7 +29576,7 @@
       "identifier": "TestDimmableLightServesMinAndMaxLevel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 212
+      "line": 213
     },
     {
       "package": "device",
@@ -29491,7 +29590,7 @@
       "identifier": "TestElementAlterationsApply",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 232
+      "line": 233
     },
     {
       "package": "device",
@@ -29547,14 +29646,14 @@
       "identifier": "TestFeatureMasksMatchTheDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 441
+      "line": 442
     },
     {
       "package": "device",
       "identifier": "TestFeatureSelection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 62
+      "line": 63
     },
     {
       "package": "device",
@@ -29659,7 +29758,7 @@
       "identifier": "TestLevelControlPortCouplesTheColorTemperature",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 336
+      "line": 337
     },
     {
       "package": "device",
@@ -29736,7 +29835,7 @@
       "identifier": "TestOnChangedFiresOnSet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 266
+      "line": 267
     },
     {
       "package": "device",
@@ -29757,14 +29856,14 @@
       "identifier": "TestOperationalStateHandlerReadsTheGeneratedErrorState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 227
+      "line": 228
     },
     {
       "package": "device",
       "identifier": "TestOperationalStateStartsFromTheDeclaration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 245
+      "line": 246
     },
     {
       "package": "device",
@@ -29778,7 +29877,7 @@
       "identifier": "TestOptionalClusterWithItsAlterations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 167
+      "line": 168
     },
     {
       "package": "device",
@@ -29792,7 +29891,7 @@
       "identifier": "TestOptionsRefused",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 132
+      "line": 133
     },
     {
       "package": "device",
@@ -29806,7 +29905,7 @@
       "identifier": "TestParts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 301
+      "line": 302
     },
     {
       "package": "device",
@@ -29848,7 +29947,7 @@
       "identifier": "TestReflectedFieldsOfAGeneratedStruct",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/declared_coverage_test.go",
-      "line": 289
+      "line": 290
     },
     {
       "package": "device",
@@ -29974,7 +30073,7 @@
       "identifier": "TestSpec",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 352
+      "line": 353
     },
     {
       "package": "device",
@@ -30079,7 +30178,7 @@
       "identifier": "TestTypeLookups",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 384
+      "line": 385
     },
     {
       "package": "device",
@@ -30093,7 +30192,7 @@
       "identifier": "TestTypedDefault",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 415
+      "line": 416
     },
     {
       "package": "device",
@@ -30163,14 +30262,14 @@
       "identifier": "TestWithChangeNotifier",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_options_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "device",
       "identifier": "TestWithElements",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 537
+      "line": 538
     },
     {
       "package": "device",
@@ -30184,7 +30283,7 @@
       "identifier": "TestWithServerReplacesTheDefault",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/device_test.go",
-      "line": 99
+      "line": 100
     },
     {
       "package": "device",
@@ -30198,84 +30297,91 @@
       "identifier": "TestACapacityBelowOneStillProducesAUsableRing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 92
+      "line": 93
     },
     {
       "package": "diagevent",
       "identifier": "TestAnUnwiredRingIsSilentRatherThanFatal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "diagevent",
       "identifier": "TestDetailKeysAreTheirNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 241
+      "line": 242
     },
     {
       "package": "diagevent",
       "identifier": "TestForgetFabricRemovesOnlyThatIndex",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 259
+      "line": 260
     },
     {
       "package": "diagevent",
       "identifier": "TestForgetFabricUnderConcurrentRecording",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 301
+      "line": 302
     },
     {
       "package": "diagevent",
       "identifier": "TestObserve",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 147
+      "line": 148
     },
     {
       "package": "diagevent",
       "identifier": "TestRecordKeepsItsOwnDetail",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 193
+      "line": 194
+    },
+    {
+      "package": "diagevent",
+      "identifier": "TestRecordWithANilContextStillNotifies",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "diagevent/ring_test.go",
+      "line": 345
     },
     {
       "package": "diagevent",
       "identifier": "TestRecordingIsSafeUnderConcurrentWireTraffic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 69
+      "line": 70
     },
     {
       "package": "diagevent",
       "identifier": "TestSetClockStampsUnstampedEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 124
+      "line": 125
     },
     {
       "package": "diagevent",
       "identifier": "TestSnapshotDetailIsACopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 216
+      "line": 217
     },
     {
       "package": "diagevent",
       "identifier": "TestSnapshotIsACopy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 108
+      "line": 109
     },
     {
       "package": "diagevent",
       "identifier": "TestTheRingKeepsTheNewestAndDropsTheOldest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "diagevent/ring_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "diagreport",
@@ -30492,7 +30598,7 @@
       "identifier": "TestBooleanStateServerMeetsTheDetectorDeviceTypes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_module_test.go",
-      "line": 177
+      "line": 182
     },
     {
       "package": "endpoint",
@@ -30527,7 +30633,7 @@
       "identifier": "TestBridgedNodeRevisionFromSchema",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 169
+      "line": 170
     },
     {
       "package": "endpoint",
@@ -30590,28 +30696,28 @@
       "identifier": "TestClusterServersBothNilReturnsNil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 152
+      "line": 153
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersBridgedNodeHostTypeListedOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 190
+      "line": 191
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersFromMeasurement",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 137
+      "line": 138
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersFromSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 114
+      "line": 115
     },
     {
       "package": "endpoint",
@@ -30625,21 +30731,21 @@
       "identifier": "TestClusterServersMomentarySwitch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 86
+      "line": 87
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersNilEndpoint",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 75
+      "line": 76
     },
     {
       "package": "endpoint",
       "identifier": "TestClusterServersRootReturnsNil",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 102
+      "line": 103
     },
     {
       "package": "endpoint",
@@ -31045,7 +31151,7 @@
       "identifier": "TestHostName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/host_name_test.go",
-      "line": 13
+      "line": 14
     },
     {
       "package": "endpoint",
@@ -31136,7 +31242,7 @@
       "identifier": "TestLightServersMeetTheLightDeviceTypes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_module_test.go",
-      "line": 134
+      "line": 139
     },
     {
       "package": "endpoint",
@@ -31157,7 +31263,7 @@
       "identifier": "TestMeasurementKindsMeetTheirDeviceTypeRequirements",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_module_test.go",
-      "line": 106
+      "line": 111
     },
     {
       "package": "endpoint",
@@ -33243,7 +33349,7 @@
       "identifier": "TestWasherStaleCountdownTickWritesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/timers_test.go",
-      "line": 183
+      "line": 184
     },
     {
       "package": "examples/reference-bridge",
@@ -33845,7 +33951,7 @@
       "identifier": "TestGroupsCurrentKeyForID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/groups_parity_matterjs_test.go",
-      "line": 210
+      "line": 211
     },
     {
       "package": "groups",
@@ -37475,6 +37581,13 @@
     },
     {
       "package": "internal/diagrecord",
+      "identifier": "TestReportKeeperOnReport",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/diagrecord/keep_test.go",
+      "line": 177
+    },
+    {
+      "package": "internal/diagrecord",
       "identifier": "TestReportKeeperSectionRefSanitized",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/diagrecord/keep_test.go",
@@ -38682,7 +38795,7 @@
       "identifier": "Diagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/diagnostics.go",
-      "line": 13
+      "line": 18
     },
     {
       "package": "node",
@@ -38829,7 +38942,7 @@
       "identifier": "HealthSample",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/health.go",
-      "line": 16
+      "line": 18
     },
     {
       "package": "node",
@@ -38864,7 +38977,7 @@
       "identifier": "Metrics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/metrics.go",
-      "line": 12
+      "line": 16
     },
     {
       "package": "node",
@@ -39375,7 +39488,7 @@
       "identifier": "TestAsyncDiagnosticCallbackPanicIsContained",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/queued_callbacks_internal_test.go",
-      "line": 20
+      "line": 21
     },
     {
       "package": "node",
@@ -39417,14 +39530,14 @@
       "identifier": "TestBasicWindowRefusedAfterItsInstallKeepsTheAdministratorsAcceptor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/basic_window_race_internal_test.go",
-      "line": 82
+      "line": 83
     },
     {
       "package": "node",
       "identifier": "TestBasicWindowRefusedUnderTheInstallLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/basic_window_race_internal_test.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "node",
@@ -39767,7 +39880,7 @@
       "identifier": "TestEveryQueuedHostCallbackIsContained",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/queued_callbacks_internal_test.go",
-      "line": 44
+      "line": 45
     },
     {
       "package": "node",
@@ -39830,7 +39943,7 @@
       "identifier": "TestHeapReadOncePerSample",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/heap_sample_internal_test.go",
-      "line": 16
+      "line": 17
     },
     {
       "package": "node",
@@ -40047,21 +40160,21 @@
       "identifier": "TestSessionCloseRunsSubscriptionsThenBridgeThenEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_close_order_internal_test.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "node",
       "identifier": "TestSessionClosedDuringItsOpenHookReportsOpenBeforeClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_events_race_internal_test.go",
-      "line": 121
+      "line": 122
     },
     {
       "package": "node",
       "identifier": "TestSessionClosedWhileOpenedRecordsItLeavesNoOpenSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_events_race_internal_test.go",
-      "line": 89
+      "line": 90
     },
     {
       "package": "node",
@@ -41531,21 +41644,21 @@
       "identifier": "TestCloseAllGraceful_DeadlinePastSkipsNotifications",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 380
+      "line": 383
     },
     {
       "package": "secure/operational",
       "identifier": "TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 326
+      "line": 329
     },
     {
       "package": "secure/operational",
       "identifier": "TestClosePeerLost_ForceClosesWithoutCloseSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 416
+      "line": 419
     },
     {
       "package": "secure/operational",

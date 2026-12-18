@@ -461,7 +461,7 @@ func TestParityMatterJS_BasicInfoServer_ConfigurationVersionDefaultsToOne(t *tes
 		t.Error("ConfigurationVersion missing from the attribute list")
 	}
 	dv := b.MatterDataVersion()
-	if got := b.IncreaseConfigurationVersion(); got != 2 {
+	if got := b.IncreaseConfigurationVersion(context.Background()); got != 2 {
 		t.Errorf("IncreaseConfigurationVersion = %d, want 2", got)
 	}
 	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0018); v != uint32(2) {
@@ -504,7 +504,7 @@ func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *te
 // TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated: the root
 // serves SerialNumber only when the host stated it — matter.js's
 // BasicInformationServer defaults no serialNumber
-// (BasicInformationServer.ts:54-75, :89-91 at db021da0), and an unset
+// (BasicInformationServer.ts:54-75, :89-91 at db91886c), and an unset
 // optional attribute is not listed (ValidatedElements.ts:252, :270-278).
 // No value is derived from UniqueID (owner decision 166).
 func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T) {
@@ -583,7 +583,7 @@ func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t 
 // BasicInformationServer.ts:67 setDefault("productLabel",
 // state.productName), :68 setDefault("nodeLabel", state.productName) and
 // :70 setDefault("hardwareVersionString", state.hardwareVersion.toString())
-// at db021da0.
+// at db91886c.
 func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -166,9 +166,9 @@ func newNode(ctx context.Context, o options, network node.Network, radio contrac
 	}
 	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Light"})
 	if err == nil {
-		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+		light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
-				slog.Info("light", slog.Bool("on", s.OnOff)) // drive the real lamp here
+				slog.InfoContext(ctx, "light", slog.Bool("on", s.OnOff)) // drive the real lamp here
 			}
 		})
 		err = n.Aggregator().Add(ctx, light)

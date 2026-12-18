@@ -145,12 +145,12 @@ func (n *Node) userLabel(ctx context.Context, key string, srv contract.ClusterSe
 			p.logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", uerr))
 		} else if setter, isSetter := srv.(specserver.AttributeSetter); isSetter {
 			labels = shortenStoredLabels(p.logger, key, labels)
-			if err := setter.SetAttributes(specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
+			if err := setter.SetAttributes(ctx, specbase.Values{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
 				p.logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", err))
 			}
 		}
 	}
-	return specserver.Changes(srv, func(c contract.Change) {
+	return specserver.Changes(srv, func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, userlabeldef.AttrLabelList) {
 			n.nonVolatile.labelChanged(ctx, key, srv)
 		}

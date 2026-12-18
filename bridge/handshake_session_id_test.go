@@ -19,14 +19,14 @@ import (
 // adapter whose handshake does not finish returns its id (review II,
 // R2-P3-lan-dev-02). matter.js routes only a PBKDFParamRequest or a Sigma1
 // that opens an exchange to its PASE and CASE servers
-// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:129, :146 at
-// db021da0) and reserves no id before the session
-// (SessionManager.ts:581-598).
+// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
+// db91886c) and reserves no id before the session
+// (SessionManager.ts:627-644).
 //
 // Such a message is acknowledged and no more: no StatusReport, no counted
 // PASE failure (review II, R2-P4-cert-02, owner decision 70). matter.js hands
 // every other opening message to the base handler, which throws
-// (SecureChannelProtocol.ts:138-139, :36-51 at b25ed960), and the exchange
+// (SecureChannelProtocol.ts:138-139, :36-51 at db91886c), and the exchange
 // manager only logs the error (ExchangeManager.ts:485-489, :547-558): no
 // report, and the standalone acknowledgement follows from the ack timer the
 // exchange armed when it took the message (MessageExchange.ts:566-573,

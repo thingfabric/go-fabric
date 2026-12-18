@@ -79,6 +79,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Device types built on these clusters (laundry-washer.element.ts,
@@ -635,7 +636,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		states: slices.Clone(cfg.States), countOn: countdown,
 		state: cfg.State, phases: slices.Clone(cfg.Phases), currentPhase: syncedPhase(cfg.Phases, cfg.CurrentPhase),
 	}
-	s.quiet = &cluster.Quieter{Report: func() { s.reported(opdef.AttrCountdownTime) }, Clock: cfg.Clock}
+	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) { s.reported(ctx, opdef.AttrCountdownTime) }, Clock: cfg.Clock}
 	return s, nil
 }
 
@@ -782,14 +783,15 @@ func (s *Server) bump() { s.tracker().Bump() }
 // every attribute moves through a host setter, none through a
 // controller's write. Inside a host set (tx collects,
 // internal/changetx) the version advances once, and the listeners are
-// told once, when the set closes tx; nil outside one.
-func (s *Server) changed(tx *changetx.Tx, attrs ...datatype.AttributeID) {
+// told once, when the set closes tx; nil outside one. The listeners see
+// ctx.
+func (s *Server) changed(ctx context.Context, tx *changetx.Tx, attrs ...datatype.AttributeID) {
 	if len(attrs) == 0 {
 		return
 	}
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(s.origin(), attrs...)
+	tx.NotifyFrom(ctx, s.origin(), attrs...)
 }
 
 // reported is the wire report of a quieter attribute when its throttle
@@ -797,13 +799,14 @@ func (s *Server) changed(tx *changetx.Tx, attrs ...datatype.AttributeID) {
 // change listeners were told, when the change happened
 // ([Server.SetCountdownTime]): CountdownTime is ordinary state in
 // matter.js, whose commit advances the version
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
-// calls advanceVersionFor, Datasource.ts:679-688), which
-// OperationalStateServer declares none of.
-func (s *Server) reported(attrs ...datatype.AttributeID) {
-	s.ReportFrom(s.origin(), attrs...)
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c), and the quiet emit adds an advance only for a dynamic
+// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266
+// calls advanceVersionFor, Datasource.ts:845-854), which
+// OperationalStateServer declares none of. ctx is the reported change's
+// ([cluster.Quieter.Report]).
+func (s *Server) reported(ctx context.Context, attrs ...datatype.AttributeID) {
+	s.ReportFrom(ctx, s.origin(), attrs...)
 }
 
 // origin is where the change being reported comes from: a command's
@@ -963,13 +966,18 @@ func (s *Server) checkErrorState(e ErrorState) error {
 // SetOperationalState moves OperationalState. It mirrors
 // OperationalStateServer #assertOperationalState: the state must be
 // listed, and leaving Error clears a pending OperationalError to NoError.
-func (s *Server) SetOperationalState(st State) error {
-	return s.setOperationalState(nil, st)
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners and the event emitter see the entered context.
+// The call is not abortable.
+func (s *Server) SetOperationalState(ctx context.Context, st State) error {
+	return s.setOperationalState(hostcall.Enter(ctx), nil, st)
 }
 
 // setOperationalState is [Server.SetOperationalState] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
+func (s *Server) setOperationalState(ctx context.Context, tx *changetx.Tx, st State) error {
 	if !slices.ContainsFunc(s.states, func(e StateEntry) bool { return e.ID == st }) {
 		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(st))
 	}
@@ -985,7 +993,7 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 	}
 	s.state = st
 	s.mu.Unlock()
-	s.changed(tx, changed...)
+	s.changed(ctx, tx, changed...)
 	return nil
 }
 
@@ -997,13 +1005,18 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 // [Server.EmitEvent]; a setter's event while the server is not in the
 // topology has no event log to record in — the attributes stand and the
 // event is dropped, as alarmbase's SetState drops its Notify.
-func (s *Server) SetOperationalError(e ErrorState) error {
-	return s.setOperationalError(nil, e)
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners and the event emitter see the entered context.
+// The call is not abortable.
+func (s *Server) SetOperationalError(ctx context.Context, e ErrorState) error {
+	return s.setOperationalError(hostcall.Enter(ctx), nil, e)
 }
 
 // setOperationalError is [Server.SetOperationalError] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
+func (s *Server) setOperationalError(ctx context.Context, tx *changetx.Tx, e ErrorState) error {
 	if err := s.checkErrorState(e); err != nil {
 		return err
 	}
@@ -1019,9 +1032,9 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 		changed = append(changed, opdef.AttrOperationalState)
 	}
 	s.mu.Unlock()
-	s.changed(tx, changed...)
+	s.changed(ctx, tx, changed...)
 	if e.ID != ErrorNoError {
-		if err := s.EmitEvent(opdef.EventOperationalError, s.v.gen.errorEvent(e)); !errors.Is(err, specserver.ErrNotMounted) {
+		if err := s.EmitEvent(ctx, opdef.EventOperationalError, s.v.gen.errorEvent(e)); !errors.Is(err, specserver.ErrNotMounted) {
 			return err
 		}
 	}
@@ -1033,13 +1046,18 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 // CurrentPhase becomes null whatever current says
 // (#syncCurrentPhaseWithPhaseList); for a non-empty one it must index the
 // list (#assertCurrentPhase).
-func (s *Server) SetPhaseList(phases []string, current *uint8) error {
-	return s.setPhaseList(nil, phases, current)
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners and the event emitter see the entered context.
+// The call is not abortable.
+func (s *Server) SetPhaseList(ctx context.Context, phases []string, current *uint8) error {
+	return s.setPhaseList(hostcall.Enter(ctx), nil, phases, current)
 }
 
 // setPhaseList is [Server.SetPhaseList] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) error {
+func (s *Server) setPhaseList(ctx context.Context, tx *changetx.Tx, phases []string, current *uint8) error {
 	if err := checkPhases(phases, current); err != nil {
 		return err
 	}
@@ -1055,20 +1073,25 @@ func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) 
 	}
 	s.phases, s.currentPhase = phases, cur
 	s.mu.Unlock()
-	s.changed(tx, changed...)
+	s.changed(ctx, tx, changed...)
 	return nil
 }
 
 // SetCurrentPhase moves CurrentPhase within the current PhaseList
 // (#assertCurrentPhase): null when the list is null or empty, an index
 // into it otherwise.
-func (s *Server) SetCurrentPhase(current *uint8) error {
-	return s.setCurrentPhase(nil, current)
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners and the event emitter see the entered context.
+// The call is not abortable.
+func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
+	return s.setCurrentPhase(hostcall.Enter(ctx), nil, current)
 }
 
 // setCurrentPhase is [Server.SetCurrentPhase] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *Server) setCurrentPhase(tx *changetx.Tx, current *uint8) error {
+func (s *Server) setCurrentPhase(ctx context.Context, tx *changetx.Tx, current *uint8) error {
 	s.mu.Lock()
 	n := len(s.phases)
 	ok := (n == 0 && current == nil) || (n > 0 && current != nil && int(*current) < n)
@@ -1082,7 +1105,7 @@ func (s *Server) setCurrentPhase(tx *changetx.Tx, current *uint8) error {
 	}
 	s.currentPhase = syncedPhase(s.phases, current)
 	s.mu.Unlock()
-	s.changed(tx, opdef.AttrCurrentPhase)
+	s.changed(ctx, tx, opdef.AttrCurrentPhase)
 	return nil
 }
 
@@ -1100,13 +1123,19 @@ func equalPhase(a, b *uint8) bool {
 // throttle, not the specification's fuller list of when a countdown change
 // is reportable — matter.js's RvcOperationalStateServer notes the same
 // gap.
-func (s *Server) SetCountdownTime(seconds *uint32) error {
-	return s.setCountdownTime(nil, seconds)
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners and the event emitter see the entered context.
+// The call is not abortable. A report the throttle defers goes out under
+// it as well.
+func (s *Server) SetCountdownTime(ctx context.Context, seconds *uint32) error {
+	return s.setCountdownTime(hostcall.Enter(ctx), nil, seconds)
 }
 
 // setCountdownTime is [Server.SetCountdownTime] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
+func (s *Server) setCountdownTime(ctx context.Context, tx *changetx.Tx, seconds *uint32) error {
 	if !s.countOn || (seconds != nil && *seconds > CountdownTimeMax) {
 		return ErrCountdownTime
 	}
@@ -1125,23 +1154,24 @@ func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 	s.mu.Unlock()
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.ChangedFrom(s.origin(), opdef.AttrCountdownTime)
-	tx.After(func() { s.quiet.Changed(old == nil, seconds == nil) })
+	tx.ChangedFrom(ctx, s.origin(), opdef.AttrCountdownTime)
+	tx.After(func() { s.quiet.Changed(ctx, old == nil, seconds == nil) })
 	return nil
 }
 
 // EmitOperationCompletion raises the OperationCompletion event (info). Its
 // Code must be one of the cluster's error states (NoError for success).
 // It is [Server.EmitEvent]'s one emit path: while the server is not in
-// the topology it is [specserver.ErrNotMounted].
-func (s *Server) EmitOperationCompletion(ev OperationCompletion) error {
+// the topology it is [specserver.ErrNotMounted]. ctx is the host's,
+// entered as [Server.EmitEvent] enters it.
+func (s *Server) EmitOperationCompletion(ctx context.Context, ev OperationCompletion) error {
 	if !s.inst.Emits(opdef.EventOperationCompletion) {
 		return ErrEventNotDeclared
 	}
 	if !s.v.validError(ev.Code) {
 		return fmt.Errorf("%w: 0x%02X", ErrUnknownError, uint8(ev.Code))
 	}
-	return s.EmitEvent(opdef.EventOperationCompletion, s.v.gen.completion(ev))
+	return s.EmitEvent(ctx, opdef.EventOperationCompletion, s.v.gen.completion(ev))
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -1169,12 +1199,16 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // [Server.EmitOperationCompletion] and [Server.SetOperationalError] go
 // through it (review finding #149), the setter dropping the event it
 // cannot emit yet.
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) and the
+// event emitter gets the entered context. The call is not abortable.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
 	s.mu.Unlock()
 	if s.inst.Emits(eventID) && !mounted {
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotMounted, s.v.def.Name, eventID)
 	}
-	return s.emit(endpoint, eventID, data)
+	return s.emit(ctx, endpoint, eventID, data)
 }

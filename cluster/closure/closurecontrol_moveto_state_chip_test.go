@@ -42,7 +42,7 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		// conformance), so the closure serves the three to be put in them.
 		m := &fullMover{}
 		s := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS | fCL | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: m}))
-		if err := s.SetMainState(c.state); err != nil {
+		if err := s.SetMainState(context.Background(), c.state); err != nil {
 			t.Fatalf("SetMainState(%d): %v", c.state, err)
 		}
 		target := closuredef.TargetPositionMoveToFullyOpen

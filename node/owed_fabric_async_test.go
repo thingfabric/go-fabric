@@ -25,12 +25,12 @@ func TestOwedFabricRemovalReachesObserveAsync(t *testing.T) {
 	n := newNode(t, minimalConfig(openDB(t, path)))
 	var mu sync.Mutex
 	var syncHeard, asyncHeard []uint8
-	n.Observe(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+	n.Observe(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		syncHeard = append(syncHeard, uint8(info.FabricIndex))
 		mu.Unlock()
 	}})
-	n.ObserveAsync(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+	n.ObserveAsync(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		asyncHeard = append(asyncHeard, uint8(info.FabricIndex))
 		mu.Unlock()

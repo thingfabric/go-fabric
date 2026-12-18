@@ -33,8 +33,8 @@ func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd datatype.Comm
 
 // TestInvokeCarriesTheExchangeMaxPayload: a command runs with the largest
 // payload one message of its exchange carries, matter.js
-// MessageExchange.maxPayloadSize (packages/protocol/src/protocol/MessageExchange.ts:465-469
-// at db021da0): over UDP 1232 - 54 = 1178, over TCP the connection's
+// MessageExchange.maxPayloadSize (packages/protocol/src/protocol/MessageExchange.ts:478-482
+// at db91886c): over UDP 1232 - 54 = 1178, over TCP the connection's
 // largest message less 54.
 func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 	t.Parallel()
@@ -76,7 +76,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 // TestInvokeMaxPayloadSizeFollowsThePeerBound: over a connection the bound
 // is the smaller of the connection's frame and the MaxTcpMessageSize the
 // session's peer stated, less the 54-byte message overhead (matter.js
-// MessageChannel.ts:86-92, MessageExchange.ts:465-469 at db021da0), never
+// MessageChannel.ts:86-92, MessageExchange.ts:478-482 at db91886c), never
 // below the UDP bound.
 func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -113,9 +113,9 @@ func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 // MessageChannel.maxPayloadSize caps a TCP channel at
 // Session.peerMaxTcpMessageSize
 // (packages/protocol/src/protocol/MessageChannel.ts:86-92,
-// packages/protocol/src/session/Session.ts:237-239 at db021da0), and
+// packages/protocol/src/session/Session.ts:237-239 at db91886c), and
 // MessageExchange.maxPayloadSize subtracts the overhead
-// (MessageExchange.ts:465-469).
+// (MessageExchange.ts:478-482).
 func TestInitiatedExchangeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

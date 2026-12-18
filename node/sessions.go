@@ -14,7 +14,7 @@ import (
 // (SII, SAI, SAT): how long a peer waits before it retransmits to this
 // node. A zero field is the Matter default; a nil [Config.Sessions] is the
 // defaults. Mirrors matter.js SessionsBehavior.State.intervals
-// (SessionsBehavior.ts:115-120 at db021da0), which
+// (SessionsBehavior.ts:117-122 at db91886c), which
 // ServerNetworkRuntime.ts:364-367 hands the SessionManager's
 // sessionParameters and DeviceAdvertiser.ts:361-364 the operational
 // advertisement. The type is matter.js's one SessionIntervals for both
@@ -46,8 +46,8 @@ func sessionsErrors(s *SessionIntervals) []error {
 // PASE and CASE peer (PBKDFParamResponse tag 5, Sigma2's
 // responderSessionParams): the intervals of [Config.Sessions], the node's
 // MaxPathsPerInvoke and its TCP roles. Mirrors matter.js
-// SessionManager.sessionParameters (SessionManager.ts:391-400 at
-// db021da0; review II, R2-P6-doc-2906).
+// SessionManager.sessionParameters (SessionManager.ts:437-446 at
+// db91886c; review II, R2-P6-doc-2906).
 func (n *Node) SessionParameters() SessionParameters {
 	return *n.sec.responderParams
 }

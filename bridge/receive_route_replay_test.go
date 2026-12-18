@@ -48,7 +48,7 @@ func assertHarnessRoute(t *testing.T, h *secureHarness, step string, want net.Ad
 // to. connectedhomeip src/transport/SessionManager.cpp:1054-1068 at
 // 6170af84 updates the peer address only inside `if (isDuplicate ==
 // SessionMessageDelegate::DuplicateMessage::No)`; matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:462-467 at db021da0
+// packages/protocol/src/protocol/ExchangeManager.ts:456-461 at db91886c
 // adopts it only in a branch that requires `!isDuplicate`.
 func TestReceive_ReplayDoesNotMoveSessionRoute(t *testing.T) {
 	t.Parallel()

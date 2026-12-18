@@ -84,13 +84,13 @@ func TestSwitchPositionsReachTheWire(t *testing.T) {
 		if sink == nil {
 			t.Fatal("the bridge did not hand the source the position input")
 		}
-		if err := sink.SetCurrentPosition(1); err != nil {
+		if err := sink.SetCurrentPosition(context.Background(), 1); err != nil {
 			t.Fatal(err)
 		}
-		if err := sink.SetCurrentPosition(0); err != nil {
+		if err := sink.SetCurrentPosition(context.Background(), 0); err != nil {
 			t.Fatal(err)
 		}
-		if err := sink.SetCurrentPosition(2); err == nil {
+		if err := sink.SetCurrentPosition(context.Background(), 2); err == nil {
 			t.Error("position 2 of a two-position switch was accepted")
 		}
 		events := h.readEvents(bridged[0].ID, switchClusterID)

@@ -142,7 +142,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	com, fabric := harnessCommissioner(t, store)
 
 	var findings []attestation.Finding
-	err = commission(t, com, fabric, harnessNode(t, nil), attestation.Policy{Decide: func(got []attestation.Finding) (bool, string, error) {
+	err = commission(t, com, fabric, harnessNode(t, nil), attestation.Policy{Decide: func(_ context.Context, got []attestation.Finding) (bool, string, error) {
 		findings = got
 		return true, "", nil
 	}})
@@ -152,7 +152,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	// The node's CD is signed by the Matter test CD signer, which is built
 	// in: it is not fetched, and under the store's production-only policy
 	// it is a recoverable TrustedAsTestCertificate
-	// (DeviceAttestationValidator.ts:478-486 at db021da0).
+	// (DeviceAttestationValidator.ts:525-533 at db91886c).
 	for _, f := range findings {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:

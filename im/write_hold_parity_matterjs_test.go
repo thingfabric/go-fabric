@@ -2,8 +2,8 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of the chunked-write hold cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at 862ad75f
-// (:1605-1916, #4768): an attribute a chunked write holds is answered BUSY
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at db91886c
+// (:1615-1926, #4768): an attribute a chunked write holds is answered BUSY
 // to another exchange's concrete write and skipped by its wildcard write;
 // the hold moves with the chunk and lasts until the chunk's writes are done;
 // a write that fits one message holds nothing.

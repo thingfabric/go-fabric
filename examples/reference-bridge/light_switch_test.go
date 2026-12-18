@@ -21,7 +21,7 @@ import (
 // (LightSwitchTestInstance.ts:181-210 at db91886c).
 func TestLightSwitchFlag(t *testing.T) {
 	plain := newFleet()
-	if err := plain.applyPipeCommand(pipeCommand{Name: "SendOnOffToBindings", Command: "on"}); err == nil {
+	if err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: "SendOnOffToBindings", Command: "on"}); err == nil {
 		t.Error("SendOnOffToBindings accepted without --light-switch")
 	}
 	f := newFleet()
@@ -53,13 +53,13 @@ func TestLightSwitchFlag(t *testing.T) {
 		}
 	}
 	readMounted(t, ep, 0x001E, 0xFFFD)
-	if err := f.applyPipeCommand(pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID + 1, Command: "on"}); err == nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID + 1, Command: "on"}); err == nil {
 		t.Error("SendOnOffToBindings accepted for another endpoint")
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID, Command: "toggle"}); err == nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID, Command: "toggle"}); err == nil {
 		t.Error("SendOnOffToBindings accepted a command that is neither on nor off")
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID, Command: "on"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "SendOnOffToBindings", EndpointID: ep.ID, Command: "on"}); err != nil {
 		t.Errorf("SendOnOffToBindings with no binding entry: %v", err)
 	}
 }

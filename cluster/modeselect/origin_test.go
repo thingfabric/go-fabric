@@ -31,7 +31,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
 
 	mode := uint8(1)
-	if err := wrapseam.Wrap[msdef.Server](srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[msdef.Server](srv).Set(context.Background(), msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, msdef.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil || len(src.changed) != 1 {

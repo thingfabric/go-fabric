@@ -17,7 +17,7 @@ type reading struct{ power, voltage, current, imported int64 }
 
 // The nine steps of the two loads: base − randomness + ⌊k × 2 ×
 // randomness / 8⌋ for k = 0…8 (matter.js support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:35-53 and :114-115 at b25ed960).
+// FakeElectricalReadingsHandler.ts:35-53 and :114-115 at db91886c).
 var (
 	loadPowerSteps     = [9]int64{980_000, 985_000, 990_000, 995_000, 1_000_000, 1_005_000, 1_010_000, 1_015_000, 1_020_000}
 	loadVoltageSteps   = [9]int64{229_000, 229_250, 229_500, 229_750, 230_000, 230_250, 230_500, 230_750, 231_000}
@@ -55,7 +55,7 @@ func newFakeReadingsRig(t *testing.T) *fakeReadingsRig {
 
 func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 	t.Helper()
-	p, e := g.r[i].target.power.Get(), g.r[i].target.energy.Get()
+	p, e := g.r[i].target.power.Get(t.Context()), g.r[i].target.energy.Get(t.Context())
 	if p.ActivePower == nil || p.Voltage == nil || p.ActiveCurrent == nil || e.CumulativeEnergyImported == nil {
 		t.Fatalf("endpoint %d: a reading is null: %+v %+v", i, p, e)
 	}
@@ -67,8 +67,8 @@ func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 
 // TestEnergyReportingFakeReadings holds the grid meter's fake readings to
 // matter.js's FakeElectricalReadingsHandler (support/chip-testing/src/
-// cluster/FakeElectricalReadingsHandler.ts at b25ed960; matter.js's own
-// cases, all-devices-test-instance.test.ts:226-330, are ported as
+// cluster/FakeElectricalReadingsHandler.ts at db91886c; matter.js's own
+// cases, all-devices-test-instance.test.ts:244-348, are ported as
 // TestFakeElectricalReadingsHandler below): the readings step through the nine values, the step runs on
 // across a stop and a start, the cumulative energy adds each interval's,
 // and the endpoint bits select the endpoint. The values stay inside
@@ -142,14 +142,14 @@ func TestEnergyReportingFakeReadings(t *testing.T) { //nolint:gocognit,cyclop,fu
 		if g.pending[0] != nil || g.pending[1] == nil {
 			t.Fatalf("endpoint 8's trigger started meter %v, sensor %v; want the sensor only", g.pending[0] != nil, g.pending[1] != nil)
 		}
-		if e := g.r[0].target.energy.Get().CumulativeEnergyImported; e != nil {
+		if e := g.r[0].target.energy.Get(t.Context()).CumulativeEnergyImported; e != nil {
 			t.Errorf("the meter's endpoint read %+v on endpoint 8's trigger", e)
 		}
 		if got := g.read(t, 1); got.power != loadPowerSteps[0] {
 			t.Errorf("endpoint 8: ActivePower %d, want %d", got.power, loadPowerSteps[0])
 		}
 		for _, other := range []uint64{triggerFakeReadingsLoadStart | 9<<32, triggerFakeReadingsStop | 0xffff<<32, triggerFakeReadingsGenStart | 1<<32} {
-			if g.f.electricalMeter.testEventTrigger(other) {
+			if g.f.electricalMeter.testEventTrigger(t.Context(), other) {
 				t.Errorf("trigger 0x%016X for another endpoint was consumed", other)
 			}
 		}
@@ -217,7 +217,7 @@ func (m *mountedReadings) at(eventTrigger uint64) uint64 {
 
 func (m *mountedReadings) power(t *testing.T) int64 {
 	t.Helper()
-	p := m.sensor.target.power.Get().ActivePower
+	p := m.sensor.target.power.Get(t.Context()).ActivePower
 	if p == nil {
 		t.Fatal("ActivePower is null")
 	}
@@ -226,7 +226,7 @@ func (m *mountedReadings) power(t *testing.T) int64 {
 
 func (m *mountedReadings) imported(t *testing.T) int64 {
 	t.Helper()
-	e := m.sensor.target.energy.Get().CumulativeEnergyImported
+	e := m.sensor.target.energy.Get(t.Context()).CumulativeEnergyImported
 	if e == nil {
 		t.Fatal("CumulativeEnergyImported is null")
 	}
@@ -241,7 +241,7 @@ func (m *mountedReadings) exported() int64 {
 
 // TestFakeElectricalReadingsHandler ports matter.js's "AllDevicesTestInstance
 // electrical-sensor" cases (support/chip-testing/test/cert-framework/
-// all-devices-test-instance.test.ts:226-330 at b25ed960) by meaning, through
+// all-devices-test-instance.test.ts:244-348 at db91886c) by meaning, through
 // the daemon's TestEventTrigger dispatch on a started fleet. The daemon's
 // meter declares ImportedEnergy and CumulativeEnergy only (decision 303),
 // so the periodic and the exported measurements matter.js's cases read are
@@ -253,7 +253,7 @@ func TestFakeElectricalReadingsHandler(t *testing.T) { //nolint:gocognit,cyclop 
 		if err := m.trigger(m.at(triggerFakeReadingsLoadStart)); err != nil {
 			t.Fatal(err)
 		}
-		st := m.sensor.target.power.Get()
+		st := m.sensor.target.power.Get(t.Context())
 		if *st.ActivePower != 980_000 || *st.Voltage != 229_000 || *st.ActiveCurrent != 3_848 {
 			t.Errorf("first reading %d mW, %d mV, %d mA; want 980000, 229000, 3848", *st.ActivePower, *st.Voltage, *st.ActiveCurrent)
 		}
@@ -371,7 +371,7 @@ func TestElectricalAccuracyCoversServedTypes(t *testing.T) {
 	fireMarket(t, f, triggerFakeReadingsLoadStart)
 	defer fireMarket(t, f, triggerFakeReadingsStop)
 	for i, r := range f.electricalMeter.readings {
-		st := r.target.power.Get()
+		st := r.target.power.Get(t.Context())
 		listed := map[epmdef.MeasurementTypeEnum]bool{}
 		for _, a := range st.Accuracy {
 			listed[a.MeasurementType] = true

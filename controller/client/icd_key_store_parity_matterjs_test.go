@@ -35,7 +35,7 @@ func (s *failingICDStore) SaveEntries(ctx context.Context, id string, entries ma
 // TestIcdClientKeyStoreParity ports IcdClientTest's "offers no key and
 // keeps the receive path on the committed state when storing the offered
 // key fails" (packages/node/test/behavior/system/icd/IcdClientTest.ts:806-824
-// at db021da0): the pending key the store refused stays committed in
+// at db91886c): the pending key the store refused stays committed in
 // memory and in the Check-In receive path, but it is never offered, so
 // the device keeps the old key (IcdClient.ts:882-901, :860-869).
 func TestIcdClientKeyStoreParity(t *testing.T) {
@@ -79,7 +79,7 @@ func TestIcdClientKeyStoreParity(t *testing.T) {
 // registration fails, the registration staying committed in memory. As
 // matter.js: #commitIfOwned runs write() and transaction.commit() in a
 // try, on failure follows the committed registration again and rethrows,
-// and register awaits it (IcdClient.ts:356-372, :576-591 at b25ed960).
+// and register awaits it (IcdClient.ts:356-372, :576-591 at db91886c).
 // The memory state staying after a phase-two failure is shown for the
 // offered key (IcdClientTest.ts:806-824 at db91886c); register goes
 // through the same #commitIfOwned.

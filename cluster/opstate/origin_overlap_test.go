@@ -28,9 +28,9 @@ func (h *overlapHost) HandleOperationalCommand(_ context.Context, cmd opstate.Co
 	case opstate.CommandPause:
 		close(h.entered)
 		<-h.release
-		return opstate.ErrorState{}, h.srv.SetOperationalState(opstate.StatePaused)
+		return opstate.ErrorState{}, h.srv.SetOperationalState(context.Background(), opstate.StatePaused)
 	default:
-		return opstate.ErrorState{}, h.srv.SetOperationalState(opstate.StateStopped)
+		return opstate.ErrorState{}, h.srv.SetOperationalState(context.Background(), opstate.StateStopped)
 	}
 }
 
@@ -51,7 +51,7 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	h.srv = srv
 	var mu sync.Mutex
 	var origins []contract.Origin
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		origins = append(origins, c.Origin)
 		mu.Unlock()

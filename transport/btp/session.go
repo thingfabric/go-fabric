@@ -160,7 +160,7 @@ type Event struct {
 // a session may negotiate ([MaximumWindowSize]): as many messages as that
 // window has segments. Neither reference bounds the queue — matter.js
 // queues every message (packages/protocol/src/ble/BtpSessionHandler.ts:42
-// and :390 at db021da0), connectedhomeip chains each onto its send queue
+// and :390 at db91886c), connectedhomeip chains each onto its send queue
 // (src/ble/BLEEndPoint.cpp:591-602 at 6170af84); the bound is this
 // module's own.
 const maxQueuedMessages = MaximumWindowSize
@@ -468,7 +468,7 @@ func (s *Session) HandleIncoming(data []byte) error {
 // (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 6170af84); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:314, :322-330 at
-// db021da0). The controller's channel holds the same bound
+// db91886c). The controller's channel holds the same bound
 // (controller/ble Channel.deliver).
 const maxInboundMessage = udp.MaxDatagramSize
 

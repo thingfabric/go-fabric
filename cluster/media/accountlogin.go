@@ -10,6 +10,7 @@ import (
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // AccountLoginConfig carries the construction parameters of an
@@ -52,8 +53,10 @@ func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
 
 // EmitLoggedOut emits LoggedOut (event 0x00, critical; :21-24), which the
 // server emits when cfg.Events lists it.
-func (s *AccountLoginServer) EmitLoggedOut(ev logindef.LoggedOutEvent) error {
-	return s.EmitEvent(logindef.EventLoggedOut, ev)
+// ctx is the host's: entered (internal/hostcall.Enter), the event's
+// emitter sees it, and the call is not abortable.
+func (s *AccountLoginServer) EmitLoggedOut(ctx context.Context, ev logindef.LoggedOutEvent) error {
+	return s.EmitEvent(hostcall.Enter(ctx), logindef.EventLoggedOut, ev)
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the

@@ -4,6 +4,7 @@
 package controller
 
 import (
+	"context"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/internal/diagrecord"
@@ -64,8 +65,9 @@ func (c *Controller) DiagnosticReport(id string) (*DiagnosticReport, bool) {
 // kept; it must not block. A panicking fn is logged
 // (matter.controller.diagreport.observer_panic) and the others run. It
 // returns the unsubscribe function; once Close has begun it registers
-// nothing.
-func (c *Controller) OnDiagnosticReport(fn func(DiagnosticReportSummary)) (unsubscribe func()) {
+// nothing. ctx is the finished operation's, without its cancellation —
+// for a pairing, Pair's.
+func (c *Controller) OnDiagnosticReport(fn func(ctx context.Context, s DiagnosticReportSummary)) (unsubscribe func()) {
 	if _, ok := c.open(); !ok || fn == nil || c.reports == nil {
 		return func() {}
 	}

@@ -4,9 +4,12 @@
 package specserver
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Tx is one host set on a [Server]: the changes its [Tx.SetAttributes],
@@ -33,14 +36,19 @@ import (
 // A Tx is used by the call that began it, and committed once; after
 // [Tx.Commit] every change made through it is told at once.
 type Tx struct {
-	s  *Server
-	tx *changetx.Tx
+	s   *Server
+	ctx context.Context
+	tx  *changetx.Tx
 }
 
 // Begin opens a host set on s: a [Tx] that collects the changes made
-// through it until [Tx.Commit].
-func (s *Server) Begin() *Tx {
-	return &Tx{s: s, tx: changetx.Begin(&s.changes)}
+// through it until [Tx.Commit]. ctx is the set's — the host's, or the
+// command's that stores its result — entered as [Server.Set] enters it:
+// every Set and mark made through the Tx runs under it, and its listeners
+// are told under it.
+func (s *Server) Begin(ctx context.Context) *Tx {
+	ctx = hostcall.Enter(ctx)
+	return &Tx{s: s, ctx: ctx, tx: changetx.Begin(ctx, &s.changes)}
 }
 
 // SetAttributes is [Server.SetAttributesFrom] with the attributes patch
@@ -48,7 +56,7 @@ func (s *Server) Begin() *Tx {
 // is judged against the state the patch makes and stored now, or none is;
 // the change is told, and the data version advanced, when t commits.
 func (t *Tx) SetAttributes(origin contract.Origin, patch Patch) error {
-	return t.s.setAttributesKept(t.tx, origin, patch.AttributeValues(), nil)
+	return t.s.setAttributesKept(t.ctx, t.tx, origin, patch.AttributeValues(), nil)
 }
 
 // SetAttributesKept is [Tx.SetAttributes] with keep, as
@@ -58,20 +66,20 @@ func (t *Tx) SetAttributes(origin contract.Origin, patch Patch) error {
 // refused Set runs it not at all. keep must not call the Server or t, nor
 // block.
 func (t *Tx) SetAttributesKept(origin contract.Origin, patch Patch, keep func()) error {
-	return t.s.setAttributesKept(t.tx, origin, patch.AttributeValues(), keep)
+	return t.s.setAttributesKept(t.ctx, t.tx, origin, patch.AttributeValues(), keep)
 }
 
 // MarkChanged is [Server.MarkChanged] as a part of t's host set: the change
 // is told, and the data version advanced, when t commits.
 func (t *Tx) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return t.s.markChanged(t.tx, attrIDs...)
+	return t.s.markChanged(t.ctx, t.tx, attrIDs...)
 }
 
 // MarkQuietChanged is [Server.MarkQuietChanged] as a part of t's host
 // set: the change listeners learn of the change when t commits, and the
 // attribute's throttle runs after them.
 func (t *Tx) MarkQuietChanged(attrID datatype.AttributeID) error {
-	return t.s.markQuietChanged(t.tx, attrID)
+	return t.s.markQuietChanged(t.ctx, t.tx, attrID)
 }
 
 // Commit closes t and tells what it collected, once: the data version

@@ -12,8 +12,8 @@ import (
 )
 
 // TestParityConstants: matter.js
-// packages/protocol/src/action/client/ClientInteraction.ts:175-176 at
-// db021da0.
+// packages/protocol/src/action/client/ClientInteraction.ts:194-195 at
+// db91886c.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultTimedRequestTimeout != 10*time.Second {

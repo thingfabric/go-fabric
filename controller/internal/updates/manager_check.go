@@ -393,7 +393,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 	}
 	peers := make([]exchange.PeerAddress, 0, len(targets))
 	for _, t := range targets {
-		// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:876-938 at b25ed960
+		// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:876-938 at db91886c
 		// (#checkProductForUpdates, its loop :902-935: a node removed during the check is
 		// skipped; a consent for the product queues its version; consent is
 		// asked when there is none or it is below the version found).

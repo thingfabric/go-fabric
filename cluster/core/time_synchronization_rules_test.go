@@ -139,7 +139,9 @@ func TestTimeSyncTimeZoneDatabase(t *testing.T) {
 	offsets := []tsdef.DSTOffsetStruct{{Offset: 3600, ValidStarting: 0, ValidUntil: spec.NullOf[uint64]()}}
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{
 		Features: tsdef.FeatureTimeZone, TimeZoneDatabase: &full,
-		DSTOffsetsFor: func(n string) ([]tsdef.DSTOffsetStruct, bool) { return offsets, n == "Europe/Berlin" },
+		DSTOffsetsFor: func(_ context.Context, n string) ([]tsdef.DSTOffsetStruct, bool) {
+			return offsets, n == "Europe/Berlin"
+		},
 	})
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("Europe/Berlin")}}})
 	if err != nil {
@@ -343,7 +345,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrNtpServerAvailable); v != true {
 		t.Errorf("NTPServerAvailable %v", v)
 	}
-	again.SetNTPServerAvailable(false)
+	again.SetNTPServerAvailable(context.Background(), false)
 	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrNtpServerAvailable); v != false {
 		t.Errorf("NTPServerAvailable %v after the setter", v)
 	}

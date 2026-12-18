@@ -17,7 +17,7 @@ import (
 )
 
 // VendorInfo is one vendor — matter.js VendorInfo
-// (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at db021da0):
+// (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at db91886c):
 // the ledger's vendor record normalised, an unset preferred name or
 // landing page "" (#normalizeDclVendor, :391-403).
 type VendorInfo struct {
@@ -155,7 +155,7 @@ type VendorInfoService struct {
 	fetching chan struct{}
 
 	obsMu     sync.Mutex
-	observers map[int]func(VendorUpdate)
+	observers map[int]func(context.Context, VendorUpdate)
 	nextObs   int
 }
 
@@ -284,7 +284,7 @@ func (s *VendorInfoService) Update(ctx context.Context) error {
 	if err != nil {
 		s.log.Info("matter.controller.dcl.vendor_info.update_failed", slog.Any("err", err))
 	}
-	s.notify(VendorUpdate{Vendors: n, Err: err})
+	s.notify(ctx, VendorUpdate{Vendors: n, Err: err})
 	return err
 }
 
@@ -417,12 +417,14 @@ func (s *VendorInfoService) save(ctx context.Context, vendors []VendorInfo) erro
 // Observe calls fn after every refresh from the ledger, until the returned
 // function is called. matter.js's service has no observable (its users
 // read it); the hook is this module's, for a UI that shows the vendors.
-// fn runs on the refresh's goroutine and must not block.
-func (s *VendorInfoService) Observe(fn func(VendorUpdate)) (unsubscribe func()) {
+// fn runs on the refresh's goroutine and must not block. ctx is the
+// refresh's context without its cancellation: the caller's of [VendorInfoService.Update],
+// the service's own for a periodic refresh.
+func (s *VendorInfoService) Observe(fn func(ctx context.Context, u VendorUpdate)) (unsubscribe func()) {
 	s.obsMu.Lock()
 	defer s.obsMu.Unlock()
 	if s.observers == nil {
-		s.observers = map[int]func(VendorUpdate){}
+		s.observers = map[int]func(context.Context, VendorUpdate){}
 	}
 	id := s.nextObs
 	s.nextObs++
@@ -434,15 +436,16 @@ func (s *VendorInfoService) Observe(fn func(VendorUpdate)) (unsubscribe func()) 
 	}
 }
 
-func (s *VendorInfoService) notify(u VendorUpdate) {
+func (s *VendorInfoService) notify(ctx context.Context, u VendorUpdate) {
+	ctx = context.WithoutCancel(ctx)
 	s.obsMu.Lock()
-	fns := make([]func(VendorUpdate), 0, len(s.observers))
+	fns := make([]func(context.Context, VendorUpdate), 0, len(s.observers))
 	for _, fn := range s.observers {
 		fns = append(fns, fn)
 	}
 	s.obsMu.Unlock()
 	for _, fn := range fns {
-		fn(u)
+		fn(ctx, u)
 	}
 }
 

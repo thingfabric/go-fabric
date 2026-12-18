@@ -16,8 +16,8 @@ import (
 // changes to Off, Heat or Cool sets ThermostatRunningMode to the same
 // mode when the attribute is served, by a controller's write and by the
 // host's SetSystemMode alike, and emits RunningModeChange; Auto leaves it
-// — matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1661,
-// :1669-1681 at b25ed960 (#handleSystemModeChange; W3-clua1-01).
+// — matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1653,
+// :1661-1673 at db91886c (#handleSystemModeChange; W3-clua1-01).
 func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -38,7 +38,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 		t.Errorf("RunningModeChange %+v", e)
 	}
 
-	srv.SetSystemMode(tdef.SystemModeCool)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeCool)
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeCool) {
 		t.Fatalf("ThermostatRunningMode %d after SetSystemMode Cool, want Cool", got)
 	}
@@ -52,7 +52,7 @@ func TestParityMatterJS_SystemModeDrivesRunningMode(t *testing.T) {
 	}
 	wantIDs(t, rec.take(), uint32(tdef.EventSystemModeChange))
 
-	srv.SetSystemMode(tdef.SystemModeOff)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeOff)
 	if got := runningMode(); got != uint8(tdef.ThermostatRunningModeOff) {
 		t.Fatalf("ThermostatRunningMode %d after SetSystemMode Off, want Off", got)
 	}

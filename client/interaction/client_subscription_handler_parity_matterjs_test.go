@@ -14,7 +14,7 @@ package interaction_test
 // pushes a keepalive and never acknowledges our StatusResponse, so the
 // exchange's MRP gives up as it does on the wire. compactPriming is the
 // estimate of the subscribe request (ClientInteraction.ts:88-99 at
-// b25ed960): a subscription to the concrete OnOff attribute primes
+// db91886c): a subscription to the concrete OnOff attribute primes
 // compactly, a wildcard one without DataVersionFilters does not.
 
 import (

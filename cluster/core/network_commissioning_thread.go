@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -169,7 +170,9 @@ var (
 // ReportNetworksListChanged() after the revert and the three setters, each
 // NotifyAttributeChanged (NetworkCommissioningCluster.cpp:250-281,
 // :992-1014 at 6170af84).
-func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (n *ThreadNetworkCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return n.changes.OnAttributeChange(cb)
 }
 
@@ -190,8 +193,12 @@ func (n *ThreadNetworkCommissioning) AttachFailSafe(failSafe func() (datatype.Fa
 
 // Refresh reads the border router's attachment and interface again
 // (Networks' Connected, InterfaceEnabled) and reports a change
-// ([ThreadNetworkCommissioning.OnAttributeChange]).
+// ([ThreadNetworkCommissioning.OnAttributeChange]). ctx is the host's,
+// entered as every host setter enters it (internal/hostcall.Enter): the
+// read and the report run under it without its cancellation and without
+// a module request value.
 func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
+	ctx = hostcall.Enter(ctx)
 	n.mu.Lock()
 	staging := slices.Clone(n.staging)
 	n.mu.Unlock()
@@ -199,7 +206,7 @@ func (n *ThreadNetworkCommissioning) Refresh(ctx context.Context) {
 	n.mu.Lock()
 	moved := n.setLinkLocked(enabled, connected)
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }
 
 // setLinkLocked takes what a read of the border router found and answers
@@ -716,7 +723,7 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 		moved = n.setLinkLocked(enabled, connected)
 	}
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }
 
 // OnCommissioningComplete drops the fail-safe's backup
@@ -799,5 +806,5 @@ func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
 	n.enabled, n.connected = enabled, connected
 	n.dataVersion.Bump()
 	n.mu.Unlock()
-	n.changes.Notify(moved...)
+	n.changes.Notify(ctx, moved...)
 }

@@ -16,7 +16,7 @@ import (
 
 // The DN rules of the matter.js pin db021da0 at the decoder: a
 // single-valued Matter attribute occurs at most once
-// (DistinguishedName.ts:242-246, :261-283 at db021da0 — "Distinguished name
+// (DistinguishedName.ts:242-246, :261-283 at db91886c — "Distinguished name
 // contains … more than once"), matter-vvs-id (tag 23) is decoded in every
 // operational certificate (definitions/operational.ts:64), so the NOC,
 // ICAC and RCAC checks can refuse it, and matter-firmware-signing-id (tag

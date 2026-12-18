@@ -353,6 +353,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// nor any non-ICD test app). A controller reads its presence as "this
 	// node sleeps" (NodePhysicalProperties isIntermittentlyConnected).
 	if cfg.ICD != nil {
+		//nolint:contextcheck // assembly: the ICD mode machine's events run under the server's own run context (committed(s.life)), not the build's
 		if r.ICDManagement, err = buildICDManagement(cfg, d.st, d.logger); err != nil {
 			return nil, fmt.Errorf("root icd management: %w", err)
 		}
@@ -459,7 +460,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 // the product description, as resolveAttestation holds the one
 // AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
-// :76-77 at db021da0). A nil chain is the test chain built for the
+// :76-77 at db91886c). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
 func checkProduct(cfg *Config, chain *attestation.Chain) error {
 	pd := cfg.ProductDescription
@@ -633,8 +634,8 @@ func withHostServers(servers, extra []contract.ClusterServer, where, field strin
 
 // clusterIDsOf returns a provider over the cluster ids of the mounted
 // set, deduplicated and in mount order (wiring.go:348-363 at b4ea1f96^).
-func clusterIDsOf(servers []contract.ClusterServer) func() []datatype.ClusterID {
-	return func() []datatype.ClusterID {
+func clusterIDsOf(servers []contract.ClusterServer) func(context.Context) []datatype.ClusterID {
+	return func(context.Context) []datatype.ClusterID {
 		ids := make([]datatype.ClusterID, 0, len(servers))
 		seen := make(map[datatype.ClusterID]struct{}, len(servers))
 		for _, srv := range servers {
@@ -686,22 +687,31 @@ func (h *runtimeHeap) read() runtime.MemStats {
 }
 
 // CurrentHeapFree implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapFree() (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, bool) {
 	m := h.read()
 	return m.HeapSys - m.HeapReleased - m.HeapAlloc, true
 }
 
 // CurrentHeapUsed implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapUsed() (uint64, bool) { return h.read().HeapAlloc, true }
+func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
+	return h.read().HeapAlloc, true
+}
 
 // unknownEthernet is an Ethernet reporter that cannot tell anything: the
 // node binds every interface and knows no single link.
 type unknownEthernet struct{}
 
-func (unknownEthernet) PHYRate() (ethdiagdef.PHYRateEnum, bool) { return 0, false }
-func (unknownEthernet) FullDuplex() (duplex, ok bool)           { return false, false }
-func (unknownEthernet) CarrierDetect() (carrier, ok bool)       { return false, false }
-func (unknownEthernet) TimeSinceReset() (uint64, bool)          { return 0, false }
+func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) { return 0, false }
+
+func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) {
+	return false, false
+}
+
+func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) {
+	return false, false
+}
+
+func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool) { return 0, false }
 
 // networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
 // server over the host's driver, whose network list the fail-safe role
@@ -747,7 +757,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 // (wiring.go:118-128 at b4ea1f96^). NetworkInterfaces types every entry
 // with the root's network — matter.js's fallback for an interface the
 // platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db021da0), which every entry takes here because the module has no
+// db91886c), which every entry takes here because the module has no
 // platform mapping; matter.js's Node.js platform types every interface
 // Ethernet unless configured (cluster/core enumerateNetworkInterfaces) —
 // and calls the interfaces the node's own advertiser is restricted to the
@@ -777,7 +787,7 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 	if ts != nil {
 		gc.UTCClock = ts.UTC
 	}
-	return mattercore.NewGeneralDiagnostics(gc)
+	return mattercore.NewGeneralDiagnostics(gc) //nolint:contextcheck // assembly: the interface watcher's changes carry hostcall.NoRequest
 }
 
 // timeSynchronization builds the root TimeSynchronization: without
@@ -909,7 +919,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 		r.participants(ctx, fi)
 	}
 	if r.wifi != nil {
-		r.wifi.OnFailSafeExpired()
+		r.wifi.OnFailSafeExpired(ctx)
 	}
 }
 

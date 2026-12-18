@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // MessagePresenter is the host port of a Messages server: the display
@@ -143,7 +144,7 @@ type Messages struct {
 // messagesTakeDown is one removal's take-down at the presenter: the
 // flights that hold its ids until each cancel returned.
 type messagesTakeDown struct {
-	ctx     context.Context
+	ctx     context.Context // the removing call's, entered (hostcall.Enter, concept v15 A15)
 	fabric  datatype.FabricIndex
 	flights []*messagesInFlight
 }
@@ -368,7 +369,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	m.mu.Lock()
 	for {
 		if m.heldByAnotherLocked(msg.MessageId, fabric) {
-			m.unlock()
+			m.unlock(ctx)
 			return spec.Errorf(contract.StatusAlreadyExists, "core: Messages: another fabric's message holds the MessageID")
 		}
 		// A take-down of the id under this fabric index runs at the
@@ -389,7 +390,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 	}
 	reserved := m.indexLocked(msg.MessageId) < 0
 	if reserved && len(m.messages)+m.presenting >= messagesMax {
-		m.unlock()
+		m.unlock(ctx)
 		return spec.Errorf(contract.StatusResourceExhausted, "core: Messages: the queue holds its eight messages")
 	}
 	if reserved {
@@ -412,7 +413,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		}
 		m.endFlightLocked(flight)
 		m.applyRefusedMarksLocked(flight)
-		m.unlock()
+		m.unlock(ctx)
 		return messagesStatus(err)
 	}
 	switch {
@@ -437,7 +438,7 @@ func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req
 		return m.takeDown(ctx, flight, spec.Errorf(contract.StatusResourceExhausted, "core: Messages: the queue holds its eight messages"))
 	}
 	m.endFlightLocked(flight)
-	defer m.unlock()
+	defer m.unlock(ctx)
 	// A message with the same id replaces the queued one, looked up again:
 	// it may have gone or come while the presenter ran. Only the accessing
 	// fabric's can be there: another fabric's present of the id was
@@ -499,17 +500,17 @@ func (m *Messages) applyRefusedMarksLocked(flight *messagesInFlight) {
 func (m *Messages) takeDown(ctx context.Context, flight *messagesInFlight, answer error) error {
 	if m.supersededLocked(flight) {
 		m.endFlightLocked(flight)
-		m.unlock()
+		m.unlock(ctx)
 		return answer
 	}
 	done := make(chan struct{})
 	flight.takingDown = done
-	m.unlock()
+	m.unlock(ctx)
 	cancelErr := m.presenter.CancelMessage(ctx, slices.Clone(flight.id))
 	m.mu.Lock()
 	m.endFlightLocked(flight)
 	close(done)
-	m.unlock()
+	m.unlock(ctx)
 	if cancelErr != nil {
 		return messagesStatus(cancelErr)
 	}
@@ -567,7 +568,7 @@ func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids 
 		if changed {
 			m.mu.Lock()
 			m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
-			m.unlock()
+			m.unlock(ctx)
 		}
 	}()
 	for _, id := range ids {
@@ -704,19 +705,21 @@ func (m *Messages) emitLocked(eventID datatype.EventID, data any) {
 }
 
 // unlock releases mu, then reports the changes and emits the events the
-// critical section queued, outside the lock as [specserver.Server] does.
-func (m *Messages) unlock() {
+// critical section queued, outside the lock as [specserver.Server] does,
+// under ctx — the command's, the fabric removal's or the host's entered
+// call.
+func (m *Messages) unlock(ctx context.Context) {
 	attrs, evs := m.pendingAttrs, m.pendingEvents
 	m.pendingAttrs, m.pendingEvents = nil, nil
 	emitter, endpoint := m.emitter, m.endpoint
 	m.mu.Unlock()
 	slices.Sort(attrs)
-	m.Notify(attrs...)
+	m.Notify(ctx, attrs...)
 	if emitter == nil {
 		return
 	}
 	for _, ev := range evs {
-		emitter.MatterEmitEvent(endpoint, messagesdef.ClusterID, ev.id, ev.data, m.EventPriority(ev.id))
+		emitter.MatterEmitEvent(ctx, endpoint, messagesdef.ClusterID, ev.id, ev.data, m.EventPriority(ev.id))
 	}
 }
 
@@ -730,9 +733,14 @@ func (m *Messages) unlock() {
 // the presenter; any other present that queues nothing drops the mark. An
 // id neither queued nor at the presenter, or presented already, changes
 // nothing and answers false.
-func (m *Messages) Presented(id []byte) bool {
+//
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the listeners and the event emitter see it.
+func (m *Messages) Presented(ctx context.Context, id []byte) bool {
+	ctx = hostcall.Enter(ctx)
 	m.mu.Lock()
-	defer m.unlock()
+	defer m.unlock(ctx)
 	// A present of the id still at the presenter owns the report, the
 	// re-present of a queued id included: its message replaces the queued
 	// one once it is queued.
@@ -771,9 +779,12 @@ type MessageOutcome struct {
 // of the id is still at the presenter; any other present that queues
 // nothing drops the completion. An id neither queued nor at the presenter
 // answers false.
-func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
+//
+// ctx is the host's, entered as [Messages.Presented] enters it.
+func (m *Messages) Complete(ctx context.Context, id []byte, outcome MessageOutcome) bool {
+	ctx = hostcall.Enter(ctx)
 	m.mu.Lock()
-	defer m.unlock()
+	defer m.unlock(ctx)
 	if m.markFlightsLocked(id, func(f *messagesInFlight) { f.complete = &outcome }) {
 		return true
 	}
@@ -867,14 +878,14 @@ func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.Fabric
 		return false
 	})
 	if len(m.messages) == before {
-		m.unlock()
+		m.unlock(ctx)
 		return
 	}
 	m.active = slices.DeleteFunc(m.active, func(id []byte) bool {
 		return slices.ContainsFunc(gone, func(g []byte) bool { return bytes.Equal(g, id) })
 	})
 	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
-	td := messagesTakeDown{ctx: context.WithoutCancel(ctx), fabric: fabricIndex, flights: make([]*messagesInFlight, len(gone))}
+	td := messagesTakeDown{ctx: hostcall.Enter(ctx), fabric: fabricIndex, flights: make([]*messagesInFlight, len(gone))}
 	for i, id := range gone {
 		td.flights[i] = m.beginFlightLocked(id, fabricIndex)
 		td.flights[i].takingDown = make(chan struct{})
@@ -882,7 +893,7 @@ func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.Fabric
 	m.takeDowns = append(m.takeDowns, td)
 	start := !m.takingDown
 	m.takingDown = true
-	m.unlock()
+	m.unlock(ctx)
 	if start {
 		go m.takeDownRemoved()
 	}

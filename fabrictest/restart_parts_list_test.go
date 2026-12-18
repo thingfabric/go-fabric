@@ -138,7 +138,7 @@ func subscribePartsList(ctx context.Context, t *testing.T, p *fabrictest.Pair) (
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
 		}},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-		Updated: func(r *interaction.Report) error { reports <- r; return nil },
+		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 		Sustain: true,
 	})
 	if err != nil {

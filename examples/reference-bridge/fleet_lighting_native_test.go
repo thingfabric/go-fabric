@@ -67,7 +67,7 @@ func newDemoNativeDimmer(name string) *nativeDimmer {
 // dimmable-light.element.ts:19-33), as the host's server; OnOff is the
 // device layer's default server, followed so a switch-on applies OnLevel
 // as a dimmer's does.
-func (d *nativeDimmer) device(opts device.Options) (*device.Device, error) {
+func (d *nativeDimmer) device(ctx context.Context, opts device.Options) (*device.Device, error) {
 	lvl := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: d.src, Features: levelcontroldef.FeatureOnOff | levelcontroldef.FeatureLighting}))
 	l, err := device.NewDimmableLight(context.Background(), opts, levelcontroldef.Declare{HostServer: lvl}, device.WithChangeNotifier(d))
 	if err != nil {
@@ -82,14 +82,14 @@ func (d *nativeDimmer) device(opts device.Options) (*device.Device, error) {
 	d.mu.Unlock()
 	followOnOff(l.Device, srv, func(on bool) {
 		if d.OnOff() != on {
-			d.setOn(on)
+			d.setOn(ctx, on)
 		}
 	})
 	return l.Device, nil
 }
 
 // Level implements [levelcontroldef.NativeRamp].
-func (d *nativeDimmer) Level() (uint8, bool) {
+func (d *nativeDimmer) Level(_ context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.level, true
@@ -97,19 +97,19 @@ func (d *nativeDimmer) Level() (uint8, bool) {
 
 // Ramp implements [levelcontroldef.NativeRamp]: the simulated lamp moves to
 // level over dur in [nativeRampStep] steps, at once for a shorter dur.
-func (d *nativeDimmer) Ramp(_ context.Context, level uint8, dur time.Duration, withOnOff bool) error {
+func (d *nativeDimmer) Ramp(ctx context.Context, level uint8, dur time.Duration, withOnOff bool) error {
 	slog.Info("dimmer.ramp", slog.String("device", d.name), slog.Int("level", int(level)),
 		slog.Duration("over", dur), slog.Bool("with_on_off", withOnOff))
 	d.mu.Lock()
 	d.ramp++
 	ramp, from := d.ramp, d.level
 	d.mu.Unlock()
-	d.rampStep(ramp, from, level, 1, max(int(dur/nativeRampStep), 1))
+	d.rampStep(ctx, ramp, from, level, 1, max(int(dur/nativeRampStep), 1))
 	return nil
 }
 
 // rampStep applies step k of n of a ramp from → to and schedules the next.
-func (d *nativeDimmer) rampStep(ramp uint64, from, to uint8, k, n int) {
+func (d *nativeDimmer) rampStep(ctx context.Context, ramp uint64, from, to uint8, k, n int) {
 	d.mu.Lock()
 	if d.ramp != ramp {
 		d.mu.Unlock()
@@ -117,9 +117,9 @@ func (d *nativeDimmer) rampStep(ramp uint64, from, to uint8, k, n int) {
 	}
 	d.level = uint8(int(from) + (int(to)-int(from))*k/n) //nolint:gosec // between from and to
 	d.mu.Unlock()
-	d.notify()
+	d.notify(ctx)
 	if k < n {
-		time.AfterFunc(nativeRampStep, func() { d.rampStep(ramp, from, to, k+1, n) })
+		time.AfterFunc(nativeRampStep, func() { d.rampStep(ctx, ramp, from, to, k+1, n) })
 	}
 }
 
@@ -142,21 +142,21 @@ func (d *nativeDimmer) OnOff() bool {
 // SetOnOff implements [levelcontrol.OnOff]: a "with On/Off" command
 // switches the light as its OnOff cluster does, and the OnOff server
 // stores and reports the change.
-func (d *nativeDimmer) SetOnOff(_ context.Context, on bool) error {
-	d.setOn(on)
+func (d *nativeDimmer) SetOnOff(ctx context.Context, on bool) error {
+	d.setOn(ctx, on)
 	d.mu.Lock()
 	srv := d.onOff
 	d.mu.Unlock()
-	if srv != nil && srv.Get().OnOff != on {
-		_ = srv.Set(onoffdef.Patch{OnOff: new(on)})
+	if srv != nil && srv.Get(ctx).OnOff != on {
+		_ = srv.Set(ctx, onoffdef.Patch{OnOff: new(on)})
 	}
 	return nil
 }
 
 // setOn switches the lamp; switching on applies OnLevel when one is set
 // (matter.js LevelControlServer.ts:658-670 handleOnOffChange).
-func (d *nativeDimmer) setOn(on bool) {
-	onLevel, has := d.src.OnLevel()
+func (d *nativeDimmer) setOn(ctx context.Context, on bool) {
+	onLevel, has := d.src.OnLevel(ctx)
 	d.mu.Lock()
 	d.on = on
 	if on && has {
@@ -165,5 +165,5 @@ func (d *nativeDimmer) setOn(on bool) {
 	}
 	d.mu.Unlock()
 	slog.Info("dimmer.set", slog.String("device", d.name), slog.Bool("on", on))
-	d.notify()
+	d.notify(ctx)
 }

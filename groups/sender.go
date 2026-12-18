@@ -22,8 +22,8 @@ import (
 
 // The send half of group communication: outbound group sessions, framed,
 // sealed and privacy-obfuscated group messages to the group's multicast
-// address. Mirrors matter.js at db021da0:
-// packages/protocol/src/session/SessionManager.ts:762-794
+// address. Mirrors matter.js at db91886c:
+// packages/protocol/src/session/SessionManager.ts:854-886
 // (groupSessionForAddress), packages/protocol/src/session/GroupSession.ts
 // (create, encode), packages/protocol/src/protocol/MessageExchange.ts:
 // 670-812 (#send on a group session) and packages/protocol/src/groups/

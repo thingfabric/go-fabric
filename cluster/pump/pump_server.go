@@ -44,6 +44,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // DeviceTypePump is the Pump device type (pump.element.ts), which
@@ -272,7 +273,8 @@ func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) 
 // OperationMode, ControlMode) are the [pumpdef.StateSource]'s — the host reports
 // a change through it — and the limits are fixed by [Config.Limits].
 // Each refuses with [specserver.ErrNotHeld]; an empty map changes nothing.
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// ctx is unused: the call changes nothing.
+func (s *Server) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
@@ -315,7 +317,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if v, ok := s.readLimit(attrID); ok {
 		return v, true
 	}
-	st := s.src.PumpState()
+	st := s.src.PumpState(ctx)
 	switch attrID {
 	case pumpdef.AttrPumpStatus:
 		// A bitmap carries only its defined bits.
@@ -456,8 +458,8 @@ func nullableUint32(v *uint32, ceiling uint32) any {
 // setter is therefore called only for a value that differs from what its
 // state read. matter.js notes a change, and runs a reactor, only for a
 // value that differs from the held one
-// (packages/node/src/behavior/state/managed/Datasource.ts:1476-1492 at
-// db021da0, #noteIfChanged); its PumpConfigurationAndControlServer adds
+// (packages/node/src/behavior/state/managed/Datasource.ts:1692-1708 at
+// db91886c, #noteIfChanged); its PumpConfigurationAndControlServer adds
 // no behaviour to a write (packages/node/src/behaviors/
 // pump-configuration-and-control/PumpConfigurationAndControlServer.ts:18).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -467,7 +469,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	}
 	// The held value reaches no veto: the host's veto hears a change only
 	// ([specserver.WriteVeto.Check]).
-	if heldEquals(s.src.PumpState(), attrID, v) {
+	if heldEquals(s.src.PumpState(ctx), attrID, v) {
 		return nil, nil
 	}
 	if err := s.veto.Check(ctx, attrID, spec.Stored(pumpdef.Definition.Attribute(attrID).Type, v)); err != nil {
@@ -569,7 +571,13 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // ([ErrEventUndeclared]), so EventList never under-reports what the server
 // sends; one while the server is not in the topology (no endpoint or no
 // emitter) is [specserver.ErrNotMounted].
-func (s *Server) EmitEvent(eventID datatype.EventID, _ any) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the event emitter gets the entered context. The call is not
+// abortable.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, _ any) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, specserver.ErrNotEmitted, eventID)
 	}
@@ -579,7 +587,7 @@ func (s *Server) EmitEvent(eventID datatype.EventID, _ any) error {
 	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", specserver.ErrNotMounted, eventID)
 	}
-	emitter.MatterEmitEvent(endpoint, pumpdef.ClusterID, eventID, eventPayloads[eventID], s.inst.EventPriority(eventID))
+	emitter.MatterEmitEvent(ctx, endpoint, pumpdef.ClusterID, eventID, eventPayloads[eventID], s.inst.EventPriority(eventID))
 	return nil
 }
 
@@ -594,16 +602,17 @@ func (s *Server) Endpoint() datatype.EndpointNumber {
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // StateSource's: a change the host reports there moves the server's data
 // version, then cb runs — the bridge hears a pull server's change through
-// it. A StateSource that notifies nothing never calls cb.
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// it. A StateSource that notifies nothing never calls cb. cb gets the
+// context the StateSource's notifier handed over.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
+	return n.OnMatterValueChanged(func(ctx context.Context) {
 		s.tracker().Bump()
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	})
 }

@@ -77,7 +77,8 @@ func (d *dial) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-func (d *dial) OnMatterValueChanged(cb func()) func() {
+func (d *dial) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.cbs = append(d.cbs, cb)
@@ -162,7 +163,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		path   im.ConcreteAttributePath
 		change func()
 	}{
-		"onoff.Server Set": {onOffPath, func() { _ = lamp.OnOff().Set(onoffdef.Patch{OnOff: new(true)}) }},
+		"onoff.Server Set": {onOffPath, func() { _ = lamp.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)}) }},
 		"host server":      {knobPath, func() { knob.turn(5) }},
 	} {
 		spy := &reportSpy{}

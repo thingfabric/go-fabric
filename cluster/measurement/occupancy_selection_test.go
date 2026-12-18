@@ -17,7 +17,10 @@ import (
 // changingOccupancy states a selection that a later call changes.
 type changingOccupancy struct{ detectors atomic.Uint32 }
 
-func (*changingOccupancy) MatterBoolValue() (value, observed bool) { return true, true }
+func (*changingOccupancy) MatterBoolValue(_ context.Context) (value, observed bool) {
+	return true, true
+}
+
 func (*changingOccupancy) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }

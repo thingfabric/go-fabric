@@ -246,7 +246,9 @@ func TestLiveOTAProvider(t *testing.T) {
 			GrantFabric: func(node.FabricInfo) bool { return true },
 		}
 	})
-	provider.OnOTAProviderStatus(statuses.add)
+	provider.OnOTAProviderStatus(func(_ context.Context, peer node.OTAPeer, status node.OTAUpdateStatus, version uint32) {
+		statuses.add(peer, status, version)
+	})
 	// The test applier applies in place and reports the update as after a
 	// restart (ota_applier_test.go).
 	applier := newInPlaceOTAApplier()

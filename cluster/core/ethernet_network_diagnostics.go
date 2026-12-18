@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -20,15 +21,18 @@ import (
 // EthernetDiagnosticsCluster.cpp ReadAttribute :69-118 for the nullable
 // three, EncodeU64Value :38-49 and :119-121 for TimeSinceReset, at the
 // harness pin 6170af8461b10b1766044122ac83332c6d00ab20).
+//
+// ctx is the read's, with its cancellation: the host may answer with I/O
+// and give up when the request is gone.
 type EthernetReporter interface {
 	// PHYRate is the interface's current nominal speed.
-	PHYRate() (rate ethdiagdef.PHYRateEnum, ok bool)
+	PHYRate(ctx context.Context) (rate ethdiagdef.PHYRateEnum, ok bool)
 	// FullDuplex is the interface's full-duplex operating status.
-	FullDuplex() (fullDuplex, ok bool)
+	FullDuplex(ctx context.Context) (fullDuplex, ok bool)
 	// CarrierDetect is the Carrier Detect control signal.
-	CarrierDetect() (carrier, ok bool)
+	CarrierDetect(ctx context.Context) (carrier, ok bool)
 	// TimeSinceReset is the time since the interface was reset.
-	TimeSinceReset() (value uint64, ok bool)
+	TimeSinceReset(ctx context.Context) (value uint64, ok bool)
 }
 
 // EthernetNetworkDiagnosticsConfig carries the construction parameters of
@@ -76,25 +80,25 @@ var ErrNilReporter = errors.New("core: a reporter is required")
 type ethernetSource struct{ r EthernetReporter }
 
 // MatterAttribute implements [specserver.Source].
-func (s ethernetSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s ethernetSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case ethdiagdef.AttrPhyRate:
-		if v, ok := s.r.PHYRate(); ok {
+		if v, ok := s.r.PHYRate(ctx); ok {
 			return uint8(v), true
 		}
 		return nil, true
 	case ethdiagdef.AttrFullDuplex:
-		if v, ok := s.r.FullDuplex(); ok {
+		if v, ok := s.r.FullDuplex(ctx); ok {
 			return v, true
 		}
 		return nil, true
 	case ethdiagdef.AttrCarrierDetect:
-		if v, ok := s.r.CarrierDetect(); ok {
+		if v, ok := s.r.CarrierDetect(ctx); ok {
 			return v, true
 		}
 		return nil, true
 	case ethdiagdef.AttrTimeSinceReset:
-		v, ok := s.r.TimeSinceReset()
+		v, ok := s.r.TimeSinceReset(ctx)
 		if !ok {
 			v = 0
 		}

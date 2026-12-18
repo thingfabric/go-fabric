@@ -152,10 +152,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		LocalTemperature:                       new(spec.Nullable[int16]),
 		OutdoorTemperature:                     new(spec.Nullable[int16]),
@@ -364,11 +364,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrThermostatSuggestions].(spec.List[ThermostatSuggestionStruct]); !ok {
 		t.Errorf("ThermostatSuggestions is stored as %T, want its spec.List", values[AttrThermostatSuggestions])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -393,36 +393,36 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleAtomicRequest: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordSystemModeChange(SystemModeChangeEvent{})                // not in the empty definition's EventList: refused
-	if err := bare.RecordSystemModeChange(SystemModeChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSystemModeChange(t.Context(), SystemModeChangeEvent{})   // not in the empty definition's EventList: refused
+	if err := bare.RecordSystemModeChange(t.Context(), SystemModeChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSystemModeChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLocalTemperatureChange(LocalTemperatureChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLocalTemperatureChange(LocalTemperatureChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLocalTemperatureChange(t.Context(), LocalTemperatureChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLocalTemperatureChange(t.Context(), LocalTemperatureChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLocalTemperatureChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordOccupancyChange(OccupancyChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordOccupancyChange(OccupancyChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordOccupancyChange(t.Context(), OccupancyChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordOccupancyChange(t.Context(), OccupancyChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordOccupancyChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSetpointChange(SetpointChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSetpointChange(SetpointChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSetpointChange(t.Context(), SetpointChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSetpointChange(t.Context(), SetpointChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSetpointChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordRunningStateChange(RunningStateChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRunningStateChange(RunningStateChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordRunningStateChange(t.Context(), RunningStateChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordRunningStateChange(t.Context(), RunningStateChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRunningStateChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordRunningModeChange(RunningModeChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRunningModeChange(RunningModeChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordRunningModeChange(t.Context(), RunningModeChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordRunningModeChange(t.Context(), RunningModeChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRunningModeChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordActiveScheduleChange(ActiveScheduleChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordActiveScheduleChange(ActiveScheduleChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordActiveScheduleChange(t.Context(), ActiveScheduleChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordActiveScheduleChange(t.Context(), ActiveScheduleChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordActiveScheduleChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordActivePresetChange(ActivePresetChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordActivePresetChange(ActivePresetChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordActivePresetChange(t.Context(), ActivePresetChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordActivePresetChange(t.Context(), ActivePresetChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordActivePresetChange on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

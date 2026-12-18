@@ -13,7 +13,7 @@
 // the peer's MaxPathsPerInvoke (InvokeBatch), and single commands invoked
 // within one batch duration share an InvokeRequest when the peer takes
 // more than one path (Invoke). The batcher is matter.js's
-// #invokeWithBatching (ClientInteraction.ts:752-1014 at b25ed960).
+// #invokeWithBatching (ClientInteraction.ts:753-1015 at db91886c).
 //
 // The messages are encoded and decoded with im/'s client encoders and
 // decoders, the shapes of matter.js's TLV message definitions.
@@ -37,10 +37,10 @@ import (
 )
 
 // Timeouts of the client. Mirrors matter.js
-// packages/protocol/src/action/client/ClientInteraction.ts at b25ed960:
-// DEFAULT_TIMED_REQUEST_TIMEOUT = 10 s (ClientInteraction.ts:194 at b25ed960)
+// packages/protocol/src/action/client/ClientInteraction.ts at db91886c:
+// DEFAULT_TIMED_REQUEST_TIMEOUT = 10 s (ClientInteraction.ts:194 at db91886c)
 // and DEFAULT_MINIMUM_RESPONSE_TIMEOUT_WITH_FAILSAFE = 30 s
-// (ClientInteraction.ts:195 at b25ed960).
+// (ClientInteraction.ts:195 at db91886c).
 const (
 	DefaultTimedRequestTimeout                = 10 * time.Second
 	DefaultMinimumResponseTimeoutWithFailsafe = 30 * time.Second
@@ -83,8 +83,8 @@ func (e *StatusError) Error() string {
 }
 
 // Interaction is the client side of the Interaction Model towards one
-// peer — matter.js ClientInteraction (ClientInteraction.ts:239-1367 at
-// b25ed960) bound to an exchange [Provider]: a session ([SessionProvider]) or a peer
+// peer — matter.js ClientInteraction (ClientInteraction.ts:240-1368 at
+// db91886c) bound to an exchange [Provider]: a session ([SessionProvider]) or a peer
 // whose sessions come and go ([ForPeer]). It is safe for concurrent use;
 // each call runs on its own exchange.
 type Interaction struct {
@@ -93,8 +93,8 @@ type Interaction struct {
 	log      *slog.Logger
 	clock    clock.Clock
 	rand     func() float64
-	// network is [Config].Network, #network (ClientInteraction.ts:252 at
-	// b25ed960).
+	// network is [Config].Network, #network (ClientInteraction.ts:253 at
+	// db91886c).
 	network string
 	// maxReport is the report bound of its exchanges
 	// ([Config].MaxReportBytesPerSession).
@@ -105,11 +105,11 @@ type Interaction struct {
 	attemptHook func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error)
 
 	// closeMu guards closed and the in-flight count's Add against Close;
-	// inflight is #interactions (ClientInteraction.ts:245-246 at b25ed960),
-	// one per running exchange; abort is #abort (ClientInteraction.ts:249 at
-	// b25ed960), aborted by close (ClientInteraction.ts:311 at b25ed960),
+	// inflight is #interactions (ClientInteraction.ts:246-247 at db91886c),
+	// one per running exchange; abort is #abort (ClientInteraction.ts:250 at
+	// db91886c), aborted by close (ClientInteraction.ts:312 at db91886c),
 	// which every running exchange's context follows
-	// (ClientInteraction.ts:1269 at b25ed960).
+	// (ClientInteraction.ts:1270 at db91886c).
 	closeMu  sync.Mutex
 	closed   error
 	inflight sync.WaitGroup
@@ -117,7 +117,7 @@ type Interaction struct {
 	abortFn  context.CancelCauseFunc
 
 	// batchMu guards the batcher: lanes is #batchLanes and nextCommandRef
-	// #nextCommandRef (ClientInteraction.ts:255-256 at b25ed960).
+	// #nextCommandRef (ClientInteraction.ts:256-257 at db91886c).
 	batchMu        sync.Mutex
 	lanes          map[string]*batchLane
 	nextCommandRef uint16
@@ -127,15 +127,15 @@ type Interaction struct {
 	// estMu guards established: #established, the subscriptions this
 	// interaction established — each inner peer subscription and each
 	// returned one — removed again once it closed
-	// (packages/protocol/src/action/client/ClientInteraction.ts:248, :1121,
-	// :1129, :1169, :1190 at b25ed960).
+	// (packages/protocol/src/action/client/ClientInteraction.ts:249, :1122,
+	// :1130, :1170, :1191 at db91886c).
 	estMu       sync.Mutex
 	established map[*Subscription]struct{}
 }
 
 // ErrClosed is the reason of [Interaction.Close] without one — matter.js
-// ClosedError "Interaction component closed" (ClientInteraction.ts:286-288
-// at b25ed960).
+// ClosedError "Interaction component closed" (ClientInteraction.ts:287-289
+// at db91886c).
 var ErrClosed = errors.New("interaction: interaction component closed")
 
 // Config configures an [Interaction] — what matter.js ClientInteraction
@@ -155,12 +155,12 @@ type Config struct {
 	Rand func() float64
 	// Network is the network profile of every request that names none —
 	// matter.js ClientInteractionContext.network
-	// (ClientInteraction.ts:181 at b25ed960), the field #network
-	// (ClientInteraction.ts:252 at b25ed960) set in the constructor
-	// (ClientInteraction.ts:271 at b25ed960), applied as
+	// (ClientInteraction.ts:181 at db91886c), the field #network
+	// (ClientInteraction.ts:253 at db91886c) set in the constructor
+	// (ClientInteraction.ts:272 at db91886c), applied as
 	// `request.network ?? this.#network` to the exchange
-	// (ClientInteraction.ts:1273 at b25ed960) and to the batch lane of a
-	// command (ClientInteraction.ts:773 at b25ed960): a command without a network and one
+	// (ClientInteraction.ts:1274 at db91886c) and to the batch lane of a
+	// command (ClientInteraction.ts:774 at db91886c): a command without a network and one
 	// naming this network share a batch. "" is the peer's medium profile.
 	Network string
 	// MaxReportBytesPerSession bounds the report chunks the session's
@@ -204,8 +204,8 @@ func (c *Interaction) Session() *exchange.Session { return c.provider.Session() 
 // message with expected processing time ept: our retransmissions, ept and
 // the 5 s buffer, plus — with includeSending — the peer's retransmissions
 // back to us. Mirrors matter.js ClientInteraction.maximumPeerResponseTime
-// (packages/protocol/src/action/client/ClientInteraction.ts:1357-1358 at
-// b25ed960), the provider's computation (review II, R2-P6-doc-2906).
+// (packages/protocol/src/action/client/ClientInteraction.ts:1358-1359 at
+// db91886c), the provider's computation (review II, R2-P6-doc-2906).
 func (c *Interaction) MaximumPeerResponseTime(ept time.Duration, includeSending bool) time.Duration {
 	return c.provider.MaximumPeerResponseTime(ept, includeSending)
 }
@@ -216,8 +216,8 @@ func (c *Interaction) MaximumPeerResponseTime(ept time.Duration, includeSending 
 // exchange is aborted with reason, and Close returns once they have
 // ended. Later interactions fail with reason; nil is [ErrClosed].
 // Idempotent; the first reason stays. Mirrors matter.js
-// packages/protocol/src/action/client/ClientInteraction.ts:285-315 at
-// b25ed960 (ClientInteraction.close).
+// packages/protocol/src/action/client/ClientInteraction.ts:286-316 at
+// db91886c (ClientInteraction.close).
 func (c *Interaction) Close(reason error) {
 	if reason == nil {
 		reason = ErrClosed
@@ -231,7 +231,7 @@ func (c *Interaction) Close(reason error) {
 	c.closeEstablished()
 	// The queued commands are rejected, then the interaction aborts before
 	// it waits for what is in flight, so an in-flight batch cancels instead
-	// of running to completion (ClientInteraction.ts:300-311 at b25ed960).
+	// of running to completion (ClientInteraction.ts:301-312 at db91886c).
 	c.closeBatches(reason)
 	c.abortFn(reason)
 	c.inflight.Wait()
@@ -243,7 +243,7 @@ func (c *Interaction) Close(reason error) {
 // either is in the set Close snapshots or sees the interaction closed:
 // then it is closed once registered and register returns the close
 // reason, so no subscription outlives the interaction
-// (ClientInteraction.ts:1121, :1129, :1169, :1190 at b25ed960).
+// (ClientInteraction.ts:1122, :1130, :1170, :1191 at db91886c).
 //
 // add runs outside closeMu, and s is in the set from before it runs, so
 // a Close on another goroutine — the interaction's, or one that reaches s
@@ -287,7 +287,7 @@ func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 }
 
 // closeEstablished closes the subscriptions the interaction established —
-// the first step of Close (ClientInteraction.ts:293-298 at b25ed960).
+// the first step of Close (ClientInteraction.ts:294-299 at db91886c).
 func (c *Interaction) closeEstablished() {
 	c.estMu.Lock()
 	subs := make([]*Subscription, 0, len(c.established))
@@ -304,7 +304,7 @@ func (c *Interaction) closeEstablished() {
 // interaction's peer in the registry, whichever interaction established
 // it — what a disabled node runs for its subscriptions (ClientNode.disable
 // closes its node interaction, packages/node/src/node/ClientNode.ts:274-288,
-// :326-340 at b25ed960). Close closes only those the interaction
+// :326-340 at db91886c). Close closes only those the interaction
 // established.
 func (c *Interaction) CloseSubscriptions() {
 	if c.subs == nil || c.provider == nil {
@@ -476,7 +476,7 @@ func (m *messenger) sendStatus(ctx context.Context, status contract.Status) erro
 
 // sendInvalidSubscription sends a StatusResponse INVALID_SUBSCRIPTION
 // whose wait for the acknowledgement ackWaitAbort ends — sendInvalidSubscription
-// (InteractionMessenger.ts:1094-1104 at b25ed960).
+// (InteractionMessenger.ts:1112-1122 at db91886c).
 func (m *messenger) sendInvalidSubscription(ackWaitAbort <-chan struct{}) error {
 	enc := tlv.NewEncoder()
 	im.StatusResponse{Status: contract.StatusInvalidSubscription}.MarshalTLV(enc)

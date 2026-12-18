@@ -20,30 +20,30 @@ import (
 // faultHost is a host's fault port with matter.js's convenience methods:
 // register appends a fault not yet active, clear removes one
 // (GeneralDiagnosticsServer.ts registerHardwareFault, clearHardwareFault
-// and their radio and network siblings, :296-411 at db021da0), each
+// and their radio and network siblings, :296-411 at db91886c), each
 // followed by the notification a host fires after a change.
 type faultHost struct {
 	mu     sync.Mutex
 	faults contract.Faults
-	cbs    []func()
+	cbs    []func(context.Context)
 	// underLock fires the callbacks while mu is held, the lock
 	// MatterActiveFaults takes; onSubscribe fires a callback at once.
 	underLock, onSubscribe bool
 }
 
-func (h *faultHost) MatterActiveFaults() contract.Faults {
+func (h *faultHost) MatterActiveFaults(context.Context) contract.Faults {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return contract.Faults{Hardware: slices.Clone(h.faults.Hardware), Radio: slices.Clone(h.faults.Radio), Network: slices.Clone(h.faults.Network)}
 }
 
-func (h *faultHost) OnMatterValueChanged(cb func()) func() {
+func (h *faultHost) OnMatterValueChanged(cb func(context.Context)) func() {
 	h.mu.Lock()
 	h.cbs = append(h.cbs, cb)
 	n := len(h.cbs) - 1
 	h.mu.Unlock()
 	if h.onSubscribe {
-		cb()
+		cb(context.Background())
 	}
 	return func() {
 		h.mu.Lock()
@@ -64,7 +64,7 @@ func (h *faultHost) change(edit func(f *contract.Faults)) {
 	}
 	for _, cb := range cbs {
 		if cb != nil {
-			cb()
+			cb(context.Background())
 		}
 	}
 }
@@ -124,7 +124,7 @@ func toU8[E ~uint8](in []E) []uint8 {
 	return out
 }
 
-func (e *faultEvents) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, pri contract.EventPriority) {
+func (e *faultEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, pri contract.EventPriority) {
 	if clusterID != gendiagClusterID || pri != contract.EventPriorityCritical {
 		return
 	}
@@ -351,7 +351,7 @@ func TestGeneralDiagnosticsFaultsHostCallbacks(t *testing.T) {
 		g, host, events := newFaultDevice(t)
 		g.Stop()
 		host.mu.Lock()
-		detached := !slices.ContainsFunc(host.cbs, func(cb func()) bool { return cb != nil })
+		detached := !slices.ContainsFunc(host.cbs, func(cb func(context.Context)) bool { return cb != nil })
 		host.mu.Unlock()
 		if !detached {
 			t.Fatal("Stop left the host's notifier attached")

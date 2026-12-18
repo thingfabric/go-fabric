@@ -38,7 +38,7 @@ func notify(origins ...contract.Origin) func(tb testing.TB, srv contract.Cluster
 			tb.Fatalf("%T is not the notifying server", srv)
 		}
 		for _, o := range origins {
-			n.NotifyFrom(o, 0)
+			n.NotifyFrom(tb.Context(), o, 0)
 		}
 	}
 }

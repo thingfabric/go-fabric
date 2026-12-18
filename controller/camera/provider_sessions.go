@@ -223,11 +223,15 @@ type providerNodes interface {
 // requestorTable is the controller's WebRtcTransportRequestor: its
 // endpoint, the OriginatingEndpointID of every offer, and its session
 // table.
+//
+// upsert and remove are the requestor's host setters
+// (camera.Requestor.UpsertSession, RemoveSession): ctx is the caller's
+// where one reaches the change, the service's values otherwise.
 type requestorTable interface {
 	endpointID() datatype.EndpointNumber
 	sessions() []wrdef.WebRTCSessionStruct
-	upsert(wrdef.WebRTCSessionStruct) error
-	remove(wrdef.SessionKey)
+	upsert(ctx context.Context, s wrdef.WebRTCSessionStruct) error
+	remove(ctx context.Context, k wrdef.SessionKey)
 }
 
 // providerSessions is this controller's side of the WebRTC sessions it
@@ -244,6 +248,11 @@ type providerSessions struct {
 	// cleanup is the context a cleanup end runs under: detached, within
 	// the cleanup budget.
 	cleanup func(context.Context) (context.Context, context.CancelFunc)
+	// values is the service's values (its life without the
+	// cancellation): the context of a requestor-table change no caller's
+	// context reaches — an offer's answer at its arrival, a session a
+	// report dropped. nil is context.Background().
+	values context.Context //nolint:containedctx // the service's values for the requestor table's host setters
 
 	mu     sync.Mutex
 	offers map[providerKey]*sentOffer
@@ -552,7 +561,7 @@ func (p *providerSessions) newSession(ctx context.Context, t target, fields spec
 	resp, err := p.send(ctx, t, fields, a.learn)
 	if err != nil {
 		// The camera holds a session only this scope knows the id of.
-		if a.forget() {
+		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 			p.endWithinBudget(ctx, p.cleanup, t, a.id)
 		}
 		return nil, err
@@ -561,7 +570,8 @@ func (p *providerSessions) newSession(ctx context.Context, t target, fields spec
 	if !ok {
 		return nil, stackError("the offer did not return a WebRTCSessionID for node 0x%016X", t.nodeID)
 	}
-	a.learn(resp) // registers the session unless its arrival did
+	// learn registers the session unless its arrival did.
+	a.learn(resp) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	if a.isRefused() {
 		// Answered once the service's Close began: no one would end it.
 		p.endWithinBudget(ctx, p.cleanup, t, id)
@@ -572,7 +582,7 @@ func (p *providerSessions) newSession(ctx context.Context, t target, fields spec
 		// the result are the same message, and the clock retry follows
 		// only an INVALID_IN_STATE status, which carries no id. Should it
 		// break, neither session can be routed: both are ended.
-		if a.forget() {
+		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 			p.endWithinBudget(ctx, p.cleanup, t, a.id)
 		}
 		p.endWithinBudget(ctx, p.cleanup, t, id)
@@ -661,7 +671,7 @@ func (a *arrivedSession) learn(resp any) {
 	if po, ok := a.fields.(wpdef.ProvideOfferRequest); ok {
 		a.withdraw = a.p.offerSent(k, po.Sdp)
 	}
-	a.upsertErr = a.p.requestor.upsert(a.session)
+	a.upsertErr = a.p.requestor.upsert(a.p.valuesOr(), a.session)
 	a.held = a.upsertErr == nil
 }
 
@@ -698,7 +708,7 @@ func (a *arrivedSession) forget() bool {
 		return false
 	}
 	if a.held {
-		a.p.requestor.remove(wrdef.KeyOf(a.session))
+		a.p.requestor.remove(a.p.valuesOr(), wrdef.KeyOf(a.session))
 		a.held = false
 	}
 	if a.withdraw != nil {
@@ -741,7 +751,7 @@ func (p *providerSessions) reOffer(ctx context.Context, t target, fields wpdef.P
 		return nil, ErrClosed
 	}
 	if session, ok := p.trackableSession(t, fields, resp); ok && !p.tracks(k) {
-		if err := p.requestor.upsert(session); err != nil {
+		if err := p.requestor.upsert(ctx, session); err != nil {
 			p.log.WarnContext(ctx, "camera.reoffer.untracked", slog.Int("webrtc_session_id", int(k.id)), slog.Any("err", err))
 		}
 	}
@@ -845,7 +855,7 @@ func (p *providerSessions) sendEndSession(t target, id uint16) func(context.Cont
 		return invokeEndSession(ctx, func(ctx context.Context) error {
 			_, err := p.nodes.invokeProvider(ctx, t, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUserHangup})
 			return err
-		}, func(bool) { p.removeTracked(t, id) })
+		}, func(bool) { p.removeTracked(t, id) }) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	}
 }
 
@@ -856,7 +866,7 @@ func (p *providerSessions) sendEndSession(t target, id uint16) func(context.Cont
 func (p *providerSessions) removeTracked(t target, id uint16) {
 	k := p.key(t, id)
 	if s, ok := trackedSessionOf(p.requestor.sessions(), k); ok {
-		p.requestor.remove(wrdef.KeyOf(s))
+		p.requestor.remove(p.valuesOr(), wrdef.KeyOf(s))
 	}
 	p.sessionEnded(k)
 }
@@ -893,7 +903,7 @@ func (p *providerSessions) nodeRemoved(nodeID datatype.NodeID) {
 	}
 	for _, s := range p.requestor.sessions() {
 		if s.PeerNodeId == nodeID && s.FabricIndex == p.fabricIndex {
-			p.requestor.remove(wrdef.KeyOf(s))
+			p.requestor.remove(p.valuesOr(), wrdef.KeyOf(s))
 			p.sessionEnded(providerKey{id: s.Id, fabricIndex: s.FabricIndex, peerNodeID: s.PeerNodeId, peerEP: s.PeerEndpointId})
 		}
 	}
@@ -909,4 +919,13 @@ func (p *providerSessions) requestorSessionIDs(nodeID datatype.NodeID, endpointI
 		}
 	}
 	return out
+}
+
+// valuesOr is p.values, context.Background() when none was set (a table
+// built without a service, in a test).
+func (p *providerSessions) valuesOr() context.Context {
+	if p.values == nil {
+		return context.Background()
+	}
+	return p.values
 }

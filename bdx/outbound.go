@@ -12,16 +12,26 @@ import (
 
 // flowHooks are a flow's observables (flow/Flow.ts:21-23): progressInfo,
 // progressFinished and progressCancelled.
+//
+// ctx is the transfer's context without its cancellation, the one every
+// hook gets: an observer is told what happened, while the transfer's own
+// ctx keeps governing the transfer.
 type flowHooks struct {
+	ctx context.Context //nolint:containedctx // the transfer's values for its observers
 	// progress is told the bytes transferred and the transfer's size (nil
 	// while unknown) once the transfer is negotiated, after every chunk but
 	// the last, and once more after the last (Flow.ts:125, :133, :135).
-	progress func(transferred uint64, total *uint64)
+	progress func(ctx context.Context, transferred uint64, total *uint64)
 	// finished is told the bytes transferred once the transfer is
 	// finalized (Flow.ts:140-141).
-	finished func(total uint64)
+	finished func(ctx context.Context, total uint64)
 	// cancelled runs when the transfer fails (Flow.ts:143-145).
-	cancelled func()
+	cancelled func(ctx context.Context)
+}
+
+// newFlowHooks are the hooks of a transfer run under ctx.
+func newFlowHooks(ctx context.Context, progress func(context.Context, uint64, *uint64), finished func(context.Context, uint64), cancelled func(context.Context)) flowHooks {
+	return flowHooks{ctx: context.WithoutCancel(ctx), progress: progress, finished: finished, cancelled: cancelled}
 }
 
 // capBlockSizeToTransport caps a negotiated block size to what one message
@@ -102,7 +112,7 @@ func validateCounter(got, want uint32) error {
 
 func (f *outboundFlow) emit() {
 	if f.hooks.progress != nil {
-		f.hooks.progress(f.transferred, f.dataLength)
+		f.hooks.progress(f.hooks.ctx, f.transferred, f.dataLength)
 	}
 }
 
@@ -291,11 +301,11 @@ func (f *outboundFlow) finish(total uint64) {
 	if !f.finalEmitted {
 		f.finalEmitted = true
 		if f.hooks.progress != nil {
-			f.hooks.progress(total, f.dataLength)
+			f.hooks.progress(f.hooks.ctx, total, f.dataLength)
 		}
 	}
 	if f.hooks.finished != nil {
-		f.hooks.finished(total)
+		f.hooks.finished(f.hooks.ctx, total)
 	}
 }
 
@@ -317,7 +327,7 @@ func (f *outboundFlow) cancel() {
 	}
 	f.end = endCancelled
 	if f.hooks.cancelled != nil {
-		f.hooks.cancelled()
+		f.hooks.cancelled(f.hooks.ctx)
 	}
 }
 

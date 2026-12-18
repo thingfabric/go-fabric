@@ -76,7 +76,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 	if _, st := invoke(s, tdir.CmdAddNetwork, tdir.AddNetworkRequest{OperationalDataset: dataset2}); st != contract.StatusFailure {
 		t.Errorf("failing save: %v, want FAILURE", st)
 	}
-	mustT(t, s.SetPreferredExtendedPanID(nil))
+	mustT(t, s.SetPreferredExtendedPanID(context.Background(), nil))
 	if _, st := invoke(s, tdir.CmdRemoveNetwork, tdir.RemoveNetworkRequest{ExtendedPanId: exPanID1}); st != contract.StatusFailure {
 		t.Errorf("failing removal: %v, want FAILURE", st)
 	}
@@ -121,23 +121,23 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	}
 	storeDirectly(t, s, store, exPanID1, dataset1)
 	storeDirectly(t, s, store, exPanID2, dataset2)
-	mustT(t, s.SetPreferredExtendedPanID(exPanID1))
-	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != contract.StatusConstraintError {
+	mustT(t, s.SetPreferredExtendedPanID(context.Background(), exPanID1))
+	if err := s.SetPreferredExtendedPanID(context.Background(), exPanID3); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("unknown preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != contract.StatusConstraintError {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
-	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(context.Background(), specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
+	if err := s.SetAttributes(context.Background(), specbase.Values{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
 	cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrThreadNetworks)
-	mustT(t, s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(specbase.Values{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(context.Background(), specbase.Values{tdir.AttrThreadNetworks: cur}))
+	if err := s.SetAttributes(context.Background(), specbase.Values{tdir.AttrThreadNetworks: spec.List[tdir.ThreadNetworkStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
-	mustT(t, s.SetAttributes(specbase.Values{}))
+	mustT(t, s.SetAttributes(context.Background(), specbase.Values{}))
 	if _, err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != contract.StatusUnsupportedWrite {
 		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedWrite)
 	}
@@ -172,17 +172,17 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
 	before := s.MatterDataVersion()
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	if s.MatterDataVersion() == before {
 		t.Error("the data version did not move")
 	}
 	if _, err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
 		t.Error("Ssid was written")
 	}
-	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: testSSID}); err != nil {
+	if err := s.SetAttributes(context.Background(), specbase.Values{wdef.AttrSsid: testSSID}); err != nil {
 		t.Errorf("the served Ssid again: %v", err)
 	}
-	if err := s.SetAttributes(specbase.Values{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(context.Background(), specbase.Values{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("PassphraseSurrogate as bytes: %v, want ErrNotHeld", err)
 	}
 }

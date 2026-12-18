@@ -36,9 +36,9 @@ type FabricRecord struct {
 	RootPublicKey []byte
 	// RootCert is the full Matter Certificate TLV envelope received via
 	// AddTrustedRootCertificate (Matter §11.18.7.12). Mirrors matter.js
-	// `Fabric.rootCert` (Fabric.ts:70 at db021da0); served verbatim as
+	// `Fabric.rootCert` (Fabric.ts:70 at db91886c); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
-	// (matter.js OperationalCredentialsServer.ts:470-472). Apple Home
+	// (matter.js OperationalCredentialsServer.ts:471-473). Apple Home
 	// validates every entry as a Matter Certificate TLV and silently
 	// drops the entire ReportData stream on schema mismatch.
 	//
@@ -163,8 +163,8 @@ func (p FabricPending) String() string {
 // no free slot exists.
 //
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
-// monotonic-counter strategy (FabricManager.ts:178-179, :194-199 at
-// db021da0): a persisted counter advances after each successful AddFabric so
+// monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
+// db91886c): a persisted counter advances after each successful AddFabric so
 // a freshly-removed index is not immediately reused — Apple Home caches
 // fabric metadata by fabricIndex and may conflate old and new entries on
 // rapid re-use. Falls back to the lowest-free-slot scan when the counter
@@ -317,8 +317,8 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // UpdateNOC installs a NOC that may carry a new NodeID for the same
 // fabric; the stored row must follow so destinationID resolution and
 // the operational mDNS instance name (<compressedID>-<nodeID>) match
-// the new certificate. Mirrors matter.js Fabric.ts:579-596, :629-637
-// at db021da0 lifting nodeId from the new NOC into the rebuilt
+// the new certificate. Mirrors matter.js Fabric.ts:588-605, :638-646
+// at db91886c lifting nodeId from the new NOC into the rebuilt
 // fabric. Returns [ErrFabricNotFound] when no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `
@@ -786,7 +786,7 @@ func (s *Store) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricInd
 // from matter_metadata and verifies the candidate is actually free. If the
 // counter points at an occupied slot it advances until it finds a free one.
 // Returns [ErrFabricExhausted] when all 254 slots are taken.
-// Mirrors matter.js FabricManager.ts:178-179 at db021da0 — allocate from
+// Mirrors matter.js FabricManager.ts:207-208 at db91886c — allocate from
 // #nextFabricIndex then bump.
 func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
 	candidate, err := getNextFabricIndexFromMetadata(ctx, tx)

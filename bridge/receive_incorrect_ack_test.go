@@ -27,9 +27,9 @@ import (
 // of it is acknowledged as a duplicate and not processed either; a
 // standalone acknowledgement that names another counter is ignored and
 // clears nothing. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:526-533 at db021da0
-// ("Incorrect ack received", the standalone ack excepted at :528-529), the
-// duplicate branch at :501-511; matter.js has no test of it (Fable's note,
+// packages/protocol/src/protocol/MessageExchange.ts:539-546 at db91886c
+// ("Incorrect ack received", the standalone ack excepted at :541-542), the
+// duplicate branch at :514-524; matter.js has no test of it (Fable's note,
 // Q4), so the case is this module's own.
 func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 	t.Parallel()
@@ -111,8 +111,8 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 // of that exchange only. A standalone acknowledgement on an exchange with
 // nothing outstanding that names the counter of another exchange's
 // outstanding message leaves that message in retransmission. Mirrors
-// matter.js packages/protocol/src/protocol/MessageExchange.ts:521-542 at
-// db021da0: the acknowledgement is evaluated inside its exchange.
+// matter.js packages/protocol/src/protocol/MessageExchange.ts:534-555 at
+// db91886c: the acknowledgement is evaluated inside its exchange.
 func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -192,8 +192,8 @@ func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 // answered, the response kept; a standalone acknowledgement of another
 // counter is ignored. matter.js runs PASE and CASE exchanges through the
 // same MessageExchange.onMessageReceived
-// (packages/protocol/src/protocol/MessageExchange.ts:475-563 at db021da0,
-// the rules at :521-534; Fable's note, Q1).
+// (packages/protocol/src/protocol/MessageExchange.ts:488-576 at db91886c,
+// the rules at :534-547; Fable's note, Q1).
 func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

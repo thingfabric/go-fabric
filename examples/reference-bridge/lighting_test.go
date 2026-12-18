@@ -28,7 +28,7 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lamp := newDemoCeilingLight("ceiling")
-		d, err := lamp.device(part("demo:ceiling:test"))
+		d, err := lamp.device(t.Context(), part("demo:ceiling:test"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -50,12 +50,12 @@ func TestCeilingLightRampsThroughTheEngine(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if level, _ := lamp.CurrentLevel(); level < 167 || level > 187 {
+		if level, _ := lamp.CurrentLevel(ctx); level < 167 || level > 187 {
 			t.Errorf("after 1 s the level is %d, want about 177 (127 → 227 in 2 s)", level)
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if level, _ := lamp.CurrentLevel(); level != 227 {
+		if level, _ := lamp.CurrentLevel(ctx); level != 227 {
 			t.Errorf("after 2 s the level is %d, want 227", level)
 		}
 

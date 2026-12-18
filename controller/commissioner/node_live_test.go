@@ -58,7 +58,7 @@ func TestCommissionLiveThroughMulticast(t *testing.T) {
 		found *discovery.Device
 		seen  []string
 	)
-	_, err = c.scanner.FindCommissionable(ctx, discovery.ByVendorProduct(0xFFF1, 0x8001), func(d discovery.Device) {
+	_, err = c.scanner.FindCommissionable(ctx, discovery.ByVendorProduct(0xFFF1, 0x8001), func(_ context.Context, d discovery.Device) {
 		if d.D == ownD && strings.EqualFold(d.InstanceID, instance) {
 			found = &d
 			cancel()

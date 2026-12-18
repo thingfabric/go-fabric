@@ -27,7 +27,7 @@ func TestMatterCloseStopsTheTimers(t *testing.T) {
 	ran := 0
 	s.mu.Lock()
 	for _, slot := range []*timerSlot{&s.debounceTimer, &s.longPressTimer, &s.multiPressTimer} {
-		s.startTimer(slot, time.Second, func() { ran++ })
+		s.startTimer(context.Background(), slot, time.Second, func(context.Context) { ran++ })
 	}
 	s.mu.Unlock()
 	if n := clk.Pending(); n != 3 {

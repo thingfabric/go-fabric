@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // CommodityPrice (0x0095). One chip source carries its rules, cited below
@@ -67,8 +68,13 @@ type CommodityPriceServer struct {
 
 	// mu guards the full prices — the attributes are served without
 	// their descriptions and components, the detailed requests with them
-	// (CommodityPriceCluster.cpp:296, :301, :344, :367).
+	// (CommodityPriceCluster.cpp:296, :301, :344, :367). Nothing is told
+	// under it, so an observer or an event hook may call the server back:
+	// a price is stored under mu through a [specserver.Tx] committed after
+	// mu is released, and its PriceChange raised into events, emitted
+	// after mu is released in the order raised.
 	mu       sync.Mutex
+	events   eventQueue
 	endpoint datatype.EndpointNumber
 	current  *cp.CommodityPriceStruct
 	forecast []cp.CommodityPriceStruct
@@ -165,52 +171,76 @@ func validatePrice(p cp.CommodityPriceStruct) error {
 
 // SetTariffUnit records the TariffUnit; a value outside the enum is
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:381-389).
-func (s *CommodityPriceServer) SetTariffUnit(unit cp.TariffUnitEnum) error {
-	return s.setTariffUnit(nil, unit)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *CommodityPriceServer) SetTariffUnit(ctx context.Context, unit cp.TariffUnitEnum) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setTariffUnit(ctx, nil, unit)
 }
 
 // setTariffUnit is [CommodityPriceServer.SetTariffUnit] as a part of the
 // host set tx collects; nil outside one.
-func (s *CommodityPriceServer) setTariffUnit(tx *specserver.Tx, unit cp.TariffUnitEnum) error {
+func (s *CommodityPriceServer) setTariffUnit(ctx context.Context, tx *specserver.Tx, unit cp.TariffUnitEnum) error {
 	if unit > cp.TariffUnitKVAh {
 		return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum")
 	}
-	return s.set(tx, cp.AttrTariffUnit, unit)
+	return s.set(ctx, tx, cp.AttrTariffUnit, unit)
 }
 
 // SetCurrency records the Currency; nil is null, a currency above 999
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:391-408).
-func (s *CommodityPriceServer) SetCurrency(c *cp.Currency) error {
-	return s.setCurrency(nil, c)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *CommodityPriceServer) SetCurrency(ctx context.Context, c *cp.Currency) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setCurrency(ctx, nil, c)
 }
 
 // setCurrency is [CommodityPriceServer.SetCurrency] as a part of the host
 // set tx collects; nil outside one.
-func (s *CommodityPriceServer) setCurrency(tx *specserver.Tx, c *cp.Currency) error {
+func (s *CommodityPriceServer) setCurrency(ctx context.Context, tx *specserver.Tx, c *cp.Currency) error {
 	if c == nil {
-		return s.set(tx, cp.AttrCurrency, nil)
+		return s.set(ctx, tx, cp.AttrCurrency, nil)
 	}
 	if c.Currency > commodityPriceMaxCurrencyValue {
 		return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: Currency above 999")
 	}
-	return s.set(tx, cp.AttrCurrency, *c)
+	return s.set(ctx, tx, cp.AttrCurrency, *c)
 }
 
 // SetCurrentPrice records the CurrentPrice — nil is null — and emits
 // PriceChange carrying it without its description or components
 // (CommodityPriceCluster.cpp:410-436, GeneratePriceChangeEvent :457-469).
 // A price ValidatePrice refuses leaves the attribute as it was.
-func (s *CommodityPriceServer) SetCurrentPrice(p *cp.CommodityPriceStruct) error {
-	return s.setCurrentPrice(nil, p)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *CommodityPriceServer) SetCurrentPrice(ctx context.Context, p *cp.CommodityPriceStruct) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setCurrentPrice(ctx, nil, p)
 }
 
 // setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
 // the host set tx collects; nil outside one.
-func (s *CommodityPriceServer) setCurrentPrice(tx *specserver.Tx, p *cp.CommodityPriceStruct) error {
+func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserver.Tx, p *cp.CommodityPriceStruct) (err error) {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
 		}
+	}
+	// Nothing is told under mu (reentry): the stores go through tx, and
+	// the event is raised into events ([eventQueue]). The call's own tx is
+	// committed after mu is released and the event emitted after it, an
+	// emit error the call's; a caller's tx — the host set SetAttributes
+	// collects — is committed by that caller, which emits after it.
+	if tx == nil {
+		tx = s.srv.Begin(ctx)
+		defer func() {
+			tx.Commit()
+			err = errors.Join(err, s.events.emit(ctx, s.srv))
+		}()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -226,29 +256,28 @@ func (s *CommodityPriceServer) setCurrentPrice(tx *specserver.Tx, p *cp.Commodit
 	}
 	// The store first: a value it refuses leaves the price the detail
 	// request answers as it was (review II, R2-P6-err-1612).
-	if err := s.set(tx, cp.AttrCurrentPrice, stored); err != nil {
+	if err := s.set(ctx, tx, cp.AttrCurrentPrice, stored); err != nil {
 		return err
 	}
 	s.current = current
-	// A server not in the topology (specserver.ErrNotMounted) has no event log
-	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(cp.EventPriceChange, event); !errors.Is(err, specserver.ErrNotMounted) {
-		return err
-	}
-	return nil
+	return s.events.raise(ctx, s.srv, cp.EventPriceChange, event)
 }
 
 // SetForecast records the PriceForecast: FORE only, at most 56 entries,
 // each one ValidatePrice accepts (CommodityPriceCluster.cpp:439-455,
 // PriceStorage::Set :116-137). The attribute carries the entries without
 // their descriptions and components (:298-304).
-func (s *CommodityPriceServer) SetForecast(forecast []cp.CommodityPriceStruct) error {
-	return s.setForecast(nil, forecast)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *CommodityPriceServer) SetForecast(ctx context.Context, forecast []cp.CommodityPriceStruct) error {
+	ctx = hostcall.Enter(ctx)
+	return s.setForecast(ctx, nil, forecast)
 }
 
 // setForecast is [CommodityPriceServer.SetForecast] as a part of the host
 // set tx collects; nil outside one.
-func (s *CommodityPriceServer) setForecast(tx *specserver.Tx, forecast []cp.CommodityPriceStruct) error {
+func (s *CommodityPriceServer) setForecast(ctx context.Context, tx *specserver.Tx, forecast []cp.CommodityPriceStruct) error {
 	if !s.HasFeature(cp.FeatureForecasting) {
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
@@ -260,13 +289,19 @@ func (s *CommodityPriceServer) setForecast(tx *specserver.Tx, forecast []cp.Comm
 			return err
 		}
 	}
+	// Nothing is told under mu (reentry): the store goes through tx — the
+	// caller's, or one of the call's own, committed after mu is released.
+	if tx == nil {
+		tx = s.srv.Begin(ctx)
+		defer tx.Commit()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	filtered := make([]cp.CommodityPriceStruct, len(forecast))
 	for i, p := range forecast {
 		filtered[i] = filterDetails(p, 0)
 	}
-	if err := s.set(tx, cp.AttrPriceForecast, filtered); err != nil {
+	if err := s.set(ctx, tx, cp.AttrPriceForecast, filtered); err != nil {
 		return err // the forecast the detail request answers stays as it was (R2-P6-err-1612)
 	}
 	s.forecast = make([]cp.CommodityPriceStruct, len(forecast))
@@ -367,8 +402,9 @@ func (s *CommodityPriceServer) MatterDataVersion() datatype.DataVersion {
 	return s.srv.MatterDataVersion()
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *CommodityPriceServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -392,8 +428,8 @@ func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.
 
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects; nil outside one.
-func (s *CommodityPriceServer) set(tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
-	return setIn(s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
+func (s *CommodityPriceServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

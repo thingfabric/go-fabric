@@ -73,19 +73,19 @@ type liveRegHooks struct {
 
 // observe registers the recorder on every node of r.
 func (h *liveRegHooks) observe(r *client.Registry) {
-	r.OnNodeSubscriptionAlive(func(*client.Node) {
+	r.OnNodeSubscriptionAlive(func(context.Context, *client.Node) {
 		h.mu.Lock()
 		h.alive++
 		h.mu.Unlock()
 	})
-	r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+	r.OnNodeEvent(func(_ context.Context, _ *client.Node, e client.RecordedEvent) {
 		if e.Path.Cluster == basicinfo.ClusterID && e.Path.Event == basicinfo.EventStartUp {
 			h.mu.Lock()
 			h.startUp++
 			h.mu.Unlock()
 		}
 	})
-	r.OnNodeChanged(func(*client.Node) {
+	r.OnNodeChanged(func(context.Context, *client.Node) {
 		select {
 		case h.changed <- struct{}{}:
 		default:
@@ -361,7 +361,7 @@ func TestLiveRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitUntil60(t, "the resumed subscription", n2.SubscriptionActive)
-	lv.srv.Set(true)
+	lv.srv.Set(context.Background(), true)
 	waitUntil60(t, "OnOff true", func() bool { return onOffOf(n2, datatype.EndpointNumber(lv.plugEP)) == true })
 
 	// 4. The device restarts: its StartUp arrives over the subscription it
@@ -385,7 +385,7 @@ func TestLiveRegistry(t *testing.T) {
 		}
 	}
 	t.Logf("sessions: %d before the restart, %d after", len(before), len(after))
-	lv.srv.Set(false)
+	lv.srv.Set(context.Background(), false)
 	waitUntil60(t, "OnOff false after the restart", func() bool { return onOffOf(n2, datatype.EndpointNumber(lv.plugEP)) == false })
 
 	// 5. Decommissioned: the device's fabric is gone, so are the node, its

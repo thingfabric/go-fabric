@@ -34,8 +34,8 @@ func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode mrp.
 // TestUnsecuredWindowLivesWithItsHandshake — the duplicate-detection window
 // of an unsecured source lives as long as the handshake it serves, as
 // matter.js ties the reception state to the unsecured session that ends with
-// its last exchange (packages/protocol/src/protocol/ExchangeManager.ts:244-256
-// at db021da0: an unsecured session created for an inbound message does not
+// its last exchange (packages/protocol/src/protocol/ExchangeManager.ts:243-255
+// at db91886c: an unsecured session created for an inbound message does not
 // outlive it unless a protocol handler adopts it).
 //
 // 256 datagrams from as many claimed source node ids, none of which starts a

@@ -814,18 +814,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -834,17 +849,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -916,114 +933,104 @@ func (s *Server) HandleAtomicRequest(fn func(ctx context.Context, req AtomicRequ
 }
 
 // RecordSystemModeChange records the SystemModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSystemModeChange(data SystemModeChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventSystemModeChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSystemModeChange(ctx context.Context, data SystemModeChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSystemModeChange, data)
 }
 
 // RecordLocalTemperatureChange records the LocalTemperatureChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLocalTemperatureChange(data LocalTemperatureChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventLocalTemperatureChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLocalTemperatureChange(ctx context.Context, data LocalTemperatureChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLocalTemperatureChange, data)
 }
 
 // RecordOccupancyChange records the OccupancyChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordOccupancyChange(data OccupancyChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventOccupancyChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordOccupancyChange(ctx context.Context, data OccupancyChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventOccupancyChange, data)
 }
 
 // RecordSetpointChange records the SetpointChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSetpointChange(data SetpointChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventSetpointChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSetpointChange(ctx context.Context, data SetpointChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSetpointChange, data)
 }
 
 // RecordRunningStateChange records the RunningStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordRunningStateChange(data RunningStateChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventRunningStateChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordRunningStateChange(ctx context.Context, data RunningStateChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRunningStateChange, data)
 }
 
 // RecordRunningModeChange records the RunningModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordRunningModeChange(data RunningModeChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventRunningModeChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordRunningModeChange(ctx context.Context, data RunningModeChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventRunningModeChange, data)
 }
 
 // RecordActiveScheduleChange records the ActiveScheduleChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordActiveScheduleChange(data ActiveScheduleChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventActiveScheduleChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordActiveScheduleChange(ctx context.Context, data ActiveScheduleChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActiveScheduleChange, data)
 }
 
 // RecordActivePresetChange records the ActivePresetChange event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordActivePresetChange(data ActivePresetChangeEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventActivePresetChange, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordActivePresetChange(ctx context.Context, data ActivePresetChangeEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventActivePresetChange, data)
 }
 
 // Host is the Thermostat kit server's host methods: the ones Set, Get and
 // the typed handlers do not reach (cluster/thermo ThermostatServer).
+//
+// A method that changes the server's state takes the host's ctx first
+// and enters it as Set does — its cancellation and deadline stripped,
+// every module request value masked — so the change's observers and
+// events see the entered context; it is not abortable. An accessor, a
+// configuration setter and Close take none.
 type Host interface {
 	// SetMeasuredTemperature records the temperature the host measured,
 	// in 0.01 °C, nil for none: LocalTemperatureCalibration applies to a
 	// non-null value before it is served as LocalTemperature, which stays
 	// null with LocalTemperatureNotExposed.
 	// A calibrated value outside int16 is refused.
-	SetMeasuredTemperature(t *int16) error
+	SetMeasuredTemperature(ctx context.Context, t *int16) error
 	// SetOccupied records the occupancy the host measured (OCC): the
 	// Occupancy attribute follows, and so do the setpoints in effect.
 	// Without OCC it is refused.
-	SetOccupied(occupied bool) error
+	SetOccupied(ctx context.Context, occupied bool) error
 	// ActivatePreset activates the preset handle names (nil: none) with
 	// its setpoints, as the SetActivePresetRequest command does, run as
 	// the host: a handle that names no stored preset is INVALID_COMMAND,
@@ -1034,8 +1041,8 @@ type Host interface {
 	// setpoints reach the Sink before they are stored, so the Sink must
 	// not call back into the server. Set of ActivePresetHandle sets the
 	// handle alone. The activation is matter.js's setActivePresetRequest
-	// called by the application, ThermostatServer.ts:551-553 with :523-538
-	// and :556-567 at b25ed960; the refusal without the feature and the
+	// called by the application, ThermostatServer.ts:543-545 with :515-530
+	// and :548-559 at db91886c; the refusal without the feature and the
 	// Sink order are this module's.
 	ActivatePreset(ctx context.Context, handle []byte) error
 	// SetLocalTemperatureChangeThreshold changes the smallest change of
@@ -1044,8 +1051,8 @@ type Host interface {
 	// LTNE) a value of 0 or below is refused and the threshold kept; a
 	// change waiting for the end of the 60 s window is judged against
 	// the new threshold. matter.js's localTemperatureChangeThreshold
-	// state, checked on every change, ThermostatServer.ts:2195-2196 and
-	// :2202-2208 at b25ed960.
+	// state, checked on every change, ThermostatServer.ts:2187-2188 and
+	// :2194-2200 at db91886c.
 	SetLocalTemperatureChangeThreshold(threshold int16) error
 }
 
@@ -1069,6 +1076,11 @@ type SetpointChange struct {
 // and a TemperatureSetpointHold write, each one the kit's
 // Thermostat server admitted; an error answers its status,
 // FAILURE without one, and stores nothing (cluster/thermo Sink).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type Sink interface {
 	SetSystemMode(ctx context.Context, mode SystemModeEnum) error
 	SetSetpoint(ctx context.Context, attrID datatype.AttributeID, value int16, companions []SetpointChange) error
@@ -1079,6 +1091,11 @@ type Sink interface {
 // active handle (nil for null); Load reports ok false when nothing
 // was saved, and the kit's server starts with the declaration's
 // Presets (cluster/thermo PresetStore).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type PresetStore interface {
 	LoadPresets(ctx context.Context) (presets, activeHandle []byte, ok bool, err error)
 	SavePresets(ctx context.Context, presets, activeHandle []byte) error
@@ -1090,6 +1107,11 @@ type PresetStore interface {
 // CommitSchedules stores the list an atomic write committed; an
 // error refuses the change with its status, FAILURE without one
 // (cluster/thermo SchedulePort).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type SchedulePort interface {
 	SetActiveSchedule(ctx context.Context, handle []byte) error
 	CommitSchedules(ctx context.Context, schedules []ScheduleStruct) error

@@ -91,7 +91,7 @@ func (s *FlowServer) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		if s.src == nil {
 			return nil, true
 		}
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}

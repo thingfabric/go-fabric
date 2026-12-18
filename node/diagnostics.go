@@ -3,7 +3,12 @@
 
 package node
 
-import "thingfabric.dev/go-fabric/diag"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/diag"
+	"thingfabric.dev/go-fabric/internal/hostcall"
+)
 
 // Diagnostics is the type of [Config].Diagnostics: the node's diagnostic
 // trace, a bounded in-memory ring of the moments that explain a failed
@@ -27,8 +32,10 @@ func (n *Node) DiagnosticEvents() []DiagnosticEvent {
 // receive path of a pairing or a session — after the trace stored it and
 // outside its lock: it must not block, and may read
 // [Node.DiagnosticEvents]. [Node.OnDiagnosticEventAsync] queues it
-// instead. It returns the unsubscribe function.
-func (n *Node) OnDiagnosticEvent(fn func(DiagnosticEvent)) (unsubscribe func()) {
+// instead. fn takes the context the event was recorded under, without
+// its cancellation: the request's that caused it, else the node's run
+// values. It returns the unsubscribe function.
+func (n *Node) OnDiagnosticEvent(fn func(ctx context.Context, e DiagnosticEvent)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
@@ -40,12 +47,16 @@ func (n *Node) OnDiagnosticEvent(fn func(DiagnosticEvent)) (unsubscribe func()) 
 // and fn runs later, one call after the other, while the node runs
 // (between [Node.Start] and [Node.Stop]; Stop returns once every queued
 // call ran). An event recorded while the node does not run is not
-// delivered. fn must not stop the node.
-func (n *Node) OnDiagnosticEventAsync(fn func(DiagnosticEvent)) (unsubscribe func()) {
+// delivered. fn must not stop the node. fn takes the context captured
+// when the event was recorded, entered (internal/hostcall.Enter).
+func (n *Node) OnDiagnosticEventAsync(fn func(ctx context.Context, e DiagnosticEvent)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
 	// Through queued, which contains a panic as every queued host
 	// callback's (review II, R2-P6-err-2410).
-	return n.diagRing.Observe(func(e DiagnosticEvent) { n.queued("diagnostic_event", func() { fn(e) }) })
+	return n.diagRing.Observe(func(ctx context.Context, e DiagnosticEvent) {
+		ctx = hostcall.Enter(ctx)
+		n.queued("diagnostic_event", func() { fn(ctx, e) })
+	})
 }

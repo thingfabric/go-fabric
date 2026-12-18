@@ -23,14 +23,14 @@ type latchingPanel struct {
 }
 
 func (p *latchingPanel) SetTarget(ctx context.Context, position *uint16, l *bool, speed *cd.ThreeLevelAutoEnum) error {
-	if err := p.srv.SetTargetState(&cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
+	if err := p.srv.SetTargetState(context.Background(), &cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
 		return err
 	}
 	return p.panel.SetTarget(ctx, position, l, speed)
 }
 
 func (p *latchingPanel) Step(ctx context.Context, d cd.StepDirectionEnum, n uint16, speed *cd.ThreeLevelAutoEnum) error {
-	if err := p.srv.SetTargetState(&cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
+	if err := p.srv.SetTargetState(context.Background(), &cd.DimensionStateStruct{Latch: latch(true)}); err != nil {
 		return err
 	}
 	return p.panel.Step(ctx, d, n, speed)
@@ -78,7 +78,7 @@ func TestDimensionStateIsCopiedDeep(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
 	in := &cd.DimensionStateStruct{Position: pos(3000), Latch: latch(false)}
-	if err := srv.SetCurrentState(in); err != nil {
+	if err := srv.SetCurrentState(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
 	in.Position.Value = 7000

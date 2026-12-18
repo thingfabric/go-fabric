@@ -336,35 +336,35 @@ func TestICDManagementOperatingMode(t *testing.T) {
 	feat := icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureLongIdleTimeSupport
 	s := newICDServer(t, core.ICDManagementConfig{Features: feat | icddef.FeatureDynamicSitLitSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit(), Clock: clocktest.New(icdEpoch)})
 	changed := 0
-	s.SetOnOperatingModeChanged(func() { changed++ })
+	s.SetOnOperatingModeChanged(func(_ context.Context) { changed++ })
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if a := s.Advertisement(); a.Mode != icddef.OperatingModeSit || a.OmitIdleInterval || a.ActiveThreshold != 5*time.Second {
 		t.Fatalf("advertisement %+v", a)
 	}
-	if err := s.SetOperatingMode(icddef.OperatingModeLit); err != nil {
+	if err := s.SetOperatingMode(context.Background(), icddef.OperatingModeLit); err != nil {
 		t.Fatal(err)
 	}
 	if a := s.Advertisement(); a.Mode != icddef.OperatingModeLit || !a.OmitIdleInterval || changed != 1 {
 		t.Fatalf("forced LIT %+v, %d changes", a, changed)
 	}
-	if err := s.WithdrawForcedOperatingMode(); err != nil || s.OperatingMode() != icddef.OperatingModeSit || changed != 2 {
+	if err := s.WithdrawForcedOperatingMode(context.Background()); err != nil || s.OperatingMode() != icddef.OperatingModeSit || changed != 2 {
 		t.Fatalf("withdraw %v, mode %v, %d changes", err, s.OperatingMode(), changed)
 	}
 
 	plain := newICDServer(t, core.ICDManagementConfig{Features: feat, ActiveModeThreshold: 5000, OperatingMode: icdSit()})
-	if err := plain.SetOperatingMode(icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := plain.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS force = %v", err)
 	}
-	if err := plain.SetOperatingMode(icddef.OperatingModeSit); err != nil {
+	if err := plain.SetOperatingMode(context.Background(), icddef.OperatingModeSit); err != nil {
 		t.Fatalf("non-DSLS matching mode = %v", err)
 	}
-	if err := plain.WithdrawForcedOperatingMode(); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := plain.WithdrawForcedOperatingMode(context.Background()); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS withdraw = %v", err)
 	}
 	cip := newICDServer(t, core.ICDManagementConfig{})
-	if err := cip.SetOperatingMode(icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
+	if err := cip.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("CIP-only force = %v", err)
 	}
 }
@@ -375,7 +375,7 @@ func TestICDManagementStayActiveAndEvents(t *testing.T) {
 	s := newICDServer(t, core.ICDManagementConfig{IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: fake})
 	var mu sync.Mutex
 	var events []string
-	unsubscribe := s.OnModeEvent(func(e core.ICDModeEvent) {
+	unsubscribe := s.OnModeEvent(func(_ context.Context, e core.ICDModeEvent) {
 		mu.Lock()
 		events = append(events, e.String())
 		mu.Unlock()
@@ -431,7 +431,7 @@ func TestICDManagementRefusals(t *testing.T) {
 // "16" constraint on RegisterClient and UnregisterClient so that "a
 // malformed key fails #assertMayModify's byte comparison rather than being
 // rejected with ConstraintError before the handler runs"
-// (IcdManagementServer.ts:59-74 at db021da0): an Administrator's key is
+// (IcdManagementServer.ts:59-74 at db91886c): an Administrator's key is
 // ignored, a Manage caller's mismatch is FAILURE (:756-763). The generated
 // decoder used to answer CONSTRAINT_ERROR for both (W3-clusec-06); the
 // stored Key keeps its bound.
@@ -470,7 +470,7 @@ func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 // UserActiveModeTrigger feature, UserActiveModeTriggerInstruction is in
 // AttributeList and readable only when the host gave an instruction.
 // Mirrors matter.js packages/model/src/standard/elements/
-// icd-management.element.ts:62-65 at db021da0 (conformance "desc", no
+// icd-management.element.ts:62-65 at db91886c (conformance "desc", no
 // default) and packages/node/src/behavior/cluster/ValidatedElements.ts:
 // 247-279 (an attribute whose state holds no value, :252, is not an element
 // of the endpoint).
@@ -500,11 +500,12 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 // CONSTRAINT_ERROR and registers nothing, an existing entry included.
 // matter.js does not refuse the value in the request (its request schema
 // holds an enum to its type only, packages/types/src/tlv/TlvOfModel.ts:221-223
-// at db021da0); the refusal comes when the entry enters the
+// at db91886c); the refusal comes when the entry enters the
 // RegisteredClients state (IcdManagementServer.ts:572-583,
-// ListManager.ts:379-386 and :428-432, the enum validator
-// packages/node/src/behavior/state/validation/ValueValidator.ts:167-179:
-// Status.ConstraintError).
+// ListManager.ts:367-374 and :416-428, the enum validator
+// packages/node/src/behavior/state/validation/ValueValidator.ts:162-183 —
+// UnknownEnumValueError, Status.ConstraintError
+// (packages/protocol/src/action/errors.ts:99-103)).
 func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{

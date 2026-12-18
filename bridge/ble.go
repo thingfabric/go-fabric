@@ -31,7 +31,7 @@ import (
 
 // The BLE advertisement's schedule — matter.js BleAdvertisement.run
 // (packages/protocol/src/advertisement/ble/BleAdvertisement.ts:13-20,
-// :43-71 at db021da0) with BleAdvertiser.Configuration's defaults
+// :43-71 at db91886c) with BleAdvertiser.Configuration's defaults
 // (BleAdvertiser.ts:100-108): the same payload at the early interval for
 // 30 s, at the late interval until 15 minutes, then the extended
 // announcement at the extended interval, until the advertisement's
@@ -544,7 +544,7 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 		return nil
 	}
 	done := make(chan struct{})
-	go func() {
+	go func() { //nolint:contextcheck // a connection's teardown records its eviction under the run's values, not Stop's deadline
 		defer close(done)
 		for _, r := range rs {
 			r.close() // no delivery after this, so wait cannot race an Add

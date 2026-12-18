@@ -6,11 +6,11 @@ package bridge
 // An event path's node id is evaluated as an attribute path's is, on the
 // Read, the priming report and the subscription's later reports. Mirrors
 // matter.js packages/protocol/src/action/server/EventReadResponse.ts at
-// db021da0: a concrete path naming another node answers UnsupportedNode
+// db91886c: a concrete path naming another node answers UnsupportedNode
 // before any access check (#addConcrete :159-162) and registers nothing, a
 // wildcard path naming another node selects nothing (#addWildcard
 // :138-140); only a registered path counts as existent (:104-110) for
-// ServerSubscription.ts:707-711. The node's id is its id on the session's
+// ServerSubscription.ts:727-731. The node's id is its id on the session's
 // fabric, UNSPECIFIED (0) without one (DataResponse.ts:57-62).
 
 import (
@@ -61,7 +61,7 @@ func TestPrimingEventPathNamingAnotherNode(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const local, other = uint64(0x2222), uint64(0x9999)
 		b := newStartedBridge(t)
-		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: datatype.NodeID(local)})
 		startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
@@ -153,7 +153,7 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
-		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
+		b.EmitEvent(context.Background(), 0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 		d := startUpEventDispatcher()
 
 		req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{

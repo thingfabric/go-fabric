@@ -23,7 +23,7 @@ import (
 // matter.js (register row BD-chip-GeneralCommissioning-TermsAndConditions,
 // notes/parity/by_design.md): matter.js's GeneralCommissioningServer has
 // no terms-and-conditions logic (`class GeneralCommissioningServer`,
-// GeneralCommissioningServer.ts:31 at db021da0, 285 lines). The behaviour
+// GeneralCommissioningServer.ts:32 at db91886c, 289 lines). The behaviour
 // is connectedhomeip's, `src/app/clusters/general-commissioning-server/
 // GeneralCommissioningCluster.cpp` at 6170af84 with its
 // TermsAndConditionsProvider (`src/app/server/TermsAndConditionsProvider.h`,
@@ -194,7 +194,7 @@ func (g *GeneralCommissioning) handleSetTCAcknowledgements(ctx context.Context, 
 	}
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	g.changes.Notify(gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
 	return gencommdef.SetTcAcknowledgementsResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
@@ -291,7 +291,7 @@ func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {
 	g.tcCommitted, g.tcTemporal, g.tcTouched = nil, nil, false
 	g.dataVersion.Bump()
 	g.mu.Unlock()
-	g.changes.Notify(gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
+	g.changes.Notify(ctx, gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired)
 	return nil
 }
 

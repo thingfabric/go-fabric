@@ -32,7 +32,7 @@ func TestDeferredReportsPersistInApplyOrder(t *testing.T) {
 			r := (&report{}).attr(2, onoff.ClusterID, 0, boolNode(k == 0), version)
 			wg.Go(func() {
 				<-start
-				n.applyDeferred(wildcard, &r.r, true, nil)
+				n.applyDeferred(context.Background(), wildcard, &r.r, true, nil)
 			})
 		}
 		close(start)
@@ -69,7 +69,7 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	n.jobs.wait()
 	var mu sync.Mutex
 	var events []uint64
-	n.OnEvent(func(e RecordedEvent) {
+	n.OnEvent(func(_ context.Context, e RecordedEvent) {
 		mu.Lock()
 		events = append(events, uint64(e.Number))
 		mu.Unlock()
@@ -82,10 +82,10 @@ func TestReadAppliesInTheReportOrder(t *testing.T) {
 	n.jobs.add(func() { <-hold }) // a host hook of an earlier report, still running
 	sub := (&report{}).attr(2, onoff.ClusterID, 0, boolNode(true), 10)
 	sub.r.Events = []interaction.EventData{ev(1)}
-	n.applyDeferred(wildcard, &sub.r, true, nil) // a subscription report: queued
+	n.applyDeferred(context.Background(), wildcard, &sub.r, true, nil) // a subscription report: queued
 	read := (&report{}).attr(2, onoff.ClusterID, 0, boolNode(false), 11)
 	read.r.Events = []interaction.EventData{ev(2)}
-	n.applyIn(wildcard, &read.r, true, nil) // a read's result
+	n.applyIn(context.Background(), wildcard, &read.r, true, nil) // a read's result
 	close(hold)
 	n.jobs.wait()
 

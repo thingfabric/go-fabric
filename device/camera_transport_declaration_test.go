@@ -54,11 +54,11 @@ func (transportPorts) SetTransportStatus(context.Context, []uint16, padef.Transp
 func (transportPorts) ManuallyTriggerTransport(context.Context, uint16, padef.TriggerActivationReasonEnum, *padef.TransportMotionTriggerTimeControlStruct) error {
 	return nil
 }
-func (transportPorts) TransportBusy(uint16) bool { return false }
+func (transportPorts) TransportBusy(context.Context, uint16) bool { return false }
 func (transportPorts) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *uint16, *uint16) error {
 	return nil
 }
-func (transportPorts) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
+func (transportPorts) CMAFSessionNumber(context.Context, uint16) (uint64, bool) { return 0, false }
 
 func (transportPorts) CreateTwoDCartesianZone(context.Context, uint16, zmdef.TwoDCartesianZoneStruct) error {
 	return nil

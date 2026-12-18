@@ -170,7 +170,7 @@ func (s *dlSession) CollectLog(ctx context.Context, buf []byte) (n int, endOfLog
 	return n, len(s.rest) == 0, nil
 }
 
-func (s *dlSession) EndLogCollection(err error) {
+func (s *dlSession) EndLogCollection(_ context.Context, err error) {
 	if s.c.ended != nil {
 		s.c.ended <- err
 	}

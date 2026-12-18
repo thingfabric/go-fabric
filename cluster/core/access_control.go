@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -49,8 +50,8 @@ type AccessControl struct {
 	// step, so a write that answers unchanged has stored nothing and a
 	// concurrent write's change is never undone under it (matter.js holds
 	// the datasource across a write's change and the commit's comparison,
-	// packages/node/src/behavior/state/managed/Datasource.ts:1345-1350 and
-	// :1446-1457 at db021da0). It is taken before mu, never under it, and
+	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
+	// :1662-1673 at db91886c). It is taken before mu, never under it, and
 	// the store is called under it. A write emits its events while it
 	// holds writeMu, and an emitter's hook may run synchronously on the
 	// writer's goroutine, so no read path takes it: a read of Acl orders
@@ -444,7 +445,10 @@ var (
 // shrank, after its locks are released; no AccessControlEntryChanged or
 // AccessControlExtensionChanged event is emitted for it. A controller's
 // write is reported by the bridge itself (review II, R4-par-4051).
-func (a *AccessControl) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change: the drop's own (MatterDropFabric's
+// ctx), without its cancellation.
+func (a *AccessControl) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return a.changes.OnAttributeChange(cb)
 }
 
@@ -491,7 +495,7 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
 	if len(moved) > 0 {
-		a.changes.Notify(moved...)
+		a.changes.Notify(ctx, moved...)
 	}
 	return err
 }
@@ -736,9 +740,9 @@ func (a *AccessControl) MatterRead(ctx context.Context, attrID datatype.Attribut
 // ReadAttribute, a host's MatterRead): every fabric's entries, each
 // whole. Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
-// :342-345 at db021da0 (mayRead grants a local actor every attribute and
+// :342-345 at db91886c (mayRead grants a local actor every attribute and
 // every fabric-sensitive field before any fabric check) and
-// packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
 // (createProxy filters a fabric-scoped list only for a remote actor).
 func (a *AccessControl) localListRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	fabrics, err := a.unfilteredFabrics(ctx, 0)
@@ -911,14 +915,14 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // Without a working write path Apple times out after 10 s and tears the
 // fabric down via RemoveFabric. An Extension write is held to matter.js's
 // checks — at most one entry for the fabric, its Data a well-formed TLV
-// list (AccessControlServer.ts:344-362, :416-434 at db021da0) — and to
+// list (AccessControlServer.ts:344-362, :416-434 at db91886c) — and to
 // the model's 128 bytes of Data (access-control.element.ts:206).
 //
 // It names the written attribute when it stored a list —
 // the accessing fabric's ACL or Extension list differed from the one it
 // held. A list equal to the held one is not stored, fires no change event
-// and leaves the server's own version (matter.js Datasource.ts:1456-1457,
-// :1476-1492 at db021da0); the read, the comparison and the store hold
+// and leaves the server's own version (matter.js Datasource.ts:1672-1673,
+// :1692-1708 at db91886c); the read, the comparison and the store hold
 // writeMu, so a concurrent write is never undone under an unchanged verdict.
 func (a *AccessControl) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	switch attrID {
@@ -1152,7 +1156,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 	// A write of the list the fabric holds changes nothing: it is not
 	// stored, advances no version and fires no event, as matter.js
 	// notes no change and queues no $Changed for an equal value
-	// (Datasource.ts:1476-1492 at db021da0, #noteIfChanged). Without
+	// (Datasource.ts:1692-1708 at db91886c, #noteIfChanged). Without
 	// the old list the write is stored and counts as a change.
 	if listErr == nil && aclEntriesEqual(oldEntries, out) {
 		return nil, false, nil
@@ -1200,7 +1204,7 @@ func (a *AccessControl) notifyACLChanged(ctx context.Context, fabric datatype.Fa
 		nodeID, passcodeID := aclAdminFromContext(ctx)
 		emit := func(changeType acldef.ChangeTypeEnum, latest store.ACLEntry) {
 			v := aclEntryStruct(latest)
-			emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
+			emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventEntryChanged,
 				AccessControlEntryChangedEvent{
 					AdminNodeID:     nodeID,
 					AdminPasscodeID: passcodeID,
@@ -1259,7 +1263,7 @@ func (a *AccessControl) writeExtension(ctx context.Context, value any) ([]dataty
 	// The read of the held entries, the comparison and the store are
 	// one step under writeMu, as for the ACL in commitACL: entries equal to the
 	// held ones are neither persisted nor stored, advance no version
-	// and fire no event (Datasource.ts:1476-1492 at db021da0).
+	// and fire no event (Datasource.ts:1692-1708 at db91886c).
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
 	c, changed, err := a.commitExtension(ctx, fabric, stamped)
@@ -1403,6 +1407,7 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 			latest = &v
 		}
 		emitter.MatterEmitEvent(
+			ctx,
 			endpoint,
 			accessControlClusterID,
 			accessControlEventExtensionChanged,
@@ -1423,7 +1428,7 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 // (review II, R2-P7-acl-04): INVALID_DATA_TYPE for the path, the status
 // matter.js's write validation answers a value of the wrong datatype with
 // (ValidateError, packages/protocol/src/action/errors.ts:55-57
-// at db021da0; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
+// at db91886c; owner decision 234, review II, W6-test-17, R2-P6-err-3112).
 // A command's payload of the wrong Go type stays INVALID_COMMAND.
 var errAccessControlInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: AccessControl invalid value")
 
@@ -1715,7 +1720,11 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	}
 	v := aclEntryStruct(storeACLEntry(entry))
 	zero := uint16(0)
-	emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
+	// No request reaches here: contract.AdminEntryReporter is a
+	// module-to-module seam without a context (concept v15 §C, B-int);
+	// the bridge's hook gives the host the run's values for it
+	// (hostcall.NoRequest).
+	emitter.MatterEmitEvent(hostcall.NoRequest(), endpoint, accessControlClusterID, accessControlEventEntryChanged,
 		AccessControlEntryChangedEvent{
 			AdminPasscodeID: &zero,
 			ChangeType:      acldef.ChangeTypeAdded,

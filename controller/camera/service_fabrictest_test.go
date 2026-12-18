@@ -109,7 +109,7 @@ func TestServiceOnTheFabric(t *testing.T) {
 		endings []camera.SessionEnd
 	)
 	svc, err := camera.New(context.Background(), c, camera.Config{Observer: camera.Observer{
-		SessionEnded: func(e camera.SessionEnd) { mu.Lock(); endings = append(endings, e); mu.Unlock() },
+		SessionEnded: func(_ context.Context, e camera.SessionEnd) { mu.Lock(); endings = append(endings, e); mu.Unlock() },
 	}})
 	if err != nil {
 		t.Fatal(err)

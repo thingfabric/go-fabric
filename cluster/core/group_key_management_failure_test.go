@@ -382,12 +382,12 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // TestGKMKeySetWriteEpochKeyLengthConstraint pins the 16-byte epoch-key
 // constraint on all three slots: CONSTRAINT_ERROR. In matter.js the length
 // is the request schema's, not the handler's — the model bounds each epoch
-// key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117,
-// :119, :121 at db021da0), TlvOfModel builds the bound into the request
+// key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117-120,
+// :122-125, :127-130 at db91886c), TlvOfModel builds the bound into the request
 // TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, :320-326), and
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
-// ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:82-90,
+// ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
 // ValidationError.ts:16-20); GroupKeyManagementServer.ts:291-357 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
@@ -476,7 +476,7 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 }
 
 // TestGKMKeySetWriteEpochSlotOrdering pins the ordering rules matter.js
-// GroupKeyManagementServer.ts:291-357 at db021da0 enforces between the three epoch
+// GroupKeyManagementServer.ts:291-357 at db91886c enforces between the three epoch
 // slots, each answered INVALID_COMMAND by the handler: EpochStartTime1 not
 // after EpochStartTime0 :329-334, EpochStartTime1 without EpochKey1
 // :335-337, EpochKey2 without EpochKey1 :339-341, EpochStartTime2 not after

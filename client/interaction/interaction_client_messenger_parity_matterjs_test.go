@@ -118,8 +118,8 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
-		// One DataVersionFilter, which fits (InteractionClientMessengerTest.ts:230
-		// at b25ed960).
+		// One DataVersionFilter, which fits (InteractionClientMessengerTest.ts:236
+		// at db91886c).
 		filter := im.DataVersionFilter{Endpoint: 1, Cluster: 0, DataVersion: 1}
 		done := subscribeAsync(c, interaction.SubscribeRequest{
 			Attributes:         []im.ConcreteAttributePath{{}},
@@ -173,7 +173,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		// The shortening itself is im's
 		// TestMessengerParity_SubscribeRequestWithManyDataVersionFilters;
 		// this case holds allDataVersionFiltersSent false (:282-283 at
-		// b25ed960) through the compact-priming estimate.
+		// db91886c) through the compact-priming estimate.
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})

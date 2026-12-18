@@ -41,7 +41,7 @@ func returns(t *testing.T, what string, f func()) {
 // first change of attrID.
 func onceListener(o *sensing.Occupancy, attrID datatype.AttributeID, set func()) {
 	fired := false
-	o.OnAttributeChange(func(c contract.Change) {
+	o.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if fired || !slices.Contains(c.Attributes, attrID) {
 			return
 		}
@@ -68,11 +68,11 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
+			_ = o.SetAttributes(context.Background(), specbase.Values{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
 		})
 		occ := occdef.OccupancyOccupied
 		var err error
-		returns(t, "host report", func() { err = wrapseam.Wrap[occdef.Server](o).Set(occdef.Patch{Occupancy: &occ}) })
+		returns(t, "host report", func() { err = wrapseam.Wrap[occdef.Server](o).Set(context.Background(), occdef.Patch{Occupancy: &occ}) })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +91,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		setOccupied(t, o, true)
 		setOccupied(t, o, false) // arms the 5-s hold timer
 		onceListener(o, occdef.AttrOccupancy, func() {
-			_ = o.SetAttributes(specbase.Values{occdef.AttrOccupancy: occdef.OccupancyOccupied})
+			_ = o.SetAttributes(context.Background(), specbase.Values{occdef.AttrOccupancy: occdef.OccupancyOccupied})
 		})
 		returns(t, "hold timer", func() { clk.Advance(5 * time.Second) })
 		if !occupied(t, o) {
@@ -106,7 +106,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 		t.Parallel()
 		o, _ := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
 		onceListener(o, occdef.AttrHoldTime, func() {
-			_ = o.SetAttributes(specbase.Values{occdef.AttrHoldTime: uint16(8)})
+			_ = o.SetAttributes(context.Background(), specbase.Values{occdef.AttrHoldTime: uint16(8)})
 		})
 		var err error
 		returns(t, "HoldTime write", func() { err = writeU16(o, uint32(occdef.AttrHoldTime), 7) })

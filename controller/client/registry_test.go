@@ -69,18 +69,18 @@ type regHooks struct {
 
 // observe registers the recorder on every node of r.
 func (h *regHooks) observe(r *client.Registry) {
-	r.OnNodeDecommissioned(func(n *client.Node) {
+	r.OnNodeDecommissioned(func(_ context.Context, n *client.Node) {
 		h.mu.Lock()
 		h.decommissioned = append(h.decommissioned, n.ID())
 		h.mu.Unlock()
 	})
-	r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+	r.OnNodeEvent(func(_ context.Context, _ *client.Node, e client.RecordedEvent) {
 		h.mu.Lock()
 		h.events = append(h.events, uint32(e.Path.Event))
 		h.data = append(h.data, e.EventData)
 		h.mu.Unlock()
 	})
-	r.OnNodeSubscriptionAlive(func(*client.Node) {
+	r.OnNodeSubscriptionAlive(func(context.Context, *client.Node) {
 		h.mu.Lock()
 		h.alive++
 		h.mu.Unlock()

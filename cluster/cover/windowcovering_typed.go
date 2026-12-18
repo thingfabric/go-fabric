@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -35,7 +36,7 @@ var (
 // TargetPosition…Percent100ths (null is an unknown position or target,
 // which reads null until a value is set — matter.js's state takes null,
 // the attributes are "X", window-covering-cluster.element.ts:59-64,
-// :71-76 at db021da0), OperationalStatus and Mode (stored as given;
+// :71-76 at db91886c), OperationalStatus and Mode (stored as given;
 // ConfigStatus follows it). A position set while a simulated
 // travel runs does not stop it: its next step overwrites the value, as
 // matter.js's next step overwrites a state write
@@ -44,7 +45,11 @@ var (
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a
 // value other than the one they read is refused with [specserver.ErrNotHeld].
-func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *WindowCoveringServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -56,7 +61,7 @@ func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
 		case wcdef.AttrConfigStatus, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionTiltPercentage:
 			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", specserver.ErrNotHeld, id)
 		case wcdef.AttrType, wcdef.AttrEndProductType, wcdef.AttrSafetyStatus:
-			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); v != cur {
 				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
@@ -94,7 +99,7 @@ func (s *WindowCoveringServer) SetAttributes(patch specserver.Patch) error {
 	s.mu.Unlock()
 	if len(report) > 0 {
 		slices.Sort(report)
-		s.changes.NotifyFrom(contract.OriginHostSet, report...)
+		s.changes.NotifyFrom(ctx, contract.OriginHostSet, report...)
 	}
 	return nil
 }
@@ -106,9 +111,10 @@ func (s *WindowCoveringServer) Handle(cmdID datatype.CommandID, fn specserver.Co
 }
 
 // EmitEvent implements [specserver.EventEmitting]. WindowCovering defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *WindowCoveringServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered.
+func (s *WindowCoveringServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(hostcall.Enter(ctx), s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

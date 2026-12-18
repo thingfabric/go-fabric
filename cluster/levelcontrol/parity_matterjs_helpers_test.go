@@ -51,7 +51,7 @@ func (l *lightOn) SetOnOff(ctx context.Context, on bool) error {
 	if err := l.device.SetOnOff(ctx, on); err != nil {
 		return err
 	}
-	l.srv.Set(on)
+	l.srv.Set(context.Background(), on)
 	return nil
 }
 

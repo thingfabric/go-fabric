@@ -58,10 +58,10 @@ func TestSubscriptionTargetOfANilRouteIsNoneAR630(t *testing.T) {
 type capturingNotifierAR630 struct {
 	plainServerW2B2b
 	mu   *sync.Mutex
-	fire *func()
+	fire *func(context.Context)
 }
 
-func (s capturingNotifierAR630) OnMatterValueChanged(fn func()) func() {
+func (s capturingNotifierAR630) OnMatterValueChanged(fn func(context.Context)) func() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	*s.fire = fn
@@ -77,7 +77,7 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 	const cluster = 0xFFF5
 	var (
 		mu   sync.Mutex
-		fire func()
+		fire func(context.Context)
 	)
 	root := &endpoint.Endpoint{ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{capturingNotifierAR630{plainServerW2B2b{id: cluster}, &mu, &fire}})
@@ -90,7 +90,7 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 		t.Fatal("the root's notifier was not wired: the test checks nothing")
 	}
 	v0 := root.ClusterDataVersion(cluster)
-	fn()
+	fn(context.Background())
 	if v := root.ClusterDataVersion(cluster); v == v0 {
 		t.Errorf("DataVersion stayed %d after the change, want it advanced", v)
 	}

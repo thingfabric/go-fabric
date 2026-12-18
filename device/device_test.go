@@ -49,7 +49,8 @@ func (h *hostServer) MatterDescribe() contract.ClusterDescription {
 	}
 }
 
-func (h *hostServer) OnMatterValueChanged(cb func()) func() {
+func (h *hostServer) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	h.changed = cb
 	return func() { h.changed = nil }
 }
@@ -270,13 +271,13 @@ func TestOnChangedFiresOnSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got [][]datatype.AttributeID
-	stop := d.OnChanged(onoffdef.ClusterID, func(change contract.Change) { ids := change.Attributes; got = append(got, ids) })
-	_ = d.OnOff().Set(onoffdef.Patch{OnOff: new(true)})
+	stop := d.OnChanged(onoffdef.ClusterID, func(_ context.Context, change contract.Change) { ids := change.Attributes; got = append(got, ids) })
+	_ = d.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)})
 	if len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{onoffdef.AttrOnOff}) {
 		t.Errorf("notified %v", got)
 	}
 	stop()
-	_ = d.OnOff().Set(onoffdef.Patch{OnOff: new(false)})
+	_ = d.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(false)})
 	if len(got) != 1 {
 		t.Error("notified after unsubscribe")
 	}
@@ -287,13 +288,13 @@ func TestOnChangedFiresOnSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ids []datatype.AttributeID
-	h.OnChanged(onoffdef.ClusterID, func(change contract.Change) { a := change.Attributes; ids = a })
+	h.OnChanged(onoffdef.ClusterID, func(_ context.Context, change contract.Change) { a := change.Attributes; ids = a })
 	own.changed()
 	if !slices.Equal(ids, []datatype.AttributeID{0, 1}) {
 		t.Errorf("ChangeNotifier ids %v", ids)
 	}
 	// A cluster the device does not mount never fires.
-	h.OnChanged(0x0201, func(contract.Change) { t.Error("fired") })()
+	h.OnChanged(0x0201, func(context.Context, contract.Change) { t.Error("fired") })()
 }
 
 // TestParts: a part must be a component the type names; BridgedNode hosts

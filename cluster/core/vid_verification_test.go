@@ -96,7 +96,7 @@ func TestSetVidVerificationStatementParityMatterJS(t *testing.T) {
 	if fab := v.([]core.FabricDescriptorStruct); fab[0].VidVerificationStatement != nil {
 		t.Fatalf("statement not cleared: %x", fab[0].VidVerificationStatement)
 	}
-	oc.NotifyFabricRemoved(fabricIndex)
+	oc.NotifyFabricRemoved(context.Background(), fabricIndex)
 }
 
 // TestSignVidVerificationRequestParityMatterJS pins matter.js

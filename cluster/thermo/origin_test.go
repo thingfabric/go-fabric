@@ -26,7 +26,7 @@ func TestTemperatureControlOrigins(t *testing.T) {
 	},
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
-			if err := wrapseam.Wrap[tc.Server](srv).Set(tc.Patch{TemperatureSetpoint: ptr(int16(-1500))}); err != nil {
+			if err := wrapseam.Wrap[tc.Server](srv).Set(context.Background(), tc.Patch{TemperatureSetpoint: ptr(int16(-1500))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},

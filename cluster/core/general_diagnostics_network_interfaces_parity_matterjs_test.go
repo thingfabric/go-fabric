@@ -81,7 +81,7 @@ func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 // TestGeneralDiagnosticsNetworkInterfaces: an address change reaches a
 // subscriber of NetworkInterfaces within one interface check, with the
 // DataVersion advanced first (GeneralDiagnosticsServer.ts
-// #interfacesChanged :447-457 at db021da0); while nobody observes, no
+// #interfacesChanged :447-457 at db91886c); while nobody observes, no
 // check runs, and the attribute reads the current interfaces when read.
 func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 	t.Parallel()
@@ -91,7 +91,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		g, ifaces, clk := networkInterfacesDevice(t)
 		var mu sync.Mutex
 		var changes []contract.Change
-		unsub := g.OnAttributeChange(func(c contract.Change) {
+		unsub := g.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			mu.Lock()
 			changes = append(changes, c)
 			mu.Unlock()
@@ -120,7 +120,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		g, ifaces, clk := networkInterfacesDevice(t)
 		var mu sync.Mutex
 		fired := 0
-		unsub := g.OnAttributeChange(func(contract.Change) {
+		unsub := g.OnAttributeChange(func(context.Context, contract.Change) {
 			mu.Lock()
 			fired++
 			mu.Unlock()
@@ -141,7 +141,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		}
 
 		// Coming online reads the interfaces again.
-		defer g.OnAttributeChange(func(contract.Change) {})()
+		defer g.OnAttributeChange(func(context.Context, contract.Change) {})()
 		if got := ipv6Count(t, g); got != before+1 {
 			t.Errorf("IPv6 addresses %d, want %d", got, before+1)
 		}
@@ -151,7 +151,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		t.Parallel()
 		g, ifaces, clk := networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{InterfaceCheckInterval: -1})
 		fired := false
-		defer g.OnAttributeChange(func(contract.Change) { fired = true })()
+		defer g.OnAttributeChange(func(context.Context, contract.Change) { fired = true })()
 		ifaces.addIPv6("2001:db8::99")
 		clk.Advance(2 * netwatch.DefaultInterval)
 		if fired {
@@ -163,7 +163,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 // TestGeneralDiagnosticsNetworkInterfacesSelection: matter.js filters the
 // unassigned MAC, puts the operational interfaces first, serves at most 8
 // and adds no entry of its own (GeneralDiagnosticsServer.ts:505-518 at
-// db021da0; the model's "max 8", general-diagnostics.element.ts:27).
+// db91886c; the model's "max 8", general-diagnostics.element.ts:27).
 func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	t.Parallel()
 
@@ -265,7 +265,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 // matter.js GeneralDiagnosticsServer.ts #updateNetworkList (:477-494 the
 // type from the root's NetworkCommissioning feature, :496-503 the
 // operational test against mdnsService.limitedToNetInterface, :521 and
-// :527) at db021da0: the root's type is :527's fallback for an interface
+// :527) at db91886c: the root's type is :527's fallback for an interface
 // the platform gives no type, which every entry takes here, the module
 // having no platform mapping (matter.js's Node.js platform types every
 // interface Ethernet unless configured, NodeJsNetwork.ts:195-202). Read

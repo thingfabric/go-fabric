@@ -20,7 +20,7 @@ import (
 // CASE-only operation per Matter §11.19.8.1; a PASE peer that could open a
 // window would be able to invite a further commissioner onto a bridge it
 // has not itself joined. Mirrors matter.js
-// AdministratorCommissioningServer.ts:164-177 at db021da0 (#adminFabric:
+// AdministratorCommissioningServer.ts:167-180 at db91886c (#adminFabric:
 // the specification names no status, chip answers PAKEParameterError) and
 // chip AdministratorCommissioningCluster.cpp OpenCommissioningWindow
 // VerifyOrExit(session.IsSecureSession(), ...).

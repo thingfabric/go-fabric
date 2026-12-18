@@ -242,7 +242,7 @@ func (c *Controller) initiated(s *exchange.Session) bool {
 
 // armerObserver sees the report sessions the reboot armer is fed — a test
 // seam (export_ota_test.go), as matter.js's OtaTest listens on
-// ClientSubscriptions.reportStarted (OtaTest.ts:919-921 at db021da0). It
+// ClientSubscriptions.reportStarted (OtaTest.ts:1091-1093 at db91886c). It
 // observes only; nil in production.
 type armerObserver struct {
 	ReportStarted func(s peer.ArmerSession)
@@ -257,8 +257,8 @@ func (c *Controller) sessionAdded(s *exchange.Session) {
 }
 
 // reportStarted feeds a report's session to the armer
-// (RebootResubscribeArmer.ts:77, :179-193 at b25ed960).
-func (c *Controller) reportStarted(s *exchange.Session) {
+// (RebootResubscribeArmer.ts:77, :179-193 at db91886c).
+func (c *Controller) reportStarted(_ context.Context, s *exchange.Session) {
 	if c.armer != nil {
 		as := armerSession{s: s, c: c}
 		if o := c.armerObs.Load(); o != nil && o.ReportStarted != nil {
@@ -305,7 +305,7 @@ func (c *Controller) observeOTA(r *client.Registry) {
 		}
 		return m, true
 	}
-	r.OnNodeChanged(func(n *client.Node) {
+	r.OnNodeChanged(func(_ context.Context, n *client.Node) {
 		if m, ok := held(n); ok {
 			m.NodeChanged(n)
 		}
@@ -319,17 +319,17 @@ func (c *Controller) observeOTA(r *client.Registry) {
 	// returned, so a host callback that starts a fabric operation does
 	// not wait for the one running. Close waits for it within its ctx
 	// (otaHandoffs).
-	r.OnNodeDeleted(func(n *client.Node) {
+	r.OnNodeDeleted(func(_ context.Context, n *client.Node) {
 		if p := c.otaHandoffs.take(n.ID()); p != nil {
 			c.otaNodeDeleted(*p)
 		}
 	})
-	r.OnNodeEvent(func(n *client.Node, e client.RecordedEvent) {
+	r.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) {
 		if m, ok := held(n); ok {
 			m.NodeEvent(n, e.Path.Endpoint, e.Path.Cluster, e.Path.Event, e.Decoded)
 		}
 	})
-	r.OnNodeSubscriptionStatusChanged(func(n *client.Node, active bool) {
+	r.OnNodeSubscriptionStatusChanged(func(_ context.Context, n *client.Node, active bool) {
 		if m, ok := held(n); ok {
 			m.NodeSubscription(n, active)
 		}

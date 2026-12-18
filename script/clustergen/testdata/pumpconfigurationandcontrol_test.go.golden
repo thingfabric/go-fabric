@@ -99,10 +99,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		MaxPressure:            new(spec.Nullable[int16]),
 		MaxSpeed:               new(spec.Nullable[uint16]),
@@ -224,81 +224,81 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 24 {
 		t.Errorf("a patch of every field sets %d values, want 24", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordSupplyVoltageLow(SupplyVoltageLowEvent{})                // not in the empty definition's EventList: refused
-	if err := bare.RecordSupplyVoltageLow(SupplyVoltageLowEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSupplyVoltageLow(t.Context(), SupplyVoltageLowEvent{})   // not in the empty definition's EventList: refused
+	if err := bare.RecordSupplyVoltageLow(t.Context(), SupplyVoltageLowEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSupplyVoltageLow on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSupplyVoltageHigh(SupplyVoltageHighEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSupplyVoltageHigh(SupplyVoltageHighEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSupplyVoltageHigh(t.Context(), SupplyVoltageHighEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSupplyVoltageHigh(t.Context(), SupplyVoltageHighEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSupplyVoltageHigh on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPowerMissingPhase(PowerMissingPhaseEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPowerMissingPhase(PowerMissingPhaseEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPowerMissingPhase(t.Context(), PowerMissingPhaseEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPowerMissingPhase(t.Context(), PowerMissingPhaseEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPowerMissingPhase on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSystemPressureLow(SystemPressureLowEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSystemPressureLow(SystemPressureLowEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSystemPressureLow(t.Context(), SystemPressureLowEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSystemPressureLow(t.Context(), SystemPressureLowEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSystemPressureLow on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSystemPressureHigh(SystemPressureHighEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSystemPressureHigh(SystemPressureHighEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSystemPressureHigh(t.Context(), SystemPressureHighEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSystemPressureHigh(t.Context(), SystemPressureHighEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSystemPressureHigh on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordDryRunning(DryRunningEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordDryRunning(DryRunningEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDryRunning(t.Context(), DryRunningEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordDryRunning(t.Context(), DryRunningEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDryRunning on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMotorTemperatureHigh(MotorTemperatureHighEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMotorTemperatureHigh(MotorTemperatureHighEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMotorTemperatureHigh(t.Context(), MotorTemperatureHighEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMotorTemperatureHigh(t.Context(), MotorTemperatureHighEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMotorTemperatureHigh on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPumpMotorFatalFailure(PumpMotorFatalFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPumpMotorFatalFailure(PumpMotorFatalFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPumpMotorFatalFailure(t.Context(), PumpMotorFatalFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPumpMotorFatalFailure(t.Context(), PumpMotorFatalFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPumpMotorFatalFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordElectronicTemperatureHigh(ElectronicTemperatureHighEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordElectronicTemperatureHigh(ElectronicTemperatureHighEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordElectronicTemperatureHigh(t.Context(), ElectronicTemperatureHighEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordElectronicTemperatureHigh(t.Context(), ElectronicTemperatureHighEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordElectronicTemperatureHigh on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPumpBlocked(PumpBlockedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPumpBlocked(PumpBlockedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPumpBlocked(t.Context(), PumpBlockedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPumpBlocked(t.Context(), PumpBlockedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPumpBlocked on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordSensorFailure(SensorFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordSensorFailure(SensorFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSensorFailure(t.Context(), SensorFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordSensorFailure(t.Context(), SensorFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSensorFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordElectronicNonFatalFailure(ElectronicNonFatalFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordElectronicNonFatalFailure(ElectronicNonFatalFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordElectronicNonFatalFailure(t.Context(), ElectronicNonFatalFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordElectronicNonFatalFailure(t.Context(), ElectronicNonFatalFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordElectronicNonFatalFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordElectronicFatalFailure(ElectronicFatalFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordElectronicFatalFailure(ElectronicFatalFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordElectronicFatalFailure(t.Context(), ElectronicFatalFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordElectronicFatalFailure(t.Context(), ElectronicFatalFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordElectronicFatalFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordGeneralFault(GeneralFaultEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordGeneralFault(GeneralFaultEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordGeneralFault(t.Context(), GeneralFaultEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordGeneralFault(t.Context(), GeneralFaultEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordGeneralFault on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLeakage(LeakageEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLeakage(LeakageEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLeakage(t.Context(), LeakageEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLeakage(t.Context(), LeakageEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLeakage on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordAirDetection(AirDetectionEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordAirDetection(AirDetectionEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordAirDetection(t.Context(), AirDetectionEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordAirDetection(t.Context(), AirDetectionEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordAirDetection on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordTurbineOperation(TurbineOperationEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordTurbineOperation(TurbineOperationEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordTurbineOperation(t.Context(), TurbineOperationEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordTurbineOperation(t.Context(), TurbineOperationEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordTurbineOperation on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

@@ -87,7 +87,7 @@ func TestEvseHasItsParts(t *testing.T) {
 
 func fire(t *testing.T, e *demoEvse, trigger uint64) {
 	t.Helper()
-	if !e.testEventTrigger(trigger) {
+	if !e.testEventTrigger(t.Context(), trigger) {
 		t.Fatalf("trigger 0x%016X not handled", trigger)
 	}
 }
@@ -131,7 +131,7 @@ func TestEvseTriggerSession(t *testing.T) {
 		} {
 			fire(t, e, tr)
 		}
-		if e.testEventTrigger(0x0099_0000_0000_00FF) || e.testEventTrigger(0x1234_0000_0000_0000) {
+		if e.testEventTrigger(t.Context(), 0x0099_0000_0000_00FF) || e.testEventTrigger(t.Context(), 0x1234_0000_0000_0000) {
 			t.Error("an unknown trigger was handled")
 		}
 		s.Close()
@@ -182,7 +182,7 @@ func TestEvseChargingSchedule(t *testing.T) {
 	}
 	// With the vehicle's SoC known, the energy is the SoC gap.
 	fire(t, e, triggerEvseSetSoCLow)
-	e.computeChargingSchedule()
+	e.computeChargingSchedule(t.Context())
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evsedef.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v with SoC", v)
 	}
@@ -204,7 +204,7 @@ func TestEvseChargingSchedule(t *testing.T) {
 func TestDemTriggers(t *testing.T) {
 	t.Parallel()
 	e := newDemoEvse("test charger")
-	if _, err := e.device(bridged("evse", e.name)); err != nil {
+	if _, err := e.device(t.Context(), bridged("evse", e.name)); err != nil {
 		t.Fatal(err)
 	}
 	d := e.dem.server()
@@ -218,18 +218,18 @@ func TestDemTriggers(t *testing.T) {
 		t.Errorf("PowerAdjustRequest: %v", err)
 	}
 	fire(t, e, triggerDemUserOptOutLocalOptimization)
-	if st := d.Get().EsaState; st != demdef.ESAStateOnline {
+	if st := d.Get(t.Context()).EsaState; st != demdef.ESAStateOnline {
 		t.Errorf("ESAState %d after the local opt-out", st)
 	}
 	fire(t, e, triggerDemUserOptOutGridOptimization)
-	if st := d.Get().OptOutState; st != demdef.OptOutStateOptOut {
+	if st := d.Get(t.Context()).OptOutState; st != demdef.OptOutStateOptOut {
 		t.Errorf("OptOutState %d", st)
 	}
 	fire(t, e, triggerDemUserOptOutClearAll)
 	fire(t, e, triggerDemPowerAdjustmentClear)
 
 	fire(t, e, triggerDemPausable)
-	if f := d.Get().Forecast; f == nil || len(f.Slots) != 2 || *f.Slots[1].MinPauseDuration != 2 {
+	if f := d.Get(t.Context()).Forecast; f == nil || len(f.Slots) != 2 || *f.Slots[1].MinPauseDuration != 2 {
 		t.Fatalf("pausable forecast %+v", f)
 	}
 	if err := invoke(demdef.CmdPauseRequest, demdef.PauseRequestRequest{Duration: 20, Cause: demdef.AdjustmentCauseLocalOptimization}); err != nil {
@@ -239,13 +239,13 @@ func TestDemTriggers(t *testing.T) {
 		t.Errorf("ResumeRequest: %v", err)
 	}
 	fire(t, e, triggerDemPausableNextSlot)
-	if f := d.Get().Forecast; f.ActiveSlotNumber.Value != 1 {
+	if f := d.Get(t.Context()).Forecast; f.ActiveSlotNumber.Value != 1 {
 		t.Errorf("ActiveSlotNumber %v", f.ActiveSlotNumber)
 	}
 	fire(t, e, triggerDemPausableClear)
 
 	fire(t, e, triggerDemForecastAdjustment)
-	f := d.Get().Forecast
+	f := d.Get(t.Context()).Forecast
 	power := int64(1000)
 	if err := invoke(demdef.CmdModifyForecastRequest, demdef.ModifyForecastRequestRequest{
 		ForecastId: f.ForecastId, SlotAdjustments: []demdef.SlotAdjustmentStruct{{SlotIndex: 0, NominalPower: &power, Duration: 180}},
@@ -257,7 +257,7 @@ func TestDemTriggers(t *testing.T) {
 	fire(t, e, triggerDemForecastAdjustmentClear)
 
 	fire(t, e, triggerDemStartTimeAdjustment)
-	f = d.Get().Forecast
+	f = d.Get(t.Context()).Forecast
 	if f.EarliestStartTime == nil || f.EarliestStartTime.Value != f.StartTime-60 || *f.LatestEndTime != f.EndTime+60 {
 		t.Errorf("start-time forecast %+v", f)
 	}
@@ -270,24 +270,24 @@ func TestDemTriggers(t *testing.T) {
 	fire(t, e, triggerDemStartTimeAdjustmentClear)
 
 	fire(t, e, triggerDemConstraintBasedAdjustment)
-	if f := d.Get().Forecast; len(f.Slots) != 4 {
+	if f := d.Get(t.Context()).Forecast; len(f.Slots) != 4 {
 		t.Errorf("constraint forecast has %d slots", len(f.Slots))
 	}
 	fire(t, e, triggerDemConstraintBasedAdjustmentClear)
 	fire(t, e, triggerDemForecast)
 	fire(t, e, triggerDemForecastClear)
-	if f := d.Get().Forecast; f == nil || len(f.Slots) != 0 || !f.ActiveSlotNumber.Null {
+	if f := d.Get(t.Context()).Forecast; f == nil || len(f.Slots) != 0 || !f.ActiveSlotNumber.Null {
 		t.Errorf("cleared forecast %+v", f)
 	}
 	fire(t, e, triggerDemPowerRangeAdjustment)
-	if p := d.Get().AbsMinPower; p != 1000000 {
+	if p := d.Get(t.Context()).AbsMinPower; p != 1000000 {
 		t.Errorf("AbsMinPower %d", p)
 	}
 	fire(t, e, triggerDemPowerRangeAdjustmentClear)
-	if p := d.Get().AbsMinPower; p != 1200000 {
+	if p := d.Get(t.Context()).AbsMinPower; p != 1200000 {
 		t.Errorf("AbsMinPower %d after clear", p)
 	}
-	if e.testEventTrigger(0x0098_0000_0000_00FF) {
+	if e.testEventTrigger(t.Context(), 0x0098_0000_0000_00FF) {
 		t.Error("an unknown DEM trigger was handled")
 	}
 	if status, _, err := e.dem.ChangeToMode(context.Background(), demModeAllOptimization); err != nil || status != deviceenergymanagementmode.ModeChangeStatusSuccess {

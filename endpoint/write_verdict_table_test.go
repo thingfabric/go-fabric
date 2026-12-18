@@ -242,8 +242,8 @@ func verdictCases() []verdictCase {
 // served DataVersion once, and the same write again as unchanged, leaving
 // it. matter.js advances a datasource's version only for a commit that
 // changed a value (packages/node/src/behavior/state/managed/
-// Datasource.ts:1456-1457 at db021da0) and holds an equal value as no
-// change (:1476-1481, #noteIfChanged). A server that answered unchanged for
+// Datasource.ts:1672-1673 at db91886c) and holds an equal value as no
+// change (:1692-1697, #noteIfChanged). A server that answered unchanged for
 // every write would leave its cluster's version where it is for good and
 // report none of its writes; this table is what fails then.
 func TestKitWriteVerdictParity(t *testing.T) {
@@ -602,13 +602,13 @@ type heldValve struct {
 	duration *uint32
 }
 
-func (*heldValve) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (*heldValve) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	return valvedef.ValveStateClosed, true
 }
-func (*heldValve) TargetState() (valvedef.ValveStateEnum, bool) { return 0, false }
-func (*heldValve) OpenDuration() (uint32, bool)                 { return 0, false }
-func (*heldValve) RemainingDuration() (uint32, bool)            { return 0, false }
-func (v *heldValve) DefaultOpenDuration() (uint32, bool) {
+func (*heldValve) TargetState(context.Context) (valvedef.ValveStateEnum, bool) { return 0, false }
+func (*heldValve) OpenDuration(context.Context) (uint32, bool)                 { return 0, false }
+func (*heldValve) RemainingDuration(context.Context) (uint32, bool)            { return 0, false }
+func (v *heldValve) DefaultOpenDuration(context.Context) (uint32, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.duration == nil {
@@ -632,7 +632,7 @@ type heldFan struct {
 	st fandef.State
 }
 
-func (f *heldFan) FanState() fandef.State {
+func (f *heldFan) FanState(context.Context) fandef.State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.st
@@ -653,7 +653,7 @@ type heldPump struct {
 	st pumpdef.State
 }
 
-func (p *heldPump) PumpState() pumpdef.State {
+func (p *heldPump) PumpState(context.Context) pumpdef.State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.st
@@ -674,7 +674,7 @@ type heldAlarm struct {
 	st  smokedef.State
 }
 
-func (a *heldAlarm) SmokeCOState() smokedef.State {
+func (a *heldAlarm) SmokeCOState(context.Context) smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.set {

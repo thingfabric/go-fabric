@@ -328,7 +328,7 @@ func TestNodeRecord(t *testing.T) {
 
 // TestRecordIgnoresRetiredCATs reads a record stored before the db021da0
 // lift, which still carries the configured CATs at field 1: the field is
-// ignored and the next save clears it (CaseClient.ts:396-404 at db021da0:
+// ignored and the next save clears it (CaseClient.ts:396-404 at db91886c:
 // a CASE session's CATs are the peer's NOC's).
 func TestRecordIgnoresRetiredCATs(t *testing.T) {
 	t.Parallel()

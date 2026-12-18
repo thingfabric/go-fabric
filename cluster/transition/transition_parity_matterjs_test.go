@@ -753,7 +753,7 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 // sets RemainingTime to 0, reportable when the stopped transition was 1 s
 // or longer (LevelControlCluster.cpp:351, :731-735, :701-706 at 6170af84;
 // the transition here runs 15 s). matter.js's replace stops it silently (Transitions.ts:124,
-// :263-284 at db021da0) — the divergence this test pins.
+// :263-284 at db91886c) — the divergence this test pins.
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	for name, next := range map[string]transition.Transition{
 		"immediate":         {Name: "level", Target: 50},
@@ -807,7 +807,7 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 // ends every transition as a cancel does — Settled for each, RemainingTime
 // 0 reported — so a subscriber holds no RemainingTime above 0 for a
 // transition that no longer runs. Ahead of matter.js, whose step error
-// stops without a report (Transitions.ts:594-600, :263-284 at db021da0).
+// stops without a report (Transitions.ts:594-600, :263-284 at db91886c).
 func TestApplyErrorEndsAsACancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAttr(true, level, map[string]float64{"level": 1})

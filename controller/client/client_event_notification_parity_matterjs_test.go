@@ -110,8 +110,8 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 func (sp *switchPair) emit(t *testing.T, event datatype.EventID, payload any) {
 	t.Helper()
 	if err := sp.sw.Switch().Underlying().(interface {
-		EmitEvent(datatype.EventID, any) error
-	}).EmitEvent(event, payload); err != nil {
+		EmitEvent(context.Context, datatype.EventID, any) error
+	}).EmitEvent(context.Background(), event, payload); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -277,7 +277,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		}
 	})
 
-	// ClientEventNotificationTest.ts:1004-1032 at b25ed960: the
+	// ClientEventNotificationTest.ts:1004-1032 at db91886c: the
 	// device drops the subscription, its sessions stay, and the two events
 	// are not delivered again. That the replacement asks above the stored
 	// event number is the Go client's mechanism; matter.js's is not read.

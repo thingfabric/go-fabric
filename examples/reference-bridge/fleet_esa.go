@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"sync"
 
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
@@ -47,9 +48,9 @@ const esaFeatures = dem.FeatureStateForecastReporting | dem.FeatureStartTimeAdju
 // appended after the energy-market devices: the harness resolves it as the
 // first DeviceEnergyManagement endpoint above the grid meter
 // (internal/chiptool dtStateForecastEsa).
-func (e *demoEsa) device(opts device.Options) (*device.DeviceEnergyManagement, error) {
+func (e *demoEsa) device(ctx context.Context, opts device.Options) (*device.DeviceEnergyManagement, error) {
 	opts.Conditions = []string{conditionControllableEsa}
-	return e.dem.device(opts)
+	return e.dem.device(ctx, opts)
 }
 
 // testEventTrigger hands a DEM trigger to the ESA's handler
@@ -58,12 +59,12 @@ func (e *demoEsa) device(opts device.Options) (*device.DeviceEnergyManagement, e
 // carry no endpoint (DeviceEnergyManagementTestEventTriggerHandler.h:43-83),
 // and in chip's app the one delegate they reach is the device's only
 // DEM. Here the daemon has two, and both answer.
-func (e *demoEsa) testEventTrigger(trigger uint64) bool {
+func (e *demoEsa) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	if (trigger&smokeTriggerMask)>>48 != 0x0098 {
 		return false
 	}
 	e.triggers.Lock()
 	defer e.triggers.Unlock()
-	e.dem.testEventTrigger(trigger & smokeTriggerMask)
+	e.dem.testEventTrigger(ctx, trigger&smokeTriggerMask)
 	return false
 }

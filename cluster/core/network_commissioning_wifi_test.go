@@ -143,8 +143,8 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 // TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange: a write or a
 // restore of InterfaceEnabled that leaves the value as it is leaves the
 // DataVersion; one that changes it advances it once. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1480 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1692-1696 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something), as the
 // Ethernet server does.
 func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
@@ -154,7 +154,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(context.Background(), specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.MatterDataVersion(); got != before {
@@ -230,7 +230,7 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 	if _, err := w.MatterWrite(contract.WithSubject(t.Context(), contract.InternalSubject()), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatalf("InterfaceEnabled true: %v", err)
 	}
-	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: false}); err == nil {
+	if err := w.SetAttributes(context.Background(), specbase.Values{netcommAttrInterfaceEnabled: false}); err == nil {
 		t.Error("a restored false was taken without a switch")
 	}
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled); v != true {
@@ -286,10 +286,10 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	if v := read(); v != false || w.MatterDataVersion() != before+1 {
 		t.Fatalf("InterfaceEnabled %v, DataVersion %d -> %d after the switch off, want false and +1", v, before, w.MatterDataVersion())
 	}
-	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: false}); err != nil {
+	if err := w.SetAttributes(context.Background(), specbase.Values{netcommAttrInterfaceEnabled: false}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(context.Background(), specbase.Values{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v != true {
@@ -380,7 +380,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		}
 	}
 	// The failsafe expires before CommissioningComplete: the list reverts.
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
 		t.Fatalf("Networks after the revert %v", v)
 	}
@@ -390,7 +390,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	// Committed by CommissioningComplete, a revert keeps it; Remove empties it.
 	_, _ = add("lab", "secret12", nil)
 	w.OnCommissioningComplete(t.Context())
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
 		t.Fatalf("committed Networks %v", v)
 	}

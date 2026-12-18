@@ -14,7 +14,7 @@ import (
 // PASE session, a second passcode holder gets no PASE session beside it, and
 // the commissioner's session goes on. matter.js ignores a new PASE exchange
 // while a PASE session exists that is not closing
-// (packages/protocol/src/session/pase/PaseServer.ts:80-82 at db021da0);
+// (packages/protocol/src/session/pase/PaseServer.ts:84-86 at db91886c);
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
 // session is established (src/app/server/CommissioningWindowManager.cpp:211,
 // :224 and :560-561 at 6170af84); review II, R2-P3-pase-01.

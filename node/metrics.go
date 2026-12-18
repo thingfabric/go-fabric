@@ -3,7 +3,11 @@
 
 package node
 
-import "thingfabric.dev/go-fabric/contract"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/contract"
+)
 
 // Metrics is the port [Config].Metrics takes ([contract.Metrics]): the
 // host's counters and gauges. A host's implementation imports contract
@@ -45,16 +49,19 @@ const (
 	MetricPanicsRecovered = contract.MetricPanicsRecovered
 )
 
-// count adds one to the counter name of the configured port.
-func (n *Node) count(name string) {
+// count adds one to the counter name of the configured port, under ctx:
+// the operation's that counted, without its cancellation.
+func (n *Node) count(ctx context.Context, name string) {
 	if n.cfg.Metrics != nil {
-		n.cfg.Metrics.Counter(name, 1)
+		n.cfg.Metrics.Counter(ctx, name, 1)
 	}
 }
 
 // panicRecovered is the hook of the node's own sockets (the client and the
-// group sender): one recovered panic.
-func (n *Node) panicRecovered() { n.count(MetricPanicsRecovered) }
+// group sender): one recovered panic. The hook carries no request: the
+// node's run values.
+func (n *Node) panicRecovered() { n.count(n.runValues(), MetricPanicsRecovered) }
 
-// retransmitted is the client exchanges' hook: one retransmission.
-func (n *Node) retransmitted() { n.count(MetricMRPRetransmits) }
+// retransmitted is the client exchanges' hook: one retransmission, under
+// the node's run values (the hook carries no request).
+func (n *Node) retransmitted() { n.count(n.runValues(), MetricMRPRetransmits) }

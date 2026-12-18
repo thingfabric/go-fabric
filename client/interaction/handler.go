@@ -141,7 +141,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	r.announceReport(session)
 	if len(initial.Reports) == 0 && len(initial.EventReports) == 0 {
 		if sub.request.KeepaliveReceived != nil {
-			sub.request.KeepaliveReceived()
+			sub.request.KeepaliveReceived(r.BaseContext()) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
 		}
 		chunk := 0
 		return readDataReports(ctx, r.log, m, initial, first.Payload, func(*im.ReportData) error {
@@ -166,7 +166,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			// ends its exchange — matter.js's subscription handler lets
 			// updated's rejection out (ClientSubscriptionHandler.ts:132-133
 			// at db91886c).
-			return sub.request.Updated(a.report)
+			return sub.request.Updated(r.BaseContext(), a.report) //nolint:contextcheck // the handler base, not the exchange's ctx (concept v15 §D, A6)
 		}
 		return nil
 	})
@@ -177,6 +177,8 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 // Mirrors matter.js
 // packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:156-158
 // (the Observable's error handler logs the observer's error).
+//
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
 func (r *Subscriptions) announceReport(session *exchange.Session) {
 	if r.reportStarted == nil {
 		return
@@ -186,7 +188,7 @@ func (r *Subscriptions) announceReport(session *exchange.Session) {
 			r.log.Warn("matter.controller.interaction.report_started_panic", slog.String("panic", fmt.Sprint(p)))
 		}
 	}()
-	r.reportStarted(session)
+	r.reportStarted(r.BaseContext(), session)
 }
 
 // beginReading tracks an in-flight report read or served request; it

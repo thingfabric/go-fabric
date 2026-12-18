@@ -139,7 +139,7 @@ func (r *deferredRevokeRig) assertOpenAndQuiet(t *testing.T, when string) {
 // packages/protocol/src/session/Session.ts:304-320 at db91886c
 // (initiateClose), packages/protocol/src/session/NodeSession.ts:438-462 at db91886c
 // (deferredClose, the close when the last exchange closes) and
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at b25ed960
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at db91886c
 // (an exchange whose message is unacknowledged closes on the ack, :549-558,
 // or on the spent budget, :995-1006). No matter.js it( covers the
 // deferral (AdministratorCommissioningServerTest.ts has none).

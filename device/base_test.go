@@ -21,7 +21,7 @@ import (
 
 // TestBaseOptionalServers: the Base device type's plain optional server
 // clusters are FixedLabel and UserLabel — matter.js
-// packages/model/src/standard/elements/base.element.ts:46-47 at db021da0 —
+// packages/model/src/standard/elements/base.element.ts:46-47 at db91886c —
 // read from the snapshot; Binding (:45, `Simple & Client`) is not among
 // them.
 func TestBaseOptionalServers(t *testing.T) {
@@ -68,10 +68,10 @@ func TestBaseOptionalOnEveryType(t *testing.T) {
 			if n := len(ids); n < 2 || ids[n-2] != fixedlabeldef.ClusterID || ids[n-1] != userlabeldef.ClusterID {
 				t.Fatalf("servers %#04x: FixedLabel and UserLabel are not mounted after the type's", ids)
 			}
-			if got := wrapseam.Wrap[fixedlabeldef.Server](d.Server(fixedlabeldef.ClusterID)).Get().LabelList; !slices.Equal(got, fixed) {
+			if got := wrapseam.Wrap[fixedlabeldef.Server](d.Server(fixedlabeldef.ClusterID)).Get(context.Background()).LabelList; !slices.Equal(got, fixed) {
 				t.Errorf("FixedLabel %+v", got)
 			}
-			if got := wrapseam.Wrap[userlabeldef.Server](d.Server(userlabeldef.ClusterID)).Get().LabelList; !slices.Equal(got, user) {
+			if got := wrapseam.Wrap[userlabeldef.Server](d.Server(userlabeldef.ClusterID)).Get(context.Background()).LabelList; !slices.Equal(got, user) {
 				t.Errorf("UserLabel %+v", got)
 			}
 		})

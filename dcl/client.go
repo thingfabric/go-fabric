@@ -202,6 +202,10 @@ type destinationGuard struct {
 // proxyDialKey is the request context's key of its proxyDial.
 type proxyDialKey struct{}
 
+// ModuleRequestKey marks proxyDialKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (proxyDialKey) ModuleRequestKey() {}
+
 // proxyDial is the dial address of the proxy one request was handed
 // (proxyFor records it); the dial to exactly that address, under that
 // request's context, is the one the guard does not check.
@@ -449,7 +453,7 @@ var sharedGuard = sync.OnceValue(func() *http.Client { return newGuardedClient(d
 // R2-P3-net-06). hc's own redirect policy applies besides; without one,
 // net/http's default (ten redirects, src/net/http/client.go:845-850 at
 // go1.27.4). matter.js passes its fetch no redirect option
-// (packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693 at db021da0),
+// (packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 at db91886c),
 // so redirects are the platform fetch's default.
 func downloadClient(hc *http.Client) *http.Client {
 	c := *hc

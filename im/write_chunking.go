@@ -6,10 +6,10 @@ package im
 import "thingfabric.dev/go-fabric/datatype"
 
 // The AccessControl attributes whose list values are never chunked.
-// Mirrors matter.js packages/protocol/src/action/request/Write.ts:24-27 at
-// db021da0 (isAclOrExtensionPath: AccessControl 0x001F, Acl 0x0000,
+// Mirrors matter.js packages/protocol/src/action/request/Write.ts:26-29 at
+// db91886c (isAclOrExtensionPath: AccessControl 0x001F, Acl 0x0000,
 // Extension 0x0001 — model/src/standard/elements/access-control.element.ts:20,
-// :31, :35), the connectedhomeip #38263 exemption of Write.ts:155-166.
+// :31, :35), the connectedhomeip #38263 exemption of Write.ts:162-173.
 const (
 	accessControlCluster   datatype.ClusterID   = 0x001F
 	accessControlACL       datatype.AttributeID = 0x0000

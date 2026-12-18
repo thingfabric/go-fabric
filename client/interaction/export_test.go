@@ -46,7 +46,7 @@ func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 // #invokeWithBatching awaits before it queues a command — is held: it
 // closes connecting when called and returns once release is called, then
 // connects as p does. The test seam
-// of ClientInvokeTest.ts:836-846 at db021da0, which replaces
+// of ClientInvokeTest.ts:838-848 at db91886c, which replaces
 // exchangeProvider.connect the same way. p's MaxPathsPerInvoke stays.
 func HoldConnect(p Provider) (held Provider, connecting <-chan struct{}, release func()) {
 	h := &heldConnect{Provider: p, connecting: make(chan struct{}), released: make(chan struct{})}
@@ -69,7 +69,7 @@ func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
-// spyNetworkSelect (:421-436 at 862ad75f), which captures each id
+// spyNetworkSelect (:421-436 at db91886c), which captures each id
 // NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}

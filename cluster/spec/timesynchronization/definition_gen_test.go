@@ -106,10 +106,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		UtcTime:              new(spec.Nullable[uint64]),
 		Granularity:          new(GranularityEnum),
@@ -187,11 +187,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrDstOffset].(spec.List[DSTOffsetStruct]); !ok {
 		t.Errorf("DstOffset is stored as %T, want its spec.List", values[AttrDstOffset])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -213,24 +213,24 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleSetDefaultNtp: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDstTableEmpty(DstTableEmptyEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordDstTableEmpty(DstTableEmptyEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDstTableEmpty(t.Context(), DstTableEmptyEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordDstTableEmpty(t.Context(), DstTableEmptyEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDstTableEmpty on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordDstStatus(DstStatusEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordDstStatus(DstStatusEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDstStatus(t.Context(), DstStatusEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordDstStatus(t.Context(), DstStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDstStatus on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordTimeZoneStatus(TimeZoneStatusEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordTimeZoneStatus(TimeZoneStatusEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordTimeZoneStatus(t.Context(), TimeZoneStatusEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordTimeZoneStatus(t.Context(), TimeZoneStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordTimeZoneStatus on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordTimeFailure(TimeFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordTimeFailure(TimeFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordTimeFailure(t.Context(), TimeFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordTimeFailure(t.Context(), TimeFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordTimeFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMissingTrustedTimeSource(MissingTrustedTimeSourceEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMissingTrustedTimeSource(MissingTrustedTimeSourceEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMissingTrustedTimeSource(t.Context(), MissingTrustedTimeSourceEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMissingTrustedTimeSource(t.Context(), MissingTrustedTimeSourceEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMissingTrustedTimeSource on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

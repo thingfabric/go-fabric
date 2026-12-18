@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -34,22 +36,35 @@ func (b *Bridge) AttachMetrics(m contract.Metrics) {
 	b.metrics.Store(&metricsPort{m: m})
 }
 
-// count adds one to the counter name when a port is attached.
-func (b *Bridge) count(name string) {
+// count adds one to the counter name when a port is attached. ctx is the
+// context of the work that observed the event — a request's where one is
+// counted, the run's values ([Bridge.runValues]) otherwise; the port gets
+// it without its cancellation ([contract.Metrics]).
+func (b *Bridge) count(ctx context.Context, name string) {
 	if p := b.metrics.Load(); p != nil {
-		p.m.Counter(name, 1)
+		p.m.Counter(context.WithoutCancel(ctx), name, 1)
 	}
 }
 
-// gauge sets the gauge name when a port is attached.
-func (b *Bridge) gauge(name string, value int64) {
+// gauge sets the gauge name when a port is attached; ctx as for
+// [Bridge.count].
+func (b *Bridge) gauge(ctx context.Context, name string, value int64) {
 	if p := b.metrics.Load(); p != nil {
-		p.m.Gauge(name, value)
+		p.m.Gauge(context.WithoutCancel(ctx), name, value)
 	}
 }
 
-// panicRecovered is the listeners' panic hook: one recovered panic.
-func (b *Bridge) panicRecovered() { b.count(contract.MetricPanicsRecovered) }
+// countRun adds one to the counter name under the run's values
+// ([Bridge.runValues]): for a count on a path that holds no request's
+// context — a send, a retransmission, a recovered panic.
+//
+//nolint:contextcheck // the run's values by design: the path counted has no request context to pass
+func (b *Bridge) countRun(name string) { b.count(b.runValues(), name) }
+
+// panicRecovered is the listeners' panic hook: one recovered panic,
+// counted under the run's values — the handler that panicked has no
+// context the hook could reach.
+func (b *Bridge) panicRecovered() { b.countRun(contract.MetricPanicsRecovered) }
 
 // SessionCounter is the optional capability of a [SessionRegistry] to
 // count its sessions (secure/operational.Manager.Active): the
@@ -63,22 +78,23 @@ type SessionCounter interface{ Active() int }
 type sessionCounterRef struct{ c SessionCounter }
 
 // recordSessionsOpen sets the sessions.open gauge from the session
-// registry, when a port is attached and the registry counts.
-func (b *Bridge) recordSessionsOpen() {
+// registry, when a port is attached and the registry counts. ctx as for
+// [Bridge.count].
+func (b *Bridge) recordSessionsOpen(ctx context.Context) {
 	if b.metrics.Load() == nil {
 		return
 	}
 	if ref := b.sessionCount.Load(); ref != nil {
-		b.gauge(contract.MetricSessionsOpen, int64(ref.c.Active()))
+		b.gauge(ctx, contract.MetricSessionsOpen, int64(ref.c.Active()))
 	}
 }
 
 // recordSubscriptionsActive sets the subscriptions.active gauge from m,
 // when a port is attached. The callers hold m: the close hook runs where
-// the bridge's lock may be held.
-func (b *Bridge) recordSubscriptionsActive(m *subscription.Manager) {
+// the bridge's lock may be held. ctx as for [Bridge.count].
+func (b *Bridge) recordSubscriptionsActive(ctx context.Context, m *subscription.Manager) {
 	if m == nil || b.metrics.Load() == nil {
 		return
 	}
-	b.gauge(contract.MetricSubscriptionsActive, int64(m.Active()))
+	b.gauge(ctx, contract.MetricSubscriptionsActive, int64(m.Active()))
 }

@@ -4,6 +4,7 @@
 package changetx_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -19,10 +20,10 @@ type recorder struct{ calls []string }
 
 func listen(c *cluster.AttributeChanges) *recorder {
 	r := &recorder{}
-	c.OnAttributeChange(func(ch contract.Change) {
+	c.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 		r.calls = append(r.calls, fmt.Sprintf("change %v %v", ch.Origin, ch.Attributes))
 	})
-	c.OnAttributeReport(func(ch contract.Change) {
+	c.OnAttributeReport(func(_ context.Context, ch contract.Change) {
 		r.calls = append(r.calls, fmt.Sprintf("report %v %v", ch.Origin, ch.Attributes))
 	})
 	return r
@@ -42,14 +43,14 @@ func TestCloseTellsOneChange(t *testing.T) {
 	var c cluster.AttributeChanges
 	r := listen(&c)
 	h := contract.OriginHostSet
-	tx := changetx.Begin(&c)
+	tx := changetx.Begin(context.Background(), &c)
 	if !tx.Collects(&c) || tx.Collects(&cluster.AttributeChanges{}) {
 		t.Error("Collects: want true for its own listener set alone")
 	}
-	tx.NotifyFrom(h, 17, 3)
-	tx.ChangedFrom(h, 0)
-	tx.NotifyFrom(h, 3)
-	tx.NotifyFrom(h)
+	tx.NotifyFrom(context.Background(), h, 17, 3)
+	tx.ChangedFrom(context.Background(), h, 0)
+	tx.NotifyFrom(context.Background(), h, 3)
+	tx.NotifyFrom(context.Background(), h)
 	tx.Before("srv", r.note("advance"))
 	tx.Before("srv", r.note("advance again"))
 	tx.After(r.note("throttle"))
@@ -66,7 +67,7 @@ func TestCloseTellsOneChange(t *testing.T) {
 		t.Error("a closed Tx still collects")
 	}
 	// A closed Tx — one a setter wrongly kept — tells at once.
-	tx.NotifyFrom(h, 5)
+	tx.NotifyFrom(context.Background(), h, 5)
 	tx.Before("srv", r.note("late advance"))
 	tx.After(r.note("late throttle"))
 	want = []string{fmt.Sprintf("change %v [5]", h), fmt.Sprintf("report %v [5]", h), "late advance", "late throttle"}
@@ -84,10 +85,10 @@ func TestGroupsByOrigin(t *testing.T) {
 	var c cluster.AttributeChanges
 	r := listen(&c)
 	h, cmd := contract.OriginHostSet, contract.OriginCommand
-	tx := changetx.Begin(&c)
-	tx.NotifyFrom(h, 2)
-	tx.NotifyFrom(cmd, 9)
-	tx.ReportFrom(h, 1)
+	tx := changetx.Begin(context.Background(), &c)
+	tx.NotifyFrom(context.Background(), h, 2)
+	tx.NotifyFrom(context.Background(), cmd, 9)
+	tx.ReportFrom(context.Background(), h, 1)
 	tx.Close()
 	want := []string{
 		fmt.Sprintf("change %v [2]", h), fmt.Sprintf("change %v [9]", cmd),
@@ -96,12 +97,12 @@ func TestGroupsByOrigin(t *testing.T) {
 	if got := r.take(); !slices.Equal(got, want) {
 		t.Errorf("told %v, want %v", got, want)
 	}
-	changetx.Begin(&c).Close()
+	changetx.Begin(context.Background(), &c).Close()
 	if got := r.take(); len(got) != 0 {
 		t.Errorf("an empty Tx told %v", got)
 	}
-	tx = changetx.Begin(&c)
-	tx.ReportFrom(h, 7)
+	tx = changetx.Begin(context.Background(), &c)
+	tx.ReportFrom(context.Background(), h, 7)
 	tx.Close()
 	if got, want := r.take(), []string{fmt.Sprintf("report %v [7]", h)}; !slices.Equal(got, want) {
 		t.Errorf("a Tx of a report alone told %v, want %v", got, want)
@@ -119,8 +120,8 @@ func TestNowAndOr(t *testing.T) {
 	if now.Collects(&c) {
 		t.Error("a Now Tx collects")
 	}
-	now.ChangedFrom(h, 1)
-	now.ReportFrom(h, 2)
+	now.ChangedFrom(context.Background(), h, 1)
+	now.ReportFrom(context.Background(), h, 2)
 	now.Before("k", r.note("advance"))
 	now.After(r.note("throttle"))
 	now.Close()
@@ -128,7 +129,7 @@ func TestNowAndOr(t *testing.T) {
 	if got := r.take(); !slices.Equal(got, want) {
 		t.Errorf("a Now Tx told %v, want %v", got, want)
 	}
-	tx := changetx.Begin(&c)
+	tx := changetx.Begin(context.Background(), &c)
 	if changetx.Or(tx, &c) != tx {
 		t.Error("Or replaced a Tx it was given")
 	}
@@ -147,16 +148,16 @@ func TestClosePanicTellsTheRest(t *testing.T) {
 	var c cluster.AttributeChanges
 	h, cmd := contract.OriginHostSet, contract.OriginCommand
 	panicked := false
-	c.OnAttributeChange(func(ch contract.Change) {
+	c.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 		if ch.Origin == h && !panicked {
 			panicked = true
 			panic("listener")
 		}
 	})
 	r := listen(&c)
-	tx := changetx.Begin(&c)
-	tx.NotifyFrom(h, 1)
-	tx.NotifyFrom(cmd, 2)
+	tx := changetx.Begin(context.Background(), &c)
+	tx.NotifyFrom(context.Background(), h, 1)
+	tx.NotifyFrom(context.Background(), cmd, 2)
 	tx.Before("k", func() { panic("hook") })
 	tx.After(r.note("throttle"))
 	func() {

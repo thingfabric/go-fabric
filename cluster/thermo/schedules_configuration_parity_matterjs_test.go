@@ -23,6 +23,7 @@
 package thermo_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -98,8 +99,8 @@ func TestParityMatterJS_SchedulesConfigurationTest(t *testing.T) {
 		// (BD-Thermostat-HostSchedules); the port refuses a content rule
 		// instead — a transition SystemMode equal to the schedule's.
 		srv := newSchedulesServer(t, schedulesConfig(5, nil))
-		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), contract.StatusConstraintError, "")
-		if err := srv.SetSchedules([]tdef.ScheduleStruct{newSchedule()}); err != nil {
+		wantStatusCode(t, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(scTransitions(newScheduleTransition(trMode(tdef.SystemModeAuto))))}), contract.StatusConstraintError, "")
+		if err := srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule()}); err != nil {
 			t.Fatal(err)
 		}
 		if got := srv.Schedules(); len(got) != 1 || len(got[0].ScheduleHandle.Value) != 16 {

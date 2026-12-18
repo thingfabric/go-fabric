@@ -25,7 +25,7 @@ func (laggingOnOff) OnOff() bool { return false }
 // where it was. Follows connectedhomeip (LevelControlCluster.cpp:342-345,
 // :742-826, :829-889, :351 at 6170af84); matter.js couples on every step
 // and lets the fade run on (LevelControlServer.ts:545-547, :664 at
-// db021da0) — the divergence this test pins. A port whose OnOff() lags its
+// db91886c) — the divergence this test pins. A port whose OnOff() lags its
 // SetOnOff(true) keeps its fade.
 func TestOffDuringAWithOnOffFadeEndsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

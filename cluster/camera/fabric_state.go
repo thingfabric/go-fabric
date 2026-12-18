@@ -48,6 +48,8 @@ func heldFabrics[T any](entries []T, fabric func(T) datatype.FabricIndex) []data
 // are dropped and their share of the End queue given back; an End in
 // flight is not stopped.
 func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	ctx, tell := holdOp(ctx)
+	defer tell() // after op's release: see holdOp
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
@@ -67,7 +69,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex datatype.Fa
 		if err := p.port.EndSession(ctx, id, wpdef.WebRTCEndReasonUnknownReason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
-		if err := p.removeSession(contract.OriginUnknown, id); err != nil {
+		if err := p.removeSession(ctx, contract.OriginUnknown, id); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -96,8 +98,9 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 		return nil
 	}
 	var gone []wrdef.WebRTCSessionStruct
-	r.deliver.Lock() // after the fabric's signals at the port, as End (P10-conc-6601)
-	err := r.change(contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
+	ctx, tell := holdOp(ctx) // the removal is told after deliver's release
+	r.deliver.Lock()         // after the fabric's signals at the port, as End (P10-conc-6601)
+	err := r.change(ctx, contract.OriginUnknown, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		kept := slices.DeleteFunc(slices.Clone(sessions), func(s wrdef.WebRTCSessionStruct) bool {
 			if s.FabricIndex == fabricIndex {
 				gone = append(gone, s)
@@ -108,6 +111,7 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex datatype.F
 		return kept, len(gone) > 0
 	})
 	r.deliver.Unlock()
+	tell()
 	if err != nil {
 		return err
 	}
@@ -151,6 +155,8 @@ func (r *Requestor) MatterHeldFabrics() []datatype.FabricIndex {
 // (FabricScopedDataHandler.ts:41-73 at db91886c); the port is told, so
 // the camera stops uploading for the removed fabric.
 func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	ctx, tell := holdOp(ctx)
+	defer tell() // after op's release: see holdOp
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
@@ -166,7 +172,7 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 		if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
 			errs = append(errs, fmt.Errorf("camera: DeallocatePushTransport %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
-		if err := p.remove(id); err != nil {
+		if err := p.remove(ctx, id); err != nil {
 			errs = append(errs, err)
 		}
 	}

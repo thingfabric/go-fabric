@@ -4,6 +4,7 @@
 package interaction
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 
@@ -220,7 +221,7 @@ func TestEncodeFitting(t *testing.T) {
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool
-	s := &Subscription{sustained: &sustainedState{}, request: SubscribeRequest{ActiveChanged: func(a bool) { got = append(got, a) }}}
+	s := &Subscription{sustained: &sustainedState{}, request: SubscribeRequest{ActiveChanged: func(_ context.Context, a bool) { got = append(got, a) }}}
 	s.setActive(true)
 	s.setActive(true)
 	s.setActive(false)

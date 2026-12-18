@@ -4,6 +4,7 @@
 package device
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -341,8 +342,8 @@ func newCommodityTariffServer(b defaultBuild) (contract.ClusterServer, error) {
 		// Not for a refused or a removed device (R2-P6-store-2515).
 		logger := b.logger
 		b.bind(func() func() {
-			return n.OnMatterValueChanged(func() {
-				if err := srv.SyncTime(); err != nil && logger != nil {
+			return n.OnMatterValueChanged(func(ctx context.Context) {
+				if err := srv.SyncTime(ctx); err != nil && logger != nil {
 					logger.Warn("device.tariff.sync", slog.Any("err", err))
 				}
 			})

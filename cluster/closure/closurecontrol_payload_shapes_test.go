@@ -198,7 +198,7 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil {
 		t.Errorf("Stop outside a motion: %v, want SUCCESS", err)
 	}
-	srv.SetMainState(closuredef.MainStateMoving)
+	srv.SetMainState(context.Background(), closuredef.MainStateMoving)
 	if _, err := srv.MatterInvoke(
 		context.Background(), closuredef.CmdStop, nil,
 	); specserver.StatusOf(err) != contract.StatusFailure {
@@ -215,7 +215,7 @@ func TestClosureControlStopReportsADeviceRefusal(t *testing.T) {
 	sentinel := errors.New("drive is jammed")
 	h := &recordingHandlers{stopErr: sentinel}
 	srv := ready(mustServer(closure.NewControl(h.config())))
-	srv.SetMainState(closuredef.MainStateMoving) // Stop acts on a closure in motion only
+	srv.SetMainState(context.Background(), closuredef.MainStateMoving) // Stop acts on a closure in motion only
 
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil)
 	if !errors.Is(err, sentinel) {

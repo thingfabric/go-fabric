@@ -205,7 +205,7 @@ func TestPASEDecodersAreStrictAboutShape(t *testing.T) {
 // would mask into the bounds — matter.js's TlvPbkdfParamResponse makes
 // ResponderSessionID a mandatory TlvUInt16 and Iterations a bounded
 // TlvUInt32 (packages/protocol/src/session/pase/PaseMessages.ts:85,
-// :89-92 at db021da0). The well-formed response decodes (the control).
+// :89-92 at db91886c). The well-formed response decodes (the control).
 func TestPBKDFParamResponseFieldsAreTyped(t *testing.T) {
 	t.Parallel()
 	random := bytes.Repeat([]byte{0x5A}, spake2.PBKDFRandomSize)

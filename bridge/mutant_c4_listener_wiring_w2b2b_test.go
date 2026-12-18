@@ -62,14 +62,14 @@ type registrationsW2B2b struct {
 	value, attr int
 }
 
-func (r *registrationsW2B2b) OnMatterValueChanged(func()) func() {
+func (r *registrationsW2B2b) OnMatterValueChanged(func(context.Context)) func() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.value++
 	return func() {}
 }
 
-func (r *registrationsW2B2b) OnAttributeChange(func(contract.Change)) func() {
+func (r *registrationsW2B2b) OnAttributeChange(func(context.Context, contract.Change)) func() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.attr++
@@ -245,7 +245,7 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	ep := assembleW2B2b(t, src).Bridged()[0]
 	b := unstartedBridgeW2B2b(t)
 	hooks := 0
-	b.SetOnAttributeChange(func(datatype.EndpointNumber, datatype.ClusterID, contract.Change) { hooks++ })
+	b.SetOnAttributeChange(func(context.Context, datatype.EndpointNumber, datatype.ClusterID, contract.Change) { hooks++ })
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
@@ -256,12 +256,12 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	}
 
 	v0 := ep.ClusterDataVersion(cluster)
-	b.reportServerChange(mgr, ep, cluster, contract.Change{Origin: contract.OriginHostSet}, true)
+	b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Origin: contract.OriginHostSet}, true)
 	if hooks != 0 || ep.ClusterDataVersion(cluster) != v0 {
 		t.Fatalf("a change naming no attribute told the hook %d times and moved the version %d → %d", hooks, v0, ep.ClusterDataVersion(cluster))
 	}
 
-	b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginControllerWrite}, true)
+	b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginControllerWrite}, true)
 	subscriptionseam.Of(mgr).Tick(context.Background(), time.Now().Add(2*time.Second))
 	if got := spy.reported(cluster); !slices.Equal(got, []uint32{0}) {
 		t.Errorf("a controller's write outside a write hold reported %v, want [0]", got)
@@ -271,15 +271,15 @@ func TestReportServerChangeMarksAndAdvancesW2B2b(t *testing.T) {
 	}
 
 	scope := writeScope{endpoints: []datatype.EndpointNumber{ep.ID}}
-	b.holdWrite(scope, func() []im.WriteResult {
-		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, true)
+	b.holdWrite(context.Background(), scope, func() []im.WriteResult {
+		b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, true)
 		return nil
 	})
 	if v := ep.ClusterDataVersion(cluster); v != v0+1 {
 		t.Errorf("a host change held by a write moved the version %d → %d, want one advance", v0, v)
 	}
-	b.holdWrite(scope, func() []im.WriteResult {
-		b.reportServerChange(mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, false)
+	b.holdWrite(context.Background(), scope, func() []im.WriteResult {
+		b.reportServerChange(context.Background(), mgr, ep, cluster, contract.Change{Attributes: []datatype.AttributeID{0}, Origin: contract.OriginHostSet}, false)
 		return nil
 	})
 	if v := ep.ClusterDataVersion(cluster); v != v0+1 {

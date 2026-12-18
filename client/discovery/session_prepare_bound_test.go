@@ -43,7 +43,7 @@ func TestSession_ConcurrentPreparationsAreBounded(t *testing.T) {
 				mu.Unlock()
 				return nil
 			},
-		}, func(c discovery.Candidate) {
+		}, func(_ context.Context, c discovery.Candidate) {
 			mu.Lock()
 			found[c.Device.InstanceID] = true
 			mu.Unlock()
@@ -132,7 +132,7 @@ func TestSession_PreparationBacklogEndsWithTheSearch(t *testing.T) {
 				mu.Unlock()
 				return nil
 			},
-		}, func(discovery.Candidate) {
+		}, func(context.Context, discovery.Candidate) {
 			mu.Lock()
 			found++
 			mu.Unlock()

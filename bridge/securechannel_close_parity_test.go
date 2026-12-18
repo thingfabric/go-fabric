@@ -490,7 +490,7 @@ func TestStop_SessionCloseBudgetCapsShutdown(t *testing.T) {
 }
 
 // TestTriggerSessionReannounce_NoEventAfterStop: once the bridge stopped
-// the trigger is a no-op (ServerNetworkRuntime.ts:450-453 at db021da0 —
+// the trigger is a no-op (ServerNetworkRuntime.ts:450-453 at db91886c —
 // no re-announces during teardown).
 func TestTriggerSessionReannounce_NoEventAfterStop(t *testing.T) {
 	t.Parallel()
@@ -647,7 +647,7 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 // broadcast events (mdns.Responder) the session-teardown trigger is
 // matter.js's "reconnect" event for the session's fabric's operational
 // service only — packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at db021da0, advertisementForFabric(fabric).serviceDisconnected()
+// at db91886c, advertisementForFabric(fabric).serviceDisconnected()
 // (Advertiser.ts:69-75). Index 0 (no fabric) and a fabric without an
 // announced service reach nothing.
 func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
@@ -676,7 +676,7 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 // that fabric's operational service — once per fabric and tick, however
 // many of its sessions retransmitted; a session without a resolvable
 // fabric starts none (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172
-// at db021da0).
+// at db91886c).
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

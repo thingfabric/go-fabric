@@ -43,17 +43,21 @@ type fakeHost struct {
 	closeErr error
 }
 
-func (h *fakeHost) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (h *fakeHost) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	return h.currentState, h.currentKnown
 }
 
-func (h *fakeHost) TargetState() (valvedef.ValveStateEnum, bool) { return h.targetState, h.targetKnown }
+func (h *fakeHost) TargetState(context.Context) (valvedef.ValveStateEnum, bool) {
+	return h.targetState, h.targetKnown
+}
 
-func (h *fakeHost) OpenDuration() (uint32, bool) { return h.openDuration, h.openKnown }
+func (h *fakeHost) OpenDuration(context.Context) (uint32, bool) { return h.openDuration, h.openKnown }
 
-func (h *fakeHost) RemainingDuration() (uint32, bool) { return h.remaining, h.remainingKnown }
+func (h *fakeHost) RemainingDuration(context.Context) (uint32, bool) {
+	return h.remaining, h.remainingKnown
+}
 
-func (h *fakeHost) DefaultOpenDuration() (uint32, bool) {
+func (h *fakeHost) DefaultOpenDuration(context.Context) (uint32, bool) {
 	return h.defaultDuration, h.defaultKnown
 }
 

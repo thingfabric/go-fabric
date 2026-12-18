@@ -17,7 +17,7 @@ import (
 // OnOff nor asks it whether a plain command may run, whatever
 // Transitions.OnOff names. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:558 at
-// db021da0 (`const coupleOnOff = this.features.onOff && withOnOff && …`)
+// db91886c (`const coupleOnOff = this.features.onOff && withOnOff && …`)
 // and :729-736 (`#optionsAllowExecution`: `!this.features.onOff ||`).
 func TestNewServerCouplesToOnOffUnderTheFeatureOnly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

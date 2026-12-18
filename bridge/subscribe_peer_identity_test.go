@@ -59,8 +59,8 @@ func identityTestPair(t *testing.T, bridgeNode, peerNode uint64, k1, k2 byte) (b
 // session A whose message header claims session B's peer as its source
 // node id tears down A's subscriptions only. The header's source node id
 // is chosen by the sender and not bound to the session; matter.js matches
-// on the session's peer address (InteractionServer.ts:647, :651 at
-// db021da0).
+// on the session's peer address (InteractionServer.ts:652, :656 at
+// db91886c).
 func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

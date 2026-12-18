@@ -56,7 +56,7 @@ func openedWindow(t *testing.T, b *Bridge) *CommissioningWindow {
 	}); err != nil {
 		t.Fatalf("OpenWindow: unexpected error: %v", err)
 	}
-	if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+	if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 		t.Fatalf("precondition: window Status = %v, want Enhanced (open)", got)
 	}
 	return w
@@ -74,10 +74,10 @@ func TestBridge_PaseFailures_RevokesWindowAtCap(t *testing.T) {
 		b.AttachMetrics(m)
 
 		for range paseMaxErrors {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
+		if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Errorf("Status after %d failures = %v, want Closed (revoked)", paseMaxErrors, got)
 		}
 		// Every failure counts, the cap engages one lockout.
@@ -99,10 +99,10 @@ func TestBridge_PaseFailures_BelowCapKeepsWindowOpen(t *testing.T) {
 		w := openedWindow(t, b)
 
 		for range paseMaxErrors - 1 {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+		if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("Status after %d failures = %v, want Enhanced (still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -120,14 +120,14 @@ func TestBridge_PaseFailures_ResetGivesFreshBudget(t *testing.T) {
 		w := openedWindow(t, b)
 
 		for range paseMaxErrors - 1 {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 		b.resetPaseFailures()
 		for range paseMaxErrors - 1 {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 
-		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
+		if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusEnhancedWindowOpen {
 			t.Errorf("Status after reset + %d more failures = %v, want Enhanced (fresh budget, still open)", paseMaxErrors-1, got)
 		}
 	})
@@ -146,7 +146,7 @@ func TestBridge_PaseFailures_NoWindowIsNilSafe(t *testing.T) {
 		}
 
 		for range paseMaxErrors {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 	})
 }
@@ -164,9 +164,9 @@ func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
 // cap ends the window as the end of commissioning does: a commissioning
 // already past PASE keeps its PASE-armed fail-safe and its PASE session,
 // so failed handshakes of another party cannot roll its fabric back.
-// Mirrors matter.js DeviceCommissioner.ts:78-82 (tooManyPaseErrors →
-// endCommissioning) and :283-299 (#closeWindow: no fail-safe, no session
-// close) at db021da0.
+// Mirrors matter.js DeviceCommissioner.ts:181-198 (#countFailedAttempt
+// closes the window at MAX_FAILED_COMMISSIONING_ATTEMPTS) and :318-334
+// (#closeWindow: no fail-safe, no session close) at db91886c.
 func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
@@ -177,10 +177,10 @@ func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	w.SetPaseSessionCloser(closer)
 
 	for range paseMaxErrors {
-		b.recordFailedAttempt(attemptPASEPairing)
+		b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 	}
 
-	if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
+	if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("window Status = %v, want Closed (ended by the cap)", got)
 	}
 	if !b.paseLockedOut() {
@@ -210,7 +210,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		b.attachSharedPaseHandler(a)
 
 		for range paseMaxErrors {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 		if !b.paseLockedOut() {
 			t.Fatal("paseLockedOut = false at the cap; PASE would keep accepting guesses")
@@ -277,7 +277,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		}
 
 		for range paseMaxErrors {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 
 		if !b.paseLockedOut() {
@@ -285,7 +285,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		}
 		// The window is revoked; the lockout, not the (now closed) window, is
 		// what holds PASE shut.
-		if got := w.CurrentWindow().Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
+		if got := w.CurrentWindow(context.Background()).Status; got != admdef.CommissioningWindowStatusWindowNotOpen {
 			t.Errorf("window Status = %v, want Closed (revoked by the cap)", got)
 		}
 		// The backoff streak must survive too — a streak reset to 0 by the
@@ -341,7 +341,7 @@ func TestBridge_PaseLockoutExpiresOnItsOwn(t *testing.T) {
 		b := newUnstartedBridge(t)
 
 		for range paseMaxErrors {
-			b.recordFailedAttempt(attemptPASEPairing)
+			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 		if !b.paseLockedOut() {
 			t.Fatal("paseLockedOut = false at the cap; PASE would keep accepting guesses")
@@ -377,7 +377,7 @@ func TestBridge_PaseLockoutBacksOffOnRepeatedCaps(t *testing.T) {
 			t.Helper()
 			start := time.Now()
 			for range paseMaxErrors {
-				b.recordFailedAttempt(attemptPASEPairing)
+				b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 			}
 			b.mu.RLock()
 			until := b.gate.lockoutUntil()

@@ -45,7 +45,7 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 	prev, gen := s.st, s.setGen
 	s.mu.Unlock()
 	if err := s.applyScene(ctx, values, transitionMs); err != nil {
-		s.rollback(prev, gen)
+		s.rollback(ctx, prev, gen)
 		return err
 	}
 	return nil

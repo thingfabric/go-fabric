@@ -135,7 +135,7 @@ func (p derParts) extensionsByOID(t *testing.T) map[string][]byte {
 
 // Every malformed part of a DER certificate is refused as ErrMalformed
 // (or ErrUnsupportedAlgorithm for an algorithm this module does not
-// speak) — parseAsn1Certificate (Certificate.ts:667-837 at db021da0)
+// speak) — parseAsn1Certificate (Certificate.ts:667-837 at db91886c)
 // throws on the malformed structures (the root :681-685, the
 // TBSCertificate :692-694, the version :700-704, the signature algorithm
 // :713-720, the validity :733-735, the public key :745-753 and :769-775,
@@ -175,7 +175,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	}{
 		{"trailing byte", append(slices.Clone(rcac), 0), "not a DER certificate", ErrMalformed},
 		// The version [0] holds an INTEGER with content (matter.js
-		// Certificate.ts:698-706, derUnsignedInteger :399-406 at db021da0;
+		// Certificate.ts:698-706, derUnsignedInteger :399-406 at db91886c;
 		// review II, R2-P6-par-3208).
 		{"version not an INTEGER", withVersion(derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{2})), "invalid certificate version structure", ErrMalformed},
 		{"version empty", withVersion(nil), "invalid certificate version structure", ErrMalformed},
@@ -218,7 +218,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "too many bytes", ErrMalformed},
 		// Values the TLV form cannot carry: pathLen is a TlvUInt8, the
 		// validity times TlvUInt32 (operational.ts:42, :138-139 at
-		// db021da0; review II, R2-P1-sec-04).
+		// db91886c; review II, R2-P1-sec-04).
 		{"pathLen 256", p.with(6, exts(derExt(t, oidExtBasicConstraints, derSeq(t, derMust(t, true), derMust(t, 256))))).cert(t), "pathLenConstraint 256", ErrMalformed},
 		{"notAfter beyond 32 bits", p.with(3, derSeq(t, derUTC(t, "210101000000Z"), derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("22000101000000Z")))).cert(t), "exceeds 32 bits", ErrMalformed},
 		{"notBefore beyond 32 bits", p.with(3, derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("21370101000000Z")), derUTC(t, "301230000000Z"))).cert(t), "exceeds 32 bits", ErrMalformed},
@@ -283,7 +283,7 @@ func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 
 // The basic-constraints pathLenConstraint is read as matter.js reads it:
 // the INTEGER's content bytes as an unsigned number (derUnsignedInteger,
-// Certificate.ts:400-406, called at :505-509 at db021da0) — so a negative
+// Certificate.ts:400-406, called at :505-509 at db91886c) — so a negative
 // INTEGER is its two's-complement bytes, never "absent" — and a value
 // that does not fit the TLV form's TlvUInt8 is refused (review II, core2
 // item 3).
@@ -405,7 +405,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	// The Matter ids are exactly 16 uppercase hex digits, a CAT exactly 8
 	// with a version other than 0 — parseMatterRdnHex and
 	// CaseAuthenticatedTag.isValid (Certificate.ts:242-249, :331-339,
-	// :354-358 at db021da0; review II, R2-P1-sec-03).
+	// :354-358 at db91886c; review II, R2-P1-sec-03).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		for _, v := range []string{"zz", "ab", "AB", "00000000000000ab", "000000000000000AB", "0x000000000000AB", "+00000000000000A"} {
 			if _, err := derDN(name(attr(oid, asn1.TagUTF8String, v))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expected exactly 16 uppercase hexadecimal digits") {
@@ -447,7 +447,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	}
 	// A repeated single-valued Matter attribute is refused in DER as in
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
-	// — OperationalCertificateVerifyTest.ts:1014-1019 at db021da0); a
+	// — OperationalCertificateVerifyTest.ts:1014-1019 at db91886c); a
 	// repeated standard attribute is kept, every value in order
 	// (DistinguishedNameTest.ts:203-237, :1021-1030).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {

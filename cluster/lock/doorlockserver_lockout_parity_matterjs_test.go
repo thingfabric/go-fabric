@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at 862ad75f: describe("wrong-code lockout") (:1325-1417) inside
+// at db91886c: describe("wrong-code lockout") (:1416-1508) inside
 // "authorization of lock operations" — WrongCodeEntryLimit,
 // UserCodeTemporaryDisableTime and the attempt count, on
 // setUpScheduledLock (doorlockserver_harness_test.go).

@@ -40,7 +40,7 @@ func TestMetricsEndpointServesNoCommandLine(t *testing.T) {
 
 	var cfg node.Config
 	applyMetrics(&cfg, "127.0.0.1:0")
-	cfg.Metrics.Counter(contract.MetricSessionsOpen, 3)
+	cfg.Metrics.Counter(t.Context(), contract.MetricSessionsOpen, 3)
 
 	get := func(h http.Handler) string {
 		t.Helper()

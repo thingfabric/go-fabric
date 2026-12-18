@@ -36,7 +36,7 @@ func TestEndpointServesItsServers(t *testing.T) {
 		t.Fatal("the endpoint has no number")
 	}
 	ctx := testContext(t)
-	srv.Set(true)
+	srv.Set(ctx, true)
 	if _, err := fabrictest.Invoke(ctx, p, ep, spec.CustomRequest{Cluster: onoffdef.ClusterID, Command: datatype.CommandID(uint32(onoffdef.CmdOff))}); err != nil {
 		t.Fatalf("Off: %v", err)
 	}

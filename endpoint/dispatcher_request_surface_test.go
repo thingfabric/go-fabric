@@ -106,10 +106,10 @@ func TestBridgedServerOutlivesReassemblyAndRequests(t *testing.T) {
 	if srv == nil {
 		t.Fatal("no BridgedDeviceBasicInformation server")
 	}
-	if !old.SetReachable(false) {
+	if !old.SetReachable(context.Background(), false) {
 		t.Fatal("SetReachable(false) reported no change")
 	}
-	if _, err := old.IncreaseConfigurationVersion(); err != nil {
+	if _, err := old.IncreaseConfigurationVersion(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	next := assembleInstance(t, a, nil)

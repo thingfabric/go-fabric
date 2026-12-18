@@ -18,7 +18,7 @@ import (
 // cluster/spec.
 
 // TestConformanceApplicabilityParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:701-805 at db021da0
+// packages/model/test/aspects/ConformanceTest.ts:701-805 at db91886c
 // (describe "applicability", features AA and BB defined) and :807-827
 // (describe "provisionality", isMandatory).
 func TestConformanceApplicabilityParityMatterJS(t *testing.T) {

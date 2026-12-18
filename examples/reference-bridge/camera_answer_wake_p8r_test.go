@@ -46,7 +46,7 @@ func TestCameraSimAnswerSurvivesASlowLaterListener(t *testing.T) {
 		return slices.ContainsFunc(a, func(r wrdef.AnswerRequest) bool { return r.WebRtcSessionId == s.Id })
 	}
 	c.answerOffer(context.Background(), s.Id, simTHOffer)
-	unsubscribe := provider.OnAttributeChange(func(contract.Change) {
+	unsubscribe := provider.OnAttributeChange(func(context.Context, contract.Change) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		for !answered() && ctx.Err() == nil {
@@ -54,7 +54,7 @@ func TestCameraSimAnswerSurvivesASlowLaterListener(t *testing.T) {
 		}
 	})
 	defer unsubscribe()
-	if err := provider.UpsertSession(s); err != nil {
+	if err := provider.UpsertSession(t.Context(), s); err != nil {
 		t.Fatalf("UpsertSession: %v", err)
 	}
 	if !answered() {

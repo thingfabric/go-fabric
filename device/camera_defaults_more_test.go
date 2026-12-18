@@ -47,7 +47,7 @@ func TestCameraDefaultsFromTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st := c.Chime().Get(); st.Enabled {
+	if st := c.Chime().Get(context.Background()); st.Enabled {
 		t.Fatalf("Enabled %v; want the Initial's false", st.Enabled)
 	}
 
@@ -68,7 +68,7 @@ func TestCameraDefaultsFromTheDeclaration(t *testing.T) {
 	if _, ok := n.ThreadNetworkDirectory().Underlying().(*netinfra.ThreadDirectoryServer); !ok {
 		t.Fatalf("thread directory is %T", n.ThreadNetworkDirectory().Underlying())
 	}
-	if st := n.ThreadNetworkDirectory().Get(); st.ThreadNetworkTableSize != 4 {
+	if st := n.ThreadNetworkDirectory().Get(context.Background()); st.ThreadNetworkTableSize != 4 {
 		t.Fatalf("ThreadNetworkTableSize %d; want the Initial's 4", st.ThreadNetworkTableSize)
 	}
 }

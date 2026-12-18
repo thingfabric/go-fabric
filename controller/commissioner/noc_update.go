@@ -31,7 +31,7 @@ import (
 // The fail-safe bounds of [Commissioner.UpdateOperationalCertificate].
 // Mirrors matter.js packages/protocol/src/peer/OperationalCertificateUpdate.ts:56
 // (COMMISSIONING_COMPLETE_MARGIN), :59 (MIN_FAILSAFE), :62 (MAX_FAILSAFE)
-// and :108 (DEFAULT_FAILSAFE) at b25ed960.
+// and :108 (DEFAULT_FAILSAFE) at db91886c.
 const (
 	// DefaultCertificateUpdateFailsafe is the fail-safe armed for the whole
 	// update when [CertificateUpdateOptions].Failsafe is 0.
@@ -90,7 +90,7 @@ type CertificateUpdateResult struct {
 // CertificateUpdateOutcome is which certificate the peer holds after a
 // failed update, as far as the update could determine it. matter.js
 // states it only in the error's message
-// (OperationalCertificateUpdate.ts:281-284, :329-352 at b25ed960); this
+// (OperationalCertificateUpdate.ts:281-284, :329-352 at db91886c); this
 // module carries it as a value, so a host decides retry or alarm without
 // parsing English (the Ahead of matter.js register, owner decision W2).
 type CertificateUpdateOutcome int
@@ -553,7 +553,7 @@ type adminSession struct {
 // peer set's default) and binds an interaction to it; a cancel of ctx
 // while or before the session is obtained returns its cause and sends
 // nothing. Mirrors matter.js OperationalCertificateUpdate.ts:807-824 at
-// b25ed960 (connectCase): the abort is checked again after the connect
+// db91886c (connectCase): the abort is checked again after the connect
 // (:814).
 func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adminSession, error) {
 	s, err := u.seam.connect(ctx, u.peer, peer.ConnectOptions{ConnectionTimeout: timeout})
@@ -765,7 +765,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 }
 
 // issueCertificate is the DAC, the CSR and the NOC of
-// OperationalCertificateUpdate.ts:430-475 at b25ed960: the DAC's key
+// OperationalCertificateUpdate.ts:430-475 at db91886c: the DAC's key
 // (:432-445), a CSRRequest with a 32-byte nonce and IsForUpdateNOC
 // (:447-460), the CSR checked against the session's attestation
 // challenge, the nonce and the DAC key (:461-464, NocsrValidator.validate),

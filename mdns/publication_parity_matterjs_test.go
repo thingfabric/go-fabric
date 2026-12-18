@@ -16,10 +16,10 @@ import (
 )
 
 // The goodbye scope and the goodbye retry, ported by meaning from matter.js
-// at db021da0 (#4844): the describe "Goodbye" of packages/protocol/test/
+// at db91886c (#4844): the describe "Goodbye" of packages/protocol/test/
 // mdns/MdnsServerTest.ts (:1663-2640), the retry cases of
 // MdnsServerTransportTest.ts (:215-541) and the goodbye-scope cases of
-// MdnsTest.ts (:909-1000). The fake wire stands in for the UDP transport;
+// MdnsTest.ts (:911-952, :998-1044). The fake wire stands in for the UDP transport;
 // its failure rule is the test network's failing multicast (reachFailed) and
 // its IPv4-failing multicast on an interface with IPv6 (reachSome).
 
@@ -593,7 +593,7 @@ func TestMdnsServerTransport(t *testing.T) {
 }
 
 // TestMdnsGoodbyeScopeAcrossAdvertisements ports the goodbye-scope cases of
-// MdnsTest.ts (:909-950 at db021da0) on the services the Build* helpers
+// MdnsTest.ts (:911-952 at db91886c) on the services the Build* helpers
 // make: one service's goodbye keeps the host addresses and the shared
 // service-type pointers the remaining ones publish, and the last one's
 // goodbye says goodbye to them.

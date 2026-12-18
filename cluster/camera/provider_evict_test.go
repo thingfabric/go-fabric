@@ -450,7 +450,7 @@ func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	a := peer(1, 0x55)
 	r := newEvictRig(t, bounds(2, 0))
 	for id := range uint16(3) {
-		if err := r.p.UpsertSession(hostSession(100+id, 1)); err != nil {
+		if err := r.p.UpsertSession(context.Background(), hostSession(100+id, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -462,7 +462,7 @@ func TestProviderEvictHostRowsOverBound(t *testing.T) {
 	}
 
 	q := newEvictRig(t, bounds(0, 1))
-	if err := q.p.UpsertSession(hostSession(100, 1)); err != nil {
+	if err := q.p.UpsertSession(context.Background(), hostSession(100, 1)); err != nil {
 		t.Fatal(err)
 	}
 	q.clk.Advance(evictIdle - time.Second)
@@ -610,12 +610,12 @@ func TestProviderEvictFreshStampForAReusedID(t *testing.T) {
 	t.Parallel()
 	a := peer(1, 0x55)
 	r := newEvictRig(t, bounds(0, 1))
-	if err := r.p.UpsertSession(hostSession(7, 1)); err != nil {
+	if err := r.p.UpsertSession(context.Background(), hostSession(7, 1)); err != nil {
 		t.Fatal(err)
 	}
 	r.clk.Advance(evictIdle)
-	r.p.RemoveSession(7)
-	if err := r.p.UpsertSession(hostSession(7, 1)); err != nil {
+	r.p.RemoveSession(context.Background(), 7)
+	if err := r.p.UpsertSession(context.Background(), hostSession(7, 1)); err != nil {
 		t.Fatal(err)
 	}
 	_, err := provideNew(a, t, r.p)
@@ -869,7 +869,7 @@ func TestProviderEvictAcrossFabricsInert(t *testing.T) {
 
 	q := newEvictRig(t, across(2, 0))
 	for id := range uint16(3) {
-		if err := q.p.UpsertSession(hostSession(100+id, 1)); err != nil {
+		if err := q.p.UpsertSession(context.Background(), hostSession(100+id, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1023,7 +1023,7 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	camera.SetEvictHook(r.p, func(v wpdef.WebRTCSessionStruct) {
 		if !once {
 			once = true
-			r.p.RemoveSession(v.Id)
+			r.p.RemoveSession(context.Background(), v.Id)
 		}
 	})
 	id, err := provideNew(a, t, r.p)
@@ -1046,8 +1046,8 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	q.clk.Advance(evictIdle)
 	refill := uint16(200)
 	camera.SetEvictHook(q.p, func(v wpdef.WebRTCSessionStruct) {
-		q.p.RemoveSession(v.Id)
-		if err := q.p.UpsertSession(hostSession(refill, 1)); err != nil {
+		q.p.RemoveSession(context.Background(), v.Id)
+		if err := q.p.UpsertSession(context.Background(), hostSession(refill, 1)); err != nil {
 			t.Error(err)
 		}
 		refill++

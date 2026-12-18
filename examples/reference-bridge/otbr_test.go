@@ -38,13 +38,13 @@ func TestOTBRFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.device.ThreadBorderRouterManagement().Get().BorderRouterName != "go-fabric reference OTBR" {
+	if b.device.ThreadBorderRouterManagement().Get(t.Context()).BorderRouterName != "go-fabric reference OTBR" {
 		t.Error("the endpoint does not serve the border router")
 	}
 	b.refresh(context.Background())
 	srv.SetDown(true)
 	b.refresh(context.Background())
-	if b.device.ThreadBorderRouterManagement().Get().InterfaceEnabled {
+	if b.device.ThreadBorderRouterManagement().Get(t.Context()).InterfaceEnabled {
 		t.Error("a silent border router's interface is enabled")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

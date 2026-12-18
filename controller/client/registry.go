@@ -44,7 +44,7 @@ type RegistryConfig struct {
 	Subscriptions *interaction.Subscriptions
 	// AutoStart starts every commissioned, enabled node in Start —
 	// matter.js NetworkServer.autoStartCommissionedPeers (NetworkServer.ts:242,
-	// read by Peers.#nodeOnline, Peers.ts:164-175 at db021da0). A disabled
+	// read by Peers.#nodeOnline, Peers.ts:170-181 at db91886c). A disabled
 	// node stays stopped, where matter.js's connect() enables it
 	// (packages/matter.js/src/CommissioningController.ts:679-680). matter.js
 	// defaults it to true; the registry, a seam below the controller,
@@ -77,7 +77,7 @@ var (
 	// ErrFabricOperationInProgress: a commission, decommission or
 	// certificate update of the node is already running — matter.js
 	// FabricOperationInProgressError (packages/node/src/node/client/Peers.ts:88-92,
-	// :642-647 at b25ed960).
+	// :642-647 at db91886c).
 	ErrFabricOperationInProgress = errors.New("client: a commission, decommission or certificate update of the node is already in progress")
 	// ErrNotCommissioned: the node has no peer address
 	// (CommissioningClient.ts:343-345); an unbound node's interactions
@@ -99,7 +99,7 @@ var (
 const idPrefix = "peer"
 
 // Registry is the controller's set of client nodes — matter.js Peers
-// (node/client/Peers.ts:93-933 at db021da0), the ServerNode's container
+// (node/client/Peers.ts:99-949 at db91886c), the ServerNode's container
 // of ClientNodes: it restores every stored node, starts the commissioned
 // ones, allocates local ids, finds or creates a node for a discovered
 // device or a peer address, serializes commission and decommission per
@@ -111,12 +111,12 @@ const idPrefix = "peer"
 // to it was active stays commissioned, and commissioning the device again
 // finds that node by its commissionable instance and is refused with
 // [ErrAlreadyCommissioned] until the node is erased — as matter.js at
-// db021da0: a leave event without an active subscription is ignored
-// (Peers.ts:856-863), Peers.forDescriptor hands out the node the
-// descriptor matches (Peers.ts:371-390; its `find` is Peers.ts:981-991,
+// db91886c: a leave event without an active subscription is ignored
+// (Peers.ts:874-881), Peers.forDescriptor hands out the node the
+// descriptor matches (Peers.ts:377-396; its `find` is Peers.ts:997-1007,
 // the ClientNodeFactory implementation),
 // and CommissioningClient.commission refuses a node with a peer address
-// (CommissioningClient.ts:204-209).
+// (CommissioningClient.ts:218-223).
 type Registry struct {
 	cfg RegistryConfig
 	// on are the observers of every node the registry holds
@@ -211,7 +211,7 @@ func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 		if err != nil {
 			// A node that cannot load is kept, unavailable, with the
 			// cause — its id stays visible and the others load
-			// (Peers.ts:144-161 at db021da0).
+			// (Peers.ts:150-167 at db91886c).
 			r.log.WarnContext(ctx, "matter.controller.client.registry.load_failed", slog.String("node", id), slog.Any("err", err))
 			if n, err = r.unavailable(ctx, id, stored, err); err != nil {
 				continue
@@ -254,6 +254,17 @@ func (r *Registry) allocateIDLocked() string {
 // registry builds is the registry's — its events reach the registry's
 // observers — a node that failed to load as well (R3-fsm-3801), so a
 // registry observer sees its Deleted.
+// values is the context of the registry's observers when no host
+// operation caused the event: the handler base of its subscription
+// registry ([interaction.Subscriptions.BaseContext]), or the values of the
+// context NewRegistry was given when it has none — never a cancellation.
+func (r *Registry) values() context.Context {
+	if r.cfg.Subscriptions != nil {
+		return r.cfg.Subscriptions.BaseContext()
+	}
+	return context.WithoutCancel(r.ctx)
+}
+
 func (r *Registry) nodeSpec(id string) nodeSpec {
 	cfg := nodeSpec{Config: r.cfg.Node, ID: id, Store: r.store, owner: r, maxImageBytes: r.cfg.MaxImageBytesPerNode}
 	if cfg.Logger == nil {
@@ -479,10 +490,10 @@ func (r *Registry) add(n *Node) {
 	r.manageExpiration()
 }
 
-// remove drops n and manages the expiry timer (Peers.ts:112 at db021da0),
+// remove drops n and manages the expiry timer (Peers.ts:118 at db91886c),
 // then tells n's deleted observers — once, for a node the registry held (review
 // II, R2-P1-ctl-05).
-func (r *Registry) remove(n *Node) {
+func (r *Registry) remove(ctx context.Context, n *Node) {
 	r.mu.Lock()
 	held := len(r.nodes)
 	r.nodes = slices.DeleteFunc(r.nodes, func(x *Node) bool { return x == n })
@@ -490,7 +501,7 @@ func (r *Registry) remove(n *Node) {
 	r.mu.Unlock()
 	r.manageExpiration()
 	if removed {
-		fire(n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
+		fire(ctx, n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
 	}
 }
 
@@ -503,7 +514,7 @@ func (r *Registry) remove(n *Node) {
 func (r *Registry) Forget(ctx context.Context, n *Node) error { return r.deleteNode(ctx, n, nil) }
 
 // deleteNode deletes a node — matter.js ClientNode.delete
-// (packages/node/src/node/ClientNode.ts:251-263 at b25ed960; the protocol
+// (packages/node/src/node/ClientNode.ts:251-263 at db91886c; the protocol
 // peer of the address read first, :252, deleted in the finally, :256-262):
 // it is closed and forgotten, its store erased, and the protocol peer of
 // addr (the node's peer address when nil) deleted even when the teardown
@@ -544,7 +555,7 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 	if err != nil {
 		return err
 	}
-	r.remove(n)
+	r.remove(ctx, n)
 	return nil
 }
 
@@ -671,7 +682,7 @@ func (r *Registry) Erase(ctx context.Context) {
 		if err := n.Close(ctx); err != nil {
 			r.log.WarnContext(ctx, "matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		}
-		r.remove(n)
+		r.remove(ctx, n)
 	}
 }
 
@@ -752,12 +763,12 @@ func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabri
 }
 
 // ForAddress is the node of peer address addr, created when there is none
-// — Peers.forAddress (Peers.ts:458-499 at db021da0): the address must be
-// on one of our fabrics (:459-461); the creation is serialized (:468-471);
-// a new node takes id when given (:477-483, :960; reserved, so no
+// — Peers.forAddress (Peers.ts:463-504 at db91886c): the address must be
+// on one of our fabrics (:464-466); the creation is serialized (:473-476);
+// a new node takes id when given (:482-488, :976; reserved, so no
 // allocation hands it out again) and an allocated one otherwise, joins
 // the registry and takes the address, bound to its peer but neither
-// started nor auto-subscribed (:487-495). A record that could not be saved
+// started nor auto-subscribed (:492-500). A record that could not be saved
 // returns the node with [ErrNotPersisted]; it is in the registry all the
 // same.
 func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
@@ -785,9 +796,9 @@ func (r *Registry) ForAddress(addr PeerAddress, id string) (*Node, error) {
 	} else {
 		// A caller-chosen id is reserved as a stored one is, so the
 		// counter never hands it to a second node (review II,
-		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:960 takes
+		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:976 takes
 		// options.id and whose ClientNodeStores.ts:77-81 allocateId
-		// reserves no preassigned id, at db021da0; by_design
+		// reserves no preassigned id, at db91886c; by_design
 		// BD-Matter-ReservedLocalIDs).
 		r.reserveID(id)
 	}

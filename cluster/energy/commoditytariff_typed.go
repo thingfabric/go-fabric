@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -30,7 +31,11 @@ var (
 // Every one of them null is [CommodityTariffServer.ClearTariff]. The
 // current and next day, day entry and tariff components are derived from
 // the tariff and the clock ([specserver.ErrNotHeld]).
-func (s *CommodityTariffServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityTariffServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var t Tariff
 	null := 0
@@ -51,12 +56,12 @@ func (s *CommodityTariffServer) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	if null == len(values) {
-		return s.clearTariff(tx)
+		return s.clearTariff(ctx, tx)
 	}
-	return s.updateTariff(tx, t)
+	return s.updateTariff(ctx, tx, t)
 }
 
 // set takes one checked tariff attribute value into t: the generated
@@ -105,24 +110,29 @@ func (t *Tariff) set(id datatype.AttributeID, v any) error {
 
 // startSyncLocked arms the time sync ([CommodityTariffConfig.SyncInterval])
 // unless it runs or is not configured.
-func (s *CommodityTariffServer) startSyncLocked() {
+func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 	if s.syncEvery <= 0 || s.syncTimer != nil {
 		return
 	}
-	s.syncTimer = s.clock.AfterFunc(s.syncEvery, s.syncTick)
+	armed := hostcall.Enter(ctx)
+	s.syncTimer = s.clock.AfterFunc(s.syncEvery, func() { s.syncTick(armed) })
 }
 
 // syncTick is one time sync: [CommodityTariffServer.SyncTime], then the
 // next one — unless the server was quiesced meanwhile, which a tick
 // already waiting on the lock sees before it stores anything (review II,
-// R2-P6-conc-1621).
-func (s *CommodityTariffServer) syncTick() {
+// R2-P6-conc-1621). Every tick runs under ctx, the context the sync was
+// armed under, entered (hostcall.Enter, concept v15 A15): the arming
+// call's host values, none of its request's.
+func (s *CommodityTariffServer) syncTick(ctx context.Context) {
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.syncTimer == nil {
 		return
 	}
-	_ = s.syncTimeLocked() // chip logs what it returns; there is no caller to answer
+	_ = s.syncTimeLocked(ctx, tx) // chip logs what it returns; there is no caller to answer
 	if s.syncTimer != nil {
 		s.syncTimer.Reset(s.syncEvery)
 	}
@@ -156,11 +166,14 @@ func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 // re-arms its deadline (review II, R2-P6-fsm-1607).
 func (s *CommodityTariffServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts (appinfra round 3)
+	ctx := context.Background()      // no request: the bridge's reassembly carries no context
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.quiesced {
 		s.quiesced = false
-		_ = s.syncTimeLocked() // as a tick: there is no caller to answer
-		s.startSyncLocked()
+		_ = s.syncTimeLocked(ctx, tx) // as a tick: there is no caller to answer
+		s.startSyncLocked(ctx)
 	}
 }

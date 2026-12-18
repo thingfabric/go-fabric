@@ -27,7 +27,7 @@ type recordingTracker struct {
 	samples []HealthSample
 }
 
-func (r *recordingTracker) Record(_ string, s HealthSample) {
+func (r *recordingTracker) Record(_ context.Context, _ string, s HealthSample) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.samples = append(r.samples, s)
@@ -35,9 +35,9 @@ func (r *recordingTracker) Record(_ string, s HealthSample) {
 
 // RecordUnhealthy records like Record; the fake keeps no status, so the
 // distinction the tracker draws is not observable here.
-func (r *recordingTracker) RecordUnhealthy(name string, s HealthSample) {
+func (r *recordingTracker) RecordUnhealthy(ctx context.Context, name string, s HealthSample) {
 	s.Healthy = false
-	r.Record(name, s)
+	r.Record(ctx, name, s)
 }
 
 func (r *recordingTracker) snapshot() []HealthSample {

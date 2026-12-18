@@ -16,9 +16,9 @@ import (
 // a Read's wildcard expansion, a priming report, a change report — is
 // matter.js's (review II, R2-P4-imread-12): a matter.js server walks a
 // cluster's attributes in the order Scope.membersOf yields its model's
-// members (packages/node/src/node/integration/ProtocolService.ts:449-522
-// at db021da0, clusterTypeProtocolOf; the read response walks that list
-// as built, packages/protocol/src/action/server/AttributeReadResponse.ts:378-380).
+// members (packages/node/src/node/integration/ProtocolService.ts:457-531
+// at db91886c, clusterTypeProtocolOf; the read response walks that list
+// as built, packages/protocol/src/action/server/AttributeReadResponse.ts:379-381).
 // The snapshot carries that order per cluster (attributeOrder in
 // parity/schema.json, script/extract-from-matter-js.ts "Order layer").
 // matter.js has no test that pins an order; the cases below hold the

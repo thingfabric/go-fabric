@@ -33,7 +33,7 @@ import (
 // it (packages/matter.js/src/MatterController.ts:177), and the node's
 // store opens its own there with a "nodes" context
 // (packages/node/src/storage/server/ServerNodeStore.ts:183-188), at
-// b25ed960; the Go controller keeps them in the SQL database the host
+// db91886c; the Go controller keeps them in the SQL database the host
 // owns, so the opener is a convenience over database/sql with no matter.js
 // counterpart of its own.
 func OpenDB(path string) (*sql.DB, error) {

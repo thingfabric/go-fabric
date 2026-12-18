@@ -25,6 +25,7 @@
 package node_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -387,7 +388,7 @@ func (d *deferHost) subscribeOn(t *testing.T, p *fabrictest.Pair, paths []im.Con
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes: paths, Events: events,
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Duration(ceiling) * time.Second),
-		Updated: func(*interaction.Report) error {
+		Updated: func(context.Context, *interaction.Report) error {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if !primed {
@@ -423,7 +424,7 @@ func (d *deferHost) invoke(t *testing.T, path im.CommandPath, delay *im.DelayRep
 // setOnOff changes the light's OnOff locally — matter.js setStateOf.
 func (d *deferHost) setOnOff(t *testing.T, on bool) {
 	t.Helper()
-	if err := d.pair.Device.Act(func(*node.Node) error { d.lights["light:1"].Set(on); return nil }); err != nil {
+	if err := d.pair.Device.Act(func(*node.Node) error { d.lights["light:1"].Set(context.Background(), on); return nil }); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -7,11 +7,11 @@ package endpoint
 // db91886c, run through the module's read path (im.HandleReadRequest over a
 // TopologyDispatcher): a status answers only a fully concrete request path.
 // A path with a wildcard selects what exists and nothing else — matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts at db021da0
+// packages/protocol/src/action/server/AttributeReadResponse.ts at db91886c
 // sends any path missing an endpoint, cluster or attribute to addWildcard
 // (:88-94), installs nothing for a named endpoint it lacks (:190-191),
-// skips a named cluster an endpoint lacks (:341) and a named attribute a
-// cluster lacks (:386-387); addStatus (:489) is reached from addConcrete
+// skips a named cluster an endpoint lacks (:342) and a named attribute a
+// cluster lacks (:387-388); addStatus (:490) is reached from addConcrete
 // and #authorize only.
 
 import (

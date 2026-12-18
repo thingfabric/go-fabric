@@ -89,7 +89,7 @@ func (a *inPlaceOTAApplier) ApplyUpdate(_ context.Context, version uint32, file 
 	if h.SoftwareVersion != version {
 		return fmt.Errorf("ota test applier: image is version %d, announced %d", h.SoftwareVersion, version)
 	}
-	if err := n.Root().BasicInformation.SetSoftwareVersion(version, h.SoftwareVersionString); err != nil {
+	if err := n.Root().BasicInformation.SetSoftwareVersion(context.Background(), version, h.SoftwareVersionString); err != nil {
 		return err
 	}
 	a.work.Go(func() { a.restartedWhenIdle(n) })

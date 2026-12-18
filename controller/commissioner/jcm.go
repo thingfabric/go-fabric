@@ -29,7 +29,7 @@ import (
 // consent. A port of connectedhomeip src/controller/jcm
 // (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 6170af84;
 // matter.js's commissioning flow has no such step
-// (ControllerCommissioningFlow.ts:536-656 at db021da0). The trust
+// (ControllerCommissioningFlow.ts:565-685 at db91886c). The trust
 // verification's stage machine and the Vendor ID Verification are
 // client/jcm's.
 
@@ -65,8 +65,9 @@ type JointFabricOptions struct {
 	// R2-P6-sec-1850, owner decision 190).
 	TrustAnchors jcm.TrustAnchorLookup
 	// Progress hears each trust verification stage's result
-	// (TrustVerificationDelegate::OnProgressUpdate).
-	Progress func(stage jcm.Stage, result jcm.Result)
+	// (TrustVerificationDelegate::OnProgressUpdate). ctx is the Joint
+	// Commissioning's without its cancellation.
+	Progress func(ctx context.Context, stage jcm.Stage, result jcm.Result)
 }
 
 // ErrJointFabric is a Joint Commissioning that failed: the
@@ -306,7 +307,7 @@ func (t *jcmTrust) start(ctx context.Context, completed jcm.Stage) {
 		Progress: func(s jcm.Stage, r jcm.Result) {
 			last = s
 			if t.opts != nil && t.opts.Progress != nil {
-				t.opts.Progress(s, r)
+				t.opts.Progress(context.WithoutCancel(ctx), s, r)
 			}
 		},
 		Complete: func(r jcm.Result) { t.done, t.failure = true, jcm.Failure{Stage: last, Result: r} },

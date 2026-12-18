@@ -74,7 +74,7 @@ type hostFlowSource struct {
 
 func (s *hostFlowSource) MatterMeasurementClass() contract.MeasurementClass { return hostFlowClass }
 
-func (s *hostFlowSource) MatterFloatValue() (float64, bool) { return s.value, true }
+func (s *hostFlowSource) MatterFloatValue(context.Context) (float64, bool) { return s.value, true }
 
 // hostFlowServer is the host's cluster server, written against
 // [contract.ClusterServer] alone. It keeps the endpoint id its
@@ -90,7 +90,7 @@ func (s *hostFlowServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 	if attrID != hostFlowMeasuredValue {
 		return nil, false
 	}
-	v, observed := s.src.MatterFloatValue()
+	v, observed := s.src.MatterFloatValue(context.Background())
 	if !observed {
 		return nil, false
 	}

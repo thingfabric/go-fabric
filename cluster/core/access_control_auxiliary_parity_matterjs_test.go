@@ -224,7 +224,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 // follows the limits the server is configured with — the ones its
 // SubjectsPerAccessControlEntry and TargetsPerAccessControlEntry
 // advertise — not the defaults: matter.js captures the state's limits as
-// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at db021da0) and
+// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at db91886c) and
 // #auxiliaryAclFor splits by them (:671, :681-682).
 func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	t.Parallel()

@@ -156,7 +156,7 @@ func TestGenerateShapes(t *testing.T) {
 	for _, want := range []string{
 		"spectest.RoundTripAttribute(t, Definition, AttrRec", "spectest.RoundTripEvent", "[]byte{1, 1, 1, 1}",
 		"func TestTypedServer(t *testing.T)", "s.HandleAsk(func(context.Context, AskRequest) (PairResponseCommand, error)",
-		"_ = s.RecordEv(EvEvent{})",
+		"_ = s.RecordEv(t.Context(), EvEvent{})",
 	} {
 		if !strings.Contains(string(o.Test), want) {
 			t.Errorf("test lacks %q", want)
@@ -175,7 +175,7 @@ func TestGenerateShapes(t *testing.T) {
 		"// - Scoped (0x0006): fabric-scoped: specserver.New refuses to serve it.",
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
-		"func (s *Server) RecordEv(data EvEvent) error {", "return em.EmitEvent(EventEv, data)",
+		"func (s *Server) RecordEv(ctx context.Context, data EvEvent) error {", "return specserver.EmitEvent(ctx, s.Underlying(), EventEv, data)",
 		"type Server struct{ specserver.Wrapper }", "func (*Server) ClusterID() datatype.ClusterID { return ClusterID }",
 		"s, err := wrapseam.Of[Server](srv, nil)",
 	} {

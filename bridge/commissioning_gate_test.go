@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -27,7 +28,7 @@ func TestCommissioningGateLockFreeAfterEachStep(t *testing.T) {
 	underWriterPressure(t, b, func() {
 		for i := range 20 {
 			for range paseMaxErrors {
-				b.recordFailedAttempt(attemptPASEPairing)
+				b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 			}
 			if !b.paseLockedOut() {
 				t.Fatal("the cap did not lock PASE out")

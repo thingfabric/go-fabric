@@ -96,7 +96,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
 	dirty := watch(s)
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	if !s.HasNetworkCredentials() || !bytes.Equal(s.SSID(), testSSID) || !bytes.Equal(s.Passphrase(), testPassphrase) {
 		t.Error("credentials not stored")
 	}
@@ -111,7 +111,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentials(t *testing.T) {
 	}
 	// The same credentials again report nothing.
 	dirty.clear()
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	if !dirty.empty() {
 		t.Error("the same credentials reported a change")
 	}
@@ -122,12 +122,12 @@ func TestWiFiNetworkManagementCluster_ClearNetworkCredentials(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
 	dirty := watch(s)
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	if readNullable(t, s, wdef.AttrSsid) == nil {
 		t.Fatal("Ssid null after SetNetworkCredentials")
 	}
 	dirty.clear()
-	mustT(t, s.ClearNetworkCredentials())
+	mustT(t, s.ClearNetworkCredentials(context.Background()))
 	if s.HasNetworkCredentials() || len(s.SSID()) != 0 || len(s.Passphrase()) != 0 {
 		t.Error("credentials survive ClearNetworkCredentials")
 	}
@@ -142,7 +142,7 @@ func TestWiFiNetworkManagementCluster_ClearNetworkCredentials(t *testing.T) {
 	}
 	// Clearing again reports nothing.
 	dirty.clear()
-	mustT(t, s.ClearNetworkCredentials())
+	mustT(t, s.ClearNetworkCredentials(context.Background()))
 	if !dirty.empty() {
 		t.Error("a second clear reported a change")
 	}
@@ -167,7 +167,7 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation(t *testing
 		{"valid 64-byte hex PSK", ssid, hexPSK, true},
 		{"64-byte non-hex PSK", ssid, bytes.Repeat([]byte("G"), 64), false},
 	} {
-		err := s.SetNetworkCredentials(c.ssid, c.passphrase)
+		err := s.SetNetworkCredentials(context.Background(), c.ssid, c.passphrase)
 		if c.ok && err != nil {
 			t.Errorf("%s: %v", c.name, err)
 		}
@@ -187,9 +187,9 @@ func TestWiFiNetworkManagementCluster_SetNetworkCredentialsValidation(t *testing
 func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChange(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	mustT(t, s.SetNetworkCredentials(testSSID, []byte("password1")))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, []byte("password1")))
 	s1 := readNullable(t, s, wdef.AttrPassphraseSurrogate)
-	mustT(t, s.SetNetworkCredentials(testSSID, []byte("password2")))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, []byte("password2")))
 	s2 := readNullable(t, s, wdef.AttrPassphraseSurrogate)
 	if s1 == nil || s2 == nil || s1 == s2 {
 		t.Errorf("surrogates %v and %v, want two different values", s1, s2)
@@ -198,16 +198,16 @@ func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChan
 	clk := clocktest.New(time.UnixMilli(5000))
 	c, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Clock: clk})
 	mustT(t, err)
-	mustT(t, c.SetNetworkCredentials(testSSID, []byte("password1")))
+	mustT(t, c.SetNetworkCredentials(context.Background(), testSSID, []byte("password1")))
 	if v := readNullable(t, c, wdef.AttrPassphraseSurrogate); v != uint64(5000) {
 		t.Errorf("surrogate %v, want the real time 5000", v)
 	}
-	mustT(t, c.SetNetworkCredentials(testSSID, []byte("password2")))
+	mustT(t, c.SetNetworkCredentials(context.Background(), testSSID, []byte("password2")))
 	if v := readNullable(t, c, wdef.AttrPassphraseSurrogate); v != uint64(5001) {
 		t.Errorf("surrogate %v at the same time, want 5001", v)
 	}
 	// An SSID change alone leaves the surrogate.
-	mustT(t, c.SetNetworkCredentials([]byte("Other"), []byte("password2")))
+	mustT(t, c.SetNetworkCredentials(context.Background(), []byte("Other"), []byte("password2")))
 	if v := readNullable(t, c, wdef.AttrPassphraseSurrogate); v != uint64(5001) {
 		t.Errorf("surrogate %v after an SSID change, want 5001", v)
 	}
@@ -218,7 +218,7 @@ func TestWiFiNetworkManagementCluster_PassphraseSurrogateChangesOnPassphraseChan
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCaseSession(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	if _, err := s.MatterInvoke(paseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("PASE: %v, want UNSUPPORTED_ACCESS", err)
 	}
@@ -242,7 +242,7 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestRequiresCredential
 func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	mustT(t, s.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, s.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	resp, err := s.MatterInvoke(caseCtx(), wdef.CmdNetworkPassphraseRequest, wdef.NetworkPassphraseRequestRequest{})
 	mustT(t, err)
 	r, ok := resp.(wdef.NetworkPassphraseResponse)
@@ -256,8 +256,8 @@ func TestWiFiNetworkManagementCluster_NetworkPassphraseRequestSuccess(t *testing
 func TestWiFiManagementCredentialsAreNotHeldAttributes(t *testing.T) {
 	t.Parallel()
 	s := newWiFi(t)
-	if err := s.SetAttributes(specbase.Values{wdef.AttrSsid: []byte("x")}); err == nil {
+	if err := s.SetAttributes(context.Background(), specbase.Values{wdef.AttrSsid: []byte("x")}); err == nil {
 		t.Error("SetAttributes moved Ssid")
 	}
-	mustT(t, s.SetAttributes(specbase.Values{wdef.AttrSsid: nil}))
+	mustT(t, s.SetAttributes(context.Background(), specbase.Values{wdef.AttrSsid: nil}))
 }

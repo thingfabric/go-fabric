@@ -21,7 +21,7 @@ import (
 // recordingEmitter records every event the server emits.
 type recordingEmitter struct{ events []uint32 }
 
-func (e *recordingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *recordingEmitter) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
 	e.events = append(e.events, uint32(eventID))
 }
 
@@ -33,16 +33,16 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 	t.Parallel()
 	s := typedCovering(t)
 	var changes [][]datatype.AttributeID
-	defer s.OnChanged(func(_ wcdef.State, change contract.Change) {
+	defer s.OnChanged(func(_ context.Context, _ wcdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})()
 
 	moving := wcdef.OperationalStatusBitmap(0x05) // Global and Lift opening
-	if err := s.Set(wcdef.Patch{OperationalStatus: &moving}); err != nil {
+	if err := s.Set(context.Background(), wcdef.Patch{OperationalStatus: &moving}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get().OperationalStatus; got != moving {
+	if got := s.Get(context.Background()).OperationalStatus; got != moving {
 		t.Errorf("OperationalStatus %v, want %v", got, moving)
 	}
 	if len(changes) != 1 || !slices.Equal(changes[0], []datatype.AttributeID{wcdef.AttrOperationalStatus}) {
@@ -50,18 +50,18 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 	}
 
 	// Tilt is not served by a lift-only covering.
-	if err := s.Set(wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(spec.ValueOf(uint16(10)))}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := s.Set(context.Background(), wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(spec.ValueOf(uint16(10)))}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved tilt position: %v, want ErrNotServed", err)
 	}
 
 	// The Type it reads is accepted and reports nothing; another is not held.
-	typ := s.Get().Type
+	typ := s.Get(context.Background()).Type
 	changes = nil
-	if err := s.Set(wcdef.Patch{Type: &typ}); err != nil || len(changes) != 0 {
+	if err := s.Set(context.Background(), wcdef.Patch{Type: &typ}); err != nil || len(changes) != 0 {
 		t.Errorf("the configured Type: %v, changes %v", err, changes)
 	}
 	other := typ + 1
-	if err := s.Set(wcdef.Patch{Type: &other}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), wcdef.Patch{Type: &other}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another Type: %v, want ErrNotHeld", err)
 	}
 }
@@ -77,7 +77,7 @@ func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	}
 	em := &recordingEmitter{}
 	srv.SetMatterEventEmitter(em)
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if len(em.events) != 0 {
@@ -108,14 +108,14 @@ func TestWindowCoveringModeWriteRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changes [][]datatype.AttributeID
-	defer s.OnChanged(func(_ wcdef.State, change contract.Change) {
+	defer s.OnChanged(func(_ context.Context, _ wcdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})()
 	if _, err := srv.MatterWrite(ctx, wcdef.AttrMode, uint64(wcdef.ModeMaintenanceMode|wcdef.ModeCalibrationMode)); err != nil {
 		t.Fatalf("Maintenance+Calibration write: %v", err)
 	}
-	if got := s.Get(); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {
+	if got := s.Get(context.Background()); got.Mode != wcdef.ModeMaintenanceMode || got.ConfigStatus&wcdef.ConfigStatusOperational != 0 {
 		t.Errorf("after the write: Mode %v, ConfigStatus %v", got.Mode, got.ConfigStatus)
 	}
 	if len(vetted) != 1 {

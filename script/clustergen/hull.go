@@ -15,17 +15,18 @@ import (
 // cluster/specserver/typed.go and cluster/specserver/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
-// matter.js packages/node/src/endpoint/Endpoint.ts:256-262 (`set`, a
+// matter.js packages/node/src/endpoint/Endpoint.ts:260-266 at db91886c
+// (`set`, a
 // patch of the behaviors' state applied in one transaction, an error
 // leaving no change): specserver.Server.SetAttributes checks every value before
 // it stores any.
 //
 // Server.OnChanged reports a change with the state and the change (the
 // changed attribute ids and the origin). Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:202 (Events, the
+// packages/node/src/behavior/state/managed/Datasource.ts:302 (Events, the
 // per-attribute `$Changed` observables emitted after a change commits) and
-// :1473-1476 (each emitted with the new value, the old one and the session
-// that made the change), delivered through the server's
+// :1702-1708 (each emitted with the new value, the old one and the session
+// that made the change) at db91886c, delivered through the server's
 // contract.AttributeChangeNotifier or contract.ChangeNotifier.
 // Server.OnChangedAsync queues the same call on the device's goroutine.
 //
@@ -33,10 +34,10 @@ import (
 // definition's checks, the server's own rule and the comparison with the
 // held value, and before the store, an error refusing the write; a write
 // of the held value never reaches it.
-// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1185-1222
+// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1381-1418
 // (preCommit, which emits `$Changing` with the new and old value before a
-// change commits; only for a returned change, :1209-1212, and a deep-equal
-// value is none, :1406-1408, at db021da0) and
+// change commits; only for a returned change, :1405-1408, and a deep-equal
+// value is none, :1615-1617, at db91886c) and
 // packages/general/src/transaction/Participant.ts:16-23
 // (a preCommit failure rolls the transaction back). matter.js fires
 // `$Changing` for every change in the transaction; the hull vetoes the
@@ -44,7 +45,8 @@ import (
 // host's decision.
 //
 // Server.Handle<Command> registers a typed handler for a request command.
-// Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100
+// Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100 at
+// db91886c
 // (OnOffServer and the other requirement behaviors a device type names,
 // which an application extends to override a command method with the
 // command's typed request and response).
@@ -202,18 +204,33 @@ func (g *generator) server() ([]byte, error) {
 	w.p("")
 	w.p("// Set applies p through the server's SetAttributes: every value is")
 	w.p("// checked, and all of them are stored or none; specserver.ErrNotSettable for")
-	w.p("// a server without one.")
-	w.p("func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }")
+	w.p("// a server without one. ctx is the host's: the server enters it as every")
+	w.p("// host call that changes module state does — its cancellation and")
+	w.p("// deadline stripped, every module request value masked — so a context")
+	w.p("// an observer or a handler received makes the Set no controller's. The")
+	w.p("// change's observers see the entered context. A Set is not abortable:")
+	w.p("// a cancelled ctx changes nothing.")
+	w.p("func (s *Server) Set(ctx context.Context, p Patch) error {")
+	w.p("\treturn specserver.SetPatch(ctx, s.Underlying(), p)")
+	w.p("}")
 	w.p("")
-	w.p("// Get returns the state, each attribute as the server reads it.")
-	w.p("func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }")
+	w.p("// Get returns the state, each attribute as the server reads it. A")
+	w.p("// specserver.Source the server reads is asked under ctx, with its")
+	w.p("// cancellation and the internal subject.")
+	w.p("func (s *Server) Get(ctx context.Context) State {")
+	w.p("\treturn specserver.StateOf[State](ctx, s.Underlying())")
+	w.p("}")
 	w.p("")
-	w.p("// OnChanged calls fn with the state and the change — the attributes")
-	w.p("// that changed and its origin (contract.Origin) — after each change the")
-	w.p("// server reports, inline: on the goroutine that made the change, before")
-	w.p("// the write, command or Set that made it returns. It returns the")
+	w.p("// OnChanged calls fn with the context of the change, the state and the")
+	w.p("// change — the attributes that changed and its origin (contract.Origin)")
+	w.p("// — after each change the server reports, inline: on the goroutine that")
+	w.p("// made the change, before the write, command or Set that made it")
+	w.p("// returns. ctx is a controller request's without its cancellation for a")
+	w.p("// change a request made, the host's as entered for a Set, and the")
+	w.p("// arming request's values or the run's for a timer's change")
+	w.p("// (contract.AttributeChangeNotifier); it is never nil. It returns the")
 	w.p("// unsubscribe function.")
-	w.p("func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {")
+	w.p("func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {")
 	w.p("\treturn specserver.OnChanged(s.Underlying(), fn)")
 	w.p("}")
 	w.p("")
@@ -222,17 +239,19 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// and the change is reported (specserver.Server.MarkChanged, which refuses an")
 	w.p("// empty list, an attribute not served and a changes-omitted or quieter")
 	w.p("// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.")
-	w.p("func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {")
-	w.p("\treturn specserver.MarkChanged(s.Underlying(), attrIDs...)")
+	w.p("// ctx is the host's, entered as Set enters it.")
+	w.p("func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {")
+	w.p("\treturn specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)")
 	w.p("}")
 	w.p("")
-	w.p("// OnChangedAsync is OnChanged with fn queued: the state and the change")
-	w.p("// are taken when the server reports it, and fn runs later on the")
+	w.p("// OnChangedAsync is OnChanged with fn queued: the context, the state and")
+	w.p("// the change are taken when the server reports it — the context without")
+	w.p("// its cancellation — and fn runs later on the")
 	w.p("// device's goroutine, one call after the other. A typed server outside")
 	w.p("// a device's accessors — a declaration's hook — has no queue and")
 	w.p("// delivers nothing, as a device not added delivers nothing. It returns")
 	w.p("// the unsubscribe function.")
-	w.p("func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {")
+	w.p("func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {")
 	w.p("\treturn specserver.OnChangedAsync(s.Wrapper, fn)")
 	w.p("}")
 	w.p("")
@@ -263,15 +282,13 @@ func (g *generator) server() ([]byte, error) {
 		name := strings.TrimPrefix(he.eventID, "Event")
 		w.p("")
 		w.p("// %s records the %s event on the endpoint the server is mounted", he.record, name)
-		w.p("// on, through its EmitEvent (specserver.EventEmitting):")
+		w.p("// on, through its EmitEvent (specserver.EmitEvent):")
 		w.p("// specserver.ErrNotMounted before the server knows its endpoint,")
-		w.p("// specserver.ErrNoEvents for a server without EmitEvent.")
-		w.p("func (s *Server) %s(data %s) error {", he.record, he.payload)
-		w.p("\tem, ok := s.Underlying().(specserver.EventEmitting)")
-		w.p("\tif !ok {")
-		w.p("\t\treturn specserver.ErrNoEvents")
-		w.p("\t}")
-		w.p("\treturn em.EmitEvent(%s, data)", he.eventID)
+		w.p("// specserver.ErrNoEvents for a server without EmitEvent. ctx is the")
+		w.p("// host's, entered as Set enters it; the event log and the event's")
+		w.p("// observers see the entered context.")
+		w.p("func (s *Server) %s(ctx context.Context, data %s) error {", he.record, he.payload)
+		w.p("\treturn specserver.EmitEvent(ctx, s.Underlying(), %s, data)", he.eventID)
 		w.p("}")
 	}
 	g.hostInterface(w)
@@ -433,16 +450,16 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\t\tt.Error(\"the generated server has the kit server's host methods\")")
 		w.p("\t}")
 	}
-	w.p("\tif err := s.Set(Patch{}); err != nil {")
+	w.p("\tif err := s.Set(t.Context(), Patch{}); err != nil {")
 	w.p("\t\tt.Error(err)")
 	w.p("\t}")
-	w.p("\t_ = s.Get()")
+	w.p("\t_ = s.Get(t.Context())")
 	g.patchValuesTest(w)
-	w.p("\ts.OnChanged(func(State, contract.Change) {})()")
-	w.p("\tif s.MarkChanged() == nil {")
+	w.p("\ts.OnChanged(func(context.Context, State, contract.Change) {})()")
+	w.p("\tif s.MarkChanged(t.Context()) == nil {")
 	w.p("\t\tt.Error(\"MarkChanged without an attribute reported\")")
 	w.p("\t}")
-	w.p("\ts.OnChangedAsync(func(State, contract.Change) { t.Error(\"OnChangedAsync without a queue delivered\") })()")
+	w.p("\ts.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error(\"OnChangedAsync without a queue delivered\") })()")
 	w.p("\tif err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {")
 	w.p("\t\tt.Error(err)")
 	w.p("\t}")
@@ -457,8 +474,8 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\tbare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent")
 	}
 	for _, he := range g.hullEvents() {
-		w.p("\t_ = s.%s(%s{}) // not in the empty definition's EventList: refused", he.record, he.payload)
-		w.p("\tif err := bare.%s(%s{}); err != specserver.ErrNoEvents {", he.record, he.payload)
+		w.p("\t_ = s.%s(t.Context(), %s{}) // not in the empty definition's EventList: refused", he.record, he.payload)
+		w.p("\tif err := bare.%s(t.Context(), %s{}); err != specserver.ErrNoEvents {", he.record, he.payload)
 		w.p("\t\tt.Errorf(\"%s on a server without EmitEvent: %%v\", err)", he.record)
 		w.p("\t}")
 	}

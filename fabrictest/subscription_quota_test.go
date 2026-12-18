@@ -30,7 +30,7 @@ func onOffSubscription(ep datatype.EndpointNumber) interaction.SubscribeRequest 
 	return interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{onOffPath(ep)},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-		Updated: func(*interaction.Report) error { return nil },
+		Updated: func(context.Context, *interaction.Report) error { return nil },
 	}
 }
 
@@ -228,7 +228,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 
 	// A change of the subscribed attribute and the keep-alives after it
 	// fall due between the chunks.
-	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
+	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(ctx, true); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	for range 4 {

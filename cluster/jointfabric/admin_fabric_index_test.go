@@ -4,6 +4,7 @@
 package jointfabric
 
 import (
+	"context"
 	"testing"
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
@@ -26,7 +27,7 @@ func TestAdministratorFabricIndexReadsAnyStoredForm(t *testing.T) {
 		{uint8(5), 5},
 		{nil, invalidFabricByte},
 	} {
-		if err := fx.a.srv.SetAttributes(specbase.Values{jfadef.AttrAdministratorFabricIndex: tc.stored}); err != nil {
+		if err := fx.a.srv.SetAttributes(context.Background(), specbase.Values{jfadef.AttrAdministratorFabricIndex: tc.stored}); err != nil {
 			t.Fatalf("store %#v: %v", tc.stored, err)
 		}
 		if got := fx.a.administratorFabricIndex(); got != tc.want {

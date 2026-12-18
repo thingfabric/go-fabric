@@ -153,7 +153,7 @@ func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 }
 
 // lookupCDSigner is the validator's signer lookup (DeviceAttestationValidator.ts
-// :460-463 at db021da0): the built-in signers, then — with a trust store —
+// :507-510 at db91886c): the built-in signers, then — with a trust store —
 // what the store knows, which mirrors DclCertificateService.lookupCdSigner
 // (dcl/DclCertificateService.ts:901-970 at db91886c): a CSA-issued
 // certificate, never the test signer, so a store's answer is no test

@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -33,7 +34,7 @@ var openBasicCommissioningWindowPath = im.ConcreteCommandPath{Endpoint: 0, Clust
 
 // TestCommissioningWindowLifetime_AdministratorBasicWindow ports
 // CommissioningWindowLifetimeTest.ts "replaces a window the node opened
-// itself with an administrator's basic window" (:157-176 at 862ad75f): on a
+// itself with an administrator's basic window" (:157-176 at db91886c): on a
 // node with the Basic feature (BasicCapableRootEndpoint there,
 // node.Commissioning.BasicCommissioning here) the administrator's
 // OpenBasicCommissioningWindow replaces the node's own window, the window
@@ -55,7 +56,7 @@ func TestCommissioningWindowLifetime_AdministratorBasicWindow(t *testing.T) {
 	}
 	var cluster core.WindowStatusSnapshot
 	if err := p.Device.Act(func(n *node.Node) error {
-		cluster = n.Bridge().CommissioningWindow().CurrentWindow()
+		cluster = n.Bridge().CommissioningWindow().CurrentWindow(context.Background())
 		return nil
 	}); err != nil {
 		t.Fatal(err)

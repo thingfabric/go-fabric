@@ -122,7 +122,7 @@ type changeRecorder struct {
 
 func recordThermostatChanges(srv *thermo.ThermostatServer) *changeRecorder {
 	r := &changeRecorder{}
-	srv.OnAttributeChange(func(change contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -308,7 +308,7 @@ func (p *thermostatPair) subscribePresets(ctx context.Context, t *testing.T) *pr
 		Attributes:         []im.ConcreteAttributePath{p.attrPath(presetsAttribute)},
 		MinIntervalFloor:   &floor,
 		MaxIntervalCeiling: &ceiling,
-		Updated: func(rep *interaction.Report) error {
+		Updated: func(_ context.Context, rep *interaction.Report) error {
 			for i := range rep.Attributes {
 				if rep.Attributes[i].Path.Attribute != presetsAttribute {
 					continue

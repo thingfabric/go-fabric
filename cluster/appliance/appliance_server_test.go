@@ -39,12 +39,12 @@ type cooking struct {
 	power, watts *uint8
 }
 
-func (o *oven) OperationalState() uint8 { return o.state }
-func (o *oven) NormalMode() (uint8, bool) {
+func (o *oven) OperationalState(_ context.Context) uint8 { return o.state }
+func (o *oven) NormalMode(_ context.Context) (uint8, bool) {
 	return 0, !o.noNormal
 }
-func (o *oven) SupportedMode(m uint8) bool { return m <= 1 }
-func (o *oven) StartSupported() bool       { return !o.noStart }
+func (o *oven) SupportedMode(_ context.Context, m uint8) bool { return m <= 1 }
+func (o *oven) StartSupported(_ context.Context) bool         { return !o.noStart }
 func (o *oven) SetCookingParameters(_ context.Context, mode uint8, cookTime uint32, start bool, power, watts *uint8) error {
 	o.params = append(o.params, cooking{mode, cookTime, start, power, watts})
 	return o.refuse
@@ -189,10 +189,10 @@ func TestSetCookingParametersWatts(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), mwo.AttrSelectedWattIndex); v != uint8(2) {
 		t.Errorf("SelectedWattIndex %v", v)
 	}
-	if err := srv.SetSelectedWattIndex(3); err == nil {
+	if err := srv.SetSelectedWattIndex(context.Background(), 3); err == nil {
 		t.Error("watt index 3 set")
 	}
-	if err := srv.SetPowerSetting(10); err == nil {
+	if err := srv.SetPowerSetting(context.Background(), 10); err == nil {
 		t.Error("PowerSetting on WATTS set")
 	}
 	// SupportedWatts encodes as a list of unsigned integers.
@@ -243,16 +243,16 @@ func TestAddMoreTime(t *testing.T) {
 	if srv.CookTime() != 90 {
 		t.Errorf("CookTime %d", srv.CookTime())
 	}
-	if err := srv.SetCookTime(0); status(t, err) != contract.StatusConstraintError {
+	if err := srv.SetCookTime(context.Background(), 0); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("SetCookTime(0): %v", err)
 	}
-	if err := srv.SetCookTime(600); err != nil || srv.CookTime() != 600 {
+	if err := srv.SetCookTime(context.Background(), 600); err != nil || srv.CookTime() != 600 {
 		t.Errorf("SetCookTime(600): %v %d", err, srv.CookTime())
 	}
-	if err := srv.SetPowerSetting(50); err != nil {
+	if err := srv.SetPowerSetting(context.Background(), 50); err != nil {
 		t.Error(err)
 	}
-	if err := srv.SetSelectedWattIndex(0); err == nil {
+	if err := srv.SetSelectedWattIndex(context.Background(), 0); err == nil {
 		t.Error("watt index on PWRNUM set")
 	}
 	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, "junk"); status(t, err) != contract.StatusInvalidCommand {
@@ -269,8 +269,11 @@ type washerListener struct {
 	rinses []lwc.NumberOfRinsesEnum
 }
 
-func (l *washerListener) SpinSpeedCurrentChanged(s *uint8) { l.spins = append(l.spins, s) }
-func (l *washerListener) NumberOfRinsesChanged(r lwc.NumberOfRinsesEnum) {
+func (l *washerListener) SpinSpeedCurrentChanged(_ context.Context, s *uint8) {
+	l.spins = append(l.spins, s)
+}
+
+func (l *washerListener) NumberOfRinsesChanged(_ context.Context, r lwc.NumberOfRinsesEnum) {
 	l.rinses = append(l.rinses, r)
 }
 
@@ -315,16 +318,16 @@ func TestLaundryWasherControls(t *testing.T) {
 	if srv.SpinSpeedCurrent() != nil || srv.NumberOfRinses() != lwc.NumberOfRinsesExtra {
 		t.Errorf("state %v %v", srv.SpinSpeedCurrent(), srv.NumberOfRinses())
 	}
-	if err := srv.SetSpinSpeedCurrent(ptr(uint8(5))); status(t, err) != contract.StatusConstraintError {
+	if err := srv.SetSpinSpeedCurrent(context.Background(), ptr(uint8(5))); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("SetSpinSpeedCurrent 5: %v", err)
 	}
-	if err := srv.SetSpinSpeedCurrent(ptr(uint8(0))); err != nil {
+	if err := srv.SetSpinSpeedCurrent(context.Background(), ptr(uint8(0))); err != nil {
 		t.Error(err)
 	}
-	if err := srv.SetNumberOfRinses(lwc.NumberOfRinsesNone); status(t, err) != contract.StatusInvalidInState {
+	if err := srv.SetNumberOfRinses(context.Background(), lwc.NumberOfRinsesNone); status(t, err) != contract.StatusInvalidInState {
 		t.Errorf("SetNumberOfRinses None: %v", err)
 	}
-	if err := srv.SetNumberOfRinses(lwc.NumberOfRinsesNormal); err != nil {
+	if err := srv.SetNumberOfRinses(context.Background(), lwc.NumberOfRinsesNormal); err != nil {
 		t.Error(err)
 	}
 	if len(l.spins) != 2 {
@@ -338,7 +341,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := spinOnly.SetNumberOfRinses(lwc.NumberOfRinsesNormal); status(t, err) != contract.StatusUnsupportedAttribute {
+	if err := spinOnly.SetNumberOfRinses(context.Background(), lwc.NumberOfRinsesNormal); status(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("rinses without RINSE: %v", err)
 	}
 	if _, err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != contract.StatusUnsupportedAttribute {
@@ -348,7 +351,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rinseOnly.SetSpinSpeedCurrent(nil); status(t, err) != contract.StatusUnsupportedAttribute {
+	if err := rinseOnly.SetSpinSpeedCurrent(context.Background(), nil); status(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("spin without SPIN: %v", err)
 	}
 	for name, cfg := range map[string]appliance.WasherConfig{
@@ -365,7 +368,7 @@ func TestLaundryWasherControls(t *testing.T) {
 
 type dryerListener struct{ levels []*ldc.DrynessLevelEnum }
 
-func (l *dryerListener) SelectedDrynessLevelChanged(level *ldc.DrynessLevelEnum) {
+func (l *dryerListener) SelectedDrynessLevelChanged(_ context.Context, level *ldc.DrynessLevelEnum) {
 	l.levels = append(l.levels, level)
 }
 
@@ -393,13 +396,13 @@ func TestLaundryDryerControls(t *testing.T) {
 	if len(l.levels) != 2 || *l.levels[0] != ldc.DrynessLevelLow || l.levels[1] != nil || srv.SelectedDrynessLevel() != nil {
 		t.Errorf("listener %v, level %v", l.levels, srv.SelectedDrynessLevel())
 	}
-	if err := srv.SetSelectedDrynessLevel(ptr(ldc.DrynessLevelExtra)); status(t, err) != contract.StatusConstraintError {
+	if err := srv.SetSelectedDrynessLevel(context.Background(), ptr(ldc.DrynessLevelExtra)); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("SetSelected Extra: %v", err)
 	}
-	if err := srv.SetSelectedDrynessLevel(ptr(ldc.DrynessLevelLow)); err != nil || *srv.SelectedDrynessLevel() != ldc.DrynessLevelLow {
+	if err := srv.SetSelectedDrynessLevel(context.Background(), ptr(ldc.DrynessLevelLow)); err != nil || *srv.SelectedDrynessLevel() != ldc.DrynessLevelLow {
 		t.Errorf("SetSelected Low: %v", err)
 	}
-	if err := srv.SetSelectedDrynessLevel(nil); err != nil {
+	if err := srv.SetSelectedDrynessLevel(context.Background(), nil); err != nil {
 		t.Error(err)
 	}
 	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{}); err == nil {
@@ -420,7 +423,7 @@ func TestChangeReporting(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	type server interface {
 		MatterDataVersion() datatype.DataVersion
-		OnAttributeChange(func(contract.Change)) func()
+		OnAttributeChange(func(context.Context, contract.Change)) func()
 	}
 	mw := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber)
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off", "800"}})
@@ -436,12 +439,12 @@ func TestChangeReporting(t *testing.T) {
 		change func() error
 		attr   datatype.AttributeID
 	}{
-		{mw, func() error { return mw.SetCookTime(60) }, mwo.AttrCookTime},
-		{washer, func() error { return washer.SetSpinSpeedCurrent(ptr(uint8(1))) }, lwc.AttrSpinSpeedCurrent},
-		{dryer, func() error { return dryer.SetSelectedDrynessLevel(ptr(ldc.DrynessLevelEnum(1))) }, ldc.AttrSelectedDrynessLevel},
+		{mw, func() error { return mw.SetCookTime(context.Background(), 60) }, mwo.AttrCookTime},
+		{washer, func() error { return washer.SetSpinSpeedCurrent(context.Background(), ptr(uint8(1))) }, lwc.AttrSpinSpeedCurrent},
+		{dryer, func() error { return dryer.SetSelectedDrynessLevel(context.Background(), ptr(ldc.DrynessLevelEnum(1))) }, ldc.AttrSelectedDrynessLevel},
 	} {
 		var seen []datatype.AttributeID
-		stop := c.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
+		stop := c.srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 		before := c.srv.MatterDataVersion()
 		if err := c.change(); err != nil {
 			t.Fatal(err)
@@ -458,11 +461,11 @@ func TestChangeReporting(t *testing.T) {
 	if _, err := washer.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, uint64(0)); err != nil || *washer.SpinSpeedCurrent() != 0 {
 		t.Errorf("write: %v", err)
 	}
-	if err := mw.SetPowerSetting(15); status(t, err) != contract.StatusConstraintError {
+	if err := mw.SetPowerSetting(context.Background(), 15); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("SetPowerSetting off step: %v", err)
 	}
 	watts := newMicrowave(t, &oven{}, mwo.FeaturePowerInWatts)
-	if err := watts.SetSelectedWattIndex(1); err != nil {
+	if err := watts.SetSelectedWattIndex(context.Background(), 1); err != nil {
 		t.Error(err)
 	}
 	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{9}}); err == nil {

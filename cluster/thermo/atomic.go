@@ -234,9 +234,9 @@ func (w *atomicWrites) closeFabric(fabricIndex datatype.FabricIndex, log *slog.L
 }
 
 // closeAll closes every state — matter.js AtomicWriteHandler.close
-// (AtomicWriteHandler.ts:84-89), which ThermostatServer's
-// [Symbol.asyncDispose] runs (ThermostatServer.ts:1582-1585), both at
-// db021da0.
+// (AtomicWriteHandler.ts:92-97), which ThermostatServer's
+// [Symbol.asyncDispose] runs (ThermostatServer.ts:3080-3083), both at
+// db91886c.
 func (w *atomicWrites) closeAll() {
 	w.mu.Lock()
 	all := slices.Clone(w.states)
@@ -285,7 +285,7 @@ func atomicRequest(fields any) (tdef.AtomicRequestRequest, error) {
 }
 
 // handleAtomicRequest is matter.js ThermostatBaseServer.atomicRequest
-// (ThermostatServer.ts:1588-1605 at db021da0): BeginWrite, CommitWrite or
+// (ThermostatServer.ts:3086-3103 at db91886c): BeginWrite, CommitWrite or
 // RollbackWrite.
 func (s *ThermostatServer) handleAtomicRequest(ctx context.Context, fields any) (any, error) {
 	req, err := atomicRequest(fields)
@@ -418,7 +418,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 
 	// Nothing is staged until the peer writes: matter.js keeps a pending
 	// value only once written and commits only those
-	// (AtomicWriteHandler.ts:272, :298-301 at b25ed960); the peer reads the
+	// (AtomicWriteHandler.ts:272, :298-301 at db91886c); the peer reads the
 	// stored value until then (MatterRead).
 	st := newAtomicWriteState(peer, req.AttributeRequests, *req.Timeout)
 	s.atomic.add(st)
@@ -506,7 +506,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	if _, staged := unit.staged(tdef.AttrPresets); done && staged {
 		// Once the whole unit committed: a reverted Presets commit leaves
 		// the suggestions as they were, as matter.js's rolled-back
-		// transaction does (ThermostatServer.ts:1792-1794 at b25ed960).
+		// transaction does (ThermostatServer.ts:1784-1786 at db91886c).
 		s.reevaluateOnPresetsChange(ctx, nil)
 	}
 	command := contract.StatusSuccess
@@ -522,9 +522,9 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // previous value is stored and handed to the port again — and its status
 // stands for every attribute. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:322-334 at
-// b25ed960: any failure rolls the one transaction back, and a failure
+// db91886c: any failure rolls the one transaction back, and a failure
 // while committing "cannot be traced to one attribute, so it stands for
-// each of them" (AtomicWriteHandlerTest.ts:491-517 "discards a valid
+// each of them" (AtomicWriteHandlerTest.ts:489-515 "discards a valid
 // Presets write when the Schedules write fails"; W3-clua1-02). The
 // caller holds s.op; unit is the commit's snapshot of the staged values.
 func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []datatype.AttributeID, statuses []tdef.AtomicResponseAttributeStatusEntry) bool {
@@ -576,7 +576,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.Attri
 		s.presets = presets
 		s.mu.Unlock()
 		s.unlockPersist()
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
 	case tdef.AttrSchedules:
 		if s.schedulePort != nil {
 			err = s.schedulePort.CommitSchedules(ctx, deepcopy.Each(schedules))
@@ -586,7 +586,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.Attri
 		s.schedules = schedules
 		s.mu.Unlock()
 		if changed {
-			s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrSchedules)
+			s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrSchedules)
 		}
 	}
 	if err != nil {
@@ -604,16 +604,16 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 }
 
 // precommitAtomic is an attribute's $AtomicChanging and store at commit
-// (AtomicWriteHandler.ts:298-312 at b25ed960): Presets validated as
+// (AtomicWriteHandler.ts:298-312 at db91886c): Presets validated as
 // staged against the stored presets (presets$AtomicChanging,
-// ThermostatServer.ts:1760-1762) and, on a normalised copy, refused when
+// ThermostatServer.ts:1752-1754) and, on a normalised copy, refused when
 // it removes a built-in or the active preset (#validatePresetCommit
-// :2032-2080, which matter.js runs in presets$AtomicChanged, :1983-1985);
+// :2024-2072, which matter.js runs in presets$AtomicChanged, :1975-1977);
 // Schedules held to the attribute's schema and validated again against
 // the stored schedules and the peer's pending Presets (schedules$AtomicChanging,
-// :2581-2591; the presets getter, :3196-3222), which are the Presets staged
+// :2573-2583; the presets getter, :3188-3214), which are the Presets staged
 // in st: a peer holds at most one atomic write on the cluster
-// (AtomicWriteHandler.ts:178-185 at b25ed960, in beginWrite),
+// (AtomicWriteHandler.ts:178-185 at db91886c, in beginWrite),
 // so the pending value matter.js's getter finds for it
 // (pendingValueForAttributeAndPeer, :433-458) is this unit's. unit is the
 // commit's snapshot of the state's staged values.
@@ -648,13 +648,13 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 
 // atomicChanged is an attribute's $AtomicChanged at commit, after every
 // staged attribute of the unit was staged (AtomicWriteHandler.ts:314-320
-// at b25ed960): with MSCH, Presets refused when it drops a preset a
+// at db91886c): with MSCH, Presets refused when it drops a preset a
 // schedule of the unit's transaction names (#validatePresetCommit,
-// ThermostatServer.ts:2032-2080; its schedules half :2048-2065) —
+// ThermostatServer.ts:2024-2072; its schedules half :2040-2057) —
 // schedules the unit's Schedules when they staged, nil for the stored
 // ones; Schedules refused when it drops a built-in or the active schedule
-// (schedules$AtomicChanged, :3009-3014, #validateScheduleCommit
-// :3056-3086).
+// (schedules$AtomicChanged, :3001-3006, #validateScheduleCommit
+// :3048-3078).
 func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, schedules []tdef.ScheduleStruct) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -719,7 +719,7 @@ func (s *ThermostatServer) writeAtomicAttribute(ctx context.Context, attrID data
 // that holds attrID, for the peer holding it; another peer's write is
 // answered otherPeer — BUSY for Presets, INVALID_IN_STATE for Schedules
 // (matter.js answersBusyToOtherPeer, AtomicWriteHandler.ts:54-56, :474-479
-// at b25ed960).
+// at db91886c).
 func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID datatype.AttributeID, otherPeer contract.Status, stage func() (any, error)) error {
 	now := s.clk.Now()
 	st := s.atomic.forAttribute(now, attrID)
@@ -743,8 +743,8 @@ func (s *ThermostatServer) stageAtomicAttribute(ctx context.Context, attrID data
 
 // pendingAtomicValue is the value the peer of ctx staged for attrID, if it
 // holds the attribute — matter.js pendingValueForAttributeAndPeer
-// (AtomicWriteHandler.ts:433-458 at b25ed960), which the Presets and
-// Schedules getters consult (ThermostatServer.ts:3196-3222, :3244-3270).
+// (AtomicWriteHandler.ts:433-458 at db91886c), which the Presets and
+// Schedules getters consult (ThermostatServer.ts:3188-3214, :3236-3262).
 func (s *ThermostatServer) pendingAtomicValue(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	peer, ok := atomicPeerOf(ctx)
 	if !ok {

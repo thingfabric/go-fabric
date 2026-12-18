@@ -43,7 +43,7 @@ func (p *scenesPort) take() int {
 
 // TestCommandsInvalidateTheSceneAfterTheGate holds the engine path to
 // matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts
-// at db021da0: the plain commands invalidate the current scene only past
+// at db91886c: the plain commands invalidate the current scene only past
 // the ExecuteIfOff gate (moveToLevel :269-276, move :354-359, step
 // :421-426, stop :482-487), the "with On/Off" ones always (:293, :373,
 // :442, :498); a command that fails changes nothing, its transaction
@@ -204,7 +204,7 @@ var _ levelcontrol.ColorTemperatureCoupling = (*ctProbe)(nil)
 
 // TestSceneRecallOfTheLevel ports matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:746-758
-// at db021da0 (#applySceneValues): a level that is absent, equal to
+// at db91886c (#applySceneValues): a level that is absent, equal to
 // CurrentLevel or outside MinLevel..MaxLevel is ignored; any other is
 // moved to through moveToLevelLogic with only ExecuteIfOff in effect — it
 // applies on a light that is off, does not couple the colour temperature

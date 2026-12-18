@@ -644,7 +644,7 @@ func (s *CertificateStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.Pu
 			continue
 		}
 		// A stored CD signer that failed verification is replaced; a PAA
-		// under the same key identifier stays (:962-966 at db021da0).
+		// under the same key identifier stays (:962-966 at db91886c).
 		if !stored || e.kind() == KindCDSigner {
 			// The store write outlives the lookup's cancel: it is bounded
 			// by the Store, and a verified signer is worth keeping.
@@ -710,7 +710,7 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	return true, nil
 }
 
-// checkCDSigner is addCertificate's CD signer rule (:843-851 at db021da0).
+// checkCDSigner is addCertificate's CD signer rule (:843-851 at db91886c).
 func (s *CertificateStore) checkCDSigner(c *trustCert, der []byte) error {
 	skid := c.X509.SubjectKeyId
 	if !attestation.IsTestCDSigner(skid) {
@@ -789,7 +789,7 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 }
 
 // storeCertificate is #storeCertificate (DclCertificateService.ts:1442 ff.
-// at db021da0): never downgrade a production certificate to test, keep
+// at db91886c): never downgrade a production certificate to test, keep
 // the first FetchedAt. A non-production source (the test ledger, GitHub, a
 // test AddCertificate) never replaces a production entry: the entry, its
 // DER included, stays as the production source stored it, so the bytes
@@ -797,7 +797,7 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 // ledger's — for a store written before this rule, once an update has
 // fetched the entry again (storedCertificate.ProductionLedger). matter.js
 // keeps the production flag and stores the new bytes under it
-// (DclCertificateService.ts:1449-1452, :1460 at db021da0); review II,
+// (DclCertificateService.ts:1449-1452, :1460 at db91886c); review II,
 // R2-P6-sec-1902, the Ahead-of-matter.js row of the promotion and of this
 // rule. fromLedger says the bytes are the production ledger's answer
 // (storedCertificate.ProductionLedger).
@@ -893,7 +893,7 @@ func (s *CertificateStore) fetchCertificates(ctx context.Context, force bool) er
 // is not fetched, logged once (review II, R2-P6-bound-1911; an
 // Ahead-of-matter.js row: matter.js loops every listed root and file,
 // DclCertificateService.ts:1144-1147, :1304-1307, :1335-1338 at
-// db021da0). The value 1024 is this module's judgement, not a measured
+// db91886c). The value 1024 is this module's judgement, not a measured
 // figure: it is meant to sit well above both lists; the ledger's current
 // root count was not measured.
 const (
@@ -951,7 +951,7 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 		// entry stays a test certificate when that fetch fails. matter.js
 		// sets the flag on the stored entry by key identifier alone and
 		// returns before the fetch (DclCertificateService.ts:1184-1188,
-		// :1199 at db021da0); this is ahead of it (review II,
+		// :1199 at db91886c); this is ahead of it (review II,
 		// R2-P6-sec-1902).
 		// A production entry the production ledger did not answer the bytes
 		// of (one a store wrote before that rule) is fetched again too.

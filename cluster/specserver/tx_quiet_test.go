@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -27,9 +28,9 @@ func TestTxMarkQuietChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changes, reports int
-	defer srv.OnAttributeChange(func(contract.Change) { changes++ })()
-	defer srv.OnAttributeReport(func(contract.Change) { reports++ })()
-	tx := srv.Begin()
+	defer srv.OnAttributeChange(func(context.Context, contract.Change) { changes++ })()
+	defer srv.OnAttributeReport(func(context.Context, contract.Change) { reports++ })()
+	tx := srv.Begin(context.Background())
 	if err := tx.MarkQuietChanged(powersource.AttrBatPercentRemaining); err != nil {
 		t.Fatal(err)
 	}

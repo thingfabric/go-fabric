@@ -99,7 +99,7 @@ func TestConfigurationVersionRunsTheChangeThenIncrements(t *testing.T) {
 	before := configVersion(t, d)
 
 	ran := false
-	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(*bridge.ConfigurationChange) error {
+	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(context.Background(), func(*bridge.ConfigurationChange) error {
 		ran = true
 		if got := configVersion(t, d); got != before {
 			t.Errorf("version inside the change = %d, want %d (raised afterwards)", got, before)
@@ -127,7 +127,7 @@ func TestConfigurationVersionRunsTheChangeThenIncrements(t *testing.T) {
 func TestConfigurationVersionRefusesADecrease(t *testing.T) {
 	t.Parallel()
 	d := configVersionDevice(t)
-	d.Node().Bridge().IncreaseNodeConfigurationVersionWith(nil)
+	d.Node().Bridge().IncreaseNodeConfigurationVersionWith(context.Background(), nil)
 	raised := configVersion(t, d)
 	if raised != 2 {
 		t.Fatalf("after one increase ConfigurationVersion = %d, want 2", raised)
@@ -150,9 +150,9 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 	d := configVersionDevice(t, "lightA", "lightB")
 	before := configVersion(t, d)
 
-	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+	if _, err := d.Node().Bridge().IncreaseNodeConfigurationVersionWith(context.Background(), func(c *bridge.ConfigurationChange) error {
 		for _, k := range []string{"lightA", "lightB"} {
-			if _, err := c.IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey(k))); err != nil {
+			if _, err := c.IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf(endpoint.StringKey(k))); err != nil {
 				return err
 			}
 		}
@@ -180,7 +180,7 @@ func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {
 	t.Parallel()
 	d := configVersionDevice(t, "lightA", "lightB")
 	before := configVersion(t, d)
-	got, err := d.Node().Bridge().IncreaseConfigurationVersion(endpoint.DeviceKeyOf(endpoint.StringKey("lightA")))
+	got, err := d.Node().Bridge().IncreaseConfigurationVersion(context.Background(), endpoint.DeviceKeyOf(endpoint.StringKey("lightA")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +207,8 @@ func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.
 		t.Fatal(err)
 	}
 	reported := 0
-	b.OnAttributeChange(func(contract.Change) { reported++ })
-	if _, err := b.IncreaseConfigurationVersion(); !errors.Is(err, core.ErrConfigurationVersionNotEnabled) {
+	b.OnAttributeChange(func(context.Context, contract.Change) { reported++ })
+	if _, err := b.IncreaseConfigurationVersion(context.Background()); !errors.Is(err, core.ErrConfigurationVersionNotEnabled) {
 		t.Fatalf("err = %v, want ErrConfigurationVersionNotEnabled", err)
 	}
 	if b.ConfigurationVersion() != 0 || reported != 0 {
@@ -235,9 +235,9 @@ func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reports []contract.Change
-	b.OnAttributeChange(func(c contract.Change) { reports = append(reports, c) })
+	b.OnAttributeChange(func(_ context.Context, c contract.Change) { reports = append(reports, c) })
 	for _, want := range []uint32{0xFFFFFFFF, 1, 2} {
-		got, err := b.IncreaseConfigurationVersion()
+		got, err := b.IncreaseConfigurationVersion(context.Background())
 		if err != nil || got != want {
 			t.Fatalf("increase = %d, %v; want %d", got, err, want)
 		}

@@ -37,7 +37,7 @@ func subscribeParts(t *testing.T, p *fabrictest.Pair) {
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{{Cluster: descdef.ClusterID, Attribute: descdef.AttrPartsList, HasCluster: true, HasAttribute: true}},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: func(*interaction.Report) error { return nil },
+		Updated: func(context.Context, *interaction.Report) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +190,7 @@ func subscribePaths(t *testing.T, p *fabrictest.Pair, paths ...im.ConcreteAttrib
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       paths,
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(60 * time.Second),
-		Updated: func(*interaction.Report) error { return nil },
+		Updated: func(context.Context, *interaction.Report) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

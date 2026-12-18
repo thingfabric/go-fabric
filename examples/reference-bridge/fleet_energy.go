@@ -106,7 +106,7 @@ func newDemoWaterHeater(name string) *demoWaterHeater { return &demoWaterHeater{
 // elements; the three modes; a heating Thermostat from 30 °C to 80 °C at
 // the target. The tank starts as the app's does: empty readings, nothing
 // reported until a trigger or the host moves the water.
-func (w *demoWaterHeater) device(opts device.Options) (*device.WaterHeater, error) {
+func (w *demoWaterHeater) device(ctx context.Context, opts device.Options) (*device.WaterHeater, error) {
 	heaters := whmgdef.WaterHeaterHeatSourceImmersionElement1 | whmgdef.WaterHeaterHeatSourceImmersionElement2
 	mode := func(label string, m uint8, tag whmdef.ModeTag) whmdef.ModeOptionStruct {
 		return whmdef.ModeOptionStruct{Label: label, Mode: m, ModeTags: []whmdef.ModeTagStruct{{Value: tag}}}
@@ -116,7 +116,7 @@ func (w *demoWaterHeater) device(opts device.Options) (*device.WaterHeater, erro
 		mode("Timed", waterHeaterTimed, whmdef.ModeTagTimed),
 	}
 	off, minHeat, maxHeat, setpoint := waterHeaterOff, int16(3000), int16(8000), waterTargetTemperature
-	d, err := device.NewWaterHeater(context.Background(), opts,
+	d, err := device.NewWaterHeater(ctx, opts,
 		whmgdef.Declare{
 			Features: whmgdef.FeatureEnergyManagement | whmgdef.FeatureTankPercent,
 			Booster:  w,
@@ -149,48 +149,49 @@ func (w *demoWaterHeater) ChangeToMode(_ context.Context, newMode uint8) (status
 // (WaterHeaterDelegateImpl.cpp:158-222) — keep the parameters, restart the
 // duration timer, then turn the heat on or off as the boost requires. The
 // server sets BoostState and emits BoostStarted when this returns.
-func (w *demoWaterHeater) Boost(_ context.Context, info whmgdef.WaterHeaterBoostInfoStruct) error {
+func (w *demoWaterHeater) Boost(ctx context.Context, info whmgdef.WaterHeaterBoostInfoStruct) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.boost, w.reached, w.boosting = info, false, true
-	w.boostEnds.armLocked(time.Duration(info.Duration)*time.Second, w.boostExpired)
+	armed := context.WithoutCancel(ctx) // the expiry runs after Boost returned
+	w.boostEnds.armLocked(time.Duration(info.Duration)*time.Second, func(gen uint64) { w.boostExpired(armed, gen) })
 	slog.Info("waterheater.boost", slog.String("device", w.name), slog.Int("seconds", int(info.Duration)))
-	w.changeHeatingLocked()
+	w.changeHeatingLocked(ctx)
 	return nil
 }
 
 // CancelBoost implements [whmgdef.Booster]: the app's HandleCancelBoost
 // (WaterHeaterDelegateImpl.cpp:270-285) for a running boost — the server
 // does not call it for none.
-func (w *demoWaterHeater) CancelBoost(context.Context) error {
+func (w *demoWaterHeater) CancelBoost(ctx context.Context) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.boosting = false
 	w.boost.EmergencyBoost = nil
 	w.stopTimerLocked()
-	w.changeHeatingLocked()
+	w.changeHeatingLocked(ctx)
 	return nil
 }
 
 // boostExpired is the app's HandleBoostTimerExpiry
 // (WaterHeaterDelegateImpl.cpp:234-259) for the boost armed as gen; the
 // expiry of a boost a newer Boost or a cancel replaced does nothing.
-func (w *demoWaterHeater) boostExpired(gen uint64) {
+func (w *demoWaterHeater) boostExpired(ctx context.Context, gen uint64) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.boostEnds.takeLocked(gen) || !w.boosting {
 		return
 	}
 	w.boosting = false
-	w.changeHeatingLocked()
-	w.endBoostLocked()
+	w.changeHeatingLocked(ctx)
+	w.endBoostLocked(ctx)
 }
 
 func (w *demoWaterHeater) stopTimerLocked() { w.boostEnds.stopLocked() }
 
-func (w *demoWaterHeater) endBoostLocked() {
+func (w *demoWaterHeater) endBoostLocked(ctx context.Context) {
 	inactive := whmgdef.BoostStateInactive
-	if err := w.whm.Set(whmgdef.Patch{BoostState: &inactive}); err != nil {
+	if err := w.whm.Set(ctx, whmgdef.Patch{BoostState: &inactive}); err != nil {
 		slog.Warn("waterheater.boost_end", slog.String("device", w.name), slog.Any("err", err))
 	}
 }
@@ -216,11 +217,11 @@ func (w *demoWaterHeater) tankPercentageLocked() uint8 {
 
 // reachedTargetLocked is the app's HasWaterTemperatureReachedTarget
 // (WaterHeaterDelegateImpl.cpp:380-419).
-func (w *demoWaterHeater) reachedTargetLocked() bool {
+func (w *demoWaterHeater) reachedTargetLocked(ctx context.Context) bool {
 	if !w.boosting {
 		return w.water >= w.activeTargetLocked()
 	}
-	tank := w.whm.Get().TankPercentage
+	tank := w.whm.Get(ctx).TankPercentage
 	switch {
 	case w.reached && w.boost.TargetReheat != nil:
 		return tank >= *w.boost.TargetReheat
@@ -234,12 +235,12 @@ func (w *demoWaterHeater) reachedTargetLocked() bool {
 // changeHeatingLocked is the app's ChangeHeatingIfNecessary and
 // DetermineIfChangingHeatingState (WaterHeaterDelegateImpl.cpp:421-509),
 // with TurnHeatingOn / TurnHeatingOff (WaterHeaterManufacturer.cpp:93-127).
-func (w *demoWaterHeater) changeHeatingLocked() {
-	demand := w.whm.Get().HeatDemand
-	mode := w.modes.Get().CurrentMode
+func (w *demoWaterHeater) changeHeatingLocked(ctx context.Context) {
+	demand := w.whm.Get(ctx).HeatDemand
+	mode := w.modes.Get(ctx).CurrentMode
 	on, off := false, false
 	switch {
-	case !w.reachedTargetLocked():
+	case !w.reachedTargetLocked(ctx):
 		if demand == 0 {
 			if w.boosting {
 				w.reached = false
@@ -258,7 +259,7 @@ func (w *demoWaterHeater) changeHeatingLocked() {
 		if w.boost.EmergencyBoost != nil && *w.boost.EmergencyBoost {
 			next |= whmgdef.WaterHeaterHeatSourceImmersionElement2
 		}
-		w.setDemandLocked(next)
+		w.setDemandLocked(ctx, next)
 	case off:
 		// A one-shot boost whose heating stops has reached its target:
 		// the boost is complete (:437-455).
@@ -266,88 +267,88 @@ func (w *demoWaterHeater) changeHeatingLocked() {
 			w.boosting = false
 			w.stopTimerLocked()
 			w.boost.EmergencyBoost = nil
-			w.endBoostLocked()
+			w.endBoostLocked(ctx)
 		}
-		w.setDemandLocked(0)
+		w.setDemandLocked(ctx, 0)
 	}
 }
 
-func (w *demoWaterHeater) setDemandLocked(demand whmgdef.WaterHeaterHeatSourceBitmap) {
-	if err := w.whm.Set(whmgdef.Patch{HeatDemand: &demand}); err != nil {
+func (w *demoWaterHeater) setDemandLocked(ctx context.Context, demand whmgdef.WaterHeaterHeatSourceBitmap) {
+	if err := w.whm.Set(ctx, whmgdef.Patch{HeatDemand: &demand}); err != nil {
 		slog.Warn("waterheater.demand", slog.String("device", w.name), slog.Any("err", err))
 	}
 }
 
 // setWaterLocked is the app's SetWaterTemperature
 // (WaterHeaterDelegateImpl.cpp:342-354).
-func (w *demoWaterHeater) setWaterLocked(centi int16) {
+func (w *demoWaterHeater) setWaterLocked(ctx context.Context, centi int16) {
 	w.water = centi
-	w.reportLocked()
-	w.changeHeatingLocked()
+	w.reportLocked(ctx)
+	w.changeHeatingLocked(ctx)
 }
 
 // drawOffLocked is the app's DrawOffHotWater
 // (WaterHeaterDelegateImpl.cpp:364-378): percent of the tank replaced by
 // water at centi.
-func (w *demoWaterHeater) drawOffLocked(percent int32, centi int16) {
+func (w *demoWaterHeater) drawOffLocked(ctx context.Context, percent int32, centi int16) {
 	w.water = int16((int32(w.water)*(100-percent) + int32(centi)*percent) / 100) //nolint:gosec // a weighted mean of two int16
-	w.reportLocked()
-	w.changeHeatingLocked()
+	w.reportLocked(ctx)
+	w.changeHeatingLocked(ctx)
 }
 
 // reportLocked reports the tank percentage and the water temperature, the
 // latter as the thermostat's LocalTemperature.
-func (w *demoWaterHeater) reportLocked() {
+func (w *demoWaterHeater) reportLocked(ctx context.Context) {
 	tank := w.tankPercentageLocked()
-	if err := w.whm.Set(whmgdef.Patch{TankPercentage: &tank}); err != nil {
+	if err := w.whm.Set(ctx, whmgdef.Patch{TankPercentage: &tank}); err != nil {
 		slog.Warn("waterheater.tank", slog.String("device", w.name), slog.Any("err", err))
 	}
 	water := w.water
-	if err := w.thermo.Set(thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(water))}); err != nil {
+	if err := w.thermo.Set(ctx, thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(water))}); err != nil {
 		slog.Warn("waterheater.temperature", slog.String("device", w.name), slog.Any("err", err))
 	}
 }
 
 // setModeLocked is the app's SetWaterHeaterMode (WaterHeaterDelegateImpl.cpp:
 // 511-529).
-func (w *demoWaterHeater) setModeLocked(mode uint8) {
-	if err := w.modes.Set(whmdef.Patch{CurrentMode: &mode}); err != nil {
+func (w *demoWaterHeater) setModeLocked(ctx context.Context, mode uint8) {
+	if err := w.modes.Set(ctx, whmdef.Patch{CurrentMode: &mode}); err != nil {
 		slog.Warn("waterheater.mode", slog.String("device", w.name), slog.Any("err", err))
 		return
 	}
-	w.changeHeatingLocked()
+	w.changeHeatingLocked(ctx)
 }
 
 // testEventTrigger handles the WaterHeaterManagement triggers as the
 // app's HandleWaterHeaterManagementTestEventTrigger does
 // (WaterHeaterManufacturer.cpp:160-231, :240-292); false for a trigger
 // that is not one of them.
-func (w *demoWaterHeater) testEventTrigger(trigger uint64) bool {
+func (w *demoWaterHeater) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch trigger & smokeTriggerMask {
 	case triggerWaterHeaterInstallation:
 		// A 100 l tank of water at 20 °C, target 60 °C, mode unchanged.
 		volume := waterTankVolume
-		if err := w.whm.Set(whmgdef.Patch{TankVolume: &volume}); err != nil {
+		if err := w.whm.Set(ctx, whmgdef.Patch{TankVolume: &volume}); err != nil {
 			slog.Warn("waterheater.volume", slog.String("device", w.name), slog.Any("err", err))
 		}
 		w.target = waterTargetTemperature
-		w.changeHeatingLocked()
-		w.drawOffLocked(100, waterColdTemperature)
+		w.changeHeatingLocked(ctx)
+		w.drawOffLocked(ctx, 100, waterColdTemperature)
 	case triggerWaterHeaterInstallationClear:
 	case triggerWaterTemperature20C:
-		w.setWaterLocked(2000)
+		w.setWaterLocked(ctx, 2000)
 	case triggerWaterTemperature61C:
-		w.setWaterLocked(6100)
+		w.setWaterLocked(ctx, 6100)
 	case triggerWaterTemperature66C:
-		w.setWaterLocked(6600)
+		w.setWaterLocked(ctx, 6600)
 	case triggerWaterHeaterManual:
-		w.setModeLocked(waterHeaterManual)
+		w.setModeLocked(ctx, waterHeaterManual)
 	case triggerWaterHeaterOff:
-		w.setModeLocked(waterHeaterOff)
+		w.setModeLocked(ctx, waterHeaterOff)
 	case triggerDrawOffHotWater:
-		w.drawOffLocked(25, waterColdTemperature)
+		w.drawOffLocked(ctx, 25, waterColdTemperature)
 	default:
 		return false
 	}
@@ -380,9 +381,9 @@ func newDemoMeter(name string) *demoMeter { return &demoMeter{name: name} }
 
 // device builds the meter: MeterSerialNumber set, MeterType and
 // PointOfDelivery null.
-func (m *demoMeter) device(opts device.Options) (*device.ElectricalUtilityMeter, error) {
+func (m *demoMeter) device(ctx context.Context, opts device.Options) (*device.ElectricalUtilityMeter, error) {
 	serial := "DEMO-0001"
-	d, err := device.NewElectricalUtilityMeter(context.Background(), opts, mtrid.Declare{Initial: mtrid.Patch{
+	d, err := device.NewElectricalUtilityMeter(ctx, opts, mtrid.Declare{Initial: mtrid.Patch{
 		MeterSerialNumber: new(spec.ValueOf(serial)), MeterType: new(spec.NullOf[mtrid.MeterTypeEnum]()), PointOfDelivery: new(spec.NullOf[string]()),
 	}})
 	if err != nil {
@@ -442,7 +443,7 @@ var meterPresets = [2]mtrid.State{
 // index is not reset. The app ignores the setters' results
 // (TEMPORARY_RETURN_IGNORED) and reports the trigger handled; so does
 // this. False for a trigger that is not one of them.
-func (m *demoMeter) testEventTrigger(trigger uint64) bool {
+func (m *demoMeter) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.srv == nil {
@@ -453,16 +454,16 @@ func (m *demoMeter) testEventTrigger(trigger uint64) bool {
 	switch trigger & smokeTriggerMask {
 	case triggerMeterAttributesValueUpdate:
 		if m.saved == nil {
-			st := m.srv.Get()
+			st := m.srv.Get(ctx)
 			m.saved = &st
 		}
-		if err := m.srv.Set(identification(meterPresets[m.presetsIdx])); err != nil {
+		if err := m.srv.Set(ctx, identification(meterPresets[m.presetsIdx])); err != nil {
 			slog.Warn("meter.trigger", slog.String("device", m.name), slog.Any("err", err))
 		}
 		m.presetsIdx = 1 - m.presetsIdx
 	case triggerMeterAttributesValueUpdateClear:
 		if m.saved != nil {
-			if err := m.srv.Set(identification(*m.saved)); err != nil {
+			if err := m.srv.Set(ctx, identification(*m.saved)); err != nil {
 				slog.Warn("meter.trigger", slog.String("device", m.name), slog.Any("err", err))
 			}
 		}

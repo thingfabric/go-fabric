@@ -34,7 +34,7 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) contract.Status {
 // TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted pins the
 // hard acceptance ceiling on read paths: matter.js
 // InteractionServer.ts:93 MAX_READ_PATHS = 10 000, rejected at
-// :375-381 at db021da0 with a top-level StatusResponse(PathsExhausted) before any
+// :375-381 at db91886c with a top-level StatusResponse(PathsExhausted) before any
 // path is expanded.
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
@@ -70,7 +70,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 
 // TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted is
 // the Subscribe twin (InteractionServer.ts:94 MAX_SUBSCRIBE_PATHS,
-// :635-641 at db021da0).
+// :640-646 at db91886c).
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 
 // TestSubscribeCountsItsPathsBeforeValidatingThem: a Subscribe over the
 // path ceiling of which one path is illegal is PathsExhausted — matter.js
-// InteractionServer.handleSubscribeRequest at db021da0 checks the count
+// InteractionServer.handleSubscribeRequest at db91886c checks the count
 // (:635-641) before it validates the paths (validateReadPaths, :699). A
 // Read validates first (:373, then :375-381) and answers the same request
 // InvalidAction (im's TestValidateReadPaths_IllegalPathWinsOverCeiling).
@@ -151,7 +151,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 // peer never answers ends the interaction instead of releasing the
 // next chunk: matter.js's per-chunk waitForSuccess runs under the
 // exchange timeout and a missing answer throws PeerMessageMissingError
-// (MessageExchange.ts:872-898 at db021da0), abandoning the read. Falling through
+// (MessageExchange.ts:894-920 at db91886c), abandoning the read. Falling through
 // instead lets a silent peer hold one dispatch slot for every chunk of
 // the whole report.
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {

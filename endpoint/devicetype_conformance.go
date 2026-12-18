@@ -110,7 +110,7 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 		// endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
-		// db021da0), and in what the endpoint is judged against (review II,
+		// db91886c), and in what the endpoint is judged against (review II,
 		// R2-P6-par-0660).
 		if dt, ok := p.l.m.deviceTypes[id]; ok && !listed[id] {
 			listed[id] = true

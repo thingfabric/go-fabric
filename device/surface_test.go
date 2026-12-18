@@ -542,8 +542,8 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 // builds — each device type with its fixture, the assembler's own servers
 // beside it — AcceptedCommandList and GeneratedCommandList read in
 // ascending id order. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:135-136 at
-// db021da0 (acceptedIds.sort, [...generatedIds].sort, ascending).
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:140-141 at
+// db91886c (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	t.Parallel()
 	var devices []*Device

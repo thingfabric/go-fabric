@@ -158,7 +158,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		id, clk := armedIdentify(t, h, 1)
 		reported := make(chan struct{})
 		var once sync.Once
-		id.OnAttributeChange(func(contract.Change) { once.Do(func() { close(reported) }) })
+		id.OnAttributeChange(func(context.Context, contract.Change) { once.Do(func() { close(reported) }) })
 
 		clk.Advance(time.Second)
 		await(ctx, t, h.entered, "the countdown's stop reaching the host's handler")
@@ -259,8 +259,8 @@ func (r *identifyRecorder) handled() []uint16 {
 // endpoint removed while it identifies tells the host to stop — its
 // handler hears 0 once — and leaves IdentifyTime and the version alone;
 // a Close with no countdown running, and a second Close, tell nothing.
-// Mirrors matter.js IdentifyServer.ts:116-119 → #stopIdentifying
-// (:100-106, only while the timer runs) at db021da0.
+// Mirrors matter.js IdentifyServer.ts:117-120 → #stopIdentifying
+// (:101-107, only while the timer runs) at db91886c.
 func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -268,7 +268,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	h := &identifyRecorder{}
 	id, clk := armedIdentify(t, h, 5)
 	var reported atomic.Bool
-	id.OnAttributeChange(func(contract.Change) { reported.Store(true) })
+	id.OnAttributeChange(func(context.Context, contract.Change) { reported.Store(true) })
 	before := id.MatterDataVersion()
 	id.Close()
 	for len(h.handled()) < 2 && ctx.Err() == nil {

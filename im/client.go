@@ -105,7 +105,7 @@ func marshalDataVersionFilter(enc *tlv.Encoder, f DataVersionFilter) {
 // DataVersionFilterSize is the encoded size of f as one member of the
 // DataVersionFilters array — what matter.js's #shortenDataVersionFilters
 // measures with TlvDataVersionFilter.encode
-// (interaction/InteractionMessenger.ts:1181 at db021da0).
+// (interaction/InteractionMessenger.ts:1229 at db91886c).
 func DataVersionFilterSize(f DataVersionFilter) int {
 	enc := tlv.NewEncoder()
 	marshalDataVersionFilter(enc, f)
@@ -183,8 +183,8 @@ func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) Reques
 // SuppressResponse (0) only when set, TimedRequest (1) unless how omits
 // it as false, WriteRequests (2)
 // of AttributeDataIB — DataVersion (0) when set, Path (1), Data (2)
-// through valueWriter (the attribute's own TLV schema, Write.ts:165-186
-// at db021da0) — MoreChunkedMessages (3), always written, false
+// through valueWriter (the attribute's own TLV schema, Write.ts:172-193
+// at db91886c) — MoreChunkedMessages (3), always written, false
 // when no chunk follows (Write.ts:86-88 at db91886c), and
 // InteractionModelRevision (0xFF).
 //
@@ -222,7 +222,7 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 // packages/types/src/protocol/messages/TlvTimedRequest.ts:13-17 (Timeout
 // (0) in milliseconds, InteractionModelRevision (0xFF)), as
 // InteractionClientMessenger.sendTimedRequest fills it
-// (interaction/InteractionMessenger.ts:1440-1452 at db021da0).
+// (interaction/InteractionMessenger.ts:1500-1512 at db91886c).
 func (r TimedRequest) MarshalTLV(enc *tlv.Encoder) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), uint64(r.TimeoutMs))

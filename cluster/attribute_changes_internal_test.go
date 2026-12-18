@@ -4,6 +4,7 @@
 package cluster
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -19,10 +20,10 @@ func TestQuieterStaleFlushDoesNothing(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))
 	reports := 0
-	q := &Quieter{Report: func() { reports++ }, Clock: clk}
-	q.Changed(false, false) // reports at once
+	q := &Quieter{Report: func(context.Context) { reports++ }, Clock: clk}
+	q.Changed(context.Background(), false, false) // reports at once
 	clk.Advance(100 * time.Millisecond)
-	q.Changed(false, false) // held, timer armed
+	q.Changed(context.Background(), false, false) // held, timer armed
 	q.mu.Lock()
 	gen := q.gen
 	q.mu.Unlock()

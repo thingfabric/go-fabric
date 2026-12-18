@@ -261,7 +261,7 @@ func TestResponseCheckShapes(t *testing.T) {
 		t.Errorf("an answer: %v", err)
 	}
 	// An absent response is judged as {}: its mandatory Yes is missing
-	// (matter.js ProtocolService.ts:624-625, :718-733 at b25ed960;
+	// (matter.js ProtocolService.ts:624-625, :718-733 at db91886c;
 	// F-b25ed960-30).
 	if err := inst.checkResponse(2, nil, nil, nil, nil); !isStatus(err, contract.StatusFailure) {
 		t.Errorf("an absent answer: %v, want FAILURE", err)
@@ -353,7 +353,7 @@ func TestPatchBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Set(1, []stray{{}}); err == nil {
+	if err := srv.Set(context.Background(), 1, []stray{{}}); err == nil {
 		t.Error("Set accepted a stray entry field")
 	}
 	_ = context.Background

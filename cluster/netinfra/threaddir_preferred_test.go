@@ -47,11 +47,11 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	if v, _ := again.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); !bytes.Equal(asBytes(v), exPanID1) {
 		t.Errorf("restart: %X, want the saved %X", v, exPanID1)
 	}
-	mustT(t, again.SetPreferredExtendedPanID(nil))
+	mustT(t, again.SetPreferredExtendedPanID(context.Background(), nil))
 	if id, ok, _ := store.LoadPreferred(ctx); !ok || id != nil {
 		t.Errorf("saved preferred %X (%v) after the host's clear, want null", id, ok)
 	}
-	mustT(t, again.SetPreferredExtendedPanID(exPanID2))
+	mustT(t, again.SetPreferredExtendedPanID(context.Background(), exPanID2))
 	again.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return errors.New("no") })
 	if _, err := again.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); err == nil {
 		t.Error("the veto did not refuse the write")
@@ -70,7 +70,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 		for id, v := range other {
 			values[id] = v
 		}
-		if err := again.SetAttributes(specbase.Values(values)); err == nil {
+		if err := again.SetAttributes(context.Background(), specbase.Values(values)); err == nil {
 			t.Errorf("SetAttributes %v passed", values)
 		}
 		if id, _, _ := store.LoadPreferred(ctx); !bytes.Equal(id, exPanID2) {
@@ -119,21 +119,21 @@ func TestThreadDirectoryUnknownPreferredIsCleared(t *testing.T) {
 	if _, err := b.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); statusOf(err) != contract.StatusFailure {
 		t.Errorf("SavePreferred failing: %v, want FAILURE", err)
 	}
-	if err := b.SetPreferredExtendedPanID(exPanID1); statusOf(err) != contract.StatusFailure {
+	if err := b.SetPreferredExtendedPanID(context.Background(), exPanID1); statusOf(err) != contract.StatusFailure {
 		t.Errorf("SavePreferred failing on the host's Set: %v, want FAILURE", err)
 	}
 	if v, _ := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdir.AttrPreferredExtendedPanId); v != nil {
 		t.Errorf("preferred %X stored although the store failed", v)
 	}
 	// An unchanged preferred network calls no store.
-	mustT(t, b.SetPreferredExtendedPanID(nil))
+	mustT(t, b.SetPreferredExtendedPanID(context.Background(), nil))
 
 	// ReloadNetworks saves the clearing of a preferred network the store
 	// dropped, and a failing save refuses the reload.
 	store := &failingStore{datasets: [][]byte{dataset1}}
 	r, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{Store: store})
 	mustT(t, err)
-	mustT(t, r.SetPreferredExtendedPanID(exPanID1))
+	mustT(t, r.SetPreferredExtendedPanID(context.Background(), exPanID1))
 	store.datasets, store.savePref = nil, errors.New("disk")
 	if err := r.ReloadNetworks(ctx); err == nil {
 		t.Error("a failing save of the clearing passed the reload")

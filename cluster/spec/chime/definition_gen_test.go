@@ -82,10 +82,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		InstalledChimeSounds: new([]ChimeSoundStruct),
 		SelectedChime:        new(uint8),
@@ -124,20 +124,20 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrInstalledChimeSounds].(spec.List[ChimeSoundStruct]); !ok {
 		t.Errorf("InstalledChimeSounds is stored as %T, want its spec.List", values[AttrInstalledChimeSounds])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandlePlayChimeSound(func(context.Context, PlayChimeSoundRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandlePlayChimeSound: a command the server does not accept was registered")
 	}
-	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordChimeStartedPlaying(ChimeStartedPlayingEvent{})          // not in the empty definition's EventList: refused
-	if err := bare.RecordChimeStartedPlaying(ChimeStartedPlayingEvent{}); err != specserver.ErrNoEvents {
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})     // no EmitEvent
+	_ = s.RecordChimeStartedPlaying(t.Context(), ChimeStartedPlayingEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordChimeStartedPlaying(t.Context(), ChimeStartedPlayingEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordChimeStartedPlaying on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.

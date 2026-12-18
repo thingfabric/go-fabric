@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -73,7 +74,10 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 		}
 		for i := range recs {
 			idx := recs[i].FabricIndex
-			if err := n.root.OperationalCredentials.RemoveFabric(ctx, idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
+			// A host call (concept v15 K1): the removal runs entered, so
+			// a request's values on ctx take no share in it; the wait
+			// above keeps the caller's cancellation.
+			if err := n.root.OperationalCredentials.RemoveFabric(hostcall.Enter(ctx), idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 				errs = append(errs, fmt.Errorf("node: factory reset: remove fabric %d: %w", idx, err))
 			}
 		}
@@ -147,7 +151,7 @@ func (n *Node) eraseStores(ctx context.Context) error {
 // DeriveUniqueID's shape — in the erased store, so the node that comes back
 // serves another one (persisted.uniqueID reads a stored pin first). matter.js
 // draws one when the erased state holds none (BasicInformationServer.ts:89-91,
-// createUniqueId :161-170 at db021da0), so its reset node serves a new
+// createUniqueId :161-170 at db91886c), so its reset node serves a new
 // UniqueID (testing/node-helpers.ts:164-165). With UniqueID rotation on the
 // pin is never read, and none is written.
 func (n *Node) pinFreshUniqueID(ctx context.Context, st Settings) error {

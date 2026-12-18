@@ -39,7 +39,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reported [][]datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { reported = append(reported, c.Attributes) })
 	st.mu.Lock()
 	st.fail = true
 	st.mu.Unlock()
@@ -120,7 +120,7 @@ func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reported [][]datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { reported = append(reported, c.Attributes) })
 	if err := setTrustedOn(t, srv, 1); err != nil {
 		t.Errorf("answer %v, want SUCCESS", err)
 	}

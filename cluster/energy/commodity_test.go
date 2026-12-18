@@ -70,22 +70,22 @@ func TestCommodityPrice(t *testing.T) {
 	if v := read(t, srv, cp.AttrCurrentPrice); v != nil {
 		t.Errorf("CurrentPrice %v", v)
 	}
-	if err := srv.SetCurrency(&cp.Currency{Currency: 826, DecimalPoints: 5}); err != nil {
+	if err := srv.SetCurrency(context.Background(), &cp.Currency{Currency: 826, DecimalPoints: 5}); err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, srv.SetCurrency(&cp.Currency{Currency: 1000}), contract.StatusConstraintError)
-	if err := srv.SetCurrency(nil); err != nil || read(t, srv, cp.AttrCurrency) != nil {
+	wantStatus(t, srv.SetCurrency(context.Background(), &cp.Currency{Currency: 1000}), contract.StatusConstraintError)
+	if err := srv.SetCurrency(context.Background(), nil); err != nil || read(t, srv, cp.AttrCurrency) != nil {
 		t.Errorf("SetCurrency(nil): %v", err)
 	}
-	wantStatus(t, srv.SetTariffUnit(5), contract.StatusConstraintError)
-	if err := srv.SetTariffUnit(cp.TariffUnitKVAh); err != nil {
+	wantStatus(t, srv.SetTariffUnit(context.Background(), 5), contract.StatusConstraintError)
+	if err := srv.SetTariffUnit(context.Background(), cp.TariffUnitKVAh); err != nil {
 		t.Fatal(err)
 	}
 
 	// CurrentPrice: the attribute and the event without description and
 	// components, the full price for GetDetailedPriceRequest.
 	price := triggerPrice(1000)
-	if err := srv.SetCurrentPrice(&price); err != nil {
+	if err := srv.SetCurrentPrice(context.Background(), &price); err != nil {
 		t.Fatal(err)
 	}
 	stored := read(t, srv, cp.AttrCurrentPrice).(cp.CommodityPriceStruct)
@@ -126,11 +126,11 @@ func TestCommodityPrice(t *testing.T) {
 	} {
 		bad := triggerPrice(1000)
 		mutate(&bad)
-		if err := srv.SetCurrentPrice(&bad); err == nil {
+		if err := srv.SetCurrentPrice(context.Background(), &bad); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	if err := srv.SetCurrentPrice(nil); err != nil || read(t, srv, cp.AttrCurrentPrice) != nil {
+	if err := srv.SetCurrentPrice(context.Background(), nil); err != nil || read(t, srv, cp.AttrCurrentPrice) != nil {
 		t.Errorf("SetCurrentPrice(nil): %v", err)
 	}
 	resp, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
@@ -140,7 +140,7 @@ func TestCommodityPrice(t *testing.T) {
 
 	// PriceForecast and GetDetailedForecastRequest.
 	forecast := []cp.CommodityPriceStruct{triggerPrice(0), triggerPrice(1800)}
-	if err := srv.SetForecast(forecast); err != nil {
+	if err := srv.SetForecast(context.Background(), forecast); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, srv, cp.AttrPriceForecast).(spec.List[cp.CommodityPriceStruct]); len(got) != 2 || got[1].Components != nil {
@@ -158,8 +158,8 @@ func TestCommodityPrice(t *testing.T) {
 	wantStatus(t, err, contract.StatusInvalidCommand)
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedForecastRequest, "junk")
 	wantStatus(t, err, contract.StatusInvalidCommand)
-	wantStatus(t, srv.SetForecast(make([]cp.CommodityPriceStruct, 57)), contract.StatusConstraintError)
-	if err := srv.SetForecast([]cp.CommodityPriceStruct{{}}); specserver.StatusOf(err) != contract.StatusConstraintError {
+	wantStatus(t, srv.SetForecast(context.Background(), make([]cp.CommodityPriceStruct, 57)), contract.StatusConstraintError)
+	if err := srv.SetForecast(context.Background(), []cp.CommodityPriceStruct{{}}); specserver.StatusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a forecast entry without price: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 
@@ -167,7 +167,7 @@ func TestCommodityPrice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plain.SetForecast(nil); err == nil {
+	if err := plain.SetForecast(context.Background(), nil); err == nil {
 		t.Error("a forecast without FORE accepted")
 	}
 	_, err = plain.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.CmdGetDetailedPriceRequest, cp.GetDetailedPriceRequestRequest{})
@@ -175,7 +175,7 @@ func TestCommodityPrice(t *testing.T) {
 	if plain.MatterDataVersion() == 0 {
 		t.Log("data version starts at 0")
 	}
-	unsub := plain.OnAttributeChange(func(contract.Change) {})
+	unsub := plain.OnAttributeChange(func(context.Context, contract.Change) {})
 	unsub()
 	wantStatus(t, func() error {
 		_, err := plain.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), cp.AttrTariffUnit, uint64(1))
@@ -192,10 +192,10 @@ func TestElectricalGridConditions(t *testing.T) {
 	ev := &energyEvents{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(4)
-	if err := srv.SetLocalGenerationAvailable(ptrTo(true)); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != true {
+	if err := srv.SetLocalGenerationAvailable(context.Background(), ptrTo(true)); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != true {
 		t.Errorf("LocalGenerationAvailable: %v", err)
 	}
-	if err := srv.SetLocalGenerationAvailable(nil); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != nil {
+	if err := srv.SetLocalGenerationAvailable(context.Background(), nil); err != nil || read(t, srv, egc.AttrLocalGenerationAvailable) != nil {
 		t.Errorf("LocalGenerationAvailable null: %v", err)
 	}
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), egc.AttrLocalGenerationAvailable, false); err != nil {
@@ -207,7 +207,7 @@ func TestElectricalGridConditions(t *testing.T) {
 		PeriodStart: 100, PeriodEnd: spec.ValueOf(uint32(1900)),
 		GridCarbonIntensity: 230, GridCarbonLevel: egc.ThreeLevelMedium, LocalCarbonLevel: egc.ThreeLevelLow,
 	}
-	if err := srv.SetCurrentConditions(&cond); err != nil {
+	if err := srv.SetCurrentConditions(context.Background(), &cond); err != nil {
 		t.Fatal(err)
 	}
 	if got := ev.take(); len(got) != 1 || got[0].id != egc.EventCurrentConditionsChanged {
@@ -218,16 +218,16 @@ func TestElectricalGridConditions(t *testing.T) {
 		"local level": {LocalCarbonLevel: 3},
 		"period":      {PeriodStart: 10, PeriodEnd: spec.ValueOf(uint32(5))},
 	} {
-		wantStatus(t, srv.SetCurrentConditions(&bad), contract.StatusConstraintError)
+		wantStatus(t, srv.SetCurrentConditions(context.Background(), &bad), contract.StatusConstraintError)
 		_ = name
 	}
-	if err := srv.SetCurrentConditions(nil); err != nil || read(t, srv, egc.AttrCurrentConditions) != nil {
+	if err := srv.SetCurrentConditions(context.Background(), nil); err != nil || read(t, srv, egc.AttrCurrentConditions) != nil {
 		t.Errorf("null conditions: %v", err)
 	}
 	if e := ev.take(); len(e) != 1 || !e[0].data.(egc.CurrentConditionsChangedEvent).CurrentConditions.Null {
 		t.Errorf("null conditions event %+v", e)
 	}
-	if err := srv.SetForecastConditions([]egc.ElectricalGridConditionsStruct{cond}); err != nil {
+	if err := srv.SetForecastConditions(context.Background(), []egc.ElectricalGridConditionsStruct{cond}); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, srv, egc.AttrForecastConditions).(spec.List[egc.ElectricalGridConditionsStruct]); len(got) != 1 {
@@ -237,12 +237,12 @@ func TestElectricalGridConditions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plain.SetForecastConditions(nil); err == nil {
+	if err := plain.SetForecastConditions(context.Background(), nil); err == nil {
 		t.Error("ForecastConditions without FORE accepted")
 	}
 	_, err = plain.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0, nil)
 	wantStatus(t, err, contract.StatusUnsupportedCommand)
-	plain.OnAttributeChange(func(contract.Change) {})()
+	plain.OnAttributeChange(func(context.Context, contract.Change) {})()
 	_ = plain.MatterDataVersion()
 }
 
@@ -258,55 +258,55 @@ func TestCommodityMetering(t *testing.T) {
 		}
 	}
 	quantities := []commtr.MeteredQuantityStruct{{TariffComponentIds: []uint32{1011, 1012}, Quantity: 2}}
-	if err := srv.SetMeteredQuantity(quantities); !errors.Is(err, energy.ErrMeteringNoMaximum) {
+	if err := srv.SetMeteredQuantity(context.Background(), quantities); !errors.Is(err, energy.ErrMeteringNoMaximum) {
 		t.Errorf("without maximum: %v", err)
 	}
-	if err := srv.SetMaximumMeteredQuantities(ptrTo(uint16(0))); !errors.Is(err, energy.ErrMeteringMaximum) {
+	if err := srv.SetMaximumMeteredQuantities(context.Background(), ptrTo(uint16(0))); !errors.Is(err, energy.ErrMeteringMaximum) {
 		t.Errorf("maximum 0: %v", err)
 	}
-	if err := srv.SetMaximumMeteredQuantities(ptrTo(uint16(1))); err != nil {
+	if err := srv.SetMaximumMeteredQuantities(context.Background(), ptrTo(uint16(1))); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetMeteredQuantity(append(quantities, quantities...)); !errors.Is(err, energy.ErrMeteringListLength) {
+	if err := srv.SetMeteredQuantity(context.Background(), append(quantities, quantities...)); !errors.Is(err, energy.ErrMeteringListLength) {
 		t.Errorf("too long: %v", err)
 	}
 	long := make([]uint32, 130)
-	if err := srv.SetMeteredQuantity([]commtr.MeteredQuantityStruct{{TariffComponentIds: long, Quantity: 1}}); err != nil {
+	if err := srv.SetMeteredQuantity(context.Background(), []commtr.MeteredQuantityStruct{{TariffComponentIds: long, Quantity: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.MeteredQuantity(); len(got) != 1 || len(got[0].TariffComponentIds) != 128 {
 		t.Errorf("IDs not cut to 128: %d", len(got[0].TariffComponentIds))
 	}
-	if err := srv.SetMeteredQuantity(quantities); err != nil {
+	if err := srv.SetMeteredQuantity(context.Background(), quantities); err != nil {
 		t.Fatal(err)
 	}
 	version := srv.MatterDataVersion()
-	if err := srv.SetMeteredQuantity(quantities); err != nil || srv.MatterDataVersion() != version {
+	if err := srv.SetMeteredQuantity(context.Background(), quantities); err != nil || srv.MatterDataVersion() != version {
 		t.Errorf("an equal list changed the data version: %v", err)
 	}
-	if err := srv.SetMeteredQuantity([]commtr.MeteredQuantityStruct{}); err != nil || len(srv.MeteredQuantity()) != 0 || srv.MeteredQuantity() == nil {
+	if err := srv.SetMeteredQuantity(context.Background(), []commtr.MeteredQuantityStruct{}); err != nil || len(srv.MeteredQuantity()) != 0 || srv.MeteredQuantity() == nil {
 		t.Errorf("empty list: %v %v", err, srv.MeteredQuantity())
 	}
-	if err := srv.SetMeteredQuantity(nil); err != nil || srv.MeteredQuantity() != nil {
+	if err := srv.SetMeteredQuantity(context.Background(), nil); err != nil || srv.MeteredQuantity() != nil {
 		t.Errorf("null: %v", err)
 	}
-	if err := srv.SetMeteredQuantityTimestamp(ptrTo(uint32(5))); err != nil || *srv.MeteredQuantityTimestamp() != 5 {
+	if err := srv.SetMeteredQuantityTimestamp(context.Background(), ptrTo(uint32(5))); err != nil || *srv.MeteredQuantityTimestamp() != 5 {
 		t.Errorf("timestamp: %v", err)
 	}
-	if err := srv.SetMeteredQuantityTimestamp(nil); err != nil || srv.MeteredQuantityTimestamp() != nil {
+	if err := srv.SetMeteredQuantityTimestamp(context.Background(), nil); err != nil || srv.MeteredQuantityTimestamp() != nil {
 		t.Errorf("null timestamp: %v", err)
 	}
-	wantStatus(t, srv.SetTariffUnit(ptrTo(commtr.TariffUnitEnum(2))), contract.StatusConstraintError)
-	if err := srv.SetTariffUnit(ptrTo(commtr.TariffUnitKVAh)); err != nil || *srv.TariffUnit() != commtr.TariffUnitKVAh {
+	wantStatus(t, srv.SetTariffUnit(context.Background(), ptrTo(commtr.TariffUnitEnum(2))), contract.StatusConstraintError)
+	if err := srv.SetTariffUnit(context.Background(), ptrTo(commtr.TariffUnitKVAh)); err != nil || *srv.TariffUnit() != commtr.TariffUnitKVAh {
 		t.Errorf("TariffUnit: %v", err)
 	}
-	if err := srv.SetTariffUnit(nil); err != nil || srv.TariffUnit() != nil {
+	if err := srv.SetTariffUnit(context.Background(), nil); err != nil || srv.TariffUnit() != nil {
 		t.Errorf("null TariffUnit: %v", err)
 	}
 	if *srv.MaximumMeteredQuantities() != 1 {
 		t.Error("MaximumMeteredQuantities")
 	}
-	if err := srv.SetMaximumMeteredQuantities(nil); err != nil || srv.MaximumMeteredQuantities() != nil {
+	if err := srv.SetMaximumMeteredQuantities(context.Background(), nil); err != nil || srv.MaximumMeteredQuantities() != nil {
 		t.Errorf("null maximum: %v", err)
 	}
 }
@@ -390,7 +390,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	srv, clock := newTariff(t)
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 10})
 	wantStatus(t, err, contract.StatusFailure)
-	if err := srv.UpdateTariff(sample2()); err != nil {
+	if err := srv.UpdateTariff(context.Background(), sample2()); err != nil {
 		t.Fatal(err)
 	}
 	dayStart := uint32(1748736000 - 946684800)
@@ -418,7 +418,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	// Change Time: the day entry moves on, the day does not
 	// (TC_SETRF_2_3.py steps 12-16).
 	clock.Advance(4 * time.Hour)
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, srv, ct.AttrCurrentDayEntryDate) != nextDate {
@@ -433,7 +433,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	// Change Day (steps 17-21).
 	nextDay := read(t, srv, ct.AttrNextDay)
 	clock.Advance(24 * time.Hour)
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(read(t, srv, ct.AttrCurrentDay), nextDay) || reflect.DeepEqual(read(t, srv, ct.AttrNextDay), nextDay) {
@@ -464,10 +464,10 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 
 	// An equal update changes nothing; the clear nulls everything.
 	version := srv.MatterDataVersion()
-	if err := srv.UpdateTariff(sample2()); err != nil || srv.MatterDataVersion() != version {
+	if err := srv.UpdateTariff(context.Background(), sample2()); err != nil || srv.MatterDataVersion() != version {
 		t.Errorf("an equal update: %v, version %d → %d", err, version, srv.MatterDataVersion())
 	}
-	if err := srv.ClearTariff(); err != nil {
+	if err := srv.ClearTariff(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []datatype.AttributeID{ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrCurrentDay, ct.AttrCurrentTariffComponents, ct.AttrDefaultRandomizationType} {
@@ -475,15 +475,15 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 			t.Errorf("0x%04X after the clear: %v", id, v)
 		}
 	}
-	if err := srv.ClearTariff(); err != nil {
+	if err := srv.ClearTariff(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	_, err = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.CmdGetTariffComponent, ct.GetTariffComponentRequest{TariffComponentId: 10})
 	wantStatus(t, err, contract.StatusFailure)
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Errorf("SyncTime without a tariff: %v", err)
 	}
-	srv.OnAttributeChange(func(contract.Change) {})()
+	srv.OnAttributeChange(func(context.Context, contract.Change) {})()
 	wantStatus(t, func() error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), ct.AttrTariffUnit, uint64(0))
 		return err
@@ -500,20 +500,20 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	start := uint32(1748736000-946684800) + 3600
 	tariff.StartDate = &start
 	tariff.CalendarPeriods[0].StartDate = spec.ValueOf(start)
-	if err := srv.UpdateTariff(tariff); err != nil {
+	if err := srv.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, srv, ct.AttrTariffInfo) != nil {
 		t.Fatal("a delayed tariff is served early")
 	}
-	if err := srv.UpdateTariff(sample2()); !errors.Is(err, energy.ErrTariffUpdatePending) {
+	if err := srv.UpdateTariff(context.Background(), sample2()); !errors.Is(err, energy.ErrTariffUpdatePending) {
 		t.Errorf("an update while pending: %v", err)
 	}
-	if err := srv.SyncTime(); err != nil || read(t, srv, ct.AttrTariffInfo) != nil {
+	if err := srv.SyncTime(context.Background()); err != nil || read(t, srv, ct.AttrTariffInfo) != nil {
 		t.Errorf("activated before its StartDate: %v", err)
 	}
 	clock.Advance(time.Hour)
-	if err := srv.SyncTime(); err != nil {
+	if err := srv.SyncTime(context.Background()); err != nil {
 		t.Logf("SyncTime: %v", err)
 	}
 	if read(t, srv, ct.AttrTariffInfo) == nil {
@@ -526,13 +526,13 @@ func TestCommodityTariffDelayed(t *testing.T) {
 	}
 	// A clear drops a pending update.
 	srv2, _ := newTariff(t)
-	if err := srv2.UpdateTariff(tariff); err != nil {
+	if err := srv2.UpdateTariff(context.Background(), tariff); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv2.ClearTariff(); err != nil {
+	if err := srv2.ClearTariff(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv2.UpdateTariff(sample2()); err != nil {
+	if err := srv2.UpdateTariff(context.Background(), sample2()); err != nil {
 		t.Errorf("an update after the clear: %v", err)
 	}
 }
@@ -618,7 +618,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		srv, _ := newTariff(t)
 		tariff := sample2()
 		c.mutate(&tariff)
-		if err := srv.UpdateTariff(tariff); !errors.Is(err, c.want) {
+		if err := srv.UpdateTariff(context.Background(), tariff); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
 		}
 		if read(t, srv, ct.AttrTariffInfo) != nil {
@@ -630,17 +630,17 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := plain.UpdateTariff(sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
+	if err := plain.UpdateTariff(context.Background(), sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
 		t.Errorf("Currency without PRICE: %v", err)
 	}
 	tariff := sample2()
 	tariff.TariffInfo.Currency = nil
-	if err := plain.UpdateTariff(tariff); !errors.Is(err, energy.ErrTariffInvalid) {
+	if err := plain.UpdateTariff(context.Background(), tariff); !errors.Is(err, energy.ErrTariffInvalid) {
 		t.Errorf("Price without PRICE: %v", err)
 	}
 	for _, f := range []ct.Feature{ct.FeaturePricing | ct.FeatureFriendlyCredit, ct.FeaturePricing | ct.FeatureAuxiliaryLoad} {
 		srv, _ := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: f})
-		if err := srv.UpdateTariff(sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
+		if err := srv.UpdateTariff(context.Background(), sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
 			t.Errorf("features 0x%X: %v", f, err)
 		}
 	}

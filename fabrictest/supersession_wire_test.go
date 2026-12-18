@@ -103,7 +103,7 @@ func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 		ctx := testContext(t)
 		first, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-			Updated: func(*interaction.Report) error { return nil },
+			Updated: func(context.Context, *interaction.Report) error { return nil },
 		})
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
@@ -118,7 +118,7 @@ func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 		reports := make(chan *interaction.Report, 64)
 		second, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-			Updated: func(r *interaction.Report) error { reports <- r; return nil },
+			Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 		})
 		if err != nil {
 			t.Fatalf("Subscribe on a new session: %v", err)
@@ -156,7 +156,7 @@ func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 		reports := make(chan *interaction.Report, 64)
 		sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
-			Updated: func(r *interaction.Report) error { reports <- r; return nil },
+			Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 		})
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
@@ -210,7 +210,7 @@ func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 		ctx := testContext(t)
 		sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
-			Updated: func(*interaction.Report) error { return nil },
+			Updated: func(context.Context, *interaction.Report) error { return nil },
 		})
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)

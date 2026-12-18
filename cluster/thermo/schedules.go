@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -59,12 +60,12 @@ func scheduleWithHandle(list []tdef.ScheduleStruct, h []byte) (tdef.ScheduleStru
 }
 
 // seedSchedules takes the MSCH configuration as matter.js's initialize
-// does (ThermostatServer.ts:321-366 at b25ed960): the schedule types
+// does (ThermostatServer.ts:313-358 at db91886c): the schedule types
 // (#assertScheduleTypes) and counts (each checked against its attribute),
-// the configured schedules held to the content rules (:322-334, the
+// the configured schedules held to the content rules (:314-326, the
 // host's list as in [ThermostatServer.SetSchedules]) and normalised — a
 // handle issued where null, a null BuiltIn false — the active handle
-// (one that names no schedule is cleared with a warning, :353-366), and
+// (one that names no schedule is cleared with a warning, :345-358), and
 // the port.
 func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 	if _, err := s.inst.CheckValue(tdef.AttrScheduleTypes, spec.List[tdef.ScheduleTypeStruct](cfg.ScheduleTypes), nil); err != nil {
@@ -105,7 +106,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 			slog.String("schedule_handle", handleKey(active)), slog.String("reason", "matches no schedule"))
 		// The clear is a change of the handle at the start: its event goes
 		// out with the start's, as the preset twin's
-		// (ThermostatEventsTest.ts:485-505 at b25ed960). The schedule clear
+		// (ThermostatEventsTest.ts:485-505 at db91886c). The schedule clear
 		// has no test of its own; it takes the same path of the start.
 		s.queueStartupEventLocked(tdef.EventActiveScheduleChange, activeScheduleChange(active, nil))
 		active = nil
@@ -115,7 +116,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 }
 
 // assertScheduleTypes is matter.js #assertScheduleTypes
-// (ThermostatServer.ts:2666-2687 at b25ed960): every schedule type names
+// (ThermostatServer.ts:2658-2679 at db91886c): every schedule type names
 // Auto, Heat or Cool, no mode twice, and supports presets or setpoints.
 func assertScheduleTypes(types []tdef.ScheduleTypeStruct) error {
 	seen := map[tdef.SystemModeEnum]bool{}
@@ -156,22 +157,24 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // decision O-8, by_design BD-Thermostat-HostSchedules). The list is held
 // to the content rules matter.js's write holds a controller to
 // (#validateScheduleWriteRequest, #validateScheduleTransitions,
-// ThermostatServer.ts:2693-3003 at b25ed960: the schedule types and
+// ThermostatServer.ts:2685-2995 at db91886c: the schedule types and
 // counts, names, presets, transitions, limits and deadband, each handle
-// once) and normalised (:3028-3049: a null handle gets one, a null BuiltIn
+// once) and normalised (:3020-3041: a null handle gets one, a null BuiltIn
 // takes the stored schedule's or false). matter.js's lifecycle rules of a
 // Matter write do not apply: a handle the device never issued is a new
 // schedule, a schedule may arrive built in or change its BuiltIn, and a
 // built-in schedule may be dropped. An active schedule the list drops is
 // cleared, as a start clears an active handle that names no schedule
-// (:353-366): the host's list says the program is gone, and the
+// (:345-358): the host's list says the program is gone, and the
 // ActiveScheduleHandle never names a missing schedule; with TEVT the clear
 // emits ActiveScheduleChange. The list is stored
 // and reported through the change notifier, without the port. The error
 // is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without MSCH);
 // schedules is not modified.
-func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
-	return s.setSchedules(context.Background(), nil, schedules)
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
+func (s *ThermostatServer) SetSchedules(ctx context.Context, schedules []tdef.ScheduleStruct) error {
+	return s.setSchedules(hostcall.Enter(ctx), nil, schedules)
 }
 
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
@@ -205,7 +208,7 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 	}
 	s.mu.Unlock()
 	if len(changed) > 0 {
-		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, changed...)
+		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	}
 	s.emitActiveScheduleChange(ctx, dropped, nil)
 	return nil
@@ -215,8 +218,10 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 // (nil for none), without the port: stored and reported through the change
 // notifier, and with TEVT a change emits ActiveScheduleChange. A handle
 // that names no stored schedule is refused ([specserver.ErrInvalidValue]).
-func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
-	return s.setActiveScheduleHandle(context.Background(), nil, handle)
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
+func (s *ThermostatServer) SetActiveScheduleHandle(ctx context.Context, handle []byte) error {
+	return s.setActiveScheduleHandle(hostcall.Enter(ctx), nil, handle)
 }
 
 // setActiveScheduleHandle is [ThermostatServer.SetActiveScheduleHandle] as
@@ -238,7 +243,7 @@ func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *chan
 	s.activeScheduleHandle = bytes.Clone(handle)
 	s.mu.Unlock()
 	if changed {
-		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
+		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
 		s.emitActiveScheduleChange(ctx, previous, handle)
 	}
 	return nil
@@ -273,7 +278,7 @@ func scheduleRequest(fields any) (tdef.SetActiveScheduleRequestRequest, error) {
 }
 
 // handleSetActiveScheduleRequest is matter.js handleSetActiveScheduleRequest
-// (ThermostatServer.ts:582-591 at b25ed960): a handle that names no stored
+// (ThermostatServer.ts:574-583 at db91886c): a handle that names no stored
 // schedule is INVALID_COMMAND, else the handle is stored. Before it is
 // stored the [tdef.SchedulePort] switches the device (its refusal answers the
 // command and stores nothing; chip's delegate, matter.js has no port); the
@@ -310,7 +315,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	s.activeScheduleHandle = handle
 	s.mu.Unlock()
 	s.logger().InfoContext(ctx, "matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
+	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
 	s.emitActiveScheduleChange(ctx, previous, handle)
 	return nil
 }

@@ -4,6 +4,7 @@
 package cluster
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // AttributeChanges is the listener set behind
@@ -34,35 +36,44 @@ import (
 // as one [contract.Change], when the set closes it; the bridge then
 // advances the cluster's DataVersion once for the set. Every other
 // notification is told at once.
+//
+// Every notification carries the context of the change, which each
+// listener takes first ([contract.AttributeChangeNotifier] says which
+// context that is for a request's, a host's and a timer's change). It is
+// the one seam every change of such a server passes to the host and the
+// bridge, so the cancellation and the deadline of that context are
+// stripped here, once, before any listener runs ([context.WithoutCancel]):
+// a listener's work outlives nothing of a request's but its values, and a
+// cancelled request never keeps a committed change from its listeners.
 type AttributeChanges struct {
 	// mu guards next, listeners and reporters.
 	mu        sync.Mutex
 	next      int
-	listeners map[int]func(contract.Change)
-	reporters map[int]func(contract.Change)
+	listeners map[int]func(context.Context, contract.Change)
+	reporters map[int]func(context.Context, contract.Change)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
-func (c *AttributeChanges) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+func (c *AttributeChanges) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return c.add(false, cb)
 }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: cb
 // sees the changes that go on the wire — a quieter attribute's by its
 // throttle.
-func (c *AttributeChanges) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+func (c *AttributeChanges) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return c.add(true, cb)
 }
 
 // add registers cb as a report listener when report, as a change
 // listener otherwise, and returns its idempotent unsubscribe.
-func (c *AttributeChanges) add(report bool, cb func(contract.Change)) (unsubscribe func()) {
+func (c *AttributeChanges) add(report bool, cb func(context.Context, contract.Change)) (unsubscribe func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.listeners == nil {
-		c.listeners = map[int]func(contract.Change){}
-		c.reporters = map[int]func(contract.Change){}
+		c.listeners = map[int]func(context.Context, contract.Change){}
+		c.reporters = map[int]func(context.Context, contract.Change){}
 	}
 	id := c.next
 	c.next++
@@ -84,40 +95,49 @@ func (c *AttributeChanges) add(report bool, cb func(contract.Change)) (unsubscri
 
 // Notify tells every listener that attrIDs changed, without saying where
 // the change came from ([contract.OriginUnknown]); [AttributeChanges.NotifyFrom]
-// says it.
-func (c *AttributeChanges) Notify(attrIDs ...datatype.AttributeID) {
-	c.NotifyFrom(contract.OriginUnknown, attrIDs...)
+// says it. ctx is the change's.
+func (c *AttributeChanges) Notify(ctx context.Context, attrIDs ...datatype.AttributeID) {
+	c.NotifyFrom(ctx, contract.OriginUnknown, attrIDs...)
 }
 
 // NotifyFrom tells every listener — change and report listeners alike —
 // that attrIDs changed and where the change came from
 // ([contract.Change]); each listener gets its own copy of the ids. It
 // calls them outside its lock, in registration order; an empty list
-// notifies nobody.
-func (c *AttributeChanges) NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(origin, attrIDs, true, true)
+// notifies nobody. ctx is the change's: each listener takes it without
+// its cancellation and deadline, a nil ctx as [context.Background].
+func (c *AttributeChanges) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	c.notify(ctx, origin, attrIDs, true, true)
 }
 
 // ChangedFrom tells the change listeners alone that attrIDs changed: a
 // quieter attribute's change, which the host sees at once while its
 // report waits for the throttle ([AttributeChanges.ReportFrom]).
-func (c *AttributeChanges) ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(origin, attrIDs, true, false)
+func (c *AttributeChanges) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	c.notify(ctx, origin, attrIDs, true, false)
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed: the
 // emit of a quieter attribute's throttle, whose changes the change
 // listeners saw already ([AttributeChanges.ChangedFrom]).
-func (c *AttributeChanges) ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	c.notify(origin, attrIDs, false, true)
+func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
+	c.notify(ctx, origin, attrIDs, false, true)
 }
 
 // notify calls the change listeners when changes and the report listeners
-// when reports, outside the lock, in registration order.
-func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
+// when reports, outside the lock, in registration order, under ctx
+// without its cancellation and deadline — the one place the module strips
+// them for a change's listeners (concept v15 §D).
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	c.mu.Lock()
 	ids := make([]int, 0, len(c.listeners)+len(c.reporters))
 	if changes {
@@ -131,7 +151,7 @@ func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []datatype.Att
 		}
 	}
 	slices.Sort(ids)
-	cbs := make([]func(contract.Change), 0, len(ids))
+	cbs := make([]func(context.Context, contract.Change), 0, len(ids))
 	for _, id := range ids {
 		if cb, ok := c.listeners[id]; ok && changes {
 			cbs = append(cbs, cb)
@@ -141,7 +161,7 @@ func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []datatype.Att
 	}
 	c.mu.Unlock()
 	for _, cb := range cbs {
-		cb(contract.Change{Attributes: slices.Clone(attrIDs), Origin: origin})
+		cb(ctx, contract.Change{Attributes: slices.Clone(attrIDs), Origin: origin})
 	}
 }
 
@@ -166,8 +186,8 @@ const QuietMinimumInterval = time.Second
 // A change the throttle holds back is still the attribute's value — a
 // read sees it — and is not reported until the deferred report goes out:
 // matter.js broadcasts a quieter property only on its quiet emit
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:163-168,
-// :242, :253-261 at db021da0). The throttle holds back the report, not the
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:168-173,
+// :247, :258-266 at db91886c). The throttle holds back the report, not the
 // change: matter.js
 // advances the cluster's DataVersion at the commit that changed the value,
 // a quieter property's as any other's
@@ -188,8 +208,18 @@ const QuietMinimumInterval = time.Second
 // the two clocks.
 type Quieter struct {
 	// Report is called, outside the throttle's lock, when a report goes
-	// out.
-	Report func()
+	// out, with the context of the latest change it reports: the one the
+	// last [Quieter.Changed] before the report was given, its cancellation
+	// stripped. A report that goes out at once has that change's context
+	// whole, as the change's listeners do. A deferred one — by the timer or
+	// [Quieter.EmitNow] — goes out after the request that changed the value
+	// may have ended: it has the change's context entered
+	// (internal/hostcall.Enter), the host's values kept and the module's
+	// request values masked, so the throttle keeps nothing of a finished
+	// request (its commit, its transaction, its subject) alive. The
+	// change's origin is the reporter's to pass on
+	// ([AttributeChanges.ReportFrom]), not the context's.
+	Report func(ctx context.Context)
 	// Clock is the throttle's time source; nil is [clock.System].
 	Clock clock.Clock
 	// Interval is the minimum time between two reports; zero is
@@ -200,8 +230,9 @@ type Quieter struct {
 	// at db91886c). Set before the first change.
 	Interval time.Duration
 
-	// mu guards gen, lastEmit, pending and timer.
+	// mu guards ctx, gen, lastEmit, pending and timer.
 	mu       sync.Mutex
+	ctx      context.Context // the latest held-back change's, entered
 	lastEmit time.Time
 	pending  bool
 	timer    func() bool // stops the armed deferred report
@@ -209,9 +240,19 @@ type Quieter struct {
 }
 
 // Changed reports one change of the attribute from wasNull to isNull (the
-// nullness of the old and new value); the caller has already stored the
-// new value and calls this only for an actual change.
-func (q *Quieter) Changed(wasNull, isNull bool) {
+// nullness of the old and new value) under ctx, the change's context; the
+// caller has already stored the new value and calls this only for an
+// actual change. A report at once goes out under ctx without its
+// cancellation; a deferred one under ctx entered ([Quieter.Report]), and a
+// later change held back with it replaces it, as its value replaces the
+// value. A nil ctx is [context.Background].
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (q *Quieter) Changed(ctx context.Context, wasNull, isNull bool) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	q.mu.Lock()
 	now := q.now()
 	immediate := wasNull || isNull
@@ -219,9 +260,10 @@ func (q *Quieter) Changed(wasNull, isNull bool) {
 	if immediate || q.lastEmit.IsZero() || q.lastEmit.Add(interval).Before(now) || now.Before(q.lastEmit) {
 		q.emitLocked(now)
 		q.mu.Unlock()
-		q.Report()
+		q.Report(ctx)
 		return
 	}
+	q.ctx = hostcall.Enter(ctx)
 	q.pending = true
 	if q.timer == nil {
 		q.gen++
@@ -234,16 +276,18 @@ func (q *Quieter) Changed(wasNull, isNull bool) {
 // EmitNow sends a report held back by the throttle at once, and nothing
 // when none is pending — matter.js QuietObservable.emitNow, which a
 // transition calls when it ends so the final value is reported without
-// waiting out the interval (Transitions.ts finish / cancel).
+// waiting out the interval (Transitions.ts finish / cancel). The report
+// goes out under the held-back change's context ([Quieter.Changed]).
 func (q *Quieter) EmitNow() {
 	q.mu.Lock()
 	if !q.pending {
 		q.mu.Unlock()
 		return
 	}
+	ctx := q.ctx
 	q.emitLocked(q.now())
 	q.mu.Unlock()
-	q.Report()
+	q.Report(ctx)
 }
 
 // flush sends the deferred report of timer gen, if that timer is still
@@ -259,9 +303,10 @@ func (q *Quieter) flush(gen uint64) {
 		q.mu.Unlock()
 		return
 	}
+	ctx := q.ctx
 	q.emitLocked(q.now())
 	q.mu.Unlock()
-	q.Report()
+	q.Report(ctx)
 }
 
 // Stop disarms a deferred report and drops the change it held back,
@@ -273,6 +318,7 @@ func (q *Quieter) Stop() {
 	defer q.mu.Unlock()
 	q.gen++
 	q.pending = false
+	q.ctx = nil
 	if q.timer != nil {
 		q.timer()
 		q.timer = nil
@@ -282,6 +328,7 @@ func (q *Quieter) Stop() {
 func (q *Quieter) emitLocked(now time.Time) {
 	q.lastEmit = now
 	q.pending = false
+	q.ctx = nil
 	if q.timer != nil {
 		q.timer()
 		q.timer = nil

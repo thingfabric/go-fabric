@@ -28,14 +28,14 @@ func TestEveryObserverGetsEveryEvent(t *testing.T) {
 			withHooks(c, nodeHooks{SubscriptionStatusChanged: func(active bool) { live.Store(active) }})
 		})
 		n := sr.reg.Get("peer1")
-		n.OnSubscriptionAlive(func() { own.Add(1); order = append(order, "node") })
-		sr.reg.OnNodeSubscriptionAlive(func(*client.Node) { first.Add(1); order = append(order, "registry") })
-		sr.reg.OnNodeSubscriptionAlive(func(*client.Node) { panic("an observer's panic") })
-		sr.reg.OnNodeSubscriptionAlive(func(*client.Node) { afterPanic.Add(1) })
-		stop := sr.reg.OnNodeSubscriptionAlive(func(*client.Node) { stopped.Add(1) })
+		n.OnSubscriptionAlive(func(_ context.Context) { own.Add(1); order = append(order, "node") })
+		sr.reg.OnNodeSubscriptionAlive(func(context.Context, *client.Node) { first.Add(1); order = append(order, "registry") })
+		sr.reg.OnNodeSubscriptionAlive(func(context.Context, *client.Node) { panic("an observer's panic") })
+		sr.reg.OnNodeSubscriptionAlive(func(context.Context, *client.Node) { afterPanic.Add(1) })
+		stop := sr.reg.OnNodeSubscriptionAlive(func(context.Context, *client.Node) { stopped.Add(1) })
 		stop()
 		stop()
-		sr.reg.OnNodeSubscriptionAlive(func(*client.Node) { second.Add(1) })
+		sr.reg.OnNodeSubscriptionAlive(func(context.Context, *client.Node) { second.Add(1) })
 		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 0x56)
 		waitGoneLive(t, &live)
 		client.WaitRegistry(sr.reg)
@@ -63,12 +63,12 @@ func TestNodeObserversOfTheLifecycle(t *testing.T) {
 		sr := newScriptedRegistry(t, seedCommissioned(3), nil)
 		n := sr.reg.Get("peer1")
 		var deleted, stopped atomic.Int32
-		n.OnDeleted(func() { deleted.Add(1) })
+		n.OnDeleted(func(_ context.Context) { deleted.Add(1) })
 		for _, stop := range []func(){
-			n.OnDeleted(func() { stopped.Add(1) }),
-			n.OnCommissioned(func() { stopped.Add(1) }),
-			n.OnDecommissioned(func() { stopped.Add(1) }),
-			n.OnConfigurationVersionChanged(func(*client.Endpoint) { stopped.Add(1) }),
+			n.OnDeleted(func(_ context.Context) { stopped.Add(1) }),
+			n.OnCommissioned(func(_ context.Context) { stopped.Add(1) }),
+			n.OnDecommissioned(func(_ context.Context) { stopped.Add(1) }),
+			n.OnConfigurationVersionChanged(func(context.Context, *client.Endpoint) { stopped.Add(1) }),
 		} {
 			stop()
 			stop()

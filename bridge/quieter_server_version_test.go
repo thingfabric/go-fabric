@@ -92,11 +92,11 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 				}
 			}
 			u := func(v uint32) *uint32 { return &v }
-			if err := srv.SetCountdownTime(u(600)); err != nil {
+			if err := srv.SetCountdownTime(context.Background(), u(600)); err != nil {
 				t.Fatal(err)
 			}
 			step("from null, reported at once", 1)
-			if err := srv.SetCountdownTime(u(599)); err != nil {
+			if err := srv.SetCountdownTime(context.Background(), u(599)); err != nil {
 				t.Fatal(err)
 			}
 			step("a change the throttle holds", 2)
@@ -121,21 +121,21 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 				}
 			}
 			host := contract.OriginHostSet
-			srv.ChangedFrom(host, ccdef.AttrCurrentHue, ccdef.AttrColorMode)
-			srv.ReportFrom(host, ccdef.AttrColorMode)
+			srv.ChangedFrom(context.Background(), host, ccdef.AttrCurrentHue, ccdef.AttrColorMode)
+			srv.ReportFrom(context.Background(), host, ccdef.AttrColorMode)
 			step("a quieter and a plain attribute in one change", 1)
-			srv.ChangedFrom(host, ccdef.AttrCurrentHue)
+			srv.ChangedFrom(context.Background(), host, ccdef.AttrCurrentHue)
 			step("a change the throttle holds", 2)
-			srv.ReportFrom(host, ccdef.AttrCurrentHue)
+			srv.ReportFrom(context.Background(), host, ccdef.AttrCurrentHue)
 			step("the throttle's report", 2)
-			srv.NotifyFrom(contract.OriginCommand, ccdef.AttrRemainingTime)
+			srv.NotifyFrom(context.Background(), contract.OriginCommand, ccdef.AttrRemainingTime)
 			step("RemainingTime", 3)
-			srv.NotifyFrom(contract.OriginControllerWrite, ccdef.AttrColorMode)
+			srv.NotifyFrom(context.Background(), contract.OriginControllerWrite, ccdef.AttrColorMode)
 			step("a controller's write", 3)
 
 			key := invokedCluster{ep.ID, ccdef.ClusterID}
 			h.bridge.wiring.commitTable().begin(key)
-			srv.ChangedFrom(contract.OriginCommand, ccdef.AttrCurrentHue)
+			srv.ChangedFrom(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("a change while a command runs", 3)
 			held, advance := h.bridge.wiring.commitTable().end(key)
 			if len(held) != 0 || !advance {
@@ -143,7 +143,7 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 			}
 			reportCommandChange(h.bridge.Topology(), mgr, key, held, advance)
 			step("the command's end", 4)
-			srv.ReportFrom(contract.OriginCommand, ccdef.AttrCurrentHue)
+			srv.ReportFrom(context.Background(), contract.OriginCommand, ccdef.AttrCurrentHue)
 			step("its report after the command", 4)
 		})
 	})
@@ -156,7 +156,7 @@ type engineLevelPort struct {
 	level uint8
 }
 
-func (p *engineLevelPort) CurrentLevel() (uint8, bool) {
+func (p *engineLevelPort) CurrentLevel(context.Context) (uint8, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.level, true
@@ -175,8 +175,8 @@ func (p *engineLevelPort) MoveToLevel(_ context.Context, req lvldef.MoveToLevelR
 // the second change too, whose report the throttle holds back — and a
 // re-wiring before the throttle's report loses no advance. matter.js
 // advances the version at the commit that changed a value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0), a quieter property's included, whenever its report goes out.
+// (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
+// db91886c), a quieter property's included, whenever its report goes out.
 func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -205,7 +205,7 @@ func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 			if _, _, status, _ := invokeResult(t, reply); status != 0 {
 				t.Fatalf("MoveToLevel %d: status 0x%02X", level, status)
 			}
-			if l, _ := port.CurrentLevel(); uint64(l) != level {
+			if l, _ := port.CurrentLevel(context.Background()); uint64(l) != level {
 				t.Fatalf("MoveToLevel %d: the port is at %d", level, l)
 			}
 		}

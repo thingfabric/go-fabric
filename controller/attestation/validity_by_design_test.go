@@ -23,8 +23,8 @@ import (
 // matter.js's validator checks "Certificate validity at DAC's notBefore
 // timestamp": the DAC's notBefore against the PAI's and the PAA's
 // notBefore and notAfter, a notAfter of 0 being none, and no clock
-// (packages/protocol/src/certificate/DeviceAttestationValidator.ts:393-419
-// at db021da0). connectedhomeip refuses the expired DAC where it has a
+// (packages/protocol/src/certificate/DeviceAttestationValidator.ts:440-466
+// at db91886c). connectedhomeip refuses the expired DAC where it has a
 // clock (src/credentials/attestation_verifier/
 // DefaultDeviceAttestationVerifier.cpp:638-641 at 6170af84, kDacExpired);
 // the row records why this module stays with matter.js.
@@ -63,7 +63,7 @@ func TestAttestationValidityAtDacNotBefore(t *testing.T) {
 	})
 	// The control: the same fixture is refused as soon as the DAC's
 	// notBefore — the one instant the rule looks at — leaves the PAI's
-	// period (DeviceAttestationValidator.ts:402-407 at db021da0).
+	// period (DeviceAttestationValidator.ts:449-454 at db91886c).
 	t.Run("control: a DAC issued after the PAI's notAfter is refused", func(t *testing.T) {
 		t.Parallel()
 		s := defaultSpec()

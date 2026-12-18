@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The transitionable properties, named as matter.js names them in its
@@ -187,7 +188,7 @@ func (s *ColorControlServer) update(ctx context.Context, change func(st *colorSt
 	}
 	s.st = next
 	s.mu.Unlock()
-	s.report(nil, contract.OriginFrom(ctx), prev, next)
+	s.report(ctx, nil, contract.OriginFrom(ctx), prev, next)
 	return nil
 }
 
@@ -210,15 +211,16 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // attributes that differ between prev and next, from origin. The change
 // listeners see all of them at once, as matter.js's change observers do
 // — the Datasource queues each committed change's notification with its
-// session (Datasource.ts:1486-1492 at db021da0), and a QuietEvent's own
+// session (Datasource.ts:1702-1708 at db91886c), and a QuietEvent's own
 // observers are not throttled (Events.ts:269-296, the throttle is its
 // `online` view); on the wire the "Q" attributes follow their quieter
-// rules (ServerBehaviorBacking.ts:253-261) — a quieter report it defers
+// rules (ServerBehaviorBacking.ts:258-266) — a quieter report it defers
 // carries the origin of the last change before it — and the rest go at
 // once. tx is the host set the change is a part of (internal/changetx),
 // nil outside one: inside one it is told when the set closes tx, the
-// throttles after it.
-func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
+// throttles after it. ctx is the change's context: the listeners and the
+// quieters' reports see it.
+func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
 	s.cause.Store(uint32(origin))
 	var all, quiet, plain []datatype.AttributeID
 	add := func(id datatype.AttributeID, changed, isQuiet bool) {
@@ -250,11 +252,11 @@ func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, pre
 	}
 	slices.Sort(all)
 	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(origin, all...)
+	tx.ChangedFrom(ctx, origin, all...)
 	for _, id := range quiet {
-		tx.After(func() { s.quiet[id].Changed(false, false) })
+		tx.After(func() { s.quiet[id].Changed(ctx, false, false) })
 	}
-	tx.ReportFrom(origin, plain...)
+	tx.ReportFrom(ctx, origin, plain...)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: every
@@ -262,7 +264,9 @@ func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, pre
 // them ([ColorControlServer.report]), Options and
 // StartUpColorTemperatureMireds, and RemainingTime when matter.js's
 // #updateRemainingTime would report it.
-func (s *ColorControlServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the change's context, its cancellation stripped.
+func (s *ColorControlServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
 
@@ -270,7 +274,9 @@ func (s *ColorControlServer) OnAttributeChange(cb func(change contract.Change)) 
 // goes on the wire — the "Q" attributes by their quieter rules, at most
 // once a second while a transition runs and the end flushing the last
 // value, every other change at once.
-func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the reported change's context, its cancellation stripped.
+func (s *ColorControlServer) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeReport(cb)
 }
 
@@ -345,7 +351,7 @@ func (s *ColorControlServer) startTransition(ctx context.Context, t transition.T
 // [transition.Engine.StartAll]. The steps write to the host under ctx's
 // values ([ColorControlServer.stepContext]).
 func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transition.Transition) error {
-	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	for _, t := range ts {
 		switch t.Name {
 		case propHue:
@@ -374,8 +380,12 @@ func (s *ColorControlServer) stopAllColorMovement() {
 
 // endTransitions is matter.js #endTransitions: the remaining time becomes
 // zero and is reported. (The application-stated transitionEndTime it also
-// clears is not ported, BD-Matter-LevelControl-NativeRamp.)
-func (s *ColorControlServer) endTransitions() { s.engine.CancelAll() }
+// clears is not ported, BD-Matter-LevelControl-NativeRamp.) The
+// RemainingTime the cancel reports is told under ctx, the command's.
+func (s *ColorControlServer) endTransitions(ctx context.Context) {
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
+	s.engine.CancelAll()
+}
 
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
 // level maps to while LevelControl's CoupleColorTempToLevel option is in
@@ -418,8 +428,10 @@ type armedContext struct{ ctx context.Context }
 // the values of the call that started the transitions last — the host's
 // handler context among them (node.Config.HandlerContext, issue 810), so
 // a step a controller's command started does not reach the host
-// context-less — without its cancellation, since the steps outlive it.
-// context.Background() before any transition started. The engine applies
+// context-less — entered (hostcall.Enter, concept v15 A15; the changes it reports name OriginCommand themselves), since
+// the steps outlive it.
+// context.Background() before any transition started: no request has
+// armed one. The engine applies
 // the steps of every running transition together, so one context serves
 // them all.
 func (s *ColorControlServer) stepContext() context.Context {

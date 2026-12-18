@@ -91,7 +91,7 @@ func TestSend_SenderDrive_DrivenSendingFlow(t *testing.T) {
 	go func() {
 		_, err := serveFirst(ctx, rb, 0, bdx.ServeOptions{
 			TransferFileDesignator: bdx.FileDesignator("log/logs.txt"), Sink: sink,
-			Finished: func(total uint64) { finished = total },
+			Finished: func(_ context.Context, total uint64) { finished = total },
 		})
 		served <- err
 	}()
@@ -100,7 +100,7 @@ func TestSend_SenderDrive_DrivenSendingFlow(t *testing.T) {
 	res, err := bdx.Send(ctx, bdx.NewMessenger(ra, 0), bdx.SendOptions{
 		TransferFileDesignator: bdx.FileDesignator("log/logs.txt"), Data: bytes.NewReader(data), Length: &length,
 		PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MaxBlockSize: 1024,
-		Progress: func(n uint64, _ *uint64) { progress = append(progress, n) },
+		Progress: func(_ context.Context, n uint64, _ *uint64) { progress = append(progress, n) },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestServe_ReceiveInit_FollowingReceivingFlow(t *testing.T) {
 		res, err := serveFirst(ctx, rb, 0, bdx.ServeOptions{
 			TransferFileDesignator: bdx.FileDesignator("ota/fff1-8001-v2.ota"), Open: blobOpener(data),
 			PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive},
-			Negotiated:           func(r bdx.Result) { negotiated = r },
+			Negotiated:           func(_ context.Context, r bdx.Result) { negotiated = r },
 		})
 		done <- served{res, err}
 	}()
@@ -264,7 +264,7 @@ func TestServe_BlockQueryWithSkip(t *testing.T) {
 		_, err := serveFirst(ctx, b, 0, bdx.ServeOptions{
 			TransferFileDesignator: bdx.FileDesignator("ota/f"), Open: blobOpener(data),
 			PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive},
-			Finished:             func(n uint64) { total = n },
+			Finished:             func(_ context.Context, n uint64) { total = n },
 		})
 		done <- err
 	}()
@@ -415,7 +415,7 @@ func TestServe_AbortedTransfers(t *testing.T) {
 		go func() {
 			_, err := serveFirst(ctx, b, 0, bdx.ServeOptions{
 				TransferFileDesignator: bdx.FileDesignator("ota/f"), Open: blobOpener(testData(50)),
-				PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, Cancelled: func() { cancelled = true },
+				PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, Cancelled: func(_ context.Context) { cancelled = true },
 			})
 			done <- err
 		}()

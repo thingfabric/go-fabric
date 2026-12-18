@@ -115,7 +115,7 @@ func (k *storeKeystore) storedKey() []byte {
 }
 
 // HasPending implements [contract.OperationalKeystore].
-func (k *storeKeystore) HasPending() bool {
+func (k *storeKeystore) HasPending(context.Context) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.pending != nil

@@ -4,6 +4,7 @@
 package energy_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 	t.Parallel()
 	d, _ := newDEM(t, demPFRSet, &demHost{})
-	if err := d.SetForecast(triggerForecast(demEpoch(time.Now()))); err != nil {
+	if err := d.SetForecast(context.Background(), triggerForecast(demEpoch(time.Now()))); err != nil {
 		t.Fatal(err)
 	}
 	*d.Forecast().Slots[0].NominalPower = 1
@@ -30,7 +31,7 @@ func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 		t.Error("the DEM forecast changed through Forecast()")
 	}
 	handed := d.Forecast()
-	if err := d.SetForecast(handed); err != nil {
+	if err := d.SetForecast(context.Background(), handed); err != nil {
 		t.Fatal(err)
 	}
 	handed.Slots[0].SlotIsPausable = nil // after the store took it
@@ -53,7 +54,7 @@ func TestEnergyStateIsHandedOutAsDeepCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	price, desc := int64(10), "base"
-	if err := p.SetCurrentPrice(&cp.CommodityPriceStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), Price: &price, Description: &desc}); err != nil {
+	if err := p.SetCurrentPrice(context.Background(), &cp.CommodityPriceStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), Price: &price, Description: &desc}); err != nil {
 		t.Fatal(err)
 	}
 	desc = "handed in"

@@ -81,8 +81,8 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 // priming report suppresses a concrete event path's status as it
 // suppresses an attribute path's — the subscription is simulated as one
 // that never went away. matter.js suppresses both with one flag
-// (packages/node/src/node/server/ServerSubscription.ts:681-684 beside
-// :647-650 at db021da0; review II, R2-P6-wire-0510, N-rw3req-2).
+// (packages/node/src/node/server/ServerSubscription.ts:701-704 beside
+// :667-670 at db91886c; review II, R2-P6-wire-0510, N-rw3req-2).
 func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

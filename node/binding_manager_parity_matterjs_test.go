@@ -196,6 +196,8 @@ type bqOptions struct {
 	prepare func(n *node.Node)
 	// client runs the node's client stack on the site (node.Client).
 	client bool
+	// configure, when set, adjusts the switch node's configuration.
+	configure func(cfg *node.Config)
 }
 
 func newBQSwitch(t *testing.T, o bqOptions) *bqSwitch {
@@ -228,6 +230,9 @@ func newBQSwitch(t *testing.T, o bqOptions) *bqSwitch {
 			cfg.Logger = slog.New(&bqHandler{log: b.log})
 			if o.client {
 				cfg.Client = &node.ClientConfig{}
+			}
+			if o.configure != nil {
+				o.configure(cfg)
 			}
 		},
 		Prepare: o.prepare,

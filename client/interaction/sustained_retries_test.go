@@ -30,7 +30,7 @@ func TestSustainedRetriesPerSubscription(t *testing.T) {
 			Attributes:    []im.ConcreteAttributePath{onOff},
 			Sustain:       true,
 			Retries:       interaction.RetrySchedule{InitialInterval: 2 * time.Second, BackoffFactor: 3},
-			ActiveChanged: func(a bool) { active <- a },
+			ActiveChanged: func(_ context.Context, a bool) { active <- a },
 		})
 		if err != nil {
 			t.Fatal(err)

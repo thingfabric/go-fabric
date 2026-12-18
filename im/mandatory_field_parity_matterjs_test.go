@@ -65,9 +65,9 @@ func TestMandatoryFieldParity(t *testing.T) {
 // CommandDataIB — TlvWriteRequest.ts:32 writeRequests and
 // TlvInvokeRequest.ts:33 invokeRequests at db91886c;
 // TlvAttributeData.ts:18 path, :19 data and TlvCommandData.ts:17
-// commandPath at db021da0. Each is a TlvField, so a message without it
+// commandPath at db91886c. Each is a TlvField, so a message without it
 // fails validation with ValidationMandatoryFieldMissingError
-// (packages/types/src/tlv/TlvObject.ts:255-262 at db021da0), answered
+// (packages/types/src/tlv/TlvObject.ts:255-262 at db91886c), answered
 // InvalidAction. SuppressResponse and TimedRequest of both requests are
 // TlvOptionalField (TlvWriteRequest.ts:22, :29, TlvInvokeRequest.ts:23,
 // :30 at db91886c) and may be left out: the request decodes with the flag

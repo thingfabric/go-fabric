@@ -143,7 +143,7 @@ func (p Parameters) EffectiveMaxTCPMessageSize() uint32 {
 // and tag 9 only when the bitmap names TCP. matter.js states the bitmap in
 // every session parameters it sends: SessionManager's getter keeps it and
 // drops only the TCP message size without a TCP role
-// (packages/protocol/src/session/SessionManager.ts:391-400 at db021da0),
+// (packages/protocol/src/session/SessionManager.ts:437-446 at db91886c),
 // ServerNetworkRuntime sets it whatever the role
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210),
 // and its encoder writes {tcpClient: false, tcpServer: false} as 0
@@ -186,7 +186,7 @@ func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 // DecodeFields reads the fields of a structure whose opening element the
 // caller has already consumed, up to and including its end. The session
 // parameters are decoded strictly, as matter.js decodes
-// TlvSessionParameters (PaseMessages.ts:28-55 at db021da0) without the
+// TlvSessionParameters (PaseMessages.ts:28-55 at db91886c) without the
 // relaxed number checks: every member must carry a context tag
 // (TlvObject.ts:212-214); a known field must be an unsigned integer
 // (TlvNumber.ts:124-131); a value of fields 1-7 and 9 must fit the field

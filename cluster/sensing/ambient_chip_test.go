@@ -97,7 +97,9 @@ func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 	return out
 }
 
-func set(c *sensing.AmbientContext, p def.Patch) error { return wrapseam.Wrap[def.Server](c).Set(p) }
+func set(c *sensing.AmbientContext, p def.Patch) error {
+	return wrapseam.Wrap[def.Server](c).Set(context.Background(), p)
+}
 
 // statusOf is the IM status an error answers, SUCCESS for none.
 func statusOf(err error) contract.Status {
@@ -122,7 +124,7 @@ type recorded struct {
 	data any
 }
 
-func (e *events) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
+func (e *events) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.list = append(e.list, recorded{uint32(id), data})
@@ -207,7 +209,7 @@ func TestAmbientContextTypeSupported(t *testing.T) {
 	if l := read[spec.List[def.Semtag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 4 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	if err := c.AddDetection(detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // :422-432
+	if err := c.AddDetection(context.Background(), detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // :422-432
 		t.Errorf("an unsupported detection: %v", err)
 	}
 }
@@ -258,7 +260,7 @@ type persisted struct {
 }
 
 func (p *persisted) watch(c *sensing.AmbientContext) {
-	c.OnAttributeChange(func(ch contract.Change) {
+	c.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		for _, id := range ch.Attributes {
@@ -316,7 +318,7 @@ func TestAmbientContextDetect(t *testing.T) {
 			t.Errorf("0x%04X detected before a detection", id)
 		}
 	}
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || clk.Pending() == 0 {
@@ -353,7 +355,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 		if i > 0 {
 			clk.Advance(time.Second)
 		}
-		if err := c.AddDetection(detect(d)); err != nil {
+		if err := c.AddDetection(context.Background(), detect(d)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -399,13 +401,13 @@ func TestObjectCount(t *testing.T) {
 	if read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) {
 		t.Error("reached at start")
 	}
-	if err := c.SetObjectCount(1); err != nil {
+	if err := c.SetObjectCount(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) {
 		t.Error("reached below the threshold")
 	}
-	if err := c.SetObjectCount(11); err != nil {
+	if err := c.SetObjectCount(context.Background(), 11); err != nil {
 		t.Fatal(err)
 	}
 	if clk.Pending() == 0 {

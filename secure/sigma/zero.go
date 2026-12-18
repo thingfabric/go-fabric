@@ -15,7 +15,7 @@ package sigma
 // src/crypto/RawKeySessionKeystore.cpp:96-99), the shared secret a
 // SensitiveDataBuffer (src/crypto/CHIPCryptoPAL.h:428, :302-306). matter.js
 // leaves all of them to the collector
-// (packages/protocol/src/session/case/CaseServer.ts:243-285 at db021da0).
+// (packages/protocol/src/session/case/CaseServer.ts:241-283 at db91886c).
 //
 // Two things are not overwritten, because they must live on. The session
 // keys are the handshake's result ([Established.Keys],

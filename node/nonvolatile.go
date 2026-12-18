@@ -351,7 +351,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
 	// changes nothing, which matter.js neither notes nor stores
-	// (Datasource.ts:1446-1452, :1476-1481 at db021da0; F-db021da0-47) —
+	// (Datasource.ts:1662-1668, :1692-1697 at db91886c; F-db021da0-47) —
 	// a restart serves the same value from the declaration. An owed key
 	// is not skipped: the server holds a change the store refused, which
 	// a restart would not serve (review II, R2-C2-store-2402).
@@ -492,7 +492,7 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 		k.owed, k.labelSrv = false, nil
 		return
 	}
-	b, err := json.Marshal(specserver.StateOf[userlabeldef.State](srv).LabelList)
+	b, err := json.Marshal(specserver.StateOf[userlabeldef.State](ctx, srv).LabelList)
 	if err == nil {
 		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
 	}
@@ -645,7 +645,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	// moves is stored as well — once every value is set: a value set on
 	// the way, a companion moved before its own stored value is restored,
 	// is never stored over that value (R2-P2-rr-ctl-04).
-	unsubscribe := specserver.Changes(srv, func(c contract.Change) { v.changed(ctx, keys, c) })
+	unsubscribe := specserver.Changes(srv, func(_ context.Context, c contract.Change) { v.changed(ctx, keys, c) })
 	v.mu.Lock()
 	stopped := v.stopped
 	if !stopped {
@@ -657,7 +657,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		unsubscribe()
 		return
 	}
-	v.setRestored(srv, keys, restored)
+	v.setRestored(ctx, srv, keys, restored)
 }
 
 // setRestored gives restored back to srv. A [specserver.Restorer] takes
@@ -666,31 +666,36 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 // server refuses — a stored value of an earlier model, say — costs only
 // itself (logged). A value a host port holds ([specserver.ErrNotHeld]: a
 // state source, a sink) is the port's: the server serves what the port
-// says, and the refusal is logged at Debug only.
-func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[datatype.AttributeID]nvAttr, restored map[datatype.AttributeID]any) {
+// says, and the refusal is logged at Debug only. ctx is the restore's;
+// specserver enters it as a host call's (RestorePatch, SetPatch).
+func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServer, keys map[datatype.AttributeID]nvAttr, restored map[datatype.AttributeID]any) {
 	if len(restored) == 0 {
 		return
 	}
 	var set func(specserver.Patch) error
-	switch s := srv.(type) {
-	case specserver.Restorer:
-		if s.RestoreAttributes(specbase.Values(restored)) == nil {
+	handled, err := specserver.RestorePatch(ctx, srv, specbase.Values(restored))
+	switch {
+	case handled && err == nil:
+		return
+	case handled:
+		set = func(p specserver.Patch) error {
+			_, err := specserver.RestorePatch(ctx, srv, p)
+			return err
+		}
+	default:
+		if _, ok := srv.(specserver.AttributeSetter); !ok {
 			return
 		}
-		set = s.RestoreAttributes
-	case specserver.AttributeSetter:
-		set = s.SetAttributes
-	default:
-		return
+		set = func(p specserver.Patch) error { return specserver.SetPatch(ctx, srv, p) }
 	}
 	for _, id := range slices.Sorted(maps.Keys(restored)) {
 		err := set(specbase.Values{id: restored[id]})
 		switch {
 		case err == nil:
 		case errors.Is(err, specserver.ErrNotHeld):
-			v.n.logger.Debug("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
+			v.n.logger.DebugContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		default:
-			v.n.logger.Warn("nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
 		}
 	}
 }
@@ -721,7 +726,7 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // device Added under such a key afterwards starts as a new one would —
 // from its declaration's Initial, label and lists. matter.js erases the
 // persisted data of an endpoint it deletes
-// (packages/node/src/endpoint/Endpoint.ts:984-992 at db021da0). A write
+// (packages/node/src/endpoint/Endpoint.ts:958-966 at db91886c). A write
 // that reaches a released server is not stored. A removed endpoint
 // ([Aggregator.Remove]) is not forgotten: its servers keep their state,
 // subscription and stored values for the Add that brings it back. The

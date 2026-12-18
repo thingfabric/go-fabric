@@ -20,7 +20,7 @@ import (
 // TestAwaitFlushedReport: the wait for a flushed report's answer ends
 // with the peer's StatusResponse, with the context, or after 500 ms on
 // the bridge's clock — matter.js's bound for a DataReport of a closed
-// subscription (InteractionMessenger.ts:844 at db021da0), not the chunk
+// subscription (InteractionMessenger.ts:845 at db91886c), not the chunk
 // StatusResponse bound — and the waiter is disarmed on every path
 // (issue 473).
 func TestAwaitFlushedReport(t *testing.T) {

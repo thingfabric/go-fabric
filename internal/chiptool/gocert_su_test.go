@@ -82,7 +82,7 @@ func otaTestPayload(size int) []byte {
 // serving the provider, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
-// (InProcessControllerAdapter.ts:610-916 at db021da0).
+// (InProcessControllerAdapter.ts:632-942 at db91886c).
 type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
@@ -149,14 +149,14 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 	o.ctrl = c
 	useOTAScript(c, controllerseam.OTAScript{QueryImage: o.scriptQuery, ApplyUpdate: o.scriptApply, OnExchange: o.record})
 	// The controller starts with no node, so the observer misses none.
-	c.Registry().OnNodeEvent(o.event)
+	c.Registry().OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) { o.event(n, e) })
 	// The provider is the controller itself: RootNodeID at its provider
 	// endpoint (phase 37, one identity).
 	o.nodeID, o.endpoint = c.Fabric().RootNodeID, gocontroller.OTAProviderEndpoint
 	if c.BDX() == nil {
 		return nil, errors.New("the controller serves no OTA provider")
 	}
-	c.BDX().OnSessionStarted(o.sessionStarted)
+	c.BDX().OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) { o.sessionStarted(s, scope) })
 	return o, nil
 }
 
@@ -301,12 +301,12 @@ func (o *otaTH) sessionStarted(s *bdx.ServerSession, _ string) {
 		t.msgs = append(t.msgs, m)
 		t.mu.Unlock()
 	})
-	s.OnFinished(func(total uint64) {
+	s.OnFinished(func(_ context.Context, total uint64) {
 		t.mu.Lock()
 		t.finished, t.transferred = true, total
 		t.mu.Unlock()
 	})
-	s.OnClosed(func() {
+	s.OnClosed(func(context.Context) {
 		t.mu.Lock()
 		t.closed = true
 		if !t.finished {
@@ -399,8 +399,8 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // update manager push it (forceUpdate: the consent and the announcement)
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
-// 2038-2146), stageOtaImage (:1018-1056) and #runOtaTransfer (:2178-2245
-// at db021da0).
+// 2038-2146), stageOtaImage (:1044-1082) and #runOtaTransfer (:2204-2289
+// at db91886c).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
@@ -449,7 +449,7 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 	})
 	if !done || t == nil {
 		// Anything but a completed transfer leaves the update queued
-		// (:2221-2243 at db021da0): the consent goes.
+		// (:2221-2243 at db91886c): the consent goes.
 		mgr.RemoveConsent(p, version)
 		if t == nil {
 			return nil, fmt.Errorf("node %d did not take the offered OTA image within %s — it opened no BDX transfer at all", p.NodeID, budget)

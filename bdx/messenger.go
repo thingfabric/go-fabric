@@ -61,7 +61,7 @@ type Exchange interface {
 // exchange without it finishes the transfer at the read.
 //
 // The notifier has matter.js MessageExchange.ReceiveNotifier's shape
-// (MessageExchange.ts:1372 at db021da0) but a narrower contract: fn sees
+// (MessageExchange.ts:1394 at db91886c) but a narrower contract: fn sees
 // exactly the messages Receive will return, each when it is queued and
 // before Receive can return it — never a duplicate, a standalone
 // acknowledgement, a message the exchange's acknowledgement checks drop or

@@ -185,7 +185,7 @@ func (io *clientIO) invoke(ctx context.Context, call deviceCall) (any, error) {
 			var err error
 			resp, err = io.invokeProvider(ctx, call.target, call.command, call.fields)
 			return err
-		}, func(bool) { io.svc.ps.removeTracked(call.target, id) })
+		}, func(bool) { io.svc.ps.removeTracked(call.target, id) }) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 		return resp, err
 	default:
 		return io.invokeProvider(ctx, call.target, call.command, call.fields)
@@ -216,7 +216,7 @@ func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr dataty
 }
 
 func (io *clientIO) abandonSession(_ context.Context, t target, id uint16) error {
-	io.svc.ps.abandon(t, id)
+	io.svc.ps.abandon(t, id) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	return nil
 }
 
@@ -248,7 +248,7 @@ func (io *clientIO) invokeEstablishing(ctx context.Context, t target, command st
 	if n == nil {
 		return io.invokeProvider(ctx, t, command, fields)
 	}
-	opts := client.InvokeOptions{ResponseArrived: func(r client.Result) {
+	opts := client.InvokeOptions{ResponseArrived: func(_ context.Context, r client.Result) {
 		if !r.HasFields {
 			return
 		}
@@ -331,10 +331,10 @@ type requestor struct {
 
 func (r requestor) endpointID() datatype.EndpointNumber   { return controller.CameraControllerEndpoint }
 func (r requestor) sessions() []wrdef.WebRTCSessionStruct { return r.r.Sessions() }
-func (r requestor) upsert(s wrdef.WebRTCSessionStruct) error {
-	return r.r.UpsertSession(s)
+func (r requestor) upsert(ctx context.Context, s wrdef.WebRTCSessionStruct) error {
+	return r.r.UpsertSession(ctx, s)
 }
-func (r requestor) remove(k wrdef.SessionKey) { r.r.RemoveSession(k) }
+func (r requestor) remove(ctx context.Context, k wrdef.SessionKey) { r.r.RemoveSession(ctx, k) }
 
 // The image reads of the watch.
 

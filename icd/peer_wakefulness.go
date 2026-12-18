@@ -41,7 +41,7 @@ const (
 // The two deadlines come from a [PeerSchedule] fed the clock's monotonic
 // reading ([clock.MonotonicOf]), so a step of the wall clock moves neither:
 // matter.js feeds its schedule Time.nowUs (IcdPeerWakefulness.ts:148, :154,
-// :160) and compares on it (:100, :116, :226 at db021da0). The timers run
+// :160) and compares on it (:100, :116, :226 at db91886c). The timers run
 // on the injected clock. Every callback runs outside the wakefulness's lock,
 // on the goroutine of the change (a timer's for an expiry) — or, while the
 // callbacks of an earlier change still run, on that change's goroutine

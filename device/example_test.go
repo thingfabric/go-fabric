@@ -25,18 +25,18 @@ func Example() {
 		fmt.Println(err)
 		return
 	}
-	light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+	light.OnOff().OnChanged(func(_ context.Context, s onoffdef.State, c contract.Change) {
 		if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 			fmt.Printf("on=%v (origin %v)\n", s.OnOff, c.Origin)
 		}
 	})
 
 	on := true
-	if err := light.OnOff().Set(onoffdef.Patch{OnOff: &on}); err != nil {
+	if err := light.OnOff().Set(ctx, onoffdef.Patch{OnOff: &on}); err != nil {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println("state:", light.OnOff().Get().OnOff)
+	fmt.Println("state:", light.OnOff().Get(ctx).OnOff)
 	// Output:
 	// on=true (origin host set)
 	// state: true

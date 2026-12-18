@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -12,7 +13,7 @@ import (
 // sessionEvents turns the session table's and the subscription engine's
 // changes into the Observers' session hooks, as matter.js's
 // SessionsBehavior turns its SessionManager's (packages/node/src/behavior/
-// system/sessions/SessionsBehavior.ts:49-93 at db021da0): a CASE session
+// system/sessions/SessionsBehavior.ts:50-95 at db91886c): a CASE session
 // is announced when it opens and remembered, so its close and its
 // subscription changes are reported only for a session that was
 // announced; a PASE session is never.
@@ -88,7 +89,7 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 			n.reachRec.sessionOpened(info)
 		}
 	}
-	e.emit("session_opened", info, func(o Observers) func(SessionInfo) { return o.OnSessionOpened })
+	e.emit("session_opened", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionOpened })
 	e.mu.Lock()
 	closedMeanwhile := e.announcing[id]
 	delete(e.announcing, id)
@@ -99,7 +100,7 @@ func (e *sessionEvents) opened(id datatype.SessionID) {
 	e.mu.Unlock()
 	if closedMeanwhile {
 		e.reachClosed(last)
-		e.emit("session_closed", last, func(o Observers) func(SessionInfo) { return o.OnSessionClosed })
+		e.emit("session_closed", last, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 	}
 }
 
@@ -130,7 +131,7 @@ func (e *sessionEvents) closed(id datatype.SessionID) {
 		return
 	}
 	e.reachClosed(info)
-	e.emit("session_closed", info, func(o Observers) func(SessionInfo) { return o.OnSessionClosed })
+	e.emit("session_closed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSessionClosed })
 }
 
 // subscriptionsChanged reports an announced session's new subscription
@@ -156,19 +157,21 @@ func (e *sessionEvents) subscriptionsChanged(id datatype.SessionID) {
 	if n := e.n; n != nil && n.pairRec != nil && info.Subscriptions > 0 {
 		n.pairRec.subscribed(uint8(info.FabricIndex))
 	}
-	e.emit("subscriptions_changed", info, func(o Observers) func(SessionInfo) { return o.OnSubscriptionsChanged })
+	e.emit("subscriptions_changed", info, func(o Observers) func(context.Context, SessionInfo) { return o.OnSubscriptionsChanged })
 }
 
 // emit runs every observer's hook for event, after the facade's own
-// handling, as the other Observers run.
-func (e *sessionEvents) emit(event string, info SessionInfo, hook func(Observers) func(SessionInfo)) {
+// handling, as the other Observers run. The session table's hooks carry
+// no request, so the hook gets the node's run values ([Node.runValues]).
+func (e *sessionEvents) emit(event string, info SessionInfo, hook func(Observers) func(context.Context, SessionInfo)) {
 	n := e.n
 	if n == nil {
 		return
 	}
+	ctx := n.runValues()
 	for _, o := range n.observerList() {
 		if fn := hook(o); fn != nil {
-			observe(n.logger, event, func() { fn(info) })
+			observe(n.logger, event, func() { fn(ctx, info) })
 		}
 	}
 }

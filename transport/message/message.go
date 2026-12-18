@@ -132,7 +132,7 @@ var (
 
 	// ErrUnicastGroupDestination is returned for a unicast session type
 	// whose DSIZ names a destination group id. Mirrors matter.js
-	// packages/protocol/src/codec/MessageCodec.ts:231-233 at db021da0
+	// packages/protocol/src/codec/MessageCodec.ts:233-235 at db91886c
 	// ("Unicast session cannot have destination group
 	// id.") and chip src/transport/raw/MessageHeader.cpp:209-212
 	// (kDestinationGroupIdPresent outside a group session).
@@ -141,7 +141,7 @@ var (
 	// ErrGroupSessionHeader is returned for a group session type without
 	// a destination group id — none, or a destination node id, which is
 	// MCSP — or without a source node id. Mirrors matter.js
-	// MessageCodec.ts:240-247 at db021da0 ("Group session must have
+	// MessageCodec.ts:242-249 at db91886c ("Group session must have
 	// destination group id." — "A group session message to a destination
 	// node is MCSP, which the CHIP SDK does not process either" — /
 	// "Group session must have source node id."); chip's SessionManager
@@ -153,7 +153,7 @@ var (
 	// (session type unicast, session id 0) with both or neither of the
 	// source and the destination node id: only the initiator has a source
 	// node id, only the responder a destination. Mirrors matter.js
-	// MessageCodec.ts:234-239 at db021da0 ("Unsecured message must have
+	// MessageCodec.ts:236-241 at db91886c ("Unsecured message must have
 	// either a source or a destination node id."; "The CHIP SDK drops these
 	// too").
 	ErrUnsecuredNodeIDs = errors.New("message: unsecured message must have either a source or a destination node id")
@@ -283,9 +283,9 @@ func (h Header) NonceSecurityFlags() uint8 {
 // [Header.MarshalPacket]. Mirrors matter.js
 // authenticating the raw received header bytes — the AAD is the received
 // datagram up to its application payload
-// (packages/protocol/src/protocol/ExchangeManager.ts:297 at db021da0),
-// handed to session.decode (:345) and decrypted with
-// (packages/protocol/src/session/NodeSession.ts:225) — while still letting
+// (packages/protocol/src/protocol/ExchangeManager.ts:296 at db91886c),
+// handed to session.decode (:344) and decrypted with
+// (packages/protocol/src/session/NodeSession.ts:296) — while still letting
 // the outbound path bind against a freshly-marshaled header.
 func (h Header) AAD() []byte {
 	if len(h.Raw) > 0 {
@@ -302,7 +302,7 @@ func (h Header) AAD() []byte {
 // handshake's initiator — its destination node id when it has one (a
 // response carries the initiator's ephemeral id there), else its source node
 // id — which is the unit of matter.js's unsecured session
-// (packages/protocol/src/protocol/ExchangeManager.ts:306-312 at db021da0,
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at db91886c,
 // `packet.header.destNodeId ?? packet.header.sourceNodeId`), so the
 // unsecured counter window of one initiator ([mrp.Window], keyed by the
 // same peer) sees its counters in arrival order, as in both references
@@ -391,7 +391,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	if secFlags&secFlagControl != 0 {
 		return Header{}, 0, ErrControlMessage
 	}
-	// The cross-field rules of matter.js MessageCodec.ts:230-247 at db021da0
+	// The cross-field rules of matter.js MessageCodec.ts:232-249 at db91886c
 	// (the fixed-header decode), checked before any variable field is read.
 	if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 		return Header{}, 0, ErrUnicastGroupDestination

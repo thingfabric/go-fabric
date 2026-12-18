@@ -75,7 +75,7 @@ func setupColorNode(t *testing.T) *colorNode {
 		t.Fatal(err)
 	}
 	c := &colorNode{site: site, srv: srv}
-	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
+	srv.OnAttributeReport(func(_ context.Context, change contract.Change) { // the wire's view
 		ids := change.Attributes
 		if !slices.Contains(ids, ccdef.AttrRemainingTime) {
 			return

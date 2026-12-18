@@ -30,7 +30,8 @@ type fakeBoolMeasurement struct{}
 func (fakeBoolMeasurement) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementOccupancy
 }
-func (fakeBoolMeasurement) MatterBoolValue() (value, observed bool) { return true, true }
+
+func (fakeBoolMeasurement) MatterBoolValue(context.Context) (value, observed bool) { return true, true }
 
 type fakeServer struct{ id uint32 }
 
@@ -185,7 +186,7 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 // TestClusterServersBridgedNodeHostTypeListedOnce verifies that a bridged
 // endpoint whose host device type is BridgedNode itself lists BridgedNode
 // once in its Descriptor's DeviceTypeList — the Descriptor keeps the first
-// entry of a device type (matter.js 0ceb202d packages/node/src/behaviors/
+// entry of a device type (matter.js db91886c packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:104-108).
 func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 	t.Parallel()

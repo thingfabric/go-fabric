@@ -153,7 +153,7 @@ func (s *DoorLockServer) handleSetWeekDaySchedule(ctx context.Context, fields an
 // administrator of another fabric with the command's privilege sets a
 // user's schedules, and in matter.js clears them too (:734-745;
 // R2-P6-acl-1566; #requireValidUser, DoorLockServer.ts:1365-1373 at
-// db021da0).
+// db91886c).
 func (s *DoorLockServer) setWeekDayScheduleLocked(ctx context.Context, req lockdef.SetWeekDayScheduleRequest) error {
 	maxSchedules, _ := s.uint8Attr(lockdef.AttrNumberOfWeekDaySchedulesSupportedPerUser)
 	if req.WeekDayIndex < 1 || req.WeekDayIndex > maxSchedules {

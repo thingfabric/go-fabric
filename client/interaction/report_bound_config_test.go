@@ -108,7 +108,7 @@ func TestPushedReportBoundFromSubscriptions(t *testing.T) {
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, MaxReportBytesPerSession: interaction.MaxAssemblyBytesPerSession})
 		subscribed(t, s, c, interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Updated:    func(*interaction.Report) error { return nil },
+			Updated:    func(context.Context, *interaction.Report) error { return nil },
 		}, 5)
 		s.push(t, 0x7001, im.OpcodeReportData, chunk) // the pushed report's first chunk holds the bound exactly
 		to := expectStatus(t, s, contract.StatusSuccess)

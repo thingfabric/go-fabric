@@ -14,9 +14,9 @@ import (
 // only right after a write path of the same attribute in the same write
 // interaction — across its chunks — and is answered BUSY otherwise, before
 // anything else is checked, leaving the marker where it was (matter.js
-// packages/node/src/node/server/InteractionServer.ts:511-531, the marker
-// previousProcessedAttributePath :456-458 kept across chunks, unchanged by
-// a BUSY path :529, at db021da0; issue 438).
+// packages/node/src/node/server/InteractionServer.ts:516-536, the marker
+// previousProcessedAttributePath :461-463 kept across chunks, unchanged by
+// a BUSY path :534, at db91886c; issue 438).
 func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))

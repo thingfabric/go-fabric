@@ -68,7 +68,7 @@ func changes(t *testing.T, srv contract.ClusterServer) *[]datatype.AttributeID {
 		t.Fatalf("%T reports no attribute changes", srv)
 	}
 	var got []datatype.AttributeID
-	stop := n.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
+	stop := n.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	t.Cleanup(stop)
 	return &got
 }
@@ -89,6 +89,6 @@ type emittedEvent struct {
 	priority contract.EventPriority
 }
 
-func (e *emitted) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (e *emitted) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	e.events = append(e.events, emittedEvent{endpoint, cluster, event, data, priority})
 }

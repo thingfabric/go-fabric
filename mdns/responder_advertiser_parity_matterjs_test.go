@@ -216,7 +216,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 			t.Run("it announces devices that start together in one announcement with each shared record once", func(t *testing.T) {
 				t.Parallel()
 				// Three advertisers on three ports started together
-				// (MdnsTest.ts:720-748 at db021da0): one publication,
+				// (MdnsTest.ts:722-750 at db91886c): one publication,
 				// split into datagrams by size, every SRV, the host
 				// addresses once.
 				r, w, _ := newWiredResponder(serverAddrs(withIPv4))
@@ -374,7 +374,7 @@ func TestMdnsAdvertisementHostOwnedByOS(t *testing.T) {
 // defaulted: an OS host name the system resolver does not answer for this
 // host gives way to the MAC-derived name, whose address records this
 // responder publishes and answers (ownsHost), as matter.js does on every
-// platform (MdnsServer.ts:80, :608-610 at db021da0); a served one is kept
+// platform (MdnsServer.ts:80, :608-610 at db91886c); a served one is kept
 // and its address records left to the OS responder. The verdict is taken
 // again on an interface change, and a moved host name is published on
 // every interface (MdnsServer.ts:40-43, :321-339).

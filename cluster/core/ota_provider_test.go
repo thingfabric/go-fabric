@@ -50,7 +50,7 @@ type otaStatusLog struct {
 	got []OTAUpdateStatus
 }
 
-func (l *otaStatusLog) add(_ OTAPeer, s OTAUpdateStatus, _ uint32) {
+func (l *otaStatusLog) add(_ context.Context, _ OTAPeer, s OTAUpdateStatus, _ uint32) {
 	l.mu.Lock()
 	l.got = append(l.got, s)
 	l.mu.Unlock()
@@ -246,11 +246,11 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 	// after the touch.
 	started := make(chan struct{})
 	var once sync.Once
-	off := f.bdx.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+	off := f.bdx.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		if p := s.Peer(); scope != otaScope || p.SessionID != sessionID || p.NodeID != datatype.NodeID(otaTestPeerNode) {
 			return
 		}
-		s.OnProgress(func(uint64, *uint64) { once.Do(func() { close(started) }) })
+		s.OnProgress(func(context.Context, uint64, *uint64) { once.Do(func() { close(started) }) })
 	})
 	defer off()
 	done = make(chan struct{})
@@ -361,7 +361,7 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 	if got := f.status.states(); !statusesEqual(got, want) {
 		t.Fatalf("states %v, want %v", got, want)
 	}
-	if f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken) != nil {
+	if f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken) != nil {
 		t.Fatal("Done left the attempt running (SoftwareUpdateManager.ts:1978-1979 at db91886c)")
 	}
 	// The token's attempt ended, so a second apply under it is an apply
@@ -575,10 +575,10 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 		{OTAUpdateApplying, OTAUpdateApplying},
 	} {
 		f := newOTAFixture(t, nil)
-		a := f.p.mgr.BeginQuery(otaTestPeer)
-		f.p.mgr.OfferUpdate(a, []byte{1, 2, 3}, 2)
-		f.p.mgr.ReportAttemptStatus(a, tc.state)
-		f.p.mgr.ReportAttemptStatus(a, OTAUpdateCancelled, OTAUpdateWaitForApply, OTAUpdateApplying, OTAUpdateDone, OTAUpdateCancelled)
+		a := f.p.mgr.BeginQuery(context.Background(), otaTestPeer)
+		f.p.mgr.OfferUpdate(context.Background(), a, []byte{1, 2, 3}, 2)
+		f.p.mgr.ReportAttemptStatus(context.Background(), a, tc.state)
+		f.p.mgr.ReportAttemptStatus(context.Background(), a, OTAUpdateCancelled, OTAUpdateWaitForApply, OTAUpdateApplying, OTAUpdateDone, OTAUpdateCancelled)
 		if got := a.Status(); got != tc.want {
 			t.Errorf("closed in %v: %v, want %v", tc.state, got, tc.want)
 		}
@@ -590,8 +590,9 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 // [OTAStandaloneManagerConfig].SessionActivity), a query on
 // another session cancels the running transfer only when the transfer's
 // session was last active before the query's — matter.js compares the two
-// sessions' activeTimestamp (OtaSoftwareUpdateProviderServer.ts:197-201
-// at db021da0; review II, F-db021da0-27). A transfer whose session heard
+// sessions' activeTimestamp (SoftwareUpdateManager.ts:1851-1855,
+// admitQuery, called from OtaSoftwareUpdateProviderServer.ts:188-194 at
+// db91886c; review II, F-db021da0-27). A transfer whose session heard
 // from the peer after the query's session did is not a reboot: Busy.
 func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	t.Parallel()

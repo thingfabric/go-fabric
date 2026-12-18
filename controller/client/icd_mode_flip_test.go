@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -31,8 +32,10 @@ func TestICDReportDrivenLITFlipKeepsSubscriptionLive(t *testing.T) {
 	)
 	record := func(active bool) { mu.Lock(); statuses = append(statuses, active); mu.Unlock() }
 	p := newICDPair(t, icdPairOptions{
-		cfg:        icdLITConfig(true),
-		controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) { observeHooks(r, nodeHooks{SubscriptionStatusChanged: record}) }},
+		cfg: icdLITConfig(true),
+		controller: fabrictest.ControllerOptions{Observe: func(r *client.Registry) {
+			observeHooks(r, nodeHooks{SubscriptionStatusChanged: record})
+		}},
 	})
 	forceSIT(t, p)
 	p.register(t, uncovered)
@@ -55,7 +58,7 @@ func TestICDReportDrivenLITFlipKeepsSubscriptionLive(t *testing.T) {
 	mu.Lock()
 	statuses = nil
 	mu.Unlock()
-	if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+	if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 		t.Fatal(err)
 	}
 	p.eventually(t, "the flip", w.RequiresAwait)

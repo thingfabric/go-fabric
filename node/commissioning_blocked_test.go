@@ -42,7 +42,7 @@ func TestCommissioningBlockedUncommissioned(t *testing.T) {
 	// Start decides on the own window and publishes its CM record before
 	// it returns (node.go, the own window at the end of Start); before
 	// review II, phase 5 a 200 ms sleep stood here (R2-P5-tassert-12).
-	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen() {
+	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("a blocked uncommissioned node opened its own window / advertised CM")
 	}
 	if err := n.OpenBasicWindow(ctx, randomCredentials(t, time.Minute)); !errors.Is(err, bridge.ErrCommissioningBlocked) || !errors.Is(err, errChainNotLoaded) {
@@ -79,7 +79,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 		t.Fatalf("OpenBasicWindow before the block: %v", err)
 	}
 	n.SetCommissioningBlocked(ctx, errChainNotLoaded)
-	if n.Bridge().CommissioningWindow().IsOpen() {
+	if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("the open window survived the block")
 	}
 
@@ -94,7 +94,7 @@ func TestCommissioningBlockedRefusesAdministrator(t *testing.T) {
 	if !errors.As(err, &se) || se.Status != contract.StatusFailure || se.ClusterStatus != nil {
 		t.Fatalf("OpenCommissioningWindow while blocked: %v, want FAILURE without a cluster status", err)
 	}
-	if n.Bridge().CommissioningWindow().IsOpen() {
+	if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Error("OpenCommissioningWindow opened a window while blocked")
 	}
 
@@ -137,7 +137,7 @@ func TestStartDoesNotOpenWindowWhenStoredFabricsFailToLoad(t *testing.T) {
 		t.Fatal("the incomplete Start left the node not serving")
 	}
 	// Decided in Start, as in TestCommissioningBlockedUncommissioned.
-	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen() {
+	if _, _, ok := commissionableRecord(adv); ok || n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("a node whose stored fabric failed to load opened its commissioning window")
 	}
 }

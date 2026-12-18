@@ -26,7 +26,7 @@ import (
 type g10Flow struct{}
 
 func (g10Flow) MatterMeasurementClass() contract.MeasurementClass { return contract.MeasurementFlow }
-func (g10Flow) MatterFloatValue() (float64, bool)                 { return 1, true }
+func (g10Flow) MatterFloatValue(context.Context) (float64, bool)  { return 1, true }
 
 // g10Singleton is a BasicInformation-id server: on the Aggregator it is a
 // misplaced RootNode singleton, which refuses the assembly in every mode.

@@ -29,7 +29,7 @@ const DefaultInterval = 60 * time.Second
 // runs — between [Watcher.Start] and [Watcher.Stop], matter.js's "while
 // observed" — and reports the names whose description changed. The first
 // snapshot after [Watcher.Start] only records the state (Network.ts:197-206
-// at db021da0); a name that appeared, disappeared or whose description
+// at db91886c); a name that appeared, disappeared or whose description
 // changed is reported, sorted (:208-213).
 //
 // Checks never overlap, so changed never runs concurrently with itself

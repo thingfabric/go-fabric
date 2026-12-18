@@ -62,6 +62,15 @@ type Config struct {
 	// claim, which the graph resolves to neither
 	// (matter.controller.topology.claim_collision); nil logs nothing.
 	Logger *slog.Logger
+	// Context carries the values the service's observers ([Service.OnChanged])
+	// get as their ctx and its refresh reads run under; only its values
+	// count — the service ends its own derivation at [Service.Close], so a
+	// cancellation or deadline it carries ends nothing. A host hands it
+	// the values of its controller's handler hook
+	// (controller.Config.HandlerContext); nil is context.Background().
+	// A rebuild collapses a burst of changes from many causes, so its
+	// observers get these values rather than any one cause's.
+	Context context.Context
 }
 
 // BorderRouters is what the service reads of a border-router registry —
@@ -148,7 +157,7 @@ type Service struct {
 	burst     time.Time // the first change the pending debounce collects
 	periodic  clock.Timer
 	inflight  *flight
-	observers map[int]func(Topology)
+	observers map[int]func(context.Context, Topology)
 	nextObs   int
 	sources   []Source
 	unwatchBR func()
@@ -157,6 +166,9 @@ type Service struct {
 	// logged are the claim collisions logged, by kind and value (logMu).
 	logMu  sync.Mutex
 	logged map[string]bool
+	// values is [Config].Context without its cancellation, the ctx of
+	// every observer call.
+	values context.Context //nolint:containedctx // the observers' context, Config.Context's values
 	life   context.Context //nolint:containedctx // the service's lifetime, cancelled by Close: a refresh's reads outlive their caller
 	cancel context.CancelFunc
 	// work counts the refreshes, the timer rebuilds and a refresh's read
@@ -210,11 +222,11 @@ func observeNodes(r *client.Registry, changed func()) (stop func()) {
 		return func() {}
 	}
 	stops := []func(){
-		r.OnNodeChanged(func(*client.Node) { changed() }),
-		r.OnNodeConnectionStateChanged(func(*client.Node, client.ConnectionState) { changed() }),
-		r.OnNodeCommissioned(func(*client.Node) { changed() }),
-		r.OnNodeDecommissioned(func(*client.Node) { changed() }),
-		r.OnNodeDeleted(func(*client.Node) { changed() }),
+		r.OnNodeChanged(func(context.Context, *client.Node) { changed() }),
+		r.OnNodeConnectionStateChanged(func(context.Context, *client.Node, client.ConnectionState) { changed() }),
+		r.OnNodeCommissioned(func(context.Context, *client.Node) { changed() }),
+		r.OnNodeDecommissioned(func(context.Context, *client.Node) { changed() }),
+		r.OnNodeDeleted(func(context.Context, *client.Node) { changed() }),
 	}
 	return func() {
 		for _, stop := range stops {
@@ -238,8 +250,12 @@ func newService(members func() []member, watch func(changed func()) (stop func()
 	if cfg.RefreshConcurrency <= 0 {
 		cfg.RefreshConcurrency = DefaultRefreshConcurrency
 	}
-	s := &Service{members: members, cfg: cfg, clk: clock.Or(cfg.Clock), observers: map[int]func(Topology){}}
-	s.life, s.cancel = context.WithCancel(context.Background())
+	s := &Service{members: members, cfg: cfg, clk: clock.Or(cfg.Clock), observers: map[int]func(context.Context, Topology){}}
+	s.values = context.Background()
+	if cfg.Context != nil {
+		s.values = context.WithoutCancel(cfg.Context)
+	}
+	s.life, s.cancel = context.WithCancel(s.values)
 	s.mu.Lock()
 	s.armPeriodicLocked()
 	s.mu.Unlock()
@@ -393,7 +409,9 @@ func (s *Service) Snapshot() Topology { return s.emitBuilt() }
 // goroutine of a [Service.Snapshot] call; it must not call
 // [Service.Refresh], which waits for that goroutine, nor
 // [Service.Snapshot], nor [Service.Close], which waits for the observers.
-func (s *Service) OnChanged(fn func(Topology)) (unsubscribe func()) {
+// ctx is [Config].Context without its cancellation, whatever caused the
+// rebuild.
+func (s *Service) OnChanged(fn func(ctx context.Context, t Topology)) (unsubscribe func()) {
 	s.mu.Lock()
 	id := s.nextObs
 	s.nextObs++
@@ -603,7 +621,7 @@ func (s *Service) emitBuilt() Topology {
 		s.mu.Unlock()
 		return t
 	}
-	obs := make([]func(Topology), 0, len(s.observers))
+	obs := make([]func(context.Context, Topology), 0, len(s.observers))
 	for _, id := range sortedKeys(s.observers) {
 		obs = append(obs, s.observers[id])
 	}
@@ -614,12 +632,12 @@ func (s *Service) emitBuilt() Topology {
 	}
 	s.lastHash = h
 	for _, fn := range obs {
-		fn(t)
+		fn(s.values, t)
 	}
 	return t
 }
 
-func sortedKeys(m map[int]func(Topology)) []int {
+func sortedKeys(m map[int]func(context.Context, Topology)) []int {
 	keys := make([]int, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

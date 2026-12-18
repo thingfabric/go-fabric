@@ -257,9 +257,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// Before the serve goroutines start: the first datagram they hand to
 	// a handler runs under the serve context, not under the fallback
 	// that never ends (review II, W2-conc-09).
-	b.mu.Lock()
-	b.handlerCtx = serveCtx
-	b.mu.Unlock()
+	b.setServeContext(serveCtx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -562,9 +560,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at db021da0: the runtime's
+	// a restart. The order is matter.js's at db91886c: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
-	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1097-1113
+	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 	// closeAllSessions) before the exchanges and the transports close
 	// (:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of
@@ -606,7 +604,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	b.tcpServeDone = nil
 	b.serveCancel = nil
 	b.serveDone = nil
-	// handlerCtx stays: the serve context, cancelled below. A handler
+	// The handler context stays: the serve context, cancelled below. A handler
 	// the ordered pool still dispatches after this point runs under a
 	// cancelled context instead of one that never ends.
 	b.pumpCancel = nil
@@ -753,11 +751,11 @@ func (b *Bridge) closeAdvertiser() {
 // on a bridge that is not started, nothing is sent (review II,
 // R2-P2-sess-03).
 //
-// Mirrors the flush of matter.js's shutdown at db021da0:
-// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1097-1113
+// Mirrors the flush of matter.js's shutdown at db91886c:
+// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205
 // closeAllSessions, which runs each session's closeSubscriptionsForShutdown
-// (NodeSession.ts:326-329, a flush through the session; the subscription
-// is closed without being terminated, ServerSubscription.ts:772-774) before
+// (NodeSession.ts:397-400, a flush through the session; the subscription
+// is closed without being terminated, ServerSubscription.ts:792-794) before
 // the session ends.
 func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 	b.mu.RLock()
@@ -870,6 +868,16 @@ func (b *Bridge) handlerBase() (context.Context, error) {
 	return context.WithoutCancel(derived), nil
 }
 
+// setServeContext installs the run's serve context and its values
+// ([serveContexts]).
+func (b *Bridge) setServeContext(serveCtx context.Context) {
+	values := context.WithoutCancel(serveCtx)
+	b.mu.Lock()
+	b.serve.handler = serveCtx
+	b.serve.values.Store(&values)
+	b.mu.Unlock()
+}
+
 // handlerContext returns the context every IM/SC handler call runs
 // under: the serve context of the current run, set before the serve
 // goroutines start and left in place — cancelled — by Stop. Returns
@@ -878,8 +886,8 @@ func (b *Bridge) handlerBase() (context.Context, error) {
 func (b *Bridge) handlerContext() context.Context {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	if b.handlerCtx != nil {
-		return b.handlerCtx
+	if b.serve.handler != nil {
+		return b.serve.handler
 	}
 	return context.Background()
 }
@@ -888,7 +896,14 @@ func (b *Bridge) handlerContext() context.Context {
 // (context.WithoutCancel): the host's values ([Config].HandlerContext)
 // for work that runs to its end even once Stop has cancelled the run —
 // a store write, a disconnect, an mDNS withdrawal, a fail-safe rollback.
-// What bounds such work is its own timeout, never the run (#814).
+// What bounds such work is its own timeout, never the run (#814). It
+// takes no lock: a caller may hold b.mu. Before the first Start it is
+// context.Background.
+//
+//nolint:contextcheck // the run's values, never a caller's: before the first Start there is no run, and context.Background stands in for it
 func (b *Bridge) runValues() context.Context {
-	return context.WithoutCancel(b.handlerContext())
+	if v := b.serve.values.Load(); v != nil {
+		return *v
+	}
+	return context.Background()
 }

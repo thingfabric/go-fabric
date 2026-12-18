@@ -59,7 +59,7 @@ type CASEOptions struct {
 	// Sigma1 only, as exchange.SendOptions RetransmissionTimeLimit and
 	// BackoffOffset: a connection's schedule ends an identical Sigma1
 	// after a time and continues the backoff with a fresh one
-	// (CaseClient.ts:62-63, :80-81, :410-414 at db021da0, matter.js #4794).
+	// (CaseClient.ts:62-63, :80-81, :410-414 at db91886c, matter.js #4794).
 	// A fresh Sigma1 is a new handshake attempt, not a new Sigma message.
 	InitialRetransmissionTimeLimit time.Duration
 	InitialBackoffOffset           int
@@ -81,7 +81,7 @@ type CASEOptions struct {
 // on a fresh exchange over a new unsecured session of mgr, and returns
 // the secure session, registered with mgr, and whether it was resumed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseClient.ts:54-385
-// (pair, #doPair) at db021da0:
+// (pair, #doPair) at db91886c:
 //
 //  1. a free session id; with a resumption record for (fabric, peer)
 //     Sigma1 offers resumption, otherwise it is the plain Sigma1, the
@@ -97,7 +97,7 @@ type CASEOptions struct {
 //     fabric and its chain verify (an ICAC's fabric must match the NOC's,
 //     mattercert's chain check, so the fabric's); Sigma3 and the Success
 //     status; the session's CATs are the responder NOC's (:285, :355 at
-//     db021da0, matter.js #4884 — the subject CATs of the requests the
+//     db91886c, matter.js #4884 — the subject CATs of the requests the
 //     peer sends over this session), as are the channel's peer CATs; a
 //     new record with the responder's resumption id and those CATs
 //     (:360-366);
@@ -308,16 +308,16 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	res, _ := init.Result()
 	c.warnNonCanonicalSerial(ctx, res.PeerNOC)
 	// The peer's CATs from its NOC are the session's (CaseClient.ts:285,
-	// :355 at db021da0); a configured set is not applied (:396-404).
+	// :355 at db91886c); a configured set is not applied (:396-404).
 	cats := res.PeerCATs
 	// The session is registered before Sigma3 goes out, establishing: a
 	// responder can send on its session as soon as its Success is out
-	// (matter.js registers it before sending the Success, CaseServer.ts:316,
-	// :332 at db021da0; connectedhomeip activates right after,
+	// (matter.js registers it before sending the Success, CaseServer.ts:314,
+	// :331 at db91886c; connectedhomeip activates right after,
 	// CASESession.cpp:2138, :2150 at 6170af84), and this manager reads
 	// that message on its listener goroutine while this one still waits
 	// for the Success — registered after the Success, as matter.js does
-	// (CaseClient.ts:336-369 at db021da0), the message met no session and
+	// (CaseClient.ts:336-369 at db91886c), the message met no session and
 	// was dropped, for good over TCP. Until the Success activates it the
 	// session delivers nothing it receives (it holds it) and is not listed
 	// among the peer's sessions; a Sigma3 that cannot be sent, a failure

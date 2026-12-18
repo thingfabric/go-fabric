@@ -1129,8 +1129,8 @@ func TestManager_ClosePeer_DecrementsFabricQuota(t *testing.T) {
 // TestTick_UrgentEventAndDirty_OneReport verifies that an urgent event and
 // a dirty attribute owed inside the MinIntervalFloor window leave together
 // when the floor ends: one reporter call, carrying both, and no second
-// report a tick or a floor later. matter.js ServerSubscription.ts:539-555
-// at db021da0 (#sendUpdate takes the attribute filter and the events'
+// report a tick or a floor later. matter.js ServerSubscription.ts:543-560
+// at db91886c (#sendUpdate takes the attribute filter and the events'
 // minimum number in one pass). Until review II (W2-conc-04, W2-conc-05)
 // the Critical event went out inside the floor and the attribute a floor
 // after it.
@@ -1230,7 +1230,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 // the ceiling below the subscriber's floor: a min=10, max=30 request against
 // a cfg.MaxIntervalCeiling=5 manager is accepted with max=10, as matter.js
 // raises MaxInterval back to the floor after its publisher cap
-// (packages/node/src/node/server/ServerSubscription.ts:324-343 at db021da0).
+// (packages/node/src/node/server/ServerSubscription.ts:327-346 at db91886c).
 // The manager's own floor above the capped ceiling still inverts the
 // cadence and is refused with ErrCadenceInvertedAfterClamp.
 func TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp(t *testing.T) {

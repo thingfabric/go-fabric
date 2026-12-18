@@ -23,7 +23,7 @@ type updateEvents struct {
 
 // add records ev; the statuses the provider reports (UpdateStatus) are
 // left to the cases that count them (otaRig.record).
-func (u *updateEvents) add(ev softwareupdate.UpdateEvent) {
+func (u *updateEvents) add(_ context.Context, ev softwareupdate.UpdateEvent) {
 	if ev.Kind == softwareupdate.UpdateStatus {
 		return
 	}
@@ -55,7 +55,7 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 
 // TestOTAObserveAppliedUpdate: the observer of a queued and applied
 // update — consent, announcement, the BDX download, apply, the applied
-// notification (OtaTest.ts:91 at db021da0) — sees the consent, the
+// notification (OtaTest.ts:262 at db91886c) — sees the consent, the
 // update queued (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
 // db91886c), its transfer started (the provider's Downloading at the
 // BDX session start, OtaSoftwareUpdateProviderServer.ts:271-279), its

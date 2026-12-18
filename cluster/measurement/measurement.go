@@ -291,7 +291,7 @@ func (s *TemperatureServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		// service. (nil, false) would signal UnsupportedAttribute and abort the
 		// HAP build with HAPErrorDomain Code=24. See climate/matter.go for the
 		// full rationale.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -379,7 +379,7 @@ func (s *HumidityServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -470,7 +470,7 @@ func (s *IlluminanceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -569,7 +569,7 @@ func (s *PressureServer) MatterRead(ctx context.Context, attrID datatype.Attribu
 	switch attrID {
 	case attrMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -779,7 +779,8 @@ func (s *ElectricalPowerServer) MatterDataVersion() datatype.DataVersion { retur
 // without this the endpoint's OnOff notifier (which filters to its own cluster)
 // would never mark ActivePower dirty and the controller would only ever see the
 // value on a read. Returns a no-op unsubscribe when the source cannot notify.
-func (s *ElectricalPowerServer) OnMatterValueChanged(cb func()) func() {
+// cb gets the context the source notifies under.
+func (s *ElectricalPowerServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
 	if n, ok := s.src.(contract.ChangeNotifier); ok && n != nil {
 		return n.OnMatterValueChanged(cb)
 	}
@@ -802,7 +803,7 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 		return elPwrAccuracy(s.dc), true
 	case attrElPwrActivePower:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -811,17 +812,17 @@ func (s *ElectricalPowerServer) MatterRead(ctx context.Context, attrID datatype.
 		// Null rather than UnsupportedAttribute when the device does not
 		// report the parameter: the attribute is specified for the cluster,
 		// the reading is what is missing. See TemperatureServer.MatterRead.
-		return s.scaled(func() (float64, bool) { return s.readings.Voltage() }, 1000, -elPwrReadingBound, elPwrReadingBound), true
+		return s.scaled(func() (float64, bool) { return s.readings.Voltage(ctx) }, 1000, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrActiveCurrnt:
 		// CURRENT is reported in milliamperes and the attribute is
 		// milliamperes (spec §2.13.6.5), so no scaling. Verified against the
 		// reference stack, which types it UnitOfElectricCurrent.MILLIAMPERE.
-		return s.scaled(func() (float64, bool) { return s.readings.Current() }, 1, -elPwrReadingBound, elPwrReadingBound), true
+		return s.scaled(func() (float64, bool) { return s.readings.Current(ctx) }, 1, -elPwrReadingBound, elPwrReadingBound), true
 	case attrElPwrFrequency:
 		if s.dc { // "[ALTC]": not served under DIRC
 			return nil, false
 		}
-		return s.scaled(func() (float64, bool) { return s.readings.Frequency() }, 1000, 0, elPwrFrequencyMax), true
+		return s.scaled(func() (float64, bool) { return s.readings.Frequency(ctx) }, 1000, 0, elPwrFrequencyMax), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst().ReadGlobal(attrID)
 	}
@@ -848,7 +849,7 @@ func (s *ElectricalPowerServer) MatterInvoke(_ context.Context, cmdID datatype.C
 // Power Measurement cluster reports on change: every reading it serves —
 // Voltage, ActiveCurrent, ActivePower and Frequency, each of the quieter
 // quality (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :70-71, :94-95 at db021da0), which the bridge reports through
+// :58-59, :70-71, :94-95 at db91886c), which the bridge reports through
 // its throttle. A reading the source does not carry reads null and never
 // changes.
 func (s *ElectricalPowerServer) MatterDescribe() contract.ClusterDescription {
@@ -894,7 +895,7 @@ func elPwrAccuracyOf(t epmdef.MeasurementTypeEnum, lo, hi int64) AccuracyStruct 
 // "-2^62 to 2^62" for Voltage, ActiveCurrent and ActivePower, "0 to
 // 1000000" for Frequency (matter.js packages/model/src/standard/elements/
 // electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// db021da0).
+// db91886c).
 const (
 	elPwrReadingBound int64 = 1 << 62
 	elPwrFrequencyMax int64 = 1_000_000
@@ -968,7 +969,8 @@ func (s *ElectricalEnergyServer) MatterDataVersion() datatype.DataVersion { retu
 // forwarding the wrapped source's notifier, so an ENERGY_COUNTER push on the
 // sibling meter channel drives a proactive CumulativeEnergyImported report. See
 // [ElectricalPowerServer.OnMatterValueChanged] for the cross-channel rationale.
-func (s *ElectricalEnergyServer) OnMatterValueChanged(cb func()) func() {
+// cb gets the context the source notifies under.
+func (s *ElectricalEnergyServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
 	if n, ok := s.src.(contract.ChangeNotifier); ok && n != nil {
 		return n.OnMatterValueChanged(cb)
 	}
@@ -1001,7 +1003,7 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 		}, true
 	case attrElEnCumulativeImported:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -1130,17 +1132,18 @@ func (s *AirQualityServer) MatterRead(ctx context.Context, attrID datatype.Attri
 		// Unlike the measurement clusters this attribute is not
 		// nullable — the enum carries its own Unknown member, so a
 		// source without a reading yet reports Unknown rather than nil.
-		return s.level(), true
+		return s.level(ctx), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
 
-// level grades the current reading into an AirQualityEnum member.
-func (s *AirQualityServer) level() uint8 {
+// level grades the current reading, read under ctx, into an
+// AirQualityEnum member.
+func (s *AirQualityServer) level(ctx context.Context) uint8 {
 	bands, graded := airQualityBands(s.class)
-	v, ok := s.src.MatterFloatValue()
+	v, ok := s.src.MatterFloatValue(ctx)
 	if !ok || !graded || math.IsNaN(v) {
 		return airQualityUnknown
 	}
@@ -1236,7 +1239,7 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 	switch attrID {
 	case attrConcMeasuredValue:
 		// Value temporarily unavailable — return (nil, true); see TemperatureServer.MatterRead.
-		v, ok := s.src.MatterFloatValue()
+		v, ok := s.src.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			return nil, true
 		}
@@ -1258,27 +1261,28 @@ func (s *concentrationServer) MatterRead(ctx context.Context, attrID datatype.At
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return s.inst.ReadGlobal(attrID)
 	}
-	return s.readSelected(attrID)
+	return s.readSelected(ctx, attrID)
 }
 
-// readSelected reads the attributes the selection gates.
-func (s *concentrationServer) readSelected(attrID datatype.AttributeID) (any, bool) {
+// readSelected reads the attributes the selection gates; the source is
+// read under ctx, the read's.
+func (s *concentrationServer) readSelected(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if !s.inst.Serves(attrID) {
 		return nil, false
 	}
 	switch attrID {
 	case attrConcPeakMeasuredValue:
-		r := concentrationReadingsOf(s.src)
+		r := concentrationReadingsOf(ctx, s.src)
 		return concentrationValue(r.Peak, r.PeakObserved), true
 	case attrConcPeakMeasuredValueWindow:
 		return s.sel.PeakWindow, true
 	case attrConcAverageMeasuredValue:
-		r := concentrationReadingsOf(s.src)
+		r := concentrationReadingsOf(ctx, s.src)
 		return concentrationValue(r.Average, r.AverageObserved), true
 	case attrConcAverageMeasuredValueWindow:
 		return s.sel.AverageWindow, true
 	case attrConcLevelValue:
-		return concentrationLevel(s.sel, concentrationReadingsOf(s.src).Level), true
+		return concentrationLevel(s.sel, concentrationReadingsOf(ctx, s.src).Level), true
 	}
 	return nil, false
 }
@@ -1404,7 +1408,7 @@ func NewPM10Concentration(cfg ConcentrationConfig) (*PM10ConcentrationServer, er
 // battery reading; its current type and its Description "Mains power" are
 // matter.js PowerSourceServer.initialize's defaults for WIRED
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46,
-// :57-61 at db021da0).
+// :57-61 at db91886c).
 //
 // PowerSourceServer keeps its own [contract.DataVersionTracker] and implements
 // [contract.ClusterDataVersion]. See TemperatureServer for the
@@ -1505,10 +1509,11 @@ func NewPowerSource(cfg PowerSourceConfig) (*PowerSourceServer, error) {
 // changes and a subscribed controller sees BatPercentRemaining or
 // BatReplacementNeeded only on a read. matter.js reports every change of a
 // behavior's state through its own Datasource
-// (packages/node/src/behavior/state/managed/Datasource.ts:268-270 at
-// db021da0, the onChange callback). Returns a no-op unsubscribe when the
+// (packages/node/src/behavior/state/managed/Datasource.ts:369-371 at
+// db91886c, the onChange callback). Returns a no-op unsubscribe when the
 // source cannot notify.
-func (s *PowerSourceServer) OnMatterValueChanged(cb func()) func() {
+// cb gets the context the source notifies under.
+func (s *PowerSourceServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
 	var src any
 	switch {
 	case s.floatSrc != nil:
@@ -1576,7 +1581,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		if s.src == nil {
 			return batChargeOK, true
 		}
-		v, ok := s.src.MatterBoolValue()
+		v, ok := s.src.MatterBoolValue(ctx)
 		if !ok {
 			return batChargeOK, true
 		}
@@ -1593,7 +1598,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		if s.floatSrc == nil {
 			return nil, false
 		}
-		v, ok := s.floatSrc.MatterFloatValue()
+		v, ok := s.floatSrc.MatterFloatValue(ctx)
 		if !ok || math.IsNaN(v) { // a NaN reading is no reading (W3-club1-07)
 			// Present but currently unknown — quality X permits null.
 			return nil, true
@@ -1606,7 +1611,7 @@ func (s *PowerSourceServer) MatterRead(ctx context.Context, attrID datatype.Attr
 		if s.src == nil {
 			return false, true
 		}
-		v, ok := s.src.MatterBoolValue()
+		v, ok := s.src.MatterBoolValue(ctx)
 		if !ok {
 			return false, true
 		}
@@ -1765,8 +1770,8 @@ type energyOf struct {
 	r contract.ElectricalReadings
 }
 
-// MatterFloatValue returns the group's energy counter.
-func (e energyOf) MatterFloatValue() (float64, bool) { return e.r.Energy() }
+// MatterFloatValue returns the group's energy counter, read under ctx.
+func (e energyOf) MatterFloatValue(ctx context.Context) (float64, bool) { return e.r.Energy(ctx) }
 
 // MatterMeasurementClass reports the group's class; the adapter changes which
 // reading is surfaced, not what the source is.
@@ -1776,7 +1781,8 @@ func (e energyOf) MatterMeasurementClass() contract.MeasurementClass {
 
 // OnMatterValueChanged forwards the group's notifier so the energy cluster is
 // marked dirty when any member updates.
-func (e energyOf) OnMatterValueChanged(cb func()) func() {
+// cb gets the context the source notifies under.
+func (e energyOf) OnMatterValueChanged(cb func(ctx context.Context)) func() {
 	if n, ok := e.r.(contract.ChangeNotifier); ok && n != nil {
 		return n.OnMatterValueChanged(cb)
 	}

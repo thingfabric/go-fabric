@@ -3,13 +3,13 @@
 
 package commissioner
 
-// Ports of matter.js at b25ed960, on a scripted device that answers the
+// Ports of matter.js at db91886c, on a scripted device that answers the
 // attestation and CSR commands with a real test chain:
 // packages/node/test/node/CsrNonceCommissioningTest.ts (a device that signs
 // NOCSRElements over another CSRNonce stops the commissioning with the
 // NocsrError CsrNonceMismatch), and the describe "BasicInformation VendorID
 // that does not match the CD" of
-// packages/node/test/node/ClientAttestationTest.ts:549-591, which matter.js
+// packages/node/test/node/ClientAttestationTest.ts:588-630, which matter.js
 // runs through a commissioning on its MockSite and this port runs through
 // the flow's attestation step.
 
@@ -226,7 +226,7 @@ func TestCsrNonceCommissioningParity(t *testing.T) {
 // TestCertificatesRequiresTheDACKey: the CSR step without the DAC key the
 // attestation step keeps is the flow's own defect, not a commissioning
 // error, and no CSRResponse is validated without the key
-// (ControllerCommissioningFlow.ts:1450-1452 at b25ed960, an InternalError).
+// (ControllerCommissioningFlow.ts:1522-1524 at db91886c, an InternalError).
 func TestCertificatesRequiresTheDACKey(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)
@@ -242,7 +242,7 @@ func TestCertificatesRequiresTheDACKey(t *testing.T) {
 
 // TestClientAttestationBasicInformationVendorIDParity is the describe
 // "BasicInformation VendorID that does not match the CD"
-// (ClientAttestationTest.ts:549-591 at b25ed960): the device reports
+// (ClientAttestationTest.ts:588-630 at db91886c): the device reports
 // VendorID 0xFFF2 while its CD names 0xFFF1.
 func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	t.Parallel()
@@ -261,7 +261,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	t.Run("reports CertificationDeclarationFieldMismatch, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		var judged []attestation.Finding
-		_, _, err := run(t, trusted(), attestation.Policy{Decide: func(fs []attestation.Finding) (bool, string, error) {
+		_, _, err := run(t, trusted(), attestation.Policy{Decide: func(_ context.Context, fs []attestation.Finding) (bool, string, error) {
 			judged = fs
 			return false, "", nil
 		}})
@@ -281,7 +281,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch, callback accepts → commissioning proceeds", func(t *testing.T) {
 		t.Parallel()
-		f, _, err := run(t, trusted(), attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return true, "", nil }})
+		f, _, err := run(t, trusted(), attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }})
 		if err != nil {
 			t.Fatalf("deviceAttestation = %v, want it accepted", err)
 		}

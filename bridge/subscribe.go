@@ -43,7 +43,7 @@ var (
 // retransmission backoff, see [Bridge.chunkStatusResponseTimeout].
 // chunkStatusResponseReliable is the term that replaces the backoff over a
 // reliable connection (TCP, BLE): matter.js takes max(30 s, expected
-// processing time) there (MRP.ts:90-92, :111-113 at db021da0).
+// processing time) there (MRP.ts:90-92, :111-113 at db91886c).
 const (
 	chunkStatusResponseExpectedProcessing = 2 * time.Second
 	chunkStatusResponseBuffer             = 5 * time.Second
@@ -55,21 +55,21 @@ const (
 // one ReportData chunk before abandoning the interaction — the ongoing
 // report and the read and initial-report chunks. Takes matter.js's bound
 // for this wait — MRP.maxPeerResponseTimeOf for a UDP/MRP session
-// (MRP.ts:100-108 at db021da0): this node's own retransmission schedule on
+// (MRP.ts:100-108 at db91886c): this node's own retransmission schedule on
 // its own session intervals, active at first and idle once the wait passes
 // its active threshold, with its sender-side pad (maxResponseTimeOf,
 // :198-224), plus the default expected processing time and the response
 // buffer — and adds the formula's peer term, the peer's retransmission
 // schedule, which matter.js leaves at 0 for this wait
-// (packages/protocol/src/protocol/MessageExchange.ts:878-885 passes
-// undefined for includeMaximumSendingTime, :882; MessageChannel.ts:239-240
+// (packages/protocol/src/protocol/MessageExchange.ts:900-907 passes
+// undefined for includeMaximumSendingTime, :904; MessageChannel.ts:239-240
 // then hands no peerSessionParameters; MRP.ts:102 makes the term 0 — review
 // II, R2-P6-par-0707): the module's one timer runs from the send, not
 // from the report's acknowledgement (notes/parity/by_design.md,
 // BD-Matter-Subscription-ReportWaitBound; review II, R2-P1-req2-12).
 //
 // The peer's schedule is summed with matter.js's formula for a peer
-// (MRP.ts:101-102, :198-224 at db021da0): on the peer's idle interval,
+// (MRP.ts:101-102, :198-224 at db91886c): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
 // ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
@@ -81,7 +81,7 @@ const (
 // Over a reliable connection (TCP, BLE) no retransmission runs: the bound
 // is max(30 s, the expected processing time) plus the response buffer,
 // 35 s, as matter.js's maxPeerResponseTimeOf for such a channel (MRP.ts:90-92,
-// :111-113 at db021da0). route is where the wait's message went (nil: a
+// :111-113 at db91886c). route is where the wait's message went (nil: a
 // UDP peer).
 //
 // A test may pin the bound through reporter.chunkTimeoutOverride;
@@ -211,7 +211,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		m.SetOnSubscriptionClosed(func(subID uint32) {
 			b.signalSubscription(pairsignal.SubscriptionClosed, subID, "", 0)
 			b.releaseSubscriptionRouting(subID)
-			b.recordSubscriptionsActive(m)
+			b.recordSubscriptionsActive(b.runValues(), m)
 		})
 		// A terminated subscription is forgotten; one closed with its
 		// session stays recorded for re-establishment after a restart
@@ -219,7 +219,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) error {
 		// also starts its fabric's "reconnect" broadcast so the
 		// controller finds the bridge again: matter.js
 		// packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179 at
-		// db021da0 (subscriptionsChanged: operational, isTerminated and a
+		// db91886c (subscriptionsChanged: operational, isTerminated and a
 		// fabric → #advertiseFabric(session.fabric, "reconnect"), whose
 		// Advertiser.advertise starts the fabric's advertisement,
 		// Advertiser.ts:32-43, without resetting a running schedule,
@@ -350,7 +350,7 @@ func (b *Bridge) subscribeWith(
 	req im.SubscribeRequest,
 ) error {
 	// The order is matter.js InteractionServer.handleSubscribeRequest's
-	// at db021da0 (F-db021da0-14, review II R2-P2-sess-04): the path
+	// at db91886c (F-db021da0-14, review II R2-P2-sess-04): the path
 	// count (:635-641), the KeepSubscriptions=false teardown (:647-665),
 	// the request naming no path (:667-672), the illegal paths
 	// (validateReadPaths, :699). A request refused for naming no path or
@@ -373,7 +373,7 @@ func (b *Bridge) subscribeWith(
 	b.teardownForSubscribe(src, requestHdr, req)
 
 	// A Subscribe naming no attribute and no event paths at all is
-	// InvalidAction — matter.js InteractionServer.ts:667-672 at db021da0 ("No
+	// InvalidAction — matter.js InteractionServer.ts:672-677 at db91886c ("No
 	// attributes or events requested").
 	if len(req.AttributeRequests) == 0 && len(req.EventRequests) == 0 {
 		return b.rejectSubscribeInvalidAction(src, requestHdr, proto, "empty")
@@ -383,7 +383,7 @@ func (b *Bridge) subscribeWith(
 	// (wildcard cluster + concrete non-global attribute, or wildcard
 	// cluster + concrete event) before building any report. Mirrors
 	// matter.js InteractionServer.ts validateReadPaths (#3926, Matter
-	// §8.4.3.2; :138, called for a subscribe at :699 at db021da0), which
+	// §8.4.3.2; :138, called for a subscribe at :704 at db91886c), which
 	// gates Read and Subscribe through the same check.
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return b.rejectSubscribeStatus(src, requestHdr, proto, "path", status)
@@ -417,9 +417,9 @@ func (b *Bridge) subscribeWith(
 	// goes out after the priming report, instead of falling between the
 	// read and the admission unseen. matter.js attaches the subscription's
 	// change handlers before it reads the initial report
-	// (ServerSubscription.ts:731-739 sendInitialReport at db021da0) and
+	// (ServerSubscription.ts:751-759 sendInitialReport at db91886c) and
 	// clears the peer's other subscriptions before that
-	// (InteractionServer.ts:647-662); the re-establishment after a restart
+	// (InteractionServer.ts:652-667); the re-establishment after a restart
 	// (subscription_reestablish.go) already admits first.
 	var stamp im.ReportData
 	subID, regErr := b.registerSubscription(src, requestHdr, proto, req, &stamp)
@@ -462,7 +462,7 @@ func (b *Bridge) subscribeWith(
 	}()
 	// A Subscribe whose (possibly wildcard) paths match zero attributes
 	// AND zero events cannot be established — matter.js
-	// ServerSubscription.ts:707-711 at db021da0 rejects it with InvalidAction, after
+	// ServerSubscription.ts:727-731 at db91886c rejects it with InvalidAction, after
 	// the admission above as there. The match is taken BEFORE
 	// DataVersionFilter suppression, so a legitimately quiet re-subscribe
 	// (all clusters cached) still establishes. It is decided before the
@@ -498,7 +498,7 @@ func (b *Bridge) subscribeWith(
 	b.logger.DebugContext(ctx, "matter.tx.subscribe.initial_reports",
 		slog.Int("subscription_id", int(subID)),
 		slog.Int("initial_reports", attributes.reports))
-	if err := b.sendSubscribeResponse(src, requestHdr, proto, req, subID, primed); err != nil {
+	if err := b.sendSubscribeResponse(ctx, src, requestHdr, proto, req, subID, primed); err != nil {
 		b.abandonPrimingSubscription(subID)
 		return err
 	}

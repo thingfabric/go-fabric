@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // PositioningVentilationFeatures is the feature set a garage drive with
@@ -263,8 +264,10 @@ func (s *ControlServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHa
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
 // on ([specserver.Events.EmitEvent]): the call the typed Record<Event> makes.
-func (s *ControlServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// ctx is the host's, entered by the emit as [specserver.Events.EmitEvent]
+// enters it.
+func (s *ControlServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
@@ -473,7 +476,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 		// happened.
 		return fmt.Errorf("closure: MoveTo: %w", err)
 	}
-	s.recordMove(target, latch, speed, stateReports, currentReports)
+	s.recordMove(ctx, target, latch, speed, stateReports, currentReports)
 	return nil
 }
 
@@ -485,7 +488,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 // this write: a MainState it reported stays (stateReports moved), and a
 // target the position or latch it reported already fulfils is not left
 // outstanding (currentReports moved; the arrival rule of setCurrent).
-func (s *ControlServer) recordMove(target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
+func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum, stateReports, currentReports uint64) {
 	s.mu.Lock()
 	if target != nil {
 		t := *target
@@ -506,7 +509,7 @@ func (s *ControlServer) recordMove(target *closuredef.TargetPositionEnum, latch 
 		attrs = []datatype.AttributeID{closuredef.AttrMainState, closuredef.AttrOverallTargetState}
 	}
 	s.mu.Unlock()
-	s.NotifyFrom(contract.OriginCommand, attrs...)
+	s.NotifyFrom(ctx, contract.OriginCommand, attrs...)
 }
 
 // drive hands a checked MoveTo to the mover in the order a drive carries
@@ -581,7 +584,7 @@ func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 	if written {
-		s.NotifyFrom(contract.OriginCommand, closuredef.AttrMainState)
+		s.NotifyFrom(ctx, contract.OriginCommand, closuredef.AttrMainState)
 	}
 	return nil
 }
@@ -638,7 +641,7 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 	}
 	s.mu.Unlock()
 	if written {
-		s.NotifyFrom(contract.OriginCommand, closuredef.AttrMainState)
+		s.NotifyFrom(ctx, contract.OriginCommand, closuredef.AttrMainState)
 	}
 	return nil
 }
@@ -703,7 +706,11 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 // OpenedForVentilation without Ventilation — changes nothing and is
 // [specserver.ErrInvalidValue]: the check of OverallCurrentState through
 // [closuredef.Wrap]'s Set.
-func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) SetCurrentPosition(ctx context.Context, pos *closuredef.CurrentPositionEnum) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	st := s.currentStateLocked()
 	s.mu.Unlock()
@@ -711,7 +718,7 @@ func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) 
 	if _, err := s.inst.CheckSet(closuredef.AttrOverallCurrentState, *st, nil); err != nil {
 		return fmt.Errorf("closure: CurrentPosition: %w", err)
 	}
-	s.setCurrent(nil, currentReport{position: pos, setPosition: true})
+	s.setCurrent(ctx, nil, currentReport{position: pos, setPosition: true})
 	return nil
 }
 
@@ -721,11 +728,14 @@ func (s *ControlServer) SetCurrentPosition(pos *closuredef.CurrentPositionEnum) 
 // clears its Position; SecureState follows ([ControlServer.SetCurrentPosition]).
 // Without MotionLatching it changes nothing and is
 // [specserver.ErrNotServed].
-func (s *ControlServer) SetCurrentLatch(latch *bool) error {
+//
+// ctx is the host's, entered as [ControlServer.SetCurrentPosition] enters it.
+func (s *ControlServer) SetCurrentLatch(ctx context.Context, latch *bool) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.has(closuredef.FeatureMotionLatching) {
 		return fmt.Errorf("%w: closure: Latch without MotionLatching", specserver.ErrNotServed)
 	}
-	s.setCurrent(nil, currentReport{latch: latch, setLatch: true})
+	s.setCurrent(ctx, nil, currentReport{latch: latch, setLatch: true})
 	return nil
 }
 
@@ -733,14 +743,17 @@ func (s *ControlServer) SetCurrentLatch(latch *bool) error {
 // Speed ([specserver.ErrNotServed]), or with a value outside the enum
 // ([specserver.ErrInvalidValue]), it changes nothing (chip refuses an
 // unknown speed, ClosureControlCluster.cpp:357-359 at 6170af84).
-func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) error {
+//
+// ctx is the host's, entered as [ControlServer.SetCurrentPosition] enters it.
+func (s *ControlServer) SetCurrentSpeed(ctx context.Context, speed closuredef.ThreeLevelAutoEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.has(closuredef.FeatureSpeed) {
 		return fmt.Errorf("%w: closure: Speed without the Speed feature", specserver.ErrNotServed)
 	}
 	if speed > closuredef.ThreeLevelAutoHigh {
 		return fmt.Errorf("%w: closure: Speed %d", specserver.ErrInvalidValue, speed)
 	}
-	s.setCurrent(nil, currentReport{speed: &speed})
+	s.setCurrent(ctx, nil, currentReport{speed: &speed})
 	return nil
 }
 
@@ -756,10 +769,10 @@ type currentReport struct {
 // setCurrent applies r, derives SecureState and clears what an arrival
 // fulfils in OverallTargetState; tx is the host set it is a part of
 // (internal/changetx), nil outside one.
-func (s *ControlServer) setCurrent(tx *changetx.Tx, r currentReport) {
+func (s *ControlServer) setCurrent(ctx context.Context, tx *changetx.Tx, r currentReport) {
 	var events []pendingEvent
-	defer func() { s.emit(events) }()
-	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState)
+	defer func() { s.emit(ctx, events) }()
+	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.currentReports++
@@ -863,7 +876,7 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 
 // secureLocked derives SecureState (matter.js closure-control.element.ts:135-138
-// at b25ed960) by the rules of closure-control.resource.ts:483-501 (Position
+// at db91886c) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
 // :491; true, false and null, :495-501):
 // unknown while the position is, false away from FullyClosed, and at
@@ -919,26 +932,30 @@ func (s *ControlServer) reportMainStateLocked(state closuredef.MainStateEnum) {
 // Calibrating, Protected or Disengaged without Calibration, Protection or
 // ManuallyOperable — changes nothing and is [specserver.ErrInvalidValue],
 // as [closuredef.Wrap]'s Set refuses it.
-func (s *ControlServer) SetMainState(state closuredef.MainStateEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) SetMainState(ctx context.Context, state closuredef.MainStateEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if _, err := s.inst.CheckSet(closuredef.AttrMainState, uint8(state), nil); err != nil {
 		return fmt.Errorf("closure: MainState %d: %w", state, err)
 	}
-	s.setMainState(nil, state)
+	s.setMainState(ctx, nil, state)
 	return nil
 }
 
 // setMainState is [ControlServer.SetMainState] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainStateEnum) {
+func (s *ControlServer) setMainState(ctx context.Context, tx *changetx.Tx, state closuredef.MainStateEnum) {
 	s.mu.Lock()
 	prev := s.mainState
 	s.reportMainStateLocked(state)
 	s.mu.Unlock()
 	if prev != state {
-		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
+		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState)
 	}
 	if prev == closuredef.MainStateMoving && state == closuredef.MainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
-		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
+		s.emit(ctx, []pendingEvent{{closuredef.EventMovementCompleted, closuredef.MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
 	}
 }
 
@@ -946,11 +963,15 @@ func (s *ControlServer) setMainState(tx *changetx.Tx, state closuredef.MainState
 // "max 10[all]" constraint, or with an error the definition refuses, is
 // not cut down: it changes nothing and is the error
 // ([specserver.ErrInvalidValue]).
-func (s *ControlServer) SetErrorList(list []closuredef.ClosureErrorEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) SetErrorList(ctx context.Context, list []closuredef.ClosureErrorEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if err := s.checkErrorList(list); err != nil {
 		return err
 	}
-	s.setErrorList(nil, list)
+	s.setErrorList(ctx, nil, list)
 	return nil
 }
 
@@ -969,10 +990,10 @@ func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error
 // setErrorList is [ControlServer.SetErrorList] as a part of the host set
 // tx collects (internal/changetx); nil outside one. The caller checked
 // list.
-func (s *ControlServer) setErrorList(tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
+func (s *ControlServer) setErrorList(ctx context.Context, tx *changetx.Tx, list []closuredef.ClosureErrorEnum) {
 	s.mu.Lock()
 	s.errorList = make([]closuredef.ClosureErrorEnum, len(list))
 	copy(s.errorList, list)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrCurrentErrorList)
 }

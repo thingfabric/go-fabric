@@ -23,8 +23,10 @@ type SubscriptionsConfig struct {
 	// arriving on one of its subscriptions, with the session it arrived
 	// over; a priming report does not call it, and a panic in it is
 	// logged and contained — matter.js ClientSubscriptions.reportStarted
-	// (ClientSubscriptions.ts:152-158).
-	ReportStarted func(s *exchange.Session)
+	// (ClientSubscriptions.ts:152-158). ctx is the handler base
+	// (BaseContext without its cancellation), as for the callbacks of a
+	// [SubscribeRequest].
+	ReportStarted func(ctx context.Context, s *exchange.Session)
 	// MaxReportBytesPerSession bounds the report chunks a session's
 	// interactions hold while the rest of their chunks arrive, each charged
 	// its payload and decoded elements ([DefaultMaxReportBytesPerSession],
@@ -49,12 +51,12 @@ type SubscriptionsConfig struct {
 // user-facing subscriptions, the peer subscriptions by (peer,
 // subscription id) the inbound reports are routed by, and the liveness
 // timer. One serves a controller (one exchange manager). It is matter.js
-// ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-278
-// at db021da0). It is safe for concurrent use.
+// ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
+// at db91886c). It is safe for concurrent use.
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
-	reportStarted func(s *exchange.Session)
+	reportStarted func(ctx context.Context, s *exchange.Session)
 	// maxReport is [SubscriptionsConfig].MaxReportBytesPerSession.
 	maxReport int
 
@@ -71,6 +73,9 @@ type Subscriptions struct {
 	// stop (readingAbortSignal, :65-71).
 	readingCtx    context.Context
 	readingCancel context.CancelFunc
+	// values is the handler base the callbacks of the registry's
+	// subscriptions get: BaseContext without its cancellation.
+	values context.Context
 }
 
 // NewSubscriptions returns an empty registry.
@@ -96,8 +101,22 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 	if base == nil {
 		base = context.Background()
 	}
-	r.readingCtx, r.readingCancel = context.WithCancel(context.WithoutCancel(base))
+	r.values = context.WithoutCancel(base)
+	r.readingCtx, r.readingCancel = context.WithCancel(r.values)
 	return r
+}
+
+// BaseContext is the handler base: [SubscriptionsConfig].BaseContext
+// without its cancellation, context.Background() on a nil registry. It is
+// the context every callback of the registry's subscriptions gets
+// ([SubscribeRequest].Updated and its siblings, ReportStarted), and the
+// one a role hands its observers of incoming traffic and of its own
+// lifecycle (concept v15 §D, decision A6).
+func (r *Subscriptions) BaseContext() context.Context {
+	if r == nil || r.values == nil {
+		return context.Background()
+	}
+	return r.values
 }
 
 // MaxReportBytesPerSession is the bound on the report chunks a session's
@@ -165,7 +184,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // A subscription the peer granted an id another one of ours still holds
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
-// (ClientSubscriptions.ts:140 at db021da0) and so leaves the displaced
+// (ClientSubscriptions.ts:140 at db91886c) and so leaves the displaced
 // one outside the liveness timer, where neither a report nor a timeout
 // reaches it; connectedhomeip arms a liveness timer per subscription, so
 // one that loses its id to a newer one still ends
@@ -219,7 +238,7 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 
 // Delete unregisters a subscription; the liveness timer stops once no
 // peer subscription remains. Mirrors matter.js ClientSubscriptions.delete
-// (ClientSubscriptions.ts:173-187 at b25ed960, the stop :184-186).
+// (ClientSubscriptions.ts:173-187 at db91886c, the stop :184-186).
 func (r *Subscriptions) Delete(s *Subscription) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -355,7 +374,7 @@ type Subscription struct {
 	timeoutAt           time.Time
 	isClosed            bool
 	// compactPriming is PeerSubscription's #compactPriming
-	// (PeerSubscription.ts:20, :30, :40 at b25ed960): the subscribe
+	// (PeerSubscription.ts:20, :30, :40 at db91886c): the subscribe
 	// request is estimated to prime with little data ([primesCompactly]),
 	// standing in for the request that would replace the subscription.
 	compactPriming bool
@@ -477,6 +496,8 @@ func (s *Subscription) isClosedNow() bool {
 // (ClientRequest.ts:60-61): it learns from the InvalidSubscription its
 // next report gets. Mirrors ClientSubscription.close
 // (ClientSubscription.ts:65-97). It is idempotent.
+//
+//nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
 func (s *Subscription) Close() {
 	s.mu.Lock()
 	if s.isClosed {
@@ -491,7 +512,7 @@ func (s *Subscription) Close() {
 	}
 	finish := func() {
 		if s.request.Closed != nil {
-			s.request.Closed()
+			s.request.Closed(s.reg.BaseContext())
 		}
 		close(s.done)
 	}

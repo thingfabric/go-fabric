@@ -98,8 +98,8 @@ func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	}
 	s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 500)
 	due := rc.f
-	s.Set(true) // drops the pending value
-	s.Set(false)
+	s.Set(context.Background(), true) // drops the pending value
+	s.Set(context.Background(), false)
 	due()
 	if s.OnOff() {
 		t.Fatal("a dropped scene apply turned the server on")

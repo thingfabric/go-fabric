@@ -46,7 +46,7 @@
 //
 // A third is deliberate too: a cyclic property without a target (a hue
 // moved by MoveHue or a colour loop) starts at its bound and wraps.
-// matter.js does not start it there: Transitions.ts:152-169 at db021da0
+// matter.js does not start it there: Transitions.ts:152-169 at db91886c
 // takes a cyclic transition without a target into the bounded branch,
 // whose check (:166) returns at the minimum moving down and at the
 // maximum moving up; on a wheel that check leaves a hue at 254 unmoved by
@@ -279,7 +279,7 @@ func (e *Engine) StartAll(ts ...Transition) error {
 // 1 s or longer (LevelControlCluster.cpp:351, :731-735, :701-706 at
 // 6170af84) — cancel's rule reports 0 where something was reported, the
 // same effect; matter.js's replace stops it silently
-// (Transitions.ts:124, :263-284 at db021da0; R2-P6-fsm-1402). A replace by
+// (Transitions.ts:124, :263-284 at db91886c; R2-P6-fsm-1402). A replace by
 // a gradual transition reports its own RemainingTime. The RemainingTime
 // part runs here; ended reports that the name was ended this way, and the
 // caller runs its Settled after applying the command's changes. The caller

@@ -35,7 +35,7 @@ type Limits struct {
 	// subscription: a subscriber asking for more is negotiated down to it,
 	// never below its own MinIntervalFloor. Mirrors matter.js
 	// network.subscriptionOptions.maxInterval (NetworkServer.ts:210,
-	// applied in ServerSubscription.ts:314-344 at db021da0). 0 is one
+	// applied in ServerSubscription.ts:317-347 at db91886c). 0 is one
 	// hour (subscription.DefaultMaxIntervalCeilingSeconds, matter.js's
 	// MAX_INTERVAL_PUBLISHER_LIMIT and chip's publisher limit); matter.js
 	// defaults to three minutes instead. Bound: whole seconds, 1 s to 1 h

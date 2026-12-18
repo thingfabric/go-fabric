@@ -90,7 +90,7 @@ func (n *thermoNode) set(t *testing.T, attr datatype.AttributeID, v int16) error
 // setAbs is device.set for an absolute limit.
 func (n *thermoNode) setAbs(t *testing.T, attr datatype.AttributeID, v int16) error {
 	t.Helper()
-	return act(t, n.dev, func(context.Context) error { return n.srv.SetAbsoluteSetpointLimit(attr, v) })
+	return act(t, n.dev, func(context.Context) error { return n.srv.SetAbsoluteSetpointLimit(context.Background(), attr, v) })
 }
 
 // want checks attributes of device.state.thermostat.

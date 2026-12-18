@@ -192,14 +192,16 @@ func (h *hookRequestor) sessions() []wrdef.WebRTCSessionStruct {
 	return h.f.sessions()
 }
 
-func (h *hookRequestor) upsert(s wrdef.WebRTCSessionStruct) error {
+func (h *hookRequestor) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error {
 	if fn := h.take(&h.beforeWrite); fn != nil {
 		fn()
 	}
-	return h.f.upsert(s)
+	return h.f.upsert(context.Background(), s)
 }
 
-func (h *hookRequestor) remove(k wrdef.SessionKey) { h.f.remove(k) }
+func (h *hookRequestor) remove(_ context.Context, k wrdef.SessionKey) {
+	h.f.remove(context.Background(), k)
+}
 
 // closeBegins starts the service's Close and returns once it has begun;
 // the returned channel carries its result.
@@ -288,7 +290,7 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	t.Parallel()
 	f := newPSFixture()
 	var ends []SessionEnd
-	f.svc.cfg.Observer.SessionEnded = func(e SessionEnd) { ends = append(ends, e) }
+	f.svc.cfg.Observer.SessionEnded = func(_ context.Context, e SessionEnd) { ends = append(ends, e) }
 	f.svc.wire()
 	p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 1)
@@ -304,8 +306,8 @@ func TestCloseEndsRawSessions(t *testing.T) {
 		t.Fatalf("track: %v", refusal)
 	}
 	reg.finish(pending)
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 4, datatype.FabricIndex(psOtherFabric) }))
+	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
+	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 4, datatype.FabricIndex(psOtherFabric) }))
 	before := len(f.callsNow())
 	if err := f.svc.Close(t.Context()); err != nil {
 		t.Fatalf("Close: %v", err)

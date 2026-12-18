@@ -81,11 +81,11 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // Fabric is our side of a fabric the commissioner commissions into:
 // [handshake.Fabric] (our operational identity, the root public key, the
 // verifier) and what the flow needs of matter.js Fabric
-// (packages/protocol/src/fabric/Fabric.ts:61-74 at db021da0): the fabric
-// id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1469),
-// the root vendor id (adminVendorId, :1468, Fabric.ts:257), the identity
-// protection key (:1467), the label (:1512, Fabric.ts:189) and the fabric
-// index (Fabric.ts:545).
+// (packages/protocol/src/fabric/Fabric.ts:61-74 at db91886c): the fabric
+// id, the root node id (caseAdminSubject, ControllerCommissioningFlow.ts:1565),
+// the root vendor id (adminVendorId, :1564, Fabric.ts:259), the identity
+// protection key (:1563), the label (:1608, Fabric.ts:189) and the fabric
+// index (Fabric.ts:554).
 //
 // A Fabric must not be copied after first use: it holds the label's
 // locks. The zero value is usable for [Fabric.SetLabel] and
@@ -124,7 +124,7 @@ type Fabric struct {
 // 6170af84) and this module's device side. matter.js's Fabric.setLabel
 // counts the label's UTF-8 bytes against the same 32 since #4995
 // (packages/protocol/src/fabric/Fabric.ts:194, Fabric.MAX_LABEL_BYTES
-// :727 at b25ed960): both count bytes. The module's choice (review II,
+// :727 at db91886c): both count bytes. The module's choice (review II,
 // R2-P6-par-1854, decision 155).
 const MaxLabelLength = 32
 

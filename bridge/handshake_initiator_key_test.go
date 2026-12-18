@@ -20,8 +20,8 @@ import (
 
 // A handshake's state belongs to the initiator that began it: matter.js finds
 // the unsecured session by the initiator's node id and the exchange inside it
-// (packages/protocol/src/protocol/ExchangeManager.ts:308-312 and :401 at
-// db021da0). A message from another source node id that names the same
+// (packages/protocol/src/protocol/ExchangeManager.ts:307-311 and :400 at
+// db91886c). A message from another source node id that names the same
 // exchange id meets another handshake, and the first initiator's next message
 // still completes its own (review II, R2-P3-lan-dev-01).
 

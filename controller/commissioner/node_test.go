@@ -201,7 +201,7 @@ func (c *controller) find(t *testing.T) discovery.Device {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var found *discovery.Device
-	_, err := c.scanner.FindCommissionable(ctx, discovery.ByLongDiscriminator(nodeDiscriminator), func(d discovery.Device) {
+	_, err := c.scanner.FindCommissionable(ctx, discovery.ByLongDiscriminator(nodeDiscriminator), func(_ context.Context, d discovery.Device) {
 		found = &d
 		cancel()
 	})
@@ -351,7 +351,9 @@ func TestRejectedAttestation(t *testing.T) {
 	// so the next case runs against a node of its own.
 	_, other := startNode(t, nil, "127.0.0.1:0")
 	_, err = c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{other}, OnAttestationFailure: attestation.Policy{
-		Decide: func(f []attestation.Finding) (bool, string, error) { return false, "not this one", nil },
+		Decide: func(_ context.Context, f []attestation.Finding) (bool, string, error) {
+			return false, "not this one", nil
+		},
 	}})
 	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: not this one: commissioner: Device attestation produced 1 finding(s) and was rejected by policy" {
 		t.Fatalf("rejected with a reason: %v", err)
@@ -375,7 +377,7 @@ func TestEstablishPASE(t *testing.T) {
 	// case runs against a node of its own.
 	c.mgr.CloseSession(ctx, s)
 	_, other := startNode(t, nil, "127.0.0.1:0")
-	_, _, err = c.com.EstablishPASE(ctx, PASEOptions{Addresses: []*net.UDPAddr{other}, Passcode: nodePasscode, ContinueAfterPASE: func() bool { return false }})
+	_, _, err = c.com.EstablishPASE(ctx, PASEOptions{Addresses: []*net.UDPAddr{other}, Passcode: nodePasscode, ContinueAfterPASE: func(_ context.Context) bool { return false }})
 	if !errors.Is(err, ErrCommissioning) {
 		t.Fatalf("ContinueAfterPASE false: %v (%v)", err, errors.Unwrap(err))
 	}
@@ -401,7 +403,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 	defer cancel()
 	_, err := c.com.Commission(ctx, Options{
 		Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr},
-		OnAttestationFailure: attestation.Policy{Decide: func(f []attestation.Finding) (bool, string, error) {
+		OnAttestationFailure: attestation.Policy{Decide: func(_ context.Context, f []attestation.Finding) (bool, string, error) {
 			seen = f
 			return true, "", nil
 		}},
@@ -437,8 +439,8 @@ func (r *forgetRecorder) ForgetCommissioned(addresses []string, identity *discov
 // TestCommissionForgetsTheDevice: once commissioned, every scanner forgets
 // the device by its identity — D and VP of its discovery data — and no
 // BLE address, the device having been reached over UDP; a failed
-// commissioning forgets nothing (ControllerCommissioner.ts:321-341,
-// :721-723 at db021da0).
+// commissioning forgets nothing (ControllerCommissioner.ts:339-359,
+// :778-780 at db91886c).
 func TestCommissionForgetsTheDevice(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")

@@ -96,9 +96,9 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 		t.Cleanup(m.Close)
 		b := sourcedBinding()
 		stored := []bindingdef.TargetStruct{{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(1))}}
-		if err := b.Persist(core.BindingConfig{
-			Load: func() ([]bindingdef.TargetStruct, error) { return slices.Clone(stored), nil },
-			Save: func([]bindingdef.TargetStruct) error { return nil },
+		if err := b.Persist(context.Background(), core.BindingConfig{
+			Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return slices.Clone(stored), nil },
+			Save: func(context.Context, []bindingdef.TargetStruct) error { return nil },
 		}); err != nil {
 			t.Fatal(err)
 		}

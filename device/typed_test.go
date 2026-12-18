@@ -30,7 +30,7 @@ func TestTypedAccessors(t *testing.T) {
 	if _, selfHeld := d.OnOff().Underlying().(*onoff.Server); !selfHeld {
 		t.Errorf("OnOff over %T", d.OnOff().Underlying())
 	}
-	if got := d.OnOff().Get(); got.OnOff {
+	if got := d.OnOff().Get(context.Background()); got.OnOff {
 		t.Error("a new light is on")
 	}
 

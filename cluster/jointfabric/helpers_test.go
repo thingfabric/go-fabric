@@ -124,7 +124,7 @@ type fakeWindow struct {
 	err    error
 }
 
-func (w *fakeWindow) CurrentWindow() core.WindowStatusSnapshot {
+func (w *fakeWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.open {

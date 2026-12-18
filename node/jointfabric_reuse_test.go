@@ -83,7 +83,7 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 		anchors []uint8
 		nodes   []int
 	)
-	n.Observe(node.Observers{OnFabricAdded: func(node.FabricInfo) {
+	n.Observe(node.Observers{OnFabricAdded: func(context.Context, node.FabricInfo) {
 		mu.Lock()
 		anchors = append(anchors, uint8(ds.AnchorFabricIndex()))
 		nodes = append(nodes, len(ds.NodeList()))

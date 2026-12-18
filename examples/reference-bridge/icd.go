@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"sync"
@@ -17,11 +18,11 @@ import (
 
 // --icd-lit (TESTING ONLY) makes the daemon a Long Idle Time ICD after
 // matter.js's lit-icd test app (support/chip-testing/src/IcdTestInstance.ts
-// at db021da0), for the ICD client certification cases the Go controller
+// at db91886c), for the ICD client certification cases the Go controller
 // runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3): the root serves ICD
 // Management with CheckInProtocolSupport, UserActiveModeTrigger,
-// LongIdleTimeSupport and DynamicSitLitSupport (:67-72), the app's
-// timings (:107-108, :171-190), a fixed idle/active cadence so a
+// LongIdleTimeSupport and DynamicSitLitSupport (:52-57), the app's
+// timings (:92-93, :156-175), a fixed idle/active cadence so a
 // registered client receives unsolicited Check-Ins, and the ICD test event
 // triggers on TestEventTrigger (support/chip-testing/src/cluster/
 // IcdTestEventServer.ts:15-20, :46-83). Off by default: the daemon's
@@ -117,7 +118,7 @@ func attachICD(d *demoICD, n *node.Node) {
 		d.counter = func(by int64) error { _, err := srv.Counter().Advance(by); return err }
 	}
 	d.mu.Unlock()
-	d.icd.OnModeChange(func(e node.ICDModeEvent) {
+	d.icd.OnModeChange(func(ctx context.Context, e node.ICDModeEvent) {
 		switch e {
 		case node.ICDActiveModeEntered:
 			d.arm(d.active, d.activeWindowDone)
@@ -192,7 +193,7 @@ var errICDCounter = errors.New("ICD counter triggers need the Check-In Protocol 
 // the ICD triggers; handled is false for any other, which the fleet's
 // dispatch goes on with. The back-off trigger (…05) is out of scope, as
 // in matter.js (:71-73).
-func (d *demoICD) testEventTrigger(trigger uint64) (handled bool, err error) {
+func (d *demoICD) testEventTrigger(ctx context.Context, trigger uint64) (handled bool, err error) {
 	if d == nil {
 		return false, nil
 	}
@@ -226,9 +227,9 @@ func (d *demoICD) testEventTrigger(trigger uint64) (handled bool, err error) {
 		d.log.Info("icd.test_event.counter_advance", slog.Int64("by", by))
 		return true, counter(by)
 	case triggerICDDSLSForceSIT:
-		return true, icd.SetOperatingMode(node.ICDModeSIT)
+		return true, icd.SetOperatingMode(ctx, node.ICDModeSIT)
 	case triggerICDDSLSWithdrawSIT:
-		return true, icd.WithdrawForcedOperatingMode()
+		return true, icd.WithdrawForcedOperatingMode(ctx)
 	default:
 		return false, nil
 	}

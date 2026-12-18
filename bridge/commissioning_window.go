@@ -352,8 +352,8 @@ func (w *CommissioningWindow) RequestedDurationSeconds() uint16 {
 // the restart. Unlike [CommissioningWindow.RequestedDurationSeconds] the
 // timeout is not clamped to 16 bits, so the node's own 48-hour window
 // reads as it runs. matter.js keeps the same three in the window's timer
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:256-265 at
-// db021da0, `Time.getTimer("Commissioning timeout", timeout ?? …)`).
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:289-299 at
+// db91886c, `Time.getTimer("Commissioning timeout", timeout ?? …)`).
 func (w *CommissioningWindow) Timing() (openedAt, deadline time.Time, timeout time.Duration) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -411,8 +411,12 @@ func (w *CommissioningWindow) OnTransition(fn func()) (stop func()) {
 // ([CommissioningWindow.OpenOwnWindow]). Mirrors matter.js
 // DeviceCommissioner.windowStatus, which GeneralCommissioningServer's
 // ArmFailSafe guard and AdministratorCommissioningServer.revokeCommissioning
-// consult.
-func (w *CommissioningWindow) IsOpen() bool {
+// consult. It implements [core.AnyWindowReporter]; ctx is not read (the
+// window is the bridge's own state).
+func (w *CommissioningWindow) IsOpen(context.Context) bool { return w.isOpen() }
+
+// isOpen is [CommissioningWindow.IsOpen] for the bridge's own callers.
+func (w *CommissioningWindow) isOpen() bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.open
@@ -773,10 +777,18 @@ func runClose(hook, restore func()) {
 	}
 }
 
+// The window is the AdministratorCommissioning server's controller and
+// reports a window the node opened itself: a signature drift of either
+// interface would drop the capability without a compile error.
+var (
+	_ core.WindowController  = (*CommissioningWindow)(nil)
+	_ core.AnyWindowReporter = (*CommissioningWindow)(nil)
+)
+
 // CurrentWindow implements [core.WindowController]. Returns the
 // snapshot the AdministratorCommissioning cluster reads attributes
-// from.
-func (w *CommissioningWindow) CurrentWindow() core.WindowStatusSnapshot {
+// from. ctx is not read: the snapshot is the bridge's own state.
+func (w *CommissioningWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.currentWindowLocked()
@@ -795,7 +807,7 @@ func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
 		}
 	}
 	// Derive window status from the mode the window was opened in.
-	// matter.js AdministratorCommissioningServer.ts:199 at db021da0
+	// matter.js AdministratorCommissioningServer.ts:202 at db91886c
 	// (#windowOpened) sets state.windowStatus to what its caller passes:
 	// BasicWindowOpen (2) for a basic window (:126) and EnhancedWindowOpen
 	// (1) for an enhanced one (:108-112).
@@ -866,10 +878,10 @@ func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWi
 		// src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:65,
 		// :95 apply. matter.js caps the command at
 		// maximumCommissioningTimeout
-		// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:226-236
-		// at db021da0), the 15-minute STANDARD_COMMISSIONING_TIMEOUT by
-		// default (:283); its 48 h belong to the window the node opens
-		// itself (packages/protocol/src/protocol/DeviceCommissioner.ts:309-314).
+		// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
+		// at db91886c), the 15-minute STANDARD_COMMISSIONING_TIMEOUT by
+		// default (:286); its 48 h belong to the window the node opens
+		// itself (packages/protocol/src/protocol/DeviceCommissioner.ts:344-349).
 		// Commissioned bridges use the standard 900-s cap.
 		maxTimeout = commissioningWindowMaxSecUncommissioned
 	}

@@ -36,19 +36,24 @@ type valveHost struct {
 	level    uint8
 }
 
-func (*valveHost) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (*valveHost) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	return valvedef.ValveStateClosed, true
 }
-func (*valveHost) TargetState() (valvedef.ValveStateEnum, bool)     { return 0, false }
-func (*valveHost) OpenDuration() (uint32, bool)                     { return 0, false }
-func (*valveHost) RemainingDuration() (uint32, bool)                { return 0, false }
+
+func (*valveHost) TargetState(context.Context) (valvedef.ValveStateEnum, bool) { return 0, false }
+
+func (*valveHost) OpenDuration(context.Context) (uint32, bool) { return 0, false }
+
+func (*valveHost) RemainingDuration(context.Context) (uint32, bool) { return 0, false }
 func (*valveHost) Open(context.Context, valvedef.OpenRequest) error { return nil }
 func (*valveHost) Close(context.Context) error                      { return nil }
-func (*valveHost) CurrentLevel() (uint8, bool)                      { return 0, true }
-func (*valveHost) TargetLevel() (uint8, bool)                       { return 0, false }
-func (h *valveHost) DefaultOpenLevel() uint8                        { return h.level }
+func (*valveHost) CurrentLevel(context.Context) (uint8, bool)       { return 0, true }
 
-func (h *valveHost) DefaultOpenDuration() (uint32, bool) {
+func (*valveHost) TargetLevel(context.Context) (uint8, bool) { return 0, false }
+
+func (h *valveHost) DefaultOpenLevel(context.Context) uint8 { return h.level }
+
+func (h *valveHost) DefaultOpenDuration(context.Context) (uint32, bool) {
 	if h.duration == nil {
 		return 0, false
 	}

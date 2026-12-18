@@ -37,7 +37,7 @@ func devicePASESessions(t *testing.T, dev *fabrictest.Device) int {
 // PASE session the moment it returns, with no time passing on the site
 // clock, so the next Pair is accepted at once. The device accepts no new
 // PASE exchange while a PASE session exists that is not closing (matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:80-82 at db021da0);
+// packages/protocol/src/session/pase/PaseServer.ts:84-86 at db91886c);
 // the commissioner expires the fail-safe the device armed on the PASE
 // session's establishment, and the device ends the session with it.
 func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
@@ -78,7 +78,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 		{
 			name: "context cancelled after PASE",
 			first: func(cancel context.CancelFunc) controller.PairOptions {
-				return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: func(s controller.PairingStep) {
+				return controller.PairOptions{OnAttestationFailure: attestation.Accept(), Progress: func(_ context.Context, s controller.PairingStep) {
 					if s.Name == commissioner.StepPASE && s.Phase == controller.PairingSucceeded {
 						cancel()
 					}

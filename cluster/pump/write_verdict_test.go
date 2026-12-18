@@ -24,7 +24,7 @@ type laterPump struct {
 	calls int
 }
 
-func (l *laterPump) PumpState() pumpdef.State {
+func (l *laterPump) PumpState(context.Context) pumpdef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st
@@ -54,7 +54,7 @@ func (l *laterPump) SetLifetimeEnergyConsumed(context.Context, *uint32) error { 
 // answers changed — whatever the host's state reads when the setter
 // returns. matter.js notes a change, and runs a reactor, only for a value
 // that differs from the held one (packages/node/src/behavior/state/
-// managed/Datasource.ts:1476-1492 at db021da0, #noteIfChanged), and its
+// managed/Datasource.ts:1692-1708 at db91886c, #noteIfChanged), and its
 // PumpConfigurationAndControlServer adds no behaviour to a write
 // (packages/node/src/behaviors/pump-configuration-and-control/
 // PumpConfigurationAndControlServer.ts:18).

@@ -68,7 +68,9 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	site := quietSite(t)
 	changes := &nodeLabelChanges{}
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Configure: func(cfg *node.Config) { cfg.Observers.OnAttributeChanged = changes.observe },
+		Configure: func(cfg *node.Config) {
+			cfg.Observers.OnAttributeChanged = func(_ context.Context, change node.AttributeChange) { changes.observe(change) }
+		},
 	}})
 	ctx := parityCtx(t)
 	label := lifecycleAttr(0, bidef.ClusterID, bidef.AttrNodeLabel)
@@ -79,7 +81,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{label},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
-		Updated: func(r *interaction.Report) error {
+		Updated: func(_ context.Context, r *interaction.Report) error {
 			for _, a := range r.Attributes {
 				if a.Path.Endpoint == 0 && a.Path.Cluster == bidef.ClusterID && a.Path.Attribute == bidef.AttrNodeLabel {
 					mu.Lock()
@@ -117,7 +119,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	}
 
 	// The same label again commits nothing: no second report, no second
-	// observation (Datasource.ts:1477-1495 at db021da0, #noteIfChanged).
+	// observation (Datasource.ts:1693-1711 at db91886c, #noteIfChanged).
 	if err := p.Device.Act(func(n *node.Node) error { return n.SetNodeLabel(ctx, "Wohnzimmer") }); err != nil {
 		t.Fatalf("SetNodeLabel again: %v", err)
 	}
@@ -176,7 +178,9 @@ func TestSetNodeLabelBeforeStartAndRefusedParity(t *testing.T) {
 	prepared := false
 	changes := &nodeLabelChanges{}
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Configure: func(cfg *node.Config) { cfg.Observers.OnAttributeChanged = changes.observe },
+		Configure: func(cfg *node.Config) {
+			cfg.Observers.OnAttributeChanged = func(_ context.Context, change node.AttributeChange) { changes.observe(change) }
+		},
 		// The first start only: the restart below serves what the store kept.
 		Prepare: func(n *node.Node) {
 			if !prepared {

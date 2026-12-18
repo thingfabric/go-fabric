@@ -33,7 +33,7 @@ import (
 // registers.
 type waitingContact struct {
 	mu     sync.Mutex
-	cb     func()
+	cb     func(context.Context)
 	value  bool
 	replay bool // fire the callback inside OnMatterValueChanged
 
@@ -51,13 +51,13 @@ func (*waitingContact) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementContact
 }
 
-func (s *waitingContact) MatterBoolValue() (value, observed bool) {
+func (s *waitingContact) MatterBoolValue(context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, true
 }
 
-func (s *waitingContact) OnMatterValueChanged(cb func()) func() {
+func (s *waitingContact) OnMatterValueChanged(cb func(context.Context)) func() {
 	s.mu.Lock()
 	s.cb = cb
 	replay := s.replay
@@ -66,7 +66,7 @@ func (s *waitingContact) OnMatterValueChanged(cb func()) func() {
 	}
 	s.mu.Unlock()
 	if replay {
-		cb()
+		cb(context.Background())
 	}
 	return func() {
 		s.unsubs.Add(1)
@@ -88,7 +88,7 @@ func (s *waitingContact) fireOnceUnsubscribing() {
 		s.mu.Lock()
 		s.value = !s.value
 		s.mu.Unlock()
-		cb()
+		cb(context.Background())
 	}()
 }
 

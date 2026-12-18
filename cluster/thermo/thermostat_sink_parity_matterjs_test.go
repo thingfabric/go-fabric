@@ -82,7 +82,7 @@ func sinkStatus(t *testing.T, err error) contract.Status {
 // TestSinkRefusalKeepsTheStoredSetpoint: a refused occupied-setpoint write
 // answers FAILURE and stores nothing — matter.js refuses in
 // occupied*Setpoint$Changing, before the state changes
-// (ThermostatServer.ts:594-601 at db021da0).
+// (ThermostatServer.ts:1076-1083 at db91886c).
 func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
@@ -177,8 +177,8 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 
 // TestSetpointRaiseLowerGoesThroughTheSink: Both on a HEAT+COOL thermostat
 // is one Sink call — the cooling setpoint as the primary, the heating
-// setpoint its companion (matter.js ThermostatServer.ts:219-220 at
-// db021da0 assigns cooling first); a single-mode command is one call with
+// setpoint its companion (matter.js ThermostatServer.ts:440-441 at
+// db91886c assigns cooling first); a single-mode command is one call with
 // no companions; a refusal stores neither.
 func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
@@ -223,9 +223,9 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 
 // TestUnchangedValueDoesNotCallTheSink: a write of the stored SystemMode
 // or setpoint, and a SetpointRaiseLower that moves nothing, answer SUCCESS
-// without the Sink — matter.js Datasource.ts:1476-1481 notes no change for
-// an equal value on commit and :1203-1213 with :1405-1408 fires $Changing
-// only for changed fields (db021da0).
+// without the Sink — matter.js Datasource.ts:1692-1697 notes no change for
+// an equal value on commit and :1399-1409 with :1614-1617 fires $Changing
+// only for changed fields (db91886c).
 // A cooling-only Both moves one setpoint, which travels alone.
 func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	t.Parallel()
@@ -269,7 +269,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	srv := newSinkHeatCool(sink)
 	var mu sync.Mutex
 	var reported []datatype.AttributeID
-	unsub := srv.OnAttributeChange(func(change contract.Change) {
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
 		reported = append(reported, ids...)
@@ -277,15 +277,15 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	})
 	defer unsub()
 
-	srv.SetSystemMode(tdef.SystemModeHeat)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeHeat)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
-	srv.SetOccupiedHeatingSetpoint(2500)
+	srv.SetOccupiedHeatingSetpoint(context.Background(), 2500)
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedCoolingSetpoint, "cool"); got != 2700 {
 		t.Errorf("OccupiedCoolingSetpoint = %d, want 2700 (reconciled)", got)
 	}
-	srv.SetOccupiedCoolingSetpoint(9000) // above MaxCoolSetpointLimit 3200: clamped
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 9000) // above MaxCoolSetpointLimit 3200: clamped
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedCoolingSetpoint, "cool"); got != 3200 {
 		t.Errorf("OccupiedCoolingSetpoint = %d, want 3200 (clamped)", got)
 	}
@@ -310,11 +310,11 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	srv.SetSystemMode(tdef.SystemModeCool)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeCool)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}
-	srv.SetOccupiedCoolingSetpoint(2000) // no COOL: ignored
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 2000) // no COOL: ignored
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedCoolingSetpoint); ok {
 		t.Error("OccupiedCoolingSetpoint served without COOL")
 	}
@@ -323,8 +323,8 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 // TestSetpointRaiseLowerKeepsTheDeadband: Heat or Cool on an AUTO
 // thermostat moves the other setpoint along when the deadband would be
 // violated — one Sink call, cooling primary, heating companion — and
-// leaves it alone otherwise. Mirrors matter.js ThermostatServer.ts:229-269
-// (0ceb202d).
+// leaves it alone otherwise. Mirrors matter.js ThermostatServer.ts:450-490
+// (db91886c).
 func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

@@ -4,6 +4,7 @@
 package booleanstate_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -24,7 +25,7 @@ type emitted struct {
 
 type recorder struct{ events []emitted }
 
-func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	r.events = append(r.events, emitted{endpoint, clusterID, eventID, data, priority})
 }
 
@@ -43,7 +44,7 @@ func TestTypedRecord(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(3)
 	s := wrapseam.Wrap[booleanstatedef.Server](srv)
-	if err := s.RecordStateChange(booleanstatedef.StateChangeEvent{StateValue: true}); err != nil {
+	if err := s.RecordStateChange(context.Background(), booleanstatedef.StateChangeEvent{StateValue: true}); err != nil {
 		t.Fatal(err)
 	}
 	want := emitted{3, booleanstatedef.ClusterID, booleanstatedef.EventStateChange, booleanstatedef.StateChangeEvent{StateValue: true}, srv.EventPriority(booleanstatedef.EventStateChange)}
@@ -57,10 +58,10 @@ func TestTypedRecord(t *testing.T) {
 	}
 	plain.SetMatterEventEmitter(rec)
 	plain.SetEndpoint(3)
-	if err := wrapseam.Wrap[booleanstatedef.Server](plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := wrapseam.Wrap[booleanstatedef.Server](plain).RecordStateChange(context.Background(), booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside the EventList: %v", err)
 	}
-	if err := wrapseam.Wrap[booleanstatedef.Server](struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNoEvents) {
+	if err := wrapseam.Wrap[booleanstatedef.Server](struct{ contract.ClusterServer }{srv}).RecordStateChange(context.Background(), booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNoEvents) {
 		t.Errorf("a server without EmitEvent: %v", err)
 	}
 }

@@ -26,6 +26,13 @@ func SetEvictHook(p *Provider, hook func(victim wpdef.WebRTCSessionStruct)) {
 	p.beforeEvictForTests = hook
 }
 
+// SetChangeHeldHook makes every later change of r's table call hook under
+// r's publication lock once the change is stored; nil restores the
+// production path.
+func SetChangeHeldHook(r *Requestor, hook func()) {
+	r.heldForTests = hook
+}
+
 // LockDeliver takes r's delivery lock exclusively, as an End's removal
 // does, until the returned unlock.
 func LockDeliver(r *Requestor) (unlock func()) {

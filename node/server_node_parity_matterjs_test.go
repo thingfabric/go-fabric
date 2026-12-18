@@ -199,7 +199,7 @@ func TestServerNodeParity(t *testing.T) {
 		// (node.reopenIfDecommissioned), so a controller commissions it
 		// anew.
 		window := p.Device.Node().Bridge().CommissioningWindow()
-		if err := site.Eventually(ctx, "the node's window open again", window.IsOpen); err != nil {
+		if err := site.Eventually(ctx, "the node's window open again", func() bool { return window.IsOpen(ctx) }); err != nil {
 			t.Fatal(err)
 		}
 		again, err := p.Controller.Commission(ctx, p.Device, fabrictest.CommissionOptions{})

@@ -2,10 +2,10 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts
-// at 862ad75f: UpTime and TotalOperationalHours across clock steps and a
-// restart (GeneralDiagnosticsServer.ts elapsedSince :60-68, #online
-// :351-375, #updateTotalOperationalHoursCounter :384-392, the upTime and
-// totalOperationalHours getters :518-553).
+// at db91886c: UpTime and TotalOperationalHours across clock steps and a
+// restart (GeneralDiagnosticsServer.ts elapsedSince :87-95, #online
+// :414-438, #updateTotalOperationalHoursCounter :459-467, the upTime and
+// totalOperationalHours getters :597-616, upTime over systemTime :73-85).
 //
 // matter.js runs a MockServerNode on MockTime and reads the root's state
 // with stateOf; the port runs a fabrictest device on the site's
@@ -109,7 +109,7 @@ func onlineDevice(t *testing.T) (*fabrictest.Site, *fabrictest.Device) {
 
 // TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep ports
 // "keeps upTime counting across a backward wall-clock step"
-// (GeneralDiagnosticsOperationalHoursTest.ts:42-53): 5 min, a wall-clock
+// (GeneralDiagnosticsOperationalHoursTest.ts:61-72): 5 min, a wall-clock
 // step of -2 h, UpTime 300; another minute, 360. The monotonic clock keeps
 // counting, the stepped wall clock elapses less.
 func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T) {
@@ -126,9 +126,9 @@ func TestGeneralDiagnosticsUpTimeCountsAcrossABackwardWallClockStep(t *testing.T
 
 // TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart ports "resets
 // upTime's high-water mark across a restart"
-// (GeneralDiagnosticsOperationalHoursTest.ts:82-96): 5 min, a forward step
+// (GeneralDiagnosticsOperationalHoursTest.ts:101-115): 5 min, a forward step
 // of 10 min, UpTime 900; after stop and start, 0. matter.js resets the mark
-// in #online (:364); a Go restart builds a new server.
+// in #online (:427); a Go restart builds a new server.
 func TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart(t *testing.T) {
 	t.Parallel()
 	site, d := onlineDevice(t)
@@ -150,7 +150,7 @@ func TestGeneralDiagnosticsUpTimeHighWaterResetsAcrossARestart(t *testing.T) {
 
 // TestGeneralDiagnosticsTotalOperationalHoursNonNegativeOnABackwardStep
 // ports "keeps totalOperationalHours non-negative when the clock steps
-// backwards" (GeneralDiagnosticsOperationalHoursTest.ts:98-108): 10 min,
+// backwards" (GeneralDiagnosticsOperationalHoursTest.ts:117-127): 10 min,
 // then a step of -2 h on both clocks. matter.js asserts at least 0; the Go
 // attribute is a uint32, so the assertion is that it does not wrap: the
 // 10 min counted read 0 hours (elapsedSince floors the step at zero).
@@ -173,7 +173,7 @@ func TestGeneralDiagnosticsTotalOperationalHoursNonNegativeOnABackwardStep(t *te
 
 // TestGeneralDiagnosticsUpTimeNonNegativeOnABackwardStep ports "keeps upTime
 // non-negative when the clock steps backwards"
-// (GeneralDiagnosticsOperationalHoursTest.ts:110-122): 5 min, UpTime 300,
+// (GeneralDiagnosticsOperationalHoursTest.ts:129-141): 5 min, UpTime 300,
 // then a step of -2 h on both clocks. matter.js asserts at least 0; on the
 // uint64 attribute the assertion is no wrap, and the high-water mark holds
 // it at 300 in both.
@@ -199,7 +199,7 @@ func TestGeneralDiagnosticsUpTimeNonNegativeOnABackwardStep(t *testing.T) {
 
 // TestGeneralDiagnosticsPersistedCounterIsAnInteger ports "keeps the
 // persisted counter an integer despite a fractional Time.nowUs reading"
-// (GeneralDiagnosticsOperationalHoursTest.ts:124-146): after 10 min the
+// (GeneralDiagnosticsOperationalHoursTest.ts:143-165): after 10 min the
 // persisted counter is above 0 and an integer. A Go clock reads whole
 // nanoseconds, so no reading is fractional; the assertion is on what the
 // node persisted: an unsigned integer millisecond count above 0.
@@ -222,9 +222,9 @@ func TestGeneralDiagnosticsPersistedCounterIsAnInteger(t *testing.T) {
 
 // TestGeneralDiagnosticsGoesOfflineCleanlyOnABackwardStep ports "takes the
 // node offline cleanly when the clock steps backwards"
-// (GeneralDiagnosticsOperationalHoursTest.ts:148-156): 10 min, then the node
+// (GeneralDiagnosticsOperationalHoursTest.ts:167-175): 10 min, then the node
 // closes at a time 2 h earlier and is offline. #goingOffline updates the
-// counter once more (:377-382); floored at zero, the step adds nothing to
+// counter once more (:440-445); floored at zero, the step adds nothing to
 // the 10 min counted. The Go assertion adds what "cleanly" protects: the
 // counter Stop persisted is that 10 min, so the next boot loads it.
 func TestGeneralDiagnosticsGoesOfflineCleanlyOnABackwardStep(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // NativeConfig carries the construction parameters of [NewNativeSource].
@@ -69,7 +70,7 @@ type NativeSource struct {
 // pendingOff is a switch-off owed by one ramp: armed until the level
 // reaches the minimum or a later command replaces the ramp.
 type pendingOff struct {
-	ctx context.Context
+	ctx context.Context // the ramp's call's, entered (hostcall.Enter, concept v15 A15)
 	// deadline pays the switch-off when the ramp is due to end, for a
 	// device that does not notify or report the level it reached.
 	deadline clock.Timer
@@ -145,8 +146,9 @@ func (n *NativeSource) quiesce() {
 	}
 }
 
-// CurrentLevel implements [lvldef.LevelSource]: the device's level.
-func (n *NativeSource) CurrentLevel() (uint8, bool) { return n.dev.Level() }
+// CurrentLevel implements [lvldef.LevelSource]: the device's level, read
+// under ctx, the reading operation's.
+func (n *NativeSource) CurrentLevel(ctx context.Context) (uint8, bool) { return n.dev.Level(ctx) }
 
 // optionsDriven is Options as the server drives it.
 func (n *NativeSource) optionsDriven() uint8 {
@@ -156,7 +158,7 @@ func (n *NativeSource) optionsDriven() uint8 {
 }
 
 // OnLevel implements [lvldef.LevelSource].
-func (n *NativeSource) OnLevel() (uint8, bool) {
+func (n *NativeSource) OnLevel(context.Context) (uint8, bool) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.onLevel == nil {
@@ -216,7 +218,7 @@ func (n *NativeSource) save(ctx context.Context, options uint8, onLevel *uint8) 
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
 // the device's own notifier, when it has one; otherwise it is a no-op.
-func (n *NativeSource) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+func (n *NativeSource) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	if c, ok := n.dev.(contract.ChangeNotifier); ok && c != nil {
 		return c.OnMatterValueChanged(cb)
 	}
@@ -282,7 +284,7 @@ func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnO
 	if req.Rate.Null {
 		return n.ramp(ctx, target, func(uint8) time.Duration { return 0 }, withOnOff)
 	}
-	if _, known := n.dev.Level(); !known {
+	if _, known := n.dev.Level(ctx); !known {
 		// A level the device has not reported cannot time a rated move,
 		// and matter.js does not read it for one: moveLogic hands
 		// transition ±Infinity (LevelControlServer.ts:388-403), couple
@@ -326,7 +328,7 @@ func (n *NativeSource) stepWithOnOffDriven(ctx context.Context, req lvldef.StepR
 // (whose rate is infinite) and a zero StepSize (whose rate is zero) are at
 // once (Transitions.ts:133).
 func (n *NativeSource) step(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
-	current, err := n.currentLevel()
+	current, err := n.currentLevel(ctx)
 	if err != nil {
 		return err
 	}
@@ -381,8 +383,8 @@ func (n *NativeSource) allowsExecution(options uint8) bool {
 
 // currentLevel is matter.js's currentLevel getter (LevelControlServer.ts
 // :103-111): a null level cannot be operated on.
-func (n *NativeSource) currentLevel() (uint8, error) {
-	level, known := n.dev.Level()
+func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
+	level, known := n.dev.Level(ctx)
 	if !known {
 		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
 	}
@@ -411,7 +413,7 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 	coupleOnOff := withOnOff && n.onOff != nil
 	turnsOff := coupleOnOff && target <= n.minLevel
 	if sw, ok := n.dev.(lvldef.NativeSwitcher); ok && coupleOnOff {
-		current, known := n.dev.Level()
+		current, known := n.dev.Level(ctx)
 		d := duration(current)
 		if !known {
 			d = 0
@@ -434,7 +436,7 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 			return fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
 	}
-	current, known := n.dev.Level()
+	current, known := n.dev.Level(ctx)
 	var d time.Duration
 	if !known || current != target {
 		d = duration(current)
@@ -460,7 +462,7 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 		return nil
 	}
 	n.subscribe()
-	p := &pendingOff{ctx: context.WithoutCancel(ctx)}
+	p := &pendingOff{ctx: hostcall.Enter(ctx)}
 	n.mu.Lock()
 	n.off = p
 	if d > 0 {
@@ -470,30 +472,38 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 		p.deadline = n.clock.AfterFunc(d, func() { _ = n.pay(p) })
 	}
 	n.mu.Unlock()
-	return n.settle(p)
+	return n.settle(ctx, p)
 }
 
 // settleOff settles an owed switch-off, if the level is at the minimum.
 // It runs on the device's notification and at a ramp's deadline, where an
-// error has no caller to reach.
-func (n *NativeSource) settleOff() {
+// error has no caller to reach. ctx is the notification's, its
+// cancellation stripped: a host's ended ctx does not turn the level read
+// into "unknown" and leave the switch-off owed (concept v15 invariant I).
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+func (n *NativeSource) settleOff(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	n.mu.Lock()
 	p := n.off
 	n.mu.Unlock()
 	if p != nil {
-		_ = n.settle(p)
+		_ = n.settle(ctx, p)
 	}
 }
 
 // settle is matter.js #coupleOnCommit's On/Off half
 // (LevelControlServer.ts:627-633): once the level is at the minimum, the
 // switch-off p owes is paid — off, if the device is still on.
-func (n *NativeSource) settle(p *pendingOff) error {
+func (n *NativeSource) settle(ctx context.Context, p *pendingOff) error {
 	// At or below the minimum: matter.js decides the switch-off with
 	// cropValueRange(target, minLevel, maxLevel) <= minLevel
 	// (LevelControlServer.ts couple), and a dimmer whose only knob is its
 	// level reports 0 for "off", below a Lighting server's MinLevel of 1.
-	if level, known := n.dev.Level(); !known || level > n.minLevel {
+	if level, known := n.dev.Level(ctx); !known || level > n.minLevel {
 		return nil
 	}
 	return n.pay(p)

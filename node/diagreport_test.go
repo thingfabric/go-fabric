@@ -66,7 +66,7 @@ func TestNodeDiagnosticReportCommissioned(t *testing.T) {
 	dev := site.AddDevice(fabrictest.Topology{})
 	var seen []diagreport.Summary
 	var mu sync.Mutex
-	unsub := dev.Node().OnDiagnosticReport(func(s diagreport.Summary) {
+	unsub := dev.Node().OnDiagnosticReport(func(_ context.Context, s diagreport.Summary) {
 		mu.Lock()
 		seen = append(seen, s)
 		mu.Unlock()
@@ -206,9 +206,9 @@ func TestNodeDiagnosticReportControllerStops(t *testing.T) {
 			opened := make(chan struct{}, 1)
 			dev := site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 				prev := cfg.Observers.OnSessionOpened
-				cfg.Observers.OnSessionOpened = func(s node.SessionInfo) {
+				cfg.Observers.OnSessionOpened = func(_ context.Context, s node.SessionInfo) {
 					if prev != nil {
-						prev(s)
+						prev(context.Background(), s)
 					}
 					select {
 					case opened <- struct{}{}:
@@ -219,7 +219,7 @@ func TestNodeDiagnosticReportControllerStops(t *testing.T) {
 			ctx, cancel := context.WithCancel(bleCtx(t))
 			defer cancel()
 			if _, err := c.Commission(ctx, dev, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-				o.Progress = func(s commissioner.Step) {
+				o.Progress = func(_ context.Context, s commissioner.Step) {
 					if s.Name != tc.step || s.Phase != commissioner.StepStarted {
 						return
 					}

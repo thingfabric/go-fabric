@@ -19,6 +19,7 @@
 package diagevent
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strconv"
@@ -120,24 +121,25 @@ type Ring struct {
 	// obsMu guards observers and nextObserver; it is never held while an
 	// observer runs.
 	obsMu        sync.Mutex
-	observers    map[uint64]func(Event)
+	observers    map[uint64]func(context.Context, Event)
 	nextObserver uint64
 }
 
 // Observe registers fn to receive every event [Ring.Record] records from
 // now on, stamped and defaulted as the ring stores it. fn runs inline on
 // the recording goroutine — the receive path — after the ring's lock is
-// released, so it may call [Ring.Snapshot] but must not block. It returns
+// released, so it may call [Ring.Snapshot] but must not block. ctx is the
+// context [Ring.Record] was given, without its cancellation. It returns
 // the function that removes fn. Safe on a nil receiver, which never calls
 // fn.
-func (r *Ring) Observe(fn func(Event)) (unsubscribe func()) {
+func (r *Ring) Observe(fn func(ctx context.Context, e Event)) (unsubscribe func()) {
 	if r == nil || fn == nil {
 		return func() {}
 	}
 	r.obsMu.Lock()
 	defer r.obsMu.Unlock()
 	if r.observers == nil {
-		r.observers = map[uint64]func(Event){}
+		r.observers = map[uint64]func(context.Context, Event){}
 	}
 	id := r.nextObserver
 	r.nextObserver++
@@ -179,12 +181,16 @@ func NewRing(capacity int) *Ring {
 // one, so it cannot be named here); diag's tests hold the two equal.
 const defaultCapacity = 256
 
-// Record appends an event, dropping the oldest when full.
+// Record appends an event, dropping the oldest when full. ctx is the
+// context of the work that observed the event; the observers get it
+// without its cancellation ([Ring.Observe]).
 //
 // Safe on a nil receiver and safe to call concurrently, because both are
 // properties the call sites need: they are optional wiring on a
 // concurrent receive path.
-func (r *Ring) Record(e Event) {
+//
+//nolint:contextcheck // a nil ctx from an optional call site stands in as context.Background: the observers get no values then
+func (r *Ring) Record(ctx context.Context, e Event) {
 	if r == nil {
 		return
 	}
@@ -215,13 +221,17 @@ func (r *Ring) Record(e Event) {
 		return
 	}
 	ids := slices.Sorted(maps.Keys(r.observers))
-	fns := make([]func(Event), 0, len(ids))
+	fns := make([]func(context.Context, Event), 0, len(ids))
 	for _, id := range ids {
 		fns = append(fns, r.observers[id])
 	}
 	r.obsMu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx = context.WithoutCancel(ctx)
 	for _, fn := range fns {
-		fn(cloneEvent(e))
+		fn(ctx, cloneEvent(e))
 	}
 }
 

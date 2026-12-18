@@ -23,7 +23,7 @@ type laterAlarm struct {
 	calls int
 }
 
-func (l *laterAlarm) SmokeCOState() smokedef.State {
+func (l *laterAlarm) SmokeCOState(_ context.Context) smokedef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st
@@ -43,7 +43,7 @@ func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, smokedef.Sensitiv
 // setter and answers changed — whatever the host's state reads when the
 // setter returns. matter.js notes a change, and runs a reactor, only for
 // a value that differs from the held one (packages/node/src/behavior/
-// state/managed/Datasource.ts:1476-1492 at db021da0, #noteIfChanged), and
+// state/managed/Datasource.ts:1692-1708 at db91886c, #noteIfChanged), and
 // its SmokeCoAlarmServer adds no behaviour to a write
 // (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:18-42).
 func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {

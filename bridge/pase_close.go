@@ -57,7 +57,7 @@ const generalCommissioningClusterID datatype.ClusterID = 0x0030
 func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []datatype.SessionID {
 	closed := b.closePASESessions(ctx, nil)
 	if b.gate.failSafeEndCounts() {
-		b.recordFailedAttempt(attemptFailSafeEnded)
+		b.recordFailedAttempt(ctx, attemptFailSafeEnded)
 	}
 	return closed
 }
@@ -135,7 +135,7 @@ func (p commissioningSessions) EndCommissioning() {
 // without the bridge's lock: the server asks under its own.
 func (p commissioningSessions) CommissioningWindowOpen() bool {
 	w := p.b.gate.attemptWin()
-	return w != nil && w.IsOpen()
+	return w != nil && w.isOpen()
 }
 
 func (p commissioningSessions) CloseCommissioningSessions() {
@@ -232,7 +232,7 @@ func (b *Bridge) notifySessionsClosing(ids []datatype.SessionID) {
 // reads for "Commissioning channel … is terminated" (TC-DD-3.5 step 15),
 // where matter.js logs "Session ended" for the PASE session and chip
 // "Released - Type:1 LSID" (matter.js
-// support/chip-testing/test/cert/TC-DD-3.5.test.ts:71-74 at db021da0).
+// support/chip-testing/test/cert/TC-DD-3.5.test.ts:72-75 at db91886c).
 func (b *Bridge) closePASESessionsOnCommissioningComplete() {
 	closeNow, ids := b.paseSessionsCloser()
 	if closeNow == nil {

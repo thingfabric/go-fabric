@@ -25,7 +25,7 @@ type reachHoldA2 struct {
 	release chan struct{}
 }
 
-func (e *reachHoldA2) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (e *reachHoldA2) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	hold := !e.first
 	e.first = true
@@ -57,7 +57,7 @@ func TestBridgedReachableLastEventIsTheFinalValue(t *testing.T) {
 	first := make(chan struct{})
 	go func() {
 		defer close(first)
-		b.SetReachable(true)
+		b.SetReachable(context.Background(), true)
 	}()
 	<-e.entered
 
@@ -66,7 +66,7 @@ func TestBridgedReachableLastEventIsTheFinalValue(t *testing.T) {
 	go func() {
 		defer close(second)
 		header <- goroutineHeaderA2()
-		b.SetReachable(false)
+		b.SetReachable(context.Background(), false)
 	}()
 	waitLockedOrDoneA2(t, <-header, "SetReachable", second)
 	close(e.release)

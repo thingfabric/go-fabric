@@ -199,7 +199,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	t.Run("SensitivityWritePersistsAndReloadsOnStartup", func(t *testing.T) { // :267-287
 		z, _ := newChipZones(t, 0)
 		var persisted any
-		z.OnAttributeChange(func(c contract.Change) {
+		z.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if slices.Contains(c.Attributes, zmdef.AttrSensitivity) {
 				persisted, _ = z.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity)
 			}
@@ -286,10 +286,10 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		em := &zoneEvents{}
 		z.SetMatterEventEmitter(em)
 		z.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-		if err := z.ZoneTriggered(7, zmdef.ZoneEventTriggeredReasonMotion); err != nil {
+		if err := z.ZoneTriggered(context.Background(), 7, zmdef.ZoneEventTriggeredReasonMotion); err != nil {
 			t.Fatal(err)
 		}
-		if err := z.ZoneStopped(7, zmdef.ZoneEventStoppedReasonActionStopped); err != nil {
+		if err := z.ZoneStopped(context.Background(), 7, zmdef.ZoneEventStoppedReasonActionStopped); err != nil {
 			t.Fatal(err)
 		}
 		want := []any{
@@ -304,6 +304,6 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 
 type zoneEvents struct{ events []any }
 
-func (e *zoneEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (e *zoneEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	e.events = append(e.events, data)
 }

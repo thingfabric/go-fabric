@@ -814,7 +814,7 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := newOperationalRecorder()
 			_, pair := icdPair(t, icdSetup{cfg: dsls, advert: rec})
 			before := rec.count()
-			if err := pair.Device.Node().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := pair.Device.Node().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			if st := icdState(t.Context(), t, pair); st.OperatingMode != icddef.OperatingModeLit || rec.count() <= before {
@@ -829,11 +829,11 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := newOperationalRecorder()
 			_, pair := icdPair(t, icdSetup{cfg: dsls, advert: rec})
 			h := pair.Device.Node().ICD()
-			if err := h.SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := h.SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			before := rec.count()
-			if err := h.SetOperatingMode(node.ICDModeSIT); err != nil {
+			if err := h.SetOperatingMode(context.Background(), node.ICDModeSIT); err != nil {
 				t.Fatal(err)
 			}
 			if h.Mode() != node.ICDModeSIT || rec.count() <= before {
@@ -848,11 +848,11 @@ func TestIcdManagementServer(t *testing.T) {
 			rec := newOperationalRecorder()
 			_, pair := icdPair(t, icdSetup{cfg: dsls, advert: rec})
 			h := pair.Device.Node().ICD()
-			if err := h.SetOperatingMode(node.ICDModeLIT); err != nil {
+			if err := h.SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 				t.Fatal(err)
 			}
 			before := rec.count()
-			if err := h.WithdrawForcedOperatingMode(); err != nil {
+			if err := h.WithdrawForcedOperatingMode(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			if got := registeredClients(t.Context(), t, pair); len(got) != 0 || h.Mode() != node.ICDModeSIT || rec.count() <= before {
@@ -862,14 +862,14 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("non-DSLS LITS device withdrawForcedOperatingMode throws", func(t *testing.T) {
 			t.Parallel()
 			_, pair := icdPair(t, icdSetup{cfg: litConfig})
-			if err := pair.Device.Node().ICD().WithdrawForcedOperatingMode(); !errors.Is(err, mattercore.ErrICDOperatingMode) {
+			if err := pair.Device.Node().ICD().WithdrawForcedOperatingMode(context.Background()); !errors.Is(err, mattercore.ErrICDOperatingMode) {
 				t.Fatalf("withdraw = %v", err)
 			}
 		})
 		t.Run("non-DSLS LITS device setOperatingMode(Lit) with no registrations throws", func(t *testing.T) {
 			t.Parallel()
 			_, pair := icdPair(t, icdSetup{cfg: litConfig})
-			if err := pair.Device.Node().ICD().SetOperatingMode(node.ICDModeLIT); !errors.Is(err, mattercore.ErrICDOperatingMode) {
+			if err := pair.Device.Node().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); !errors.Is(err, mattercore.ErrICDOperatingMode) {
 				t.Fatalf("set = %v", err)
 			}
 		})
@@ -877,7 +877,7 @@ func TestIcdManagementServer(t *testing.T) {
 			t.Parallel()
 			_, pair := icdPair(t, icdSetup{cfg: litConfig})
 			h := pair.Device.Node().ICD()
-			if err := h.SetOperatingMode(node.ICDModeSIT); err != nil || h.Mode() != node.ICDModeSIT {
+			if err := h.SetOperatingMode(context.Background(), node.ICDModeSIT); err != nil || h.Mode() != node.ICDModeSIT {
 				t.Fatalf("set = %v, mode %v", err, h.Mode())
 			}
 		})
@@ -895,7 +895,7 @@ func TestIcdManagementServer(t *testing.T) {
 		t.Run("CIP-only IcdManagementServer setOperatingMode throws for missing LITS feature", func(t *testing.T) {
 			t.Parallel()
 			_, pair := icdPair(t, icdSetup{})
-			if err := pair.Device.Node().ICD().SetOperatingMode(node.ICDModeLIT); !errors.Is(err, mattercore.ErrICDOperatingMode) {
+			if err := pair.Device.Node().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); !errors.Is(err, mattercore.ErrICDOperatingMode) {
 				t.Fatalf("set = %v", err)
 			}
 		})
@@ -1144,7 +1144,7 @@ type icdEvents struct {
 }
 
 func (e *icdEvents) observe(n *node.Node) {
-	n.ICD().OnModeChange(func(ev node.ICDModeEvent) {
+	n.ICD().OnModeChange(func(_ context.Context, ev node.ICDModeEvent) {
 		e.mu.Lock()
 		e.events = append(e.events, ev.String())
 		e.mu.Unlock()

@@ -41,7 +41,7 @@ func decodeByDefinition(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (
 		// A command without fields hands no payload on, whether its
 		// CommandFields arrived empty or absent (read as an empty
 		// structure, im.UnmarshalInvokeRequestTLV). Mirrors matter.js
-		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at b25ed960 (the
+		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at db91886c (the
 		// request schema of a command without fields, TlvNoArguments,
 		// decodes to nothing and validates only undefined).
 		return nil, true, nil

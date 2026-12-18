@@ -32,7 +32,7 @@ func TestValveOrigins(t *testing.T) {
 	srv := mustServer(valve.New(valve.Config{Source: host}))
 
 	seconds := uint32(60)
-	if err := wrapseam.Wrap[valvedef.Server](srv).Set(valvedef.Patch{DefaultOpenDuration: new(spec.ValueOf(seconds))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[valvedef.Server](srv).Set(context.Background(), valvedef.Patch{DefaultOpenDuration: new(spec.ValueOf(seconds))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{}); err != nil || len(host.openCalls) != 1 {

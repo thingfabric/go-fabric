@@ -39,19 +39,19 @@ func TestSoilSensorEndpoint(t *testing.T) {
 
 	attachNodeProviders(n.Topology, nil, f)
 	hundred := uint8(100)
-	if err := f.setSimulatedSoilMoisture(ep.ID, &hundred); err != nil {
+	if err := f.setSimulatedSoilMoisture(t.Context(), ep.ID, &hundred); err != nil {
 		t.Fatal(err)
 	}
 	if v := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasuredValue); v != uint8(100) {
 		t.Errorf("SoilMoistureMeasuredValue = %v, want 100", v)
 	}
-	if err := f.setSimulatedSoilMoisture(ep.ID, nil); err != nil {
+	if err := f.setSimulatedSoilMoisture(t.Context(), ep.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v := readMounted(t, ep, soildef.ClusterID, soildef.AttrSoilMoistureMeasuredValue); v != nil {
 		t.Errorf("SoilMoistureMeasuredValue = %v, want null", v)
 	}
-	if err := f.setSimulatedSoilMoisture(ep.ID+1, &hundred); !errors.Is(err, errWrongSoilEndpoint) {
+	if err := f.setSimulatedSoilMoisture(t.Context(), ep.ID+1, &hundred); !errors.Is(err, errWrongSoilEndpoint) {
 		t.Errorf("another endpoint: %v, want errWrongSoilEndpoint", err)
 	}
 }
@@ -94,13 +94,13 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	if _, err := actions.MatterInvoke(ctx, actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: demoLightsOn}); err != nil {
 		t.Fatal(err)
 	}
-	if !f.light.isOn() {
+	if !f.light.isOn(ctx) {
 		t.Error("Lights On left the lamp off")
 	}
 	if _, err := actions.MatterInvoke(ctx, actionsdef.CmdInstantAction, actionsdef.InstantActionRequest{ActionId: demoLightsOff}); err != nil {
 		t.Fatal(err)
 	}
-	if f.light.isOn() {
+	if f.light.isOn(ctx) {
 		t.Error("Lights Off left the lamp on")
 	}
 	if _, err := actions.MatterInvoke(ctx, actionsdef.CmdStartAction, actionsdef.StartActionRequest{ActionId: demoLightsOn}); err == nil {
@@ -123,17 +123,17 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 func TestDemoActionsWithoutTopology(t *testing.T) {
 	t.Parallel()
 	a := newDemoActions(nil)
-	if l := a.EndpointLists(); len(l) != 1 || len(l[0].Endpoints) != 0 {
+	if l := a.EndpointLists(t.Context()); len(l) != 1 || len(l[0].Endpoints) != 0 {
 		t.Errorf("EndpointLists = %+v", l)
 	}
 	a.setLampEndpoint(func() (datatype.EndpointNumber, bool) { return 0, false })
-	if l := a.EndpointLists(); len(l[0].Endpoints) != 0 {
+	if l := a.EndpointLists(t.Context()); len(l[0].Endpoints) != 0 {
 		t.Errorf("EndpointLists = %+v", l)
 	}
 	if err := a.HandleAction(context.Background(), mattercore.ActionRequest{ActionID: demoLightsOn}); err != nil {
 		t.Error(err)
 	}
-	if len(a.ActionList()) != 2 {
+	if len(a.ActionList(t.Context())) != 2 {
 		t.Error("want two demo actions")
 	}
 }

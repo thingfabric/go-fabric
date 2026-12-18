@@ -21,7 +21,7 @@ import (
 // TCPConfig selects the controller's Matter TCP roles — matter.js
 // NetworkServer.State.tcp resolved by resolveTcpConfig
 // (packages/node/src/behavior/system/network/NetworkServer.ts:276-291 at
-// db021da0; the state :212-223, its TcpConfig :264-268). The zero value is
+// db91886c; the state :212-223, its TcpConfig :264-268). The zero value is
 // TCP off.
 type TCPConfig struct {
 	// Incoming accepts TCP connections on the controller's UDP port (the
@@ -49,7 +49,7 @@ type TCPConfig struct {
 	// SessionParameters.assertMaxTcpMessageSize
 	// (packages/node/src/behavior/system/network/NetworkServer.ts:276-291,
 	// packages/protocol/src/session/SessionParameters.ts:128-137 at
-	// db021da0; review II, R2-P6-par-3209), except that matter.js defaults
+	// db91886c; review II, R2-P6-par-3209), except that matter.js defaults
 	// an absent value and refuses an explicit 0 (:131); here zero is the
 	// absent value.
 	MaxMessageSize int
@@ -137,7 +137,7 @@ func (c *Controller) dialTCP() func(ctx context.Context, addr *net.UDPAddr) (exc
 // maxPortAssignmentRetries bounds the attempts to find a port free for
 // both UDP and TCP when the port is auto-assigned. Mirrors matter.js
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:54
-// (MAX_PORT_ASSIGNMENT_RETRIES = 10) at db021da0, applied only to an
+// (MAX_PORT_ASSIGNMENT_RETRIES = 10) at db91886c, applied only to an
 // auto-assigned port (:165); the bridge's openTransports
 // (bridge/tcp_listen.go) applies the same bound.
 const maxPortAssignmentRetries = 10
@@ -152,7 +152,7 @@ var retryAddr = portbind.RetryAddr
 
 // bindTransports binds the UDP socket — the one given, or one per listen —
 // and the TCP listener on its port. Mirrors matter.js
-// ServerNetworkRuntime.ts:212-231 at db021da0 (MatterController.ts:349
+// ServerNetworkRuntime.ts:212-231 at db91886c (MatterController.ts:349
 // runs the controller as a ServerNode, whose runtime it is,
 // ServerNode.ts:130-132): the TCP transport listens on the UDP
 // interface's port, and when that port is taken for TCP and was

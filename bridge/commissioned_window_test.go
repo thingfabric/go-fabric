@@ -61,7 +61,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 			if err != nil || resp.(gencommdef.CommissioningCompleteResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 				t.Fatalf("CommissioningComplete: %v %+v", err, resp)
 			}
-			if s := w.CurrentWindow().Status; s != admincommdef.CommissioningWindowStatusWindowNotOpen {
+			if s := w.CurrentWindow(context.Background()).Status; s != admincommdef.CommissioningWindowStatusWindowNotOpen {
 				t.Fatalf("window-first=%v: window status %v after CommissioningComplete, want closed", windowFirst, s)
 			}
 			if err := w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 600}); err != nil {

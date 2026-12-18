@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -371,7 +372,16 @@ func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 // reports NodeList only (MarkNodeListChanged,
 // joint-fabric-datastore-server.cpp:287-291); here every attribute a
 // change touches advances the data version and is reported.
+//
+// ctx is entered (internal/hostcall.Enter) like every host setter's: the
+// save and the change's listeners see it without its cancellation and
+// without a module request value — a context a host hands back from a
+// request's observer takes no share in that request. A command handler
+// that calls an operation stores the same way, as a specserver-backed
+// server's command does (SetAttributesFrom enters). The pushes [Datastore.mutate]
+// returns keep the caller's own context.
 func (d *Datastore) update(ctx context.Context, fn func() error) error {
+	ctx = hostcall.Enter(ctx)
 	d.mu.Lock()
 	err := fn()
 	ids := d.takeDirtyLocked()
@@ -390,7 +400,7 @@ func (d *Datastore) update(ctx context.Context, fn func() error) error {
 	d.version++
 	d.mu.Unlock()
 	if len(ids) > 0 && d.srv != nil {
-		_ = d.srv.MarkChanged(ids...)
+		_ = d.srv.MarkChanged(ctx, ids...)
 	}
 	return err
 }
@@ -444,6 +454,10 @@ func (d *Datastore) mutate(ctx context.Context, fn func(pushes *[]pushFn) error)
 // genKey carries, in a push's or a refresh's context, the generation of
 // the tables it started on ([Datastore.commit]).
 type genKey struct{}
+
+// ModuleRequestKey marks genKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (genKey) ModuleRequestKey() {}
 
 // errWiped is a commit whose tables were wiped since its operation began.
 var errWiped = fmt.Errorf("%w: the datastore was wiped", ErrNotFound)
@@ -572,7 +586,7 @@ func friendlyName(name string) string {
 type datastoreAttrs struct{ d *Datastore }
 
 // MatterAttribute implements [specserver.Source].
-func (a datastoreAttrs) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (a datastoreAttrs) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	d := a.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -1112,7 +1126,9 @@ func (d *Datastore) MatterHeldFabrics() []datatype.FabricIndex {
 func (d *Datastore) MatterDataVersion() datatype.DataVersion { return d.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (d *Datastore) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return d.srv.OnAttributeChange(cb)
 }
 

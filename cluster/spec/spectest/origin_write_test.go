@@ -47,7 +47,7 @@ func newWriting(notify func(n *notifying, ctx context.Context, id uint32), err e
 func TestCheckOriginsWrite(t *testing.T) {
 	t.Parallel()
 	asWritten := func(n *notifying, ctx context.Context, id uint32) {
-		n.NotifyFrom(contract.OriginFrom(ctx), datatype.AttributeID(id))
+		n.NotifyFrom(ctx, contract.OriginFrom(ctx), datatype.AttributeID(id))
 	}
 	if errs := run(t, func(tb *recorder) {
 		spectest.CheckOrigins(tb, newWriting(asWritten, nil), spectest.Write(0, uint64(1)))
@@ -56,7 +56,7 @@ func TestCheckOriginsWrite(t *testing.T) {
 	}
 	wantReport(t, "another attribute", run(t, func(tb *recorder) {
 		spectest.CheckOrigins(tb, newWriting(func(n *notifying, ctx context.Context, _ uint32) {
-			n.NotifyFrom(contract.OriginFrom(ctx), 7)
+			n.NotifyFrom(ctx, contract.OriginFrom(ctx), 7)
 		}, nil), spectest.Write(0, uint64(1)))
 	}), "no change names attribute 0x0000")
 	wantReport(t, "a silent write", run(t, func(tb *recorder) {

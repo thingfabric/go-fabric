@@ -17,7 +17,7 @@ import (
 // testDeps is a test's [deps]: each set function replaces one operation,
 // every other one is the manager's live dependency. node stands in for the
 // registry's view of a peer, as OtaTest's peers are the controller's
-// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at b25ed960):
+// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at db91886c):
 // false is no node with the address. presenceOf, when set, answers
 // presence ahead of node. bdxSession, admitTransfer and disableTransfer
 // stand in for the BDX responder, as OtaTest replaces

@@ -12,11 +12,15 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // quietAttr is the report throttle of one quieter ("Q") attribute a
 // [Server] serves.
 type quietAttr struct {
+	// q carries the context of the change it reports next: the deferred
+	// report a timer sends goes out under it ([cluster.Quieter.Changed]),
+	// as the change's listeners were told under it.
 	q *cluster.Quieter
 	// origin is the origin of the change the throttle reports next, null
 	// whether the last value it saw was null, and computed whether that
@@ -39,7 +43,7 @@ func (s *Server) initQuiet(clk clock.Clock) {
 			s.quiet = map[datatype.AttributeID]*quietAttr{}
 		}
 		qa := &quietAttr{}
-		qa.q = &cluster.Quieter{Clock: clk, Interval: a.QuietInterval, Report: func() { s.quietReport(id, qa) }}
+		qa.q = &cluster.Quieter{Clock: clk, Interval: a.QuietInterval, Report: func(ctx context.Context) { s.quietReport(ctx, id, qa) }}
 		s.quiet[id] = qa
 	}
 }
@@ -48,14 +52,14 @@ func (s *Server) initQuiet(clk clock.Clock) {
 // learn of the change, and for a Source-computed change
 // ([Server.MarkQuietChanged]) the data version advances now; a stored
 // change advanced it when it was stored ([Server.storeWith]). Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:230-262 at
-// db021da0: a quieter property's change is not broadcast at the commit
-// (:163-168, :242) but on the quiet event's emit (:258-261), where
-// advanceVersionFor (:259) advances the version for a dynamic property
-// only (behavior/state/managed/Datasource.ts:679-688, :705-713); a stored
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:235-267 at
+// db91886c: a quieter property's change is not broadcast at the commit
+// (:168-173, :247) but on the quiet event's emit (:263-266), where
+// advanceVersionFor (:264) advances the version for a dynamic property
+// only (behavior/state/managed/Datasource.ts:845-854, :871-879); a stored
 // property's change advanced it at the commit, whatever its quality
-// (Datasource.ts:1446-1457).
-func (s *Server) quietReport(attrID datatype.AttributeID, qa *quietAttr) {
+// (Datasource.ts:1662-1673).
+func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, qa *quietAttr) {
 	s.mu.Lock()
 	origin, computed := qa.origin, qa.computed
 	qa.computed = false
@@ -63,7 +67,7 @@ func (s *Server) quietReport(attrID datatype.AttributeID, qa *quietAttr) {
 	if computed {
 		s.tracker().Bump()
 	}
-	s.changes.ReportFrom(origin, attrID)
+	s.changes.ReportFrom(ctx, origin, attrID)
 }
 
 // MarkQuietChanged reports a change of a quieter ("Q") attribute the host
@@ -75,17 +79,19 @@ func (s *Server) quietReport(attrID datatype.AttributeID, qa *quietAttr) {
 // property's version on the quiet emit (Datasource.ts:679-688). An attribute the server does not serve is
 // refused ([ErrNotServed]), one without the Q quality too
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
-func (s *Server) MarkQuietChanged(attrID datatype.AttributeID) error {
-	return s.markQuietChanged(nil, attrID)
+//
+// ctx is the host's, entered as [Server.Set] enters it: the Source is read
+// under it, and the change's listeners and its deferred report see it.
+func (s *Server) MarkQuietChanged(ctx context.Context, attrID datatype.AttributeID) error {
+	return s.markQuietChanged(hostcall.Enter(ctx), nil, attrID)
 }
 
 // markQuietChanged is [Server.MarkQuietChanged] inside tx, when it
 // collects for this server (a [Tx]'s): the change listeners learn of the
 // change when the host set commits, and the throttle runs after them
-// ([Tx.MarkQuietChanged]).
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) error {
+// ([Tx.MarkQuietChanged]). The read of the value is a local one under ctx:
+// no accessing fabric may filter what it sees.
+func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
 	}
@@ -93,13 +99,13 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	if qa == nil {
 		return fmt.Errorf("%w: %s attribute 0x%04X is not quieter; report it with MarkChanged", ErrNotReportable, s.def.Name, attrID)
 	}
-	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+	v, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 	s.mu.Lock()
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
 	notify := func() {
-		s.changes.ChangedFrom(contract.OriginHostSet, attrID)
-		qa.q.Changed(wasNull, v == nil)
+		s.changes.ChangedFrom(ctx, contract.OriginHostSet, attrID)
+		qa.q.Changed(ctx, wasNull, v == nil)
 	}
 	// Inside an open commit the change listeners learn of it once the
 	// write left its window, as of a Set there ([Server.MarkChanged]); its
@@ -111,8 +117,8 @@ func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) 
 	}
 	s.mu.Unlock()
 	if tx.Collects(&s.changes) {
-		tx.ChangedFrom(contract.OriginHostSet, attrID)
-		tx.After(func() { qa.q.Changed(wasNull, v == nil) })
+		tx.ChangedFrom(ctx, contract.OriginHostSet, attrID)
+		tx.After(func() { qa.q.Changed(ctx, wasNull, v == nil) })
 		return nil
 	}
 	notify()

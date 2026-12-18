@@ -50,7 +50,7 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     that has not completed the handshake — its C2 subscription has not
 //     started the session — when it ends is disconnected, a silent one
 //     included. Ahead of matter.js, whose accept handler starts no timer
-//     (BlenoBleServer.ts:189-193 at db021da0; its timer starts at the
+//     (BlenoBleServer.ts:189-193 at db91886c; its timer starts at the
 //     handshake request, :258), so a central that never writes holds the
 //     connection; review II, R2-P1-req-07, owner decision 31.
 //   - A C1 write of a handshake request (a 9-byte value starting 0x65 0x6C)
@@ -296,7 +296,7 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 		// No session: the connection goes, and the accept timer with it
 		// (review II, R2-P1-dr-req-03). matter.js stops its timer before
 		// the session is created (BlenoBleServer.ts:297, :299 at
-		// db021da0). A request that names no supported version is
+		// db91886c). A request that names no supported version is
 		// disconnected there too (BtpSessionHandler.ts:106-108); one
 		// whose version nibbles are all zero fails in the decode before
 		// that (BtpCodec.ts:219-222, called at BtpSessionHandler.ts:95),

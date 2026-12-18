@@ -52,12 +52,12 @@ func otaReportNode(t *testing.T, edit func(*node.OTAProviderConfig)) (*node.Node
 	// reaches the recorder only after the cut.
 	kept := make(chan struct{})
 	var once sync.Once
-	n.OnDiagnosticReport(func(s node.DiagnosticReportSummary) {
+	n.OnDiagnosticReport(func(_ context.Context, s node.DiagnosticReportSummary) {
 		if s.Kind == diagreport.KindOTA {
 			once.Do(func() { close(kept) })
 		}
 	})
-	n.OnOTAProviderStatus(func(_ node.OTAPeer, s node.OTAUpdateStatus, _ uint32) {
+	n.OnOTAProviderStatus(func(_ context.Context, _ node.OTAPeer, s node.OTAUpdateStatus, _ uint32) {
 		if s == mattercore.OTAUpdateCancelled || s == mattercore.OTAUpdateDone {
 			hold, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

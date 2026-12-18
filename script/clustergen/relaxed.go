@@ -68,8 +68,8 @@ var serverRelaxations = []struct {
 	{"cluster/core OperationalCredentials", []relaxation{
 		// "relax constraints on AttestationNonce and CsrNonce … so the
 		// behavior can validate and return InvalidCommand".
-		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:53-66 at db021da0"},
-		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:53-66 at db021da0"},
+		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
+		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
 		// "The cluster requires INVALID_COMMAND for a CertificateType that
 		// CertificateChainTypeEnum does not define": the command's
 		// onValidationError answers every validation error with it.
@@ -202,10 +202,10 @@ var serverRelaxations = []struct {
 }
 
 const (
-	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db021da0"
-	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db021da0"
-	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:128-159 at db021da0"
-	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:239-266 at db021da0"
+	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at db91886c"
+	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at db91886c"
+	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at db91886c"
+	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:247-274 at db91886c"
 	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at db91886c"
 	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c"
 	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"

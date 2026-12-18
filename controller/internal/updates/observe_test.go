@@ -26,7 +26,7 @@ type eventLog struct {
 	statuses []softwareupdate.UpdateEvent
 }
 
-func (l *eventLog) add(ev softwareupdate.UpdateEvent) {
+func (l *eventLog) add(_ context.Context, ev softwareupdate.UpdateEvent) {
 	l.mu.Lock()
 	if ev.Kind == softwareupdate.UpdateStatus {
 		l.statuses = append(l.statuses, ev)
@@ -73,9 +73,9 @@ func observeEvents(t *testing.T, m *Manager) *eventLog {
 func observeExcept(t *testing.T, m *Manager, skip ...softwareupdate.UpdateEventKind) *eventLog {
 	t.Helper()
 	l := &eventLog{}
-	t.Cleanup(m.Observe(func(ev softwareupdate.UpdateEvent) {
+	t.Cleanup(m.Observe(func(_ context.Context, ev softwareupdate.UpdateEvent) {
 		if !slices.Contains(skip, ev.Kind) {
-			l.add(ev)
+			l.add(context.Background(), ev)
 		}
 	}))
 	return l
@@ -91,8 +91,8 @@ func consentTo(t *testing.T, m *Manager, tg softwareupdate.Target) {
 }
 
 // TestObserveAppliedUpdate: an update whose attempt applies and is then
-// applied is reported applying once — a retransmitted ApplyUpdateRequest
-// reports Applying again (SoftwareUpdateManager.ts:1312-1318 at db021da0)
+// applied is reported applying once — a retransmitted apply request
+// reports Applying again (SoftwareUpdateManager.ts:2041-2048 at db91886c)
 // — and then done, both with the queued target.
 func TestObserveAppliedUpdate(t *testing.T) {
 	t.Parallel()
@@ -107,7 +107,7 @@ func TestObserveAppliedUpdate(t *testing.T) {
 				t.Fatal("the apply was refused")
 			}
 		}
-		pp.UpdateApplied(testOTAPeer, a.Token(), 2)
+		pp.UpdateApplied(context.Background(), testOTAPeer, a.Token(), 2)
 		evs := l.await(t, 2)
 		if evs[0].Kind != softwareupdate.UpdateApplying || evs[1].Kind != softwareupdate.UpdateDone {
 			t.Fatalf("events %v, want applying, done", kinds(evs))
@@ -137,13 +137,13 @@ func TestObserveQueuedUpdateSequence(t *testing.T) {
 		consentTo(t, r.m, tg)
 		pp := providerPorts{r.m}
 		first := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
-		pp.ReportAttemptStatus(first, mattercore.OTAUpdateCancelled)
+		pp.ReportAttemptStatus(context.Background(), first, mattercore.OTAUpdateCancelled)
 		retry := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
-		pp.ReportAttemptStatus(retry, mattercore.OTAUpdateWaitForApply)
+		pp.ReportAttemptStatus(context.Background(), retry, mattercore.OTAUpdateWaitForApply)
 		if !pp.ApplyUpdate(context.Background(), testOTAPeer, retry.Token(), 2, 0) {
 			t.Fatal("the apply was refused")
 		}
-		pp.UpdateApplied(testOTAPeer, retry.Token(), 2)
+		pp.UpdateApplied(context.Background(), testOTAPeer, retry.Token(), 2)
 		l.await(t, 4)
 		synctest.Wait() // nothing more is emitted once the bubble settles
 		evs := l.await(t, 4)
@@ -252,9 +252,9 @@ func TestObserveUnsubscribe(t *testing.T) {
 		r := newManagerRig(t, nil)
 		kept := &eventLog{}
 		var queued int
-		stopKept := r.m.Observe(func(ev softwareupdate.UpdateEvent) {
+		stopKept := r.m.Observe(func(_ context.Context, ev softwareupdate.UpdateEvent) {
 			queued = len(r.m.QueuedUpdates()) // no deadlock: delivery holds no manager lock
-			kept.add(ev)
+			kept.add(context.Background(), ev)
 		})
 		gone := &eventLog{}
 		unsubscribe := r.m.Observe(gone.add)
@@ -301,10 +301,10 @@ func TestObserveEveryObserverGetsEveryEvent(t *testing.T) {
 		r := newManagerRig(t, nil)
 		first, second := &eventLog{}, &eventLog{}
 		t.Cleanup(r.m.Observe(first.add))
-		t.Cleanup(r.m.Observe(func(softwareupdate.UpdateEvent) { panic("an observer's panic") }))
+		t.Cleanup(r.m.Observe(func(context.Context, softwareupdate.UpdateEvent) { panic("an observer's panic") }))
 		var heard int
 		var mu sync.Mutex
-		stop := r.m.Observe(func(softwareupdate.UpdateEvent) { mu.Lock(); heard++; mu.Unlock() })
+		stop := r.m.Observe(func(context.Context, softwareupdate.UpdateEvent) { mu.Lock(); heard++; mu.Unlock() })
 		stop()
 		stop()
 		t.Cleanup(r.m.Observe(second.add))
@@ -314,7 +314,7 @@ func TestObserveEveryObserverGetsEveryEvent(t *testing.T) {
 		if !pp.ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 0) {
 			t.Fatal("the apply was refused")
 		}
-		pp.UpdateApplied(testOTAPeer, a.Token(), 2)
+		pp.UpdateApplied(context.Background(), testOTAPeer, a.Token(), 2)
 		synctest.Wait()
 		first.mu.Lock()
 		second.mu.Lock()

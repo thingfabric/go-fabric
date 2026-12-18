@@ -45,7 +45,7 @@ const StaleRetention = 24 * time.Hour
 // maxEntries caps the registry; a new border router past it evicts the
 // oldest stale entry, else the oldest live one. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:23
-// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at db021da0.
+// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at db91886c.
 const maxEntries = 256
 
 // maxInstances caps the instances the registry watches, with the
@@ -55,7 +55,7 @@ const maxEntries = 256
 // instance name a LAN announces — also one that never carries a valid xa
 // and so never becomes an entry — is kept until its last record goes.
 //
-// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :241-267 (#evictOldestPendingInstance) at db021da0; the tombstones and their bound are the module's own.
+// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :241-267 (#evictOldestPendingInstance) at db91886c; the tombstones and their bound are the module's own.
 const maxInstances = 512
 
 // The service suffixes the registry watches. Mirrors matter.js
@@ -422,7 +422,7 @@ func (r *Registry) goneLocked(key, source string) {
 
 // upsertLocked parses an instance into its entry. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:329-476
-// (#parseAndUpsert) at db021da0 for the entry's fields: the key from xa
+// (#parseAndUpsert) at db91886c for the entry's fields: the key from xa
 // (8 bytes) or a TREL instance's name (:335-346); xp (8 bytes) and the SRV
 // target from the meshcop instance once one contributed (:391-401); nn,
 // vn and mn from a meshcop instance only (:416-423); meshcop listed before

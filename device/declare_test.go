@@ -114,8 +114,8 @@ func TestDeclareOverTheWire(t *testing.T) {
 	if err := fabrictest.Write(ctx, pair, attrPath(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uintValue(500)); !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 		t.Fatalf("write OnTime 500: %v, want CONSTRAINT_ERROR from the veto", err)
 	}
-	if light.OnOff().Get().OnTime != 7 {
-		t.Errorf("OnTime after the vetoed write = %d, want 7", light.OnOff().Get().OnTime)
+	if light.OnOff().Get(context.Background()).OnTime != 7 {
+		t.Errorf("OnTime after the vetoed write = %d, want 7", light.OnOff().Get(context.Background()).OnTime)
 	}
 	if err := fabrictest.Write(ctx, pair, attrPath(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uintValue(50)); err != nil {
 		t.Fatalf("write OnTime 50: %v", err)
@@ -128,16 +128,16 @@ func TestDeclareOverTheWire(t *testing.T) {
 	mu.Lock()
 	n := toggles
 	mu.Unlock()
-	if n != 1 || !light.OnOff().Get().OnOff {
-		t.Errorf("after Toggle: the handler ran %d times, OnOff %v; want once and still on", n, light.OnOff().Get().OnOff)
+	if n != 1 || !light.OnOff().Get(context.Background()).OnOff {
+		t.Errorf("after Toggle: the handler ran %d times, OnOff %v; want once and still on", n, light.OnOff().Get(context.Background()).OnOff)
 	}
 	// The port: Off reaches the Sink before it is stored.
 	off := im.ConcreteCommandPath{Endpoint: lightEP, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOff}
 	if _, err := fabrictest.Invoke(ctx, pair, off.Endpoint, spec.CustomRequest{Cluster: off.Cluster, Command: off.Command}); err != nil {
 		t.Fatal(err)
 	}
-	if calls := sink.calls(); len(calls) != 1 || calls[0] || light.OnOff().Get().OnOff {
-		t.Errorf("after Off: the Sink saw %v, OnOff %v; want [false] and off", calls, light.OnOff().Get().OnOff)
+	if calls := sink.calls(); len(calls) != 1 || calls[0] || light.OnOff().Get(context.Background()).OnOff {
+		t.Errorf("after Off: the Sink saw %v, OnOff %v; want [false] and off", calls, light.OnOff().Get(context.Background()).OnOff)
 	}
 }
 

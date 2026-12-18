@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
@@ -78,7 +79,7 @@ type OTASoftwareUpdateRequestor struct {
 	// nothing and the stores land in the order the writes commit (matter.js
 	// holds the datasource across a write's change and the commit's
 	// comparison, packages/node/src/behavior/state/managed/
-	// Datasource.ts:1345-1350 and :1446-1457 at db021da0). It is taken
+	// Datasource.ts:1554-1559 and :1662-1673 at db91886c). It is taken
 	// before mu, never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the
@@ -488,12 +489,12 @@ func (r *OTASoftwareUpdateRequestor) SetMatterEventEmitter(emitter contract.Even
 	r.mu.Unlock()
 }
 
-func (r *OTASoftwareUpdateRequestor) emit(eventID datatype.EventID, data any) {
+func (r *OTASoftwareUpdateRequestor) emit(ctx context.Context, eventID datatype.EventID, data any) {
 	r.mu.Lock()
 	emitter, ep := r.emitter, r.endpoint
 	r.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(ep, otadef.ClusterID, eventID, data, r.EventPriority(eventID))
+		emitter.MatterEmitEvent(ctx, ep, otadef.ClusterID, eventID, data, r.EventPriority(eventID))
 	}
 }
 
@@ -501,9 +502,9 @@ func (r *OTASoftwareUpdateRequestor) emit(eventID datatype.EventID, data any) {
 func (r *OTASoftwareUpdateRequestor) MatterDataVersion() datatype.DataVersion { return r.dv.Current() }
 
 // changed bumps the data version and notifies the attributes.
-func (r *OTASoftwareUpdateRequestor) changed(attrs ...datatype.AttributeID) {
+func (r *OTASoftwareUpdateRequestor) changed(ctx context.Context, attrs ...datatype.AttributeID) {
 	r.dv.Bump()
-	r.Notify(attrs...)
+	r.Notify(ctx, attrs...)
 }
 
 // readPlain answers a read without a request: every fabric's providers.
@@ -621,8 +622,8 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	// The fabric's entries as they are: nothing is stored, nothing
 	// reported and nothing scheduled — matter.js reacts to
 	// defaultOtaProviders$Changed (OtaSoftwareUpdateRequestorServer.ts:188),
-	// which a commit emits only for a changed value (Datasource.ts:1476-1492
-	// at db021da0, #noteIfChanged).
+	// which a commit emits only for a changed value (Datasource.ts:1692-1708
+	// at db91886c, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
 		return nil, nil
@@ -658,7 +659,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	r.mu.Unlock()
 	r.dv.Bump()
 	r.writeMu.Unlock()
-	r.NotifyFrom(contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
+	r.NotifyFrom(ctx, contract.OriginControllerWrite, otadef.AttrDefaultOtaProviders)
 	r.handleUpdatedDefaultOtaProviders(ctx, fabric, entries)
 	return []datatype.AttributeID{attrID}, nil
 }
@@ -708,13 +709,13 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	// after the query because the announcement's state change
 	// (#addActiveOtaProvider) waits for the transaction the running query
 	// holds (OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582 at
-	// db021da0; OtaTest.ts "handles an announcement only after a running
+	// db91886c; OtaTest.ts "handles an announcement only after a running
 	// query, so no second query overlaps it"); the Go requestor answers the
 	// command at once and defers the handling, rather than holding the
 	// answer for as long as a query runs.
 	r.mu.Lock()
 	if r.queryRunning {
-		r.deferAnnouncementLocked(otaAnnouncement{ctx: context.WithoutCancel(ctx), fabric: fabric, req: req})
+		r.deferAnnouncementLocked(otaAnnouncement{ctx: hostcall.Enter(ctx), fabric: fabric, req: req})
 		r.mu.Unlock()
 		r.logger.InfoContext(ctx, "matter.ota.announcement_after_query", slog.Uint64("provider", uint64(req.ProviderNodeId)))
 		return nil, nil
@@ -726,7 +727,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 // otaActiveProvidersPerFabric is the share of the active provider list one
 // fabric's announcements hold, and of the announcements deferred behind a
 // query. matter.js bounds the list nowhere (#addActiveOtaProvider pushes,
-// OtaSoftwareUpdateRequestorServer.ts:423-438 at db021da0) and handles an
+// OtaSoftwareUpdateRequestorServer.ts:423-438 at db91886c) and handles an
 // announcement inline (:376-420); one fabric's Administer subject could
 // grow the list —
 // and the state stored with each announcement — for every fabric. The
@@ -738,7 +739,7 @@ const otaActiveProvidersPerFabric = 4
 // otaAnnouncement is an AnnounceOTAProvider handled after the running
 // query.
 type otaAnnouncement struct {
-	ctx    context.Context
+	ctx    context.Context // the announcing call's, entered (hostcall.Enter, concept v15 A15)
 	fabric datatype.FabricIndex
 	req    otadef.AnnounceOtaProviderRequest
 }
@@ -888,7 +889,7 @@ func (r *OTASoftwareUpdateRequestor) removeOtaProvider(ctx context.Context, p ot
 				r.logger.WarnContext(ctx, "matter.ota.persist_defaults", slog.Any("err", err))
 			}
 		}
-		r.changed(otadef.AttrDefaultOtaProviders)
+		r.changed(ctx, otadef.AttrDefaultOtaProviders)
 	}
 	r.persist(ctx)
 }
@@ -944,7 +945,7 @@ func (r *OTASoftwareUpdateRequestor) MatterDropFabric(ctx context.Context, fabri
 	owed := r.dropOwed[fabricIndex] || r.saveOwed
 	r.mu.Unlock()
 	if changed {
-		r.changed(otadef.AttrDefaultOtaProviders)
+		r.changed(ctx, otadef.AttrDefaultOtaProviders)
 	}
 	if !activeChanged && !owed {
 		return nil
@@ -975,8 +976,12 @@ func (r *OTASoftwareUpdateRequestor) MatterHeldFabrics() []datatype.FabricIndex 
 }
 
 // SetUpdatePossible changes UpdatePossible, which starts or stops the
-// queries (#enableOrDisableUpdates, :316-336).
-func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(v bool) {
+// queries (#enableOrDisableUpdates, :316-336). ctx is the host's, entered
+// as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// listeners and the event emitter see it.
+func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(ctx context.Context, v bool) {
+	ctx = hostcall.Enter(ctx)
 	r.mu.Lock()
 	if r.updatePossible == v {
 		r.mu.Unlock()
@@ -984,11 +989,11 @@ func (r *OTASoftwareUpdateRequestor) SetUpdatePossible(v bool) {
 	}
 	r.updatePossible = v
 	r.mu.Unlock()
-	r.changed(otadef.AttrUpdatePossible)
-	r.enableOrDisableUpdates(v)
+	r.changed(ctx, otadef.AttrUpdatePossible)
+	r.enableOrDisableUpdates(ctx, v)
 }
 
-func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(v bool) {
+func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(ctx context.Context, v bool) {
 	if v {
 		r.mu.Lock()
 		running := r.timer != nil && r.timer.running
@@ -1010,7 +1015,7 @@ func (r *OTASoftwareUpdateRequestor) enableOrDisableUpdates(v bool) {
 	// :331-334: nothing is scheduled any more, so a Busy provider's retry
 	// is no longer awaited.
 	if delayed {
-		r.resetStateToIdle(otadef.ChangeReasonSuccess)
+		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 	}
 }
 

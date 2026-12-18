@@ -90,8 +90,8 @@ func (s *requestorACLSite) holding() (out []uint8) {
 // TestWebRTCRequestorACLNotWrittenUnasked: without
 // WebRTCRequestorConfig.GrantFabric no fabric's ACL gets the requestor's
 // entry. matter.js writes it only into the first fabric its own controller
-// administers (WebRtcTransportRequestorServer.ts:56-94 at db021da0,
-// fabricAuthority.fabrics[0] at :58; FabricAuthority.ts:112-114,
+// administers (WebRtcTransportRequestorServer.ts:143-181 at db91886c,
+// fabricAuthority.fabrics[0] at :145; FabricAuthority.ts:112-114,
 // :126-128), and a node has no controller of its own.
 func TestWebRTCRequestorACLNotWrittenUnasked(t *testing.T) {
 	for _, rc := range []*node.WebRTCRequestorConfig{nil, {}} {

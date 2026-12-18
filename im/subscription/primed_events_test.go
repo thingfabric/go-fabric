@@ -17,8 +17,8 @@ import (
 // event it carried, the first report after the priming does not carry it
 // again — only what fired after it. matter.js corrects the outstanding
 // number past the latest seeded event at activation, or clears it ("We
-// already sent out the latest event number"), ServerSubscription.ts:431-437
-// at db021da0.
+// already sent out the latest event number"), ServerSubscription.ts:435-441
+// at db91886c.
 func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: 0x003B, Event: 0x01}

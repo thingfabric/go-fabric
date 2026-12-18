@@ -34,9 +34,9 @@ import (
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ValuePatcher.ts at
-// db021da0: StructPatcher (:70-163; a key the schema does not declare is
-// refused, :124-128) and ListPatcher (:168-233; a new entry patched over
-// its defaults, :212-216) over getDefaults (:42-65), which takes each
+// db91886c: StructPatcher (:79-179; a key the schema does not declare is
+// refused, :135-139) and ListPatcher (:184-251; a new entry patched over
+// its defaults, :230-234) over getDefaults (:51-74), which takes each
 // member's StoredDefaultValue under the supervisor's features
 // (packages/model/src/logic/SelectDefaultValue.ts:46-65: no default
 // without operational support, i.e. mandatory under the active features,

@@ -33,7 +33,7 @@ const DefaultSettle = 10 * time.Millisecond
 // site logs it): work that waits on the clock while counted would
 // otherwise stall the site. matter.js MockTime abandons a host operation
 // after MAX_HOST_ASYNC_MS (packages/testing/src/mocks/time.ts:63-70 and
-// :169-180 at db021da0), measured on the host's clock for the same
+// :169-180 at db91886c), measured on the host's clock for the same
 // reason: counted in turns it would shrink when the machine is loaded.
 // A node.build (inflight.NodeBuild) holds the clock without a budget: it
 // waits on no clock, so it cannot stall the site, and it can take longer.
@@ -694,7 +694,7 @@ func (s *Site) pending() int {
 // fn.
 //
 // This is MockTime.resolve (packages/testing/src/mocks/time.ts:537-622 at
-// db021da0), under which the matter.js site commissions (mock-site.ts:156):
+// db91886c), under which the matter.js site commissions (mock-site.ts:156):
 // time moves only while nothing else can — no host operation pending
 // (:603, withholdVirtualTime) — read in Go as "no datagram in the
 // network, no counted work on a host, no goroutine working" ([Site.Settle]).

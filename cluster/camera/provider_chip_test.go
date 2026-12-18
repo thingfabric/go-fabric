@@ -135,7 +135,7 @@ func TestProviderCurrentSessionsAttribute(t *testing.T) {
 // is safe.
 func TestProviderSessionManagement(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	p.RemoveSession(999)
+	p.RemoveSession(context.Background(), 999)
 	if len(p.Sessions()) != 0 {
 		t.Fatal("RemoveSession made a session")
 	}

@@ -42,7 +42,7 @@ func announcePlug(t *testing.T, key, sw string, on bool) *device.OnOffPlugInUnit
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.OnOff().Set(onoffdef.Patch{OnOff: &on}); err != nil {
+	if err := d.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: &on}); err != nil {
 		t.Fatal(err)
 	}
 	return d
@@ -77,7 +77,7 @@ func newAnnounceRig(ctx context.Context, t *testing.T, served ...node.Endpoint) 
 	// too (Forget + Add).
 	sub, err := fabrictest.Subscribe(ctx, r.pair, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}},
-		Updated: func(rep *interaction.Report) error {
+		Updated: func(_ context.Context, rep *interaction.Report) error {
 			r.mu.Lock()
 			r.got = append(r.got, rep)
 			r.mu.Unlock()

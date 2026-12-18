@@ -4,7 +4,7 @@
 // Package lock contains the DoorLock cluster server (0x0101): a semantic
 // port of matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
-// db021da0).
+// db91886c).
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
@@ -49,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -323,8 +324,16 @@ type serverTimer struct {
 // controller's command armed does not reach the host context-less —
 // without ctx's cancellation and deadline: the action is never cancelled
 // (goTimerAction).
+//
+// It is entered (hostcall.Enter, concept v15 A15): the arming call's host
+// values, none of its request's module values. The timer's events name no
+// source: matter.js emits the auto relock and the expiry with fabricIndex
+// and sourceNode null (DoorLockServer.ts:984-1010, :1273-1284 at
+// db91886c), chip locks with kAuto and null defaults
+// (CodegenIntegration.cpp:4371-4381 at 6170af84), and emitAuto /
+// disableUserLocked pass nulls.
 func timerContext(ctx context.Context) context.Context {
-	return context.WithoutCancel(ctx)
+	return hostcall.Enter(ctx)
 }
 
 // stop stops the timer; the caller holds the server's mu.
@@ -648,14 +657,15 @@ func decodeCredentialKey(v string) ([]byte, error) {
 // while jammed, null while the state is unknown.
 type sourceAdapter struct{ src lockdef.StateSource }
 
-func (a sourceAdapter) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+// The source is asked under ctx: the read's, with its cancellation.
+func (a sourceAdapter) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != lockdef.AttrLockState {
 		return nil, false
 	}
-	if a.src.IsJammed() {
+	if a.src.IsJammed(ctx) {
 		return uint8(lockdef.LockStateNotFullyLocked), true
 	}
-	locked, observed := a.src.IsLocked()
+	locked, observed := a.src.IsLocked(ctx)
 	switch {
 	case !observed:
 		return nil, true
@@ -792,8 +802,10 @@ func (s *DoorLockServer) User(index uint16) (store.DoorLockUser, bool) {
 
 // SetLockState records a lock state the lock reached by itself (a server
 // without Source): matter.js's application writing state.lockState.
-func (s *DoorLockServer) SetLockState(state lockdef.LockStateEnum) error {
-	return s.Set(lockdef.AttrLockState, uint8(state))
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *DoorLockServer) SetLockState(ctx context.Context, state lockdef.LockStateEnum) error {
+	return s.Set(ctx, lockdef.AttrLockState, uint8(state))
 }
 
 // SetDoorState records the door's state (DPS) and emits DoorStateChange;
@@ -801,17 +813,21 @@ func (s *DoorLockServer) SetLockState(state lockdef.LockStateEnum) error {
 // when they are served. Mirrors matter.js DoorLockServer.ts:1345-1361
 // (#handleDoorStateChange, the doorState$Changed reactor :179). A state
 // equal to the stored one is no change: matter.js's $Changed does not
-// fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481
-// at db021da0, #noteIfChanged: an equal value notes no change), so
+// fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
+// at db91886c, #noteIfChanged: an equal value notes no change), so
 // nothing is emitted or counted (W3-clua2-03).
-func (s *DoorLockServer) SetDoorState(state lockdef.DoorStateEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and the event see it, and the call is not abortable.
+func (s *DoorLockServer) SetDoorState(ctx context.Context, state lockdef.DoorStateEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if v, ok := s.Value(lockdef.AttrDoorState); ok && v == uint8(state) {
 		return nil
 	}
-	if err := s.Set(lockdef.AttrDoorState, uint8(state)); err != nil {
+	if err := s.Set(ctx, lockdef.AttrDoorState, uint8(state)); err != nil {
 		return err
 	}
-	s.emit([]queuedEvent{{lockdef.EventDoorStateChange, lockdef.DoorStateChangeEvent{DoorState: state}}})
+	s.emit(ctx, []queuedEvent{{lockdef.EventDoorStateChange, lockdef.DoorStateChangeEvent{DoorState: state}}})
 	var counter datatype.AttributeID
 	switch state {
 	case lockdef.DoorStateDoorOpen:
@@ -823,15 +839,16 @@ func (s *DoorLockServer) SetDoorState(state lockdef.DoorStateEnum) error {
 	}
 	if v, ok := s.Value(counter); ok {
 		n, _ := v.(uint32)
-		return s.Set(counter, n+1)
+		return s.Set(ctx, counter, n+1)
 	}
 	return nil
 }
 
 // ReportAlarm emits DoorLockAlarm with code, the way a lock reports a jam
-// (DoorLockServer.ts:228).
-func (s *DoorLockServer) ReportAlarm(code lockdef.AlarmCodeEnum) {
-	s.emit([]queuedEvent{{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: code}}})
+// (DoorLockServer.ts:228). ctx is the host's, entered
+// (internal/hostcall.Enter): the event's emitter sees it.
+func (s *DoorLockServer) ReportAlarm(ctx context.Context, code lockdef.AlarmCodeEnum) {
+	s.emit(hostcall.Enter(ctx), []queuedEvent{{lockdef.EventDoorLockAlarm, lockdef.DoorLockAlarmEvent{AlarmCode: code}}})
 }
 
 // ── Core lock operations ────────────────────────────────────────────────
@@ -849,7 +866,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The PINCode is authorized whatever the features, although its
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
-		// (DoorLockServer.ts:198-201, :1049-1080 at db021da0).
+		// (DoorLockServer.ts:198-201, :1049-1080 at db91886c).
 		s.op.Lock()
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
@@ -876,10 +893,10 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // state is the hardware's — and the auto-relock follows the lock. The
 // command answers FAILURE, as matter.js answers a commit that fails after
 // the hardware moved: it moves the hardware inside the command
-// (DoorLockServer.ts:1033-1041 at db021da0), saves at the transaction
+// (DoorLockServer.ts:1033-1041 at db91886c), saves at the transaction
 // commit after it (CommandInvokeResponse.ts:493) and answers a failed
 // commit FAILURE (:509-520) with the state rolled back
-// (Datasource.ts:1331-1341), where go-fabric keeps it (R2-P6-err-1504).
+// (Datasource.ts:1539-1550), where go-fabric keeps it (R2-P6-err-1504).
 var errRecordsNotSaved = errors.New("lock: save records")
 
 // lockRequest reads the PINCode and the UnlockWithTimeout timeout of a
@@ -944,7 +961,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 	req, err := s.authorizeLocked(ctx, opType, pinCode)
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
-	s.emit(events)
+	s.emit(ctx, events)
 	if err != nil {
 		return err
 	}
@@ -955,14 +972,14 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 		s.emitLockOperationErrorLocked(ctx, opType, hardwareFailureReason(err), req)
 		events := s.takeQueueLocked()
 		s.mu.Unlock()
-		s.emit(events)
+		s.emit(ctx, events)
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return spec.Errorf(contract.StatusFailure, "lock: lock hardware failed to %s: %w", actuation, err)
 	}
 
-	if err := s.setActuated(locking); err != nil {
+	if err := s.setActuated(ctx, locking); err != nil {
 		return err
 	}
 	return s.commitMoved(ctx, func() {
@@ -995,16 +1012,17 @@ func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) err
 // setActuated records the lock state an operation reached: a server
 // without Source sets LockState (:1040); one with a Source marks LockState
 // changed ([specserver.Server.MarkChanged]: the data version advances and the
-// change is reported), which the host's lock now answers.
-func (s *DoorLockServer) setActuated(locked bool) error {
+// change is reported), which the host's lock now answers. The change is
+// told under ctx.
+func (s *DoorLockServer) setActuated(ctx context.Context, locked bool) error {
 	if s.src != nil {
-		return s.MarkChanged(lockdef.AttrLockState)
+		return s.MarkChanged(ctx, lockdef.AttrLockState)
 	}
 	state := lockdef.LockStateUnlocked
 	if locked {
 		state = lockdef.LockStateLocked
 	}
-	return s.Set(lockdef.AttrLockState, uint8(state))
+	return s.Set(ctx, lockdef.AttrLockState, uint8(state))
 }
 
 // isLocked reports whether LockState is Locked.
@@ -1067,19 +1085,19 @@ func (s *DoorLockServer) runAutoRelock(ctx context.Context, t *serverTimer) {
 
 	op := LockOperation{Actuation: ActuationLock, Source: lockdef.OperationSourceAuto}
 	if err := s.moveHardware(ctx, op); err != nil {
-		s.emitAuto(lockdef.EventLockOperationError, hardwareFailureReason(err))
+		s.emitAuto(ctx, lockdef.EventLockOperationError, hardwareFailureReason(err))
 		return
 	}
-	if s.setActuated(true) != nil {
+	if s.setActuated(ctx, true) != nil {
 		return
 	}
-	s.emitAuto(lockdef.EventLockOperation, 0)
+	s.emitAuto(ctx, lockdef.EventLockOperation, 0)
 }
 
 // emitAuto emits the LockOperation or LockOperationError of an
 // auto-relock: Lock, source Auto, every requester field null
-// (DoorLockServer.ts:984-1010).
-func (s *DoorLockServer) emitAuto(eventID datatype.EventID, operationError lockdef.OperationErrorEnum) {
+// (DoorLockServer.ts:984-1010), under ctx.
+func (s *DoorLockServer) emitAuto(ctx context.Context, eventID datatype.EventID, operationError lockdef.OperationErrorEnum) {
 	var payload any
 	if eventID == lockdef.EventLockOperationError {
 		ev := lockdef.LockOperationErrorEvent{
@@ -1097,7 +1115,7 @@ func (s *DoorLockServer) emitAuto(eventID datatype.EventID, operationError lockd
 	} else {
 		payload = s.lockOperationPayload(lockdef.LockOperationTypeLock, lockdef.OperationSourceAuto, nil, 0, nil, nil, false)
 	}
-	s.emit([]queuedEvent{{eventID, payload}})
+	s.emit(ctx, []queuedEvent{{eventID, payload}})
 }
 
 // ── Authorization ───────────────────────────────────────────────────────
@@ -1380,13 +1398,13 @@ func (s *DoorLockServer) takeQueueLocked() []queuedEvent {
 	return q
 }
 
-// emit sends events in order to the bridge, with mu released.
-func (s *DoorLockServer) emit(events []queuedEvent) {
+// emit sends events in order to the bridge, with mu released, under ctx.
+func (s *DoorLockServer) emit(ctx context.Context, events []queuedEvent) {
 	if len(events) == 0 {
 		return
 	}
 	for _, e := range events {
-		_ = s.EmitEvent(e.id, e.payload) // an event outside the selection's EventList is dropped
+		_ = s.EmitEvent(ctx, e.id, e.payload) // an event outside the selection's EventList is dropped
 	}
 }
 
@@ -1428,7 +1446,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			}
 			s.dirty = s.dirty || pending
 			s.mu.Unlock()
-			s.emit(events)
+			s.emit(ctx, events)
 			if !own {
 				// Only the pending records were not saved: fn's outcome
 				// stands, as commitMoved's does.
@@ -1438,7 +1456,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
 		}
 	}
-	s.emit(events)
+	s.emit(ctx, events)
 	return err
 }
 
@@ -1479,7 +1497,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 			s.mu.Unlock()
 		}
 	}
-	s.emit(events)
+	s.emit(ctx, events)
 	return err
 }
 
@@ -1517,15 +1535,16 @@ func nullCredentials() *spec.Nullable[[]lockdef.CredentialStruct] {
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // StateSource's: cb runs on each change the host reports there — the
 // bridge hears a pull server's change through it. A StateSource that
-// notifies nothing never calls cb.
-func (s *DoorLockServer) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// notifies nothing never calls cb. cb gets the context the StateSource
+// notifies under.
+func (s *DoorLockServer) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
+	return n.OnMatterValueChanged(func(ctx context.Context) {
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	})
 }

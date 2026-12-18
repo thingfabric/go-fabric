@@ -51,9 +51,9 @@ const pumpStopGrace = 500 * time.Millisecond
 // acknowledgements this node owes — those end only with an
 // acknowledgement this node sends. matter.js keeps the two apart: an
 // acknowledgement the message carries stops the exchange's
-// retransmission (packages/protocol/src/protocol/MessageExchange.ts:536-542
-// at db021da0), and a message that requires one is acknowledged in any
-// case (:553-560). Wired as the AckHandler port before (removed, review
+// retransmission (packages/protocol/src/protocol/MessageExchange.ts:549-555
+// at db91886c), and a message that requires one is acknowledged in any
+// case (:566-573). Wired as the AckHandler port before (removed, review
 // #58), a failure StatusReport that ended a handshake and acknowledged the
 // node's last reply was never acknowledged (review II, phase 3).
 //
@@ -147,7 +147,7 @@ type exchangeReplyTarget struct {
 	// messages of a CASE the bridge initiated carry only a destination
 	// (bridge/case_initiator.go). An ack to such a message names that
 	// id as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:234-239 at db021da0,
+	// the two node ids (matter.js MessageCodec.ts:236-241 at db91886c,
 	// "The CHIP SDK drops these too").
 	hasPeerDestNodeID bool
 	peerDestNodeID    datatype.NodeID
@@ -236,8 +236,8 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 				// acknowledgement neither takes that route nor displaces
 				// that obligation. Its own acknowledgement goes to it at
 				// once. matter.js keeps each initiator's exchanges in its
-				// own unsecured session (ExchangeManager.ts:308-312 and
-				// :401 at db021da0); review II, R2-P3-lan-dev-07.
+				// own unsecured session (ExchangeManager.ts:307-311 and
+				// :400 at db91886c); review II, R2-P3-lan-dev-07.
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
 					AckCounter: hdr.MessageCounter,
@@ -446,7 +446,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
 		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
-		b.count(contract.MetricMRPRetransmits)
+		b.countRun(contract.MetricMRPRetransmits)
 	}
 	return kicked
 }
@@ -591,8 +591,8 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 			// a test site waiting a subscription's max interval stepped
 			// 50 ms at a time). matter.js arms a timer per exchange instead
 			// of polling — the ack receipt timer and the retransmission
-			// timer (packages/protocol/src/protocol/MessageExchange.ts:258,
-			// :789 at db021da0) — so its idle exchange layer holds no timer.
+			// timer (packages/protocol/src/protocol/MessageExchange.ts:274,
+			// :810 at db91886c) — so its idle exchange layer holds no timer.
 			p.idle = true
 			p.ticker.Stop()
 		}
@@ -703,7 +703,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	for _, r := range results {
 		if r.Err == nil {
 			// A retransmission sent.
-			b.count(contract.MetricMRPRetransmits)
+			b.countRun(contract.MetricMRPRetransmits)
 			if r.SessionID != 0 {
 				fabricIndex := b.resolveSessionFabric(r.SessionID)
 				if fabricIndex != 0 && fabricIndex != endpointpkg.FabricIndexUnresolvable && !slices.Contains(retransmitted, fabricIndex) {
@@ -759,7 +759,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // retransmission on a secure session with a fabric triggers one broadcast
 // of that fabric's operational advertisement, unless it is broadcasting
 // already (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172,
-// MdnsAdvertiser.ts:234-242 at db021da0). fabrics are the
+// MdnsAdvertiser.ts:234-242 at db91886c). fabrics are the
 // distinct fabrics of one tick's re-sent sessions; each fabric's announced
 // service takes the event once, a fabric without one is skipped.
 // mdns.Noop's ServiceRetransmission is empty.

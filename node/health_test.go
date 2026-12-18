@@ -50,14 +50,14 @@ func TestHealthProbeSamplesOnTheNodesClock(t *testing.T) {
 	cfg.Clock = fake
 	cfg.Health = &node.Health{Interval: 10 * time.Second}
 	n := newNode(t, cfg)
-	n.OnHealthSample(log.add)
+	n.OnHealthSample(func(_ context.Context, s node.HealthSample) { log.add(s) })
 	// The queued variant of the one callback rule (ADR 0025 principle 8)
 	// sees the same verdicts on the node's callback goroutine; an
 	// unsubscribed callback sees none.
 	queued := &sampleLog{}
-	n.OnHealthSampleAsync(queued.add)
+	n.OnHealthSampleAsync(func(_ context.Context, s node.HealthSample) { queued.add(s) })
 	gone := &sampleLog{}
-	n.OnHealthSample(gone.add)()
+	n.OnHealthSample(func(_ context.Context, s node.HealthSample) { gone.add(s) })()
 	if _, ok := n.Health(); ok {
 		t.Fatal("a sample before Start")
 	}

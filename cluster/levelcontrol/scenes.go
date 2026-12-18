@@ -21,7 +21,7 @@ type scenesRef struct{ sc onoff.Scenes }
 // mounts one, as it does for the OnOff and ColorControl servers. matter.js
 // LevelControlServer reaches ScenesManagementServer through its agent
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:145,
-// :760-763 at db021da0).
+// :760-763 at db91886c).
 func (s *Server) SetScenes(sc onoff.Scenes) {
 	if sc == nil {
 		s.scenes.Store(nil)
@@ -34,7 +34,7 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 // with a scenes port the server invalidates the current scene itself.
 // Under the engine it does so from the eight commands after the
 // ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:269-276,
-// :293, :354-359, :373, :421-426, :442, :482-487, :498 at db021da0): a
+// :293, :354-359, :373, :421-426, :442, :482-487, :498 at db91886c): a
 // plain command the gate turns into a no-op leaves the scene valid, a
 // "with On/Off" one always ends it. On the hand-off path the gate of a
 // [NativeSource] is the module's and is honoured the same way; a host's
@@ -84,7 +84,7 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier: the
 // recall of a scene's CurrentLevel. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:746-758
-// at db021da0 (#applySceneValues, registered through
+// at db91886c (#applySceneValues, registered through
 // ScenesManagementServer.implementScenes, :145): a level that is absent,
 // equal to CurrentLevel or outside MinLevel..MaxLevel is ignored;
 // otherwise moveToLevelLogic(level, transitionTime / 100, false,
@@ -106,7 +106,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		s.cmd.Lock()
 		defer s.cmd.Unlock()
 	}
-	if now, known := s.sourceLevel(); known && now == level {
+	if now, known := s.sourceLevel(ctx); known && now == level {
 		return nil
 	}
 	if s.engine != nil {
@@ -133,7 +133,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	if err != nil {
 		return err
 	}
-	s.observeLevel(nil, contract.OriginCommand)
+	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
 }

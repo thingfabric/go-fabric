@@ -38,23 +38,26 @@ func TestTypedEcosystemInformationServer(t *testing.T) {
 	e := mustNew(core.NewEcosystemInformation(core.EcosystemInformationConfig{Directory: typedEcoDir{}}))
 	s := wrapseam.Wrap[ecodef.Server](e)
 
-	if err := e.SetAttributes(specbase.Values{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := e.SetAttributes(context.Background(), specbase.Values{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set DeviceDirectory: %v, want ErrNotHeld", err)
 	}
-	if err := s.Set(ecodef.Patch{}); err != nil {
+	if err := s.Set(context.Background(), ecodef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
 	var changed [][]datatype.AttributeID
-	unsubscribe := s.OnChanged(func(_ ecodef.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })
+	unsubscribe := s.OnChanged(func(_ context.Context, _ ecodef.State, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})
 	defer unsubscribe()
-	e.DirectoryChanged()
+	e.DirectoryChanged(context.Background())
 	if len(changed) != 1 || len(changed[0]) != 2 {
 		t.Errorf("OnChanged %v", changed)
 	}
 	if err := e.Handle(0x00, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := e.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := e.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if err := s.OnWrite(func(context.Context, ecodef.State, datatype.AttributeID) error { return nil }); err != nil {

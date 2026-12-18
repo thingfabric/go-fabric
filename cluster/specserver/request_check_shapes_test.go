@@ -91,7 +91,7 @@ func TestCheckRequestShapes(t *testing.T) {
 	b.SetMatterEventEmitter(em)
 	bh := specserver.NewSelfHeld(b)
 	bh.SetEndpoint(9)
-	if err := bh.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil || len(em.events) != 1 || em.events[0].endpoint != 9 {
+	if err := bh.EmitEvent(context.Background(), bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil || len(em.events) != 1 || em.events[0].endpoint != 9 {
 		t.Errorf("SelfHeld.SetEndpoint: %v, %+v", err, em.events)
 	}
 
@@ -99,7 +99,7 @@ func TestCheckRequestShapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.MarkQuietChanged(powersource.AttrBatPercentRemaining); !errors.Is(err, specserver.ErrNotServed) {
+	if err := p.MarkQuietChanged(context.Background(), powersource.AttrBatPercentRemaining); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("MarkQuietChanged of an unserved attribute: %v", err)
 	}
 }

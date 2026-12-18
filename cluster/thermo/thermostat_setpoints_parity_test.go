@@ -96,7 +96,10 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 		t.Parallel()
 		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 		var reported [][]datatype.AttributeID
-		s.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; reported = append(reported, ids) })
+		s.OnAttributeChange(func(_ context.Context, change contract.Change) {
+			ids := change.Attributes
+			reported = append(reported, ids)
+		})
 		if _, err := s.MatterWrite(ctx, attrOccupiedHeating, int16(2500)); err != nil {
 			t.Fatal(err)
 		}
@@ -268,8 +271,8 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 }
 
 // TestParityMatterJS_Thermostat_StartupReconciliation mirrors matter.js
-// 0ceb202d packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// "startup reconciliation" (:57-173) over ThermostatServer.ts:1015-1042
+// db91886c packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
+// "startup reconciliation" (:84-200) over ThermostatServer.ts:1482-1509
 // (#reconcileInitialSetpoints): New repairs a configuration that violates
 // the setpoint rules, preferring the heating side, and refuses one it
 // cannot repair. The server's user limits start at the absolute ones and

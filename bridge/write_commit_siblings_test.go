@@ -85,10 +85,10 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
 		w := watchCluster(t, h, datatype.EndpointNumber(epID), fandef.ClusterID)
-		before := dev.FanState()
+		before := dev.FanState(context.Background())
 		advanced, reports := w.stepAll(write(h, datatype.EndpointNumber(epID), fandef.ClusterID, fandef.AttrPercentSetting, 50),
 			fandef.AttrFanMode, fandef.AttrPercentSetting, fandef.AttrSpeedSetting)
-		after := dev.FanState()
+		after := dev.FanState(context.Background())
 		moved := map[datatype.AttributeID]bool{
 			fandef.AttrFanMode:        before.FanMode != after.FanMode,
 			fandef.AttrPercentSetting: !sameSetting(before.PercentSetting, after.PercentSetting),

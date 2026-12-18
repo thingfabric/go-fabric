@@ -81,7 +81,15 @@ func split(subject, modulePath string) change {
 	if !child { // the module's root package
 		return change{Package: ".", Symbol: tidy(subject)}
 	}
-	slash := strings.LastIndex(rel, "/")
+	// The package ends at the first "." after the last "/" of the path,
+	// which stops before a receiver or a type argument list: a generic
+	// receiver's type argument carries slashes of its own
+	// ("cluster/media.(*stateful[thingfabric.dev/go-fabric/cluster/spec/channel.State]).State").
+	head := rel
+	if i := strings.IndexAny(rel, "(["); i >= 0 {
+		head = rel[:i]
+	}
+	slash := strings.LastIndex(head, "/")
 	dot := strings.Index(rel[slash+1:], ".")
 	if dot < 0 {
 		return change{Package: rel, Symbol: rel}

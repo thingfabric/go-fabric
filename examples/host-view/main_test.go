@@ -43,7 +43,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 	if !ok {
 		t.Fatal("the door has no endpoint number")
 	}
-	if err := pair.Device.Act(func(*node.Node) error { return b.doorMoved(false) }); err != nil {
+	if err := pair.Device.Act(func(*node.Node) error { return b.doorMoved(ctx, false) }); err != nil {
 		t.Fatal(err)
 	}
 	got, err := fabrictest.Read(ctx, pair, attr(doorEP, booleanstatedef.ClusterID, uint32(booleanstatedef.AttrStateValue)))
@@ -51,7 +51,7 @@ func TestHostViewOverTheWire(t *testing.T) {
 		t.Fatalf("StateValue = %+v, %v; want the host's false", got.Value.El, err)
 	}
 	if err := pair.Device.Act(func(*node.Node) error {
-		return b.light.OnOff().Set(onoffdef.Patch{OnOff: new(false)})
+		return b.light.OnOff().Set(ctx, onoffdef.Patch{OnOff: new(false)})
 	}); err != nil {
 		t.Fatal(err)
 	}

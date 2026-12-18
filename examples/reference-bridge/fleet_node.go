@@ -62,7 +62,7 @@ func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerS
 	f.endpointOf = resolve
 	actions := f.actions
 	if pscfg != nil {
-		pscfg.SetSourcesProvider(func() []datatype.EndpointNumber {
+		pscfg.SetSourcesProvider(func(context.Context) []datatype.EndpointNumber {
 			if id, ok := resolve(evsePowerKey); ok {
 				return []datatype.EndpointNumber{id}
 			}
@@ -108,7 +108,7 @@ func (a *demoActions) setLampEndpoint(fn func() (datatype.EndpointNumber, bool))
 }
 
 // ActionList implements [node.ActionsHost].
-func (*demoActions) ActionList() []actionsdef.ActionStruct {
+func (*demoActions) ActionList(_ context.Context) []actionsdef.ActionStruct {
 	return []actionsdef.ActionStruct{
 		{
 			ActionId: demoLightsOn, Name: "Lights On", Type: actionsdef.ActionTypeScene,
@@ -125,7 +125,7 @@ func (*demoActions) ActionList() []actionsdef.ActionStruct {
 
 // EndpointLists implements [node.ActionsHost]: the living room, with
 // the desk lamp once the topology numbers it.
-func (a *demoActions) EndpointLists() []actionsdef.EndpointListStruct {
+func (a *demoActions) EndpointLists(_ context.Context) []actionsdef.EndpointListStruct {
 	endpoints := []datatype.EndpointNumber{}
 	a.mu.RLock()
 	lamp := a.lamp
@@ -143,10 +143,10 @@ func (a *demoActions) EndpointLists() []actionsdef.EndpointListStruct {
 // HandleAction implements [node.ActionsHost]. The server has
 // already refused an unknown action and a command the action does not
 // support, so only InstantAction on one of the two reaches here.
-func (a *demoActions) HandleAction(_ context.Context, req node.ActionRequest) error {
+func (a *demoActions) HandleAction(ctx context.Context, req node.ActionRequest) error {
 	on := req.ActionID == demoLightsOn
 	if a.light != nil {
-		a.light.setOn(on)
+		a.light.setOn(ctx, on)
 	}
 	slog.Info("actions.applied", slog.Int("action", int(req.ActionID)), slog.Bool("on", on))
 	return nil

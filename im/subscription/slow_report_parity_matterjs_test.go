@@ -17,7 +17,7 @@ import (
 // slowReports is a manager whose reporter records the engine time of each
 // report and holds the reports whose index is in held until released —
 // matter.js ServerSubscriptionTest.ts's subscribeWithSlowReports
-// (:732-842 at 862ad75f), whose mocked report exchanges are acknowledged
+// (:792-902 at db91886c), whose mocked report exchanges are acknowledged
 // when the test releases them. The engine is driven by tick with explicit
 // times, which returns while a held report is still in flight.
 type slowReports struct {
@@ -131,7 +131,7 @@ func (r *slowReports) sent() []time.Time {
 }
 
 // TestSlowReportParityMatterJS ports the cases of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at 862ad75f in which a
+// packages/node/test/node/ServerSubscriptionTest.ts at db91886c in which a
 // report is still being sent when the next falls due.
 func TestSlowReportParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -301,8 +301,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestSessionShutdownParityMatterJS ports ServerSubscriptionTest.ts:247-263
-// at db021da0 ("keeps a subscription that joins a session closing for
+// TestSessionShutdownParityMatterJS ports ServerSubscriptionTest.ts:307-323
+// at db91886c ("keeps a subscription that joins a session closing for
 // shutdown"): a subscription closed with its session for shutdown is not
 // terminated, and one that joins the session afterwards is not terminated
 // by the session's later close — Go never terminates on a session close

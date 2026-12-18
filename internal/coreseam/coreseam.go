@@ -10,7 +10,7 @@
 // implements — and a hook on an ICDManagement server's RegisterClient and
 // UnregisterClient commands, which counts or refuses them as matter.js's
 // CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274,
-// :298-312 at db021da0). Unset, a server serves as it always does.
+// :298-312 at db91886c). Unset, a server serves as it always does.
 //
 // One hook serves production: the bridge installs its live PartsList on
 // the root's and the Aggregator's Descriptor through

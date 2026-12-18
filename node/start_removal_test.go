@@ -56,7 +56,7 @@ func TestLastFabricRemovedDuringStartReopensTheWindow(t *testing.T) {
 	}}}
 	n = newNode(t, cfg)
 	opened := make(chan struct{}, 1)
-	defer n.Observe(node.Observers{OnWindowTransition: func(w node.WindowSnapshot) {
+	defer n.Observe(node.Observers{OnWindowTransition: func(_ context.Context, w node.WindowSnapshot) {
 		if w.Open && w.Own {
 			select {
 			case opened <- struct{}{}:

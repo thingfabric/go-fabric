@@ -165,7 +165,7 @@ func TestRingLogs(t *testing.T) {
 	if b, _ := r.Logs(context.Background(), 0); !strings.Contains(string(b), "no diagnostic events") {
 		t.Errorf("empty ring %q", b)
 	}
-	ring.Record(diagevent.Event{Kind: "k", Message: "m", Detail: map[string]string{"max_errors": "2", "lockout_duration": "1"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: "k", Message: "m", Detail: map[string]string{"max_errors": "2", "lockout_duration": "1"}})
 	if b, _ := r.Logs(context.Background(), 0); !strings.Contains(string(b), "k m lockout_duration=1 max_errors=2") {
 		t.Errorf("ring %q", b)
 	}
@@ -184,10 +184,10 @@ func TestRingLogsCarryNoPeerDetail(t *testing.T) {
 	ring := diagevent.NewRing(8)
 	r := ringLogs{ring}
 	const addr = "[fd00::b]:5540"
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "A controller completed a secure-session handshake with the bridge.", Detail: map[string]string{"peer": addr}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "A controller closed its secure session with the bridge.", Detail: map[string]string{"peer": addr, "session_id": "4711"}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindPairing, Message: "A commissioner tried to pair.", Detail: map[string]string{"peer": addr}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindPairing, Message: "Pairing was locked.", Detail: map[string]string{"max_errors": "20", "lockout_duration": "1m0s"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "A controller completed a secure-session handshake with the bridge.", Detail: map[string]string{"peer": addr}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "A controller closed its secure session with the bridge.", Detail: map[string]string{"peer": addr, "session_id": "4711"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "A commissioner tried to pair.", Detail: map[string]string{"peer": addr}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "Pairing was locked.", Detail: map[string]string{"max_errors": "20", "lockout_duration": "1m0s"}})
 	b, err := r.Logs(context.Background(), mattercore.IntentEndUserSupport)
 	if err != nil {
 		t.Fatal(err)
@@ -216,10 +216,10 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 	ring := diagevent.NewRing(8)
 	r := ringLogs{ring}
 	const own, other, pase = "[fd00::1]:5540", "[fd00::2]:5540", "[fd00::3]:5540"
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "opened", Detail: map[string]string{"peer": own, "fabric_index": "1"}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "closed", Detail: map[string]string{"peer": own, "session_id": "11", "fabric_index": "1"}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "closed", Detail: map[string]string{"peer": other, "session_id": "22", "fabric_index": "2"}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindPairing, Message: "busy", Detail: map[string]string{"peer": pase}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "opened", Detail: map[string]string{"peer": own, "fabric_index": "1"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "closed", Detail: map[string]string{"peer": own, "session_id": "11", "fabric_index": "1"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "closed", Detail: map[string]string{"peer": other, "session_id": "22", "fabric_index": "2"}})
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "busy", Detail: map[string]string{"peer": pase}})
 	read := func(ctx context.Context) string {
 		b, err := r.Logs(ctx, mattercore.IntentEndUserSupport)
 		if err != nil {

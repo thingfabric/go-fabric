@@ -32,17 +32,17 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []contract.Change
-	srv.OnAttributeChange(func(c contract.Change) { seen = append(seen, c) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { seen = append(seen, c) })
 	before := srv.MatterDataVersion()
 	for _, c := range []struct {
 		ids  []datatype.AttributeID
 		want error
 	}{{nil, specserver.ErrNotReportable}, {[]datatype.AttributeID{onoffdef.AttrOnTime}, specserver.ErrNotServed}} {
-		if err := srv.MarkChanged(c.ids...); !errors.Is(err, c.want) {
+		if err := srv.MarkChanged(context.Background(), c.ids...); !errors.Is(err, c.want) {
 			t.Errorf("MarkChanged(%v) = %v, want %v", c.ids, err, c.want)
 		}
 	}
-	if err := specserver.MarkChanged(srv, onoffdef.AttrOnOff, onoffdef.AttrOnOff); err != nil {
+	if err := specserver.MarkChanged(context.Background(), srv, onoffdef.AttrOnOff, onoffdef.AttrOnOff); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() != before+1 || len(seen) != 1 || !slices.Equal(seen[0].Attributes, []datatype.AttributeID{onoffdef.AttrOnOff}) || seen[0].Origin != contract.OriginHostSet {
@@ -56,11 +56,11 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.MarkChanged(c.id); !errors.Is(err, specserver.ErrNotReportable) {
+		if err := s.MarkChanged(context.Background(), c.id); !errors.Is(err, specserver.ErrNotReportable) {
 			t.Errorf("%s: %v, want ErrNotReportable", c.def.Name, err)
 		}
 	}
-	if err := specserver.MarkChanged(nil, 0); !errors.Is(err, specserver.ErrNoMarkChanged) {
+	if err := specserver.MarkChanged(context.Background(), nil, 0); !errors.Is(err, specserver.ErrNoMarkChanged) {
 		t.Errorf("MarkChangedOf(nil) = %v", err)
 	}
 }
@@ -123,7 +123,7 @@ func TestResponseFieldPresence(t *testing.T) {
 		{"present", ctReq{Enable: &yes}, &ctResp{Result: &v}, false},
 		{"disallowed", ctReq{}, ctResp{Result: &v}, true},
 		// An absent response is judged as {} (F-b25ed960-30, matter.js
-		// ProtocolService.ts:624-625, :717-733 at b25ed960): Result,
+		// ProtocolService.ts:624-625, :717-733 at db91886c): Result,
 		// required by Req.Enable, is missing; without Enable it is not.
 		{"absent payload", ctReq{Enable: &yes}, nil, true},
 		{"nil pointer", ctReq{Enable: &yes}, (*ctResp)(nil), true},

@@ -163,12 +163,12 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // kept with its DueAt, so a duplicate does not slide the deadline. One
 // pending for a different counter is not covered by the new ack — an MRP
 // ack names a single counter (chip ReliableMessageMgr.cpp:339-342
-// CheckAndRemRetransTable, matter.js MessageExchange.ts:521-526 at db021da0
+// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at db91886c
 // compares `ackedMessageId !== sentMessageIdToAck`) — so it is made due at
 // once for the next [AckTracker.Due] to emit as a standalone ack, and the
 // new counter becomes the pending one. Mirrors chip
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
-// matter.js MessageExchange.ts:555-559 at db021da0, which send the
+// matter.js MessageExchange.ts:568-572 at db91886c, which send the
 // pending ack standalone before taking the new one.
 func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, now time.Time) {
 	t.mu.Lock()

@@ -101,8 +101,8 @@ func (h nodeHost) EndpointNumber(key device.SourceKey) (datatype.EndpointNumber,
 }
 
 // NotifyReachable implements [deviceseam.Host].
-func (h nodeHost) NotifyReachable(_ context.Context, key device.SourceKey, reachable bool) {
-	if ep := h.n.assembled(key); ep != nil && ep.SetReachable(reachable) {
+func (h nodeHost) NotifyReachable(ctx context.Context, key device.SourceKey, reachable bool) {
+	if ep := h.n.assembled(key); ep != nil && ep.SetReachable(ctx, reachable) {
 		h.n.compRec.reachableChanged(ep.ID, reachable)
 	}
 }
@@ -135,7 +135,7 @@ func (h nodeHost) Rename(ctx context.Context, key device.SourceKey, name string)
 // and the call) has its label stored directly, so the next assembly
 // restores it.
 func (h nodeHost) renameAssembled(ctx context.Context, key device.SourceKey, id datatype.EndpointNumber, name string) error {
-	found, err := h.n.br.NotifyEndpointNodeLabel(id, name) //nolint:contextcheck // the host's rename outlives the call; the endpoint's save is not bound by it
+	found, err := h.n.br.NotifyEndpointNodeLabel(ctx, id, name)
 	if err != nil || found {
 		return err
 	}
@@ -146,9 +146,9 @@ func (h nodeHost) renameAssembled(ctx context.Context, key device.SourceKey, id 
 // assembled endpoint (bridge.Bridge.NotifyEndpointHostName), persisted
 // nowhere; before the node assembled it the assembly reads the name from
 // the device's Spec.
-func (h nodeHost) HostName(_ context.Context, key device.SourceKey, name string) {
+func (h nodeHost) HostName(ctx context.Context, key device.SourceKey, name string) {
 	if ep := h.n.assembled(key); ep != nil {
-		h.n.br.NotifyEndpointHostName(ep.ID, name)
+		h.n.br.NotifyEndpointHostName(ctx, ep.ID, name)
 		h.n.compRec.hostNamed(ep.ID, name, ep.NodeLabel() == name)
 	}
 }

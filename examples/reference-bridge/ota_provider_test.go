@@ -30,7 +30,7 @@ func TestOTAProviderFlag(t *testing.T) {
 	if n.OTAProvider() != nil {
 		t.Fatal("an OTA provider without --ota-provider")
 	}
-	if err := plain.applyPipeCommand(pipeCommand{Name: "OtaProviderConsent", Action: "withhold"}); err == nil {
+	if err := plain.applyPipeCommand(ctx, pipeCommand{Name: "OtaProviderConsent", Action: "withhold"}); err == nil {
 		t.Error("OtaProviderConsent accepted without --ota-provider")
 	}
 
@@ -68,20 +68,20 @@ func TestOTAProviderFlag(t *testing.T) {
 		t.Error("an image offered to a node already at its version")
 	}
 
-	if err := f.applyPipeCommand(pipeCommand{Name: "OtaProviderConsent", Action: "withhold"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "OtaProviderConsent", Action: "withhold"}); err != nil {
 		t.Fatal(err)
 	}
 	img, _, _ = images.QueryImage(ctx, mattercore.OTAPeer{}, req)
 	if state, _, _ := images.RequestConsent(ctx, mattercore.OTAPeer{}, req, img); !img.ConsentRequired || state != mattercore.OTAConsentDenied {
 		t.Fatalf("withheld: consent required %v, state %d", img.ConsentRequired, state)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "OtaProviderConsent", Action: "grant"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "OtaProviderConsent", Action: "grant"}); err != nil {
 		t.Fatal(err)
 	}
 	if img, _, _ = images.QueryImage(ctx, mattercore.OTAPeer{}, req); img.ConsentRequired {
 		t.Fatal("granted: consent still required")
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "OtaProviderConsent", Action: "maybe"}); err == nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "OtaProviderConsent", Action: "maybe"}); err == nil {
 		t.Error("an unknown action was accepted")
 	}
 }

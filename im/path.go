@@ -240,6 +240,10 @@ var _ = io.EOF
 
 type listAppendWriteKey struct{}
 
+// ModuleRequestKey marks listAppendWriteKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (listAppendWriteKey) ModuleRequestKey() {}
+
 // WithListAppendWrite marks ctx as carrying a list-append write (a
 // ListIndex=null AttributeDataIB): the cluster server receives the whole
 // list with one element appended, and only that element is new. A server

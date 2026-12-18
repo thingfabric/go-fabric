@@ -500,13 +500,13 @@ func (g *GeneralCommissioning) writeChanged(ctx context.Context, attrID datatype
 	g.breadcrumb = v
 	if changed {
 		// A changed attribute advances the cluster's DataVersion
-		// (matter.js Datasource.ts:1456-1457 at db021da0; review II,
+		// (matter.js Datasource.ts:1672-1673 at db91886c; review II,
 		// R2-P1-core-02).
 		g.dataVersion.Bump()
 	}
 	g.mu.Unlock()
 	if changed {
-		g.changes.NotifyFrom(contract.OriginFrom(ctx), gencommAttrBreadcrumb)
+		g.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), gencommAttrBreadcrumb)
 	}
 	return changed, nil
 }
@@ -533,7 +533,9 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // reports every committed change (Datasource.ts:1473-1476). Found by
 // TC-CNET-4.4 and 4.9, whose subscription cache missed the Breadcrumb a
 // ScanNetworks wrote.
-func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (g *GeneralCommissioning) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return g.changes.OnAttributeChange(cb)
 }
 
@@ -718,7 +720,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		// Only a disarm of an armed fail-safe changes an attribute (the
 		// Breadcrumb); a fail-safe that was not armed is left without side
 		// effect, its DataVersion included: neither matter.js
-		// (GeneralCommissioningServer.ts:95-98 at db021da0) nor
+		// (GeneralCommissioningServer.ts:96-99 at db91886c) nor
 		// connectedhomeip (GeneralCommissioningCluster.cpp:429-436,
 		// FailSafeContext.cpp:145-150 at 6170af84) changes anything there
 		// (review II, R2-P6-par-1020).
@@ -737,7 +739,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		unlocked = true
 		ended()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		if hook != nil {
 			hook(ctx, expiredFabric)
@@ -918,7 +920,9 @@ type failSafeWatch struct {
 // its exchange (:90-95), which reArm uses only to expire at once on
 // expiry 0 (FailsafeTimer.ts:61-65) — the timer it restarts (:70) is not
 // bound to it. Handing the arm's values to the expiry hook has no
-// matter.js counterpart.
+// matter.js counterpart. It keeps the request's values rather than
+// entering (concept v15 A15): the expiry's rollback is a security path
+// whose reads of them #811 does not change.
 // Caller holds g.mu.
 func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()
@@ -1039,7 +1043,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 	return func(ctx context.Context) {
 		ended()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		// The reset is reported like any other change of the attribute:
 		// chip's kFailSafeTimerExpired branch calls SetBreadCrumb(0)
@@ -1048,7 +1052,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 		// cluster runs here, so the bridge's invoke comparison cannot
 		// see it.
 		if hadBreadcrumb {
-			g.changes.Notify(gencommAttrBreadcrumb)
+			g.changes.Notify(ctx, gencommAttrBreadcrumb)
 		}
 		if hook != nil {
 			hook(ctx, fabricIndex)
@@ -1338,7 +1342,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 		g.dataVersion.Bump()
 		g.mu.Unlock()
 		if termsReverted {
-			g.changes.Notify(gencommTCAttrs...)
+			g.changes.Notify(ctx, gencommTCAttrs...)
 		}
 		return nil
 	}
@@ -1398,7 +1402,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	// 6170af84), the arm on PASE establishment among them
 	// (src/app/server/CommissioningWindowManager.cpp:236); matter.js builds
 	// a new ServerNodeFailsafeContext with maxCumulativeFailsafe
-	// (GeneralCommissioningServer.ts:100-106 at db021da0), whose timer
+	// (GeneralCommissioningServer.ts:101-107 at db91886c), whose timer
 	// starts with it (packages/protocol/src/common/FailsafeTimer.ts:33-35).
 	// Before, a chain of PASE sessions re-armed without a limit (review II,
 	// R2-P3-pase-02).
@@ -1415,8 +1419,8 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	}
 	// The PASE auto-arm (forSession) keeps the Breadcrumb, fresh or not, as
 	// matter.js arms a new PASE session's fail-safe with the current one
-	// (GeneralCommissioningServer.ts:65 `breadcrumb: this.state.breadcrumb`,
-	// written back at :117-119, at db021da0): a value written while the
+	// (GeneralCommissioningServer.ts:66 `breadcrumb: this.state.breadcrumb`,
+	// written back at :118-120, at db91886c): a value written while the
 	// fail-safe was disarmed stays (review II, R2-P2-rr-dev-07). A re-arm
 	// keeps it too, and so does ArmFailSafeFor's fresh arm, which carries no
 	// Breadcrumb of its own (review II, N-findev-4).
@@ -1465,7 +1469,7 @@ func (g *GeneralCommissioning) expireFailSafe(ctx context.Context) {
 // armed over CASE is left alone. RevokeCommissioning uses it (Matter
 // §11.19.8.3 step 1). This is the owner's rule (decision 42), a deliberate
 // divergence: matter.js closes whatever fail-safe context is open
-// (AdministratorCommissioningServer.ts:143-148 at db021da0, under a
+// (AdministratorCommissioningServer.ts:149-154 at db91886c, under a
 // comment that speaks of the "PASE-held fail-safe"), and connectedhomeip's
 // ExpireFailSafeIfHeldByOpenPASESession
 // (src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:113)
@@ -1541,7 +1545,7 @@ func (g *GeneralCommissioning) expireNowLocked(ctx context.Context, cause string
 	g.mu.Unlock()
 	ended()
 	if termsReverted {
-		g.changes.Notify(gencommTCAttrs...)
+		g.changes.Notify(ctx, gencommTCAttrs...)
 	}
 	if hook != nil {
 		hook(ctx, fabric)
@@ -1639,8 +1643,8 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // the new PASE session sessionID: a fresh fail-safe when none is armed,
 // and one armed over PASE before is re-armed to 60 s from now, as
 // matter.js's GeneralCommissioningServer does on every new PASE session
-// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:55-66,
-// #armFailSafe → failsafeContext.extend when armed, :89-94, at db021da0).
+// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-67,
+// #armFailSafe → failsafeContext.extend when armed, :90-95, at db91886c).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
 // refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
 // The check and the arm are one step (armFailSafeFor). Opening a

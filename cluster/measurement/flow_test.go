@@ -22,7 +22,7 @@ type flowSrc struct {
 	observed bool
 }
 
-func (s flowSrc) MatterFloatValue() (float64, bool) { return s.value, s.observed }
+func (s flowSrc) MatterFloatValue(_ context.Context) (float64, bool) { return s.value, s.observed }
 func (flowSrc) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementFlow
 }

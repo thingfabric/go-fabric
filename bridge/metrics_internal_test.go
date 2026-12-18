@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -17,7 +18,7 @@ type recordingMetrics struct {
 	gauges   map[string]int64
 }
 
-func (r *recordingMetrics) Counter(name string, delta int64) {
+func (r *recordingMetrics) Counter(_ context.Context, name string, delta int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.counters == nil {
@@ -26,7 +27,7 @@ func (r *recordingMetrics) Counter(name string, delta int64) {
 	r.counters[name] += delta
 }
 
-func (r *recordingMetrics) Gauge(name string, value int64) {
+func (r *recordingMetrics) Gauge(_ context.Context, name string, value int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.gauges == nil {
@@ -48,8 +49,8 @@ func TestMetricsPortAttach(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
 	b.panicRecovered()
-	b.recordSessionsOpen()
-	b.recordSubscriptionsActive(nil)
+	b.recordSessionsOpen(context.Background())
+	b.recordSubscriptionsActive(context.Background(), nil)
 	m := &recordingMetrics{}
 	b.AttachMetrics(m)
 	b.panicRecovered()
@@ -57,7 +58,7 @@ func TestMetricsPortAttach(t *testing.T) {
 		t.Errorf("panics.recovered = %d, want 1", got)
 	}
 	b.sessionCount.Store(&sessionCounterRef{c: activeCount(3)})
-	b.recordSessionsOpen()
+	b.recordSessionsOpen(context.Background())
 	m.mu.Lock()
 	open := m.gauges[contract.MetricSessionsOpen]
 	m.mu.Unlock()

@@ -28,7 +28,7 @@ func TestStartDuringDisableIsRefused(t *testing.T) {
 // starting it, and the node ends disabled — as matter.js, whose disable
 // flips isDisabled only after the cancel and whose enable returns while
 // isDisabled is false (packages/node/src/node/ClientNode.ts:274-288,
-// :295-302 at b25ed960).
+// :295-302 at db91886c).
 func TestEnableDuringDisableIsANoOp(t *testing.T) {
 	t.Parallel()
 	testDuringDisable(t, (*client.Node).Enable, nil)
@@ -47,7 +47,7 @@ func testDuringDisable(t *testing.T, during func(*client.Node, context.Context) 
 		restarted := make(chan error, 1)
 		gate := make(chan struct{})
 		sn = newScriptedNode(t, client.NodeConfig{ID: "peer1", Store: &client.MemoryStore{}, AutoSubscribe: true, NewlyCommissioned: true}, hl.observe, func(n *client.Node) {
-			n.OnSubscriptionStatusChanged(func(active bool) {
+			n.OnSubscriptionStatusChanged(func(_ context.Context, active bool) {
 				if active || !armed {
 					return
 				}

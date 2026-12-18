@@ -98,7 +98,7 @@ func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 // constraint c and stated default def (decision 17, "refuses, as matter.js
 // does"). matter.js validates the whole cluster state once a server
 // behaviour initialised (packages/node/src/behavior/internal/
-// ServerBehaviorBacking.ts:46-63 at db021da0). Before that a served member
+// ServerBehaviorBacking.ts:51-68 at db91886c). Before that a served member
 // without a value gets the model default, else the datatype fallback —
 // null when nullable, 0 for an integer or float, false, {} for a bitmap or
 // struct, [] for a list; none for an enum, a string or an octet string

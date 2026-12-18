@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -22,19 +23,19 @@ func TestEventsEmitEventOnTheMountedEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	var h specserver.Events
-	if err := h.EmitEvent(inst, bsdef.EventStateChange, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := h.EmitEvent(context.Background(), inst, bsdef.EventStateChange, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("before mounting: %v, want ErrNotMounted", err)
 	}
 	em := &emitter{}
 	h.SetEmitter(em)
-	if err := h.EmitEvent(inst, bsdef.EventStateChange, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := h.EmitEvent(context.Background(), inst, bsdef.EventStateChange, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("an emitter without an endpoint: %v, want ErrNotMounted", err)
 	}
 	h.SetEndpoint(2)
-	if err := h.EmitEvent(inst, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil || len(em.events) != 1 || em.events[0].endpoint != 2 {
+	if err := h.EmitEvent(context.Background(), inst, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil || len(em.events) != 1 || em.events[0].endpoint != 2 {
 		t.Fatalf("mounted: %v, %+v", err, em.events)
 	}
-	if err := h.EmitEvent(inst, 0x7F, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := h.EmitEvent(context.Background(), inst, 0x7F, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside EventList: %v", err)
 	}
 }

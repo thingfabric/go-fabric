@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -180,8 +181,8 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// connectedhomeip src/transport/SessionManager.cpp:1054-1068 at
 	// 6170af84 sets the peer address only inside `if (isDuplicate ==
 	// SessionMessageDelegate::DuplicateMessage::No)`; matter.js
-	// packages/protocol/src/protocol/ExchangeManager.ts:462-486 at
-	// db021da0 adopts the address ("the new message wins") only for a
+	// packages/protocol/src/protocol/ExchangeManager.ts:456-480 at
+	// db91886c adopts the address ("the new message wins") only for a
 	// non-duplicate initiator message that opens a new exchange. This
 	// follows connectedhomeip's rule — every new message — so a peer
 	// whose address changed is reached again by its next message on any
@@ -321,7 +322,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// vendor-specific protocol the bridge does not implement — even if its
 	// low 16-bit protocol id collides with IM/SC. matter.js keys dispatch on
 	// the full 32-bit id (vendorId*0x10000 + protocolId,
-	// MessageCodec.ts:466-467 at db021da0), so a vendor-qualified protocol
+	// MessageCodec.ts:468-469 at db91886c), so a vendor-qualified protocol
 	// never routes into the common handlers; reject it before the switch
 	// rather than feeding a forged frame into the PASE/IM machinery.
 	if proto.HasVendorID && proto.VendorID != 0 {
@@ -367,8 +368,8 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 // the reception state in the UnsecuredSession, and an unsecured session
 // created for an inbound message does not outlive that message unless a
 // protocol handler adopts it — PASE and CASE do, until their exchange ends
-// (packages/protocol/src/protocol/ExchangeManager.ts:244-256,
-// packages/protocol/src/session/UnsecuredSession.ts:94-102 at db021da0).
+// (packages/protocol/src/protocol/ExchangeManager.ts:243-255,
+// packages/protocol/src/session/UnsecuredSession.ts:94-102 at db91886c).
 //
 // Here a window is bound to the exchanges of its source's new messages and
 // is dropped at the end of a message once none of them holds handshake
@@ -695,8 +696,8 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 	// and authenticated — MRP retransmits (duplicate=true) included —
 	// refreshes the session's Rx activity so the idle reaper never
 	// evicts a session whose peer is demonstrably alive. Mirrors
-	// matter.js packages/protocol/src/protocol/ExchangeManager.ts:362-364 at
-	// db021da0, where session.notifyActivity(true) runs after the duplicate
+	// matter.js packages/protocol/src/protocol/ExchangeManager.ts:361-363 at
+	// db91886c, where session.notifyActivity(true) runs after the duplicate
 	// check, for a duplicate too.
 	b.notifySessionActivity(hdr.SessionID, true)
 	return plain, duplicate, nil
@@ -746,7 +747,7 @@ func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 //     `Bridge.checkTimedGate` per Matter §8.7.
 func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	b.load.imReceived.Add(1)
-	b.count(contract.MetricIMReceived)
+	b.count(ctx, contract.MetricIMReceived)
 	switch classifyIMOpcode(proto.Opcode, requestHdr.SessionType, requestHdr.SessionID) {
 	case imGateProceed:
 		if b.unsolicitedRequest(src, requestHdr, proto) {
@@ -764,7 +765,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		// two from diverging). matter.js throws InvalidAction and sends
 		// the status only `if (!isGroupSession)`
 		// (packages/protocol/src/interaction/InteractionMessenger.ts
-		// :354-358, :458-460 at db021da0); chip returns without one
+		// :355-359, :458-460 at db91886c); chip returns without one
 		// (src/app/InteractionModelEngine.cpp:1059-1066 at 6170af84).
 		b.logger.DebugContext(ctx, "matter.rx.im.group_reject",
 			slog.String("src", srcString(src)),
@@ -841,10 +842,10 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 // exchange this node did not open ([Bridge.deliverInitiatedSecure] claims
 // the others): it is acknowledged at once — the ack owed since receipt
 // ([Bridge.ackUnansweredRequest]) — and not served. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:462-467 at db021da0 (an
+// packages/protocol/src/protocol/ExchangeManager.ts:456-461 at db91886c (an
 // exchange for a protocol handler only for
-// `message.payloadHeader.isInitiatorMessage`) and :496-507 (an unsolicited
-// message that requires an ack is acknowledged and ignored; :502 sends the
+// `message.payloadHeader.isInitiatorMessage`) and :490-500 (an unsolicited
+// message that requires an ack is acknowledged and ignored; :497 sends the
 // standalone acknowledgement before the exchange closes, not after a
 // piggyback window).
 func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) bool {
@@ -873,10 +874,10 @@ func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, pr
 //   - otherwise                          → proceed.
 //
 // Mirrors matter.js packages/node/src/node/server/InteractionServer.ts at
-// db021da0: `exchange.hasExpiredTimedInteraction()` → Status.Timeout
-// first (:426-429 write, :994-997 invoke), then `timedRequest !==
+// db91886c: `exchange.hasExpiredTimedInteraction()` → Status.Timeout
+// first (:431-434 write, :994-997 invoke), then `timedRequest !==
 // exchange.hasTimedInteraction()` → Status.TimedRequestMismatch in both
-// directions (:431-436, :999-1004); connectedhomeip
+// directions (:436-441, :999-1004); connectedhomeip
 // src/app/TimedHandler.cpp:61-72 at 6170af84 answers Timeout before it
 // looks at the message. The mismatch for a set flag without a window was
 // found by the CHIP Python harness (TC-IDM-1.2 step 8).
@@ -907,7 +908,7 @@ func (b *Bridge) checkTimedGateLate(timedFlag bool, sessionID datatype.SessionID
 // timedWindowRunning reports whether the exchange has a timed window that
 // has not expired, without consuming it — matter.js
 // exchange.hasActiveTimedInteraction()
-// (packages/protocol/src/protocol/MessageExchange.ts:1101-1103 at db021da0).
+// (packages/protocol/src/protocol/MessageExchange.ts:1123-1125 at db91886c).
 func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
 	raw, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID})
 	if !ok {
@@ -924,13 +925,15 @@ func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID dat
 // (contract.AttributeChangeNotifier): the bridge advances its DataVersion
 // and marks the attribute for the subscriptions. It reports false when no
 // bridged endpoint has the id; a refused store serves nothing, reports
-// nothing and is returned (R2-P5-apidev-16, decision 226).
-func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, label string) (bool, error) {
+// nothing and is returned (R2-P5-apidev-16, decision 226). ctx is the
+// host's, entered as every host setter enters it (not abortable, module
+// request values masked); the store and the change's listeners see it.
+func (b *Bridge) NotifyEndpointNodeLabel(ctx context.Context, endpointID datatype.EndpointNumber, label string) (bool, error) {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false, nil
 	}
-	return true, ep.SetNodeLabel(label)
+	return true, ep.SetNodeLabel(ctx, label)
 }
 
 // NotifyEndpointHostName gives the bridged endpoint with id endpointID the
@@ -938,13 +941,14 @@ func (b *Bridge) NotifyEndpointNodeLabel(endpointID datatype.EndpointNumber, lab
 // persisted nowhere, served as the NodeLabel while no label is written.
 // When it is served, the cluster's server reports the change, as for a
 // rename; a written label keeps winning and nothing is reported. It
-// reports false when no bridged endpoint has the id.
-func (b *Bridge) NotifyEndpointHostName(endpointID datatype.EndpointNumber, name string) bool {
+// reports false when no bridged endpoint has the id. ctx is the host's,
+// entered as every host setter enters it; the change's listeners see it.
+func (b *Bridge) NotifyEndpointHostName(ctx context.Context, endpointID datatype.EndpointNumber, name string) bool {
 	ep := b.bridgedEndpoint(endpointID)
 	if ep == nil {
 		return false
 	}
-	ep.SetHostName(name)
+	ep.SetHostName(ctx, name)
 	return true
 }
 
@@ -1001,9 +1005,9 @@ func (b *Bridge) suppressStatus(src net.Addr, requestHdr *message.Header, proto 
 // ackUnansweredRequest sends now the acknowledgement owed for a request
 // whose exchange ends without a reply to carry it — a Write or Invoke whose
 // SuppressResponse elides the answer. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:462 at
-// db021da0 (the exchange closed after the handler) and
-// packages/protocol/src/protocol/MessageExchange.ts:1150-1156 (close sends
+// packages/protocol/src/interaction/InteractionMessenger.ts:463 at
+// db91886c (the exchange closed after the handler) and
+// packages/protocol/src/protocol/MessageExchange.ts:1172-1178 (close sends
 // the standalone acknowledgement of the message still owed one, at once).
 // Left to the pump's grace window instead, the peer retransmits first;
 // discharged, it is never sent and the peer retransmits until the
@@ -1112,10 +1116,13 @@ var ErrUnknownDevice = errors.New("bridge: no bridged endpoint has the device ke
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
 // standalone: not enabled is an error before the change
 // (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c), and the
-// bridge's version is raised too (:79-88) — TC-BRBINFO-3.2.
-func (b *Bridge) IncreaseConfigurationVersion(device endpoint.DeviceKey) (ConfigurationVersions, error) {
-	return b.IncreaseNodeConfigurationVersionWith(func(c *ConfigurationChange) error {
-		_, err := c.IncreaseConfigurationVersion(device)
+// bridge's version is raised too (:79-88) — TC-BRBINFO-3.2. ctx is the
+// host's, entered as every host setter enters it (not abortable, module
+// request values masked); the changes' listeners see it.
+func (b *Bridge) IncreaseConfigurationVersion(ctx context.Context, device endpoint.DeviceKey) (ConfigurationVersions, error) {
+	ctx = hostcall.Enter(ctx)
+	return b.IncreaseNodeConfigurationVersionWith(ctx, func(c *ConfigurationChange) error {
+		_, err := c.IncreaseConfigurationVersion(ctx, device)
 		return err
 	})
 }
@@ -1136,8 +1143,10 @@ type ConfigurationChange struct {
 // refuses as [Bridge.IncreaseConfigurationVersion] does, before anything is
 // raised. Mirrors matter.js BridgedDeviceBasicInformationServer.ts:72-79
 // at db91886c (the change first, one increment; no root increment under a
-// shared context).
-func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
+// shared context). ctx is the host's, entered as every host setter
+// enters it; the changes' listeners see it.
+func (c *ConfigurationChange) IncreaseConfigurationVersion(ctx context.Context, device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
+	ctx = hostcall.Enter(ctx)
 	var eps []*endpoint.Endpoint
 	if topo := c.b.Topology(); topo != nil && !device.IsZero() {
 		eps = topo.Device(device)
@@ -1155,7 +1164,7 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.Devic
 		// The server reports the change: the bridge advances the
 		// cluster's DataVersion and marks the attribute
 		// (wireAttributeNotifiers).
-		v, err := ep.IncreaseConfigurationVersion()
+		v, err := ep.IncreaseConfigurationVersion(ctx)
 		if err != nil {
 			return raised, fmt.Errorf("bridge: endpoint %d: %w", ep.ID, err)
 		}
@@ -1174,8 +1183,12 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(device endpoint.Devic
 // error. A nil change raises the node's version alone. Mirrors matter.js
 // BasicInformationServer.increaseConfigurationVersion
 // (BasicInformationServer.ts:132-138 at db91886c: the callback first, the
-// increment afterwards).
-func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*ConfigurationChange) error) (ConfigurationVersions, error) {
+// increment afterwards). ctx is the host's, entered as every host setter
+// enters it (not abortable, module request values masked): the node's
+// raise and its listeners see it; change raises the devices' versions
+// under the context it hands [ConfigurationChange.IncreaseConfigurationVersion].
+func (b *Bridge) IncreaseNodeConfigurationVersionWith(ctx context.Context, change func(*ConfigurationChange) error) (ConfigurationVersions, error) {
+	ctx = hostcall.Enter(ctx)
 	out := ConfigurationVersions{Bridged: map[datatype.EndpointNumber]uint32{}}
 	if b == nil {
 		return out, nil
@@ -1185,7 +1198,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 			return out, err
 		}
 	}
-	out.Node = b.IncreaseNodeConfigurationVersion()
+	out.Node = b.IncreaseNodeConfigurationVersion(ctx)
 	return out, nil
 }
 
@@ -1194,8 +1207,10 @@ func (b *Bridge) IncreaseNodeConfigurationVersionWith(change func(*Configuration
 // way controllers should detect — reports it to subscribers and returns the
 // new value for the host to persist. Zero when no BasicInformation server is
 // attached to the root endpoint. Mirrors matter.js
-// BasicInformationServer.increaseConfigurationVersion.
-func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
+// BasicInformationServer.increaseConfigurationVersion. ctx is the host's,
+// entered as every host setter enters it; the change's listeners see it.
+func (b *Bridge) IncreaseNodeConfigurationVersion(ctx context.Context) uint32 {
+	ctx = hostcall.Enter(ctx)
 	if b == nil {
 		return 0
 	}
@@ -1209,7 +1224,7 @@ func (b *Bridge) IncreaseNodeConfigurationVersion() uint32 {
 	}
 	for _, srv := range endpoint.ClusterServers(root) {
 		if bi, ok := srv.(contract.ConfigurationVersionServer); ok && srv.MatterDescribe().ID == bidef.ClusterID {
-			v := bi.IncreaseConfigurationVersion()
+			v := bi.IncreaseConfigurationVersion(ctx)
 			markConfigurationVersionDirty(b.subscriptionManagerLocked(), 0, bidef.ClusterID)
 			return v
 		}
@@ -1264,14 +1279,14 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 //     with [errIncorrectAck], unless it is a standalone acknowledgement,
 //     which passes on and clears nothing ([outboundReliableTracker.AckOnExchange]).
 //
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:521-534
-// at db021da0 (onMessageReceived: with #sentMessageToAck set, no
-// ackedMessageId throws "Previous message ack is missing", :523-525;
-// another ackedMessageId throws "Incorrect ack received", :526-533, except
-// for a standalone ack, :528-529). The rules sit after the duplicate check
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:534-547
+// at db91886c (onMessageReceived: with #sentMessageToAck set, no
+// ackedMessageId throws "Previous message ack is missing", :536-538;
+// another ackedMessageId throws "Incorrect ack received", :539-546, except
+// for a standalone ack, :541-542). The rules sit after the duplicate check
 // and before the acknowledgement is registered and the message delivered
-// (:553-562); the throw is caught and logged by ExchangeManager.ts:435-437
-// and :538-549, so a refused message is not acknowledged, not processed,
+// (:566-575); the throw is caught and logged by ExchangeManager.ts:429-431
+// and :547-558, so a refused message is not acknowledged, not processed,
 // and its exchange and the outstanding message stay — the peer's
 // retransmissions of it are duplicates, acknowledged and never processed.
 // Called before [Bridge.owedInboundAck] and before the acknowledgement is

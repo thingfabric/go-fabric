@@ -174,7 +174,7 @@ func TestServedEvents(t *testing.T) {
 
 	var mu sync.Mutex
 	var seen []node.Event
-	unsubscribe := n.Observe(node.Observers{OnEvent: func(e node.Event) {
+	unsubscribe := n.Observe(node.Observers{OnEvent: func(_ context.Context, e node.Event) {
 		mu.Lock()
 		seen = append(seen, e)
 		mu.Unlock()
@@ -222,7 +222,7 @@ func (l *listedServer) MatterDescribe() contract.ClusterDescription {
 // returning the failure as its error. A controller's wildcard read of the same
 // cluster reports the same values and no status: a status answers a fully
 // concrete path only (review II, R2-P4-imread-03; matter.js
-// AttributeReadResponse.ts:419-424 at db021da0 skips an attribute without
+// AttributeReadResponse.ts:420-425 at db91886c skips an attribute without
 // a value).
 func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	t.Parallel()

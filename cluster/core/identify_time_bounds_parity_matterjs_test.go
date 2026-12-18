@@ -85,7 +85,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 
 // TestParityMatterJS_IdentifyCountdownZeroReported: the countdown reaching
 // zero is reported once and advances the DataVersion, the per-second ticks
-// are not — matter.js IdentifyServer.ts:41-47 at db021da0 (the quiet
+// are not — matter.js IdentifyServer.ts:42-48 at db91886c (the quiet
 // event emits at once for a change to 0; W3-clucore-05).
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 		mu      sync.Mutex
 		changes [][]datatype.AttributeID
 	)
-	id.OnAttributeChange(func(c contract.Change) {
+	id.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c.Attributes)
 		mu.Unlock()

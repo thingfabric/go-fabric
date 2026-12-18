@@ -353,10 +353,11 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // end it (review II, R2-P2-sess-05, R2-P2-fabric-09). Ahead of matter.js
 // (BD-Matter-CASE-RemovedFabricRefusedAtCompletion): its CaseServer
 // resolves the fabric while it answers Sigma1
-// (packages/protocol/src/session/case/CaseServer.ts:239 at db021da0),
+// (packages/protocol/src/session/case/CaseServer.ts:237 at db91886c),
 // where a fabric that is being deleted is refused
-// (packages/protocol/src/fabric/FabricManager.ts:331-333), and creates
-// the session with that fabric once Sigma3 is verified (:316-328);
+// (packages/protocol/src/fabric/FabricManager.ts:360-362), and creates
+// the session with that fabric once Sigma3 is verified
+// (CaseServer.ts:314-327);
 // CaseServer.ts itself does not look at the fabric's state again in
 // between.
 //
@@ -404,7 +405,7 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // would leave a record made under the replaced NOC (facade residual 3b of
 // R2-P6-sec-2412), which [caseIdentities.dropIfReplaced] removes again.
 // matter.js deletes a fabric's records when it replaces the fabric
-// (packages/protocol/src/common/FailsafeContext.ts:167-170 at db021da0);
+// (packages/protocol/src/common/FailsafeContext.ts:171-174 at db91886c);
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
 func (c *caseIdentities) persistAdmitted(ctx context.Context, sessions *operational.Manager, gen uint64, rec store.ResumptionRecord) error {
@@ -1037,8 +1038,8 @@ func buildPaseAdapter(sessions *operational.Manager, root *RootClusters, p paseP
 // with the configured passcode — with the verifier context built from it.
 // A fresh 32-byte salt is drawn per window open, as matter.js draws one
 // for the PASE server of every window it opens
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136, :214 at
-// db021da0); nothing stores it, a commissioner learns it from the
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135, :246 at
+// db91886c); nothing stores it, a commissioner learns it from the
 // PBKDFParamResponse of the window it uses (review II, decision 251).
 // connectedhomeip answers every basic window with the provisioned salt
 // (src/app/server/CommissioningWindowManager.cpp:300-303 at 6170af84);
@@ -1352,7 +1353,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// session that became established: after the initiator's success
 	// report on a resume, after the Success's send on a full handshake
 	// (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357
-	// at b25ed960). Here the record is built at the install and saved at
+	// at db91886c). Here the record is built at the install and saved at
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
 	storeCtx := context.WithoutCancel(life)
@@ -1437,7 +1438,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			// Fable P-5). A resumed session keeps the parameters of the
 			// record it resumed from, the id alone renewed — matter.js
 			// re-saves the old record with the new id (CaseServer.ts:214,
-			// :217 at b25ed960; Fable P-5a).
+			// :217 at db91886c; Fable P-5a).
 			params := est.PeerSessionParams
 			if est.Resume.Resumed {
 				if prev, err := sessions.LookupResumption(storeCtx, est.Resume.PresentedResumptionID); err == nil {
@@ -1473,7 +1474,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 // established set (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:51-53,
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:116; the set:
 // packages/protocol/src/session/SessionManager.ts:383-385, :1266-1284;
-// case/CaseServer.ts:177-210, :314-344 at b25ed960). A resumed session
+// case/CaseServer.ts:177-210, :314-344 at db91886c). A resumed session
 // waiting for the initiator's Success has a deadline; at its expiry the
 // bridge reports the handshake failed ([bridge.CaseAdapter], the resume's
 // wait). The resumption record built at the install is saved once the
@@ -1539,12 +1540,12 @@ func newCaseEstablishment(ctx context.Context, adapter *bridge.CaseAdapter, sess
 // saved; failed, it is closed and nothing is saved. It reports whether the
 // session is established: false also for one closed while it was
 // establishing, whose record is not saved either (matter.js
-// CaseServer.ts:204-210, :329-344, :367-376 at b25ed960). A session not
+// CaseServer.ts:204-210, :329-344, :367-376 at db91886c). A session not
 // installed establishing here reports completed.
 //
 // The save follows the establishment, as matter.js saves only for an
 // established session: on a resume after the initiator's Success
-// (CaseServer.ts:204-217 at b25ed960), on a full handshake after the
+// (CaseServer.ts:204-217 at db91886c), on a full handshake after the
 // Success's send (:329-357) — whether that send was acknowledged, gave up
 // or failed once it went out. A resume that is not confirmed leaves the
 // presented record in the store and gives its id back: matter.js resumes

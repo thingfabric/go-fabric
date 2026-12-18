@@ -84,7 +84,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 		t.Fatalf("last values before Start = %v %v %v, want null", s, id, ce)
 	}
 	var reported [][]datatype.AttributeID
-	w.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
+	w.OnAttributeChange(func(_ context.Context, c contract.Change) { reported = append(reported, c.Attributes) })
 	w.Start(ctx)
 	if len(reported) != 1 || !slices.Contains(reported[0], netcommAttrNetworks) || !slices.Contains(reported[0], netcommAttrLastNetworkingStatus) {
 		t.Fatalf("Start reported %v, want Networks and the last-connect attributes", reported)
@@ -104,7 +104,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	// The link never left lab: the restored network is connected
 	// (WiFiNetworkIterator::Next, :275-310), and the revert is reported.
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || !n[0].Connected {
@@ -206,7 +206,7 @@ func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.OnCommissioningComplete(ctx)
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	if n := wifiNetworks(t, w); len(n) != 1 {
 		t.Fatalf("after the commit and a later expiry Networks = %v, want lab committed", n)
 	}

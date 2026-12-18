@@ -11,7 +11,7 @@ import "time"
 // — a session's activity threshold, a peer-loss cutoff, the age of a
 // cache entry — reads it here and converts to the wall clock only for
 // exposure, the way matter.js keeps its timestamps on Time.nowUs (the
-// monotonic reading, packages/general/src/time/Time.ts:53-64 at db021da0)
+// monotonic reading, packages/general/src/time/Time.ts:53-64 at db91886c)
 // and reports them through the current wall-clock offset
 // (packages/protocol/src/session/Session.ts:155-163).
 func MonotonicOf(c Clock) time.Duration { return Or(c).Monotonic() }

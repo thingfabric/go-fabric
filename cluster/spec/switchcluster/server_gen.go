@@ -102,18 +102,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -122,17 +137,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -150,87 +167,73 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 }
 
 // RecordSwitchLatched records the SwitchLatched event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSwitchLatched(data SwitchLatchedEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventSwitchLatched, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSwitchLatched(ctx context.Context, data SwitchLatchedEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventSwitchLatched, data)
 }
 
 // RecordInitialPress records the InitialPress event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordInitialPress(data InitialPressEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventInitialPress, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordInitialPress(ctx context.Context, data InitialPressEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventInitialPress, data)
 }
 
 // RecordLongPress records the LongPress event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLongPress(data LongPressEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventLongPress, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLongPress(ctx context.Context, data LongPressEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLongPress, data)
 }
 
 // RecordShortRelease records the ShortRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordShortRelease(data ShortReleaseEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventShortRelease, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordShortRelease(ctx context.Context, data ShortReleaseEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventShortRelease, data)
 }
 
 // RecordLongRelease records the LongRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLongRelease(data LongReleaseEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventLongRelease, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLongRelease(ctx context.Context, data LongReleaseEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventLongRelease, data)
 }
 
 // RecordMultiPressOngoing records the MultiPressOngoing event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordMultiPressOngoing(data MultiPressOngoingEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventMultiPressOngoing, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordMultiPressOngoing(ctx context.Context, data MultiPressOngoingEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMultiPressOngoing, data)
 }
 
 // RecordMultiPressComplete records the MultiPressComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (specserver.EventEmitting):
+// on, through its EmitEvent (specserver.EmitEvent):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordMultiPressComplete(data MultiPressCompleteEvent) error {
-	em, ok := s.Underlying().(specserver.EventEmitting)
-	if !ok {
-		return specserver.ErrNoEvents
-	}
-	return em.EmitEvent(EventMultiPressComplete, data)
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordMultiPressComplete(ctx context.Context, data MultiPressCompleteEvent) error {
+	return specserver.EmitEvent(ctx, s.Underlying(), EventMultiPressComplete, data)
 }
 
 // Host is the Switch kit server's host methods: the ones Set, Get and
@@ -238,6 +241,12 @@ func (s *Server) RecordMultiPressComplete(data MultiPressCompleteEvent) error {
 // The positions and presses come in through the server's
 // contract.SwitchPositionSink and contract.SwitchEventEmitter, which
 // Host embeds.
+//
+// A method that changes the server's state takes the host's ctx first
+// and enters it as Set does — its cancellation and deadline stripped,
+// every module request value masked — so the change's observers and
+// events see the entered context; it is not abortable. An accessor, a
+// configuration setter and Close take none.
 type Host interface {
 	// SwitchPositionSink takes the raw and the decided position.
 	contract.SwitchPositionSink
@@ -257,7 +266,7 @@ type Host interface {
 	SetMultiPressDelay(d time.Duration)
 	// ResetState starts a clean cycle: pending debounced positions,
 	// timers and results not applied yet are dropped.
-	ResetState()
+	ResetState(ctx context.Context)
 }
 
 // Host returns the mounted server's host methods when it implements

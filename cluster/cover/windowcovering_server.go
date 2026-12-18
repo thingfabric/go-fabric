@@ -25,7 +25,7 @@
 // position-aware feature has no position: UpOrOpen and DownOrClose set
 // its movement in OperationalStatus, StopMotion stops it, as matter.js's
 // WindowCoveringServer does (WindowCoveringServer.ts:123-141, :487-504,
-// :518-560 at db021da0). GoToLiftPercentage and GoToTiltPercentage decode through
+// :518-560 at db91886c). GoToLiftPercentage and GoToTiltPercentage decode through
 // the definition; the position arithmetic and the travel are the server's.
 package cover
 
@@ -48,6 +48,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // ServedFeatures is the default feature set the server serves: Lift and
@@ -91,7 +92,7 @@ var ErrEnumValue = errors.New("cover: Type or EndProductType not allowed under t
 // Mover is the optional host port: the device that moves. It is the Go
 // form of a matter.js host overriding handleMovement / handleStopMovement
 // (packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338,
-// :487 at matter.js db021da0; "do not invoke super.handleMovement()",
+// :487 at matter.js db91886c; "do not invoke super.handleMovement()",
 // :328): the server validates the command, infers the target (UpOrOpen
 // open, DownOrClose closed — on every served axis, :521-535, :545-559 —
 // GoToLiftPercentage / GoToTiltPercentage the percentage on its axis,
@@ -161,7 +162,7 @@ func servedOptionalCommands(features uint32) []datatype.CommandID {
 // awareness: 0 is UpOrOpen, any other value DownOrClose, each moving every
 // served axis as those commands do. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:586-590,
-// :608-612 at db021da0 (W3-club1-04).
+// :608-612 at db91886c (W3-club1-04).
 func openOrClose(pct uint16, both func(uint16) command) command {
 	if pct == 0 {
 		return both(0)
@@ -196,7 +197,7 @@ type Config struct {
 	// CurrentPositionLiftPercentage and TargetPositionLiftPercent100ths
 	// read null — matter.js's defaults
 	// (window-covering-cluster.element.ts:47-48, :59-60, :71-72 at
-	// db021da0) — until [WindowCoveringServer.SetCurrentPosition] reports
+	// db91886c) — until [WindowCoveringServer.SetCurrentPosition] reports
 	// a position or, without a [Mover] and a MoveStep, a command moves the
 	// covering. InitialPositionPercent100ths is then unused.
 	InitialPositionUnknown bool
@@ -279,7 +280,7 @@ type axis struct {
 	current, target uint16
 	// currentNull and targetNull: the position, the target, is unknown and
 	// reads null (the attributes are "X", default null,
-	// window-covering-cluster.element.ts:59-64, :71-76 at db021da0).
+	// window-covering-cluster.element.ts:59-64, :71-76 at db91886c).
 	currentNull, targetNull bool
 	// move is the running movement; nil when the axis stands still.
 	move *movement
@@ -343,8 +344,9 @@ func (s *WindowCoveringServer) setAxisStatusLocked(a *axis, st uint8) {
 	s.operationalStatus = globalStatus(lift, tilt)
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *WindowCoveringServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *WindowCoveringServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
 
@@ -380,7 +382,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 	// a TypeEnum or EndProductTypeEnum member whose conformance the features
 	// disallow is refused (window-covering-cluster.element.ts:150-192).
 	// Mirrors matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:50-77
-	// at b25ed960 (invokeInitializer validates the behavior's state, :65-68,
+	// at db91886c (invokeInitializer validates the behavior's state, :65-68,
 	// once the behavior's initializer ran, :71-76) and
 	// packages/node/src/behavior/state/validation/conformance-compiler.ts:734-746
 	// (disallowEnumValue :734 throws EnumValueConformanceError, :740).
@@ -474,7 +476,7 @@ func (s *WindowCoveringServer) MatterRead(ctx context.Context, attrID datatype.A
 			// Deprecated uint8 field; the scaled-down value for Matter 1.0
 			// controllers, null while the position is unknown (matter.js
 			// #syncLiftCurrentPositions / #syncTiltCurrentPositions,
-			// WindowCoveringServer.ts:237-240, :255-258 at db021da0).
+			// WindowCoveringServer.ts:237-240, :255-258 at db91886c).
 			if a.currentNull {
 				return nil, true
 			}
@@ -550,7 +552,7 @@ var (
 // a Mode outside "max 15" — the four ModeBitmap bits — CONSTRAINT_ERROR.
 //
 // A Mode that passes is synced as matter.js #handleModeChanging does
-// (WindowCoveringServer.ts:162-200 at db021da0): MaintenanceMode takes
+// (WindowCoveringServer.ts:162-200 at db91886c): MaintenanceMode takes
 // priority over CalibrationMode, which is cleared beside it; a
 // CalibrationMode left set is CONSTRAINT_ERROR, as matter.js answers
 // without supportsCalibration (its default, :73, :620) — the server has no
@@ -561,8 +563,8 @@ var (
 // It names the attributes it changed — Mode
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
-// value differs (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
-// the list handed on at :1319, at db021da0; F-db021da0-57).
+// value differs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
+// the list handed on at :1527, at db91886c; F-db021da0-57).
 func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
@@ -601,8 +603,8 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	s.mu.Unlock()
 	// The written Mode and the ConfigStatus it moves reach the listeners
 	// from the write, as matter.js emits each $Changed on the commit
-	// (queued with the write's session, Datasource.ts:1486-1492, emitted
-	// by postCommit, :1302-1317, at db021da0).
+	// (queued with the write's session, Datasource.ts:1702-1708, emitted
+	// by postCommit, :1510-1525, at db91886c).
 	var changed []datatype.AttributeID // ascending: ConfigStatus 0x0007, Mode 0x0017
 	if moved {
 		changed = append(changed, wcdef.AttrConfigStatus)
@@ -610,7 +612,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	if modeChanged {
 		changed = append(changed, wcdef.AttrMode)
 	}
-	s.changes.NotifyFrom(contract.OriginControllerWrite, changed...)
+	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, changed...)
 	return changed, nil
 }
 
@@ -625,7 +627,7 @@ type command struct {
 
 // parseCommand validates cmdID and fields and infers the targets:
 // UpOrOpen 0 and DownOrClose 10000 on every served axis
-// (WindowCoveringServer.ts:521-535, :545-559 at matter.js db021da0),
+// (WindowCoveringServer.ts:521-535, :545-559 at matter.js db91886c),
 // GoToLiftPercentage / GoToTiltPercentage the value on its axis
 // (:576-584, :598-606), StopMotion a stop (:566-570). A GoTo command of
 // an unserved axis is not in AcceptedCommandList and is refused here too.
@@ -705,12 +707,12 @@ func (s *WindowCoveringServer) MatterInvoke(ctx context.Context, cmdID datatype.
 	}
 	s.mu.Lock()
 	before := s.observedLocked()
-	s.simulateLocked(c)
+	s.simulateLocked(ctx, c)
 	changed := s.observedLocked().changedSince(before)
 	s.mu.Unlock()
 	// The command's changes reach the listeners once the lock is
 	// released, as MatterWriteCommit's do (review finding #148).
-	s.changes.NotifyFrom(contract.OriginCommand, changed...)
+	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
 	return nil, nil
 }
 
@@ -767,10 +769,11 @@ func (o observed) changedSince(before observed) []datatype.AttributeID {
 }
 
 // simulateLocked is a command without a [Mover]: the server moves the
-// covering itself. Caller holds s.mu.
-func (s *WindowCoveringServer) simulateLocked(c command) {
+// covering itself, a travel's steps reported under ctx without its
+// cancellation. Caller holds s.mu.
+func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 	if c.stop {
-		// matter.js handleStopMovement (:487-504 at db021da0): each
+		// matter.js handleStopMovement (:487-504 at db91886c): each
 		// position-aware axis stops where it is, and the target follows the
 		// position; with no position-aware axis every movement is Stopped.
 		anyAware := false
@@ -789,10 +792,10 @@ func (s *WindowCoveringServer) simulateLocked(c command) {
 		return
 	}
 	if c.lift != nil {
-		s.moveToLocked(s.lift, *c.lift)
+		s.moveToLocked(ctx, s.lift, *c.lift)
 	}
 	if c.tilt != nil {
-		s.moveToLocked(s.tilt, *c.tilt)
+		s.moveToLocked(ctx, s.tilt, *c.tilt)
 	}
 }
 
@@ -871,8 +874,11 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID datatype.C
 // stored without the [Mover] and reported through the change notifier; it
 // does not move the targets or OperationalStatus. Without a Mover it does
 // not stop a simulated travel either.
-func (s *WindowCoveringServer) SetCurrentPosition(lift, tilt *uint16) {
-	s.setPositions(lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *WindowCoveringServer) SetCurrentPosition(ctx context.Context, lift, tilt *uint16) {
+	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_position_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
 		return storePosition(&a.current, &a.currentNull, v), []datatype.AttributeID{a.attrCurrent, a.attrPercentage}
 	})
 }
@@ -880,7 +886,7 @@ func (s *WindowCoveringServer) SetCurrentPosition(lift, tilt *uint16) {
 // SetTargetPosition records a target the host infers from the device's
 // own movement — a covering a wall button or a programme started, which
 // matter.js has no command for: there every movement starts with a target
-// write (WindowCoveringServer.ts:524, :548, :580, :602 at db021da0) and a
+// write (WindowCoveringServer.ts:524, :548, :580, :602 at db91886c) and a
 // stop snaps the target to the position (:491-496). lift is
 // TargetPositionLiftPercent100ths, tilt TargetPositionTiltPercent100ths;
 // nil leaves an axis unchanged, an unserved axis is ignored, a value
@@ -890,8 +896,11 @@ func (s *WindowCoveringServer) SetCurrentPosition(lift, tilt *uint16) {
 // lands while a command's Mover runs is stored and reported at once; if
 // that Mover then fails, the command does not restore its own target
 // over it.
-func (s *WindowCoveringServer) SetTargetPosition(lift, tilt *uint16) {
-	s.setPositions(lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
+//
+// ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]
+// enters it.
+func (s *WindowCoveringServer) SetTargetPosition(ctx context.Context, lift, tilt *uint16) {
+	s.setPositions(hostcall.Enter(ctx), lift, tilt, "matter.windowcovering.inbound_target_clamped", func(a *axis, v uint16) (bool, []datatype.AttributeID) {
 		return storePosition(&a.target, &a.targetNull, v), []datatype.AttributeID{a.attrTarget}
 	})
 }
@@ -914,8 +923,8 @@ func storePosition(pos *uint16, null *bool, v any) bool {
 }
 
 // setPositions applies store to each served axis a value is given for,
-// clamping above 10000, and reports what changed.
-func (s *WindowCoveringServer) setPositions(lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16) (bool, []datatype.AttributeID)) {
+// clamping above 10000, and reports what changed under ctx.
+func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uint16, clampMsg string, store func(a *axis, v uint16) (bool, []datatype.AttributeID)) {
 	var report []datatype.AttributeID
 	s.mu.Lock()
 	for _, in := range []struct {
@@ -936,7 +945,7 @@ func (s *WindowCoveringServer) setPositions(lift, tilt *uint16, clampMsg string,
 	}
 	s.mu.Unlock()
 	if len(report) > 0 {
-		s.changes.NotifyFrom(contract.OriginHostSet, report...)
+		s.changes.NotifyFrom(ctx, contract.OriginHostSet, report...)
 	}
 }
 
@@ -945,7 +954,10 @@ func (s *WindowCoveringServer) setPositions(lift, tilt *uint16, clampMsg string,
 // window-covering-cluster.element.ts:128-131 at matter.js db91886c),
 // stored without the [Mover] and reported through the change notifier.
 // Bits above the attribute's "max 63" (:55-56) are dropped and logged.
-func (s *WindowCoveringServer) SetOperationalStatus(status uint8) {
+// ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]
+// enters it.
+func (s *WindowCoveringServer) SetOperationalStatus(ctx context.Context, status uint8) {
+	ctx = hostcall.Enter(ctx)
 	if status > 63 {
 		s.logger().Warn("matter.windowcovering.inbound_operational_status_masked",
 			slog.Int("value", int(status)), slog.Int("stored", int(status&63)))
@@ -956,7 +968,7 @@ func (s *WindowCoveringServer) SetOperationalStatus(status uint8) {
 	s.operationalStatus = status
 	s.mu.Unlock()
 	if changed {
-		s.changes.NotifyFrom(contract.OriginHostSet, wcdef.AttrOperationalStatus)
+		s.changes.NotifyFrom(ctx, contract.OriginHostSet, wcdef.AttrOperationalStatus)
 	}
 }
 
@@ -964,12 +976,13 @@ func (s *WindowCoveringServer) SetOperationalStatus(status uint8) {
 // s.mu. Without a MoveStep the axis arrives at once; with one it travels,
 // as matter.js TestWindowCoveringServer.handleMovement does: the status
 // says which way (#computeOperationalState, WindowCoveringServer.ts:273-283),
-// and the position moves in six steps.
-func (s *WindowCoveringServer) moveToLocked(a *axis, target uint16) {
+// and the position moves in six steps, each reported under ctx without
+// its cancellation — the context of the command that started the travel.
+func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target uint16) {
 	if !a.aware {
 		// An axis without a position moves in the command's direction
 		// until StopMotion (matter.js #prepareMovement sets the axis's
-		// OperationalStatus, :420-446 at db021da0; handleMovement moves
+		// OperationalStatus, :420-446 at db91886c; handleMovement moves
 		// no position, :336-356).
 		dir := movementOpening
 		if target != 0 {
@@ -1008,7 +1021,8 @@ func (s *WindowCoveringServer) moveToLocked(a *axis, target uint16) {
 		inc = int(math.Ceil(diff / moveSteps))
 	}
 	m := &movement{increment: inc, target: target}
-	m.timer = s.clock.AfterFunc(s.moveStep, func() { s.tick(a, m) })
+	armed := hostcall.Enter(ctx) // the ticks: the command's host values, none of its request's (concept v15 A15)
+	m.timer = s.clock.AfterFunc(s.moveStep, func() { s.tick(armed, a, m) })
 	a.move = m
 }
 
@@ -1040,8 +1054,8 @@ func (s *WindowCoveringServer) stopLocked(a *axis) {
 }
 
 // tick is one step of a travelling movement
-// (TestWindowCoveringServer.ts #handleMovementTick).
-func (s *WindowCoveringServer) tick(a *axis, m *movement) {
+// (TestWindowCoveringServer.ts #handleMovementTick), reported under ctx.
+func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
 	s.mu.Lock()
 	if a.move != m {
 		s.mu.Unlock()
@@ -1051,7 +1065,7 @@ func (s *WindowCoveringServer) tick(a *axis, m *movement) {
 	if a.currentNull {
 		// The host set the position unknown during the travel: a step
 		// moves nothing, and the last ends the travel
-		// (TestWindowCoveringServer.ts:103-110, :120-125 at db021da0).
+		// (TestWindowCoveringServer.ts:103-110, :120-125 at db91886c).
 		if m.counter >= moveSteps {
 			a.move = nil
 		} else {
@@ -1079,7 +1093,7 @@ func (s *WindowCoveringServer) tick(a *axis, m *movement) {
 		m.timer.Reset(s.moveStep)
 	}
 	s.mu.Unlock()
-	s.changes.NotifyFrom(contract.OriginCommand, changed...)
+	s.changes.NotifyFrom(ctx, contract.OriginCommand, changed...)
 }
 
 // MatterDescribe implements [contract.ClusterServer].

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -37,7 +38,7 @@ type ZonesConfig struct {
 	// MaxUserDefinedZones (USERDEFINED) is at least 5 and at most
 	// MaxZones; MaxZones is at least 1; SensitivityMax is 2 to 10 — the
 	// model's constraints (matter.js zone-management.element.ts:32-33,
-	// :35, :54-55 at b25ed960), checked as chip's ValidateConfiguration
+	// :35, :54-55 at db91886c), checked as chip's ValidateConfiguration
 	// does (ZoneManagementCluster.cpp:85-106 at 6170af84).
 	MaxUserDefinedZones uint8
 	MaxZones            uint8
@@ -76,7 +77,7 @@ type ZonesConfig struct {
 // rules are matter.js's ZoneManagementServer.ts and
 // TwoDCartesianGeometry.ts at db91886c; the configuration limits and the
 // Sensitivity write are the model's constraints
-// (zone-management.element.ts:32-33, :35, :54-55, :58-59 at b25ed960),
+// (zone-management.element.ts:32-33, :35, :54-55, :58-59 at db91886c),
 // checked as connectedhomeip's ValidateConfiguration and WriteAttribute
 // do (ZoneManagementCluster.cpp at 6170af84).
 type Zones struct {
@@ -90,6 +91,8 @@ type Zones struct {
 	// op serialises the commands from their checks through the port to
 	// their commit ([serial]); pub serialises each change of Zones or
 	// Triggers with its publication; mu guards the state below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	op          sync.Mutex
 	pub         sync.Mutex
 	mu          sync.Mutex
@@ -185,7 +188,8 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 			served[id] = v
 		}
 	}
-	if err := srv.SetAttributes(specbase.Values(served)); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(served)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrZonesConfig, err)
 	}
 	return z, nil
@@ -327,15 +331,19 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 }
 
 // SetSensitivity is chip's SetSensitivity (:207-224): the host's change,
-// 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise).
-func (z *Zones) SetSensitivity(v uint8) error {
-	return z.SetAttributes(specbase.Values{zmdef.AttrSensitivity: v})
+// 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise). ctx is
+// the host's, entered as [Zones.SetAttributes] enters it.
+func (z *Zones) SetSensitivity(ctx context.Context, v uint8) error {
+	return z.SetAttributes(ctx, specbase.Values{zmdef.AttrSensitivity: v})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of Sensitivity (1 to SensitivityMax); the limits are the
 // configuration's and Zones and Triggers the server's ([specserver.ErrNotHeld]).
-func (z *Zones) SetAttributes(patch specserver.Patch) error {
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (z *Zones) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != zmdef.AttrSensitivity {
@@ -357,7 +365,7 @@ func (z *Zones) SetAttributes(patch specserver.Patch) error {
 	z.mu.Lock()
 	z.sensitivity = s
 	z.mu.Unlock()
-	return z.srv.SetAttributes(specbase.Values{zmdef.AttrSensitivity: s})
+	return z.srv.SetAttributes(ctx, specbase.Values{zmdef.AttrSensitivity: s})
 }
 
 // zoneTables is the state a command changes: Zones, Triggers and the
@@ -371,8 +379,11 @@ type zoneTables struct {
 // change applies edit to a copy of the tables and publishes the attribute
 // attrID names (Zones or Triggers) and keeps the result — both under pub;
 // a table the schema refuses is neither published nor kept, and the
-// command answers FAILURE (review II, R2-P6-err-1611).
-func (z *Zones) change(attrID datatype.AttributeID, edit func(*zoneTables)) error {
+// command answers FAILURE (review II, R2-P6-err-1611). The store runs
+// under the command's ctx.
+func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit func(*zoneTables)) error {
+	tx, tell := begin(ctx, z.srv)
+	defer tell() // after pub's release, or op's: see begin
 	z.pub.Lock()
 	defer z.pub.Unlock()
 	z.mu.Lock()
@@ -388,7 +399,7 @@ func (z *Zones) change(attrID datatype.AttributeID, edit func(*zoneTables)) erro
 	if attrID == zmdef.AttrTriggers {
 		v = spec.List[zmdef.ZoneTriggerControlStruct](nonNil(t.triggers))
 	}
-	if err := z.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
+	if err := tx.SetAttributes(contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
 		return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
 	}
 	z.mu.Lock()
@@ -514,7 +525,7 @@ func (z *Zones) createTwoDCartesianZone(ctx context.Context, fields any) (any, e
 		return nil, portError("CreateTwoDCartesianZone", err)
 	}
 	zone := req.Zone.Clone()
-	if err := z.change(zmdef.AttrZones, func(t *zoneTables) {
+	if err := z.change(ctx, zmdef.AttrZones, func(t *zoneTables) {
 		t.zones = append(t.zones, zmdef.ZoneInformationStruct{ // :96-104
 			ZoneId: id, ZoneType: zmdef.ZoneTypeTwoDcartZone, ZoneSource: zmdef.ZoneSourceUser,
 			TwoDCartesianZone: &zone,
@@ -573,7 +584,7 @@ func (z *Zones) updateTwoDCartesianZone(ctx context.Context, fields any) (any, e
 		return nil, portError("UpdateTwoDCartesianZone", err)
 	}
 	zone := req.Zone.Clone()
-	if err := z.change(zmdef.AttrZones, func(t *zoneTables) {
+	if err := z.change(ctx, zmdef.AttrZones, func(t *zoneTables) {
 		if i := slices.IndexFunc(t.zones, func(zone zmdef.ZoneInformationStruct) bool { return zone.ZoneId == req.ZoneId }); i >= 0 { // :118-120
 			t.zones[i].TwoDCartesianZone = &zone
 		}
@@ -604,7 +615,7 @@ func (z *Zones) removeZone(ctx context.Context, fields any) (any, error) {
 	if err := z.port.RemoveZone(ctx, req.ZoneId); err != nil {
 		return nil, portError("RemoveZone", err)
 	}
-	if err := z.change(zmdef.AttrZones, func(t *zoneTables) {
+	if err := z.change(ctx, zmdef.AttrZones, func(t *zoneTables) {
 		t.zones = slices.DeleteFunc(t.zones, func(zone zmdef.ZoneInformationStruct) bool { return zone.ZoneId == req.ZoneId })
 	}); err != nil {
 		return nil, err
@@ -666,7 +677,7 @@ func (z *Zones) createOrUpdateTrigger(ctx context.Context, fields any) (any, err
 	} else if err := z.port.CreateTrigger(ctx, t); err != nil {
 		return nil, portError("CreateTrigger", err)
 	}
-	if err := z.change(zmdef.AttrTriggers, func(tt *zoneTables) { // :163-166
+	if err := z.change(ctx, zmdef.AttrTriggers, func(tt *zoneTables) { // :163-166
 		if j := slices.IndexFunc(tt.triggers, func(x zmdef.ZoneTriggerControlStruct) bool { return x.ZoneId == t.ZoneId }); j >= 0 {
 			tt.triggers[j] = t
 		} else {
@@ -692,7 +703,7 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 	if err := z.port.RemoveTrigger(ctx, req.ZoneId); err != nil {
 		return nil, portError("RemoveTrigger", err)
 	}
-	if err := z.change(zmdef.AttrTriggers, func(t *zoneTables) {
+	if err := z.change(ctx, zmdef.AttrTriggers, func(t *zoneTables) {
 		t.triggers = slices.DeleteFunc(t.triggers, func(t zmdef.ZoneTriggerControlStruct) bool { return t.ZoneId == req.ZoneId })
 	}); err != nil {
 		return nil, err
@@ -701,22 +712,26 @@ func (z *Zones) removeTrigger(ctx context.Context, fields any) (any, error) {
 }
 
 // ZoneTriggered emits the ZoneTriggered event the host reports for a
-// zone. Mirrors chip GenerateZoneTriggeredEvent (:701-716).
-func (z *Zones) ZoneTriggered(zoneID uint16, reason zmdef.ZoneEventTriggeredReasonEnum) error {
-	return z.srv.EmitEvent(zmdef.EventZoneTriggered, zmdef.ZoneTriggeredEvent{Zone: zoneID, Reason: reason})
+// zone. Mirrors chip GenerateZoneTriggeredEvent (:701-716). ctx is the
+// host's: entered (internal/hostcall.Enter), the event's emitter sees it,
+// and the call is not abortable.
+func (z *Zones) ZoneTriggered(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventTriggeredReasonEnum) error {
+	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneTriggered, zmdef.ZoneTriggeredEvent{Zone: zoneID, Reason: reason})
 }
 
 // ZoneStopped emits the ZoneStopped event the host reports for a zone.
-// Mirrors chip GenerateZoneStoppedEvent (:718-733).
-func (z *Zones) ZoneStopped(zoneID uint16, reason zmdef.ZoneEventStoppedReasonEnum) error {
-	return z.srv.EmitEvent(zmdef.EventZoneStopped, zmdef.ZoneStoppedEvent{Zone: zoneID, Reason: reason})
+// Mirrors chip GenerateZoneStoppedEvent (:718-733). ctx is the host's,
+// entered as [Zones.ZoneTriggered] enters it.
+func (z *Zones) ZoneStopped(ctx context.Context, zoneID uint16, reason zmdef.ZoneEventStoppedReasonEnum) error {
+	return z.srv.EmitEvent(hostcall.Enter(ctx), zmdef.EventZoneStopped, zmdef.ZoneStoppedEvent{Zone: zoneID, Reason: reason})
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (z *Zones) MatterDataVersion() datatype.DataVersion { return z.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (z *Zones) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets the change\'s context
+// without its cancellation.
+func (z *Zones) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return z.srv.OnAttributeChange(cb)
 }
 

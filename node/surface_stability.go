@@ -180,7 +180,7 @@ type surfaceDrift struct {
 //
 // matter.js provides the raise and leaves the "when" to the application
 // (packages/node/src/behaviors/basic-information/BasicInformationServer.ts:35-37
-// at db021da0, "When the node's configuration changes in a way clients
+// at db91886c, "When the node's configuration changes in a way clients
 // should detect, bump it with increaseConfigurationVersion"; the method at
 // :132-138). Its only production caller at the pin is the bridged node's
 // coupled raise
@@ -234,9 +234,9 @@ func (n *Node) announceSurface(ctx context.Context) {
 			}
 		}
 	}
-	versions, err := n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+	versions, err := n.br.IncreaseNodeConfigurationVersionWith(ctx, func(c *bridge.ConfigurationChange) error {
 		for _, d := range raise {
-			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+			if _, err := c.IncreaseConfigurationVersion(ctx, d); err != nil {
 				n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
 			}
 		}
@@ -337,9 +337,13 @@ func (n *Node) deliverSurfaceChanges() {
 		c := n.deliverQ[0]
 		n.deliverQ = n.deliverQ[1:]
 		n.deliverMu.Unlock()
+		// Delivered by whichever goroutine drains the queue, possibly
+		// not the one whose assembly made the change: the node's run
+		// values, not a caller's (concept v15 §D, lifecycle observer).
+		ctx := n.runValues()
 		for _, o := range n.observerList() {
 			if fn := o.OnSurfaceChanged; fn != nil {
-				observe(n.logger, "surface_changed", func() { fn(c) })
+				observe(n.logger, "surface_changed", func() { fn(ctx, c) })
 			}
 		}
 		n.deliverMu.Lock()

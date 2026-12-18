@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // ScenesManagement (0x0062) — a port of matter.js
@@ -181,9 +182,9 @@ func (st *ScenesState) snapshot() string {
 	return st.infoDigest()
 }
 
-func (st *ScenesState) reportIfChanged(before string) {
+func (st *ScenesState) reportIfChanged(ctx context.Context, before string) {
 	if st.snapshot() != before {
-		st.changes.Notify(scenesAttrFabricSceneInfo)
+		st.changes.Notify(ctx, scenesAttrFabricSceneInfo)
 	}
 }
 
@@ -247,8 +248,10 @@ type ScenesStateConfig struct {
 	// Save stores a table, returning the store's error.
 	Save func(context.Context, []byte) error
 	// Persist takes each changed table, for a state without a store to
-	// load from ([LoadScenesState] restores one); it cannot fail.
-	Persist func([]byte)
+	// load from ([LoadScenesState] restores one); it cannot fail. ctx is
+	// the change's — a command's, a fabric removal's — without its
+	// cancellation, as Save's.
+	Persist func(ctx context.Context, table []byte)
 	// Logger receives the state's diagnostics; nil logs to
 	// slog.Default().
 	Logger *slog.Logger
@@ -264,8 +267,8 @@ func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
 	}
 	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save, log: cfg.Logger}
 	if persist := cfg.Persist; persist != nil {
-		st.save = func(_ context.Context, data []byte) error {
-			persist(data)
+		st.save = func(ctx context.Context, data []byte) error {
+			persist(ctx, data)
 			return nil
 		}
 	}
@@ -433,7 +436,7 @@ func (st *ScenesState) infoFor(fabric datatype.FabricIndex) *SceneInfoStruct {
 // quota left, bounded by the free entries of the endpoint's table, which
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
-// at b25ed960 (#remainingCapacityForFabric, #4963), which AddScene
+// at db91886c (#remainingCapacityForFabric, #4963), which AddScene
 // (:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
@@ -602,7 +605,7 @@ func (st *ScenesState) RemoveScenesForGroup(fabric datatype.FabricIndex, groupID
 // (RemoveAllScenes) the store refuses answers FAILURE with the scenes
 // kept. The error is changeKeyed's.
 func (st *ScenesState) removeScenesForGroup(ctx context.Context, command bool, fabric datatype.FabricIndex, groupID datatype.GroupID) (contract.Status, error) {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.changeKeyed(ctx, command, fabric, scenesGroupKey(fabric, groupID), func() (contract.Status, bool) {
@@ -631,7 +634,7 @@ func (st *ScenesState) RemoveScenesForFabric(fabric datatype.FabricIndex) {
 
 // removeScenesForFabric is RemoveScenesForFabric with ctx for the store.
 func (st *ScenesState) removeScenesForFabric(ctx context.Context, fabric datatype.FabricIndex) {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
@@ -673,7 +676,7 @@ func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) error {
 // entry again (review II, R4-store-4154). The entry goes at once as well:
 // while the table does not load, Fabrics lists the info entries.
 func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) error {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
@@ -710,7 +713,12 @@ func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 // a command that changes a scene-able attribute ends the current scene's
 // validity.
 func (st *ScenesState) InvalidateCurrentScene() {
-	defer st.reportIfChanged(st.snapshot())
+	// No request reaches here: the scenes port of the OnOff, LevelControl
+	// and ColorControl servers is a module-to-module seam without a
+	// context (concept v15 §C, B-int); the bridge's hook gives the host
+	// the run's values for it (hostcall.NoRequest).
+	ctx := hostcall.NoRequest()
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.monitor == 0 {
@@ -787,7 +795,7 @@ func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
 // its values replaced. The current scene does not change.
 func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	values := s.captureValues()
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -826,7 +834,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 // apply the values.
 func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	// The table is loaded first: on one nothing has loaded since start the
 	// stored global scene would be missed (review II, R2-P6-store-1203).
@@ -853,7 +861,9 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 // FabricSceneInfo reports whenever a scene count, the current scene or its
 // validity changes (matter.js fabricSceneInfo is behavior state). The
 // listeners live on the endpoint's [ScenesState], which outlives the server.
-func (s *ScenesManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (s *ScenesManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.cfg.State.changes.OnAttributeChange(cb)
 }
 
@@ -932,8 +942,8 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// (infoFor), also one that never stored a scene. matter.js holds
 		// one for each fabric known when the server initialises and adds
 		// one only when a fabric's scene count is updated
-		// (ScenesManagementServer.ts:978-999 #initializeFabricSceneInfo,
-		// :1003-1023 #updateFabricSceneInfoCountsForFabric at db021da0;
+		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
+		// :1009-1029 #updateFabricSceneInfoCountsForFabric at db91886c;
 		// a read creates none), so a fabric commissioned after start
 		// reads an empty list until its first scene or a restart. This
 		// module serves the entry from the start, on purpose (the
@@ -1102,7 +1112,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	if err := groupZeroInGroupMessage(ctx, fields); err != nil {
 		return nil, err
 	}
-	defer s.cfg.State.reportIfChanged(s.cfg.State.snapshot())
+	defer s.cfg.State.reportIfChanged(ctx, s.cfg.State.snapshot())
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would
 	// answer NOT_FOUND for a stored scene, and its change would be stored
@@ -1168,14 +1178,14 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 
 // groupZeroInGroupMessage refuses a scene command that arrived as a group
 // message with a GroupID of 0. Mirrors matter.js
-// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:229-234
-// at db021da0 (#assertSceneCommandParameter, which every scene command
-// calls, CopyScene for both of its groups, :491-499): `if (isGroupSession
+// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
+// at db91886c (#assertSceneCommandParameter, which every scene command
+// calls, CopyScene for both of its groups, :497-505): `if (isGroupSession
 // && groupIdToValidate === 0) throw new StatusResponse.InvalidCommandError`.
 // The check runs before the command's own, on the request of any of the
 // eight commands (a payload of another shape is left to the command's
 // decoding); matter.js runs some of those
-// first (AddScene's and RecallScene's range checks, :283-285, :435-440),
+// first (AddScene's and RecallScene's range checks, :292-294, :444-449),
 // which a group message, answered by no response, cannot tell apart —
 // either way nothing changes.
 func groupZeroInGroupMessage(ctx context.Context, fields any) error {

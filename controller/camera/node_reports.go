@@ -4,6 +4,7 @@
 package camera
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
@@ -114,15 +115,15 @@ func isStartUp(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eve
 // observe registers the service's observers of every node of reg.
 func (r *nodeReports) observe(reg *client.Registry) (stop func()) {
 	stops := []func(){
-		reg.OnNodeEvent(func(n *client.Node, e client.RecordedEvent) {
+		reg.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) {
 			if isStartUp(e.Path.Endpoint, e.Path.Cluster, e.Path.Event) {
 				r.startedUp(n.ID())
 			}
 		}),
-		reg.OnNodeSubscriptionAlive(func(n *client.Node) { r.alive(n.ID()) }),
-		reg.OnNodeEndpointInstalled(func(n *client.Node, _ *client.Endpoint) { r.endpointInstalled(n.ID()) }),
-		reg.OnNodeDecommissioned(func(n *client.Node) { r.decommissioned(n.ID()) }),
-		reg.OnNodeDeleted(func(n *client.Node) { r.deleted(n.ID()) }),
+		reg.OnNodeSubscriptionAlive(func(_ context.Context, n *client.Node) { r.alive(n.ID()) }),
+		reg.OnNodeEndpointInstalled(func(_ context.Context, n *client.Node, _ *client.Endpoint) { r.endpointInstalled(n.ID()) }),
+		reg.OnNodeDecommissioned(func(_ context.Context, n *client.Node) { r.decommissioned(n.ID()) }),
+		reg.OnNodeDeleted(func(_ context.Context, n *client.Node) { r.deleted(n.ID()) }),
 	}
 	return func() {
 		for _, stop := range stops {

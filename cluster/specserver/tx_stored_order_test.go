@@ -25,13 +25,13 @@ func TestTxKeepsTheCopyBeforeTheListeners(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	var kept atomic.Bool
 	var order []string
-	defer srv.OnAttributeChange(func(contract.Change) {
+	defer srv.OnAttributeChange(func(context.Context, contract.Change) {
 		order = append(order, "told")
 		if !kept.Load() {
 			t.Error("the listener was told before the copy was kept")
 		}
 	})()
-	tx := srv.Begin()
+	tx := srv.Begin(context.Background())
 	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 	}
 	var kept atomic.Bool
 	told := make(chan bool, 4) // kept, when the Set's change is told
-	defer srv.OnAttributeChange(func(c contract.Change) {
+	defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, hepa.AttrCondition) {
 			told <- kept.Load()
 		}
@@ -79,7 +79,7 @@ func TestTxDoesNotHoldTheCopyOrderInsideAnOpenWindow(t *testing.T) {
 		writeDone <- err
 	}()
 	<-windowOpen
-	tx := srv.Begin()
+	tx := srv.Begin(context.Background())
 	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}); err != nil {
 		t.Fatal(err)
 	}

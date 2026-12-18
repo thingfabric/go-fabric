@@ -250,7 +250,7 @@ func TestObserverDeliversInOrder(t *testing.T) {
 		var mu sync.Mutex
 		var got []Record
 		all := make(chan struct{})
-		unsub := h.Observe(func(r Record) {
+		unsub := h.Observe(func(_ context.Context, r Record) {
 			mu.Lock()
 			got = append(got, r)
 			n := len(got)
@@ -288,7 +288,7 @@ func TestObserverNeverBlocksTheLogger(t *testing.T) {
 		release := make(chan struct{})
 		var mu sync.Mutex
 		var got []uint64
-		unsub := h.Observe(func(r Record) {
+		unsub := h.Observe(func(_ context.Context, r Record) {
 			select {
 			case entered <- struct{}{}:
 			default:
@@ -339,7 +339,7 @@ func TestObserverNeverBlocksTheLogger(t *testing.T) {
 func TestUnsubscribeIdempotentAndStops(t *testing.T) {
 	h := New(slog.DiscardHandler, Options{})
 	var n atomic.Int64
-	unsub := h.Observe(func(Record) { n.Add(1) })
+	unsub := h.Observe(func(context.Context, Record) { n.Add(1) })
 	unsub()
 	unsub()
 	slog.New(h).Info("after") // the observer is deregistered: nothing is queued to it
@@ -366,7 +366,7 @@ func TestConcurrent(t *testing.T) {
 	h := New(slog.DiscardHandler, Options{Size: 64, ObserverBuffer: 4})
 	h.SetLevel(slog.LevelDebug)
 	var seen atomic.Int64
-	unsub := h.Observe(func(Record) { seen.Add(1) })
+	unsub := h.Observe(func(context.Context, Record) { seen.Add(1) })
 	stop := make(chan struct{})
 	var readers sync.WaitGroup
 	readers.Add(2)
@@ -395,7 +395,7 @@ func TestConcurrent(t *testing.T) {
 			case <-stop:
 				return
 			default:
-				u := h.Observe(func(Record) {})
+				u := h.Observe(func(context.Context, Record) {})
 				h.SetLevel(slog.LevelDebug)
 				u()
 			}
@@ -432,10 +432,10 @@ func TestConcurrent(t *testing.T) {
 // Both are ready here, so the select picks either; 64 rounds reach both.
 func TestObserverStopWinsOverQueuedRecord(t *testing.T) {
 	for range 64 {
-		o := &observer{queue: make(chan Record, 1), stop: make(chan struct{}), done: make(chan struct{})}
-		o.queue <- Record{Message: "queued"}
+		o := &observer{queue: make(chan queued, 1), stop: make(chan struct{}), done: make(chan struct{})}
+		o.queue <- queued{ctx: context.Background(), rec: Record{Message: "queued"}}
 		close(o.stop)
-		o.run(func(r Record) { t.Errorf("a record was delivered after stop: %q", r.Message) })
+		o.run(func(_ context.Context, r Record) { t.Errorf("a record was delivered after stop: %q", r.Message) })
 		<-o.done
 	}
 }

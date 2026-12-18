@@ -38,7 +38,7 @@ func (d *hsDevice) SetColor(_ context.Context, c ccdef.Color) error {
 	}
 	// The device quantises the hue to whole degrees and echoes.
 	hue := float64(int(deg+0.5) % 360)
-	d.srv.Set(ccdef.Color{
+	d.srv.Set(context.Background(), ccdef.Color{
 		Mode: light.ColorModeHueSaturation,
 		Hue:  uint8(min(int(hue*254/360+0.5), 254)), Saturation: uint8(min(int(sat*254+0.5), 254)),
 	})
@@ -75,7 +75,7 @@ func TestIssue79_MoveToColorOnAnHSDevice(t *testing.T) {
 			dev := &hsDevice{srv: srv}
 			srv.SetColorWriter(dev)
 			if tc.observed != nil {
-				srv.Set(*tc.observed)
+				srv.Set(context.Background(), *tc.observed)
 			}
 			if _, err := invokeWire(context.Background(), srv, ccdef.CmdMoveToColor, map[uint8]any{0: uint64(45914), 1: uint64(19615), 2: uint64(0), 3: uint64(1), 4: uint64(1)}); err != nil {
 				t.Fatalf("MoveToColor: %v", err)
@@ -110,7 +110,7 @@ func TestIssue79_ConfirmationWithinQuantisation(t *testing.T) {
 	w := &hookWriter{onCol: func(c ccdef.Color) {
 		deg, sat := ccdef.XYToHSV(float64(c.X)/65536, float64(c.Y)/65536)
 		inflightHue, inflightSat = uint8(deg*254/360+0.5), uint8(sat*254+0.5)
-		srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: inflightHue + 1, Saturation: inflightSat})
+		srv.Set(context.Background(), ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: inflightHue + 1, Saturation: inflightSat})
 	}}
 	srv.SetColorWriter(w)
 	invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 30000, ColorY: 20000})
@@ -118,7 +118,7 @@ func TestIssue79_ConfirmationWithinQuantisation(t *testing.T) {
 		t.Errorf("an echo one unit off did not confirm: %+v", got)
 	}
 	w.onCol = func(ccdef.Color) {
-		srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 200, Saturation: 10})
+		srv.Set(context.Background(), ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 200, Saturation: 10})
 	}
 	invoke(t, srv, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 31000, ColorY: 21000})
 	if got := srv.Color(); got.Mode != light.ColorModeHueSaturation || got.Hue != 200 || got.Saturation != 10 {

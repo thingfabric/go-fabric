@@ -47,8 +47,8 @@ type GroupKeyManagement struct {
 	// concurrent write's change is never undone under it, and two writes
 	// never leave a mixture of both lists (matter.js holds the datasource
 	// across a write's change and the commit's comparison,
-	// packages/node/src/behavior/state/managed/Datasource.ts:1345-1350 and
-	// :1446-1457 at db021da0). Groupcast's binding changes take it too
+	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
+	// :1662-1673 at db91886c). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
 	// F-db021da0-42). It is taken before mu, never under it, and the store
 	// is called under it.
@@ -326,7 +326,9 @@ func (g *GroupKeyManagement) markHeld(table bool, fabric datatype.FabricIndex, o
 // advances the DataVersion once and tells the listeners of the attributes
 // that shrank, after its locks are released. A controller's write is
 // reported by the bridge itself (review II, R4-par-4051a, decision 614).
-func (g *GroupKeyManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (g *GroupKeyManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return g.changes.OnAttributeChange(cb)
 }
 
@@ -366,7 +368,7 @@ func (g *GroupKeyManagement) MatterDropFabric(ctx context.Context, fabricIndex d
 	}
 	g.writeMu.Unlock()
 	if len(moved) > 0 {
-		g.changes.Notify(moved...)
+		g.changes.Notify(ctx, moved...)
 	}
 	return nil
 }
@@ -399,7 +401,7 @@ func (g *GroupKeyManagement) MatterHeldFabrics() []datatype.FabricIndex {
 // be served, and every list append of its fabric, judged with the
 // fabric's whole list, would fail on it. matter.js holds a behavior's
 // stored state to the model as it initialises (packages/node/src/behavior/
-// internal/ServerBehaviorBacking.ts:60-63 at db021da0) and so never serves
+// internal/ServerBehaviorBacking.ts:65-68 at db91886c) and so never serves
 // such an entry. The node removes a removed fabric's state at start the
 // same way (node/fabric_state.go, reconcileFabricState). Best-effort: a
 // store error is logged, and the entry stays for the next start.
@@ -560,6 +562,10 @@ func (g *GroupKeyManagement) stopRetryLocked() {
 // retryEpochKey marks the context of a retry with the quiesce epoch it
 // started in (reloadGroups arms no next retry once the epoch moved).
 type retryEpochKey struct{}
+
+// ModuleRequestKey marks retryEpochKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (retryEpochKey) ModuleRequestKey() {}
 
 // retryStale is the retry seq on the clock: it reloads every stale fabric
 // and, while one stays stale, the failed reload arms the next retry with
@@ -829,8 +835,8 @@ type fabricLister interface {
 // A read with no request behind it — [GroupKeyManagement.readPlain], or
 // the node facade's read through MatterRead — is a local actor's
 // and covers every fabric. Mirrors matter.js
-// packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
-// at db021da0 (createProxy filters a fabric-scoped list only for a remote
+// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
+// at db91886c (createProxy filters a fabric-scoped list only for a remote
 // actor). A fabric-filtered request from a session that has no fabric yet
 // (PASE before AddNOC, FabricIndex 0) covers no fabric at all: matter.js
 // ListManager's FabricFilteredListProxyHandler shows a fabric-filtered
@@ -898,7 +904,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
-// version (matter.js Datasource.ts:1456-1457, :1476-1492 at db021da0: an
+// version (matter.js Datasource.ts:1672-1673, :1692-1708 at db91886c: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).
@@ -926,9 +932,9 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	// way AccessControl.MatterWrite stamps ACL entries. matter.js injects
 	// the session's fabric into every fabric-scoped struct before the
 	// behaviour sees it (packages/protocol/src/action/server/
-	// AttributeWriteResponse.ts:466-472, overwriting via
+	// AttributeWriteResponse.ts:477-483, overwriting via
 	// packages/types/src/tlv/TlvObject.ts:309-313), and
-	// GroupKeyManagementServer.ts:170-226 at db021da0 #validateGroupKeyMap never
+	// GroupKeyManagementServer.ts:170-226 at db91886c #validateGroupKeyMap never
 	// compares an entry's fabricIndex with the session — so a controller
 	// that omits the field (decoded as 0) or echoes a stale value gets
 	// its write applied, not refused.
@@ -1017,8 +1023,8 @@ func checkMappedKeySet(id uint16) error {
 // is "1 to 65535", so key set 0 (the IPK) cannot be mapped
 // (ConstraintError). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:109
-// at db021da0, enforced per entry as the list accepts it
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:379-386,
+// at db91886c, enforced per entry as the list accepts it
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-374,
 // #acceptEntry), before the groupKeyMap$Changing reactor
 // (GroupKeyManagementServer.ts:96); connectedhomeip 6170af84 refuses it
 // the same way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200.
@@ -1597,9 +1603,9 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 // It writes the GroupKeyMap under writeMu, as a controller's write of the
 // attribute does: matter.js's Groupcast helpers assign the GroupKeyMap
 // state (packages/node/src/behaviors/groupcast/GroupcastServer.ts:777-793
-// at db021da0), and a managed write adds that state's datasource to its
+// at db91886c), and a managed write adds that state's datasource to its
 // transaction as a resource
-// (packages/node/src/behavior/state/managed/Datasource.ts:1345-1350), the
+// (packages/node/src/behavior/state/managed/Datasource.ts:1554-1559), the
 // same resource a controller's write of the attribute takes: one writer
 // of the map at a time, whichever cluster the write comes through. The
 // check is repeated under the lock, where it binds; the caller's earlier

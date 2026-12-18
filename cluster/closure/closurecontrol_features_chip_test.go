@@ -170,11 +170,11 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 	}
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fCL, m)
-	s.SetMainState(closuredef.MainStateMoving)
+	s.SetMainState(context.Background(), closuredef.MainStateMoving)
 	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusInvalidInState {
 		t.Errorf("Calibrate while Moving = %v, want INVALID_IN_STATE", got)
 	}
-	s.SetMainState(closuredef.MainStateStopped)
+	s.SetMainState(context.Background(), closuredef.MainStateStopped)
 	if got := invokeStatus(t, s, closuredef.CmdCalibrate, nil); got != contract.StatusSuccess {
 		t.Errorf("Calibrate while Stopped = %v", got)
 	}
@@ -200,7 +200,7 @@ func TestClosureControlHandleCalibrateChip(t *testing.T) {
 		t.Errorf("MainState after a refused Calibrate = %v, want Stopped", st)
 	}
 	// Stop ends a calibration (chip :541).
-	s.SetMainState(closuredef.MainStateCalibrating)
+	s.SetMainState(context.Background(), closuredef.MainStateCalibrating)
 	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != contract.StatusSuccess {
 		t.Errorf("Stop while Calibrating = %v", got)
 	}
@@ -212,7 +212,7 @@ func TestClosureControlInstantaneousStopChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{}
 	s := newFeatured(t, fPS|fIS, m)
-	s.SetMainState(closuredef.MainStateMoving)
+	s.SetMainState(context.Background(), closuredef.MainStateMoving)
 	if got := invokeStatus(t, s, closuredef.CmdStop, nil); got != contract.StatusUnsupportedCommand || len(m.calls) != 0 {
 		t.Errorf("Stop with IS = %v, calls %v; want UNSUPPORTED_COMMAND and no call", got, m.calls)
 	}
@@ -227,9 +227,9 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	m := &fullMover{modes: bothLatchModes}
 	s := newFeatured(t, fPS|fLT|fSP, m)
 	partial := closuredef.CurrentPositionPartiallyOpened
-	s.SetCurrentPosition(&partial)
-	s.SetCurrentLatch(ptr(true))
-	s.SetCurrentSpeed(closuredef.ThreeLevelAutoLow)
+	s.SetCurrentPosition(context.Background(), &partial)
+	s.SetCurrentLatch(context.Background(), ptr(true))
+	s.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoLow)
 	req := moveTo(ptr(closuredef.TargetPositionMoveToFullyOpen), ptr(false), ptr(closuredef.ThreeLevelAutoHigh))
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, req); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo = %v", got)
@@ -251,7 +251,7 @@ func TestClosureControlMoveToAllFeaturesChip(t *testing.T) {
 	}
 	// A latch after the motion: latch last.
 	m.calls = nil
-	s.SetCurrentLatch(ptr(false))
+	s.SetCurrentLatch(context.Background(), ptr(false))
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(ptr(closuredef.TargetPositionMoveToFullyClosed), ptr(true), nil)); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo close+latch = %v", got)
 	}
@@ -266,7 +266,7 @@ func TestClosureControlMoveToLatchedNeedsUnlatchChip(t *testing.T) {
 	t.Parallel()
 	m := &fullMover{modes: bothLatchModes}
 	s := newFeatured(t, fPS|fLT, m)
-	s.SetCurrentLatch(ptr(true))
+	s.SetCurrentLatch(context.Background(), ptr(true))
 	open := ptr(closuredef.TargetPositionMoveToFullyOpen)
 	for _, c := range []struct {
 		latch *bool
@@ -342,15 +342,15 @@ func TestClosureControlSecureStateWithLatchChip(t *testing.T) {
 	t.Parallel()
 	s := newFeatured(t, fPS|fLT, &fullMover{modes: bothLatchModes})
 	closed := closuredef.CurrentPositionFullyClosed
-	s.SetCurrentPosition(&closed)
+	s.SetCurrentPosition(context.Background(), &closed)
 	if cur := readOverallCurrent(t, s); cur.SecureState != nil {
 		t.Errorf("SecureState with an unknown latch = %v, want null", *cur.SecureState)
 	}
-	s.SetCurrentLatch(ptr(false))
+	s.SetCurrentLatch(context.Background(), ptr(false))
 	if cur := readOverallCurrent(t, s); cur.SecureState == nil || *cur.SecureState {
 		t.Errorf("SecureState closed, unlatched = %v, want false", cur.SecureState)
 	}
-	s.SetCurrentLatch(ptr(true))
+	s.SetCurrentLatch(context.Background(), ptr(true))
 	if cur := readOverallCurrent(t, s); cur.SecureState == nil || !*cur.SecureState {
 		t.Errorf("SecureState closed, latched = %v, want true", cur.SecureState)
 	}
@@ -367,7 +367,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 		{Latch: &spec.Nullable[bool]{Value: true}},
 		{Speed: ptr(closuredef.ThreeLevelAutoLow)},
 	} {
-		if err := ps.SetAttributes(specbase.Values{closuredef.AttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := ps.SetAttributes(context.Background(), specbase.Values{closuredef.AttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("PS-only report %+v: %v, want ErrInvalidValue", st, err)
 		}
 	}
@@ -376,7 +376,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	if got := invokeStatus(t, s, closuredef.CmdMoveTo, moveTo(nil, ptr(true), nil)); got != contract.StatusSuccess {
 		t.Fatalf("MoveTo latch = %v", got)
 	}
-	err := s.SetAttributes(specbase.Values{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
+	err := s.SetAttributes(context.Background(), specbase.Values{closuredef.AttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
 		Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closuredef.CurrentPositionFullyClosed},
 		Latch:    &spec.Nullable[bool]{Value: true},
 		Speed:    ptr(closuredef.ThreeLevelAutoHigh),
@@ -393,8 +393,8 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	}
 	// SetCurrentLatch and SetCurrentSpeed change nothing without their
 	// features.
-	ps.SetCurrentLatch(ptr(true))
-	ps.SetCurrentSpeed(closuredef.ThreeLevelAutoHigh)
+	ps.SetCurrentLatch(context.Background(), ptr(true))
+	ps.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoHigh)
 	if cur := readOverallCurrent(t, ps); cur.Latch != nil || cur.Speed != nil {
 		t.Errorf("PS-only current state = %+v", cur)
 	}
@@ -409,7 +409,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 func TestClosureControlStateReadsByValue(t *testing.T) {
 	t.Parallel()
 	s := newFeatured(t, fPS|fLT|fSP, &fullMover{modes: bothLatchModes})
-	s.SetCurrentLatch(ptr(false))
+	s.SetCurrentLatch(context.Background(), ptr(false))
 	latch := true
 	beforeCmd, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState)
 	if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, moveTo(nil, &latch, nil)); err != nil {
@@ -419,15 +419,15 @@ func TestClosureControlStateReadsByValue(t *testing.T) {
 		t.Errorf("a MoveTo of the latch alone moved OverallCurrentState: %+v / %+v", beforeCmd, afterCmd)
 	}
 	before, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState)
-	s.SetCurrentLatch(ptr(true))
+	s.SetCurrentLatch(context.Background(), ptr(true))
 	if after, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState); reflect.DeepEqual(before, after) {
 		t.Error("a changed OverallCurrentState reads as before")
 	}
 	// An equal state set again — fresh pointers from the drive — reads as
 	// the state before.
 	again, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState)
-	s.SetCurrentLatch(ptr(true))
-	s.SetCurrentSpeed(closuredef.ThreeLevelAutoAuto)
+	s.SetCurrentLatch(context.Background(), ptr(true))
+	s.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoAuto)
 	if now, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrOverallCurrentState); !reflect.DeepEqual(again, now) {
 		t.Errorf("an equal state reads differently: %+v / %+v", again, now)
 	}

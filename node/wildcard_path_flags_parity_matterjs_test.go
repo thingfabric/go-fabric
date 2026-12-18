@@ -2,10 +2,10 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of the WildcardPathFlags cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at 862ad75f:
-// the wildcardTestCases table (:1049-1105) the "replies with attributes with
-// ${testCase} wildcard Filter" case runs (:1262-1290), and the
-// WildcardFilterConfigurationVersion cases (:1292-1322).
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at db91886c:
+// the wildcardTestCases table (:1045-1101) the "replies with attributes with
+// ${testCase} wildcard Filter" case runs (:1258-1286), and the
+// WildcardFilterConfigurationVersion cases (:1288-1318).
 //
 // matter.js reads through handleReadRequest on a mocked exchange; the port
 // reads over the wire from a commissioned fabrictest pair, the paths carrying
@@ -30,8 +30,8 @@ import (
 // goBasicInformationExtra is what the Go root's BasicInformation serves
 // beyond the matter.js test node's: Reachable and SerialNumber
 // (cluster/core/basic_information.go instanceOptions), where the matter.js
-// node sets LocalConfigDisabled (InteractionProtocolTest.ts:1172-1191 at
-// db021da0); both default ProductLabel to the ProductName
+// node sets LocalConfigDisabled (InteractionProtocolTest.ts:1159-1178 at
+// db91886c); both default ProductLabel to the ProductName
 // (BasicInformationServer.ts:67). Every count below that includes the
 // three is one higher here; skipFixedAttributes keeps 4, ProductLabel and
 // SerialNumber being fixed.

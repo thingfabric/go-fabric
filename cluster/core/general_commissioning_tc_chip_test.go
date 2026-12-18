@@ -269,7 +269,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	gc := newTermsGencomm(t, st, nil)
 	var changed []datatype.AttributeID
 	var mu sync.Mutex
-	gc.OnAttributeChange(func(c contract.Change) {
+	gc.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		defer mu.Unlock()
 		changed = append(changed, c.Attributes...)

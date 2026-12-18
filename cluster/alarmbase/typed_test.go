@@ -35,22 +35,25 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s := wrapseam.Wrap[dwa.Server](srv)
 	var changed [][]datatype.AttributeID
-	defer s.OnChanged(func(_ dwa.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
+	defer s.OnChanged(func(_ context.Context, _ dwa.State, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})()
 
-	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x3)), State: alarm(dwa.AlarmBitmap(0x1))}); err != nil {
+	if err := s.Set(context.Background(), dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x3)), State: alarm(dwa.AlarmBitmap(0x1))}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.Mask != 0x3 || st.State != 0x1 || st.Supported != 0x3 {
+	if st := s.Get(context.Background()); st.Mask != 0x3 || st.State != 0x1 || st.Supported != 0x3 {
 		t.Errorf("state %+v", st)
 	}
 	if len(changed) == 0 || len(em.events) != 1 || em.events[0].event != dwa.EventNotify {
 		t.Errorf("changes %v, events %+v", changed, em.events)
 	}
 	// All or nothing: a State outside the Mask leaves the Mask.
-	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x1)), State: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, alarmbase.ErrNotSupported) || s.Get().Mask != 0x3 {
-		t.Errorf("a refused patch: %v, Mask %v", err, s.Get().Mask)
+	if err := s.Set(context.Background(), dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x1)), State: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, alarmbase.ErrNotSupported) || s.Get(context.Background()).Mask != 0x3 {
+		t.Errorf("a refused patch: %v, Mask %v", err, s.Get(context.Background()).Mask)
 	}
-	if err := s.Set(dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x7))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x7))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Supported: %v", err)
 	}
 
@@ -64,18 +67,18 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, &dwa.ResetRequest{Alarms: 0x1}); err != nil {
 		t.Fatal(err)
 	}
-	if len(resets) != 1 || s.Get().State != 0x1 {
-		t.Errorf("host Reset saw %v, State %v (the server's own Reset ran)", resets, s.Get().State)
+	if len(resets) != 1 || s.Get(context.Background()).State != 0x1 {
+		t.Errorf("host Reset saw %v, State %v (the server's own Reset ran)", resets, s.Get(context.Background()).State)
 	}
 	if err := s.HandleReset(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, dwa.ResetRequest{Alarms: 0x1}); err != nil || s.Get().State != 0 {
-		t.Errorf("handed back: %v, State %v", err, s.Get().State)
+	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), dwa.CmdReset, dwa.ResetRequest{Alarms: 0x1}); err != nil || s.Get(context.Background()).State != 0 {
+		t.Errorf("handed back: %v, State %v", err, s.Get(context.Background()).State)
 	}
 
 	srv.SetEndpoint(7) // Record<Event> emits on the endpoint the server is mounted on
-	if err := s.RecordNotify(dwa.NotifyEvent{Active: 0x1}); err != nil {
+	if err := s.RecordNotify(context.Background(), dwa.NotifyEvent{Active: 0x1}); err != nil {
 		t.Fatal(err)
 	}
 	if last := em.events[len(em.events)-1]; last.endpoint != 7 || last.event != dwa.EventNotify {

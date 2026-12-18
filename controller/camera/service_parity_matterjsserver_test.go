@@ -47,7 +47,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 	if _, err := f.svc.m.startStream(context.Background(), startArgs{t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, connectionID: "conn-1", usage: csdef.StreamUsageLiveView, sdp: &sdp, allowEviction: true}); err != nil {
 		t.Fatal(err)
 	}
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
+	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
 	return f, io
 }
 
@@ -66,11 +66,11 @@ func TestServiceWiringParityMatterjsServer(t *testing.T) {
 	t.Run("drops the camera registry entry when the peer ends a session", func(t *testing.T) {
 		f, _ := svcTracked(t, nil)
 		on := wrdef.WebRTCSessionStruct{Id: 7, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint)}
-		f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
+		f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: on, SDP: "v=0"})
 		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); !ok {
 			t.Fatal("an answer dropped the entry")
 		}
-		f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
+		f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalEnd, Session: on, Reason: 9})
 		if _, ok := f.svc.m.sessions.get(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 7); ok {
 			t.Error("the peer's End left the entry")
 		}

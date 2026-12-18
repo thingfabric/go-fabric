@@ -51,9 +51,11 @@ type fakeHost struct {
 	notify func()
 }
 
-func (h *fakeHost) CurrentLevel() (uint8, bool)   { return h.level, h.levelKnown }
-func (h *fakeHost) Options() lvldef.OptionsBitmap { return lvldef.OptionsBitmap(h.options) }
-func (h *fakeHost) OnLevel() (uint8, bool)        { return h.onLevel, h.onKnown }
+func (h *fakeHost) CurrentLevel(context.Context) (uint8, bool) { return h.level, h.levelKnown }
+func (h *fakeHost) Options(context.Context) lvldef.OptionsBitmap {
+	return lvldef.OptionsBitmap(h.options)
+}
+func (h *fakeHost) OnLevel(context.Context) (uint8, bool) { return h.onLevel, h.onKnown }
 
 func (h *fakeHost) SetOptions(_ context.Context, options lvldef.OptionsBitmap) error {
 	if h.setErr != nil {
@@ -116,7 +118,8 @@ func (h *fakeHost) StopWithOnOff(_ context.Context, req lvldef.StopWithOnOffRequ
 
 // OnMatterValueChanged makes the fake a [contract.ChangeNotifier], which
 // is the hop a device-side level change travels.
-func (h *fakeHost) OnMatterValueChanged(cb func()) func() {
+func (h *fakeHost) OnMatterValueChanged(ctxCB func(context.Context)) func() {
+	cb := func() { ctxCB(context.Background()) }
 	h.notify = cb
 	return func() { h.notify = nil }
 }
@@ -562,7 +565,7 @@ func TestDeviceSideChangeIsReported(t *testing.T) {
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
 
 	var fired int
-	unsubscribe := srv.OnMatterValueChanged(func() { fired++ })
+	unsubscribe := srv.OnMatterValueChanged(func(context.Context) { fired++ })
 	if host.notify == nil {
 		t.Fatal("the server did not subscribe to the host port's notifier")
 	}
@@ -619,7 +622,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 				host := movingHost{observedHost(), notifies}
 				srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
 				fired := 0
-				defer srv.OnMatterValueChanged(func() { fired++ })()
+				defer srv.OnMatterValueChanged(func(context.Context) { fired++ })()
 				reports := countChanges(t, srv)
 				if got := currentLevel(srv); got != uint8(128) {
 					t.Fatalf("CurrentLevel %v before the move, want 128", got)
@@ -629,7 +632,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 				} else if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 					t.Fatal(err)
 				}
-				if lvl, _ := host.CurrentLevel(); lvl != 60 {
+				if lvl, _ := host.CurrentLevel(context.Background()); lvl != 60 {
 					t.Fatalf("the port is at %d, want 60", lvl)
 				}
 				if got := currentLevel(srv); got != uint8(60) {
@@ -669,13 +672,13 @@ type readNotifyHost struct {
 	pending *bool // the device's own change is still to come
 }
 
-func (h readNotifyHost) CurrentLevel() (uint8, bool) {
+func (h readNotifyHost) CurrentLevel(context.Context) (uint8, bool) {
 	if *h.pending && h.notify != nil {
 		*h.pending = false
 		h.level, h.levelKnown = 100, true
 		h.notify()
 	}
-	return h.fakeHost.CurrentLevel()
+	return h.fakeHost.CurrentLevel(context.Background())
 }
 
 func (h readNotifyHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
@@ -714,8 +717,8 @@ func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 				t.Fatalf("CurrentLevel %v before the command, want 128", got)
 			}
 			var reported []any
-			defer srv.OnMatterValueChanged(func() {})()
-			defer srv.OnAttributeChange(func(c contract.Change) {
+			defer srv.OnMatterValueChanged(func(context.Context) {})()
+			defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 				if slices.Contains(c.Attributes, lvldef.AttrCurrentLevel) {
 					reported = append(reported, currentLevel(srv))
 				}
@@ -739,7 +742,7 @@ func TestChangeNotifierIsOptional(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: silentHost{observedHost()}}))
-	unsubscribe := srv.OnMatterValueChanged(func() { t.Error("a silent port fired a change") })
+	unsubscribe := srv.OnMatterValueChanged(func(context.Context) { t.Error("a silent port fired a change") })
 	if unsubscribe == nil {
 		t.Fatal("OnMatterValueChanged returned a nil unsubscribe")
 	}
@@ -1004,9 +1007,9 @@ func TestSurfaceLists(t *testing.T) {
 }
 
 // TestReportsOnlyAChange holds the server to matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1476-1480 at
-// db021da0 (#noteIfChanged notes no change for an equal value) and the
-// endpoint's DataVersion to :1456-1457 (a commit advances the version only
+// packages/node/src/behavior/state/managed/Datasource.ts:1692-1696 at
+// db91886c (#noteIfChanged notes no change for an equal value) and the
+// endpoint's DataVersion to :1672-1673 (a commit advances the version only
 // `if (changes)`): a command that changes no attribute leaves CurrentLevel
 // and reports nothing, one that changes it moves it and reports it once;
 // a write that changes no attribute leaves the endpoint's version, one

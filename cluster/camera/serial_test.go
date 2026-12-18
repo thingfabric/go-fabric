@@ -27,7 +27,7 @@ func blockFirstChange(srv contract.AttributeChangeNotifier) (entered, release ch
 	var first atomic.Bool
 	first.Store(true)
 	entered, release = make(chan struct{}), make(chan struct{})
-	srv.OnAttributeChange(func(contract.Change) {
+	srv.OnAttributeChange(func(context.Context, contract.Change) {
 		if first.CompareAndSwap(true, false) {
 			close(entered)
 			<-release
@@ -59,16 +59,16 @@ func TestProviderChangesDoNotLoseEachOther(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	video := []uint16{1}
-	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, PeerNodeId: 1, VideoStreams: &video}); err != nil {
+	if err := p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{Id: 1, FabricIndex: 1, PeerNodeId: 1, VideoStreams: &video}); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := blockFirstChange(p)
 	removed := make(chan struct{})
-	go func() { p.RemoveSession(1); close(removed) }() // fabric 1's EndSession
+	go func() { p.RemoveSession(context.Background(), 1); close(removed) }() // fabric 1's EndSession
 	<-entered
 	stored := make(chan error, 1)
 	go func() { // fabric 2's SolicitOffer, while the removal is on its way
-		stored <- p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 2, FabricIndex: 2, PeerNodeId: 2, VideoStreams: &video})
+		stored <- p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{Id: 2, FabricIndex: 2, PeerNodeId: 2, VideoStreams: &video})
 	}()
 	settle(stored)
 	close(release)
@@ -217,13 +217,13 @@ func TestAvStreamRefCountWaitsOutADeallocation(t *testing.T) {
 			done <- st
 		}()
 		<-g.entered
-		if err := a.UpdateVideoStreamRefCount(id, true); !errors.Is(err, camera.ErrStreamNotFound) {
+		if err := a.UpdateVideoStreamRefCount(context.Background(), id, true); !errors.Is(err, camera.ErrStreamNotFound) {
 			t.Errorf("refused %v: increment on a leaving stream: %v, want ErrStreamNotFound", refused, err)
 		}
 		close(g.gate)
 		if refused {
 			wantCode(t, "refused deallocation", <-done, contract.StatusFailure)
-			if err := a.UpdateVideoStreamRefCount(id, true); err != nil {
+			if err := a.UpdateVideoStreamRefCount(context.Background(), id, true); err != nil {
 				t.Errorf("increment after a refused deallocation: %v", err)
 			}
 			continue
@@ -251,7 +251,7 @@ func TestAvStreamDeallocateWaitsOutAnIncrementsPublication(t *testing.T) {
 	id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 	entered, release := blockFirstChange(a)
 	incremented := make(chan error, 1)
-	go func() { incremented <- a.UpdateVideoStreamRefCount(id, true) }()
+	go func() { incremented <- a.UpdateVideoStreamRefCount(context.Background(), id, true) }()
 	<-entered
 	deallocated := make(chan contract.Status, 1)
 	go func() {

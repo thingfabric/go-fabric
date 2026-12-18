@@ -80,8 +80,8 @@ type ConcreteEventPath struct {
 	// once MinIntervalFloor has elapsed since the last one. An event no
 	// urgent path covers waits for the subscription's next report. The
 	// event's priority plays no part (matter.js
-	// packages/node/src/node/server/ServerSubscription.ts:401-409 at
-	// db021da0).
+	// packages/node/src/node/server/ServerSubscription.ts:404-412 at
+	// db91886c).
 	IsUrgent bool
 }
 

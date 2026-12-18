@@ -13,8 +13,8 @@ import (
 )
 
 // ProbeOptions configure [Interaction.Probe] — matter.js
-// ClientProbeOptions (packages/protocol/src/action/client/ClientInteraction.ts:1370-1385
-// at db021da0). The abort is the ctx Probe takes.
+// ClientProbeOptions (packages/protocol/src/action/client/ClientInteraction.ts:1395-1410
+// at db91886c). The abort is the ctx Probe takes.
 type ProbeOptions struct {
 	// Network names the network profile whose throttle the probe takes a
 	// slot of; "" is the interaction's [Config].Network, then the peer's
@@ -38,15 +38,15 @@ type ProbeOptions struct {
 
 // Probe checks that the peer answers on an existing session with an empty
 // read and reports whether it did. Mirrors matter.js ClientInteraction.probe
-// (packages/protocol/src/action/client/ClientInteraction.ts:352-412 at
-// db021da0): a closed interaction probes nothing (:361-363); the exchange
+// (packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
+// db91886c): a closed interaction probes nothing (:379-381); the exchange
 // requires an existing session — never a new connection — and goes to
-// opts.AddressOverride when set (:369-374), a provider without a session
-// failing the probe (:375-378); the read has no paths and no fabric filter
-// (Read({fabricFilter: false}), :383), sent with opts.SuppressPeerLoss and
-// opts.MaxRetransmissions (:384-387); its reports are drained as
-// readDataReports reads them (:388); any error, and the end of ctx, is
-// false (:397-407); the exchange is closed either way (:408-411).
+// opts.AddressOverride when set (:387-392), a provider without a session
+// failing the probe (:393-396); the read has no paths and no fabric filter
+// (Read({fabricFilter: false}), :401), sent with opts.SuppressPeerLoss and
+// opts.MaxRetransmissions (:402-405); its reports are drained as
+// readDataReports reads them (:406); any error, and the end of ctx, is
+// false (:415-425); the exchange is closed either way (:426-429).
 //
 // The reports are read by this package's readDataReports, the reader of
 // every other read: client/peer's own probe (the address monitor's) sits

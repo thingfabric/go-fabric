@@ -29,6 +29,7 @@
 package switchserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -55,7 +56,7 @@ type recorder struct {
 	events []string
 }
 
-func (r *recorder) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if !r.on {
 		return
 	}
@@ -169,7 +170,7 @@ func (r *recorder) expectFiltered(t *testing.T, keep func(name string) bool, wan
 // set is device.set({ switch: { currentPosition } }).
 func (d *device) set(pos uint8) {
 	d.t.Helper()
-	if err := d.s.SetCurrentPosition(pos); err != nil {
+	if err := d.s.SetCurrentPosition(context.Background(), pos); err != nil {
 		d.t.Fatalf("currentPosition %d: %v", pos, err)
 	}
 }
@@ -177,7 +178,7 @@ func (d *device) set(pos uint8) {
 // raw is device.set({ switch: { rawPosition } }).
 func (d *device) raw(pos uint8) {
 	d.t.Helper()
-	if err := d.s.SetRawPosition(pos); err != nil {
+	if err := d.s.SetRawPosition(context.Background(), pos); err != nil {
 		d.t.Fatalf("rawPosition %d: %v", pos, err)
 	}
 }
@@ -221,7 +222,7 @@ func (d *device) advanceHoldingSwitchLock(ms int) {
 // runs at once.
 func (d *device) resetHeld() {
 	d.s.mu.Lock()
-	d.s.resetLocked()
+	d.s.resetLocked(context.Background())
 	d.s.mu.Unlock()
 	d.s.drain()
 }
@@ -233,7 +234,7 @@ func (d *device) resetWaiting(t *testing.T) <-chan struct{} {
 	t.Helper()
 	done := make(chan struct{})
 	go func() {
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 		close(done)
 	}()
 	d.clk.Yield()
@@ -273,13 +274,13 @@ func (d *device) doTestPress(t *testing.T, delay int, seq []uint8, want ...strin
 // setNumberOfPositions and setMultiPressMax are device.set of the two fixed
 // attributes, which matter.js's tests change on a running server.
 func (s *Server) setNumberOfPositions(n uint8) {
-	if err := s.Set(swdef.AttrNumberOfPositions, n); err != nil {
+	if err := s.Set(context.Background(), swdef.AttrNumberOfPositions, n); err != nil {
 		panic(err)
 	}
 }
 
 func (s *Server) setMultiPressMax(n uint8) {
-	if err := s.Set(swdef.AttrMultiPressMax, n); err != nil {
+	if err := s.Set(context.Background(), swdef.AttrMultiPressMax, n); err != nil {
 		panic(err)
 	}
 }
@@ -401,25 +402,25 @@ func expectConstraintError(t *testing.T, err error) {
 func TestSwitchServerCustomValidators(t *testing.T) {
 	t.Run("Accept valid currentPosition", func(t *testing.T) {
 		d := createLatchingSwitch(t)
-		if err := d.s.SetCurrentPosition(1); err != nil {
+		if err := d.s.SetCurrentPosition(context.Background(), 1); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("Reject invalid currentPosition", func(t *testing.T) {
 		d := createLatchingSwitch(t)
 		// matter.js rejects with 'Validating node0.part0.switch.state: Constraint "max numberOfPositions - 1": Value 2 is not within bounds defined by constraint (135)'
-		expectConstraintError(t, d.s.SetCurrentPosition(2))
+		expectConstraintError(t, d.s.SetCurrentPosition(context.Background(), 2))
 	})
 	t.Run("Accept valid rawPosition", func(t *testing.T) {
 		d := createLatchingSwitch(t)
-		if err := d.s.SetRawPosition(1); err != nil {
+		if err := d.s.SetRawPosition(context.Background(), 1); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("Reject invalid rawPosition", func(t *testing.T) {
 		d := createLatchingSwitch(t)
 		// matter.js rejects with "Error in reactor<node0.part0.switch.#assertPositionInRange>: Position 2 invalid"
-		expectConstraintError(t, d.s.SetRawPosition(2))
+		expectConstraintError(t, d.s.SetRawPosition(context.Background(), 2))
 	})
 }
 
@@ -692,7 +693,7 @@ func TestSwitchServerLS(t *testing.T) {
 		d := createLatchingSwitch(t)
 
 		d.set(1)
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 
 		events := d.catch()
 		d.set(0)
@@ -1699,7 +1700,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d := resetStateDevice(t)
 		d.s.SetDebounceDelay(50 * time.Millisecond)
 		d.set(1)
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 		d.set(0)
 		d.advance(100)
 
@@ -1712,7 +1713,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d.advance(50)
 		d.press()
 
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 
 		events := d.catch()
 
@@ -1733,7 +1734,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d.set(1)
 		d.advance(50)
 
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 
 		events := d.catch()
 
@@ -1762,7 +1763,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d.raw(0)
 
 		events := d.catch()
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 		d.advance(200)
 
 		events.expect(t,
@@ -1806,7 +1807,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d.s.SetDebounceDelay(50 * time.Millisecond)
 		d.raw(1)
 
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 
 		events := d.catch()
 
@@ -1836,7 +1837,7 @@ func TestSwitchServerResetState(t *testing.T) {
 		d := resetStateDevice(t)
 		d.s.SetDebounceDelay(50 * time.Millisecond)
 		d.raw(1)
-		d.s.ResetState()
+		d.s.ResetState(context.Background())
 
 		events := d.catch()
 

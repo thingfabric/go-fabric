@@ -8,7 +8,7 @@ package im
 // FabricIndex with the accessing fabric (0 on a session without one), and a
 // PASE session's implicit Administer grant lifts only the ACL gate. matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:79 and :344-352
-// at db021da0 (#readAllowedEvents); the cases port
+// at db91886c (#readAllowedEvents); the cases port
 // packages/node/test/node/EventReadResponseTest.ts:142-168 ("filters
 // fabric-sensitive concrete event not owned by the accessing fabric") and
 // :172-219 ("reads fabric-sensitive concrete event owned by the accessing

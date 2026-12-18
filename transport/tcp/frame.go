@@ -18,7 +18,7 @@ const FramingHeaderSize = 4
 // DefaultMaxPayloadSize is the default MAX_TCP_MESSAGE_SIZE: the largest
 // Matter message carried over TCP, the 4-byte length prefix not counted.
 // Mirrors matter.js packages/general/src/net/tcp/TcpConnection.ts:10-15 at
-// db021da0 (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
+// db91886c (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), which TcpChannel.ts:69
 // takes as its default maxPayloadSize — "the maximum message size
 // excluding the 4-byte length header, as MAX_TCP_MESSAGE_SIZE defines it"
 // (:37-41). Until the db021da0 lift (matter.js #4793) the prefix counted

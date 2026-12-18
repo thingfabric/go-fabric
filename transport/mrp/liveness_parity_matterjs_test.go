@@ -97,7 +97,7 @@ func TestShouldKickForLivenessParityMatterJS(t *testing.T) {
 // not vary: a closed exchange, no running timer, a pending message that
 // acknowledges nothing, an unknown transmission instant, the additional
 // delay in the cadence. MessageExchange.ts:594-603, :605-607, :618-622 at
-// b25ed960.
+// db91886c.
 func TestShouldKickForLivenessGates(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

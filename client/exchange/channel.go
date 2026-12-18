@@ -222,7 +222,7 @@ func (s *Session) Transport() route.Transport { return s.Route().Transport() }
 // Channel is the connection a TCP session is bound to, nil for a session
 // over UDP or BLE — matter.js Session.channel's transportChannel
 // (packages/protocol/src/session/Session.ts:361, MessageChannel.ts:145 at
-// db021da0). Closing it severs the connection under the session without
+// db91886c). Closing it severs the connection under the session without
 // telling the peer anything, as matter.js's cert controller does to drop a
 // TCP session (support/chip-testing/src/cert/
 // InProcessControllerAdapter.ts:1707-1735, severTransportConnection); the
@@ -232,8 +232,8 @@ func (s *Session) Channel() Channel { return s.channel }
 // MaxPayloadSize is the largest message payload an exchange of the
 // session sends: [MaxPayloadSize] over UDP, over TCP the largest message
 // the session sends ([Session.PeerMaxTCPMessageSize] under the channel's
-// own limit) less the Matter message overhead (MessageExchange.ts:465-469,
-// :182 at db021da0).
+// own limit) less the Matter message overhead (MessageExchange.ts:478-482,
+// :189 at db91886c).
 func (s *Session) MaxPayloadSize() int {
 	if s.channel != nil {
 		return s.maxTCPMessageSize() - (26 + 12 + 16)
@@ -253,7 +253,7 @@ const MaxUDPMessageSize = 1280 - 48
 // announced none or 0, and never below [MaxUDPMessageSize] — "a smaller
 // value would leave no room to send anything". Only meaningful for a
 // session on a TCP channel. Mirrors matter.js Session.peerMaxTcpMessageSize
-// (packages/protocol/src/session/Session.ts:229-239 at db021da0, matter.js
+// (packages/protocol/src/session/Session.ts:229-239 at db91886c, matter.js
 // #4793; the fallback SessionParameters.ts:66-73, :187).
 func (s *Session) PeerMaxTCPMessageSize() int {
 	s.mu.Lock()

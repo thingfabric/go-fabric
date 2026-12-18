@@ -13,14 +13,14 @@ package bridge
 // interval never left (R2-P0-rv-A03); after decision 145 it sent nothing
 // and did not count.
 //
-// matter.js at db021da0 sends a DataReport in that pass, an empty one:
+// matter.js at db91886c sends a DataReport in that pass, an empty one:
 // #sendUpdateMessage takes the data branch whenever an attribute filter or
 // an event number is outstanding
-// (packages/node/src/node/server/ServerSubscription.ts:909, :921-936),
+// (packages/node/src/node/server/ServerSubscription.ts:947, :959-974),
 // with `suppressEmptyReport: onlyWithData` — false on every pass but a
-// flush's and a follow-up's without a keep-alive owed (:520, :622, :757) —
+// flush's and a follow-up's without a keep-alive owed (:524, :624, :777) —
 // and the messenger sends the report unless that flag is set and the
-// report is empty (packages/protocol/src/interaction/InteractionMessenger.ts:794-796).
+// report is empty (packages/protocol/src/interaction/InteractionMessenger.ts:795-797).
 // connectedhomeip at 6170af84 sends the empty ReportData for a dirtied
 // subscription whose pass encodes nothing and restarts the min and the max
 // interval (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,
@@ -69,7 +69,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 		b.reports.targetMap().Store(sub.ID, target)
 		t0 = time.Now()
 		sub.TouchLastReport(t0)
-		b.EmitEvent(1, switchCluster, initialPress, uint8(1), contract.EventPriority(im.EventPriorityInfo))
+		b.EmitEvent(context.Background(), 1, switchCluster, initialPress, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 		// The test's premise: the subscriber may not read the event.
 		owed := []im.EventReport{{Path: im.ConcreteEventPath{
 			HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: switchCluster, Event: initialPress,

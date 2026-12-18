@@ -232,7 +232,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 // bridged endpoint accumulates before the next MinInterval drain.
 // matter.js chunks ongoing updates through the same messenger as the
 // initial report (packages/protocol/src/interaction/
-// InteractionMessenger.ts:470 sendDataReport at db021da0).
+// InteractionMessenger.ts:471 sendDataReport at db91886c).
 func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -390,7 +390,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 // without piggyback ack when we are waiting for an ack") — TC-IDM-4.3
 // step 10 lost the tail of a two-chunk report to exactly that. matter.js
 // piggybacks the pending ack on every send (packages/protocol/src/
-// protocol/MessageExchange.ts:711-716 at db021da0).
+// protocol/MessageExchange.ts:725-730 at db91886c).
 func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

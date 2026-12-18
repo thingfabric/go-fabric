@@ -537,13 +537,13 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 // MotorDirectionReversed on a lift sets LiftMovementReversed; each
 // ConfigStatus move is reported. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:162-200
-// and :289-292 (0ceb202d), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
+// and :289-292 (db91886c), the behaviour TC-WNCV-2.3 steps 1 and 3 check.
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
 	var notes [][]datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrConfigStatus)
 		return v.(uint8)

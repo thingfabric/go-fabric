@@ -34,6 +34,10 @@ type CommissioningSession interface {
 // commissioningSessionKey is the context key of [WithCommissioningSession].
 type commissioningSessionKey struct{}
 
+// ModuleRequestKey marks commissioningSessionKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (commissioningSessionKey) ModuleRequestKey() {}
+
 // WithCommissioningSession returns ctx carrying s for the command it
 // serves. The dispatcher stamps it for a command of OperationalCredentials
 // on endpoint 0; a host stamps it only to call its own server as such a
@@ -107,7 +111,10 @@ type CommissioningSessions interface {
 // ConfigurationVersionServer is the capability of a BasicInformation
 // server whose ConfigurationVersion the node raises when its
 // functionality changes: IncreaseConfigurationVersion raises it and
-// returns the new value.
+// returns the new value. ctx is the context of the host call that
+// raises it (the node's, entered as the module's host-call entry enters
+// a host call: cancel-free, no module request value); the change is
+// reported under it.
 type ConfigurationVersionServer interface {
-	IncreaseConfigurationVersion() uint32
+	IncreaseConfigurationVersion(ctx context.Context) uint32
 }

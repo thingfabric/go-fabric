@@ -15,7 +15,7 @@ import (
 // floatReading is a FloatMeasurementSource with one fixed reading.
 type floatReading float64
 
-func (f floatReading) MatterFloatValue() (float64, bool) { return float64(f), true }
+func (f floatReading) MatterFloatValue(_ context.Context) (float64, bool) { return float64(f), true }
 
 func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementFlow
@@ -97,17 +97,24 @@ func TestReadingBoundsParity(t *testing.T) {
 // parameter with one fixed reading.
 type electricalReading float64
 
-func (e electricalReading) MatterFloatValue() (float64, bool) { return float64(e), true }
+func (e electricalReading) MatterFloatValue(_ context.Context) (float64, bool) {
+	return float64(e), true
+}
 
 func (electricalReading) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementFlow
 }
-func (e electricalReading) ActivePower() (float64, bool) { return float64(e), true }
-func (e electricalReading) Voltage() (float64, bool)     { return float64(e), true }
-func (e electricalReading) Current() (float64, bool)     { return float64(e), true }
-func (e electricalReading) Frequency() (float64, bool)   { return float64(e), true }
-func (e electricalReading) Energy() (float64, bool)      { return float64(e), true }
-func (electricalReading) HasEnergy() bool                { return false }
+
+func (e electricalReading) ActivePower(_ context.Context) (float64, bool) { return float64(e), true }
+
+func (e electricalReading) Voltage(context.Context) (float64, bool) { return float64(e), true }
+
+func (e electricalReading) Current(_ context.Context) (float64, bool) { return float64(e), true }
+
+func (e electricalReading) Frequency(context.Context) (float64, bool) { return float64(e), true }
+
+func (e electricalReading) Energy(context.Context) (float64, bool) { return float64(e), true }
+func (electricalReading) HasEnergy() bool                          { return false }
 
 // TestElectricalPowerReadingBoundsParity: ElectricalPowerMeasurement's
 // readings follow the same two rules as TestReadingBoundsParity. A NaN
@@ -117,7 +124,7 @@ func (electricalReading) HasEnergy() bool                { return false }
 // reads as its bound: "-2^62 to 2^62" for Voltage, ActiveCurrent and
 // ActivePower, "0 to 1000000" for Frequency
 // (electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// db021da0). The definition this server is built from carries the same
+// db91886c). The definition this server is built from carries the same
 // texts.
 func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 	t.Parallel()

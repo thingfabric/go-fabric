@@ -39,7 +39,7 @@ func (d *device) HandleOperationalCommand(_ context.Context, cmd opstate.Command
 	reply, err, srv, next := d.reply, d.err, d.srv, d.follow[cmd]
 	d.mu.Unlock()
 	if err == nil && reply.ID == opstate.ErrorNoError && srv != nil && next != 0 {
-		_ = srv.SetOperationalState(next)
+		_ = srv.SetOperationalState(context.Background(), next)
 	}
 	return reply, err
 }
@@ -64,7 +64,7 @@ type emitted struct {
 	priority contract.EventPriority
 }
 
-func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	r.events = append(r.events, emitted{endpoint, clusterID, event, data, priority})
 	r.mu.Unlock()
@@ -82,7 +82,7 @@ type changes struct {
 	seen [][]datatype.AttributeID
 }
 
-func (c *changes) record(change contract.Change) {
+func (c *changes) record(_ context.Context, change contract.Change) {
 	c.mu.Lock()
 	c.seen = append(c.seen, change.Attributes)
 	c.mu.Unlock()
@@ -393,7 +393,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 	}
 	// The device refuses: its ErrorState goes out as the response.
 	d.reply = opstate.ErrorState{ID: opstate.ErrorUnableToStartOrResume, Details: "door open"}
-	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdStart, nil)
@@ -437,22 +437,22 @@ func TestStateAndErrorReactors(t *testing.T) {
 	ch := &changes{}
 	srv.OnAttributeChange(ch.record)
 
-	if err := srv.SetOperationalState(opstate.StateDocked); !errors.Is(err, opstate.ErrStateNotListed) {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateDocked); !errors.Is(err, opstate.ErrStateNotListed) {
 		t.Errorf("unlisted state: %v", err)
 	}
-	if err := srv.SetOperationalState(opstate.StateRunning); err != nil || len(ch.take()) != 0 {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil || len(ch.take()) != 0 {
 		t.Errorf("setting the same state: %v", err)
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("RVC error on a washer: %v", err)
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: 1, Details: string(make([]byte, 65))}); !errors.Is(err, opstate.ErrTooLong) {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: 1, Details: string(make([]byte, 65))}); !errors.Is(err, opstate.ErrTooLong) {
 		t.Errorf("long details: %v", err)
 	}
 
 	// An error moves the state to Error and emits the event, once.
 	jam := opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation, Details: "drain blocked"}
-	if err := srv.SetOperationalError(jam); err != nil {
+	if err := srv.SetOperationalError(context.Background(), jam); err != nil {
 		t.Fatal(err)
 	}
 	if state(t, srv) != opstate.StateError {
@@ -461,7 +461,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrOperationalError, opdef.AttrOperationalState}) {
 		t.Errorf("changes after an error = %v", got)
 	}
-	if err := srv.SetOperationalError(jam); err != nil {
+	if err := srv.SetOperationalError(context.Background(), jam); err != nil {
 		t.Fatal(err)
 	}
 	evs := rec.all()
@@ -471,7 +471,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 		t.Errorf("events = %+v, want one critical OperationalError", evs)
 	}
 	// Leaving Error clears the error.
-	if err := srv.SetOperationalState(opstate.StateStopped); err != nil {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateStopped); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrOperationalError); v != (opdef.ErrorStateStruct{}) {
@@ -481,17 +481,17 @@ func TestStateAndErrorReactors(t *testing.T) {
 		t.Errorf("changes after leaving Error = %v", got)
 	}
 	// Setting NoError does not move the state and emits nothing.
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: 0x80, Label: "Lid"}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: 0x80, Label: "Lid"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{}); err != nil {
 		t.Fatal(err)
 	}
 	if state(t, srv) != opstate.StateError || len(rec.all()) != 2 {
 		t.Errorf("state 0x%02X, %d events", uint8(state(t, srv)), len(rec.all()))
 	}
 	// An Error state entered with NoError, then left: nothing to clear.
-	if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil {
 		t.Fatal(err)
 	}
 	if got := ch.take(); !slices.Equal(got[len(got)-1], []datatype.AttributeID{opdef.AttrOperationalState}) {
@@ -512,33 +512,33 @@ func TestPhases(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
 		t.Errorf("CurrentPhase = %v", v)
 	}
-	if err := srv.SetCurrentPhase(ptr(uint8(2))); !errors.Is(err, opstate.ErrCurrentPhase) {
+	if err := srv.SetCurrentPhase(context.Background(), ptr(uint8(2))); !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("out-of-bounds phase: %v", err)
 	}
-	if err := srv.SetCurrentPhase(nil); !errors.Is(err, opstate.ErrCurrentPhase) {
+	if err := srv.SetCurrentPhase(context.Background(), nil); !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("null phase with a list: %v", err)
 	}
-	if err := srv.SetCurrentPhase(ptr(uint8(1))); err != nil || len(ch.take()) != 0 {
+	if err := srv.SetCurrentPhase(context.Background(), ptr(uint8(1))); err != nil || len(ch.take()) != 0 {
 		t.Errorf("same phase: %v", err)
 	}
-	if err := srv.SetCurrentPhase(ptr(uint8(0))); err != nil {
+	if err := srv.SetCurrentPhase(context.Background(), ptr(uint8(0))); err != nil {
 		t.Fatal(err)
 	}
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrCurrentPhase}) {
 		t.Errorf("changes = %v", got)
 	}
 	// A new list and phase together.
-	if err := srv.SetPhaseList([]string{"wash", "rinse", "spin"}, ptr(uint8(2))); err != nil {
+	if err := srv.SetPhaseList(context.Background(), []string{"wash", "rinse", "spin"}, ptr(uint8(2))); err != nil {
 		t.Fatal(err)
 	}
 	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrPhaseList, opdef.AttrCurrentPhase}) {
 		t.Errorf("changes = %v", got)
 	}
-	if err := srv.SetPhaseList([]string{"wash"}, ptr(uint8(1))); !errors.Is(err, opstate.ErrCurrentPhase) {
+	if err := srv.SetPhaseList(context.Background(), []string{"wash"}, ptr(uint8(1))); !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("phase beyond the new list: %v", err)
 	}
 	// An empty list nulls CurrentPhase, whatever was asked.
-	if err := srv.SetPhaseList([]string{}, ptr(uint8(0))); err != nil {
+	if err := srv.SetPhaseList(context.Background(), []string{}, ptr(uint8(0))); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != nil {
@@ -547,20 +547,20 @@ func TestPhases(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrPhaseList); v == nil || len(v.([]string)) != 0 {
 		t.Errorf("PhaseList = %#v, want an empty list", v)
 	}
-	if err := srv.SetCurrentPhase(ptr(uint8(0))); !errors.Is(err, opstate.ErrCurrentPhase) {
+	if err := srv.SetCurrentPhase(context.Background(), ptr(uint8(0))); !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("phase with an empty list: %v", err)
 	}
 	// Empty to null: the list changes, the phase does not.
-	if err := srv.SetPhaseList(nil, nil); err != nil {
+	if err := srv.SetPhaseList(context.Background(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := ch.take(); len(got) != 2 || !slices.Equal(got[1], []datatype.AttributeID{opdef.AttrPhaseList}) {
 		t.Errorf("changes = %v", got)
 	}
-	if err := srv.SetPhaseList(nil, nil); err != nil || len(ch.take()) != 0 {
+	if err := srv.SetPhaseList(context.Background(), nil, nil); err != nil || len(ch.take()) != 0 {
 		t.Errorf("same null list: %v", err)
 	}
-	if err := srv.SetPhaseList(make([]string, 33), nil); !errors.Is(err, opstate.ErrPhaseList) {
+	if err := srv.SetPhaseList(context.Background(), make([]string, 33), nil); !errors.Is(err, opstate.ErrPhaseList) {
 		t.Errorf("33 phases: %v", err)
 	}
 }
@@ -568,21 +568,21 @@ func TestPhases(t *testing.T) {
 func TestOperationCompletion(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, opstate.ErrEventNotDeclared) {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); !errors.Is(err, opstate.ErrEventNotDeclared) {
 		t.Errorf("undeclared event: %v", err)
 	}
 	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.Events = []datatype.EventID{opdef.EventOperationCompletion} })
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("without an emitter: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{Code: opstate.ErrorStuck}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("RVC code on a washer: %v", err)
 	}
 	total := &spec.Nullable[uint32]{Value: 3600}
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorNoError, TotalOperationalTime: total}); err != nil {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{Code: opstate.ErrorNoError, TotalOperationalTime: total}); err != nil {
 		t.Fatal(err)
 	}
 	evs := rec.all()
@@ -595,14 +595,14 @@ func TestOperationCompletion(t *testing.T) {
 func TestCountdownTimeLimits(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	if err := srv.SetCountdownTime(ptr(uint32(1))); !errors.Is(err, opstate.ErrCountdownTime) {
+	if err := srv.SetCountdownTime(context.Background(), ptr(uint32(1))); !errors.Is(err, opstate.ErrCountdownTime) {
 		t.Errorf("CountdownTime not served: %v", err)
 	}
 	srv = newWasher(t, &device{}, func(c *opstate.Config) { c.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime} })
-	if err := srv.SetCountdownTime(ptr(opstate.CountdownTimeMax + 1)); !errors.Is(err, opstate.ErrCountdownTime) {
+	if err := srv.SetCountdownTime(context.Background(), ptr(opstate.CountdownTimeMax+1)); !errors.Is(err, opstate.ErrCountdownTime) {
 		t.Errorf("above 259200: %v", err)
 	}
-	if err := srv.SetCountdownTime(ptr(opstate.CountdownTimeMax)); err != nil {
+	if err := srv.SetCountdownTime(context.Background(), ptr(opstate.CountdownTimeMax)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); v != opstate.CountdownTimeMax {
@@ -632,13 +632,13 @@ func TestOneEmitPathWhileUnmounted(t *testing.T) {
 	srv := newWasher(t, &device{}, func(c *opstate.Config) { c.Events = []datatype.EventID{opdef.EventOperationCompletion} })
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitOperationCompletion unmounted: %v, want ErrNotMounted", err)
 	}
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent unmounted: %v, want ErrNotMounted", err)
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToStartOrResume}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToStartOrResume}); err != nil {
 		t.Errorf("SetOperationalError unmounted: %v", err)
 	}
 	if v, _ := srv.MatterRead(context.Background(), opdef.AttrOperationalState); v != uint8(opstate.StateError) {
@@ -648,16 +648,16 @@ func TestOneEmitPathWhileUnmounted(t *testing.T) {
 		t.Errorf("events while unmounted: %+v, want none", evs)
 	}
 	srv.SetEndpoint(4)
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorNoError}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorNoError}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+	if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+	if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); err != nil {
+	if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, opdef.OperationCompletionEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	evs := rec.all()

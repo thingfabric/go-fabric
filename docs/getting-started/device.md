@@ -125,7 +125,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 	}
 	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
 	if err == nil {
-		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+		light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 				slog.Info("light", slog.Bool("on", s.OnOff)) // drive the real lamp here
 			}
@@ -429,7 +429,7 @@ calls:
   `contract.StatusFailure` with a cluster status for a cluster-specific
   one. A status error naming Success answers FAILURE.
 - **Device to controller.** When the lamp is switched at the wall, call
-  `light.OnOff().Set(onoffdef.Patch{OnOff: new(on)})` (`onoffdef` is
+  `light.OnOff().Set(ctx, onoffdef.Patch{OnOff: new(on)})` (`onoffdef` is
   `thingfabric.dev/go-fabric/cluster/spec/onoff`). The value is stored
   and reported to subscribers, and the sink is not called. An attribute
   Matter marks quieter — LevelControl's `CurrentLevel`, ColorControl's

@@ -5,7 +5,7 @@ package endpoint
 
 // The per-path rules of a write through im.HandleWrite and the
 // TopologyDispatcher, after matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts at db021da0.
+// packages/protocol/src/action/server/AttributeWriteResponse.ts at db91886c.
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func writeOf(p im.ConcreteAttributePath, v any) im.AttributeWrite {
 // ends the interaction with INVALID_ACTION where the value would be
 // written — after the existence, writability, access and DataVersion
 // checks, the elements before it written, nothing written for it
-// (AttributeWriteResponse.ts:419-424 at db021da0, thrown outside the try of
+// (AttributeWriteResponse.ts:426-431 at db91886c, thrown outside the try of
 // writeValue).
 func TestWriteNumericListIndexParity(t *testing.T) {
 	t.Parallel()
@@ -83,8 +83,8 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 	// The timed check comes before it: an attribute with the timed quality
 	// outside a timed interaction answers NEEDS_TIMED_INTERACTION on a
 	// concrete path and is skipped on a wildcard one, the interaction going
-	// on (AttributeWriteResponse.ts:243-247 and :343-345 before writeValue's
-	// :419-424 at db021da0); inside a timed interaction the index ends it.
+	// on (AttributeWriteResponse.ts:250-254 and :350-352 before writeValue's
+	// :426-431 at db91886c); inside a timed interaction the index ends it.
 	for _, c := range []struct {
 		name       string
 		ctx        context.Context
@@ -128,8 +128,8 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 
 // TestWriteOtherNodeParity: a write path naming a node other than this one
 // is not written. A concrete path answers UNSUPPORTED_NODE before any other
-// check (AttributeWriteResponse.ts:171-173 at db021da0); a wildcard or group
-// path is dropped without a status (:121-123). The node is this node's id
+// check (AttributeWriteResponse.ts:178-180 at db91886c); a wildcard or group
+// path is dropped without a status (:128-130). The node is this node's id
 // on the session's fabric (packages/protocol/src/action/server/DataResponse.ts:54-63).
 func TestWriteOtherNodeParity(t *testing.T) {
 	t.Parallel()
@@ -186,8 +186,8 @@ func TestWriteOtherNodeParity(t *testing.T) {
 
 // TestWriteAppendToNonListParity: an ADD (null ListIndex) to an attribute
 // that is not a list answers INVALID_ACTION for its path
-// (AttributeWriteResponse.ts:436-443 at db021da0, thrown inside the try of
-// writeValue, :452-458); an element of the wrong type for a list stays
+// (AttributeWriteResponse.ts:446-453 at db91886c, thrown inside the try of
+// writeValue, :463-469); an element of the wrong type for a list stays
 // CONSTRAINT_ERROR.
 func TestWriteAppendToNonListParity(t *testing.T) {
 	t.Parallel()

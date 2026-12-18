@@ -187,12 +187,12 @@ func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 // ([tickOutboundReliable]), it could not be sent ([Bridge.handleCase]) or
 // its handshake was ended ([Bridge.abandonHandshakeReplies]). That is
 // matter.js's outcome: its send returns only once the message is
-// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:822-830
-// at db021da0), and a send that fails — its acknowledgement missing
+// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:844-852
+// at db91886c), and a send that fails — its acknowledgement missing
 // included — force-closes the session, which was registered before the
 // send and is not yet established
 // (packages/protocol/src/session/case/CaseServer.ts:177-190, :197-210 at
-// b25ed960). A session a host installed establishing was closed by entry
+// db91886c). A session a host installed establishing was closed by entry
 // by entry, where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
 // ([Bridge.handleCase], F-b25ed960-38). The controller's CASE

@@ -483,9 +483,15 @@ func (q *deliveryQueue) drain() []Device {
 // [CommissioningRetryInterval]. found runs on the caller's goroutine. The
 // error is [ErrClosed] when the cache closes, nil otherwise. Mirrors
 // matter.js db91886c CommissionableMdnsScanner.ts:165-256
-// (findCommissionableDevicesContinuously).
-func (s *Scanner) FindCommissionable(ctx context.Context, id Identifier, found func(Device)) ([]Device, error) {
-	return s.find(ctx, id, found, true)
+// (findCommissionableDevicesContinuously). found gets ctx without its
+// cancellation: a notification, which the search's own ctx keeps
+// governing.
+func (s *Scanner) FindCommissionable(ctx context.Context, id Identifier, found func(ctx context.Context, d Device)) ([]Device, error) {
+	if found == nil {
+		return s.find(ctx, id, nil, true)
+	}
+	fctx := context.WithoutCancel(ctx)
+	return s.find(ctx, id, func(d Device) { found(fctx, d) }, true)
 }
 
 // find is [Scanner.FindCommissionable]; with keep false it returns no

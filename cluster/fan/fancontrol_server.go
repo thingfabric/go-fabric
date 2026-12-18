@@ -108,7 +108,7 @@ type settings struct {
 // source is the port the server drives internally (port.go carries a
 // StateSource over to it).
 type source interface {
-	FanState() fanState
+	FanState(ctx context.Context) fanState
 	ApplyFanSettings(ctx context.Context, s settings) error
 }
 
@@ -274,7 +274,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if !s.inst.Serves(attrID) {
 		return nil, false
 	}
-	st := s.src.FanState()
+	st := s.src.FanState(ctx)
 	switch attrID {
 	case fandef.AttrFanMode:
 		return s.admitted(fandef.AttrFanMode, uint8(st.FanMode), &s.fanMode), true
@@ -348,12 +348,12 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // differs from the one the host's state held before the write; none for
 // the held value. The version advances once for the whole list. Mirrors
 // matter.js: a commit names a property only when its value differs and
-// advances once (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
-// :1456-1457, the list handed on at :1319, at db021da0); the sibling
+// advances once (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
+// :1672-1673, the list handed on at :1527, at db91886c); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
 // F-db021da0-57).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	before := s.src.FanState()
+	before := s.src.FanState(ctx)
 	var (
 		set    settings
 		stored bool
@@ -408,7 +408,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		if !isNum {
 			return settings{}, false, nil // null: "the attribute value shall NOT change" (resource :86-87)
 		}
-		if held := s.src.FanState().PercentSetting; held != nil && uint64(*held) == n {
+		if held := s.src.FanState(ctx).PercentSetting; held != nil && uint64(*held) == n {
 			return settings{}, false, nil
 		}
 		if err := veto(); err != nil {
@@ -420,7 +420,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		if !isNum {
 			return settings{}, false, nil // null, as PercentSetting
 		}
-		if held := s.src.FanState().SpeedSetting; held != nil && uint64(*held) == n {
+		if held := s.src.FanState(ctx).SpeedSetting; held != nil && uint64(*held) == n {
 			return settings{}, false, nil
 		}
 		if err := veto(); err != nil {
@@ -436,7 +436,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 		return settings{}, stored, err
 	default: // AttrAirflowDirection, the last writable attribute
 		dir := fandef.AirflowDirectionEnum(n) //nolint:gosec // an enum8 per ValidateWrite
-		if s.src.FanState().AirflowDirection == dir {
+		if s.src.FanState(ctx).AirflowDirection == dir {
 			return settings{}, false, nil
 		}
 		if err := veto(); err != nil {
@@ -576,7 +576,7 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 	if err != nil {
 		return settings{}, false, err
 	}
-	if s.src.FanState().FanMode == m {
+	if s.src.FanState(ctx).FanMode == m {
 		return settings{}, false, nil
 	}
 	if err := s.veto.Check(ctx, fandef.AttrFanMode, spec.Stored(fandef.Definition.Attribute(fandef.AttrFanMode).Type, m)); err != nil {
@@ -598,7 +598,7 @@ func (s *Server) writeRockSetting(ctx context.Context, rock fandef.RockBitmap, v
 	if rock&^s.cfg.RockSupport != 0 {
 		return false, spec.Errorf(contract.StatusConstraintError, "fan: RockSetting 0x%02X outside RockSupport 0x%02X", rock, s.cfg.RockSupport)
 	}
-	if s.src.FanState().RockSetting == rock {
+	if s.src.FanState(ctx).RockSetting == rock {
 		return false, nil
 	}
 	if err := veto(); err != nil {
@@ -616,7 +616,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind fandef.WindBitmap, v
 	if wind&^s.cfg.WindSupport != 0 {
 		return false, spec.Errorf(contract.StatusConstraintError, "fan: WindSetting 0x%02X outside WindSupport 0x%02X", wind, s.cfg.WindSupport)
 	}
-	if s.src.FanState().WindSetting == wind {
+	if s.src.FanState(ctx).WindSetting == wind {
 		return false, nil
 	}
 	if err := veto(); err != nil {
@@ -650,12 +650,12 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if err != nil {
 		return nil, err
 	}
-	before := s.src.FanState()
+	before := s.src.FanState(ctx)
 	if stepper, ok := s.src.(fandef.Stepper); ok {
 		if err := stepper.Step(ctx, stepRequestOf(req)); err != nil {
 			return nil, fmt.Errorf("fan: Step: %w", err)
 		}
-		s.bumpIfChanged(before)
+		s.bumpIfChanged(ctx, before)
 		return nil, nil
 	}
 	st := before
@@ -672,18 +672,18 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	if err := s.apply(ctx, "Step", set); err != nil {
 		return nil, err
 	}
-	s.bumpIfChanged(before)
+	s.bumpIfChanged(ctx, before)
 	return nil, nil
 }
 
 // bumpIfChanged advances the DataVersion when the fan the host reports
 // differs from before: a Step that left the fan as it was changes no
 // attribute. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1481 at db021da0 (#noteIfChanged returns for an equal value; the
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
+// :1692-1697 at db91886c (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something).
-func (s *Server) bumpIfChanged(before fanState) {
-	if sameFanState(before, s.src.FanState()) {
+func (s *Server) bumpIfChanged(ctx context.Context, before fanState) {
+	if sameFanState(before, s.src.FanState(ctx)) {
 		return
 	}
 	s.tracker().Bump()
@@ -810,8 +810,8 @@ func stepRequestFrom(fields any) (stepRequest, error) {
 // AirflowDirection are the [source]'s — the host reports a change
 // through it — and FanModeSequence, SpeedMax, RockSupport and WindSupport
 // are fixed by the [Config]. Each refuses with [specserver.ErrNotHeld]; an
-// empty map changes nothing.
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// empty map changes nothing. ctx is unused: the call changes nothing.
+func (s *Server) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
@@ -834,9 +834,10 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 }
 
 // EmitEvent implements [specserver.EventEmitting]. FanControl defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call (internal/hostcall.Enter).
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -853,16 +854,17 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // source's: a change the host reports there moves the server's data
 // version, then cb runs — the bridge hears a pull server's change through
-// it. A source that notifies nothing never calls cb.
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// it. A source that notifies nothing never calls cb. cb gets the context
+// the source's notifier handed over.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.cfg.Source.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
+	return n.OnMatterValueChanged(func(ctx context.Context) {
 		s.tracker().Bump()
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	})
 }

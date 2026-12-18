@@ -301,7 +301,7 @@ func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 		mu      sync.Mutex
 		atAdded [][]datatype.FabricIndex
 	)
-	n.Observe(node.Observers{OnFabricAdded: func(info node.FabricInfo) {
+	n.Observe(node.Observers{OnFabricAdded: func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		atAdded = append(atAdded, p.srv.MatterHeldFabrics())
 		mu.Unlock()

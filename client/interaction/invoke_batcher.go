@@ -17,7 +17,7 @@ import (
 
 // maxCommandRef is the highest command reference the batcher hands out
 // before it wraps to 1 — matter.js MAX_COMMAND_REF
-// (packages/protocol/src/action/client/ClientInteraction.ts:98 at db021da0).
+// (packages/protocol/src/action/client/ClientInteraction.ts:117 at db91886c).
 const maxCommandRef = 0xffff
 
 // maxPathsPerInvoke is the provider's MaxPathsPerInvoke, at least 1 —
@@ -36,8 +36,8 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // processing time, the extended fail-safe timeout, an MRP delay, the
 // Large Message quality, an interaction model revision other than the
 // default (:196-198), a DelayReportData (:203), an address override
-// (:209), an existing session required (ClientInteraction.ts:229 at
-// b25ed960), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
+// (:209), an existing session required (ClientInteraction.ts:230 at
+// db91886c), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
 // db91886c) — goes on its own. Network does not block (:191): it picks the
 // batch's lane (:765). beforeDispatch, the remaining field isBatchable
 // classifies (:211), is "Server only" (Invoke.ts:52-55) and has no Go
@@ -105,19 +105,19 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 
 // invokeBatched queues one command for the batch of its lane and waits for
 // its answer — matter.js ClientInteraction.#invokeWithBatching
-// (ClientInteraction.ts:744-818 at db021da0):
+// (ClientInteraction.ts:753-827 at db91886c):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
-//     before anything is queued (:745-751);
+//     before anything is queued (:754-760);
 //   - the peer is connected first, where a command addressed to an
-//     unreachable peer spends its time (:753-764); a close during the
+//     unreachable peer spends its time (:762-773); a close during the
 //     connect rejects with the close reason;
-//   - the command takes a CommandRef unique in its lane (:822-843) and
-//     waits for the lane's timer: BatchDuration, 0 Instant (:796); a timer
+//   - the command takes a CommandRef unique in its lane (:831-852) and
+//     waits for the lane's timer: BatchDuration, 0 Instant (:805); a timer
 //     already running restarts with the shorter duration when the new
-//     command needs a faster flush (:798-806);
+//     command needs a faster flush (:807-815);
 //   - an abort of ctx rejects this command only and leaves the batch to
-//     the others (:780-792).
+//     the others (:789-801).
 func (c *Interaction) invokeBatched(ctx context.Context, cmd CommandRequest, opts InvokeOptions) (Result, bool, error) {
 	c.closeMu.Lock()
 	closed := c.closed

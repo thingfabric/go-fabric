@@ -29,8 +29,8 @@ type AttributeValue struct {
 // CurrentDataVersion before applying each write that carries a DataVersion
 // field.
 //
-// Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257
-// at db021da0 (a write whose DataVersion differs from the cluster's answers
+// Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
+// at db91886c (a write whose DataVersion differs from the cluster's answers
 // DataVersionMismatch before the write is dispatched), and chip
 // src/app/WriteHandler.cpp AttributeAccessInterface DataVersion verification.
 type DataVersionReader interface {
@@ -55,9 +55,9 @@ type DataVersionReader interface {
 //
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 6170af84
 // (Check, CheckACL) and the
-// access passes of matter.js at db021da0 — a write's
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:215-218 and
-// :236-241, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
+// access passes of matter.js at db91886c — a write's
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 and
+// :243-248, an invoke's CommandInvokeResponse.ts:257-260 and :273-279. chip
 // src/app/WriteHandler.cpp:770 at 6170af84 says "Execute the ACL Access
 // Granting Algorithm before existence checks" — the IM gate calls this
 // BEFORE attribute dispatch.
@@ -316,8 +316,8 @@ type WriteResult struct {
 // named when the server names it (contract.ClusterServer.MatterWrite) —
 // specserver.Server names a sibling its Sink set inside the write. An empty Changed is a write that changed nothing: no
 // DataVersion advance and no report. It is matter.js's per-commit change
-// list (packages/node/src/behavior/state/managed/Datasource.ts:1476-1484
-// at db021da0, a name noted only when its value differs; :1319, the list
+// list (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700
+// at db91886c, a name noted only when its value differs; :1527, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
 	Changed []datatype.AttributeID

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at 862ad75f: describe("auto relock (spec § 5.2.9.22)") (:971-991) and
-// describe("auto relock with the largest AutoRelockTime") (:993-1006), on
+// at db91886c: describe("auto relock (spec § 5.2.9.22)") (:1062-1082) and
+// describe("auto relock with the largest AutoRelockTime") (:1084-1097), on
 // setUpScheduledLock (doorlockserver_harness_test.go).
 
 package lock_test

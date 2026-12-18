@@ -40,19 +40,19 @@ type device struct {
 
 func newDevice(level uint8, on bool) *device { return &device{level: level, known: true, on: on} }
 
-func (d *device) CurrentLevel() (uint8, bool) {
+func (d *device) CurrentLevel(context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.level, d.known
 }
 
-func (d *device) Options() lvldef.OptionsBitmap {
+func (d *device) Options(context.Context) lvldef.OptionsBitmap {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return lvldef.OptionsBitmap(d.options)
 }
 
-func (d *device) OnLevel() (uint8, bool) {
+func (d *device) OnLevel(context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.onLevel == nil {
@@ -118,7 +118,8 @@ func (d *device) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 	return d.record("StopWithOnOff")
 }
 
-func (d *device) OnMatterValueChanged(cb func()) func() {
+func (d *device) OnMatterValueChanged(ctxCB func(context.Context)) func() {
+	cb := func() { ctxCB(context.Background()) }
 	d.mu.Lock()
 	d.notify = append(d.notify, cb)
 	i := len(d.notify) - 1
@@ -175,9 +176,9 @@ func observe(t *testing.T, srv *levelcontrol.Server) *reports {
 	return collect(srv, srv.OnAttributeChange)
 }
 
-func collect(srv *levelcontrol.Server, subscribe func(func(contract.Change)) func()) *reports {
+func collect(srv *levelcontrol.Server, subscribe func(func(context.Context, contract.Change)) func()) *reports {
 	r := &reports{}
-	subscribe(func(change contract.Change) {
+	subscribe(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		for _, id := range ids {
 			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
@@ -288,11 +289,11 @@ func TestMoveToLevelTransitionReadsPartWay(t *testing.T) {
 // at once — is one change report, each report of RemainingTime one more,
 // and a command adds no report of its own; the bridge advances the
 // endpoint's DataVersion once per report. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0 (every commit that changed a value advances the version; a
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c (every commit that changed a value advances the version; a
 // step writes currentLevel in a commit of its own); the quiet emit's
-// advanceVersionFor (ServerBehaviorBacking.ts:258-259) advances only for a
-// dynamic property (Datasource.ts:679-688), which currentLevel is not and
+// advanceVersionFor (ServerBehaviorBacking.ts:263-264) advances only for a
+// dynamic property (Datasource.ts:845-854), which currentLevel is not and
 // remainingTime is (LevelControlServer.ts:806-822, served from
 // Val.properties).
 func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
@@ -331,9 +332,9 @@ func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 // at the start of a transition that has not moved CurrentLevel yet, and at
 // the Stop that cancels it — is one change report each, for which the
 // bridge advances the endpoint's DataVersion once. Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261 at
-// db021da0 (the quiet observer of a "Q" attribute runs advanceVersionFor
-// before it broadcasts), Datasource.ts:679-688 (advanceVersionFor advances
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-266 at
+// db91886c (the quiet observer of a "Q" attribute runs advanceVersionFor
+// before it broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 // for a dynamic property) and LevelControlServer.ts:806-822 (remainingTime
 // is served from Val.properties, a dynamic property).
 func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
@@ -377,7 +378,7 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 // to 0, reportable when the stopped transition was 1 s or longer
 // (LevelControlCluster.cpp:351, :731-735, :701-706 at 6170af84; 60 s here);
 // matter.js's replace reports nothing (Transitions.ts:124, :263-284 at
-// db021da0).
+// db91886c).
 func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(10, true)
@@ -800,7 +801,7 @@ func TestLightingSurface(t *testing.T) {
 			eng.MatterDescribe().SelfReported, eng.MatterDescribe().Reportable)
 	}
 	called := false
-	eng.OnMatterValueChanged(func() { called = true })()
+	eng.OnMatterValueChanged(func(context.Context) { called = true })()
 	if called {
 		t.Error("the host-notifier hop fired under the engine")
 	}
@@ -866,7 +867,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 }
 
 // TestRatedMoveAtANullLevel holds the engine path to matter.js
-// LevelControlServer.ts:388-404 at db021da0 (moveLogic hands transition()
+// LevelControlServer.ts:388-404 at db91886c (moveLogic hands transition()
 // the rate as a number) and :535-538 (transition() reads the currentLevel
 // getter, which fails a null level, only for a rate function — the one
 // moveToLevelLogic passes): a Move with a Rate at a null CurrentLevel

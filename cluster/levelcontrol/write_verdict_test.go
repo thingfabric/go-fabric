@@ -39,7 +39,7 @@ func (l *laterHost) SetOnLevel(context.Context, *uint8) error {
 // changed — whatever the host's state reads when the setter returns.
 // matter.js notes a change, and runs a reactor, only for a value that
 // differs from the held one (packages/node/src/behavior/state/managed/
-// Datasource.ts:1476-1492 at db021da0, #noteIfChanged); its
+// Datasource.ts:1692-1708 at db91886c, #noteIfChanged); its
 // LevelControlServer reacts to OnOff's onOff$Changed alone
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:253-255),
 // not to a write of Options or OnLevel.

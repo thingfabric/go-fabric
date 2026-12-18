@@ -89,6 +89,10 @@ const maxMarks = 256
 
 type traceKey struct{}
 
+// ModuleRequestKey marks traceKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (traceKey) ModuleRequestKey() {}
+
 // WithTrace is ctx carrying a new trace whose durations are measured on
 // now.
 func WithTrace(ctx context.Context, now func() time.Time) (context.Context, *Trace) {

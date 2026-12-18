@@ -27,7 +27,9 @@ type movingLevelPort struct {
 	level atomic.Uint32
 }
 
-func (p *movingLevelPort) CurrentLevel() (uint8, bool) { return uint8(p.level.Load()), true } //nolint:gosec // set below to a uint8
+func (p *movingLevelPort) CurrentLevel(context.Context) (uint8, bool) {
+	return uint8(p.level.Load()), true
+} //nolint:gosec // set below to a uint8
 
 func (p *movingLevelPort) move(level uint8) func() {
 	return func() {
@@ -41,7 +43,7 @@ func (p *movingLevelPort) move(level uint8) func() {
 // [contract.ChangeNotifier] — advances its cluster's DataVersion once and
 // is reported once. matter.js advances the version once per commit that
 // changed a value (packages/node/src/behavior/state/managed/
-// Datasource.ts:1456-1457 at db021da0); a notification that moved nothing
+// Datasource.ts:1672-1673 at db91886c); a notification that moved nothing
 // advances nothing.
 func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 	t.Parallel()
@@ -105,7 +107,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			epID := h.endpoints[0x010C]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), ccdef.ClusterID)
 			set := func() {
-				srv.Set(ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
+				srv.Set(context.Background(), ccdef.Color{Mode: light.ColorModeColorTemperature, ColorTemperatureMireds: 300})
 				d.fire()
 			}
 			w.expect("the host's Set, then its notifier", set, ccdef.AttrColorTemperatureMireds, 1, 1)
@@ -125,7 +127,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x002D]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), hepa.ClusterID)
-			set := func(v uint8) func() { return func() { _ = srv.Set(hepa.AttrCondition, v) } }
+			set := func(v uint8) func() { return func() { _ = srv.Set(context.Background(), hepa.AttrCondition, v) } }
 			w.expect("the host's Set, then its notifier", func() { set(30)(); d.fire() }, hepa.AttrCondition, 1, 1)
 			w.expect("the host's Set alone", set(20), hepa.AttrCondition, 1, 1)
 			w.expect("its notifier later", d.fire, hepa.AttrCondition, 0, 0)
@@ -139,11 +141,13 @@ type movingLock struct {
 	unlocked atomic.Bool
 }
 
-func (*movingLock) IsJammed() bool                      { return false }
-func (l *movingLock) IsLocked() (locked, observed bool) { return !l.unlocked.Load(), true }
-func (*movingLock) LockDoor(context.Context) error      { return nil }
-func (*movingLock) UnlockDoor(context.Context) error    { return nil }
-func (*movingLock) UnboltDoor(context.Context) error    { return nil }
+func (*movingLock) IsJammed(context.Context) bool { return false }
+func (l *movingLock) IsLocked(context.Context) (locked, observed bool) {
+	return !l.unlocked.Load(), true
+}
+func (*movingLock) LockDoor(context.Context) error   { return nil }
+func (*movingLock) UnlockDoor(context.Context) error { return nil }
+func (*movingLock) UnboltDoor(context.Context) error { return nil }
 
 func (l *movingLock) set(locked bool) func() {
 	return func() {

@@ -4,6 +4,7 @@
 package appliance
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -32,8 +33,9 @@ var (
 // within the power limits (PWRNUM, [MicrowaveServer.SetPowerSetting]),
 // SelectedWattIndex an index into SupportedWatts (WATTS,
 // [MicrowaveServer.SetSelectedWattIndex]). The other attributes are the
-// configuration's ([specserver.ErrNotHeld]).
-func (s *MicrowaveServer) SetAttributes(patch specserver.Patch) error {
+// configuration's ([specserver.ErrNotHeld]). ctx is the host's, entered as
+// [MicrowaveServer.SetCookTime] enters it.
+func (s *MicrowaveServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -61,5 +63,5 @@ func (s *MicrowaveServer) SetAttributes(patch specserver.Patch) error {
 		}
 		checked[id] = v
 	}
-	return s.srv.SetAttributes(specbase.Values(checked))
+	return s.srv.SetAttributes(ctx, specbase.Values(checked))
 }

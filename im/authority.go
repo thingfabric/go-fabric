@@ -17,6 +17,10 @@ type AuthorityFunc func(endpoint datatype.EndpointNumber, clusterID datatype.Clu
 
 type authorityCtxKey struct{}
 
+// ModuleRequestKey marks authorityCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (authorityCtxKey) ModuleRequestKey() {}
+
 // WithAuthority stamps the access check of the request ctx belongs to.
 // [HandleInvokeRequest] stamps it before a command runs; a test of a
 // cluster server stamps its own.
@@ -49,13 +53,17 @@ func AuthorityAt(ctx context.Context, endpoint datatype.EndpointNumber, clusterI
 // the subject's read check, so a dispatcher authorises a location before
 // it reads the server there (R2-P6-bound-0405), as matter.js authorises a
 // location before it reads the value (AttributeReadResponse.ts:250, :272
-// at b25ed960).
+// at db91886c).
 func LookupAuthority(ctx context.Context) (AuthorityFunc, bool) {
 	fn, ok := ctx.Value(authorityCtxKey{}).(AuthorityFunc)
 	return fn, ok && fn != nil
 }
 
 type commandPathCtxKey struct{}
+
+// ModuleRequestKey marks commandPathCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (commandPathCtxKey) ModuleRequestKey() {}
 
 // WithCommandPath stamps the concrete path of the command ctx belongs to:
 // the endpoint dispatcher stamps it before a cluster server's MatterInvoke
@@ -64,7 +72,7 @@ type commandPathCtxKey struct{}
 //
 // Mirrors the location matter.js builds from the invoking endpoint for
 // `context.authorityAt(writeLevel, location)` (packages/node/src/behaviors/
-// thermostat/AtomicWriteHandler.ts:187-193 at db021da0).
+// thermostat/AtomicWriteHandler.ts:195-201 at db91886c).
 func WithCommandPath(ctx context.Context, path ConcreteCommandPath) context.Context {
 	return context.WithValue(ctx, commandPathCtxKey{}, path)
 }

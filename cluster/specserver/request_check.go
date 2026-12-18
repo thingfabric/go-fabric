@@ -159,7 +159,7 @@ func enumListAdmits(t spec.Type, c spec.Constraint, v uint64) bool {
 // reader's) is not judged. nil for a nil def.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:347-350
-// at b25ed960 (the gate bound to each command of the per-endpoint cluster
+// at db91886c (the gate bound to each command of the per-endpoint cluster
 // state, reached only from
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:316, :358) and
 // :671-705 (invokeCommand's gate).
@@ -184,7 +184,7 @@ func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID
 // the gate is to refuse.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:671-705
-// at b25ed960 (the gate in invokeCommand, :641-797: the errors collected :675-689, then
+// at db91886c (the gate in invokeCommand, :641-797: the errors collected :675-689, then
 // onValidationError(errors[0]) :693-694, a thrown UnknownEnumValueError
 // :692, :695-696, else a warning :697-702).
 func (i *Elements) admitRequest(ctx context.Context, cmdID datatype.CommandID, fields any, peers Siblings) error {

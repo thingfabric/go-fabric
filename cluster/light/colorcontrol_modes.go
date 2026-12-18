@@ -13,7 +13,7 @@ import (
 )
 
 // setColorMode is matter.js setColorMode (ColorControlServer.ts:1411-1420
-// at db021da0): a command of another colour mode first switches to it —
+// at db91886c): a command of another colour mode first switches to it —
 // every colour movement stops and the current colour is converted into
 // the new mode's attributes (switchColorMode, :1454-1540) — and ColorMode
 // and EnhancedColorMode both take the new mode. The switch changes state
@@ -26,7 +26,7 @@ func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.Enhanc
 		return nil
 	}
 	s.stopAllColorMovement()
-	s.convert(contract.OriginFrom(ctx), func(st *colorState) {
+	s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) {
 		s.switchColorMode(st, st.mode, mode)
 		st.mode = mode
 		st.enhancedMode = mode
@@ -35,8 +35,9 @@ func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.Enhanc
 }
 
 // convert changes the colour state without the writers: the attributes
-// take the new values and what changed is reported, from origin.
-func (s *ColorControlServer) convert(origin contract.Origin, change func(st *colorState)) {
+// take the new values and what changed is reported, from origin, under
+// ctx.
+func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin, change func(st *colorState)) {
 	s.commit.Lock()
 	defer s.commit.Unlock()
 	s.mu.Lock()
@@ -49,7 +50,7 @@ func (s *ColorControlServer) convert(origin contract.Origin, change func(st *col
 	}
 	s.st = next
 	s.mu.Unlock()
-	s.report(nil, origin, prev, next)
+	s.report(ctx, nil, origin, prev, next)
 }
 
 // setEnhancedColorMode is matter.js setEnhancedColorMode: the enhanced hue
@@ -65,7 +66,7 @@ func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccde
 	if err := s.setColorMode(ctx, colorModeOf(mode)); err != nil {
 		return err
 	}
-	s.convert(contract.OriginFrom(ctx), func(st *colorState) { st.enhancedMode = mode })
+	s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) { st.enhancedMode = mode })
 	return nil
 }
 

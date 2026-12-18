@@ -23,12 +23,14 @@ import (
 // lists them.
 //
 // matter.js starts the state of a behaviour at SelectDefaultValue for every
-// attribute it supports and no base or known default states
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:141-144,
+// attribute it supports and no base or known default states — or the base
+// states without operational support
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:166-180,
 // packages/model/src/logic/SelectDefaultValue.ts:22-34 and
-// defaultValueForMetatype :144-176 at db021da0): the cluster's revision for
-// ClusterRevision (:28-31), else the stated default, else null for a
-// nullable attribute, 0 for a number, false for a boolean, an empty list,
+// defaultValueForMetatype :143-185 at db91886c): the cluster's revision for
+// ClusterRevision (:28-31), else null for a nullable struct or bitmap
+// without a stated default (:144-152), else the stated default, else null
+// for a nullable attribute, 0 for a number, false for a boolean, an empty list,
 // and an empty bitmap or struct; an enum, a string and bytes have none.
 // Then the default server's initialize fills what the state still leaves
 // unset ([initializeDefaults]).
@@ -112,7 +114,7 @@ func fillSelectDefaults(ctx context.Context, def *spec.Cluster, srv contract.Clu
 		if !ok {
 			continue
 		}
-		_ = setter.SetAttributes(specbase.Values{id: v})
+		_ = setter.SetAttributes(ctx, specbase.Values{id: v})
 	}
 }
 

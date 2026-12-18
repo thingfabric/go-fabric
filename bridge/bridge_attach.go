@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/clock"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/contract"
@@ -11,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // SetOnReassembled wires the post-Reassemble hook. The bridge calls
@@ -18,8 +21,10 @@ import (
 // count (excluding the root and the aggregator) after every successful
 // reassembly — initial Start, manual Reassemble, and any
 // allowlist-driven re-build.
-// Pass nil to detach.
-func (b *Bridge) SetOnReassembled(fn func(endpointCount int)) {
+// Pass nil to detach. fn gets the context of the Start or the Reassemble
+// that assembled the topology, without its cancellation and deadline:
+// the topology is served by then, whatever fn does.
+func (b *Bridge) SetOnReassembled(fn func(ctx context.Context, endpointCount int)) {
 	b.mu.Lock()
 	b.onReassembled = fn
 	b.mu.Unlock()
@@ -31,8 +36,11 @@ func (b *Bridge) SetOnReassembled(fn func(endpointCount int)) {
 // [contract.AttributeReportNotifier]) on any endpoint, with the endpoint,
 // the cluster and the change as reported — its attribute ids and
 // origin, no value — after the subscriptions marked it dirty. It runs
-// on the goroutine of the change; nil detaches.
-func (b *Bridge) SetOnAttributeChange(fn func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)) {
+// on the goroutine of the change; nil detaches. fn gets the change's
+// context without its cancellation and deadline: a controller request's
+// for a change a write or a command made, the host's for one it set,
+// the run's values for one a timer made (concept v15 §D).
+func (b *Bridge) SetOnAttributeChange(fn func(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)) {
 	if fn == nil {
 		b.onAttributeChange.Store(nil)
 		return
@@ -44,13 +52,25 @@ func (b *Bridge) SetOnAttributeChange(fn func(endpoint datatype.EndpointNumber, 
 // emits ([Bridge.EmitEvent]) with the record [Bridge.EventLog] holds — its
 // number, priority, path, timestamp and payload — after the log recorded
 // it and the subscriptions were told. It runs on the emitter's goroutine,
-// outside the bridge's locks; nil detaches.
-func (b *Bridge) SetOnEvent(fn func(im.EventRecord)) {
+// outside the bridge's locks; nil detaches. fn gets the emitting work's
+// context without its cancellation and deadline ([Bridge.EmitEvent]).
+func (b *Bridge) SetOnEvent(fn func(ctx context.Context, rec im.EventRecord)) {
 	if fn == nil {
 		b.onEvent.Store(nil)
 		return
 	}
 	b.onEvent.Store(&fn)
+}
+
+// hookContext is the context a host hook of a change or an event gets:
+// ctx without its cancellation and deadline; a nil one, and the context
+// of a change no request caused (internal/hostcall.NoRequest), as the
+// run's values. The module's own work beside the hook never reads it.
+func (b *Bridge) hookContext(ctx context.Context) context.Context {
+	if ctx == nil || hostcall.IsNoRequest(ctx) {
+		return b.runValues()
+	}
+	return context.WithoutCancel(ctx)
 }
 
 // matterEndpointReceiver is the optional capability a cluster server

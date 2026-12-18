@@ -22,10 +22,10 @@ import (
 type notifyingCounterServer struct {
 	counterServer
 	mu  sync.Mutex
-	cbs []func(contract.Change)
+	cbs []func(context.Context, contract.Change)
 }
 
-func (s *notifyingCounterServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+func (s *notifyingCounterServer) OnAttributeChange(cb func(context.Context, contract.Change)) (unsubscribe func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cbs = append(s.cbs, cb)
@@ -34,10 +34,10 @@ func (s *notifyingCounterServer) OnAttributeChange(cb func(change contract.Chang
 
 func (s *notifyingCounterServer) fire(origin contract.Origin) {
 	s.mu.Lock()
-	cbs := append([]func(contract.Change){}, s.cbs...)
+	cbs := append([]func(context.Context, contract.Change){}, s.cbs...)
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb(contract.Change{Attributes: []datatype.AttributeID{0}, Origin: origin})
+		cb(context.Background(), contract.Change{Attributes: []datatype.AttributeID{0}, Origin: origin})
 	}
 }
 
@@ -52,10 +52,10 @@ func (s *notifyingCounterServer) MatterInvoke(context.Context, datatype.CommandI
 type valueNotifyingCounterServer struct {
 	counterServer
 	mu  sync.Mutex
-	cbs []func()
+	cbs []func(context.Context)
 }
 
-func (s *valueNotifyingCounterServer) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+func (s *valueNotifyingCounterServer) OnMatterValueChanged(cb func(context.Context)) (unsubscribe func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cbs = append(s.cbs, cb)
@@ -64,10 +64,10 @@ func (s *valueNotifyingCounterServer) OnMatterValueChanged(cb func()) (unsubscri
 
 func (s *valueNotifyingCounterServer) fire() {
 	s.mu.Lock()
-	cbs := append([]func(){}, s.cbs...)
+	cbs := append([]func(context.Context){}, s.cbs...)
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(context.Background())
 	}
 }
 
@@ -82,7 +82,7 @@ func (s *valueNotifyingCounterServer) MatterInvoke(context.Context, datatype.Com
 // whether the server reports its own change during the command, reports
 // it as a value change, or reports nothing and the before/after comparison
 // finds it (matter.js packages/node/src/behavior/state/managed/
-// Datasource.ts:1446-1457 at db021da0: a commit notes each changed
+// Datasource.ts:1662-1673 at db91886c: a commit notes each changed
 // property, then advances the version once). A change the server reports outside a command still advances
 // the version by itself, once.
 func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {

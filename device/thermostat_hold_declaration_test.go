@@ -44,7 +44,7 @@ func (h *holdSink) SetTemperatureSetpointHold(_ context.Context, hold thermostat
 // sets TemperatureSetpointHold and ThermostatRunningState serves them on
 // the kit's Thermostat server, with the hold also its duration, null —
 // matter.js sets temperatureSetpointHoldDuration to null
-// (ThermostatServer.ts:365-369 at db021da0) — and a controller's hold
+// (ThermostatServer.ts:859-863 at db91886c) — and a controller's hold
 // write reaches the declared Sink,
 // whose refusal refuses the write with its status. A declaration that
 // sets neither serves neither.
@@ -70,7 +70,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 			t.Errorf("attribute 0x%04X not served", id)
 		}
 	}
-	st := srv.Get()
+	st := srv.Get(context.Background())
 	if st.TemperatureSetpointHold != off || st.ThermostatRunningState != heating || st.TemperatureSetpointHoldDuration != nil {
 		t.Errorf("state hold %v running %v duration %v, want %v / %v / null",
 			st.TemperatureSetpointHold, st.ThermostatRunningState, st.TemperatureSetpointHoldDuration, off, heating)
@@ -86,7 +86,7 @@ func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusBusy {
 		t.Errorf("refused hold write: %v, want BUSY", err)
 	}
-	if got := srv.Get().TemperatureSetpointHold; got != thermostatdef.TemperatureSetpointHoldSetpointHoldOn {
+	if got := srv.Get(context.Background()).TemperatureSetpointHold; got != thermostatdef.TemperatureSetpointHoldSetpointHoldOn {
 		t.Errorf("TemperatureSetpointHold = %v after the refusal, want SetpointHoldOn", got)
 	}
 	if !slices.Equal(sink.holds, []uint8{1, 0}) {

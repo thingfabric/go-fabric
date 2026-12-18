@@ -200,10 +200,10 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 	if _, err := d.Server(0x0008).MatterInvoke(ctx, 0x04, levelcontrolMoveWithOnOff(150)); err != nil {
 		t.Fatal(err)
 	}
-	if !d.OnOff().Get().OnOff {
+	if !d.OnOff().Get(context.Background()).OnOff {
 		t.Error("MoveToLevelWithOnOff left the light off")
 	}
-	if lvl := d.LevelControl().Get().CurrentLevel; lvl == nil || *lvl != 150 {
+	if lvl := d.LevelControl().Get(context.Background()).CurrentLevel; lvl == nil || *lvl != 150 {
 		t.Errorf("CurrentLevel %v, want 150", lvl)
 	}
 	if _, err := d.Server(0x0006).MatterInvoke(ctx, 0x00, nil); err != nil { // Off
@@ -212,7 +212,7 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 	if _, err := d.Server(0x0006).MatterInvoke(ctx, 0x01, nil); err != nil { // On
 		t.Fatal(err)
 	}
-	if lvl := d.LevelControl().Get().CurrentLevel; lvl == nil || *lvl != 80 {
+	if lvl := d.LevelControl().Get(context.Background()).CurrentLevel; lvl == nil || *lvl != 80 {
 		t.Errorf("CurrentLevel after On %v, want OnLevel 80", lvl)
 	}
 }
@@ -230,7 +230,7 @@ func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []contract.Origin
-	defer d.Server(0x0006).(contract.AttributeChangeNotifier).OnAttributeChange(func(c contract.Change) {
+	defer d.Server(0x0006).(contract.AttributeChangeNotifier).OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 			got = append(got, c.Origin)
 		}
@@ -244,7 +244,7 @@ func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
 	if want := []contract.Origin{contract.OriginCommand, contract.OriginCommand}; !slices.Equal(got, want) {
 		t.Errorf("OnOff origins %v, want %v", got, want)
 	}
-	if d.OnOff().Get().OnOff {
+	if d.OnOff().Get(context.Background()).OnOff {
 		t.Error("MoveToLevelWithOnOff 0 left the light on")
 	}
 }

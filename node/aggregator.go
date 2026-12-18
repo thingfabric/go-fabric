@@ -94,7 +94,7 @@ var (
 // run has not added yet, or never will — keeps its number too: nothing is
 // collected because it is absent, as matter.js keeps every stored number
 // until its store is erased (packages/node/src/storage/server/
-// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at db021da0).
+// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at db91886c).
 // A host that knows a device is gone for good calls Forget.
 //
 // The set is partitioned for a host whose devices come from several
@@ -409,7 +409,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 }
 
 // Add adds ep under the Aggregator — matter.js `aggregator.add(endpoint)`
-// (endpoint/Endpoint.ts:755-770, the insertion :774, at b25ed960) — and
+// (endpoint/Endpoint.ts:755-770, the insertion :774, at db91886c) — and
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
 // endpoint of any partition already serves ([ErrDuplicateKey]). It adds
@@ -1696,9 +1696,9 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 			return fmt.Errorf("%w: %v", ErrUnknownKey, key)
 		}
 	}
-	versions, err := a.n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+	versions, err := a.n.br.IncreaseNodeConfigurationVersionWith(ctx, func(c *bridge.ConfigurationChange) error {
 		for _, d := range devices {
-			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+			if _, err := c.IncreaseConfigurationVersion(ctx, d); err != nil {
 				return err
 			}
 		}
@@ -1726,7 +1726,7 @@ func (a *Aggregator) reassemble(ctx context.Context) error {
 		defer a.reassembleMu.Unlock()
 		return a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1749,7 +1749,7 @@ func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
 		}
 		return true, a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if ran && err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1772,7 +1772,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 	a.n.compRec.assembled(ctx)
 	a.n.cmdRec.endpointsGone(served)
 	a.reassemblies.Add(1)
-	a.n.count(MetricAggregatorReassemblies)
+	a.n.count(context.WithoutCancel(ctx), MetricAggregatorReassemblies)
 	return nil
 }
 

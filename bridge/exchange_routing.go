@@ -254,8 +254,8 @@ const writeTxTTL = time.Minute
 // maxChunkedWritesPerSession bounds the chunked writes one session may
 // have open at once: each keeps the hold of its last chunk's attribute
 // until its final chunk or [writeTxTTL] — a hold taken once the ACL grants
-// the write (matter.js takes it before, InteractionServer.ts:533-543 at
-// db021da0; this module after, review II owner decision 52), so without
+// the write (matter.js takes it before, InteractionServer.ts:538-548 at
+// db91886c; this module after, review II owner decision 52), so without
 // the bound a session could hold one attribute it may write per exchange
 // id (review II, R2-P1-req-03, owner decision 30; by_design
 // BD-chip-ChunkedWritesBounded). A controller runs
@@ -369,8 +369,8 @@ func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 // and timed deadlines do, not at [writeTxTTL] — so a session's holds and
 // its count against [maxChunkedWritesPerSession] do not outlive it (review
 // II, R2-P1-dr-req-02). matter.js releases a chunked write's holds when
-// handleWriteRequest leaves its scope (InteractionServer.ts:460-469 at
-// db021da0), which the session's force-close ends.
+// handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
+// db91886c), which the session's force-close ends.
 func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	r.writeTxs.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {

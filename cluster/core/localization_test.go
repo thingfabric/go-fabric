@@ -80,7 +80,7 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 }
 
 // TestParityMatterJS_TimeFormatLocalization: the server has CalendarFormat
-// (matter.js TimeFormatLocalizationServer.ts:16 at b25ed960),
+// (matter.js TimeFormatLocalizationServer.ts:16 at db91886c),
 // SupportedCalendarTypes defaults to [ActiveCalendarType] (:24-28), and a
 // written ActiveCalendarType outside it is CONSTRAINT_ERROR (chip
 // TimeFormatLocalizationCluster.cpp:138-141).
@@ -134,7 +134,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	}
 	// Gregorian is the held ActiveCalendarType: its write reaches no Sink
 	// and persists nothing (matter.js observes and stores no equal field,
-	// Datasource.ts:1406-1407, :1447-1451 and :1479 at db021da0).
+	// Datasource.ts:1615-1616, :1663-1667 and :1695 at db91886c).
 	if want := []write{{tfldef.AttrHourFormat, uint8(tfldef.HourFormatV12Hr)}, {tfldef.AttrHourFormat, uint8(tfldef.HourFormatV24Hr)}}; !slices.Equal(written, want) {
 		t.Errorf("persisted %v, want %v", written, want)
 	}
@@ -151,7 +151,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 
 // TestParityMatterJS_UnitLocalization: TemperatureUnit defaults to Celsius
 // and SupportedTemperatureUnits to [Celsius, Fahrenheit] (matter.js
-// UnitLocalizationServer.ts:17-23, :29-31 at b25ed960); a written unit
+// UnitLocalizationServer.ts:17-23, :29-31 at db91886c); a written unit
 // outside the supported list is CONSTRAINT_ERROR (the "in" constraint,
 // unit-localization.element.ts:24-27 at db91886c; chip
 // UnitLocalizationCluster.cpp:105-115).

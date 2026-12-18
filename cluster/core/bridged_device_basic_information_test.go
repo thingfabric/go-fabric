@@ -166,7 +166,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
-	// (constraint.ts:200-211 at db021da0) and the root cluster does
+	// (constraint.ts:204-215 at db91886c) and the root cluster does
 	// (W3-clucore-01); it used to be FAILURE.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
@@ -212,7 +212,7 @@ func TestBridgedBasicInfo_SetReachableChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	changed := b.SetReachable(false)
+	changed := b.SetReachable(context.Background(), false)
 	if !changed {
 		t.Fatal("SetReachable(false) from true: expected changed=true")
 	}
@@ -226,7 +226,7 @@ func TestBridgedBasicInfo_SetReachableSameValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	changed := b.SetReachable(true)
+	changed := b.SetReachable(context.Background(), true)
 	if changed {
 		t.Fatal("SetReachable(true) from true: expected changed=false")
 	}
@@ -240,7 +240,7 @@ func TestBridgedBasicInfo_SetReachableReflectedInRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	b.SetReachable(false)
+	b.SetReachable(context.Background(), false)
 	v, ok := b.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0011)
 	if !ok {
 		t.Fatal("Reachable: ok=false")
@@ -261,7 +261,7 @@ func TestBridgedBasicInfo_ConcurrentReadSetReachable(t *testing.T) {
 	for i := range goroutines {
 		go func(i int) {
 			defer wg.Done()
-			b.SetReachable(i%2 == 0)
+			b.SetReachable(context.Background(), i%2 == 0)
 		}(i)
 		go func() {
 			defer wg.Done()
@@ -288,7 +288,7 @@ type fakeEmitter struct {
 	events []recordedEvent
 }
 
-func (f *fakeEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (f *fakeEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.events = append(f.events, recordedEvent{endpoint: endpoint, cluster: clusterID, event: event, data: data, priority: priority})
@@ -313,7 +313,7 @@ func TestBridgedBasicInfo_SetReachableEmitsReachableChanged(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(7)
 
-	if changed := b.SetReachable(false); !changed {
+	if changed := b.SetReachable(context.Background(), false); !changed {
 		t.Fatal("SetReachable(false) from true: expected changed=true")
 	}
 	emitter.mu.Lock()
@@ -359,7 +359,7 @@ func TestBridgedBasicInfo_SetReachableNoEmitOnSameValue(t *testing.T) {
 	emitter := &fakeEmitter{}
 	b.SetMatterEventEmitter(emitter)
 
-	if changed := b.SetReachable(true); changed {
+	if changed := b.SetReachable(context.Background(), true); changed {
 		t.Fatal("SetReachable(true) from true: expected changed=false")
 	}
 	emitter.mu.Lock()
@@ -382,7 +382,7 @@ func TestBridgedBasicInfo_SetReachableNoEmitterIsSafe(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewBridgedDeviceBasicInformation: %v", err)
 	}
-	if changed := b.SetReachable(false); !changed {
+	if changed := b.SetReachable(context.Background(), false); !changed {
 		t.Fatal("SetReachable(false) without emitter: expected changed=true")
 	}
 }

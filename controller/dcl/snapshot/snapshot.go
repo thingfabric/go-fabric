@@ -9,7 +9,7 @@
 // matter.js's DclCertificateService (options.seed.paaRoots and
 // options.seed.cdSigners, consumed by #consumeCertSeed,
 // packages/protocol/src/dcl/DclCertificateService.ts:344-348, :1466-1536
-// at db021da0; the manifest's fields are SeedTypes.ts SeedSource and
+// at db91886c; the manifest's fields are SeedTypes.ts SeedSource and
 // CertSeedEntry), as a [attestation.PAAStore] of its own that
 // attestation.Trust layers with the online controller/dcl.CertificateStore.
 //

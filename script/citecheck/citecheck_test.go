@@ -224,7 +224,14 @@ import (
 // citation, which closes its drift row: 386.
 // #817 point 3: the SessionManager citation of client/peer/set.go moves
 // to the pin, which closes its fabricFor drift row: 385.
-const citecheckDriftRatchet = 385
+// #822, the 138 reset comment blocks lifted to the pin (Fable,
+// fable-822-blocks-1/2): four rows close at the lines Fable located —
+// client/interaction/write.go (InteractionMessenger.ts, StatusResponse),
+// cluster/thermo/thermostat_server.go (thermostat-cluster.element.ts,
+// SetpointRaiseLowerModeEnum), mdns/records.go (MdnsTest.ts,
+// expectMessage) and script/clustergen/hull.go (Datasource.ts,
+// $Changed): 381 (measured by make cite-report).
+const citecheckDriftRatchet = 381
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -379,7 +386,24 @@ const citecheckDriftRatchet = 385
 // 2927 with #817 point 3: the matter.js citations of client/peer,
 // client/discovery and controller/client/sqlstore read at the pin
 // db91886c (Fable, fable-817-pins; measured by make cite-report).
-const citecheckOffPinRatchet = 2927
+// 299 with #822: the head citations lifted to the pin db91886c (Fable,
+// fable-822-part1/part2/bare; block-identical ranges by script, a sample
+// of 40 read), and the bare sub-citations of a sentence lifted with its
+// head where the comment block cites one file only, or the sub follows its
+// head directly, at the range the old lines stand at the pin (Fable review,
+// rev/subs.py). The 138 comment blocks whose subs could not be lifted
+// without a read were then read whole (Fable, fable-822-blocks-1/2: each
+// bare sub bound to its file, its lines located at the pin) and lifted,
+// all but this file's own history comment: 11 (measured by make
+// cite-report). They stay at their old commit on purpose: the seven
+// b25ed960 citations of the history comment above (lines 142-178), which
+// record what a past step cited and where; the test port's head in
+// controller/client/connection_state_address_parity_matterjs_test.go,
+// which names the commit #4808's cases were added at (db021da0); and
+// three in internal/chipdm/levels_acknowledged.go, which names the
+// GetRelayStatusLogResponse of v0.13.0, v0.14.0 and v0.16.0, which the pin
+// no longer has.
+const citecheckOffPinRatchet = 11
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -78,7 +78,7 @@ func TestDiagnoseMDNSHoldsNoGateAcrossTheCache(t *testing.T) {
 
 	entered, release, observed := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	c.OnDiagnosticEvent(func(e diagevent.Event) {
+	c.OnDiagnosticEvent(func(_ context.Context, e diagevent.Event) {
 		if e.Kind != diagevent.KindDiscovery {
 			return
 		}

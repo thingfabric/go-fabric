@@ -66,7 +66,7 @@ func RetransmissionIntervalPadded(n int, p Intervals, peerActive bool, rand01 fl
 // would wrap that to a negative wait the timer fires at once. JavaScript
 // numbers grow to Infinity instead and the cap then applies: mirrors
 // matter.js MRP.ts:188 (backoff += fixedBackoff) and
-// MessageExchange.ts:1288-1296 at db021da0 (+ initialRetransmissionTime,
+// MessageExchange.ts:1310-1318 at db91886c (+ initialRetransmissionTime,
 // then Duration.min with the cap).
 func satAdd(a, b time.Duration) time.Duration {
 	if b > 0 && a > math.MaxInt64-b {

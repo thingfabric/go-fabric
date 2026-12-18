@@ -165,9 +165,9 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 // mandatory field: the entry is discarded, as matter.js discards an invoke
 // response without its mandated payload when commandFields is undefined
 // and the response schema is not TlvVoid
-// (packages/protocol/src/action/client/ClientInteraction.ts:571-576 at
-// b25ed960); the command then has no response, which the client reports
-// as NoCommandResponse (:636-664; decision 535).
+// (packages/protocol/src/action/client/ClientInteraction.ts:572-577 at
+// db91886c); the command then has no response, which the client reports
+// as NoCommandResponse (:637-665; decision 535).
 func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (ent InvokeResponseEntry, keep bool, err error) {
 	members := 0
 	discard := false
@@ -211,9 +211,9 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			// response as well, every command of it: matter.js's invoke
 			// throws from the response's decodeTlv, whatever the error's
 			// class, and maps none to a per-command status
-			// (packages/protocol/src/action/client/ClientInteraction.ts:578
-			// at b25ed960, no catch in #invokeSingle; #executeBatch rejects
-			// every pending command of the batch, :1005-1010; R2-C2-wire-0551,
+			// (packages/protocol/src/action/client/ClientInteraction.ts:579
+			// at db91886c, no catch in #invokeSingle; #executeBatch rejects
+			// every pending command of the batch, :1006-1011; R2-C2-wire-0551,
 			// decision 531).
 			if inv.fieldsReject != nil {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: fields: %w",

@@ -186,7 +186,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 		f := newOTAFixture(t, nil)
 		f.query(t, 7, bdxQuery())
 		f.apply(t, unknownToken, 2)
-		a := f.p.mgr.AttemptFor(otaTestPeer, unknownToken)
+		a := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, unknownToken)
 		if a == nil || a.Status() != OTAUpdateApplying || !a.Answered() {
 			t.Fatalf("attempt %v", a)
 		}
@@ -243,7 +243,7 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 			if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed || a.DelayedActionTime != tc.want {
 				t.Errorf("ApplyUpdateResponse %+v, want Proceed %d", a, tc.want)
 			}
-			if a := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken); a == nil || a.ApplyDelay() != time.Duration(tc.want)*time.Second {
+			if a := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken); a == nil || a.ApplyDelay() != time.Duration(tc.want)*time.Second {
 				t.Errorf("the attempt applies with %v, want %d s", a.ApplyDelay(), tc.want)
 			}
 		})
@@ -256,7 +256,7 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 		f := newOTAFixture(t, func(c *OTAProviderConfig) { c.ApplyDelay = time.Hour })
 		r := f.query(t, 7, bdxQuery())
 		f.apply(t, *r.UpdateToken, 2)
-		a := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
+		a := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 		if a.IsStale(f.clock.Now().Add(time.Hour + 14*time.Minute)) {
 			t.Error("stale within the apply delay and the progress timeout")
 		}
@@ -332,7 +332,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			if tc.stale {
 				f.clock.Advance(16 * time.Minute)
 			}
-			first := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
+			first := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 			second := f.query(t, datatype.SessionID(tc.querySession), bdxQuery())
 			if admitted := second.Status == provdef.StatusUpdateAvailable; admitted != tc.admitted {
 				t.Fatalf("second query %+v, admitted %v", second, tc.admitted)
@@ -367,7 +367,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts
-// :4733, :5547 and :6290 at b25ed960: a query whose attempt ends while the
+// :4733, :5547 and :6290 at db91886c: a query whose attempt ends while the
 // consent is asked for answers NotAvailable without a status of its own
 // (offerUpdate false, SoftwareUpdateManager.ts:1754-1761), and one whose
 // consent is granted reports Querying for its offer.
@@ -419,7 +419,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	})
 
 	// Delegation is off by default (SoftwareUpdateManager.ts:2171 at
-	// b25ed960, mayDelegateConsentTo :638-647). Off, an image that needs a
+	// db91886c, mayDelegateConsentTo :638-647). Off, an image that needs a
 	// consent is not delegated to a requestor that can consent: the
 	// provider asks its consent port, which without one declines —
 	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:201-231, the default
@@ -450,7 +450,7 @@ func TestParityMatterJS_OTAProviderUpdateApplied(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
 	r := f.query(t, 7, bdxQuery())
-	a := f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken)
+	a := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
 	notify := func(token []byte) {
 		if _, err := f.p.MatterInvoke(otaCtx(7), provdef.CmdNotifyUpdateApplied, provdef.NotifyUpdateAppliedRequest{UpdateToken: token, SoftwareVersion: 2}); err != nil {
 			t.Fatal(err)
@@ -461,7 +461,7 @@ func TestParityMatterJS_OTAProviderUpdateApplied(t *testing.T) {
 		t.Fatal("an unknown token ended the attempt")
 	}
 	notify(*r.UpdateToken)
-	if !a.Ended() || a.Status() != OTAUpdateDone || f.p.mgr.AttemptFor(otaTestPeer, *r.UpdateToken) != nil {
+	if !a.Ended() || a.Status() != OTAUpdateDone || f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken) != nil {
 		t.Errorf("attempt ended %v, status %v", a.Ended(), a.Status())
 	}
 }

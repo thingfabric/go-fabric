@@ -135,11 +135,11 @@ type ClusterServer interface {
 	// port (a Sink) the host is told writes through was called. Such a write
 	// advances no DataVersion and is reported to no subscriber, as matter.js
 	// advances a datasource's version only for a commit that changed a value
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-	// db021da0), tells no one of a commit that changed none (postCommit,
-	// :1287-1289), holds an equal value as no change (:1479, oldval ===
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+	// db91886c), tells no one of a commit that changed none (postCommit,
+	// :1495-1497), holds an equal value as no change (:1695, oldval ===
 	// newval or isDeepEqual) and notes a property in a commit's change list
-	// only when its value differs (:1476-1484). A list written as the list
+	// only when its value differs (:1692-1700). A list written as the list
 	// the server holds is no change; an appended element always is.
 	//
 	// A write that stored, or one the server cannot tell, names the written
@@ -531,12 +531,18 @@ func builtinMeasurementKinds() map[MeasurementClass]MeasurementKind {
 //
 // Units are the ones the host reports, converted at the cluster boundary:
 // watts, volts, milliamperes, hertz, watt-hours.
+//
+// The five readings are provider reads: the cluster server calls them while
+// it answers a read, under the request's ctx with its cancellation and the
+// reading subject (an [InternalSubject] for a local read), so a host that
+// answers with I/O stops when the reader has gone. HasEnergy is read at
+// assembly and takes none.
 type ElectricalReadings interface {
-	ActivePower() (value float64, observed bool)
-	Voltage() (value float64, observed bool)
-	Current() (value float64, observed bool)
-	Frequency() (value float64, observed bool)
-	Energy() (value float64, observed bool)
+	ActivePower(ctx context.Context) (value float64, observed bool)
+	Voltage(ctx context.Context) (value float64, observed bool)
+	Current(ctx context.Context) (value float64, observed bool)
+	Frequency(ctx context.Context) (value float64, observed bool)
+	Energy(ctx context.Context) (value float64, observed bool)
 
 	// HasEnergy reports whether the source carries an energy counter at all.
 	// The cluster layer decides the endpoint's ServerList from this, never
@@ -585,9 +591,13 @@ type MeasurementSource interface {
 //
 // Unit conversion to the Matter wire scale is done by the cluster
 // server, not the model — the model's unit is the canonical one.
+//
+// MatterFloatValue is a provider read: the cluster server calls it while it
+// answers a read, under the request's ctx with its cancellation and the
+// reading subject (an [InternalSubject] for a local read).
 type FloatMeasurementSource interface {
 	MeasurementSource
-	MatterFloatValue() (value float64, observed bool)
+	MatterFloatValue(ctx context.Context) (value float64, observed bool)
 }
 
 // BoolMeasurementSource is the typed read surface for boolean
@@ -603,9 +613,13 @@ type FloatMeasurementSource interface {
 // on the host side chose the parameter set so
 // the boolean polarity matches Matter's expectation; cluster servers
 // therefore pass the value through verbatim.
+//
+// MatterBoolValue is a provider read, as [FloatMeasurementSource]'s
+// MatterFloatValue is: under the request's ctx with its cancellation and
+// the reading subject.
 type BoolMeasurementSource interface {
 	MeasurementSource
-	MatterBoolValue() (value, observed bool)
+	MatterBoolValue(ctx context.Context) (value, observed bool)
 }
 
 // OccupancyDetector is a sensing technology of an occupancy sensor, one
@@ -776,8 +790,12 @@ type ConcentrationReadings struct {
 // [ConcentrationSelectionSource] that supplies its [ConcentrationReadings].
 // A source that selects Level, Peak or Average without it reads Unknown
 // and null.
+//
+// MatterConcentrationReadings is a provider read, as
+// [FloatMeasurementSource]'s MatterFloatValue is: under the request's ctx
+// with its cancellation and the reading subject.
 type ConcentrationReadingsSource interface {
-	MatterConcentrationReadings() ConcentrationReadings
+	MatterConcentrationReadings(ctx context.Context) ConcentrationReadings
 }
 
 // ChangeNotifier is the push-side complement to the read-side
@@ -789,11 +807,24 @@ type ConcentrationReadingsSource interface {
 //
 // Mirrors matter.js's reactor-style observation of
 // `events.<attr>$Changed` (see matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts:480-483 at
-// db021da0 for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts:962-965 at
+// db91886c for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
 // Without this push path the Subscribe engine emits only empty
 // heartbeats and Apple Home shows bridged sensors as "not responding"
 // shortly after the initial ReportData expires.
+//
+// cb takes the context of the change, first, as matter.js hands every
+// `ChangedObservable` observer (an attribute's $Changed event) the
+// change's context
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at
+// db91886c). The source decides it: a change a controller's request made
+// is reported with that request's context, one the host made with the
+// context of the host's own work. The module strips its cancellation and
+// deadline before it acts on it ([context.WithoutCancel]): a context the
+// host hands in never ends, shortens or defers the module's work for the
+// change (concept v15 §B, invariant I). The bridge advances the version
+// and marks the attributes dirty under it; the report itself goes out
+// under the subscription's own context.
 //
 // Returns an unsubscribe closure; idempotent — calling it more than
 // once is a no-op. The closure is the only safe way to detach the
@@ -811,7 +842,7 @@ type ConcentrationReadingsSource interface {
 // unsubscribe closure (the bridge's Reassemble, AttachSubscriptionManager):
 // the second wiring would wait for the first on the same goroutine.
 type ChangeNotifier interface {
-	OnMatterValueChanged(cb func()) (unsubscribe func())
+	OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func())
 }
 
 // AttributeChangeNotifier is the optional capability of a [ClusterServer]
@@ -819,8 +850,8 @@ type ChangeNotifier interface {
 // and therefore knows exactly which of its attributes moved. It reports
 // every change at once, whoever made it, as the matter.js Datasource
 // queues a notification for each committed change
-// (packages/node/src/behavior/state/managed/Datasource.ts:1487-1492 at
-// db021da0; review II, R2-P6-doc-2906):
+// (packages/node/src/behavior/state/managed/Datasource.ts:1703-1708 at
+// db91886c; review II, R2-P6-doc-2906):
 // the host's OnChanged is subscribed here. The bridge subscribes to it at
 // reassembly for every bridged endpoint — to [AttributeReportNotifier]
 // instead when the server implements that — and on a fire it advances
@@ -842,9 +873,47 @@ type ChangeNotifier interface {
 // a server that cannot tell reports [OriginUnknown]. The ids are the
 // listener's own.
 //
+// cb takes the context of the change, first — matter.js hands every
+// `ChangedObservable` observer (an attribute's $Changed event) the
+// change's context, the session of the transaction that committed it
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at db91886c;
+// state/managed/Datasource.ts:1702-1708 queues it as the notification's
+// last parameter) — and runs after the change is committed, as matter.js
+// emits the changed events post-commit in `emitChanged`
+// (Datasource.ts:1512-1533). Which context
+// (concept v15 §D):
+//
+//   - a change a controller's write made, and one a command made on a
+//     server that reports under the request's context (the hand-written
+//     core servers — Operational Credentials, Access Control, General
+//     Commissioning): the request's context without its cancellation and
+//     deadline ([context.WithoutCancel]) — the host's HandlerContext
+//     values, the accessing subject, the origin;
+//   - a change a command made on a server that stores through specserver
+//     (SetAttributesFrom, Begin, EmitEvent — every generated and kit
+//     server): the request's context as the module's host-call entry left
+//     it — the host's HandlerContext values, no accessing subject; the
+//     origin is in [Change].Origin;
+//   - a host's change (a typed server's Set, MarkChanged, a kit server's
+//     host method): the context the host passed, as the module's host-call
+//     entry left it — cancel-free, with no module request value;
+//   - a change no request made (a timer, a transition's step): the arming
+//     call's host values, cancel-free, as the module's host-call entry
+//     leaves them — no accessing subject; a server whose observers read
+//     the origin keeps the arming request's — a change with no request
+//     at all (an interface watcher's poll, an assembly-time stamp) carries
+//     no values at the server, and the bridge's hook — so the node's and
+//     the controller's observers — gets the run's values for it; before
+//     the node's or controller's first Start those run values are the
+//     background context's.
+//
+// The cancellation is stripped once, where the module tells its
+// listeners, before any listener runs. Unlike matter.js's, the context
+// is never nil.
+//
 // Returns an unsubscribe closure; calling it more than once is a no-op.
 type AttributeChangeNotifier interface {
-	OnAttributeChange(cb func(change Change)) (unsubscribe func())
+	OnAttributeChange(cb func(ctx context.Context, change Change)) (unsubscribe func())
 }
 
 // AttributeReportNotifier is the optional capability of an
@@ -860,8 +929,8 @@ type AttributeChangeNotifier interface {
 // server implements it, and advances the cluster's DataVersion from
 // [AttributeChangeNotifier.OnAttributeChange], when the change happens, as
 // matter.js advances it at the commit
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0). Mirrors matter.js's OnlineEvent.online — the observable "that
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c). Mirrors matter.js's OnlineEvent.online — the observable "that
 // emits only those events conveyed between nodes", the event itself
 // normally and its QuietObservable for a server-side quieter element
 // (packages/node/src/behavior/Events.ts:231-239, :269-300;
@@ -873,9 +942,14 @@ type AttributeChangeNotifier interface {
 // forwards OnAttributeReport too, or the bridge reports every change of
 // a quieter attribute at once.
 //
+// cb takes the context of the change, first, as
+// [AttributeChangeNotifier] states it; a quieter attribute's deferred
+// report, which a throttle's timer sends, takes the context of the last
+// change it carries, cancel-free.
+//
 // Returns an unsubscribe closure; calling it more than once is a no-op.
 type AttributeReportNotifier interface {
-	OnAttributeReport(cb func(change Change)) (unsubscribe func())
+	OnAttributeReport(cb func(ctx context.Context, change Change)) (unsubscribe func())
 }
 
 // Lifecycle is the optional capability of a [ClusterServer] that owns
@@ -957,8 +1031,27 @@ const (
 // SubscribeRequest) — and then no sooner than the subscription's
 // MinIntervalFloor after the last report, as an attribute change. An
 // emitter cannot make an event jump that floor.
+//
+// ctx is the context of the work that emits the event — matter.js
+// declares an event observer's last parameter the emitter's ActionContext
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at db91886c),
+// and a reactor takes it from the emission's last argument and runs in
+// it (packages/node/src/behavior/internal/Reactors.ts:305,312):
+// a controller request's for an event a write raises or a command raises
+// on a server that emits under the request's context (the hand-written
+// core servers), the request's as the module's host-call entry left it
+// (host values, no accessing subject) for one a command raises through
+// specserver's EmitEvent, the host's as that entry left it for one the
+// host records, the arming call's host values for one a timer raises; an
+// event with no request at all carries no values at the server, and the
+// bridge's hook — so the node's observers — gets the run's values for
+// it. The emitter strips its cancellation and deadline
+// before it records the event ([context.WithoutCancel]): an event is
+// recorded whatever becomes of the request (concept v15 §B, invariant I).
+// The event log and every event observer behind the emitter see it; the
+// report goes out under the subscription's own context.
 type EventEmitter interface {
-	MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
+	MatterEmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
 }
 
 // EventReceiver is implemented by cluster servers that emit

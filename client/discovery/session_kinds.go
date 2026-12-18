@@ -61,14 +61,17 @@ func (k *instanceKind) onStop(*Session[Candidate]) {}
 // cancelled — matter.js ContinuousDiscovery (ContinuousDiscovery.ts:18-44):
 // found, when set, is called as each device is found (the discovered
 // observable, :30-32); the result lists them when a timeout bounds the
-// search and is empty otherwise (:34-40).
-func FindAll(ctx context.Context, transports []Transport, opts SessionOptions, found func(Candidate)) *Session[[]Candidate] {
-	return start[[]Candidate](ctx, &continuousKind{bounded: opts.Timeout > 0, found: found}, transports, opts, describe(opts.Identifier))
+// search and is empty otherwise (:34-40). found gets ctx without its
+// cancellation: a notification, which the search's own ctx keeps
+// governing.
+func FindAll(ctx context.Context, transports []Transport, opts SessionOptions, found func(ctx context.Context, c Candidate)) *Session[[]Candidate] {
+	return start[[]Candidate](ctx, &continuousKind{ctx: context.WithoutCancel(ctx), bounded: opts.Timeout > 0, found: found}, transports, opts, describe(opts.Identifier))
 }
 
 type continuousKind struct {
+	ctx     context.Context //nolint:containedctx // FindAll's values for found
 	bounded bool
-	found   func(Candidate)
+	found   func(context.Context, Candidate)
 	mu      sync.Mutex
 	result  []Candidate
 }
@@ -80,7 +83,7 @@ func (k *continuousKind) onDiscovered(_ *Session[[]Candidate], c Candidate) {
 		k.mu.Unlock()
 	}
 	if k.found != nil {
-		k.found(c)
+		k.found(k.ctx, c)
 	}
 }
 
@@ -178,6 +181,10 @@ type Attempt[W any] func(ctx context.Context, c Candidate, win func() bool) (W, 
 
 // attemptKey is the context key of a race attempt's [attemptMark].
 type attemptKey struct{}
+
+// ModuleRequestKey marks attemptKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (attemptKey) ModuleRequestKey() {}
 
 // attemptMark is what [AttemptAnswered] finds in an attempt's context.
 type attemptMark struct{ answered func() }

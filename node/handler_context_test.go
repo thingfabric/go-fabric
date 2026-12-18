@@ -5,10 +5,15 @@ package node_test
 
 import (
 	"context"
+	"errors"
+	"net"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -17,8 +22,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -196,15 +203,139 @@ func TestNodeHandlerContextCannotCancel(t *testing.T) {
 	wantSurfaces(t, "On, Off", sink.take(), true, false)
 }
 
-// TestNodeHandlerContextNilFailsStart: a hook that returns nil is a
-// programming error Start reports before it serves.
-func TestNodeHandlerContextNilFailsStart(t *testing.T) {
+// TestNodeHandlerContextNilFailsNew: a hook that returns nil is a
+// configuration error New reports before it opens anything (concept v15
+// §D: the hook is called once, by New, as the controller's).
+func TestNodeHandlerContextNilFailsNew(t *testing.T) {
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.HandlerContext = func(context.Context) context.Context { return nil }
+	n, err := node.New(t.Context(), cfg)
+	if err == nil {
+		_ = n.Stop(t.Context())
+		t.Fatal("New built a node under a nil handler context")
+	}
+	if !errors.Is(err, node.ErrInvalidConfig) {
+		t.Fatalf("New: %v, want ErrInvalidConfig", err)
+	}
+}
+
+// TestNodeHandlerContextCalledOnceByNew: the hook runs once per node — in
+// New — however often the node starts: a Start that fails (its port held
+// by another socket) and the Start that then succeeds call it no more, and
+// the served handlers still carry its values (concept v15 §D, A7).
+func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	var calls atomic.Int32
+	held, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := minimalConfig(nil)
+	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
+	cfg.Network.Listen = held.LocalAddr().String()
+	cfg.HandlerContext = func(ctx context.Context) context.Context {
+		calls.Add(1)
+		return stamped(ctx)
+	}
 	n := newNode(t, cfg)
-	if err := n.Start(t.Context()); err == nil {
-		t.Fatal("Start served under a nil handler context")
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("New called the hook %d times, want 1", got)
+	}
+	sink := &surfaceSink{}
+	lamp, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Aggregator().Add(ctx, &sinkPlug{key: "lamp", srv: lamp}); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(ctx); err == nil {
+		_ = held.Close()
+		t.Fatal("Start on a held port succeeded")
+	}
+	if err := held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(ctx); err != nil {
+		t.Fatalf("the second Start: %v", err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("New, a failed Start and a Start called the hook %d times, want 1", got)
+	}
+
+	// The served handlers carry the hook's values: an Invoke on the
+	// bridged lamp reaches its sink under them.
+	var ep datatype.EndpointNumber
+	for _, b := range n.Bridge().Topology().Bridged() {
+		if b.SourceKey != nil && b.SourceKey.String() == "lamp" {
+			ep = b.ID
+		}
+	}
+	if ep == 0 {
+		t.Fatal("the lamp has no endpoint")
+	}
+	c := bridgetest.Dial(t, n.Bridge().LocalAddr(), commissionerOptions())
+	s, err := c.Commission(ctx)
+	if err != nil {
+		t.Fatalf("Commission: %v", err)
+	}
+	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}, nil); err != nil {
+		t.Fatalf("On: %v", err)
+	}
+	wantSurfaces(t, "On after the retried Start", sink.take(), true)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("serving called the hook again: %d calls, want 1", got)
+	}
+}
+
+// sinkPlug is a bridged plug serving one OnOff server.
+type sinkPlug struct {
+	key string
+	srv *onoff.Server
+}
+
+func (p *sinkPlug) Spec() endpoint.Spec {
+	return endpoint.Spec{StableKey: endpoint.StringKey(p.key), DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p}
+}
+
+func (*sinkPlug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
+
+func (p *sinkPlug) MatterClusterServers() []contract.ClusterServer {
+	return []contract.ClusterServer{p.srv}
+}
+
+// TestNodeHandlerContextReachesClientStackReports: a report a peer pushes
+// on a subscription of the node's own client stack (a bound light's
+// sustained subscription, opened through the binding's interaction)
+// reaches the host's Updated under the hook's values — the stack's
+// SubscriptionsConfig.BaseContext is the node's handler base — and the
+// hook still ran once for the node (concept v15 §D, the client-stack gap).
+func TestNodeHandlerContextReachesClientStackReports(t *testing.T) {
+	holdSite(t)
+	var calls atomic.Int32
+	s := boundLightWith(t, bqOptions{client: true, configure: func(cfg *node.Config) {
+		cfg.HandlerContext = func(ctx context.Context) context.Context {
+			calls.Add(1)
+			return stamped(ctx)
+		}
+	}})
+	s.subscribeToOnOff(t)
+	s.switchLight(t, true)
+	s.mu.Lock()
+	surfaces := slices.Clone(s.surfaces)
+	s.mu.Unlock()
+	if len(surfaces) < 2 {
+		t.Fatalf("reports %q, want the priming report and the switch's", surfaces)
+	}
+	for i, got := range surfaces {
+		if got != "matter" {
+			t.Fatalf("report %d delivered under surface %q, want %q (all: %q)", i, got, "matter", surfaces)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("the switch's hook ran %d times, want 1 (New)", got)
 	}
 }
 

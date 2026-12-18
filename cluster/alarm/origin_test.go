@@ -32,7 +32,7 @@ func TestSmokeCoAlarmOrigins(t *testing.T) {
 	srv := newFull(t, d)
 
 	muted := smokedef.MuteStateMuted
-	if err := wrapseam.Wrap[smokedef.Server](srv).Set(smokedef.Patch{DeviceMuted: &muted}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[smokedef.Server](srv).Set(context.Background(), smokedef.Patch{DeviceMuted: &muted}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); err != nil || d.selfTests != 1 {

@@ -141,7 +141,7 @@ func part(t *testing.T, owner *Device, name string, conds []string, with ...Decl
 // (namespace 0x44, tag 0x06), ClosurePanelTag.Lift (0x45, 0x00) and
 // CommodityTariffCommodityTag.ElectricalEnergy (0x0D, 0x00), the ids of
 // packages/node/src/tags/{ClosureTag,ClosurePanelTag,
-// CommodityTariffCommodityTag}.ts at db021da0.
+// CommodityTariffCommodityTag}.ts at db91886c.
 var fixtureTags = map[string][]SemanticTag{
 	"Closure":                {closureDoorTag},
 	"ClosurePanel":           {{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x00}},

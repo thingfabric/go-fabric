@@ -5,9 +5,9 @@ package bridge
 
 // An attribute change and an event that are due together reach the
 // subscriber in one ReportData: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:539-555 at db021da0
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at db91886c
 // (#sendUpdate takes the attribute filter and the events' minimum number
-// in one pass and calls #sendUpdateMessage once) and :860-887, :926-936
+// in one pass and calls #sendUpdateMessage once) and :898-925, :964-974
 // (#iterateDataUpdate yields the attributes, then the events, into one
 // DataReport). matter.js has no test for it at that commit; this one is
 // the module's own (review II, W2-conc-04).
@@ -130,7 +130,7 @@ func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 		sub.TouchLastReport(t0)
 
 		// A critical event and an attribute change, 200 ms after the last report.
-		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
+		b.EmitEvent(context.Background(), attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
 		m.OnAttributeChanged(attrPath)
 
 		subscriptionseam.Of(m).Tick(context.Background(), t0.Add(200*time.Millisecond))

@@ -173,7 +173,7 @@ func (f *psFixture) sessions() []wrdef.WebRTCSessionStruct {
 	return slices.Clone(f.requestor)
 }
 
-func (f *psFixture) upsert(s wrdef.WebRTCSessionStruct) error {
+func (f *psFixture) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if i := slices.IndexFunc(f.requestor, func(o wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(o) == wrdef.KeyOf(s) }); i >= 0 {
@@ -184,7 +184,7 @@ func (f *psFixture) upsert(s wrdef.WebRTCSessionStruct) error {
 	return nil
 }
 
-func (f *psFixture) remove(k wrdef.SessionKey) {
+func (f *psFixture) remove(_ context.Context, k wrdef.SessionKey) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requestor = slices.DeleteFunc(f.requestor, func(o wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(o) == k })
@@ -224,7 +224,7 @@ func newPSFixture() *psFixture {
 	f := &psFixture{camera: map[uint16][]sessionPeer{psEndpoint: {}}}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	log := slog.New(slog.DiscardHandler)
-	s := &Service{log: log, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, image: f, localNodeID: func() datatype.NodeID { return datatype.NodeID(psServer) }}
+	s := &Service{life: context.Background(), log: log, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, image: f, localNodeID: func() datatype.NodeID { return datatype.NodeID(psServer) }}
 	s.m = newManager(&fakeIO{}, clk, log)
 	s.reported = func(node datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 		ids := make([]string, 0, len(present))
@@ -238,7 +238,7 @@ func newPSFixture() *psFixture {
 	}
 	s.w = newSessionWatch(context.Background(), serviceWatch{s}, clk, log)
 	s.ps = &providerSessions{nodes: f, requestor: f, fabricIndex: datatype.FabricIndex(psFabric), watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
-	s.cfg.Observer.Signal = func(sig controller.CameraSignal) {
+	s.cfg.Observer.Signal = func(_ context.Context, sig controller.CameraSignal) {
 		f.mu.Lock()
 		f.signals = append(f.signals, sig)
 		f.mu.Unlock()
@@ -267,7 +267,7 @@ func (f *psFixture) batch() {
 // SDP the service passed on (WebRtcProviderSessionsTest.ts:157-161,
 // matterjs-server at 0bd06f2).
 func (f *psFixture) answerSDP(s wrdef.WebRTCSessionStruct) string {
-	f.svc.onSignal(controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})
+	f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.signals[len(f.signals)-1].SDP
@@ -295,7 +295,7 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 		f := newPSFixture()
 		f.pastFirstBatch()
 		f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{3, datatype.NodeID(psServer)}})
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 3 }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 3 }))
 		if got := f.reportsNow(); len(got) != 0 {
 			t.Fatalf("reported before the batch end: %q", got)
 		}
@@ -339,11 +339,11 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 	t.Run("ends a leftover session with UnknownReason, also when the requestor holds its id for another endpoint or fabric", func(t *testing.T) {
 		f := newPSFixture()
 		f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{1, datatype.NodeID(psServer)}, {2, datatype.NodeID(psServer)}, {3, datatype.NodeID(psServer)}})
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 1 }))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) {
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 1 }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) {
 			s.Id, s.PeerEndpointId = 2, datatype.EndpointNumber(psOtherEndpoint)
 		}))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 3, datatype.FabricIndex(psOtherFabric) }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 3, datatype.FabricIndex(psOtherFabric) }))
 		f.batch()
 		want := []string{`endSession:5/1:{"webRtcSessionId":2,"reason":12}`, `endSession:5/1:{"webRtcSessionId":3,"reason":12}`}
 		if got := f.callsNow(); !slices.Equal(got, want) {
@@ -380,9 +380,9 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 	t.Run("forgets a removed node: drops its requestor sessions and sweeps it anew", func(t *testing.T) {
 		f := newPSFixture()
 		f.batch()
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 1 }))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 2, datatype.FabricIndex(psOtherFabric) }))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 3, datatype.NodeID(psOtherCamera) }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 1 }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.FabricIndex = 2, datatype.FabricIndex(psOtherFabric) }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 3, datatype.NodeID(psOtherCamera) }))
 		f.svc.nodeRemoved(datatype.NodeID(psCamera))
 		f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{7, datatype.NodeID(psServer)}})
 		f.batch()
@@ -488,7 +488,7 @@ func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("keeps the requestor's session on another endpoint when removing one", func(t *testing.T) {
 		f := newPSFixture()
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.PeerEndpointId = datatype.EndpointNumber(psOtherEndpoint) }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.PeerEndpointId = datatype.EndpointNumber(psOtherEndpoint) }))
 		f.svc.ps.removeTracked(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9)
 		if len(f.sessions()) != 1 {
 			t.Errorf("requestor = %v", f.sessions())
@@ -506,14 +506,14 @@ func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 		if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), reOffer(nil)); err != nil {
 			t.Fatal(err)
 		}
-		_ = f.upsert(trackedSession(nil))
+		_ = f.upsert(context.Background(), trackedSession(nil))
 		if got := f.answerSDP(trackedSession(nil)); got != psAnswer {
 			t.Errorf("answer %q", got)
 		}
 	})
 	t.Run("keeps a re-offer of a session the requestor holds", func(t *testing.T) {
 		f := newPSFixture()
-		_ = f.upsert(trackedSession(nil))
+		_ = f.upsert(context.Background(), trackedSession(nil))
 		if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), reOffer(nil)); err != nil {
 			t.Fatal(err)
 		}
@@ -523,7 +523,7 @@ func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("keeps the requestor's entry when a re-offer restates other streams", func(t *testing.T) {
 		f := newPSFixture()
-		_ = f.upsert(trackedSession(nil))
+		_ = f.upsert(context.Background(), trackedSession(nil))
 		usage := wpdef.StreamUsageLiveView
 		if _, err := f.establish(t, datatype.EndpointNumber(psEndpoint), reOffer(func(r *wpdef.ProvideOfferRequest) { r.StreamUsage, r.VideoStreams = &usage, &[]uint16{2} })); err != nil {
 			t.Fatal(err)

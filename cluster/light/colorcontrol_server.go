@@ -436,7 +436,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 
 	s.quiet = map[datatype.AttributeID]*cluster.Quieter{}
 	for _, id := range quietAttributes {
-		s.quiet[id] = &cluster.Quieter{Report: func() { s.changes.ReportFrom(contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		s.quiet[id] = &cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
 	}
 	s.engine = transition.New(transition.Config{
 		Manage:       cfg.ManageTransitions,
@@ -456,7 +456,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 			return s.st.property(name)
 		},
 		Apply:                s.applyChanges,
-		RemainingTimeChanged: func() { s.changes.NotifyFrom(contract.OriginCommand, ccdef.AttrRemainingTime) },
+		RemainingTimeChanged: func() { s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, ccdef.AttrRemainingTime) },
 		Settled: func(name string) {
 			if q := s.quiet[propAttribute[name]]; q != nil {
 				q.EmitNow()
@@ -469,7 +469,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 // initializeColorTemperature applies StartUpColorTemperatureMireds at
 // construction. Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:376-393
-// at db021da0 (initializeColorTemperature, run with the CT feature,
+// at db91886c (initializeColorTemperature, run with the CT feature,
 // :364-366): not after a software update, not on an endpoint an
 // Aggregator owns; a non-null value, cropped to the physical range
 // (#cropColorTemperature), that differs from the cropped current value sets
@@ -498,9 +498,11 @@ func (s *ColorControlServer) initializeColorTemperature() {
 // them, and then StartUpColorTemperatureMireds applied again where New
 // applies it ([ColorControlServer.initializeColorTemperature]), so the
 // server starts as New would have started it with the kept values. The
-// server is not served yet: nothing more is reported.
-func (s *ColorControlServer) RestoreAttributes(patch specserver.Patch) error {
-	if err := s.SetAttributes(patch); err != nil {
+// server is not served yet: nothing more is reported. ctx is the
+// restoring caller's, entered as a host call by
+// [ColorControlServer.SetAttributes].
+func (s *ColorControlServer) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
+	if err := s.SetAttributes(ctx, patch); err != nil {
 		return err
 	}
 	if s.has(ccdef.FeatureColorTemperature) {
@@ -734,10 +736,10 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	s.mu.Unlock()
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
-	// Datasource.ts:1486-1492, and postCommit emits it, :1302-1317, at
-	// db021da0).
+	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
+	// db91886c).
 	if changed {
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), attrID)
+		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	}
 	return changed, nil
 }
@@ -821,7 +823,7 @@ func (s *ColorControlServer) MatterInvalidatesScenes() bool { return s.scenes.Lo
 
 // invalidateScenes is matter.js #invalidateScenes
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts:1913-1916
-// at db021da0), called by MoveToSaturation (:597), MoveToHueAndSaturation
+// at db91886c), called by MoveToSaturation (:597), MoveToHueAndSaturation
 // (:732), MoveToColor (:779), EnhancedMoveToHueAndSaturation (:1079) and
 // ColorLoopSet (:1145), each after #optionsAllowExecution.
 func (s *ColorControlServer) invalidateScenes() {

@@ -137,7 +137,7 @@ func TestOTAAvailableUpdateCompletedLeavesWithDone(t *testing.T) {
 	mgr := r.c.SoftwareUpdates()
 	var mu sync.Mutex
 	withdrawn := 0
-	mgr.Observe(func(ev controller.OTAUpdateEvent) {
+	mgr.Observe(func(_ context.Context, ev controller.OTAUpdateEvent) {
 		if ev.Kind == softwareupdate.UpdateWithdrawn {
 			mu.Lock()
 			withdrawn++

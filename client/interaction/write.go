@@ -118,32 +118,32 @@ func (w WriteStatuses) Err() error {
 var ErrMalformedRequest = errors.New("interaction: malformed request")
 
 // Write writes attributes on a fresh exchange. Mirrors matter.js
-// ClientInteraction.write (ClientInteraction.ts:417-482) with Write()
-// (action/request/Write.ts:49-191) and
+// ClientInteraction.write (ClientInteraction.ts:435-500) with Write()
+// (action/request/Write.ts:51-198) and
 // InteractionClientMessenger.sendWriteCommand
-// (interaction/InteractionMessenger.ts:1269-1317) at db021da0:
+// (interaction/InteractionMessenger.ts:1326-1375) at db91886c:
 //
 //   - a DataVersion needs a concrete endpoint, and a write needs at least
-//     one attribute (Write.ts:70-75, :111-113);
+//     one attribute (Write.ts:73-78, :118-120);
 //   - a list value becomes the empty list (REPLACE-ALL) and one append per
 //     element with a null ListIndex, unless chunking is off or the path is
-//     AccessControl ACL or Extension (Write.ts:155-177);
+//     AccessControl ACL or Extension (Write.ts:162-184);
 //   - a timed write first sends a TimedRequest on the same exchange and
-//     waits for its Success (ClientInteraction.ts:421-423; the timeout
-//     defaults to 10 s, :175);
+//     waits for its Success (ClientInteraction.ts:439-441; the timeout
+//     defaults to 10 s, :194);
 //   - the write goes in WriteRequest messages that each fit the session's
 //     payload and whose WriteResponse — every status at its largest —
 //     fits it too, each answered by its WriteResponse, the statuses
-//     concatenated (sendWriteCommand, InteractionMessenger.ts:1269-1317,
-//     #chunkWriteRequest :1332-1438; [chunkWrite]); a timed or suppressed
+//     concatenated (sendWriteCommand, InteractionMessenger.ts:1326-1375,
+//     #chunkWriteRequest :1390-1498; [chunkWrite]); a timed or suppressed
 //     write that does not fit one message, or a value that fits none, is
 //     an ErrRequestTooLarge before anything is sent;
 //   - with SuppressResponse the send expects an acknowledgement only; a
 //     message in its place is tolerated unless it is a StatusResponse
-//     with an error (InteractionMessenger.ts:1454-1478, the "Matter-SDK bug"
-//     of :1473), and the result is nil (ClientInteraction.ts:434-436);
+//     with an error (InteractionMessenger.ts:1514-1538, the "Matter-SDK bug"
+//     of :1533), and the result is nil (ClientInteraction.ts:452-454);
 //   - otherwise the WriteResponse's statuses are the result, an empty one
-//     an empty result (:437-439).
+//     an empty result (:455-457).
 func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts WriteOptions) (WriteStatuses, error) {
 	req, err := formulateWrite(writes, opts)
 	if err != nil {

@@ -258,18 +258,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -278,17 +293,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -394,10 +411,15 @@ func (s *Server) HandleMoveToClosestFrequency(fn func(ctx context.Context, req M
 // written value differs from the one Options or OnLevel reads; the
 // held value reaches no setter. A write that reaches one counts as a
 // change whether or not the getter shows it when the setter returns.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type LevelSource interface {
-	CurrentLevel() (level uint8, known bool)
-	Options() OptionsBitmap
-	OnLevel() (level uint8, known bool)
+	CurrentLevel(ctx context.Context) (level uint8, known bool)
+	Options(ctx context.Context) OptionsBitmap
+	OnLevel(ctx context.Context) (level uint8, known bool)
 	SetOptions(ctx context.Context, options OptionsBitmap) error
 	SetOnLevel(ctx context.Context, level *uint8) error
 	MoveToLevel(ctx context.Context, req MoveToLevelRequest) error
@@ -424,13 +446,18 @@ type LevelSource interface {
 // the host implements no On/Off port for it. A device declares a
 // NativeRamp or a [LevelSource], not both, and a NativeRamp without
 // Transitions.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type NativeRamp interface {
 	// Level reports the device's current level; known=false is a level
 	// the device has not reported, which reads as null. A level below the
 	// server's MinLevel (a dimmer whose 0 means off) is reported as it is:
 	// the source counts it as at the minimum for an owed switch-off, so a
 	// host need not crop it.
-	Level() (level uint8, known bool)
+	Level(ctx context.Context) (level uint8, known bool)
 	// Ramp drives the device to level over d; d == 0 is at once. withOnOff
 	// marks a "with On/Off" command: the source has already switched the
 	// device on before a ramp away from the minimum and switches it off
@@ -453,6 +480,11 @@ type NativeRamp interface {
 // speaker's volume — returns nil and keeps its level. Stop and
 // StopWithOnOff are unaffected. The request is the generated
 // [MoveRequest], the form a host's [LevelSource] takes too.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type NativeMover interface {
 	MoveLevel(ctx context.Context, req MoveRequest, withOnOff bool) error
 }
@@ -470,6 +502,11 @@ type NativeMover interface {
 // so the interface is a bridged host's affordance; a device without it
 // keeps matter.js's order. A [NativeMover] still takes Move and
 // MoveWithOnOff.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type NativeSwitcher interface {
 	SwitchOn(ctx context.Context, level uint8, d time.Duration) error
 	SwitchOff(ctx context.Context, d time.Duration) error
@@ -481,6 +518,11 @@ type NativeSwitcher interface {
 // effect, and an error refuses the write and keeps the previous values
 // (cluster/levelcontrol NativeConfig.Persist). They start from the
 // declaration's Initial.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type NativePersister interface {
 	PersistLevel(ctx context.Context, options OptionsBitmap, onLevel *uint8) error
 }

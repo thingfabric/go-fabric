@@ -17,8 +17,8 @@ import (
 
 // TestDeclareSelectsNoFeatureParityMatterJS ports "drops all features
 // when invoked with no features" (matter.js
-// packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:56-62
-// at db021da0).
+// packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:101-107
+// at db91886c).
 //
 // In Go: a typed Declare with NoFeatures selects none, also for
 // BooleanState, whose default selection enables ChangeEvent; NoFeatures

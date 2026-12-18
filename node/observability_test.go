@@ -190,17 +190,17 @@ func TestDiagnosticEventsOnTheFacade(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Configure: func(cfg *node.Config) { cfg.Diagnostics = node.Diagnostics{Capacity: 2} },
 		Prepare: func(n *node.Node) {
-			n.OnDiagnosticEvent(func(e node.DiagnosticEvent) {
+			n.OnDiagnosticEvent(func(_ context.Context, e node.DiagnosticEvent) {
 				mu.Lock()
 				inline = append(inline, e)
 				mu.Unlock()
 			})
-			n.OnDiagnosticEventAsync(func(e node.DiagnosticEvent) {
+			n.OnDiagnosticEventAsync(func(_ context.Context, e node.DiagnosticEvent) {
 				mu.Lock()
 				async = append(async, e)
 				mu.Unlock()
 			})
-			stopped := n.OnDiagnosticEvent(func(node.DiagnosticEvent) { t.Error("an unsubscribed observer ran") })
+			stopped := n.OnDiagnosticEvent(func(context.Context, node.DiagnosticEvent) { t.Error("an unsubscribed observer ran") })
 			stopped()
 		},
 	}})

@@ -51,36 +51,36 @@ func TestTariffSetAttributes(t *testing.T) {
 	t.Parallel()
 
 	srv, _ := newTariff(t)
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Fatalf("empty call = %v", err)
 	}
-	if err := srv.SetAttributes(specbase.Values(tariffValues(t, sample2()))); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(tariffValues(t, sample2()))); err != nil {
 		t.Fatalf("full tariff = %v", err)
 	}
 	if v := read(t, srv, ct.AttrTariffUnit); v != uint8(ct.TariffUnitKWh) {
 		t.Errorf("TariffUnit = %v after the update", v)
 	}
 
-	if err := srv.SetAttributes(specbase.Values{ct.AttrCurrentDay: nil}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{ct.AttrCurrentDay: nil}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentDay = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TariffUnit of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 	// A partial update with a null list in it is one update, refused as a
 	// whole by the cross validation; it must not clear the stored tariff.
 	partial := map[datatype.AttributeID]any{ct.AttrTariffUnit: uint8(ct.TariffUnitKWh), ct.AttrDayEntries: nil}
-	if err := srv.SetAttributes(specbase.Values(partial)); !errors.Is(err, energy.ErrTariffMissing) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(partial)); !errors.Is(err, energy.ErrTariffMissing) {
 		t.Errorf("a partial tariff: %v, want %v", err, energy.ErrTariffMissing)
 	}
 	if v := read(t, srv, ct.AttrTariffUnit); v != uint8(ct.TariffUnitKWh) {
 		t.Errorf("TariffUnit = %v after a refused update", v)
 	}
 
-	if err := srv.SetAttributes(specbase.Values{ct.AttrTariffUnit: nil}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{ct.AttrTariffUnit: nil}); err != nil {
 		t.Fatalf("all null = %v", err)
 	}
 	if v := read(t, srv, ct.AttrTariffUnit); v != nil {
@@ -110,7 +110,7 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	start := uint32(1748736000-946684800) + 45
 	delayed.StartDate = &start
 	delayed.CalendarPeriods = []ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(start), DayPatternIds: []uint32{0}}}
-	if err := srv.UpdateTariff(delayed); err != nil {
+	if err := srv.UpdateTariff(context.Background(), delayed); err != nil {
 		t.Fatal(err)
 	}
 	if clock.Pending() != 1 {
@@ -139,7 +139,7 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	_ = srv.MatterClose(context.Background()) // a second one has nothing to stop
 	clock.Advance(10 * interval)
 
-	if err := srv.UpdateTariff(sample2()); err != nil {
+	if err := srv.UpdateTariff(context.Background(), sample2()); err != nil {
 		t.Fatal(err)
 	}
 	if clock.Pending() != 1 {
@@ -154,10 +154,10 @@ func TestDemSetAttributes(t *testing.T) {
 	t.Parallel()
 
 	srv, _ := newDEM(t, demPFRSet, &demHost{})
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Fatalf("empty call = %v", err)
 	}
-	err := srv.SetAttributes(specbase.Values{
+	err := srv.SetAttributes(context.Background(), specbase.Values{
 		dem.AttrEsaState:                  uint8(dem.ESAStateOffline),
 		dem.AttrAbsMinPower:               int64(1000000),
 		dem.AttrAbsMaxPower:               int64(8000000),
@@ -178,13 +178,13 @@ func TestDemSetAttributes(t *testing.T) {
 		t.Errorf("AbsMaxPower = %v", v)
 	}
 
-	if err := srv.SetAttributes(specbase.Values{dem.AttrEsaType: uint8(0)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{dem.AttrEsaType: uint8(0)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("EsaType = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{dem.AttrEsaState: "online"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{dem.AttrEsaState: "online"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("EsaState of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 }
@@ -197,7 +197,7 @@ func TestEvseSetAttributes(t *testing.T) {
 	srv, _, _ := newEvse(t, evsedef.FeatureChargingPreferences|evsedef.FeatureSoCReporting|evsedef.FeaturePlugAndCharge)
 	basicFunctionality(t, srv)
 
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		evsedef.AttrCircuitCapacity:          int64(20000),
 		evsedef.AttrUserMaximumChargeCurrent: int64(10000),
 		evsedef.AttrVehicleId:                "VIN-1",
@@ -210,7 +210,7 @@ func TestEvseSetAttributes(t *testing.T) {
 	if v := read(t, srv, evsedef.AttrUserMaximumChargeCurrent); v != int64(10000) {
 		t.Errorf("UserMaximumChargeCurrent = %v", v)
 	}
-	if err := srv.SetAttributes(specbase.Values{evsedef.AttrVehicleId: ""}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{evsedef.AttrVehicleId: ""}); err != nil {
 		t.Fatalf("empty VehicleId = %v", err)
 	}
 	if v := read(t, srv, evsedef.AttrVehicleId); v != nil {
@@ -229,7 +229,7 @@ func TestEvseSetAttributes(t *testing.T) {
 		{"unserved attribute", map[datatype.AttributeID]any{0x7F: uint8(1)}, specserver.ErrNotServed},
 	}
 	for _, tt := range tests {
-		err := srv.SetAttributes(specbase.Values(tt.values))
+		err := srv.SetAttributes(context.Background(), specbase.Values(tt.values))
 		if err == nil {
 			t.Errorf("%s: accepted", tt.name)
 			continue
@@ -253,7 +253,7 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 
 	before := srv.MatterDataVersion()
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		whm.AttrHeatDemand:     uint8(whm.WaterHeaterHeatSourceImmersionElement1),
 		whm.AttrTankPercentage: uint8(55),
 		whm.AttrTankVolume:     uint16(120),
@@ -268,14 +268,14 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 	}
 
 	// A boost ends with Inactive; one that does not run is no error.
-	if err := srv.SetAttributes(specbase.Values{whm.AttrBoostState: uint8(whm.BoostStateInactive)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{whm.AttrBoostState: uint8(whm.BoostStateInactive)}); err != nil {
 		t.Errorf("Inactive without a boost = %v", err)
 	}
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.CmdBoost, whm.BoostRequest{BoostInfo: whm.WaterHeaterBoostInfoStruct{Duration: 60}}); err != nil {
 		t.Fatal(err)
 	}
 	em.take()
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		whm.AttrBoostState: uint8(whm.BoostStateInactive), whm.AttrTankPercentage: uint8(60),
 	}); err != nil {
 		t.Fatalf("ending the boost = %v", err)
@@ -299,7 +299,7 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 		{"HeatDemand outside HeaterTypes", map[datatype.AttributeID]any{whm.AttrHeatDemand: uint8(whm.WaterHeaterHeatSourceBoiler)}, energy.ErrInvalidValue},
 	}
 	for _, tt := range tests {
-		if err := srv.SetAttributes(specbase.Values(tt.values)); !errors.Is(err, tt.is) {
+		if err := srv.SetAttributes(context.Background(), specbase.Values(tt.values)); !errors.Is(err, tt.is) {
 			t.Errorf("%s: %v, want %v", tt.name, err, tt.is)
 		}
 	}

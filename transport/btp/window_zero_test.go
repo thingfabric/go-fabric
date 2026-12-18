@@ -9,7 +9,7 @@ import "testing"
 // as connectedhomeip does (src/ble/BLEEndPoint.cpp:1014 for the request,
 // :1081 for the response, at 6170af84). matter.js takes the value as it
 // comes (packages/protocol/src/ble/BtpSessionHandler.ts:123, :180-191 at
-// db021da0), so these cases have no matter.js test to port.
+// db91886c), so these cases have no matter.js test to port.
 
 // TestBtpSessionRefusesZeroWindowRequest: the peripheral answers no
 // request whose client window is 0 and drops the connection.

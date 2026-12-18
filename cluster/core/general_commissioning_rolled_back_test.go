@@ -27,7 +27,7 @@ import (
 // expiry 0, ExpireFailSafe — after the host's hook and without one, and not
 // when the commissioning completes or nothing was armed. matter.js runs
 // the PASE close inside the same rollback
-// (packages/protocol/src/common/FailsafeContext.ts:271-279 at db021da0).
+// (packages/protocol/src/common/FailsafeContext.ts:275-283 at db91886c).
 //
 // Each case runs in a synctest bubble. The timer's hooks run on the
 // watcher's goroutine, and what the case asserts — both hooks, in order,

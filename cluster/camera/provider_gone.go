@@ -47,6 +47,8 @@ import (
 // whose peer connection failed with [Provider.RemoveSession] or
 // [Provider.End].
 func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, reason wpdef.WebRTCEndReasonEnum, gone func() bool) (ended int, ran bool, err error) {
+	ctx, tell := holdOp(ctx)
+	defer tell() // after op's release: see holdOp
 	if p.op.LockContext(ctx) != nil {
 		return 0, false, nil
 	}
@@ -79,7 +81,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex datatype.FabricI
 		if err := p.port.EndSession(ctx, id, reason); err != nil {
 			errs = append(errs, fmt.Errorf("camera: EndSession %d of lost peer %d:%#x: %w", id, fabricIndex, peerNodeID, err))
 		}
-		removed, err := p.removeSessionReport(contract.OriginUnknown, id)
+		removed, err := p.removeSessionReport(ctx, contract.OriginUnknown, id)
 		if err != nil {
 			errs = append(errs, err)
 		}

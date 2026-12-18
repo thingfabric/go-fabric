@@ -45,8 +45,8 @@ func groupWriteIdentifyTimeAt(t *testing.T, node datatype.NodeID, seconds uint64
 // another node writes nothing; one naming this node's id on the group's
 // fabric is written. matter.js's group write takes the wildcard branch,
 // which returns for a path naming another node
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:118-123
-// at db021da0), the node's id being its id on the session's fabric
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:125-130
+// at db91886c), the node's id being its id on the session's fabric
 // (DataResponse.ts:57-62) — for a group session the group's fabric.
 func TestGroupWriteNamingAnotherNodeParity(t *testing.T) {
 	t.Parallel()

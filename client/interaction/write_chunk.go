@@ -14,8 +14,8 @@ import (
 
 // The chunking of a write into WriteRequest messages — matter.js
 // InteractionClientMessenger.#chunkWriteRequest and sendWriteCommand
-// (packages/protocol/src/interaction/InteractionMessenger.ts:1269-1450 at
-// db021da0, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
+// (packages/protocol/src/interaction/InteractionMessenger.ts:1326-1498 at
+// db91886c, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
 // writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
 // value that writes exactly one element ([spec.EncodeElement]), and

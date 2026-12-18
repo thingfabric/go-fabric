@@ -309,7 +309,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 				if active := adv.Active(); len(active) != 0 {
 					t.Errorf("records still published after Stop: %d", len(active))
 				}
-				if w.IsOpen() {
+				if w.IsOpen(context.Background()) {
 					t.Error("the commissioning window is open after Stop")
 				}
 				if err := w.OpenOwnWindow(ctx, time.Hour); !errors.Is(err, ErrStopped) {

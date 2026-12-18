@@ -31,7 +31,7 @@ func TestTravelStaysInsideTheRangeAfterAHostPosition(t *testing.T) {
 		time.Sleep(step)
 		synctest.Wait()
 		low := uint16(100)
-		s.SetCurrentPosition(&low, nil)
+		s.SetCurrentPosition(context.Background(), &low, nil)
 		for range 6 {
 			time.Sleep(step)
 			synctest.Wait()
@@ -59,7 +59,7 @@ func TestMatterCloseEndsATravel(t *testing.T) {
 			t.Fatal("WindowCoveringServer has no MatterClose: its step timer outlives the bridge's use of it")
 		}
 		var reports atomic.Int32
-		s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
+		s.OnAttributeChange(func(context.Context, contract.Change) { reports.Add(1) })
 		if _, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.CmdUpOrOpen, nil); err != nil {
 			t.Fatal(err)
 		}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The lifecycle of a device (ADR 0025 principle 2: add, reachable, rename,
@@ -346,10 +347,10 @@ type HostStatement struct {
 // (R2-P6-api-2503).
 //
 // matter.js has no such split: every change of a persistent attribute is
-// stored, whoever made it (packages/node/src/behavior/state/managed/Datasource.ts:1442-1453
-// at db021da0; NodeLabel is nonvolatile, basic-information.element.ts:36-37),
+// stored, whoever made it (packages/node/src/behavior/state/managed/Datasource.ts:1658-1669
+// at db91886c; NodeLabel is nonvolatile, basic-information.element.ts:36-37),
 // and the stored value replaces the endpoint's configured state when the
-// node restarts (Datasource.ts:580-583). The host's statement is the
+// node restarts (Datasource.ts:746-749). The host's statement is the
 // configured state here — changed without becoming the stored one.
 func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 	if fn == nil {
@@ -386,22 +387,23 @@ func (d *Device) Update(ctx context.Context, fn func(*HostStatement)) error {
 func ComposeNodeLabel(base, suffix string) string { return endpoint.ComposeNodeLabel(base, suffix) }
 
 // OnChanged calls fn with every change of the device's clusterID server —
-// matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:457)
-// with the origin of the change (contract.Change; Datasource.ts:1486-1492
-// at db021da0 hands the observer the session that made it) — delivered
+// matter.js's `events.<cluster>.<attribute>$Changed` (endpoint/Endpoint.ts:461)
+// with the origin of the change (contract.Change; Datasource.ts:1702-1708
+// at db91886c hands the observer the session that made it) — delivered
 // through the
 // server's [contract.AttributeChangeNotifier], or through its
 // [contract.ChangeNotifier] with every attribute it reports. fn runs
 // inline, on the goroutine that made the change and before the write,
 // command or Set that made it returns; [Device.OnChangedAsync] queues it.
 // It is the untyped form of the typed accessor's OnChanged — one hook, two
-// signatures. It returns the unsubscribe function. A cluster the device
+// signatures. fn takes the change's context first, without its
+// cancellation (concept v15 §D). It returns the unsubscribe function. A cluster the device
 // does not mount never calls fn (Binding reports each change of its list,
 // the per-fabric entries through core.Binding.OnChange); a server that reads
 // its state from a host port ([contract.ChangeNotifier] only — valve,
 // fan, pump, SmokeCoAlarm, ModeSelect) calls fn when that port notifies,
 // with [contract.OriginUnknown].
-func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(change contract.Change)) (unsubscribe func()) {
+func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	srv := d.Server(clusterID)
 	if srv == nil || fn == nil {
 		return func() {}
@@ -412,11 +414,17 @@ func (d *Device) OnChanged(clusterID datatype.ClusterID, fn func(change contract
 // OnChangedAsync is [Device.OnChanged] with fn queued on the device's
 // goroutine: the change is taken when the server reports it, and fn runs
 // later, one call after the other, while the device is added to a running
-// node. A change reported while it is not added is not delivered.
-func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(change contract.Change)) (unsubscribe func()) {
+// node. A change reported while it is not added is not delivered. fn
+// takes the context captured when the change was reported, entered
+// (internal/hostcall.Enter): the host's values stay, the module's request
+// values of the ended request do not (concept v15 A15).
+func (d *Device) OnChangedAsync(clusterID datatype.ClusterID, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
 	q := d.queue
-	return d.OnChanged(clusterID, func(c contract.Change) { q.Enqueue(func() { fn(c) }) })
+	return d.OnChanged(clusterID, func(ctx context.Context, c contract.Change) {
+		ctx = hostcall.Enter(ctx)
+		q.Enqueue(func() { fn(ctx, c) })
+	})
 }

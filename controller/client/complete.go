@@ -40,17 +40,17 @@ type CompleteOptions struct {
 // CompleteCommissioning finishes, on this registry, a commissioning
 // another commissioner ran up to its operational hand-off (PASE, the NOC,
 // commissioner.Options.FinalizeCommissioning) — Peers.completeCommissioning
-// (packages/node/src/node/client/Peers.ts:236-359 at db021da0): the node
+// (packages/node/src/node/client/Peers.ts:242-365 at db91886c): the node
 // of nodeID on the shared fabric, unless it is commissioned already
-// ([ErrAlreadyCommissioned], :258-266), is created, its peer seeded with
-// the discovery data and session parameters (:278-287), set up as a
-// commission sets it up and started (:289-300); CommissioningComplete goes
-// out with the extended fail-safe response timeout (:302-314), and a
+// ([ErrAlreadyCommissioned], :264-272), is created, its peer seeded with
+// the discovery data and session parameters (:284-293), set up as a
+// commission sets it up and started (:295-306); CommissioningComplete goes
+// out with the extended fail-safe response timeout (:308-320), and a
 // status or error code other than Ok is a commissioner.CommissioningError
-// (:316-340). Any failure up to an Ok deletes the node, so none is left
-// behind (:341-353). On the address of a node that failed to load the
+// (:322-346). Any failure up to an Ok deletes the node, so none is left
+// behind (:347-359). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
-// (Peers.ts:278, :282, :641 at b25ed960; [Registry.Forget] drops it). A
+// (Peers.ts:278, :282, :641 at db91886c; [Registry.Forget] drops it). A
 // save that fails is no failure of the commissioning: the node is
 // completed, kept and returned with [ErrNotPersisted].
 func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
@@ -92,7 +92,7 @@ func (r *Registry) completeOperation(ctx context.Context, n *Node, addr PeerAddr
 		// only by a commissioning whose device-side flow succeeded. A module rule (review II,
 		// R2-P6-fsm-2310; Fable fact note fable-6b-w2 G1): matter.js checks
 		// before its forAddress only (packages/node/src/node/client/
-		// Peers.ts:263-266 at db021da0).
+		// Peers.ts:269-272 at db91886c).
 		if !n.Record().CommissionedAt.IsZero() {
 			return fmt.Errorf("%w: %s", ErrAlreadyCommissioned, n.ID())
 		}
@@ -153,7 +153,7 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	now := r.clock.Now()
 	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
-	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
+	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil
 }
 

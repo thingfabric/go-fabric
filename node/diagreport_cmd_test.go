@@ -238,7 +238,7 @@ func TestNodeCommandAcceptedThenReverted(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_ = p.Device.Act(func(*node.Node) error { srv.Set(false); return nil })
+	_ = p.Device.Act(func(*node.Node) error { srv.Set(context.Background(), false); return nil })
 	var r *diagreport.Report
 	if err := site.Eventually(ctx, "the verdict", func() bool {
 		var e diagreport.CommandEntry
@@ -437,7 +437,11 @@ func TestNodeCommandQuickRevert(t *testing.T) {
 	if got := node.CommandWatches(ctx, n); got != 1 {
 		t.Fatalf("watches %d", got)
 	}
-	_ = p.Device.Act(func(*node.Node) error { srv.Set(true); srv.Set(false); return nil })
+	_ = p.Device.Act(func(*node.Node) error {
+		srv.Set(context.Background(), true)
+		srv.Set(context.Background(), false)
+		return nil
+	})
 	var r *diagreport.Report
 	if err := site.Eventually(ctx, "the verdict", func() bool {
 		var e diagreport.CommandEntry

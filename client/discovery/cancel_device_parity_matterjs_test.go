@@ -136,7 +136,7 @@ func interruptMidPASE(t *testing.T, interrupt func(midPASE)) error {
 			}
 			return n, reg.Commission(actx, n, client.CommissionOptions{Options: commissioner.Options{
 				Passcode:             dev.Passcode(),
-				ClaimNodeIDAfterPASE: func() (datatype.NodeID, bool) { return 0, win() },
+				ClaimNodeIDAfterPASE: func(_ context.Context) (datatype.NodeID, bool) { return 0, win() },
 			}})
 		})
 		select {

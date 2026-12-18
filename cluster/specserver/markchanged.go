@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The refusals of [Server.MarkChanged] and [MarkChanged].
@@ -27,7 +29,7 @@ var (
 // ChangeMarker is a server that reports a change of attributes it
 // computes on read ([Server.MarkChanged]).
 type ChangeMarker interface {
-	MarkChanged(attrIDs ...datatype.AttributeID) error
+	MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error
 }
 
 // MarkChanged reports attributes the host computes on read — served from
@@ -47,21 +49,28 @@ type ChangeMarker interface {
 // ([Server.MarkQuietChanged]) rather than directly ([ErrNotReportable]).
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:174-206 at
-// db021da0 (markChanged: the empty list :175-177, an attribute not among
-// the supported ones :184-186, the changesOmitted and quieter refusals
-// :189-200, then datasource.advanceVersion :203 and broadcastChanges
-// :205; Datasource.ts:151 advanceVersion). matter.js also refuses a call
-// before the behavior is initialized (:179-181); a Server exists only
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:179-211 at
+// db91886c (markChanged: the empty list :180-182, an attribute not among
+// the supported ones :189-191, the changesOmitted and quieter refusals
+// :194-205, then datasource.advanceVersion :208 and broadcastChanges
+// :210; Datasource.ts:251 advanceVersion). matter.js also refuses a call
+// before the behavior is initialized (:184-186); a Server exists only
 // constructed, so there is no such state.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return s.markChanged(nil, attrIDs...)
+//
+// ctx is the host's: the call enters it as every host call that changes
+// module state does (internal/hostcall.Enter) — its cancellation and
+// deadline stripped, every module request value masked, so a context a
+// listener or a handler received and handed back makes the call no
+// controller's (owner decision K1). The call is not abortable: a
+// cancelled ctx changes nothing. Its listeners see the entered context.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return s.markChanged(hostcall.Enter(ctx), nil, attrIDs...)
 }
 
 // markChanged is [Server.MarkChanged] inside tx, when it collects for this
 // server (a [Tx]'s): the change is told, and the version advanced, when
-// the host set commits ([Tx.MarkChanged]).
-func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
+// the host set commits ([Tx.MarkChanged]). ctx is the entered host call's.
+func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) error {
 	if len(attrIDs) == 0 {
 		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)
 	}
@@ -78,7 +87,7 @@ func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) e
 		}
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(attrIDs)))
-	notify := func() { s.changes.NotifyFrom(contract.OriginHostSet, ids...) }
+	notify := func() { s.changes.NotifyFrom(ctx, contract.OriginHostSet, ids...) }
 	// Inside an open commit — a controller write's veto or Sink — the
 	// change joins that commit as a Set there does ([Server.storeWith]):
 	// the write advances the version once for the union and tells it once
@@ -93,7 +102,7 @@ func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) e
 	s.mu.Unlock()
 	if tx.Collects(&s.changes) {
 		tx.Before(s, s.bump)
-		tx.NotifyFrom(contract.OriginHostSet, ids...)
+		tx.NotifyFrom(ctx, contract.OriginHostSet, ids...)
 		return nil
 	}
 	s.bump()
@@ -108,14 +117,16 @@ func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...datatype.AttributeID) e
 // MarkChanged.
 //
 // Mirrors matter.js
-// packages/node/src/behavior/internal/BehaviorBacking.ts:443-447 at
-// db021da0: the base backing's markChanged refuses ("only a server
+// packages/node/src/behavior/internal/BehaviorBacking.ts:448-452 at
+// db91886c: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
-// never advances it.
-func MarkChanged(srv contract.ClusterServer, attrIDs ...datatype.AttributeID) error {
+// never advances it. ctx is the host's, entered here
+// (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is
+// no [*Server] receives it masked too (owner decision K1).
+func MarkChanged(ctx context.Context, srv contract.ClusterServer, attrIDs ...datatype.AttributeID) error {
 	m, ok := srv.(ChangeMarker)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNoMarkChanged, srv)
 	}
-	return m.MarkChanged(attrIDs...)
+	return m.MarkChanged(hostcall.Enter(ctx), attrIDs...)
 }

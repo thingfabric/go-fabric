@@ -26,7 +26,7 @@ import (
 // source, socket_iface_windows.go) so the answer goes out where
 // the query came in (matter.js answers per interface, MdnsServer.ts:115 and
 // InterfaceResponder.ts:743-789 (#transmit, the send on its own interface
-// :751) at db021da0). The wildcard multicast bind coexists with the OS
+// :751) at db91886c). The wildcard multicast bind coexists with the OS
 // responder (avahi, mDNSResponder) and with the
 // module's own querier (query_conn.go).
 
@@ -316,8 +316,8 @@ func (s *sockets) link(ifIndex int) link {
 }
 
 // linkOf is ifi as a [link]: the advertise policy's addresses, IPv4
-// dropped when no IPv4 socket bound (matter.js MdnsAdvertisement.ts:166-169
-// supportsIpv4 at db021da0), and the families of all its addresses.
+// dropped when no IPv4 socket bound (matter.js MdnsAdvertisement.ts:167-170
+// supportsIpv4 at db91886c), and the families of all its addresses.
 func (s *sockets) linkOf(ifi net.Interface) link {
 	h := hostIfaceOf(ifi)
 	l := link{index: ifi.Index, name: ifi.Name, listed: true, nets: h.nets}
@@ -342,8 +342,8 @@ func (s *sockets) linkOf(ifi net.Interface) link {
 // multicast implements [wire]: the IPv4 group when the interface has an
 // IPv4 address and an IPv4 socket bound, the IPv6 group likewise. It
 // reports how far the datagram reached — matter.js UdpMulticastServer.send's
-// reach (packages/general/src/net/dns-sd/MdnsSocket.ts:102-127 at
-// db021da0): none when no family was usable, failed when every family it
+// reach (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
+// db91886c): none when no family was usable, failed when every family it
 // tried refused it, with the refusals joined.
 func (s *sockets) multicast(pkt []byte, l link) (reach, error) {
 	s.mu.RLock()

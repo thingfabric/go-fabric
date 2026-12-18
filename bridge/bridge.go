@@ -624,7 +624,7 @@ type Bridge struct {
 	// wiring is the wiring of the host's change notifiers to the
 	// subscriptions ([changeWiring]), a state component.
 	wiring      changeWiring
-	handlerCtx  context.Context // cancelled at Stop so in-flight IM handlers unwind
+	serve       serveContexts // the run's handler context and its values
 	serveCancel context.CancelFunc
 	serveDone   chan struct{}
 	pumpCancel  context.CancelFunc // optional; nil when no AckTracker wired
@@ -717,7 +717,7 @@ type Bridge struct {
 	// successful Reassemble with the bridged-endpoint count (excluding
 	// the root). Wired by the daemon to publish
 	// `matter.endpoint_assembled` over the WebSocket hub. Nil safe.
-	onReassembled func(endpointCount int)
+	onReassembled func(ctx context.Context, endpointCount int)
 
 	// onFabricRemoved, when non-nil, fires after the
 	// OperationalCredentials cluster successfully drops a fabric
@@ -728,11 +728,11 @@ type Bridge struct {
 	// onAttributeChange, when set, hears every change a cluster server's
 	// AttributeChangeNotifier reports (wireAttributeNotifiers).
 	// Atomic: a change fires on its own goroutine, b.mu possibly held.
-	onAttributeChange atomic.Pointer[func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)]
+	onAttributeChange atomic.Pointer[func(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)]
 
 	// onEvent, when set, hears every event EmitEvent recorded
 	// (SetOnEvent). Atomic: an event fires on the emitter's goroutine.
-	onEvent atomic.Pointer[func(im.EventRecord)]
+	onEvent atomic.Pointer[func(ctx context.Context, rec im.EventRecord)]
 
 	// unsecuredCounter generates monotonic MessageCounter values for
 	// SessionID==0 replies (PASE / commissioning chatter pre-CASE).
@@ -923,7 +923,7 @@ func isNilPort(port any) bool {
 // after another and excepts none, the invoking one included —
 // Fabric.ts:459-463 at db91886c, each one's shutdown logic awaited at
 // packages/protocol/src/session/Session.ts:313). Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:456-466 at b25ed960 `leave`: the
+// packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c `leave`: the
 // leaving event (BasicInformationServer's Leave, BasicInformationServer.ts:175,
 // :186-188), then every session of the fabric runs closeSubscriptions
 // with a flush (NodeSession.ts:383-395, closeSubscriptions). The fabric's
@@ -933,7 +933,7 @@ func isNilPort(port any) bool {
 // waits for the peer's StatusResponse before the flush returns, as the
 // matter.js flush awaits its update (ServerSubscription.ts:773-783,
 // #flush) — within 500 ms, as matter.js's closed subscription waits
-// (InteractionMessenger.ts:844 at b25ed960) — so the CloseSession that
+// (InteractionMessenger.ts:845 at db91886c) — so the CloseSession that
 // follows cannot overtake the report. A refused flush report terminates
 // the subscription ([Bridge.closeRefusedFlush]).
 // Needs the subscription manager attached; without it there is nothing
@@ -972,7 +972,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // `initiateClose` — a session without active exchanges closes at once and
 // its close emits gracefulClose (NodeSession.ts:438-448, :485-496 at db91886c), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
-// (ExchangeManager.ts:767, :790-800 at b25ed960 #sendCloseSession); a session
+// (ExchangeManager.ts:767, :790-800 at db91886c #sendCloseSession); a session
 // with active exchanges — the invoking one among them — defers its close
 // until they end (NodeSession.ts:443-446, :455-463; Session.ts:315-317 at db91886c).
 // `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
@@ -1017,7 +1017,7 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 // db91886c `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
 // gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496 at db91886c;
-// ExchangeManager.ts:767, :790-800 at b25ed960), before `initiateForceClose`. The
+// ExchangeManager.ts:767, :790-800 at db91886c), before `initiateForceClose`. The
 // invoking session is kept open here, where matter.js closes it after its
 // exchange without a CloseSession (the force close marks it peer-lost,
 // NodeSession.ts:450-453 at db91886c, and spares the invoking exchange,
@@ -1269,9 +1269,9 @@ func (b *Bridge) endpointCount() int {
 // inside dispatch; the handler discards the result so the receive
 // loop never stalls.
 //
-// Cancellation: dispatch runs under [Bridge.handlerCtx] which the
+// Cancellation: dispatch runs under [serveContexts].handler which the
 // serve goroutine derives from its own context at Start. A Stop()
-// cancels handlerCtx so any blocked IM handler unwinds promptly.
+// cancels it so any blocked IM handler unwinds promptly.
 func (b *Bridge) handleDatagram(buf []byte, src *net.UDPAddr) {
 	ctx := b.handlerContext()
 	_ = b.receive(ctx, buf, b.udpConn(src))
@@ -1298,4 +1298,16 @@ func (b *Bridge) ControllerRTT() MRPRTTStats {
 		return MRPRTTStats{}
 	}
 	return b.outboundReliable.RTTStats()
+}
+
+// serveContexts is the context of the current run, a state component
+// (ADR 0005): handler, the serve context every IM/SC handler call runs
+// under — set before the serve goroutines start, guarded by Bridge.mu,
+// cancelled at Stop so in-flight handlers unwind and left in place — and
+// values, handler without its cancellation, stored with it so
+// [Bridge.runValues] reads it without Bridge.mu: a metrics count or a
+// notification under the bridge's lock cannot wait on it.
+type serveContexts struct {
+	handler context.Context
+	values  atomic.Pointer[context.Context]
 }

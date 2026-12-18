@@ -33,12 +33,12 @@ const (
 	CertificateIDNotVerified              Check = "CertificateIdNotVerified"
 	CertificateUnparseable                Check = "CertificateUnparseable"
 	// DacFormatInvalid: the DAC parses but violates the DAC certificate
-	// profile, Matter Core §6.2.2.3 (DeviceAttestationValidator.ts:49-54 at
-	// db021da0).
+	// profile, Matter Core §6.2.2.3 (DeviceAttestationValidator.ts:56-61 at
+	// db91886c).
 	DacFormatInvalid Check = "DacFormatInvalid"
 	// PaiFormatInvalid: the PAI parses but violates the PAI certificate
-	// profile, Matter Core §6.2.2.4 (DeviceAttestationValidator.ts:56-61 at
-	// db021da0).
+	// profile, Matter Core §6.2.2.4 (DeviceAttestationValidator.ts:63-68 at
+	// db91886c).
 	PaiFormatInvalid               Check = "PaiFormatInvalid"
 	AttestationElementsUnparseable Check = "AttestationElementsUnparseable"
 	// AttestationElementsTooLong: AttestationElements is longer than
@@ -49,22 +49,22 @@ const (
 	// CertificationDeclarationFormatInvalid: the CD breaks an encoding rule
 	// of Matter Core §6.3.1 — its CMS envelope, format_version — or has a
 	// reserved certification_type, which CHIP refuses
-	// (DeviceAttestationValidator.ts:66-70 at db021da0).
+	// (DeviceAttestationValidator.ts:80-84 at db91886c).
 	CertificationDeclarationFormatInvalid Check = "CertificationDeclarationFormatInvalid"
 	// CdSignerUnknown: the CD's signer is neither a built-in CSA key, the
 	// Matter test CD signer, nor a CSA-issued certificate the trust store
-	// knows (DeviceAttestationValidator.ts:72-76 at db021da0).
+	// knows (DeviceAttestationValidator.ts:86-90 at db91886c).
 	CdSignerUnknown Check = "CdSignerUnknown"
 	// OfficialCdSignedByTestSigner: a CD of certification_type official is
 	// signed by the Matter test CD signer (DeviceAttestationValidator.ts:
-	// 78-79 at db021da0).
+	// 78-79 at db91886c).
 	OfficialCdSignedByTestSigner Check = "OfficialCdSignedByTestSigner"
 	PaaTrustStoreTimeMismatch    Check = "PaaTrustStoreTimeMismatch"
 	DclServiceUnavailable        Check = "DclServiceUnavailable"
 	// TrustedAsTestCertificate: a test PAA or the Matter test CD signer
 	// while the trust store does not accept test certificates, collected as
 	// a recoverable error so the policy decides
-	// (DeviceAttestationValidator.ts:85-89 at db021da0).
+	// (DeviceAttestationValidator.ts:99-103 at db91886c).
 	TrustedAsTestCertificate Check = "TrustedAsTestCertificate"
 	// ValidationError is an unexpected error during validation (an
 	// unrecoverably corrupt trust-store certificate, say), DAV:105-106.

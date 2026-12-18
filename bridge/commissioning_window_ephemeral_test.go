@@ -202,7 +202,7 @@ func TestCommissioningWindowOpener_Ephemeral_ProviderErrorNoSwap(t *testing.T) {
 		t.Errorf("error = %v; want it to wrap %v", err, providerErr)
 	}
 
-	snap := w.CurrentWindow()
+	snap := w.CurrentWindow(context.Background())
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("window status = %v after provider error, want Closed", snap.Status)
 	}

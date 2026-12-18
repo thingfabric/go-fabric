@@ -32,8 +32,8 @@ const pingMaxRetransmissions = 2
 // PingAddress probes one operational address of the node over the session
 // it holds and returns the round trip, measured on the node's clock. It is
 // matter.js ClientInteraction.probe with addressOverride
-// (packages/protocol/src/action/client/ClientInteraction.ts:352-412 at
-// db021da0), called as PeerAddressMonitor probes an alternate address
+// (packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
+// db91886c), called as PeerAddressMonitor probes an alternate address
 // (packages/protocol/src/peer/PeerAddressMonitor.ts:202-211, :229-237): an
 // empty read on the existing session sent to addr, on the peer network's
 // probe profile, with suppressed peer loss and at most

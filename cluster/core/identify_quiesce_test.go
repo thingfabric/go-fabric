@@ -35,7 +35,7 @@ func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingI
 	h := &recordingIdentify{}
 	id.SetHandler(h)
 	var reports atomic.Int32
-	id.OnAttributeChange(func(contract.Change) { reports.Add(1) })
+	id.OnAttributeChange(func(context.Context, contract.Change) { reports.Add(1) })
 	identifyFor(t, id, seconds)
 	return id, h, &reports
 }

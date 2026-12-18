@@ -144,7 +144,7 @@ func TestSustainedRetryScheduleSpansEstablishments(t *testing.T) {
 // minute after it was established following an hour of failed attempts is
 // re-subscribed at once, as both references do — matter.js starts the
 // attempts' schedule per establishment (SustainedSubscription.ts:203 in the
-// loop of :139 at db021da0), connectedhomeip resets its retry count at
+// loop of :139 at db91886c), connectedhomeip resets its retry count at
 // every SubscribeResponse (src/app/ReadClient.cpp:1139 at 6170af84)
 // (review II, R2-P6-fsm-2110, Fable F3).
 func TestSustainedRetryAfterAnOutageIsNotCarriedOver(t *testing.T) {

@@ -53,7 +53,7 @@ type collector struct {
 	devices []Device
 }
 
-func (c *collector) add(d Device) {
+func (c *collector) add(_ context.Context, d Device) {
 	c.mu.Lock()
 	c.devices = append(c.devices, d)
 	c.mu.Unlock()
@@ -124,7 +124,7 @@ func TestScanner_CachedMatchesFirstAndCancelInCallbackSkipsTheNetwork(t *testing
 	// Arrives before anyone searched: picked up from the cache.
 	inject(t, conn, 0, answers, extra...)
 	waitFor(t, func() bool { return n.Has(cQ) })
-	devices, err := s.FindCommissionable(t.Context(), AnyCommissionable(), func(Device) { s.Cancel(AnyCommissionable()) })
+	devices, err := s.FindCommissionable(t.Context(), AnyCommissionable(), func(context.Context, Device) { s.Cancel(AnyCommissionable()) })
 	if err != nil || len(devices) != 1 || devices[0].CM != 2 {
 		t.Fatalf("devices = %+v, %v", devices, err)
 	}
@@ -133,7 +133,7 @@ func TestScanner_CachedMatchesFirstAndCancelInCallbackSkipsTheNetwork(t *testing
 	}
 	// A cancelled context after a cached match ends the same way.
 	ctx, cancel := context.WithCancel(t.Context())
-	devices, _ = s.FindCommissionable(ctx, ByShortDiscriminator(15), func(Device) { cancel() })
+	devices, _ = s.FindCommissionable(ctx, ByShortDiscriminator(15), func(context.Context, Device) { cancel() })
 	if len(devices) != 1 || len(conn.queries(t)) != 0 {
 		t.Fatalf("devices = %d, queries = %d", len(devices), len(conn.queries(t)))
 	}

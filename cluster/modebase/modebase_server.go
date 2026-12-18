@@ -88,6 +88,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Feature is a FeatureMap bit of a mode server, the derivation's generated
@@ -577,10 +578,10 @@ type Server struct {
 type modeSource struct{ s *Server }
 
 // MatterAttribute implements [specserver.Source].
-func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (m modeSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case rvcrunmode.AttrSupportedModes, rvcrunmode.AttrCurrentMode:
-		return m.s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+		return m.s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 	}
 	return nil, false
 }
@@ -855,7 +856,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 		return nil, spec.Errorf(contract.StatusFailure, "%w: 0x%02X", ErrInvalidHostStatus, uint8(status))
 	}
 	if status == Status(rvcrunmode.ModeChangeStatusSuccess) {
-		s.setCurrent(contract.OriginCommand, newMode)
+		s.setCurrent(ctx, contract.OriginCommand, newMode)
 	}
 	return s.k.response(status, truncate(text, s.bounds.statusTextMax)), nil
 }
@@ -961,15 +962,22 @@ func truncate(text string, n int) string {
 // interaction" (mode-base.resource.ts, CurrentMode). The mode must be a
 // supported one, as the mode servers' currentMode$Changing reactor
 // asserts (ModeUtils.assertMode).
-func (s *Server) SetCurrentMode(mode uint8) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. The call is not
+// abortable.
+func (s *Server) SetCurrentMode(ctx context.Context, mode uint8) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.supports(mode) {
 		return fmt.Errorf("%w: %d", ErrUnsupportedMode, mode)
 	}
-	s.setCurrent(contract.OriginHostSet, mode)
+	s.setCurrent(ctx, contract.OriginHostSet, mode)
 	return nil
 }
 
-func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
+// setCurrent stores mode and tells the listeners under ctx, from origin.
+func (s *Server) setCurrent(ctx context.Context, origin contract.Origin, mode uint8) {
 	s.mu.Lock()
 	if s.current == mode {
 		s.mu.Unlock()
@@ -977,7 +985,7 @@ func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
 	}
 	s.current = mode
 	s.mu.Unlock()
-	s.NotifyFrom(origin, rvcrunmode.AttrCurrentMode)
+	s.NotifyFrom(ctx, origin, rvcrunmode.AttrCurrentMode)
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

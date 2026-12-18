@@ -33,7 +33,7 @@ type energyEvents struct {
 	events []energyEvent
 }
 
-func (e *energyEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
+func (e *energyEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	e.events = append(e.events, energyEvent{cluster, id, data})
 	e.mu.Unlock()
@@ -76,7 +76,7 @@ func (h *demHost) count(name string) error {
 	return h.fail
 }
 
-func (h *demHost) ApproxEnergyDuringSession() int64 { return h.energyUs }
+func (h *demHost) ApproxEnergyDuringSession(_ context.Context) int64 { return h.energyUs }
 
 func (h *demHost) PowerAdjust(context.Context, int64, uint32, dem.AdjustmentCauseEnum) error {
 	return h.count("PowerAdjust")
@@ -183,7 +183,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		srv, ev := newDEM(t, demPFRSet, host)
 		req := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
 		demWantStatus(t, "no capability", demInvoke(srv, dem.CmdPowerAdjustRequest, req), contract.StatusConstraintError)
-		if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+		if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 			t.Fatal(err)
 		}
 		demWantStatus(t, "out of range", demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 1, Duration: 20}), contract.StatusConstraintError)
@@ -236,7 +236,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		if srv.EsaState() != dem.ESAStateOnline {
 			t.Errorf("after refusal: ESAState %d", srv.EsaState())
 		}
-		if err := srv.SetEsaState(dem.ESAStateOffline); err != nil {
+		if err := srv.SetEsaState(context.Background(), dem.ESAStateOffline); err != nil {
 			t.Fatal(err)
 		}
 		host.fail = nil
@@ -249,7 +249,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 func TestDEMOptOut(t *testing.T) {
 	t.Parallel()
 	srv, ev := newDEM(t, demPFRSet, &demHost{})
-	if err := srv.SetPowerAdjustmentCapability(triggerCapability()); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), triggerCapability()); err != nil {
 		t.Fatal(err)
 	}
 	local := dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
@@ -262,7 +262,7 @@ func TestDEMOptOut(t *testing.T) {
 	}
 	ev.take()
 	// A Local opt-out cancels the running Local adjustment.
-	if err := srv.SetOptOutState(dem.OptOutStateLocalOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateLocalOptOut); err != nil {
 		t.Fatal(err)
 	}
 	evs := ev.take()
@@ -274,14 +274,14 @@ func TestDEMOptOut(t *testing.T) {
 		t.Errorf("grid while local opted out: %v", err)
 	}
 	// Grid over Local is OptOut.
-	if err := srv.SetOptOutState(dem.OptOutStateGridOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateGridOptOut); err != nil {
 		t.Fatal(err)
 	}
 	if srv.OptOutState() != dem.OptOutStateOptOut {
 		t.Errorf("OptOutState %d, want OptOut", srv.OptOutState())
 	}
 	demWantStatus(t, "all opted out", demInvoke(srv, dem.CmdPowerAdjustRequest, grid), contract.StatusConstraintError)
-	if err := srv.SetOptOutState(dem.OptOutStateNoOptOut); err != nil {
+	if err := srv.SetOptOutState(context.Background(), dem.OptOutStateNoOptOut); err != nil {
 		t.Fatal(err)
 	}
 	if err := demInvoke(srv, dem.CmdPowerAdjustRequest, local); err != nil {
@@ -298,7 +298,7 @@ func TestDEMPauseResume(t *testing.T) {
 		srv, ev := newDEM(t, demPFRSet, &demHost{})
 		pause := dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}
 		demWantStatus(t, "no forecast", demInvoke(srv, dem.CmdPauseRequest, pause), contract.StatusFailure)
-		if err := srv.SetForecast(triggerForecast(demEpoch(time.Now()))); err != nil {
+		if err := srv.SetForecast(context.Background(), triggerForecast(demEpoch(time.Now()))); err != nil {
 			t.Fatal(err)
 		}
 		demWantStatus(t, "too short", demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 5}), contract.StatusConstraintError)
@@ -332,7 +332,7 @@ func TestDEMPauseResume(t *testing.T) {
 		// Slot 1 is not pausable (DEMTestEventTriggers.cpp:112-113).
 		f := srv.Forecast()
 		f.ActiveSlotNumber = spec.ValueOf(uint16(1))
-		if err := srv.SetForecast(f); err != nil {
+		if err := srv.SetForecast(context.Background(), f); err != nil {
 			t.Fatal(err)
 		}
 		demWantStatus(t, "unpausable slot", demInvoke(srv, dem.CmdPauseRequest, pause), contract.StatusFailure)
@@ -350,7 +350,7 @@ func TestDEMStartTimeAndCancel(t *testing.T) {
 	// 179-208).
 	earliest, latest := spec.ValueOf(now-60), now*3+60
 	f.StartTime, f.EarliestStartTime, f.EndTime, f.LatestEndTime = now, &earliest, now*3, &latest
-	if err := srv.SetForecast(f); err != nil {
+	if err := srv.SetForecast(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
 	duration := f.EndTime - f.StartTime
@@ -385,7 +385,7 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 	minPA, maxPA, minDA, maxDA := int64(20), int64(2000), uint32(120), uint32(240)
 	f.Slots[0].MinPowerAdjustment, f.Slots[0].MaxPowerAdjustment = &minPA, &maxPA
 	f.Slots[0].MinDurationAdjustment, f.Slots[0].MaxDurationAdjustment = &minDA, &maxDA
-	if err := srv.SetForecast(f); err != nil {
+	if err := srv.SetForecast(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
 	power := int64(1000)
@@ -454,23 +454,23 @@ func TestDEMConfig(t *testing.T) {
 	if srv.AbsMinPower() != 1200000 || srv.AbsMaxPower() != 7600000 || srv.Forecast() != nil || srv.PowerAdjustmentCapability() != nil {
 		t.Error("initial state")
 	}
-	if err := srv.SetAbsMinPower(1); err != nil {
+	if err := srv.SetAbsMinPower(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAbsMaxPower(2); err != nil {
+	if err := srv.SetAbsMaxPower(context.Background(), 2); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetForecast(nil); err != nil {
+	if err := srv.SetForecast(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetPowerAdjustmentCapability(nil); err != nil {
+	if err := srv.SetPowerAdjustmentCapability(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	var n energy.NopDemManager
 	ctx := context.Background()
-	if n.ApproxEnergyDuringSession() != 0 || n.PowerAdjust(ctx, 0, 0, 0) != nil || n.PowerAdjustCompleted() != nil ||
-		n.CancelPowerAdjust(0) != nil || n.StartTimeAdjust(ctx, 0, 0) != nil || n.Pause(ctx, 0, 0) != nil ||
-		n.PauseCompleted() != nil || n.CancelPause(0) != nil || n.CancelRequest(ctx) != nil ||
+	if n.ApproxEnergyDuringSession(context.Background()) != 0 || n.PowerAdjust(ctx, 0, 0, 0) != nil || n.PowerAdjustCompleted(context.Background()) != nil ||
+		n.CancelPowerAdjust(context.Background(), 0) != nil || n.StartTimeAdjust(ctx, 0, 0) != nil || n.Pause(ctx, 0, 0) != nil ||
+		n.PauseCompleted(context.Background()) != nil || n.CancelPause(context.Background(), 0) != nil || n.CancelRequest(ctx) != nil ||
 		n.ModifyForecast(ctx, 0, nil, 0) != nil || n.RequestConstraintBasedForecast(ctx, nil, 0) != nil {
 		t.Error("NopDemManager hook failed")
 	}

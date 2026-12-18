@@ -29,7 +29,7 @@ type device struct {
 	written     []smokedef.SensitivityEnum
 }
 
-func (d *device) SmokeCOState() smokedef.State {
+func (d *device) SmokeCOState(_ context.Context) smokedef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -66,7 +66,7 @@ func (d *device) SetSmokeSensitivityLevel(_ context.Context, level smokedef.Sens
 // readOnlyDevice reports state but can neither test nor be written.
 type readOnlyDevice struct{ st smokedef.State }
 
-func (r readOnlyDevice) SmokeCOState() smokedef.State { return r.st }
+func (r readOnlyDevice) SmokeCOState(_ context.Context) smokedef.State { return r.st }
 
 // emitted is one recorded event.
 type emitted struct {
@@ -82,7 +82,7 @@ type recorder struct {
 	events []emitted
 }
 
-func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	r.events = append(r.events, emitted{endpoint, clusterID, event, data, priority})
 	r.mu.Unlock()
@@ -319,7 +319,7 @@ func TestSmokeSensitivityLevelWrite(t *testing.T) {
 		t.Error("DataVersion did not move on a write that changed the level")
 	}
 	// The level the alarm holds, written again, changes nothing and leaves
-	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
+	// the version (Datasource.ts:1672-1673, :1695 at db91886c).
 	before = srv.MatterDataVersion()
 	if changedIDs, err := srv.MatterWrite(ctx, smokedef.AttrSmokeSensitivityLevel, uint64(smokedef.SensitivityLow)); err != nil || (len(changedIDs) > 0) || srv.MatterDataVersion() != before {
 		t.Errorf("an unchanged level: changed %v, %v, version %d → %d", (len(changedIDs) > 0), err, before, srv.MatterDataVersion())
@@ -382,7 +382,7 @@ func TestSelfTestRequest(t *testing.T) {
 
 	// A battery alert does not block the test.
 	d.set(func(s *smokedef.State) { *s = smokedef.State{BatteryAlert: smokedef.AlarmStateWarning} })
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	rec.take()
 	if _, err := srv.MatterInvoke(ctx, smokedef.CmdSelfTestRequest, nil); err != nil {
 		t.Fatalf("SelfTestRequest: %v", err)
@@ -395,7 +395,7 @@ func TestSelfTestRequest(t *testing.T) {
 	}
 	// The test ends: SelfTestComplete.
 	d.set(func(s *smokedef.State) { s.TestInProgress = false })
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	if got := ids(rec.take()); !slices.Equal(got, []datatype.EventID{smokedef.EventSelfTestComplete}) {
 		t.Errorf("events at test end = %v, want SelfTestComplete", got)
 	}
@@ -420,7 +420,7 @@ func TestRefreshEmitsTheSpecifiedEvents(t *testing.T) {
 	step := func(name string, change func(*smokedef.State), want ...datatype.EventID) []emitted {
 		t.Helper()
 		d.set(change)
-		srv.Refresh()
+		srv.Refresh(context.Background())
 		got := rec.take()
 		if !slices.Equal(ids(got), want) {
 			t.Errorf("%s: events %v, want %v", name, ids(got), want)
@@ -466,10 +466,10 @@ func TestRefreshWithoutEmitterAdvancesTheBaseline(t *testing.T) {
 	t.Parallel()
 	d := &device{st: smokedef.State{SmokeState: smokedef.AlarmStateCritical}}
 	srv := newFull(t, d)
-	srv.Refresh() // nobody listening
+	srv.Refresh(context.Background()) // nobody listening
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	if got := rec.take(); len(got) != 0 {
 		t.Errorf("an unobserved change was replayed: %v", ids(got))
 	}
@@ -490,7 +490,7 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 		s.InterconnectCoAlarm = smokedef.AlarmStateCritical
 		s.InterconnectSmokeAlarm = smokedef.AlarmStateCritical
 	})
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	if got := rec.take(); len(got) != 0 {
 		t.Errorf("events outside the configuration were emitted: %v", ids(got))
 	}

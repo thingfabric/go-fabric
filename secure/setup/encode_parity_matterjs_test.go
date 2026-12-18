@@ -9,7 +9,7 @@ import (
 )
 
 // TestQRCode_RefusesWhatMatterJSRefuses: QrPairingCodeSchema.validate
-// (packages/types/src/schema/PairingCodeSchema.ts:279-286 at db021da0)
+// (packages/types/src/schema/PairingCodeSchema.ts:279-286 at db91886c)
 // refuses a version other than 0 and the INVALID_PASSCODES (:160-162).
 // The vendor/product identity is a decode-side rule (:288-293), so an
 // encoder accepts a vendor without a product.

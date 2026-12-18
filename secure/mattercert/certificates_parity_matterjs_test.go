@@ -4,7 +4,7 @@
 package mattercert
 
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
-// 862ad75f: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
+// db91886c: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
 // decoding and the operational TLV size limit, on the CERTIFICATE_SETS of
 // TestCertificates.ts.
 
@@ -291,7 +291,7 @@ func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 	})
 }
 
-// The fixtures below are TestCertificates.ts at 862ad75f, verbatim:
+// The fixtures below are TestCertificates.ts at db91886c, verbatim:
 // CERTIFICATE_SETS (:9-197) and TEST_NOC_CERT_CAT_ASN1 (:199).
 
 var certificatesSets = []certificatesSet{
@@ -395,7 +395,7 @@ func TestCertificatesRecodeParityMatterJS(t *testing.T) {
 // TestCertificatesRootFabricIDParityMatterJS ports the three "verify
 // operational certificate via ICAC and ROOT with fabricId in root
 // matching / in all matching / in root not matching" cases
-// (CertificatesTest.ts:438-448, :462-488 at db021da0; matter.js
+// (CertificatesTest.ts:438-448, :462-488 at db91886c; matter.js
 // Noc.ts:119-128): a root that carries a matter-fabric-id binds the NOC to
 // it, and a root whose fabric id differs refuses the chain with "FabricId
 // in NoC certificate does not match the fabricId in the parent

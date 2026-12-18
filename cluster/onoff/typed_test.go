@@ -20,7 +20,7 @@ import (
 
 type nopEmitter struct{ n int }
 
-func (e *nopEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+func (e *nopEmitter) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
 	e.n++
 }
 
@@ -45,24 +45,24 @@ func TestTypedOnOffServer(t *testing.T) {
 	s := wrapseam.Wrap[onoffdef.Server](srv)
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var changed [][]datatype.AttributeID
-	defer s.OnChanged(func(_ onoffdef.State, change contract.Change) {
+	defer s.OnChanged(func(_ context.Context, _ onoffdef.State, change contract.Change) {
 		ids := change.Attributes
 		changed = append(changed, ids)
 	})()
 	on := true
-	if err := s.Set(onoffdef.Patch{OnOff: &on, OnTime: new(uint16(5))}); err != nil {
+	if err := s.Set(context.Background(), onoffdef.Patch{OnOff: &on, OnTime: new(uint16(5))}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); !st.OnOff || st.OnTime != 5 {
+	if st := s.Get(context.Background()); !st.OnOff || st.OnTime != 5 {
 		t.Errorf("state %+v", st)
 	}
 	if len(changed) != 1 || !slices.Contains(changed[0], onoffdef.AttrOnOff) || len(sink.calls) != 0 {
 		t.Errorf("changes %v, sink %v", changed, sink.calls)
 	}
-	if err := s.Set(onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(9)))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), onoffdef.Patch{OffWaitTime: new(uint16(1)), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(9)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an out-of-range StartUpOnOff: %v", err)
 	}
-	if st := s.Get(); st.OffWaitTime != 0 {
+	if st := s.Get(context.Background()); st.OffWaitTime != 0 {
 		t.Errorf("a refused patch stored OffWaitTime %d", st.OffWaitTime)
 	}
 
@@ -73,8 +73,8 @@ func TestTypedOnOffServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdToggle, nil); err != nil {
 		t.Fatal(err)
 	}
-	if toggled != 1 || !s.Get().OnOff || len(sink.calls) != 0 {
-		t.Errorf("host Toggle: called %d, OnOff %t, sink %v", toggled, s.Get().OnOff, sink.calls)
+	if toggled != 1 || !s.Get(context.Background()).OnOff || len(sink.calls) != 0 {
+		t.Errorf("host Toggle: called %d, OnOff %t, sink %v", toggled, s.Get(context.Background()).OnOff, sink.calls)
 	}
 	if err := s.HandleToggle(nil); err != nil {
 		t.Fatal(err)
@@ -82,13 +82,13 @@ func TestTypedOnOffServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdToggle, nil); err != nil {
 		t.Fatal(err)
 	}
-	if s.Get().OnOff {
+	if s.Get(context.Background()).OnOff {
 		t.Error("the server's own Toggle did not run after nil")
 	}
 
 	em := &nopEmitter{}
 	srv.SetMatterEventEmitter(em)
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) || em.n != 0 {
+	if err := srv.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) || em.n != 0 {
 		t.Errorf("EmitEvent: %v, emitted %d", err, em.n)
 	}
 
@@ -101,12 +101,12 @@ func TestTypedOnOffServer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	before := s.Get().OnTime
+	before := s.Get(context.Background()).OnTime
 	if _, err := srv.MatterWrite(ctx, onoffdef.AttrOnTime, uint64(200)); !errors.Is(err, refusal) {
 		t.Errorf("vetoed write: %v", err)
 	}
-	if s.Get().OnTime != before {
-		t.Errorf("a vetoed write stored OnTime %d", s.Get().OnTime)
+	if s.Get(context.Background()).OnTime != before {
+		t.Errorf("a vetoed write stored OnTime %d", s.Get(context.Background()).OnTime)
 	}
 }
 

@@ -31,7 +31,7 @@ func TestPairRaceProgressRunsOneCallAtATime(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	var inside, overlapped atomic.Int32
-	progress := func(controller.PairingStep) {
+	progress := func(context.Context, controller.PairingStep) {
 		if inside.Add(1) > 1 {
 			overlapped.Add(1)
 		}

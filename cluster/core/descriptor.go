@@ -41,7 +41,7 @@ type Descriptor struct {
 	serverList         []datatype.ClusterID
 	partsList          []datatype.EndpointNumber
 	partsListProvider  func() []datatype.EndpointNumber
-	serverListProvider func() []datatype.ClusterID
+	serverListProvider func(context.Context) []datatype.ClusterID
 	// tagList is TagList, served only with the TagList feature selected
 	// (tagListOn, [Descriptor.EnableTagList]).
 	tagListOn bool
@@ -171,7 +171,7 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 
 // dedupeDeviceTypes returns a copy of deviceTypes in which every device
 // type ID appears once, in the order of its first entry and at that
-// entry's revision. Mirrors matter.js 0ceb202d packages/node/src/behaviors/
+// entry's revision. Mirrors matter.js db91886c packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
 // nextInput` at :104-108 — "A device type that is already listed keeps its
@@ -224,7 +224,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		}
 		d.mu.RUnlock()
 		if provider != nil {
-			return provider(), true
+			return provider(ctx), true
 		}
 		return static, true
 	case descriptorAttrClientList:
@@ -433,8 +433,9 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // always derived from `endpoint.behaviors.supported`, never hardcoded.
 //
 // Pass nil to revert to the static list (only used by unit tests that
-// pre-populate a synthetic ServerList).
-func (d *Descriptor) SetServerListProvider(p func() []datatype.ClusterID) {
+// pre-populate a synthetic ServerList). p gets the read's context, with
+// its cancellation.
+func (d *Descriptor) SetServerListProvider(p func(ctx context.Context) []datatype.ClusterID) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.serverListProvider = p

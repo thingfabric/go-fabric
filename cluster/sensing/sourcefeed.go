@@ -4,9 +4,11 @@
 package sensing
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // sourceFeed carries a host's reading into the server that holds the
@@ -23,23 +25,27 @@ import (
 // begun: it may end after stop returned (a change listener may stop the
 // server it hears). cluster/measurement's HeldBooleanState carries the
 // same feed.
+//
+// store runs under the context of the reading it stores: start's, or the
+// notification's — the latest one's when readings coalesce.
 type sourceFeed struct {
 	src   contract.BoolMeasurementSource
-	store func()
+	store func(ctx context.Context)
 
-	// mu guards started, gen, unsub, pending and running.
-	mu      sync.Mutex
-	started bool   // between start and stop
-	gen     uint64 // counts the starts and the stops
-	unsub   func()
-	pending bool // a reading not yet stored
-	running bool // a goroutine is storing
+	// mu guards started, gen, unsub, pending, pendingCtx and running.
+	mu         sync.Mutex
+	started    bool   // between start and stop
+	gen        uint64 // counts the starts and the stops
+	unsub      func()
+	pending    bool            // a reading not yet stored
+	pendingCtx context.Context // the context of the latest reading not yet stored
+	running    bool            // a goroutine is storing
 }
 
-// start stores the source's reading and, on a notifying source, follows
-// its notifications until stop. Idempotent: a started feed only stores
-// the reading again. A feed without a source does nothing.
-func (f *sourceFeed) start() {
+// start stores the source's reading under ctx and, on a notifying source,
+// follows its notifications until stop. Idempotent: a started feed only
+// stores the reading again. A feed without a source does nothing.
+func (f *sourceFeed) start(ctx context.Context) {
 	if f.src == nil {
 		return
 	}
@@ -55,7 +61,7 @@ func (f *sourceFeed) start() {
 	if first && notifies {
 		f.subscribe(n, gen)
 	}
-	f.refresh(gen)
+	f.refresh(ctx, gen)
 }
 
 // subscribe registers the feed's callback for the start gen. The host's
@@ -74,7 +80,11 @@ func (f *sourceFeed) subscribe(n contract.ChangeNotifier, gen uint64) {
 		}
 		f.mu.Unlock()
 	}()
-	unsub := n.OnMatterValueChanged(func() { f.refresh(gen) })
+	// The notification is a host call: its ctx is entered, so neither the
+	// host's cancellation nor a request value it carries reaches the store
+	// (concept v15 invariant I) — the coalesced store may run after the
+	// host's call has returned.
+	unsub := n.OnMatterValueChanged(func(ctx context.Context) { f.refresh(hostcall.Enter(ctx), gen) })
 	registered = true
 	f.mu.Lock()
 	if f.started && f.gen == gen {
@@ -101,16 +111,16 @@ func (f *sourceFeed) stop() {
 	}
 }
 
-// refresh stores the source's reading for the start gen, or leaves it to
-// the goroutine storing now. A refresh of another start, or of a stopped
-// feed, stores nothing.
-func (f *sourceFeed) refresh(gen uint64) {
+// refresh stores the source's reading for the start gen under ctx, or
+// leaves it to the goroutine storing now, which stores it under ctx. A
+// refresh of another start, or of a stopped feed, stores nothing.
+func (f *sourceFeed) refresh(ctx context.Context, gen uint64) {
 	f.mu.Lock()
 	if !f.started || f.gen != gen {
 		f.mu.Unlock()
 		return
 	}
-	f.pending = true
+	f.pending, f.pendingCtx = true, ctx
 	if f.running {
 		f.mu.Unlock()
 		return
@@ -122,13 +132,15 @@ func (f *sourceFeed) refresh(gen uint64) {
 			f.mu.Lock()
 		}
 		f.running = false
+		f.pendingCtx = nil
 		f.mu.Unlock()
 	}()
 	for f.pending && f.started {
-		f.pending = false
+		next := f.pendingCtx
+		f.pending, f.pendingCtx = false, nil
 		locked = false
 		f.mu.Unlock()
-		f.store()
+		f.store(next) //nolint:contextcheck // the stored reading's own context: the latest coalesced notification's
 		f.mu.Lock()
 		locked = true
 	}

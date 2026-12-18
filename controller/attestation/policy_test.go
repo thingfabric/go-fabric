@@ -4,6 +4,7 @@
 package attestation_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -26,14 +27,14 @@ func TestPolicyTable(t *testing.T) {
 		{"undefined accepts (backward compatible)", attestation.Policy{}, true, "", nil},
 		{"true accepts", attestation.Accept(), true, "", nil},
 		{"false rejects", attestation.Reject(), false, "", nil},
-		{"function true", attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
-		{"function false", attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return false, "", nil }}, false, "", nil},
-		{"function string", attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return false, "no", nil }}, false, "no", nil},
-		{"function throws", attestation.Policy{Decide: func([]attestation.Finding) (bool, string, error) { return false, "", boom }}, false, "", boom},
-		{"function decides over the boolean", attestation.Policy{OnFailure: attestation.Reject().OnFailure, Decide: func([]attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
+		{"function true", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
+		{"function false", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", nil }}, false, "", nil},
+		{"function string", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "no", nil }}, false, "no", nil},
+		{"function throws", attestation.Policy{Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return false, "", boom }}, false, "", boom},
+		{"function decides over the boolean", attestation.Policy{OnFailure: attestation.Reject().OnFailure, Decide: func(context.Context, []attestation.Finding) (bool, string, error) { return true, "", nil }}, true, "", nil},
 	}
 	for _, r := range rows {
-		proceed, reason, err := r.policy.Resolve(findings, nil)
+		proceed, reason, err := r.policy.Resolve(context.Background(), findings, nil)
 		if proceed != r.proceed || reason != r.reason || !errors.Is(err, r.err) {
 			t.Errorf("%s: (%v, %q, %v), want (%v, %q, %v)", r.name, proceed, reason, err, r.proceed, r.reason, r.err)
 		}

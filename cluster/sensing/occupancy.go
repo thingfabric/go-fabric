@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -141,6 +142,7 @@ type Occupancy struct {
 // set tx collects (nil outside one) — whichever
 // goroutine makes the store.
 type occStore struct {
+	ctx     context.Context // the decision's; a tx's store tells under the tx's
 	tx      *specserver.Tx
 	origin  contract.Origin
 	values  map[datatype.AttributeID]any
@@ -233,10 +235,13 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 	kind, bitmap, _, _ := OccupancySensorTypeFor(cfg.Features)
 	var occupancy occdef.OccupancyBitmap
 	if cfg.Source != nil {
-		if occupiedOf(cfg.Source) {
+		// no request: the assembly-time read of the initial value.
+		if occupiedOf(context.Background(), cfg.Source) {
 			occupancy = occdef.OccupancyOccupied
 		}
-		o.feed = sourceFeed{src: cfg.Source, store: func() { o.setOccupancyUnless(nil, occupiedOf(cfg.Source), true) }}
+		o.feed = sourceFeed{src: cfg.Source, store: func(ctx context.Context) {
+			o.setOccupancyUnless(ctx, nil, occupiedOf(ctx, cfg.Source), true)
+		}}
 	}
 	initial := map[datatype.AttributeID]any{
 		occdef.AttrOccupancy:                 occupancy,
@@ -260,14 +265,15 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		initial[occdef.AttrHoldTimeLimits] = o.limitsValue()
 		initial[occdef.AttrHoldTime] = o.holdTime
 	}
-	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("sensing: OccupancySensing: %w", err)
 	}
 	if o.event {
 		// OccupancySensingServer.ts:68-69: reactTo(occupancy$Changed).
-		srv.OnAttributeChange(func(c contract.Change) {
+		srv.OnAttributeChange(func(ctx context.Context, c contract.Change) {
 			if slices.Contains(c.Attributes, occdef.AttrOccupancy) {
-				o.emitOccupancyChanged()
+				o.emitOccupancyChanged(ctx)
 			}
 		})
 	}
@@ -288,11 +294,12 @@ func (o *Occupancy) limitsValue() occdef.HoldTimeLimitsStruct {
 }
 
 // emitOccupancyChanged is #emitOccupancyChanged
-// (OccupancySensingServer.ts:88-90): the event carries the new bitmap.
-func (o *Occupancy) emitOccupancyChanged() {
+// (OccupancySensingServer.ts:88-90): the event carries the new bitmap and
+// is emitted under the change's context.
+func (o *Occupancy) emitOccupancyChanged(ctx context.Context) {
 	v, _ := o.srv.Value(occdef.AttrOccupancy)
 	bitmap, _ := convertTo[occdef.OccupancyBitmap](v)
-	_ = o.srv.EmitEvent(occdef.EventOccupancyChanged, occdef.OccupancyChangedEvent{Occupancy: bitmap})
+	_ = o.srv.EmitEvent(ctx, occdef.EventOccupancyChanged, occdef.OccupancyChangedEvent{Occupancy: bitmap})
 }
 
 // occSource answers the deprecated delay attributes with HoldTime
@@ -300,7 +307,7 @@ func (o *Occupancy) emitOccupancyChanged() {
 type occSource struct{ o *Occupancy }
 
 // MatterAttribute implements [specserver.Source].
-func (s occSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s occSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
 	if !slices.Contains(holdTimeAliases, attrID) {
 		return nil, false
 	}
@@ -317,12 +324,12 @@ type occSink struct{ o *Occupancy }
 // and its store queued with the decision, so the write answers
 // errHoldTimeQueued for the generated server not to store it again, or
 // errHoldTimeKept when it is the hold time held.
-func (k occSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (k occSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != occdef.AttrHoldTime {
 		return nil
 	}
 	h, _ := value.(uint16)
-	changed, err := k.o.setHoldTime(nil, h, contract.OriginControllerWrite)
+	changed, err := k.o.setHoldTime(ctx, nil, h, contract.OriginControllerWrite)
 	switch {
 	case err != nil:
 		return err
@@ -338,7 +345,8 @@ func (k occSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attribu
 // that has elapsed — and the store of HoldTime from origin, queued in that
 // order and made before it returns unless another goroutine is making
 // them ([Occupancy.publish]). changed is false for the hold time held.
-func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
+// The stores, and a re-armed timer's expiry, run under ctx.
+func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16, origin contract.Origin) (changed bool, err error) {
 	o.mu.Lock()
 	if !o.hold { // :208
 		o.mu.Unlock()
@@ -361,7 +369,7 @@ func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Ori
 			o.stopLocked()
 			elapsedAll = true
 		} else {
-			o.armLocked(hold - elapsed)
+			o.armLocked(ctx, hold-elapsed)
 		}
 	}
 	var aliases []datatype.AttributeID
@@ -371,12 +379,12 @@ func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Ori
 		}
 	}
 	if len(aliases) > 0 { // :217-232
-		o.pending = append(o.pending, occStore{tx: tx, changed: aliases})
+		o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, changed: aliases})
 	}
 	if elapsedAll {
-		o.queueOccupancyLocked(tx, false)
+		o.queueOccupancyLocked(ctx, tx, false)
 	}
-	o.pending = append(o.pending, occStore{tx: tx, origin: origin, values: map[datatype.AttributeID]any{occdef.AttrHoldTime: h}})
+	o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, origin: origin, values: map[datatype.AttributeID]any{occdef.AttrHoldTime: h}})
 	o.mu.Unlock()
 	o.publish()
 	return true, nil
@@ -384,14 +392,21 @@ func (o *Occupancy) setHoldTime(tx *specserver.Tx, h uint16, origin contract.Ori
 
 // armLocked (re)starts the hold timer to fire after d; the timer started
 // reading stays as it is (chip keeps mTimerStartedTimestamp on a re-arm,
-// OccupancySensingCluster.cpp:253-256).
-func (o *Occupancy) armLocked(d time.Duration) {
+// OccupancySensingCluster.cpp:253-256). The expiry runs under ctx entered
+// (hostcall.Enter, concept v15 A15): the arming change's host values,
+// none of its request's.
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, entered
+func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
 	o.gen++
 	if o.timer != nil {
 		o.timer.Stop()
 	}
-	gen := o.gen
-	o.timer = o.clock.AfterFunc(d, func() { o.timerFired(gen) })
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	gen, armed := o.gen, hostcall.Enter(ctx)
+	o.timer = o.clock.AfterFunc(d, func() { o.timerFired(armed, gen) })
 }
 
 func (o *Occupancy) stopLocked() {
@@ -403,14 +418,14 @@ func (o *Occupancy) stopLocked() {
 }
 
 // timerFired is chip's TimerFired (OccupancySensingCluster.cpp:299-302).
-func (o *Occupancy) timerFired(gen uint64) {
+func (o *Occupancy) timerFired(ctx context.Context, gen uint64) {
 	o.mu.Lock()
 	if gen != o.gen {
 		o.mu.Unlock()
 		return
 	}
 	o.timer = nil
-	o.queueOccupancyLocked(nil, false)
+	o.queueOccupancyLocked(ctx, nil, false)
 	o.mu.Unlock()
 	o.publish()
 }
@@ -418,14 +433,14 @@ func (o *Occupancy) timerFired(gen uint64) {
 // setOccupancy is chip's SetOccupancy (OccupancySensingCluster.cpp:277-297):
 // with the hold timer, occupied cancels it and sets Occupancy, unoccupied
 // starts it from now and leaves Occupancy as it is until it fires.
-func (o *Occupancy) setOccupancy(tx *specserver.Tx, occupied bool) {
-	o.setOccupancyUnless(tx, occupied, false)
+func (o *Occupancy) setOccupancy(ctx context.Context, tx *specserver.Tx, occupied bool) {
+	o.setOccupancyUnless(ctx, tx, occupied, false)
 }
 
 // setOccupancyUnless is setOccupancy, which does nothing when ifOpen is set
 // and the server is closed: the source's reading a store that began
 // before MatterClose carries arms no hold timer after it.
-func (o *Occupancy) setOccupancyUnless(tx *specserver.Tx, occupied, ifOpen bool) {
+func (o *Occupancy) setOccupancyUnless(ctx context.Context, tx *specserver.Tx, occupied, ifOpen bool) {
 	o.mu.Lock()
 	if ifOpen && o.closed {
 		o.mu.Unlock()
@@ -436,12 +451,12 @@ func (o *Occupancy) setOccupancyUnless(tx *specserver.Tx, occupied, ifOpen bool)
 			o.stopLocked()
 		} else {
 			o.started = clock.MonotonicOf(o.clock)
-			o.armLocked(time.Duration(o.holdTime) * time.Second)
+			o.armLocked(ctx, time.Duration(o.holdTime)*time.Second)
 			o.mu.Unlock()
 			return
 		}
 	}
-	o.queueOccupancyLocked(tx, occupied)
+	o.queueOccupancyLocked(ctx, tx, occupied)
 	o.mu.Unlock()
 	o.publish()
 }
@@ -449,12 +464,12 @@ func (o *Occupancy) setOccupancyUnless(tx *specserver.Tx, occupied, ifOpen bool)
 // queueOccupancyLocked queues chip's DoSetOccupancy
 // (OccupancySensingCluster.cpp:304-321): the store reports a change and
 // the OCCEVENT reaction emits the event; an equal value changes nothing.
-func (o *Occupancy) queueOccupancyLocked(tx *specserver.Tx, occupied bool) {
+func (o *Occupancy) queueOccupancyLocked(ctx context.Context, tx *specserver.Tx, occupied bool) {
 	var bitmap occdef.OccupancyBitmap
 	if occupied {
 		bitmap = occdef.OccupancyOccupied
 	}
-	o.pending = append(o.pending, occStore{tx: tx, origin: contract.OriginHostSet, values: map[datatype.AttributeID]any{occdef.AttrOccupancy: bitmap}})
+	o.pending = append(o.pending, occStore{ctx: ctx, tx: tx, origin: contract.OriginHostSet, values: map[datatype.AttributeID]any{occdef.AttrOccupancy: bitmap}})
 }
 
 // publish makes the queued stores in the order they were decided, outside
@@ -486,9 +501,9 @@ func (o *Occupancy) publish() {
 		locked = false
 		o.mu.Unlock()
 		if next.values != nil {
-			_ = setIn(o.srv, next.tx, next.origin, attrs(next.values))
+			_ = setIn(next.ctx, o.srv, next.tx, next.origin, attrs(next.values))
 		} else {
-			_ = markIn(o.srv, next.tx, next.changed...)
+			_ = markIn(next.ctx, o.srv, next.tx, next.changed...)
 		}
 		o.mu.Lock()
 		locked = true
@@ -507,7 +522,11 @@ func (o *Occupancy) publish() {
 // again. A set that finds another goroutine storing — the listener's own
 // among them — leaves its store to that goroutine and returns before it
 // is made.
-func (o *Occupancy) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (o *Occupancy) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	rest := maps.Clone(values)
 	var occ *bool
@@ -541,20 +560,20 @@ func (o *Occupancy) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := o.srv.Begin()
+	tx := o.srv.Begin(ctx)
 	defer tx.Commit()
 	if len(rest) > 0 {
-		if err := setIn(o.srv, tx, contract.OriginHostSet, attrs(rest)); err != nil {
+		if err := setIn(ctx, o.srv, tx, contract.OriginHostSet, attrs(rest)); err != nil {
 			return err
 		}
 	}
 	if hold != nil {
-		if _, err := o.setHoldTime(tx, *hold, contract.OriginHostSet); err != nil {
+		if _, err := o.setHoldTime(ctx, tx, *hold, contract.OriginHostSet); err != nil {
 			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
 	}
 	if occ != nil {
-		o.setOccupancy(tx, *occ)
+		o.setOccupancy(ctx, tx, *occ)
 	}
 	return nil
 }
@@ -591,8 +610,9 @@ func (o *Occupancy) HoldTime() uint16 {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (o *Occupancy) MatterDataVersion() datatype.DataVersion { return o.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (o *Occupancy) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (o *Occupancy) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return o.srv.OnAttributeChange(cb)
 }
 
@@ -672,19 +692,20 @@ func (o *Occupancy) MatterClose(ctx context.Context) error {
 // the work MatterClose ends starts with the command or report that needs it.
 // With a source it stores the source's reading and follows the source's
 // notifications until MatterClose. Idempotent: the bridge starts the
-// servers it serves at every reassembly.
-func (o *Occupancy) MatterStart(context.Context) error {
+// servers it serves at every reassembly. The source is read, and its
+// readings stored, under ctx (a notification's under the notification's).
+func (o *Occupancy) MatterStart(ctx context.Context) error {
 	o.mu.Lock()
 	o.closed = false
 	o.mu.Unlock()
-	o.feed.start()
+	o.feed.start(ctx)
 	return nil
 }
 
 // occupiedOf is whether src reads occupied: false while it observes none,
-// as Occupancy is not nullable.
-func occupiedOf(src contract.BoolMeasurementSource) bool {
-	v, observed := src.MatterBoolValue()
+// as Occupancy is not nullable. src is read under ctx.
+func occupiedOf(ctx context.Context, src contract.BoolMeasurementSource) bool {
+	v, observed := src.MatterBoolValue(ctx)
 	return v && observed
 }
 
@@ -701,7 +722,8 @@ func (o *Occupancy) MatterDescribe() contract.ClusterDescription {
 // OnAttributeReport implements [contract.AttributeReportNotifier]: the
 // changes as they are reported, so the bridge settles a change it saw
 // already through the notification of the endpoint's source (one change,
-// one DataVersion advance).
-func (o *Occupancy) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+// one DataVersion advance). cb gets the change's context without its
+// cancellation.
+func (o *Occupancy) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return o.srv.OnAttributeReport(cb)
 }

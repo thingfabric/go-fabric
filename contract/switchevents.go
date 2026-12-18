@@ -3,6 +3,8 @@
 
 package contract
 
+import "context"
+
 // SwitchEventEmitter is the press-event sink of the Matter §1.13
 // GenericSwitch cluster (0x003B), as seen from the model side. The
 // bridge's `cluster/switch.Server` implements the four Fire*
@@ -28,18 +30,25 @@ package contract
 // that narrates a gesture the server's selection cannot carry learns it
 // instead of the press vanishing; the position change that goes with the
 // gesture is applied either way.
+//
+// Each method is a host call that changes the server's state (concept v15
+// class A): ctx is the host's, first. The server enters it as the module's
+// host-call entry does — its cancellation and deadline stripped, every
+// module request value masked — and the change's observers and the
+// event's emitter see that context. A call is not abortable: a cancelled
+// ctx changes nothing.
 type SwitchEventEmitter interface {
 	// FireInitialPress reports the switch leaving its idle position.
-	FireInitialPress(newPosition uint8) error
+	FireInitialPress(ctx context.Context, newPosition uint8) error
 
 	// FireShortRelease closes a short-press gesture.
-	FireShortRelease(previousPosition uint8) error
+	FireShortRelease(ctx context.Context, previousPosition uint8) error
 
 	// FireLongPress reports the hold threshold being crossed.
-	FireLongPress(newPosition uint8) error
+	FireLongPress(ctx context.Context, newPosition uint8) error
 
 	// FireLongRelease closes a long-press gesture.
-	FireLongRelease(previousPosition uint8) error
+	FireLongRelease(ctx context.Context, previousPosition uint8) error
 }
 
 // SwitchPositionSink is the position input of the Matter §1.13 Switch
@@ -51,18 +60,25 @@ type SwitchEventEmitter interface {
 // [SwitchGestureSource] its [SwitchEventEmitter].
 //
 // Mirrors matter.js packages/node/src/behaviors/switch/SwitchServer.ts at
-// 862ad75f: SetRawPosition is the `rawPosition` state (debounced by the
+// db91886c: SetRawPosition is the `rawPosition` state (debounced by the
 // server's debounce delay, :128-151), SetCurrentPosition a write of
 // `currentPosition` by an application that debounced the position itself
 // (:177-190). Report positions through one of the two, not both (:63-64).
 // A position outside 0..NumberOfPositions-1 is refused with an error that
 // answers CONSTRAINT_ERROR (:122-126).
+//
+// Each method is a host call that changes the server's state (concept v15
+// class A): ctx is the host's, first. The server enters it as the module's
+// host-call entry does — its cancellation and deadline stripped, every
+// module request value masked — and the change's observers and the
+// event's emitter see that context. A call is not abortable: a cancelled
+// ctx changes nothing.
 type SwitchPositionSink interface {
 	// SetRawPosition reports a raw, not yet debounced position.
-	SetRawPosition(position uint8) error
+	SetRawPosition(ctx context.Context, position uint8) error
 
 	// SetCurrentPosition reports a debounced position.
-	SetCurrentPosition(position uint8) error
+	SetCurrentPosition(ctx context.Context, position uint8) error
 }
 
 // SwitchGestureSource is the capability of a host's switch source that

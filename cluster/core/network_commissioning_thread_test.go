@@ -60,7 +60,7 @@ type simBorderRouter struct {
 	ext       []byte
 }
 
-func (b *simBorderRouter) BorderRouterName() string { return "sim" }
+func (b *simBorderRouter) BorderRouterName(context.Context) string { return "sim" }
 func (b *simBorderRouter) BorderAgentID(context.Context) ([]byte, error) {
 	return make([]byte, 16), nil
 }

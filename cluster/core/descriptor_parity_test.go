@@ -125,7 +125,7 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 	}
 	// Simulate adding OnOff via the provider (matter.js: behaviors.require(OnOffServer)
 	// triggers serverList$Changed → [29, 6] — Descriptor=0x001D, OnOff=0x0006).
-	d.SetServerListProvider(func() []datatype.ClusterID {
+	d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID {
 		return []datatype.ClusterID{0x001D, 0x0006}
 	})
 	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
@@ -402,7 +402,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // verifies that a device type listed twice appears once in DeviceTypeList,
 // at the revision of its first entry, in first-entry order.
 //
-// Mirrors matter.js 0ceb202d packages/node/test/behaviors/descriptor/
+// Mirrors matter.js db91886c packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:166-182 (case "keeps a listed device type at its
 // listed revision") over packages/node/src/behaviors/descriptor/
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).

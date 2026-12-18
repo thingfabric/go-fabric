@@ -56,7 +56,7 @@ type Config struct {
 	// db91886c).
 	Network Network
 	// Commissioning mirrors matter.js `commissioning`
-	// (CommissioningServer.ts:409-419 at b25ed960). An uncommissioned
+	// (CommissioningServer.ts:409-419 at db91886c). An uncommissioned
 	// node's own window closes after 48 h and nothing reopens it: the node
 	// is then not commissionable until the host calls [Node.OpenOwnWindow]
 	// ([Observers].OnWindowTransition reports the close).
@@ -109,7 +109,7 @@ type Config struct {
 	// (the BootReason event [Node.Start] emits, [Node.BootReason]): a
 	// generated BootReasonEnum value (gendiagdef.BootReasonUnspecified …
 	// BootReasonSoftwareReset). The zero value is Unspecified, matter.js's
-	// default (GeneralDiagnosticsServer.ts:417-420 at db021da0, `bootReason
+	// default (GeneralDiagnosticsServer.ts:417-420 at db91886c, `bootReason
 	// ?? BootReason.Unspecified`). A start into the version an update of
 	// the node's own OTA requestor installed is SoftwareUpdateCompleted
 	// whatever this states: the requestor's record of the update in
@@ -209,8 +209,8 @@ type Config struct {
 	AggregatorIdentify AggregatorIdentify
 	// RootServers are mounted on the root endpoint after the root's own
 	// servers — a PowerSource on a battery node's root, say: matter.js's
-	// ServerNode.RootEndpoint.with(...) (ClientNodeTest.ts:3192-3205 at
-	// db021da0 puts PowerSourceServer.with("Battery") there). A cluster
+	// ServerNode.RootEndpoint.with(...) (ClientNodeTest.ts:3373-3386 at
+	// db91886c puts PowerSourceServer.with("Battery") there). A cluster
 	// the root already serves is refused.
 	RootServers []contract.ClusterServer
 	// specificationVersion is the SpecificationVersion the node reports,
@@ -246,7 +246,7 @@ type Config struct {
 	// from it and emits HardwareFaultChange, RadioFaultChange and
 	// NetworkFaultChange with the current and the previous list when one
 	// changes, as matter.js GeneralDiagnosticsServer's register…Fault and
-	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db021da0).
+	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db91886c).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
 	// TestEventTriggers arms the root GeneralDiagnostics' TestEventTrigger
@@ -319,11 +319,17 @@ type Config struct {
 	// delayed apply), which runs under the arming request's values. A
 	// host stamps request-scoped values here (which surface a write came
 	// from, a logger, a trace root) instead of in every handler it
-	// registers. It is called once per [Node.Start]. Only its values
-	// count: the node derives its own cancellation and deadlines from
-	// context.WithoutCancel of the result, so a hook cannot end serving.
-	// nil keeps context.Background(); a hook that returns nil fails
-	// [Node.Start]. See [thingfabric.dev/go-fabric/bridge.Config].HandlerContext.
+	// registers. It is called once, by [New], before anything is
+	// served; every run of the node and every client stack it builds
+	// (SubscriptionsConfig.BaseContext: a report a peer pushes on the
+	// node's client stack reaches its observer with these values) uses
+	// that one result, as the controller's hook. A host callback no
+	// request caused (an owed fabric event, a re-established session)
+	// gets it too. Only its values count: the node derives its own
+	// cancellation and deadlines from context.WithoutCancel of the
+	// result, so a hook cannot end serving. nil keeps
+	// context.Background(); a hook that returns nil fails New with
+	// [ErrInvalidConfig]. See [thingfabric.dev/go-fabric/bridge.Config].HandlerContext.
 	HandlerContext func(context.Context) context.Context
 }
 
@@ -425,7 +431,7 @@ type TimeSynchronization interface {
 // alone and PosixTimeMs null, as matter.js
 // GeneralDiagnosticsServer.timeSnapshot does without a
 // TimeSynchronizationBehavior (GeneralDiagnosticsServer.ts:235-251 at
-// db021da0).
+// db91886c).
 type TimeSynchronizationOff struct{}
 
 // TimeSynchronizationFeatures mounts the cluster with the features TZ,
@@ -523,7 +529,7 @@ func (c *Config) rootDeviceConditions() []string {
 }
 
 // Commissioning is matter.js `commissioning` (the State of
-// CommissioningServer.ts:409-419 at b25ed960: passcode, discriminator)
+// CommissioningServer.ts:409-419 at db91886c: passcode, discriminator)
 // plus the SPAKE2+ PBKDF parameters the daemon configures
 // (main.go:91-92 at b4ea1f96^).
 type Commissioning struct {
@@ -562,7 +568,7 @@ type Commissioning struct {
 	// WindowStatus BasicWindowOpen, where the enhanced command carries its
 	// own verifier. Off by default, as matter.js serves the feature only
 	// through AdministratorCommissioningServer.with("Basic")
-	// (AdministratorCommissioningServer.ts:55-61, :115-127 at db021da0);
+	// (AdministratorCommissioningServer.ts:55-61, :115-127 at db91886c);
 	// a host that turns it on offers the weaker method knowingly (the
 	// window's PASE runs against the fixed setup passcode).
 	BasicCommissioning bool
@@ -571,7 +577,7 @@ type Commissioning struct {
 	// SetTCAcknowledgements before CommissioningComplete succeeds, after
 	// connectedhomeip (register row
 	// BD-chip-GeneralCommissioning-TermsAndConditions; matter.js serves no
-	// terms, GeneralCommissioningServer.ts:31 at db021da0). nil leaves the
+	// terms, GeneralCommissioningServer.ts:32 at db91886c). nil leaves the
 	// feature off. The node keeps the acceptance in its store, reverts a
 	// tentative one with the fail-safe and resets it with the last fabric.
 	// The row is served behind [Config].Surface's Extensions (ADR 0030).
@@ -587,7 +593,7 @@ type Commissioning struct {
 	// product (a button opens the window). The zero value opens the
 	// window as before. Mirrors matter.js `commissioning.enabled: false`
 	// (packages/node/src/behavior/system/commissioning/
-	// CommissioningServer.ts:266-273, the field :410 at db021da0).
+	// CommissioningServer.ts:266-273, the field :410 at db91886c).
 	WindowOnDemand bool
 	// RotatingDeviceID advertises the Rotating Device Identifier (TXT key
 	// RI) in the commissionable record: a random 16-byte unique id the
@@ -610,7 +616,7 @@ type Commissioning struct {
 	// [Node.PairingCodesFor]). It states the flow only; whether the node
 	// opens its window by itself is WindowOnDemand. Mirrors matter.js
 	// `commissioning.flowType` (CommissioningServer.ts:415, the QR code
-	// :438, the manual code :446-454 at db021da0).
+	// :438, the manual code :446-454 at db91886c).
 	Flow CommissioningFlow
 	// PairingHints is the commissionable record's pairing hint (the `PH`
 	// key): how a user puts the device into commissioning mode, every
@@ -728,7 +734,7 @@ type ProductDescription struct {
 	// carries (the DT key and the _T<id> subtype). 0 infers it from the
 	// endpoints the node serves when it advertises, as matter.js's
 	// ProductDescriptionServer does (ProductDescriptionServer.ts:43-63,
-	// :93-126 at db021da0): the first device type of the first endpoint of
+	// :93-126 at db91886c): the first device type of the first endpoint of
 	// a simple device type below the root and the Aggregator — a bridged
 	// device's type. The first type found stays for the node's lifetime;
 	// while no such endpoint is served the node advertises RootNode
@@ -998,8 +1004,8 @@ type AttestationMaterial struct {
 // ProductDescription's (attestation.ErrProductMismatch). Mirrors matter.js
 // OperationalCredentialsServer.State.certification, which takes an async
 // provider (packages/protocol/src/certificate/DeviceCertification.ts:185,
-// built on first use by OperationalCredentialsServer.ts:560-572 at
-// db021da0).
+// built on first use by OperationalCredentialsServer.ts:561-573 at
+// db91886c).
 type AttestationProvider func(ctx context.Context) (chain *AttestationChain, certificationDeclaration []byte, err error)
 
 func (AttestationFromFiles) isAttestation() {}

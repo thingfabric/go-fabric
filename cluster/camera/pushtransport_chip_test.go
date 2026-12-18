@@ -95,7 +95,7 @@ func (m *mockPush) ManuallyTriggerTransport(_ context.Context, id uint16, _ pade
 	return nil
 }
 
-func (m *mockPush) TransportBusy(id uint16) bool {
+func (m *mockPush) TransportBusy(_ context.Context, id uint16) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.busy[id]
@@ -105,7 +105,9 @@ func (m *mockPush) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum
 	return nil
 }
 
-func (m *mockPush) CMAFSessionNumber(id uint16) (uint64, bool) { return uint64(id) + 2000, true }
+func (m *mockPush) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bool) {
+	return uint64(id) + 2000, true
+}
 
 // fakeTLS is chip's TestTLSClientManagementDelegate: every endpoint is
 // provisioned (:376-380); nullCCDID is

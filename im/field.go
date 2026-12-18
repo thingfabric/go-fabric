@@ -72,15 +72,15 @@ func boolField(el tlv.Element) (bool, error) {
 // requestBoolField returns el's value when el is a boolean. A request
 // field of another TLV type fails the decode with a plain error, which
 // carries no status, so the bridge answers it FAILURE
-// (bridge.replyDecodeError). Mirrors matter.js at db021da0:
+// (bridge.replyDecodeError). Mirrors matter.js at db91886c:
 // packages/types/src/tlv/TlvBoolean.ts:22-24 throws UnexpectedDataError for
 // any element that is not a boolean, TlvObject.ts:222 decodes every known
 // field through it, and InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:344) answers
-// an error that carries no status with Status.Failure (:425-460). The
+// (packages/protocol/src/interaction/InteractionMessenger.ts:345) answers
+// an error that carries no status with Status.Failure (:426-461). The
 // thrown error is a plain MatterError (packages/general/src/MatterError.ts:188).
 // The fields:
-// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at db021da0),
+// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at db91886c),
 // TlvInvokeRequest.ts:23, :30 and TlvWriteRequest.ts:22, :29, :33 (at
 // db91886c; under packages/types/src/protocol/messages/),
 // TlvAttributePath.ts:21 and
@@ -99,14 +99,14 @@ func requestBoolField(el tlv.Element, name string) (bool, error) {
 // maxValue. A path or header integer is never masked into range: an
 // out-of-range value would become a different, valid path.
 //
-// Mirrors matter.js at db021da0, which decodes a request with
+// Mirrors matter.js at db91886c, which decodes a request with
 // schema.decode and no relaxed number checks
-// (packages/protocol/src/interaction/InteractionMessenger.ts:360,
+// (packages/protocol/src/interaction/InteractionMessenger.ts:361,
 // packages/types/src/tlv/TlvSchema.ts:49). A wrong TLV type — a signed
 // integer included — throws UnexpectedDataError
 // (packages/types/src/tlv/TlvNumber.ts:124-131), which is no
 // StatusResponseError (packages/general/src/MatterError.ts:188), so
-// handleRequest answers Failure (InteractionMessenger.ts:425-460, :431).
+// handleRequest answers Failure (InteractionMessenger.ts:425-460, :432).
 // A value out of bounds throws ValidationOutOfBoundsError
 // (TlvNumber.ts:145-155), a ValidationError whose code is ConstraintError
 // (packages/types/src/common/ValidationError.ts:16-29). A request decoder

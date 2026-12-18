@@ -61,6 +61,7 @@ type exception struct {
 var exceptions = map[string]exception{
 	"cluster/core/basic_information.go: SoftwareVersionFromString": {1, "an exported package function (string to SoftwareVersion) without a component; a clamped version is logged where no logger reaches"},
 	"cluster/core/operational_credentials.go: WithInvokeSession":   {1, "an exported context helper without a component; it logs a dropped non-pointer key, a programming error of the caller"},
+	"cluster/energy/eventqueue.go: logger":                         {1, "an emit error of a state-machine event is returned and logged; a server has no configuration to hold a logger (as specserver's request checks)"},
 	"cluster/specserver/request_check.go: logger":                  {1, "the package's request checks run on a generated definition, which carries no configuration to hold a logger"},
 	"thread/otbr/translate.go: Translate":                          {1, "the exported one-shot translation; BorderRouter passes its configured logger to translateEntry"},
 	"tlv/encode.go: (package)":                                     {1, "tlv's package-level Logger hook: its initial value, which logger() compares to resolve slog.Default() per call"},

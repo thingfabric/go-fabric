@@ -230,11 +230,11 @@ func (r *otaRig) updateDone() bool {
 }
 
 // TestOTAPushFromTheController: the controller serves an image
-// the controller pushes to a device — consent, announcement, QueryImage,
+// the controller pushes to a device — consent, announcement, the image query,
 // a BDX download, the apply request and the applied notification — and the
-// device runs the new version (OtaTest.ts:91 at db021da0, "Successfully
+// device runs the new version (OtaTest.ts:262 at db91886c, "Successfully
 // processes a software update", the download followed by the
-// applyUpdateRequest at :102 and :171). It is the end-to-end proof of brief
+// applyUpdateRequest at :273 and :342). It is the end-to-end proof of brief
 // CM §1.4. The provider reports the states in their order: the final
 // BlockAckEof marks the download finished — WaitForApply — before the
 // ApplyUpdateRequest that follows it is served (issue 462).
@@ -280,7 +280,7 @@ var wantPushStatuses = []mattercore.OTAUpdateStatus{mattercore.OTAUpdateQuerying
 // arrival, so the order still holds, the provider closes the transfer
 // without force — no ota.provider.bdx_close_failed, no failed transfer —
 // as matter.js's provider does once the transfer is known as completed
-// (OtaSoftwareUpdateProviderServer.ts:432-437 at db021da0).
+// (OtaSoftwareUpdateProviderServer.ts:334-340 at db91886c).
 func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	t.Parallel()
 	applying := make(chan struct{})
@@ -329,8 +329,8 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 // installs them): a scripted Proceed with a DelayedActionTime is what the device
 // gets, and the QueryImage, the ApplyUpdateRequest and the
 // NotifyUpdateApplied are each reported with the answer — the record
-// matter.js's cert harness keeps (InProcessControllerAdapter.ts:610-792 at
-// db021da0).
+// matter.js's cert harness keeps (InProcessControllerAdapter.ts:632-818 at
+// db91886c).
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -384,7 +384,7 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 
 // record is the rig's observer of the update manager: the statuses and
 // the updates done, failed, applying and available.
-func (r *otaRig) record(ev softwareupdate.UpdateEvent) {
+func (r *otaRig) record(_ context.Context, ev softwareupdate.UpdateEvent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch ev.Kind { //nolint:exhaustive // the rig records what its cases count

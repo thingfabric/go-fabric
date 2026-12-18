@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // BridgedDeviceBasicInformation implements the Matter cluster
@@ -111,7 +112,7 @@ type BridgedDeviceBasicInformation struct {
 
 	// listenMu guards listeners and nextListener.
 	listenMu     sync.Mutex
-	listeners    map[uint64]func(contract.Change)
+	listeners    map[uint64]func(context.Context, contract.Change)
 	nextListener uint64
 }
 
@@ -567,11 +568,11 @@ func (b *BridgedDeviceBasicInformation) MatterRead(ctx context.Context, attrID d
 //
 // It names the written attribute when the NodeLabel differs from the one
 // served — the comparison, made under the lock that stores it, that
-// advances the server's own version (matter.js Datasource.ts:1456-1457,
-// :1479 at db021da0) — and reports it to the change listeners with the
+// advances the server's own version (matter.js Datasource.ts:1672-1673,
+// :1695 at db91886c) — and reports it to the change listeners with the
 // request's origin. A label equal to the one served is not stored and
 // reaches no listener (matter.js observes no equal field,
-// Datasource.ts:1406-1407 and :1479).
+// Datasource.ts:1406-1407 and :1695).
 func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	b.mu.RLock()
 	served := b.nodeLabelServedLocked()
@@ -592,8 +593,8 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 	// 32" (basic-information.element.ts:36); a longer label is refused
 	// with CONSTRAINT_ERROR as the root cluster's checkLabelWrite refuses
 	// it. Mirrors matter.js
-	// packages/node/src/behavior/state/validation/constraint.ts:200-211 at
-	// db021da0 (ConstraintError, "String length of … is not within
+	// packages/node/src/behavior/state/validation/constraint.ts:204-215 at
+	// db91886c (ConstraintError, "String length of … is not within
 	// bounds"); the refusal used to surface as FAILURE.
 	if _, err := b.inst().CheckValue(attrID, s, nil); err != nil {
 		return nil, refusedWrite(fmt.Errorf("core: BridgedDeviceBasicInformation NodeLabel write of %d bytes", len(s)), err)
@@ -612,8 +613,12 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 // those writes (R2-P5-apidev-16, decision 226). A refused store serves
 // nothing and is returned. changed reports whether the label served
 // changed; the change is reported to the listeners.
+//
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the store and the listeners see it.
 func (b *BridgedDeviceBasicInformation) SetNodeLabel(ctx context.Context, label string) (changed bool, err error) {
-	return b.writeLabel(ctx, label, true)
+	return b.writeLabel(hostcall.Enter(ctx), label, true)
 }
 
 // writeLabel stores label and holds it as the written NodeLabel; always
@@ -645,7 +650,7 @@ func (b *BridgedDeviceBasicInformation) writeLabel(ctx context.Context, label st
 	b.mu.Unlock()
 	if changed {
 		b.dataVersion.Bump()
-		b.changed(contract.OriginFrom(ctx), bridgedBasicInfoAttrNodeLabel)
+		b.changed(ctx, contract.OriginFrom(ctx), bridgedBasicInfoAttrNodeLabel)
 	}
 	return changed, nil
 }
@@ -662,7 +667,10 @@ func (b *BridgedDeviceBasicInformation) NodeLabel() string {
 // served while none is written. It is a host statement, not a write —
 // nothing is stored. served reports whether no label is written, so the
 // NodeLabel served is name; a change of it is reported to the listeners.
-func (b *BridgedDeviceBasicInformation) SetHostName(name string) (served bool) {
+// ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
+// enters it; the listeners see it.
+func (b *BridgedDeviceBasicInformation) SetHostName(ctx context.Context, name string) (served bool) {
+	ctx = hostcall.Enter(ctx)
 	b.writeMu.Lock()
 	defer b.writeMu.Unlock()
 	b.mu.Lock()
@@ -676,7 +684,7 @@ func (b *BridgedDeviceBasicInformation) SetHostName(name string) (served bool) {
 	b.mu.Unlock()
 	if moved {
 		b.dataVersion.Bump()
-		b.changed(contract.OriginHostSet, bridgedBasicInfoAttrNodeLabel)
+		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrNodeLabel)
 	}
 	return served
 }
@@ -735,7 +743,10 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146:
 // overflow from 0xffffffff to 1). Raising the bridge's version with it is
 // the caller's (bridge.Bridge.IncreaseConfigurationVersion, :79-88).
-func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion() (uint32, error) {
+// ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
+// enters it; the listeners see it.
+func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion(ctx context.Context) (uint32, error) {
+	ctx = hostcall.Enter(ctx)
 	b.mu.Lock()
 	if b.configVersion == 0 {
 		b.mu.Unlock()
@@ -748,7 +759,7 @@ func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion() (uint32, 
 	b.configVersion = next
 	b.mu.Unlock()
 	b.dataVersion.Bump()
-	b.changed(contract.OriginHostSet, bridgedBasicInfoAttrConfigurationVersion)
+	b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrConfigurationVersion)
 	return next, nil
 }
 
@@ -763,13 +774,16 @@ func (b *BridgedDeviceBasicInformation) Reachable() bool {
 // every change of Reachable, NodeLabel and ConfigurationVersion with the
 // attribute that moved and its origin. It runs with no lock of the
 // server's held.
-func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change — a controller's write or the host's
+// entered call — without its cancellation.
+func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	if cb == nil {
 		return func() {}
 	}
 	b.listenMu.Lock()
 	if b.listeners == nil {
-		b.listeners = map[uint64]func(contract.Change){}
+		b.listeners = map[uint64]func(context.Context, contract.Change){}
 	}
 	id := b.nextListener
 	b.nextListener++
@@ -786,16 +800,17 @@ func (b *BridgedDeviceBasicInformation) OnAttributeChange(cb func(change contrac
 }
 
 // changed tells every listener that attr moved.
-func (b *BridgedDeviceBasicInformation) changed(origin contract.Origin, attr datatype.AttributeID) {
+func (b *BridgedDeviceBasicInformation) changed(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {
+	ctx = committed(ctx) // a listener runs whatever becomes of the request
 	b.listenMu.Lock()
 	ids := slices.Sorted(maps.Keys(b.listeners))
-	cbs := make([]func(contract.Change), 0, len(ids))
+	cbs := make([]func(context.Context, contract.Change), 0, len(ids))
 	for _, id := range ids {
 		cbs = append(cbs, b.listeners[id])
 	}
 	b.listenMu.Unlock()
 	for _, cb := range cbs {
-		cb(contract.Change{Attributes: []datatype.AttributeID{attr}, Origin: origin})
+		cb(ctx, contract.Change{Attributes: []datatype.AttributeID{attr}, Origin: origin})
 	}
 }
 
@@ -844,7 +859,11 @@ func (b *BridgedDeviceBasicInformation) MatterDescribe() contract.ClusterDescrip
 // Concurrent calls are ordered from the compare through the event, so the
 // last event carries the value the attribute holds; the emitter must not
 // call SetReachable.
-func (b *BridgedDeviceBasicInformation) SetReachable(reachable bool) (changed bool) {
+//
+// ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
+// enters it; the listeners and the event emitter see it.
+func (b *BridgedDeviceBasicInformation) SetReachable(ctx context.Context, reachable bool) (changed bool) {
+	ctx = hostcall.Enter(ctx)
 	b.reachMu.Lock()
 	defer b.reachMu.Unlock()
 	b.mu.Lock()
@@ -858,7 +877,7 @@ func (b *BridgedDeviceBasicInformation) SetReachable(reachable bool) (changed bo
 		// DataVersionFilter evaluation correctly detects the cluster
 		// changed. Must happen after the state mutation succeeds.
 		b.dataVersion.Bump()
-		b.changed(contract.OriginHostSet, bridgedBasicInfoAttrReachable)
+		b.changed(ctx, contract.OriginHostSet, bridgedBasicInfoAttrReachable)
 		if emitter != nil {
 			// Priority INFO per matter.js HEAD
 			// packages/model/src/standard/elements/bridged-device-basic-information.element.ts:55
@@ -867,7 +886,7 @@ func (b *BridgedDeviceBasicInformation) SetReachable(reachable bool) (changed bo
 			// flap flips every bridged device at once, and the buffer's
 			// critical class is where the boot-once StartUp / BootReason
 			// events live.
-			emitter.MatterEmitEvent(endpoint, bridgedBasicInfoClusterID,
+			emitter.MatterEmitEvent(ctx, endpoint, bridgedBasicInfoClusterID,
 				bridgedBasicInfoEventReachableChanged,
 				bdbidef.ReachableChangedEvent{ReachableNewValue: reachable},
 				b.inst().EventPriority(bridgedBasicInfoEventReachableChanged))

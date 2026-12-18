@@ -111,7 +111,7 @@ func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 // definition types. matter.js decodes a written value strictly — the
 // integer relaxation is the client's alone — and throws for another type,
 // which ends the write interaction (owner decision 161; TlvNumber.ts:124-131,
-// TlvString.ts:58, TlvBoolean.ts:23 at db021da0, fable-read-6a-gate re-read §2).
+// TlvString.ts:67, TlvBoolean.ts:23 at db91886c, fable-read-6a-gate re-read §2).
 func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 	if el.IsContainer {
 		return nil
@@ -155,12 +155,12 @@ func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 // attribute that is not nullable (owner decision 170, R4-1): matter.js
 // decodes the write with the attribute's TLV schema, which is nullable
 // only when the attribute is (packages/types/src/tlv/TlvOfModel.ts:234-236,
-// :242-244 at db021da0), and its number, boolean and string codecs throw
+// :242-244 at db91886c), and its number, boolean and string codecs throw
 // on another TLV type (TlvNumber.ts:124-131, TlvBoolean.ts:22-23,
-// TlvString.ts:57-58) before any validation — a throw that is no status
+// TlvString.ts:66-67) before any validation — a throw that is no status
 // ends the write interaction with FAILURE
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:429,
-// :452-460; fable-6a-w3 H3). It was answered CONSTRAINT_ERROR on its
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:436,
+// :463-471; fable-6a-w3 H3). It was answered CONSTRAINT_ERROR on its
 // path. A null to a nullable attribute, and to a list or a struct, is the
 // definition's check on the path.
 func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
@@ -180,8 +180,10 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // overlongBeforeIS1 refuses a character string the decoder cut at its
 // first IS1 when the string as it arrived exceeds the attribute's maximum
 // length: matter.js decodes a write with the attribute's TlvString, which
-// checks `value.length > maxLength` before it slices at the IS1
-// (packages/types/src/tlv/TlvString.ts:57-69 at db021da0) and answers the
+// checks the string's UTF-8 byte length (`byteLengthOf(value) >
+// this.maxLength`) before it slices at the IS1
+// (packages/types/src/tlv/TlvString.ts:66-79, the check :72-73, at
+// db91886c) and answers the
 // ValidationOutOfBoundsError CONSTRAINT_ERROR. The value is an
 // [undecodedValue], which the server's write check answers
 // CONSTRAINT_ERROR. Attributes of a cluster no registered definition
@@ -455,7 +457,7 @@ func listItemValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decod
 // the dispatcher as []any and answered CONSTRAINT_ERROR on its path.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460
-// at b25ed960 (writeValue: an ADD is decoded with the list schema's
+// at db91886c (writeValue: an ADD is decoded with the list schema's
 // elementSchema, :455, and pushed onto the list, :460).
 func definedListItem(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, bool, error) {
 	if el.IsNull {

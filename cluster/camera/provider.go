@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -173,6 +174,8 @@ type Provider struct {
 	// publication, so no change is lost to a concurrent one and the table
 	// and CurrentSessions agree (R2-P6-conc-1601); mu guards the state
 	// below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	pub      sync.Mutex
 	mu       sync.Mutex
 	sessions []wpdef.WebRTCSessionStruct
@@ -254,7 +257,8 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(specbase.Values{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct]{}}); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values{wpdef.AttrCurrentSessions: spec.List[wpdef.WebRTCSessionStruct]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
@@ -270,14 +274,16 @@ func (p *Provider) Sessions() []wpdef.WebRTCSessionStruct {
 
 // UpsertSession implements [wpdef.Host]. Mirrors chip UpsertSession
 // (:308-330): the session of the id is replaced in place, else appended.
-// A table the schema refuses is not stored; the error says why.
-func (p *Provider) UpsertSession(session wpdef.WebRTCSessionStruct) error {
-	return p.upsertSession(contract.OriginHostSet, session)
+// A table the schema refuses is not stored; the error says why. ctx is
+// the host's: entered (internal/hostcall.Enter), the change's observers
+// see it, and the call is not abortable.
+func (p *Provider) UpsertSession(ctx context.Context, session wpdef.WebRTCSessionStruct) error {
+	return p.upsertSession(hostcall.Enter(ctx), contract.OriginHostSet, session)
 }
 
-func (p *Provider) upsertSession(origin contract.Origin, session wpdef.WebRTCSessionStruct) error {
+func (p *Provider) upsertSession(ctx context.Context, origin contract.Origin, session wpdef.WebRTCSessionStruct) error {
 	session = session.Clone()
-	return p.change(origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
+	return p.change(ctx, origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
 		if i := slices.IndexFunc(next, func(s wpdef.WebRTCSessionStruct) bool { return s.Id == session.Id }); i >= 0 {
 			next[i] = session
 		} else {
@@ -288,20 +294,21 @@ func (p *Provider) upsertSession(origin contract.Origin, session wpdef.WebRTCSes
 }
 
 // RemoveSession implements [wpdef.Host]. Mirrors chip RemoveSession
-// (:332-348): only a removal reports a change.
-func (p *Provider) RemoveSession(sessionID uint16) {
-	_ = p.removeSession(contract.OriginHostSet, sessionID) // a shorter table the schema refused before cannot fail now
+// (:332-348): only a removal reports a change. ctx is the host's, entered
+// as [Provider.UpsertSession] enters it.
+func (p *Provider) RemoveSession(ctx context.Context, sessionID uint16) {
+	_ = p.removeSession(hostcall.Enter(ctx), contract.OriginHostSet, sessionID) // a shorter table the schema refused before cannot fail now
 }
 
-func (p *Provider) removeSession(origin contract.Origin, sessionID uint16) error {
-	_, err := p.removeSessionReport(origin, sessionID)
+func (p *Provider) removeSession(ctx context.Context, origin contract.Origin, sessionID uint16) error {
+	_, err := p.removeSessionReport(ctx, origin, sessionID)
 	return err
 }
 
 // removeSessionReport is removeSession reporting whether this call
 // removed the session — false when the table no longer held it.
-func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16) (removed bool, err error) {
-	err = p.change(origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
+func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Origin, sessionID uint16) (removed bool, err error) {
+	err = p.change(ctx, origin, func(next []wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool) {
 		kept := slices.DeleteFunc(next, func(s wpdef.WebRTCSessionStruct) bool { return s.Id == sessionID })
 		removed = len(kept) != len(next)
 		return kept, removed
@@ -325,8 +332,10 @@ func (p *Provider) removeSessionReport(origin contract.Origin, sessionID uint16)
 // commit2 makes the committed values canonical (:1475-1489, the
 // assignment :1488) before postCommit emits the change events (:1520),
 // and a refused commit's values never become canonical (rollback,
-// :1539-1540).
-func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
+// :1539-1540). The table is published under ctx.
+func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
+	tx, tell := begin(ctx, p.srv)
+	defer tell() // after pub's release, or op's: see begin
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Sessions())
@@ -351,7 +360,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]wpdef.WebRTCSessio
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := p.srv.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := tx.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -623,7 +632,7 @@ func (p *Provider) solicitOffer(ctx context.Context, fields any) (any, error) {
 		p.settleClaim(fabric, crossed, false)
 		return nil, portError("SolicitOffer", err)
 	}
-	if err := p.upsertSession(contract.OriginCommand, session); err != nil { // :811
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :811
 		p.settleClaim(fabric, crossed, false)
 		return nil, p.abandonSession(ctx, session.Id, err)
 	}
@@ -731,7 +740,7 @@ func (p *Provider) provideOffer(ctx context.Context, fields any) (any, error) {
 		}
 		return nil, portError("ProvideOffer", err)
 	}
-	if err := p.upsertSession(contract.OriginCommand, session); err != nil { // :1111
+	if err := p.upsertSession(ctx, contract.OriginCommand, session); err != nil { // :1111
 		if newSession {
 			p.settleClaim(fabric, crossed, false)
 			return nil, p.abandonSession(ctx, session.Id, err)
@@ -838,7 +847,7 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 		return nil, spec.Errorf(contract.StatusNotFound, "WebRtcTransportProvider: session %d not found", req.WebRtcSessionId)
 	}
 	perr := p.port.EndSession(ctx, req.WebRtcSessionId, wpdef.WebRTCEndReasonEnum(req.Reason)) // :1215
-	serr := p.removeSession(contract.OriginCommand, req.WebRtcSessionId)                       // :1218
+	serr := p.removeSession(ctx, contract.OriginCommand, req.WebRtcSessionId)                  // :1218
 	if perr != nil {
 		return nil, portError("EndSession", perr)
 	}
@@ -851,8 +860,9 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (p *Provider) MatterDataVersion() datatype.DataVersion { return p.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets the change\'s context
+// without its cancellation.
+func (p *Provider) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return p.srv.OnAttributeChange(cb)
 }
 

@@ -4,6 +4,7 @@
 package fabrictest_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -23,10 +24,10 @@ import (
 // controller no longer answering, it returns once the clock has moved
 // 500 ms, never the MRP-derived bound of a report (issue 473, the S9 log
 // of go-fabric-server #54). Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:447-457 at db021da0) → one
-// #flush per subscription (ServerSubscription.ts:753-763), its DataReport
-// sent with waitForAck false (:934) and answered within Millis(500)
-// (InteractionMessenger.ts:844).
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c) → one
+// #flush per subscription (ServerSubscription.ts:773-783), its DataReport
+// sent with waitForAck false (:972) and answered within Millis(500)
+// (InteractionMessenger.ts:845).
 func TestLeaveFlushIssue473(t *testing.T) {
 	t.Parallel()
 	for _, answered := range []bool{true, false} {
@@ -47,13 +48,13 @@ func TestLeaveFlushIssue473(t *testing.T) {
 				}},
 				MinIntervalFloor:   interaction.Interval(time.Hour),
 				MaxIntervalCeiling: interaction.Interval(2 * time.Hour),
-				Updated:            func(r *interaction.Report) error { reports <- r; return nil },
+				Updated:            func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 			})
 			if err != nil {
 				t.Fatalf("Subscribe: %v", err)
 			}
 			defer sub.Close()
-			if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
+			if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(ctx, true); return nil }); err != nil {
 				t.Fatal(err)
 			}
 			if err := site.Settle(ctx); err != nil {

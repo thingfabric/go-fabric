@@ -5,7 +5,7 @@ package interaction
 
 // The ICD part of the port of matter.js
 // packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts
-// at 862ad75f (:341-415, :458-1193): a sustained subscription with a
+// at db91886c (:341-415, :458-1193): a sustained subscription with a
 // wakefulness provider — the timed retry and probe of a peer that needs no
 // awaiting, the parking of a sleeping LIT peer, the hold, the operating-mode
 // recreate, the priority connection and the registration feed. matter.js
@@ -133,7 +133,7 @@ func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.Nod
 	r.t.Helper()
 	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: true, Wakefulness: w, PeerFed: fed,
-		ActiveChanged: func(v bool) {
+		ActiveChanged: func(_ context.Context, v bool) {
 			r.mu.Lock()
 			r.emissions = append(r.emissions, v)
 			r.mu.Unlock()

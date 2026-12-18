@@ -250,7 +250,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	restoreBlind(ctx, st, first, slog.Default())
 	persist := first.persist
 	first.persist = func(pos uint16) { persist(pos); saved <- struct{}{} }
-	firstDevice, err := first.device(part("demo:blind:test"))
+	firstDevice, err := first.device(ctx, part("demo:blind:test"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestBlindPositionSurvivesARestart(t *testing.T) {
 	}
 	second := newDemoBlind("blind")
 	restoreBlind(ctx, st, second, slog.Default())
-	secondDevice, err := second.device(part("demo:blind:test"))
+	secondDevice, err := second.device(ctx, part("demo:blind:test"))
 	if err != nil {
 		t.Fatal(err)
 	}

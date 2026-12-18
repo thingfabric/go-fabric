@@ -108,7 +108,7 @@ func devCamera(t *testing.T, port *devPort, key string) *device.Camera {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires (decision 17), matter.js's
 				// corpus values (StandardDeviceTypeCorpusTest.ts:132-143,
-				// :162, :166 at db021da0).
+				// :162, :166 at db91886c).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
@@ -189,7 +189,11 @@ func (d *devSite) startService() {
 	// The recorder is installed by the constructor, before the session
 	// watch can read it: assigning svc.reported after New raced with the
 	// watch's goroutine.
-	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(s controller.CameraSignal) { mu.Lock(); signals = append(signals, s); mu.Unlock() }}}, record)
+	svc, err := newService(context.Background(), d.c, Config{Observer: Observer{Signal: func(_ context.Context, s controller.CameraSignal) {
+		mu.Lock()
+		signals = append(signals, s)
+		mu.Unlock()
+	}}}, record)
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -253,7 +257,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		d.eventually("the first report", func() bool { return len(d.reports()) > 0 })
 		before := len(d.reports())
 		root := d.c.Fabric().RootNodeID
-		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the change report", func() bool { return slices.Contains(d.reports()[before:], fmt.Sprintf("%d [3] restarted=false", d.ep)) })
@@ -267,7 +271,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		// A device restart emits StartUp; the session the camera then
 		// lists is the restart's report.
 		d.run(d.dev.Restart)
-		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the restart report", func() bool { return slices.Contains(d.reports(), fmt.Sprintf("%d [3] restarted=true", d.ep)) })
@@ -276,10 +280,10 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		t.Parallel()
 		d := newDevSite(t)
 		root := d.c.Fabric().RootNodeID
-		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.provider().UpsertSession(d.cameraSession(4, 999)); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(4, 999)); err != nil {
 			t.Fatal(err)
 		}
 		// The service starts on a camera whose sessions the controller's
@@ -364,7 +368,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		if !ok {
 			t.Fatal("no provider on the added camera")
 		}
-		if err := p.UpsertSession(d.cameraSession(8, uint64(d.c.Fabric().RootNodeID))); err != nil {
+		if err := p.UpsertSession(context.Background(), d.cameraSession(8, uint64(d.c.Fabric().RootNodeID))); err != nil {
 			t.Fatal(err)
 		}
 		d.run(func(ctx context.Context) error { return d.dev.Node().Aggregator().Add(ctx, added) })
@@ -376,7 +380,7 @@ func TestProviderDeviceParityMatterjsServer(t *testing.T) {
 		d.startService()
 		d.eventually("the first report", func() bool { return len(d.reports()) > 0 })
 		before := len(d.reports())
-		if err := d.provider().UpsertSession(d.cameraSession(5, uint64(d.c.Fabric().RootNodeID))); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(5, uint64(d.c.Fabric().RootNodeID))); err != nil {
 			t.Fatal(err)
 		}
 		d.eventually("the report", func() bool { return slices.Contains(d.reports()[before:], fmt.Sprintf("%d [5] restarted=false", d.ep)) })
@@ -460,15 +464,15 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 	// The requestor holds this run's sessions 3 and 5, so the leftover
 	// sweep leaves them alone.
 	for _, id := range []uint16{3, 5} {
-		if err := d.c.CameraRequestor().UpsertSession(wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: at(d.ep).nodeID, PeerEndpointId: d.ep, StreamUsage: 3, VideoStreams: &[]uint16{1}, FabricIndex: d.c.Fabric().FabricIndex}); err != nil {
+		if err := d.c.CameraRequestor().UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: at(d.ep).nodeID, PeerEndpointId: d.ep, StreamUsage: 3, VideoStreams: &[]uint16{1}, FabricIndex: d.c.Fabric().FabricIndex}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Run("names this server's own sessions by the peer node id the camera recorded", func(t *testing.T) {
-		if err := d.provider().UpsertSession(d.cameraSession(3, uint64(root))); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(3, uint64(root))); err != nil {
 			t.Fatal(err)
 		}
-		if err := d.provider().UpsertSession(d.cameraSession(4, 999)); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), d.cameraSession(4, 999)); err != nil {
 			t.Fatal(err)
 		}
 		got := seen(3, 4)
@@ -483,7 +487,7 @@ func TestDeviceIOImageParityMatterjsServer(t *testing.T) {
 		// session names its audio stream as a list and its video stream as
 		// the singular id only.
 		s.VideoStreams, s.VideoStreamId, s.AudioStreams = nil, &spec.Nullable[uint16]{Value: 1}, &[]uint16{2}
-		if err := d.provider().UpsertSession(s); err != nil {
+		if err := d.provider().UpsertSession(context.Background(), s); err != nil {
 			t.Fatal(err)
 		}
 		got := seen(3, 4, 5)

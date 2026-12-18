@@ -313,7 +313,7 @@ func TestDecommissionParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		fi := cp.node.Record().FabricIndexOnPeer
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
-			n.Root().BasicInformation.EmitLeave(fi)
+			n.Root().BasicInformation.EmitLeave(context.Background(), fi)
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -473,7 +473,7 @@ func TestDecommissionParity(t *testing.T) {
 		id := cp.node.ID()
 		fi := cp.node.Record().FabricIndexOnPeer
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
-			n.Root().BasicInformation.EmitLeave(fi)
+			n.Root().BasicInformation.EmitLeave(context.Background(), fi)
 			return nil
 		}); err != nil {
 			t.Fatal(err)

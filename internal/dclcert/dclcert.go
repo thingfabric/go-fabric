@@ -7,7 +7,7 @@
 // internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and
 // Certificate.parseAsn1Certificate (packages/protocol/src/certificate/
 // kinds/AttestationCertificates.ts:83-89, :207-214
-// (parseAttestationCertificate :51-63), Certificate.ts at db021da0) read
+// (parseAttestationCertificate :51-63), Certificate.ts at db91886c) read
 // of a trust-store, CRL signer or CD signer certificate, on crypto/x509,
 // and Pem.asDer for the PEM the ledger returns. The subject's ids, the
 // P-256 key and the signature check are controller/attestation's
@@ -46,7 +46,7 @@ type Cert struct {
 // subjectKeyIdentifier and — unless paa — authorityKeyIdentifier
 // (Certificate.ts:397-401, :549-551), then the subject's Matter vendor and
 // product id (attestation.MatterIDs; Certificate.ts:341-353, :377-381 at
-// db021da0).
+// db91886c).
 func Parse(der []byte, paa bool) (*Cert, error) {
 	if len(der) > MaxDERSize {
 		return nil, fmt.Errorf("dcl: DER certificate of %d bytes exceeds the %d byte limit", len(der), MaxDERSize)

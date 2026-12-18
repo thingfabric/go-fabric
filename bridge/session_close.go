@@ -122,7 +122,7 @@ type GracefulCloseNotifierSetter interface {
 // broadcast-resume trigger, fired with the fabric index after a reap /
 // eviction leaves a (fabric, peer) pair with zero live sessions
 // (matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at db021da0).
+// at db91886c).
 type ReannounceTriggerSetter interface {
 	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
 }
@@ -230,7 +230,7 @@ type PASECloseNotifierSetter interface {
 // before its session was established it emits pairingFailed, which the
 // window counts as a failed commissioning attempt
 // (packages/protocol/src/session/pase/PaseServer.ts:100-106, :116-118;
-// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at b25ed960).
+// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at db91886c).
 // Without it the handshake kept the single-active-PASE slot until
 // pasePairingTimeout, every retry in that minute was dropped as busy, and
 // the twenty wrong-passcode attempts of TC-CADMIN-1.9 timed out instead
@@ -254,7 +254,7 @@ func (b *Bridge) abortPaseOnStatusReport(src net.Addr, requestHdr *message.Heade
 		slog.Int("exchange_id", int(proto.ExchangeID)),
 		slog.Int("general_code", int(r.General)),
 		slog.Int("protocol_code", int(r.Protocol)))
-	b.recordFailedAttempt(attemptPASEPairing)
+	b.recordFailedAttempt(b.runValues(), attemptPASEPairing)
 	b.releasePaseInFlight(key)
 	b.abandonHandshakeReplies(key)
 	// The report itself is acked by the pump, like any reliable message
@@ -360,7 +360,7 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 	b.logger.Info("matter.rx.sc.close_session",
 		slog.String("src", srcString(src)),
 		slog.Int("session_id", int(requestHdr.SessionID)))
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A controller closed its secure session with the bridge.",

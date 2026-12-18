@@ -4,6 +4,7 @@
 package fabrictest
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/node"
@@ -26,15 +27,16 @@ func NewMetrics() *Metrics {
 	return &Metrics{counters: map[string]int64{}, gauges: map[string]int64{}}
 }
 
-// Counter implements node.Metrics.
-func (m *Metrics) Counter(name string, delta int64) {
+// Counter implements node.Metrics. ctx is not read: the recorder keeps
+// the numbers only.
+func (m *Metrics) Counter(_ context.Context, name string, delta int64) {
 	m.mu.Lock()
 	m.counters[name] += delta
 	m.mu.Unlock()
 }
 
-// Gauge implements node.Metrics.
-func (m *Metrics) Gauge(name string, value int64) {
+// Gauge implements node.Metrics. ctx is not read.
+func (m *Metrics) Gauge(_ context.Context, name string, value int64) {
 	m.mu.Lock()
 	m.gauges[name] = value
 	m.mu.Unlock()

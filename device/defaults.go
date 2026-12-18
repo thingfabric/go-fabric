@@ -462,7 +462,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Type and EndProductType are the configuration's; the position the
 	// covering starts at is the current and the target position. Without
 	// one the position is unknown and reads null, matter.js's default
-	// (window-covering-cluster.element.ts:71-72, :75-76 at db021da0).
+	// (window-covering-cluster.element.ts:71-72, :75-76 at db91886c).
 	fillCoverConfig(&cfg, b.initial)
 	if v, ok := consumeMax(b.initial, wcdef.AttrCurrentPositionLiftPercent100ths, math.MaxUint16); ok {
 		cfg.InitialPositionPercent100ths = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF
@@ -600,7 +600,7 @@ func (p onOffPort) OnOff() bool {
 // originSetter is an OnOff server that reports a set with the origin it
 // is given ([onoff.Server], a held spec server).
 type originSetter interface {
-	SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error
+	SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error
 }
 
 // SetOnOff implements [levelcontrol.OnOff]. It is called only from a
@@ -609,22 +609,22 @@ type originSetter interface {
 // [onOffPort] names is committed in the command's transaction
 // (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
 // cannot take an origin is set as the host's Set.
-func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
+func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
 	values := specbase.Values{onoffdef.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
-		return setter.SetAttributesFrom(contract.OriginCommand, values)
+		return setter.SetAttributesFrom(ctx, contract.OriginCommand, values)
 	}
 	setter, ok := p.srv.(specserver.AttributeSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", specserver.ErrNotSettable, p.srv)
 	}
-	return setter.SetAttributes(values)
+	return setter.SetAttributes(ctx, values)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]
 // over the OnOff server's own notification; a server without one reports
-// nothing.
-func (p onOffPort) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// nothing. cb gets the ctx the OnOff server's notification carries.
+func (p onOffPort) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	if n, ok := p.srv.(contract.AttributeChangeNotifier); ok {
 		return n.OnAttributeChange(cb)
 	}
@@ -634,8 +634,8 @@ func (p onOffPort) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 // applyInitial sets the initial values on a self-held default through its
 // [specserver.AttributeSetter] — the device type's defaults and the host's
 // declaration's Initial — as a matter.js endpoint starts its behaviors' state with
-// them.
-func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.AttributeID]any) error {
+// them, under the assembly's ctx.
+func applyInitial(ctx context.Context, name string, srv contract.ClusterServer, initial map[datatype.AttributeID]any) error {
 	if len(initial) == 0 {
 		return nil
 	}
@@ -643,7 +643,7 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.
 	if !ok {
 		return fmt.Errorf("%s: %w: %T", name, specserver.ErrNotSettable, srv)
 	}
-	if err := setter.SetAttributes(specbase.Values(initial)); err != nil {
+	if err := setter.SetAttributes(ctx, specbase.Values(initial)); err != nil {
 		return fmt.Errorf("%s: initial values: %w", name, err)
 	}
 	return nil

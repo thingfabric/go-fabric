@@ -51,7 +51,7 @@ func startWithAnnouncedPendingAdd(t *testing.T, register func(*node.Node)) (n *n
 func TestRunTimeRollbackAckedAfterTheQueuedHookRan(t *testing.T) {
 	entered, release := make(chan node.FabricInfo, 1), make(chan struct{})
 	n, counting, path := startWithAnnouncedPendingAdd(t, func(n *node.Node) {
-		n.ObserveAsync(node.Observers{OnFabricRemoved: func(info node.FabricInfo) {
+		n.ObserveAsync(node.Observers{OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 			entered <- info
 			<-release
 		}})
@@ -89,11 +89,11 @@ func TestRunTimeRollbackSurvivesAFullCallbackQueue(t *testing.T) {
 	var second atomic.Int32
 	var counting *ackCountingStore
 	n, counting, path := startWithAnnouncedPendingAdd(t, func(n *node.Node) {
-		n.ObserveAsync(node.Observers{OnFabricRemoved: func(node.FabricInfo) {
+		n.ObserveAsync(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) {
 			close(entered)
 			<-release
 		}})
-		n.ObserveAsync(node.Observers{OnFabricRemoved: func(node.FabricInfo) {
+		n.ObserveAsync(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) {
 			if got := counting.acks.Load(); got != 0 {
 				t.Errorf("%d acknowledgements before the second hook ran; want none", got)
 			}

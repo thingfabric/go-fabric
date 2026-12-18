@@ -150,13 +150,13 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 			if !errors.Is(err, specserver.ErrInvalidValue) || !errors.As(err, &se) || se.Status != contract.StatusConstraintError {
 				t.Fatalf("NewServer with an outsider: %v, want ErrInvalidValue / CONSTRAINT_ERROR", err)
 			}
-			if err := srv.Set(c.active, c.outsider); !errors.Is(err, specserver.ErrInvalidValue) {
+			if err := srv.Set(context.Background(), c.active, c.outsider); !errors.Is(err, specserver.ErrInvalidValue) {
 				t.Errorf("Set of an outsider: %v, want ErrInvalidValue", err)
 			}
 			if v, _ := srv.Value(c.active); v == nil {
 				t.Errorf("refused Set cleared the value")
 			}
-			if err := srv.SetAttributes(specbase.Values{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
+			if err := srv.SetAttributes(context.Background(), specbase.Values{c.active: c.outsider, c.list: []any{c.outsider}}); err != nil {
 				t.Errorf("SetAttributes of an outsider with a list holding it: %v", err)
 			}
 		})

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -115,7 +116,7 @@ type Config struct {
 	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
-	// (OnOffServer.ts:36, #getBootReason :324-329, at db021da0). nil
+	// (OnOffServer.ts:36, #getBootReason :324-329, at db91886c). nil
 	// applies it.
 	BootReason func() gddef.BootReasonEnum
 	// TimeSource paces the OnTime / OffWaitTime countdown and the scene
@@ -149,7 +150,7 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // GlobalSceneControl is true (:159-165), OnWithRecallGlobalScene recalls
 // it (:175-184), and a scene's OnOff value is applied by the server itself
 // — at once without a transition time, after it otherwise
-// ([Server.MatterApplySceneValues], :267-308 at db021da0).
+// ([Server.MatterApplySceneValues], :267-308 at db91886c).
 //
 // Two locks. Every operation the server starts itself — a command, a
 // write, a timer tick, a scene apply — runs in one queue (op), as
@@ -187,7 +188,9 @@ type Server struct {
 	op sync.Mutex
 	// mu guards the stored state's read-modify-write ([Server.load],
 	// [Server.commit], [Server.Set]) and sceneApply. It is never held
-	// while a host port runs.
+	// while a host port runs, nor while change listeners are told: a
+	// store under it goes through a specserver.Tx committed after it is
+	// released.
 	mu sync.Mutex
 
 	// scenes is the ScenesManagement port, nil without one. It has its
@@ -246,14 +249,17 @@ func New(cfg Config) (*Server, error) {
 		initial[onoffdef.AttrStartUpOnOff] = nil
 	}
 	maps.Copy(initial, cfg.Initial.AttributeValues())
-	if err := srv.SetAttributes(specbase.Values(initial)); err != nil {
+	// No request: construction runs before the server is served.
+	if err := srv.SetAttributes(context.Background(), specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	// OnOffServer.ts:34-38: lighting, not after a software update, not
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
 		s.startUp, s.base = true, s.OnOff()
-		s.applyStartUp()
+		s.applyStartUp(func(on bool) {
+			_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, on) // no request: construction
+		})
 	}
 	return s, nil
 }
@@ -264,27 +270,39 @@ func New(cfg Config) (*Server, error) {
 // or, when the patch carries none, to the OnOff New applied it to — so the
 // server starts as New would have started it with the kept values as its
 // Initial (OnOffServer.ts:34-50).
-func (s *Server) RestoreAttributes(patch specserver.Patch) error {
+//
+// ctx is the restoring caller's, entered as a host call
+// (internal/hostcall.Enter); the change listeners see the entered context.
+func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.startUp {
-		return s.SetAttributes(patch)
+		return s.SetAttributes(ctx, patch)
 	}
 	values := maps.Clone(patch.AttributeValues())
+	// Stored under s.mu, told after it (specserver.Server's lock rule): a
+	// listener that sets the server again does not wait for s.mu. The
+	// restore and the start-up's set stay two changes, told in order.
+	restore, startUp := s.srv.Begin(ctx), s.srv.Begin(ctx)
+	defer startUp.Commit()
+	defer restore.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := values[onoffdef.AttrOnOff]; !ok {
 		values[onoffdef.AttrOnOff] = s.base
 	}
-	if err := s.srv.SetAttributes(specbase.Values(values)); err != nil {
+	if err := restore.SetAttributes(contract.OriginHostSet, specbase.Values(values)); err != nil {
 		return err
 	}
 	s.base = s.OnOff()
-	s.applyStartUp()
+	s.applyStartUp(func(on bool) {
+		_ = startUp.SetAttributes(contract.OriginHostSet, specbase.Values{onoffdef.AttrOnOff: on})
+	})
 	return nil
 }
 
 // applyStartUp is OnOffServer.ts:39-49: a non-null StartUpOnOff sets
-// OnOff — Toggle inverts it, On / Off set it.
-func (s *Server) applyStartUp() {
+// OnOff — Toggle inverts it, On / Off set it, through set.
+func (s *Server) applyStartUp(set func(on bool)) {
 	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
 	mode, ok := v.(uint8)
 	if !ok { // null
@@ -296,7 +314,7 @@ func (s *Server) applyStartUp() {
 		target = !current
 	}
 	if target != current {
-		_ = s.srv.Set(onoffdef.AttrOnOff, target)
+		set(target)
 	}
 }
 
@@ -340,13 +358,17 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 // it starts runs under ctx's values ([timerContext]). The caller holds
 // s.op, commit takes s.mu for the store.
 func (s *Server) commit(ctx context.Context, st state) {
-	s.store(st)
+	s.store(ctx, st)
 	s.setTimer(ctx, &s.timedOn, st.timedOnRunning, s.timedOnTick)
 	s.setTimer(ctx, &s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
 }
 
-// store is commit's attribute half, under s.mu.
-func (s *Server) store(st state) {
+// store is commit's attribute half, stored under s.mu; its listeners see
+// ctx, told once s.mu is released (specserver.Server's lock rule), so a
+// listener that sets the server again does not wait for s.mu.
+func (s *Server) store(ctx context.Context, st state) {
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// matter.js clears a pending scene apply whenever OnOff changes
@@ -363,7 +385,7 @@ func (s *Server) store(st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -537,24 +559,31 @@ func (s *Server) scenesPort() Scenes {
 // waiting for the lock the command holds.
 type inCommandKey struct{}
 
+// ModuleRequestKey marks inCommandKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (inCommandKey) ModuleRequestKey() {}
+
 type inCommand struct {
 	srv *Server
 	st  *state
 }
 
 // timerContext is the context a timer armed under ctx runs its sink calls
-// under: ctx's values — the host's handler context among them
+// under: ctx entered (internal/hostcall.Enter, concept v15 A15) — the
+// host's values, the handler context among them
 // (node.Config.HandlerContext, issue 810), so an action a controller's
 // command started does not reach the sink context-less because a timer
-// finished it — without ctx's cancellation and deadline, since the run
-// comes after the request returned, and without the in-command mark,
-// whose state the command has committed by then.
+// finished it; without ctx's cancellation and deadline, since the run
+// comes after the request returned; and without any module request value
+// — the subject, the write transaction, the after-response hook, the
+// in-command mark, whose state the command has committed by then. A timer
+// holds nothing of the request.
 func timerContext(ctx context.Context) context.Context {
-	return context.WithValue(context.WithoutCancel(ctx), inCommandKey{}, (*inCommand)(nil))
+	return hostcall.Enter(ctx)
 }
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
-// matter.js #applySceneValues (OnOffServer.ts:267-289 at db021da0), registered with
+// matter.js #applySceneValues (OnOffServer.ts:267-289 at db91886c), registered with
 // ScenesManagementServer.implementScenes (:60-63). A pending delayed apply
 // is dropped; a value that is not a boolean (0 / 1) or equals OnOff is
 // ignored; with transition time 0 the server turns on or off at once,
@@ -612,7 +641,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	return false, nil
 }
 
-// clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db021da0). The caller
+// clearSceneApply is #clearDelayedSceneApplyData (:291-295 at db91886c). The caller
 // holds s.mu.
 func (s *Server) clearSceneApply() {
 	if !s.sceneApply.pending {
@@ -626,7 +655,7 @@ func (s *Server) clearSceneApply() {
 	}
 }
 
-// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db021da0):
+// applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db91886c):
 // the pending value, if still pending, turns the server on or off, under
 // the values of the call that armed it (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
@@ -743,8 +772,9 @@ func (s *Server) delayedOffTick(ctx context.Context) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
+// gets the change's context, its cancellation stripped.
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 
@@ -805,9 +835,10 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 }
 
 // EmitEvent implements [specserver.EventEmitting]. OnOff defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.srv.EmitEvent(eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call (internal/hostcall.Enter).
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.srv.EmitEvent(ctx, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -856,8 +887,12 @@ func (*Server) MatterStart(context.Context) error { return nil }
 // what Set stored) and, once the Sink consents, stores its own OnOff over
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.
-func (s *Server) Set(on bool) {
-	_ = s.SetAttributes(specbase.Values{onoffdef.AttrOnOff: on})
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. Set is not abortable.
+func (s *Server) Set(ctx context.Context, on bool) {
+	_ = s.SetAttributes(ctx, specbase.Values{onoffdef.AttrOnOff: on})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -865,9 +900,10 @@ func (s *Server) Set(on bool) {
 // stored and reported all or nothing — [Server.Set] for several
 // attributes. A change of OnOff drops a pending scene apply (:62,
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
-// the state lock only, as Set does.
-func (s *Server) SetAttributes(patch specserver.Patch) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, patch)
+// the state lock only, as Set does. ctx is the host's, entered as
+// [Server.Set] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	return s.SetAttributesFrom(ctx, contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [Server.SetAttributes] reported with origin: the
@@ -876,12 +912,22 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 // `onOff.state.onOff = …` in the command's transaction
 // (LevelControlServer.ts:597-617) — is reported as
 // [contract.OriginCommand], not as the host's Set (issue #658).
-func (s *Server) SetAttributesFrom(origin contract.Origin, patch specserver.Patch) error {
+//
+// ctx is the caller's, entered as [Server.Set] enters it
+// (internal/hostcall.Enter): the coupled server's command context reaches
+// the listeners with its values but without the request's own — the
+// origin says it was a command.
+func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
+	// Stored under s.mu, told after it (specserver.Server's lock rule): a
+	// listener that sets the server again does not wait for s.mu.
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := s.srv.SetAttributesFrom(origin, specbase.Values(values)); err != nil {
+	if err := tx.SetAttributes(origin, specbase.Values(values)); err != nil {
 		return err
 	}
 	if s.OnOff() != before {

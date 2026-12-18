@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -46,7 +47,7 @@ func TestTxIsOneCommit(t *testing.T) {
 		changes []contract.Change
 		seen    []datatype.DataVersion // the data version each listener call saw
 	)
-	defer srv.OnAttributeChange(func(c contract.Change) {
+	defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c)
 		seen = append(seen, srv.MatterDataVersion())
@@ -60,7 +61,7 @@ func TestTxIsOneCommit(t *testing.T) {
 		return out, at
 	}
 	v0 := srv.MatterDataVersion()
-	tx := srv.Begin()
+	tx := srv.Begin(context.Background())
 	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestTxIsOneCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A Tx of another server collects nothing here.
-	otherTx := other.Begin()
+	otherTx := other.Begin(context.Background())
 	if err := otherTx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(21))}); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestTxIsOneCommit(t *testing.T) {
 	if got, _ := told(); len(got) != 0 {
 		t.Errorf("another server's Tx told this server's listeners %v", got)
 	}
-	tx = srv.Begin()
+	tx = srv.Begin(context.Background())
 	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestTxIsOneCommit(t *testing.T) {
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 1 || len(got) != 0 {
 		t.Errorf("a host set that changed nothing advanced the version to +%d or was told %v", srv.MatterDataVersion()-v0, got)
 	}
-	if err := srv.Set(hepa.AttrCondition, uint8(30)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(30)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := told(); srv.MatterDataVersion()-v0 != 2 || len(got) != 1 {
@@ -134,7 +135,7 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 		mu      sync.Mutex
 		changes []contract.Change
 	)
-	defer srv.OnAttributeChange(func(c contract.Change) {
+	defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c)
 		mu.Unlock()
@@ -147,12 +148,12 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 		return out
 	}
 	v0 := srv.MatterDataVersion()
-	tx := srv.Begin()
+	tx := srv.Begin(context.Background())
 	if err := tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(20))}); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
-	go func() { done <- srv.Set(hepa.AttrLastChangedTime, uint32(7)) }()
+	go func() { done <- srv.Set(context.Background(), hepa.AttrLastChangedTime, uint32(7)) }()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}

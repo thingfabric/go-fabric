@@ -49,7 +49,7 @@ func (w *washer) HandleOperationalCommand(_ context.Context, cmd opstate.Command
 		opstate.CommandResume: opstate.StateRunning, opstate.CommandStop: opstate.StateStopped,
 		opstate.CommandGoHome: opstate.StateSeekingCharger,
 	}[cmd]
-	return opstate.ErrorState{}, srv.SetOperationalState(next)
+	return opstate.ErrorState{}, srv.SetOperationalState(context.Background(), next)
 }
 
 // operationalResponse invokes cmd and returns the OperationalCommandResponse
@@ -136,10 +136,10 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 		}
 
 		// An error: OperationalState Error, and the critical event read back.
-		if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation, Details: "drain blocked"}); err != nil {
+		if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation, Details: "drain blocked"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.EmitOperationCompletion(opstate.OperationCompletion{Code: opstate.ErrorUnableToCompleteOperation}); err != nil {
+		if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{Code: opstate.ErrorUnableToCompleteOperation}); err != nil {
 			t.Fatal(err)
 		}
 		if v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalState); v.El.Uint != uint64(opstate.StateError) {
@@ -192,7 +192,7 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, operationalstate.CmdPause); got != uint64(opstate.ErrorCommandInvalidInState) {
 			t.Errorf("Pause while Docked = 0x%02X", got)
 		}
-		if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
+		if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil {
 			t.Fatal(err)
 		}
 		if got := h.operationalResponse(t, datatype.EndpointNumber(ep), cl, rvcoperationalstate.CmdGoHome); got != 0 {
@@ -207,7 +207,7 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 			}
 		}
 		// An RVC error state goes out with its details.
-		if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorStuck, Details: "left wheel"}); err != nil {
+		if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorStuck, Details: "left wheel"}); err != nil {
 			t.Fatal(err)
 		}
 		v, _, _ := h.readAttribute(datatype.EndpointNumber(ep), cl, operationalstate.AttrOperationalError)
@@ -413,17 +413,17 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 			spy.calls = nil
 			return out
 		}
-		if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
+		if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil {
 			t.Fatal(err)
 		}
 		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{operationalstate.AttrOperationalState}) {
 			t.Errorf("after a state change: dirty %v", got)
 		}
 		ten, nine := uint32(10), uint32(9)
-		if err := srv.SetCountdownTime(&ten); err != nil {
+		if err := srv.SetCountdownTime(context.Background(), &ten); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.SetCountdownTime(&nine); err != nil {
+		if err := srv.SetCountdownTime(context.Background(), &nine); err != nil {
 			t.Fatal(err)
 		}
 		if got := dirty(); !slices.Equal(got, []datatype.AttributeID{operationalstate.AttrCountdownTime}) {

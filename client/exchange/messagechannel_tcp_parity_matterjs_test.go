@@ -4,7 +4,7 @@
 package exchange
 
 // A port of the TCP cases matter.js #4793 added to
-// packages/protocol/test/protocol/MessageChannelTest.ts at db021da0
+// packages/protocol/test/protocol/MessageChannelTest.ts at db91886c
 // (:96-215, "MessageChannel maxPayloadSize" and "MessageChannel send over
 // TCP"): a session on a TCP channel sends at most the MAX_TCP_MESSAGE_SIZE
 // the peer announced under the channel's own limit, the spec default when

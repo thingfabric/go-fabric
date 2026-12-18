@@ -7,10 +7,10 @@
 //   - a malformed batch invoke (concrete paths in a batch that omit their
 //     CommandRef) is rejected up front with StatusResponse(InvalidAction)
 //     instead of dispatching any command — mirrors matter.js
-//     CommandInvokeResponse.ts:68-99, :196-212 at db021da0
+//     CommandInvokeResponse.ts:68-99, :196-212 at db91886c
 //     (process/#processConcrete);
 //   - a SuppressResponse invoke sends nothing — mirrors matter.js
-//     InteractionServer.ts:1104-1109 at b25ed960 (the suppressResponse branch runs
+//     InteractionServer.ts:1109-1114 at db91886c (the suppressResponse branch runs
 //     the commands and returns); the case with a CommandDataIB is
 //     TestInteractionProtocolBridgeParityMatterJS.
 //
@@ -147,7 +147,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // CommandRef — and asserts the wire reply is a top-level
 // StatusResponse(InvalidAction), proving dispatchInvokeRequest's batch
 // guard rejects an over-sized batch before dispatching any command in
-// it. Mirrors matter.js InteractionServer.ts:1017-1022 at db021da0
+// it. Mirrors matter.js InteractionServer.ts:1017-1022 at db91886c
 // (`if (invokeRequests.length > this.#maxPathsPerInvoke) throw new
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {
@@ -183,7 +183,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // SuppressResponse invoke of a single command that resolves to a status-only
 // result (UnsupportedEndpoint on an endpoint absent from the topology) and
 // asserts NO datagram is emitted. Mirrors matter.js InteractionServer.ts:
-// 1104-1109 at b25ed960 — a suppress-response invoke sends nothing.
+// 1104-1109 at db91886c — a suppress-response invoke sends nothing.
 // The paired positive control (suppressResponse=false → InvokeResponse) is
 // TestDispatchInvokeRequest_ReplyIsMRPReliable in reply_reliability_test.go.
 func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testing.T) {

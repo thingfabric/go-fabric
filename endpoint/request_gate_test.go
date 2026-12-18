@@ -58,13 +58,13 @@ func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (an
 // fanState is a FanControl host port that holds nothing.
 type fanState struct{}
 
-func (fanState) FanState() fandef.State                               { return fandef.State{} }
+func (fanState) FanState(context.Context) fandef.State                { return fandef.State{} }
 func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 // TestRequestGateReachesEveryServer (decision 339): the one request gate
 // sits in the dispatcher in front of every server a wire command reaches
 // ([requestHeld], matter.js ProtocolService.ts:347-350, :671-705 at
-// b25ed960), so the servers that ran no gate of their own before — the
+// db91886c), so the servers that ran no gate of their own before — the
 // specserver.HostHandlers-based self-held servers and the hand-written
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before

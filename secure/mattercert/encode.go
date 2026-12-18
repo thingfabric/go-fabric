@@ -18,7 +18,7 @@ import (
 // matter.js packages/protocol/src/certificate/kinds/Noc.ts:58-60
 // asSignedTlv (Rcac.ts, Icac.ts alike) over the schema of
 // packages/protocol/src/certificate/kinds/definitions/operational.ts:124-154
-// at db021da0, whose extension list is a TlvTaggedListPreservingOrder
+// at db91886c, whose extension list is a TlvTaggedListPreservingOrder
 // (:37) and whose DN lists are a TlvDistinguishedName (:111).
 func Encode(c *Certificate) ([]byte, error) {
 	if c == nil {
