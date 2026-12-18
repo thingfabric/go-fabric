@@ -652,14 +652,31 @@ func (s *DeviceEnergyManagementServer) rearmPauseLocked(ctx context.Context, d t
 	s.pauseTimer = s.clock.AfterFunc(d, func() { s.pauseExpired(armed, gen) })
 }
 
+// stopPowerAdjustTimerLocked ends the power adjustment's timer for good
+// (a cancel, a new request, Close): the arming request's context goes
+// with it, so the server keeps nothing of a finished request (concept
+// v15 A15). [DeviceEnergyManagementServer.MatterClose] only quiesces the
+// timer and keeps the context for the re-arm.
 func (s *DeviceEnergyManagementServer) stopPowerAdjustTimerLocked() {
+	s.haltPowerAdjustTimerLocked()
+	s.powerAdjustCtx = nil
+}
+
+// stopPauseTimerLocked is [DeviceEnergyManagementServer.stopPowerAdjustTimerLocked]
+// for the pause timer.
+func (s *DeviceEnergyManagementServer) stopPauseTimerLocked() {
+	s.haltPauseTimerLocked()
+	s.pauseCtx = nil
+}
+
+func (s *DeviceEnergyManagementServer) haltPowerAdjustTimerLocked() {
 	if s.powerAdjustTimer != nil {
 		s.powerAdjustTimer.Stop()
 		s.powerAdjustTimer = nil
 	}
 }
 
-func (s *DeviceEnergyManagementServer) stopPauseTimerLocked() {
+func (s *DeviceEnergyManagementServer) haltPauseTimerLocked() {
 	if s.pauseTimer != nil {
 		s.pauseTimer.Stop()
 		s.pauseTimer = nil
@@ -680,6 +697,7 @@ func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, g
 		return
 	}
 	s.powerAdjustTimer = nil
+	s.powerAdjustCtx = nil // ctx is the expiry's from here on
 	s.powerAdjustInProgress = false
 	_ = s.setLocked(ctx, nil, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.setCapabilityCauseLocked(ctx, nil, contract.OriginHostSet, dem.PowerAdjustReasonNoAdjustment)
@@ -900,6 +918,7 @@ func (s *DeviceEnergyManagementServer) pauseExpired(ctx context.Context, gen uin
 		return // stopped or re-armed after it fired, before it got the lock
 	}
 	s.pauseTimer = nil
+	s.pauseCtx = nil // ctx is the expiry's from here on
 	s.pauseInProgress = false
 	_ = s.setLocked(ctx, nil, contract.OriginHostSet, dem.AttrEsaState, dem.ESAStateOnline)
 	_ = s.emitLocked(ctx, dem.EventResumed, dem.ResumedEvent{Cause: dem.CauseNormalCompletion})
@@ -1191,8 +1210,10 @@ func (s *DeviceEnergyManagementServer) MatterClose(ctx context.Context) error {
 	if s.pauseTimer != nil {
 		s.quiescedPause = true
 	}
-	s.stopPowerAdjustTimerLocked()
-	s.stopPauseTimerLocked()
+	// Halted, not stopped: the arming contexts stay for SetEndpoint's
+	// re-arm.
+	s.haltPowerAdjustTimerLocked()
+	s.haltPauseTimerLocked()
 	s.mu.Unlock()
 	return s.srv.MatterClose(ctx)
 }
