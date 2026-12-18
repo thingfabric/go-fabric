@@ -17,6 +17,7 @@
 package camera_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -161,7 +162,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		// The application's write of Zones: here the host has none — Zones
 		// is the server's (ErrNotHeld), so no write can repeat an ID.
 		z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []zmdef.ZoneInformationStruct{mjMfgZone} })
-		err := z.SetAttributes(specbase.Values{zmdef.AttrZones: spec.List[zmdef.ZoneInformationStruct]{mjMfgZone, userZone(1, mjPrivacy)}})
+		err := z.SetAttributes(context.Background(), specbase.Values{zmdef.AttrZones: spec.List[zmdef.ZoneInformationStruct]{mjMfgZone, userZone(1, mjPrivacy)}})
 		if !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("SetAttributes(Zones): %v", err)
 		}

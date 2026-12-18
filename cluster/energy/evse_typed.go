@@ -4,12 +4,14 @@
 package energy
 
 import (
+	"context"
 	"fmt"
 
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces of the self-held EnergyEvse
@@ -45,7 +47,11 @@ var evseDerived = map[datatype.AttributeID]bool{
 // are. The attributes the state machine computes are refused
 // ([specserver.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
 // [EvseServer.SetFault] and the commands.
-func (s *EvseServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *EvseServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
@@ -72,10 +78,10 @@ func (s *EvseServer) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the stores collect in tx, told once when the
 	// set closes it, after the state lock is released (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	s.lock()
-	defer s.unlock()
+	defer s.unlock(ctx)
 	recompute := false
 	for _, id := range ids {
 		v := checked[id]
@@ -92,12 +98,12 @@ func (s *EvseServer) SetAttributes(patch specserver.Patch) error {
 				s.vehicleID, v = nil, nil
 			}
 		}
-		if err := s.setLockedFrom(tx, contract.OriginHostSet, id, v); err != nil {
+		if err := s.setLockedFrom(ctx, tx, contract.OriginHostSet, id, v); err != nil {
 			return err
 		}
 	}
 	if recompute {
-		s.computeChargeLimitLocked(tx, contract.OriginHostSet)
+		s.computeChargeLimitLocked(ctx, tx, contract.OriginHostSet)
 	}
 	return nil
 }

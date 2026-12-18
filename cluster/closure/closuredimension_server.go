@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // ClosureDimension (0x0105) is built on its generated definition
@@ -348,11 +349,11 @@ func (s *DimensionServer) tracker() *contract.DataVersionTracker {
 // command makes is the command's, any other the device's own report.
 // Inside a host set (tx collects, internal/changetx) the version advances
 // once, and the listeners are told once, when the set closes tx; nil
-// outside one.
-func (s *DimensionServer) changed(tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+// outside one. The listeners are told under ctx (a tx's under its own).
+func (s *DimensionServer) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(s.origin(), attrIDs...)
+	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
 }
 
 // bump advances the data version once.
@@ -374,8 +375,11 @@ func (s *DimensionServer) Handle(cmdID datatype.CommandID, fn specserver.Command
 
 // EmitEvent implements [specserver.EventEmitting]. ClosureDimension defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *DimensionServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.Elements, eventID, data)
+//
+// ctx is the host's, entered by the emit as [specserver.Events.EmitEvent]
+// enters it.
+func (s *DimensionServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
@@ -574,7 +578,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 	if err := s.cfg.Handler.SetTarget(ctx, position, req.Latch, req.Speed); err != nil {
 		return handlerRefusal("SetTarget", err)
 	}
-	if err := s.mergeTarget(target); err != nil {
+	if err := s.mergeTarget(ctx, target); err != nil {
 		return spec.Errorf(contract.StatusFailure, "closure: SetTarget: %w", err)
 	}
 	return nil
@@ -586,7 +590,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 // command did not set, survives (R2-P6-conc-1585). The merged state is
 // checked as SetTargetState checks one; a target that moved again between
 // the read and the store is merged again.
-func (s *DimensionServer) mergeTarget(set cd.DimensionStateStruct) error {
+func (s *DimensionServer) mergeTarget(ctx context.Context, set cd.DimensionStateStruct) error {
 	for {
 		s.mu.Lock()
 		before := cloneState(s.target)
@@ -618,7 +622,7 @@ func (s *DimensionServer) mergeTarget(set cd.DimensionStateStruct) error {
 		}
 		s.target = cloneState(&next)
 		s.mu.Unlock()
-		s.changed(nil, cd.AttrTargetState)
+		s.changed(ctx, nil, cd.AttrTargetState)
 		return nil
 	}
 }
@@ -684,7 +688,7 @@ func (s *DimensionServer) step(ctx context.Context, req cd.StepRequest) error {
 		return handlerRefusal("Step", err)
 	}
 	target.Position = &spec.Nullable[uint16]{Value: uint16(pos)} //nolint:gosec // at most the ceiling, 10000
-	if err := s.mergeTarget(target); err != nil {
+	if err := s.mergeTarget(ctx, target); err != nil {
 		return spec.Errorf(contract.StatusFailure, "closure: Step: %w", err)
 	}
 	return nil
@@ -717,13 +721,16 @@ func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 // which increases the data version for every notification type
 // (AttributeChangeListener.h:42-48: kQuiet is visible on a read, not
 // reported).
-func (s *DimensionServer) SetCurrentState(st *cd.DimensionStateStruct) error {
-	return s.setCurrentState(nil, st)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *DimensionServer) SetCurrentState(ctx context.Context, st *cd.DimensionStateStruct) error {
+	return s.setCurrentState(hostcall.Enter(ctx), nil, st)
 }
 
 // setCurrentState is [DimensionServer.SetCurrentState] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, false); err != nil {
 			return err
@@ -757,11 +764,11 @@ func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *cd.DimensionState
 	s.current = cloneState(st)
 	s.mu.Unlock()
 	if dirty {
-		s.changed(tx, cd.AttrCurrentState)
+		s.changed(ctx, tx, cd.AttrCurrentState)
 	} else {
 		tx = changetx.Or(tx, &s.AttributeChanges)
 		tx.Before(s, s.bump)
-		tx.ChangedFrom(s.origin(), cd.AttrCurrentState)
+		tx.ChangedFrom(ctx, s.origin(), cd.AttrCurrentState)
 	}
 	return nil
 }
@@ -769,13 +776,15 @@ func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *cd.DimensionState
 // SetTargetState records a target the device took on its own; nil is
 // null. It is refused as chip's SetTargetState refuses a value
 // (:332-373).
-func (s *DimensionServer) SetTargetState(st *cd.DimensionStateStruct) error {
-	return s.setTargetState(nil, st)
+//
+// ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
+func (s *DimensionServer) SetTargetState(ctx context.Context, st *cd.DimensionStateStruct) error {
+	return s.setTargetState(hostcall.Enter(ctx), nil, st)
 }
 
 // setTargetState is [DimensionServer.SetTargetState] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, true); err != nil {
 			return err
@@ -788,18 +797,20 @@ func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *cd.DimensionStateS
 	}
 	s.target = cloneState(st)
 	s.mu.Unlock()
-	s.changed(tx, cd.AttrTargetState)
+	s.changed(ctx, tx, cd.AttrTargetState)
 	return nil
 }
 
 // SetUnitRange changes UnitRange (UT); nil is null.
-func (s *DimensionServer) SetUnitRange(r *cd.UnitRangeStruct) error {
-	return s.setUnitRange(nil, r)
+//
+// ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
+func (s *DimensionServer) SetUnitRange(ctx context.Context, r *cd.UnitRangeStruct) error {
+	return s.setUnitRange(hostcall.Enter(ctx), nil, r)
 }
 
 // setUnitRange is [DimensionServer.SetUnitRange] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *cd.UnitRangeStruct) error {
+func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *cd.UnitRangeStruct) error {
 	if !s.has(cd.FeatureUnit) {
 		return dimInvalid("UnitRange without Unit")
 	}
@@ -811,19 +822,21 @@ func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *cd.UnitRangeStruct) e
 	s.unitRange = clone(r)
 	s.mu.Unlock()
 	if !same {
-		s.changed(tx, cd.AttrUnitRange)
+		s.changed(ctx, tx, cd.AttrUnitRange)
 	}
 	return nil
 }
 
 // SetLimitRange changes LimitRange (LM).
-func (s *DimensionServer) SetLimitRange(r cd.RangePercent100thsStruct) error {
-	return s.setLimitRange(nil, r)
+//
+// ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
+func (s *DimensionServer) SetLimitRange(ctx context.Context, r cd.RangePercent100thsStruct) error {
+	return s.setLimitRange(hostcall.Enter(ctx), nil, r)
 }
 
 // setLimitRange is [DimensionServer.SetLimitRange] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setLimitRange(tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
+func (s *DimensionServer) setLimitRange(ctx context.Context, tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
 	if !s.has(cd.FeatureLimitation) {
 		return dimInvalid("LimitRange without Limitation")
 	}
@@ -835,7 +848,7 @@ func (s *DimensionServer) setLimitRange(tx *changetx.Tx, r cd.RangePercent100ths
 	s.limit = r
 	s.mu.Unlock()
 	if !same {
-		s.changed(tx, cd.AttrLimitRange)
+		s.changed(ctx, tx, cd.AttrLimitRange)
 	}
 	return nil
 }

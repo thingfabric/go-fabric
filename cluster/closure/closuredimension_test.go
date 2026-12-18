@@ -176,7 +176,7 @@ func TestDimensionReads(t *testing.T) {
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrTranslationDirection); ok {
 		t.Error("TranslationDirection read without TR")
 	}
-	if err := srv.SetUnitRange(nil); err != nil {
+	if err := srv.SetUnitRange(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrUnitRange); !ok || v != nil {
@@ -242,10 +242,10 @@ func TestSetTarget(t *testing.T) {
 	}
 
 	// With LM the position is clamped into LimitRange first.
-	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 1000, Max: 9000}); err != nil {
+	if err := srv.SetLimitRange(context.Background(), cd.RangePercent100thsStruct{Min: 1000, Max: 9000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(5100), Latch: latch(false), Speed: speedOf(0)}); err != nil {
+	if err := srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: pos(5100), Latch: latch(false), Speed: speedOf(0)}); err != nil {
 		t.Fatal(err)
 	}
 	_ = invoke(cd.SetTargetRequest{Position: ptr[uint16](9500)})
@@ -276,9 +276,9 @@ func TestSetTarget(t *testing.T) {
 	wantStatus(t, "rounded past 100 %", err, contract.StatusFailure)
 
 	// The current position unknown, or CurrentState null: INVALID_IN_STATE.
-	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
+	_ = srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
 	wantStatus(t, "unknown position", invoke(cd.SetTargetRequest{Latch: ptr(true)}), contract.StatusInvalidInState)
-	_ = srv.SetCurrentState(nil)
+	_ = srv.SetCurrentState(context.Background(), nil)
 	wantStatus(t, "null CurrentState", invoke(cd.SetTargetRequest{Latch: ptr(true)}), contract.StatusInvalidInState)
 }
 
@@ -302,7 +302,7 @@ func TestSetTargetLatchModes(t *testing.T) {
 	if tgt := srv.TargetState(); tgt.Position != nil || !tgt.Latch.Value {
 		t.Errorf("TargetState %+v", tgt)
 	}
-	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Latch: latch(true)})
+	_ = srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Latch: latch(true)})
 	_, err = srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](100)})
 	wantStatus(t, "latched, position without PS", err, contract.StatusInvalidInState)
 	_, err = srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionIncrease, NumberOfSteps: 1})
@@ -351,7 +351,7 @@ func TestStep(t *testing.T) {
 		t.Errorf("speed not taken: %+v", srv.TargetState())
 	}
 	// With a LimitRange the step stops at its bounds.
-	_ = srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 2000, Max: 8000})
+	_ = srv.SetLimitRange(context.Background(), cd.RangePercent100thsStruct{Min: 2000, Max: 8000})
 	_ = step(cd.StepDirectionDecrease, 9)
 	if got := srv.TargetState().Position.Value; got != 2000 {
 		t.Errorf("decrease into LimitRange: %d", got)
@@ -372,9 +372,9 @@ func TestStep(t *testing.T) {
 	p.failWith = errors.New("jammed")
 	wantStatus(t, "handler error", step(cd.StepDirectionIncrease, 1), contract.StatusFailure)
 	p.failWith = nil
-	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(5000), Latch: latch(true)})
+	_ = srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: pos(5000), Latch: latch(true)})
 	wantStatus(t, "latched", step(cd.StepDirectionIncrease, 1), contract.StatusInvalidInState)
-	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}})
+	_ = srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}})
 	wantStatus(t, "unknown position", step(cd.StepDirectionIncrease, 1), contract.StatusInvalidInState)
 	for _, fields := range []any{nil, cd.SetTargetRequest{}} {
 		_, err := srv.MatterInvoke(ctx, cd.CmdStep, fields)
@@ -395,14 +395,14 @@ func TestCurrentStateReporting(t *testing.T) {
 	var reports, changes int
 	// The wire's reports, and the change listeners, which see a held-back
 	// change too: it advances the data version (R2-P6-wire-1583).
-	srv.OnAttributeReport(func(change contract.Change) {
+	srv.OnAttributeReport(func(_ context.Context, change contract.Change) {
 		mu.Lock()
 		defer mu.Unlock()
 		if slices.Contains(change.Attributes, cd.AttrCurrentState) {
 			reports++
 		}
 	})
-	srv.OnAttributeChange(func(change contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		mu.Lock()
 		defer mu.Unlock()
 		if slices.Contains(change.Attributes, cd.AttrCurrentState) {
@@ -411,7 +411,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	})
 	set := func(p uint16, l bool) {
 		t.Helper()
-		if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(p), Latch: latch(l)}); err != nil {
+		if err := srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: pos(p), Latch: latch(l)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -437,21 +437,21 @@ func TestCurrentStateReporting(t *testing.T) {
 	if reports != 3 || srv.MatterDataVersion() == version {
 		t.Errorf("after 5 s: %d reports", reports)
 	}
-	_ = srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(4000)})
+	_ = srv.SetTargetState(context.Background(), &cd.DimensionStateStruct{Position: pos(4000)})
 	set(4000, false) // target reached: at once
 	if reports != 4 {
 		t.Errorf("target reached: %d reports", reports)
 	}
 	set(4000, false) // equal: nothing
-	_ = srv.SetCurrentState(&cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
+	_ = srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: &spec.Nullable[uint16]{Null: true}, Latch: latch(false)})
 	if reports != 5 {
 		t.Errorf("to a null position: %d reports", reports)
 	}
-	_ = srv.SetCurrentState(nil)
+	_ = srv.SetCurrentState(context.Background(), nil)
 	if reports != 6 {
 		t.Errorf("to null: %d reports", reports)
 	}
-	if err := srv.SetCurrentState(&cd.DimensionStateStruct{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetCurrentState(context.Background(), &cd.DimensionStateStruct{Position: pos(10001)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("position above 100 %%: %v", err)
 	}
 	if got := srv.MatterDescribe().Reportable; slices.Contains(got, cd.AttrCurrentState) || !slices.Contains(got, cd.AttrTargetState) {
@@ -464,37 +464,37 @@ func TestCurrentStateReporting(t *testing.T) {
 func TestDimensionSetters(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
+	if err := srv.SetUnitRange(context.Background(), &cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
+	if err := srv.SetUnitRange(context.Background(), &cd.UnitRangeStruct{Min: 0, Max: 500}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetUnitRange(&cd.UnitRangeStruct{Min: 9, Max: 1}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetUnitRange(context.Background(), &cd.UnitRangeStruct{Min: 9, Max: 1}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("reversed UnitRange: %v", err)
 	}
-	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 0, Max: 10000}); err != nil {
+	if err := srv.SetLimitRange(context.Background(), cd.RangePercent100thsStruct{Min: 0, Max: 10000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetLimitRange(cd.RangePercent100thsStruct{Min: 1, Max: 10000}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetLimitRange(context.Background(), cd.RangePercent100thsStruct{Min: 1, Max: 10000}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("LimitRange off the grid: %v", err)
 	}
 	for range 2 { // the second is equal: nothing changes
-		if err := srv.SetTargetState(nil); err != nil {
+		if err := srv.SetTargetState(context.Background(), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), cd.AttrTargetState); !ok || v != nil {
 		t.Errorf("a null TargetState reads %v", v)
 	}
-	if err := srv.SetTargetState(&cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := srv.SetTargetState(context.Background(), &cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("target above 100 %%: %v", err)
 	}
 	lt := newDimension(t, closure.DimensionConfig{Features: cd.FeatureMotionLatching, Handler: &panel{}})
-	if err := lt.SetUnitRange(nil); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := lt.SetUnitRange(context.Background(), nil); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("UnitRange without UT: %v", err)
 	}
-	if err := lt.SetLimitRange(cd.RangePercent100thsStruct{}); !errors.Is(err, closure.ErrDimensionValue) {
+	if err := lt.SetLimitRange(context.Background(), cd.RangePercent100thsStruct{}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("LimitRange without LM: %v", err)
 	}
 	if lt.CurrentState() != nil {

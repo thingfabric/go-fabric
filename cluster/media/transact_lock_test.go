@@ -20,7 +20,7 @@ type reportingTransport struct {
 }
 
 func (r *reportingTransport) Play(ctx context.Context, st *mpdef.State) (mpdef.PlaybackResponse, error) {
-	if err := r.srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
+	if err := r.srv.SetAttributes(context.Background(), mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
 		return mpdef.PlaybackResponse{}, err
 	}
 	st.CurrentState = mpdef.PlaybackStatePlaying
@@ -51,7 +51,7 @@ func TestPortMayCallSetAttributes(t *testing.T) {
 	case <-time.After(10 * time.Second): // a held lock never releases: this bound only names the failure
 		t.Fatal("the server holds its state lock across the port call")
 	}
-	if got := srv.State().CurrentState; got != mpdef.PlaybackStatePlaying {
+	if got := srv.State(context.Background()).CurrentState; got != mpdef.PlaybackStatePlaying {
 		t.Fatalf("CurrentState %d after Play, want Playing (the command wins)", got)
 	}
 }

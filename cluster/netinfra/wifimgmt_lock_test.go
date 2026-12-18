@@ -5,6 +5,7 @@ package netinfra_test
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -17,17 +18,17 @@ import (
 func TestCredentialChangeCallbackReadsTheServer(t *testing.T) {
 	s := newWiFi(t)
 	var seen [][]byte
-	unsub := s.OnAttributeChange(func(contract.Change) {
+	unsub := s.OnAttributeChange(func(context.Context, contract.Change) {
 		seen = append(seen, s.SSID())
 		_ = s.HasNetworkCredentials()
 		_ = s.Passphrase()
 	})
 	defer unsub()
 	// A deadlock hangs these calls (the test binary's timeout reports it).
-	if err := s.SetNetworkCredentials([]byte("home"), []byte("passphrase-1")); err != nil {
+	if err := s.SetNetworkCredentials(context.Background(), []byte("home"), []byte("passphrase-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ClearNetworkCredentials(); err != nil {
+	if err := s.ClearNetworkCredentials(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) == 0 || !bytes.Equal(seen[0], []byte("home")) {

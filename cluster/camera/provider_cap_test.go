@@ -279,7 +279,7 @@ func TestProviderMaxSessionsFreedSlot(t *testing.T) {
 			return err
 		},
 		"End":              func(p *camera.Provider, id uint16) error { return p.End(context.Background(), id, 2) },
-		"RemoveSession":    func(p *camera.Provider, id uint16) error { p.RemoveSession(id); return nil },
+		"RemoveSession":    func(p *camera.Provider, id uint16) error { p.RemoveSession(context.Background(), id); return nil },
 		"MatterDropFabric": func(p *camera.Provider, _ uint16) error { return p.MatterDropFabric(context.Background(), 1) },
 	}
 	for name, end := range ends {
@@ -377,13 +377,13 @@ func TestProviderMaxSessionsHostRows(t *testing.T) {
 	ctx := peer(1, 0x55)
 	p, _, _ := capProvider(t, 2, 0)
 	for id := range uint16(2) {
-		if err := p.UpsertSession(hostSession(100+id, 3)); err != nil {
+		if err := p.UpsertSession(context.Background(), hostSession(100+id, 3)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	_, err := provideNew(ctx, t, p)
 	wantCode(t, "over host rows", statusOf(err), contract.StatusResourceExhausted)
-	if err := p.UpsertSession(hostSession(200, 3)); err != nil || len(p.Sessions()) != 3 {
+	if err := p.UpsertSession(context.Background(), hostSession(200, 3)); err != nil || len(p.Sessions()) != 3 {
 		t.Fatalf("UpsertSession at the bound = %v, %d sessions; want stored", err, len(p.Sessions()))
 	}
 }
@@ -408,7 +408,7 @@ func TestProviderMaxSessionsPerFabric(t *testing.T) {
 	t.Parallel()
 	a, b := peer(1, 0x55), peer(2, 0x66)
 	p, m, peers := capProvider(t, 0, 2)
-	if err := p.UpsertSession(hostSession(100, 1)); err != nil {
+	if err := p.UpsertSession(context.Background(), hostSession(100, 1)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := provideNew(a, t, p); err != nil {

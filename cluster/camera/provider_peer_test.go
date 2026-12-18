@@ -91,7 +91,7 @@ func signalProvider(t *testing.T) (*camera.Provider, *fakePeers) {
 	p, _ := newProvider(t, nil)
 	peers := &fakePeers{}
 	p.AttachPeerConnector(peers)
-	if err := p.UpsertSession(wpdef.WebRTCSessionStruct{
+	if err := p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{
 		Id: 5, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric), StreamUsage: wpdef.StreamUsageLiveView,
 		VideoStreams: &[]uint16{1}, // a session names a stream ("O.a+", R2-P6-par-1304)
 	}); err != nil {

@@ -4,6 +4,7 @@
 package closure
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -41,7 +43,11 @@ var (
 //   - CurrentErrorList alone is [ControlServer.SetErrorList].
 //
 // OverallTargetState is the commands' ([specserver.ErrNotHeld]).
-func (s *ControlServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var (
 		pos              *closuredef.CurrentPositionEnum
@@ -98,26 +104,26 @@ func (s *ControlServer) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := changetx.Begin(&s.AttributeChanges)
+	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	if setPos {
 		cur.position, cur.setPosition = pos, true
-		s.setCurrent(tx, cur)
+		s.setCurrent(ctx, tx, cur)
 	}
 	switch {
 	case setState && state == closuredef.MainStateError && len(errs) > 0:
-		s.reportError(tx, errs)
+		s.reportError(ctx, tx, errs)
 		return nil
 	case setState && state == closuredef.MainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
-		s.setEngaged(tx, false)
+		s.setEngaged(ctx, tx, false)
 	case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
-		s.setEngaged(tx, true)
-		s.setMainState(tx, state)
+		s.setEngaged(ctx, tx, true)
+		s.setMainState(ctx, tx, state)
 	case setState:
-		s.setMainState(tx, state)
+		s.setMainState(ctx, tx, state)
 	}
 	if setErrs {
-		s.setErrorList(tx, errs)
+		s.setErrorList(ctx, tx, errs)
 	}
 	return nil
 }

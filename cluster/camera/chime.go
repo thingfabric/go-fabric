@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -83,7 +84,8 @@ func NewChime(cfg ChimeConfig) (*Chime, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(specbase.Values{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return c, nil
@@ -104,13 +106,18 @@ func (c *Chime) Enabled() bool {
 }
 
 // SoundsChanged reports a change of the port's installed sounds:
-// InstalledChimeSounds advances its data version and is reported.
-func (c *Chime) SoundsChanged() error { return c.srv.MarkChanged(chimedef.AttrInstalledChimeSounds) }
+// InstalledChimeSounds advances its data version and is reported. ctx is
+// the host's: entered (internal/hostcall.Enter), the change's observers
+// see it, and the call is not abortable.
+func (c *Chime) SoundsChanged(ctx context.Context) error {
+	return c.srv.MarkChanged(hostcall.Enter(ctx), chimedef.AttrInstalledChimeSounds)
+}
 
 // isSupportedChimeID reports whether the port has an installed sound of
-// id. Mirrors chip ChimeCluster.cpp:175-193 (IsSupportedChimeID).
-func (c *Chime) isSupportedChimeID(id uint8) bool {
-	sounds, err := c.port.InstalledChimeSounds()
+// id, asking the port under ctx. Mirrors chip ChimeCluster.cpp:175-193
+// (IsSupportedChimeID).
+func (c *Chime) isSupportedChimeID(ctx context.Context, id uint8) bool {
+	sounds, err := c.port.InstalledChimeSounds(ctx)
 	if err != nil {
 		return false
 	}
@@ -124,11 +131,12 @@ func (c *Chime) isSupportedChimeID(id uint8) bool {
 type chimeSounds struct{ c *Chime }
 
 // MatterAttribute implements [specserver.Source].
-func (s chimeSounds) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+// The port is asked under the read's ctx.
+func (s chimeSounds) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if attrID != chimedef.AttrInstalledChimeSounds {
 		return nil, false
 	}
-	sounds, err := s.c.port.InstalledChimeSounds()
+	sounds, err := s.c.port.InstalledChimeSounds(ctx)
 	if err != nil {
 		return nil, false
 	}
@@ -151,12 +159,12 @@ func (s chimeSounds) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 type chimeSink struct{ c *Chime }
 
 // MatterWriteAttribute implements [specserver.Sink].
-func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
+func (k chimeSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	c := k.c
 	switch attrID {
 	case chimedef.AttrSelectedChime:
 		id, _ := value.(uint8)
-		if !c.isSupportedChimeID(id) { // :218
+		if !c.isSupportedChimeID(ctx, id) { // :218
 			return spec.Errorf(contract.StatusNotFound, "Chime: SelectedChime %d is not installed", id)
 		}
 		c.mu.Lock()
@@ -174,7 +182,10 @@ func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID datatype.Attri
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedChime (an installed sound, as a write requires) or Enabled;
 // InstalledChimeSounds is the port's ([specserver.ErrNotHeld]). All or nothing.
-func (c *Chime) SetAttributes(patch specserver.Patch) error {
+// ctx is the host's, entered as [Chime.SoundsChanged] enters it; the
+// port is asked under it.
+func (c *Chime) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
@@ -187,7 +198,7 @@ func (c *Chime) SetAttributes(patch specserver.Patch) error {
 			return err
 		}
 		if id == chimedef.AttrSelectedChime {
-			if sel, _ := v.(uint8); !c.isSupportedChimeID(sel) {
+			if sel, _ := v.(uint8); !c.isSupportedChimeID(ctx, sel) {
 				return fmt.Errorf("%w: camera: SelectedChime %d is not installed", specserver.ErrInvalidValue, sel)
 			}
 		}
@@ -201,7 +212,7 @@ func (c *Chime) SetAttributes(patch specserver.Patch) error {
 		c.enabled, _ = v.(bool)
 	}
 	c.mu.Unlock()
-	return c.srv.SetAttributes(specbase.Values(checked))
+	return c.srv.SetAttributes(ctx, specbase.Values(checked))
 }
 
 // playChimeSound carries out PlayChimeSound: nothing plays while the chime
@@ -222,7 +233,7 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 		return nil, nil
 	}
 	if req.ChimeId != nil { // :271-280
-		if !c.isSupportedChimeID(*req.ChimeId) {
+		if !c.isSupportedChimeID(ctx, *req.ChimeId) {
 			return nil, spec.Errorf(contract.StatusNotFound, "Chime: ChimeID %d is not installed", *req.ChimeId)
 		}
 		id = *req.ChimeId
@@ -231,7 +242,7 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 		return nil, portError("PlayChimeSound", err)
 	}
 	if c.Emits(chimedef.EventChimeStartedPlaying) { // :283-287
-		_ = c.srv.EmitEvent(chimedef.EventChimeStartedPlaying, chimedef.ChimeStartedPlayingEvent{ChimeId: id})
+		_ = c.srv.EmitEvent(ctx, chimedef.EventChimeStartedPlaying, chimedef.ChimeStartedPlayingEvent{ChimeId: id})
 	}
 	return nil, nil
 }
@@ -239,8 +250,9 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 func (c *Chime) MatterDataVersion() datatype.DataVersion { return c.srv.MatterDataVersion() }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (c *Chime) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets the change\'s context
+// without its cancellation.
+func (c *Chime) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return c.srv.OnAttributeChange(cb)
 }
 

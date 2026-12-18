@@ -50,7 +50,7 @@ func (m *recordingMover) GoTo(_ context.Context, lift, tilt *uint16) error {
 	srv, err := m.srv, m.err
 	m.mu.Unlock()
 	if srv != nil && err == nil && lift != nil {
-		srv.SetCurrentPosition(lift, nil)
+		srv.SetCurrentPosition(context.Background(), lift, nil)
 	}
 	return err
 }
@@ -136,7 +136,7 @@ func TestMoverStopSetsTargetToCurrent(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, wcdef.CmdDownOrClose, nil); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetCurrentPosition(new(uint16(4200)), nil)
+	srv.SetCurrentPosition(context.Background(), new(uint16(4200)), nil)
 	if _, err := srv.MatterInvoke(ctx, wcdef.CmdStopMotion, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestInboundSettersReportWithoutTheMover(t *testing.T) {
 	srv := newMoverServer(t, m, 0)
 	var mu sync.Mutex
 	var reported []datatype.AttributeID
-	unsub := srv.OnAttributeChange(func(change contract.Change) {
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
 		reported = append(reported, ids...)
@@ -195,11 +195,11 @@ func TestInboundSettersReportWithoutTheMover(t *testing.T) {
 	})
 	defer unsub()
 
-	srv.SetCurrentPosition(new(uint16(2550)), new(uint16(9999)))
-	srv.SetCurrentPosition(nil, nil)                // nothing to record
-	srv.SetOperationalStatus(0b0000_1010)           // global Closing, lift Closing
-	srv.SetOperationalStatus(0b0000_1010)           // unchanged: not reported
-	srv.SetCurrentPosition(new(uint16(12000)), nil) // clamped to 10000
+	srv.SetCurrentPosition(context.Background(), new(uint16(2550)), new(uint16(9999)))
+	srv.SetCurrentPosition(context.Background(), nil, nil)                // nothing to record
+	srv.SetOperationalStatus(context.Background(), 0b0000_1010)           // global Closing, lift Closing
+	srv.SetOperationalStatus(context.Background(), 0b0000_1010)           // unchanged: not reported
+	srv.SetCurrentPosition(context.Background(), new(uint16(12000)), nil) // clamped to 10000
 	if got := readU16(t, srv, wcdef.AttrCurrentPositionLiftPercent100ths); got != 10000 {
 		t.Errorf("current %d, want 10000", got)
 	}
@@ -259,7 +259,7 @@ func TestMoverPathRefusesWhatTheServerRefuses(t *testing.T) {
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7F, nil); err == nil {
 		t.Error("unknown command accepted")
 	}
-	srv.SetOperationalStatus(0xC5)
+	srv.SetOperationalStatus(context.Background(), 0xC5)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrOperationalStatus); v != uint8(0x05) {
 		t.Errorf("OperationalStatus %v, want 0x05", v)
 	}

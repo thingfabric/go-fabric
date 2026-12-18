@@ -36,7 +36,7 @@ func TestWrittenSensitivityFollowsTheServersState(t *testing.T) {
 		done <- err
 	}()
 	<-entered
-	if err := s.SetCurrentSensitivityLevel(2); err != nil {
+	if err := s.SetCurrentSensitivityLevel(context.Background(), 2); err != nil {
 		t.Fatal(err)
 	}
 	close(release)

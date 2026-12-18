@@ -28,7 +28,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 	t.Run("limits", func(t *testing.T) {
 		a := newAvSettings(t)
 		v := a.MatterDataVersion()
-		if err := a.SetAttributes(avdef.Patch{
+		if err := a.SetAttributes(context.Background(), avdef.Patch{
 			PanMin: new(int16(-90)), PanMax: new(int16(90)), TiltMin: new(int16(-45)), TiltMax: new(int16(45)), ZoomMax: new(uint8(10)),
 		}); err != nil {
 			t.Fatal(err)
@@ -36,10 +36,10 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if a.MatterDataVersion() == v {
 			t.Fatal("the data version did not move")
 		}
-		if err := a.SetAttributes(avdef.Patch{PanMin: new(int16(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := a.SetAttributes(context.Background(), avdef.Patch{PanMin: new(int16(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("PanMin 1: %v", err)
 		}
-		if err := a.SetAttributes(avdef.Patch{ZoomMax: new(uint8(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := a.SetAttributes(context.Background(), avdef.Patch{ZoomMax: new(uint8(1))}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("ZoomMax 1: %v", err)
 		}
 		far := int16(91)
@@ -49,23 +49,23 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 	})
 	t.Run("a limit without its feature", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = avdef.FeatureDigitalPtz })
-		if err := a.SetAttributes(avdef.Patch{TiltMax: new(int16(10))}); !errors.Is(err, specserver.ErrNotServed) {
+		if err := a.SetAttributes(context.Background(), avdef.Patch{TiltMax: new(int16(10))}); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("TiltMax without MTILT: %v", err)
 		}
 	})
 	t.Run("streams", func(t *testing.T) {
 		a := newAvSettings(t)
 		hd := avdef.ViewportStruct{X2: 1280, Y2: 720}
-		a.AddMoveCapableVideoStream(1, fullHD)
-		a.AddMoveCapableVideoStream(2, fullHD)
-		a.UpdateMoveCapableVideoStream(2, hd)
-		a.UpdateMoveCapableVideoStream(9, hd)
+		a.AddMoveCapableVideoStream(context.Background(), 1, fullHD)
+		a.AddMoveCapableVideoStream(context.Background(), 2, fullHD)
+		a.UpdateMoveCapableVideoStream(context.Background(), 2, hd)
+		a.UpdateMoveCapableVideoStream(context.Background(), 9, hd)
 		if got := a.Streams(); got[0].Viewport != fullHD || got[1].Viewport != hd {
 			t.Fatalf("streams %+v", got)
 		}
-		a.UpdateMoveCapableVideoStreams(hd)
-		a.RemoveMoveCapableVideoStream(1)
-		a.RemoveMoveCapableVideoStream(9)
+		a.UpdateMoveCapableVideoStreams(context.Background(), hd)
+		a.RemoveMoveCapableVideoStream(context.Background(), 1)
+		a.RemoveMoveCapableVideoStream(context.Background(), 9)
 		if got := streamsOf(t, a); !slices.Equal(got, []avdef.DPTZStruct{{VideoStreamId: 2, Viewport: hd}}) {
 			t.Fatalf("DPTZStreams %+v", got)
 		}
@@ -73,17 +73,17 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 	t.Run("typed Set", func(t *testing.T) {
 		a := newAvSettings(t)
 		changes := 0
-		unsubscribe := a.OnAttributeChange(func(contract.Change) { changes++ })
+		unsubscribe := a.OnAttributeChange(func(context.Context, contract.Change) { changes++ })
 		defer unsubscribe()
 		w := wrapseam.Wrap[avdef.Server](a)
 		zoomMax := uint8(50)
 		presets := []avdef.MPTZPresetStruct{{PresetId: 1, Name: "door", Settings: avdef.MPTZStruct{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}
 		streams := []avdef.DPTZStruct{{VideoStreamId: 4, Viewport: fullHD}}
 		pos := avdef.MPTZStruct{Pan: ptr(int16(30)), Tilt: ptr(int16(-10)), Zoom: ptr(uint8(5))}
-		if err := w.Set(avdef.Patch{ZoomMax: &zoomMax, MptzPresets: &presets, DptzStreams: &streams, MptzPosition: &pos}); err != nil {
+		if err := w.Set(context.Background(), avdef.Patch{ZoomMax: &zoomMax, MptzPresets: &presets, DptzStreams: &streams, MptzPosition: &pos}); err != nil {
 			t.Fatal(err)
 		}
-		st := w.Get()
+		st := w.Get(context.Background())
 		if st.ZoomMax != 50 || len(st.MptzPresets) != 1 || len(st.DptzStreams) != 1 || *st.MptzPosition.Pan != 30 {
 			t.Fatalf("state %+v", st)
 		}
@@ -91,7 +91,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 			t.Fatalf("next preset id %d, %d changes", a.NextPresetID(), changes)
 		}
 		nine := uint8(9)
-		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
+		if err := w.Set(context.Background(), avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
 		if _, err := a.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), avdef.AttrPanMax, int16(10)); statusOf(err) == contract.StatusSuccess {
@@ -108,22 +108,22 @@ func TestChimeHostAPI(t *testing.T) {
 	w := wrapseam.Wrap[chimedef.Server](c)
 	v := c.MatterDataVersion()
 	two, off := uint8(2), false
-	if err := w.Set(chimedef.Patch{SelectedChime: &two, Enabled: &off}); err != nil {
+	if err := w.Set(context.Background(), chimedef.Patch{SelectedChime: &two, Enabled: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if c.SelectedChime() != 2 || c.Enabled() || c.MatterDataVersion() == v {
 		t.Fatalf("SelectedChime %d, Enabled %v", c.SelectedChime(), c.Enabled())
 	}
 	nine := uint8(9)
-	if err := w.Set(chimedef.Patch{SelectedChime: &nine}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := w.Set(context.Background(), chimedef.Patch{SelectedChime: &nine}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("SelectedChime 9: %v", err)
 	}
 	sounds := []chimedef.ChimeSoundStruct{}
-	if err := w.Set(chimedef.Patch{InstalledChimeSounds: &sounds}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := w.Set(context.Background(), chimedef.Patch{InstalledChimeSounds: &sounds}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("InstalledChimeSounds: %v", err)
 	}
 	v = c.MatterDataVersion()
-	if err := c.SoundsChanged(); err != nil || c.MatterDataVersion() == v {
+	if err := c.SoundsChanged(context.Background()); err != nil || c.MatterDataVersion() == v {
 		t.Fatalf("SoundsChanged: %v", err)
 	}
 	if _, err := camera.NewChime(camera.ChimeConfig{}); !errors.Is(err, camera.ErrNoChimePort) {
@@ -139,13 +139,13 @@ func TestRequestorHostAPI(t *testing.T) {
 	w := wrapseam.Wrap[wrdef.Server](r)
 	v := r.MatterDataVersion()
 	list := []wrdef.WebRTCSessionStruct{makeSession(withFabric(1)), makeSession(withFabric(2))}
-	if err := w.Set(wrdef.Patch{CurrentSessions: &list}); err != nil {
+	if err := w.Set(context.Background(), wrdef.Patch{CurrentSessions: &list}); err != nil {
 		t.Fatal(err)
 	}
 	if r.MatterDataVersion() == v {
 		t.Fatal("the data version did not move")
 	}
-	got := w.Get().CurrentSessions
+	got := w.Get(context.Background()).CurrentSessions
 	if len(got) != 2 || got[1].VideoStreamId == nil || got[1].VideoStreamId.Value != 10 {
 		t.Fatalf("CurrentSessions %+v", got)
 	}
@@ -153,7 +153,7 @@ func TestRequestorHostAPI(t *testing.T) {
 	if l := filtered.(spec.List[wrdef.WebRTCSessionStruct]); len(l) != 1 || l[0].FabricIndex != 2 {
 		t.Fatalf("fabric 2 reads %+v", l)
 	}
-	if err := r.UpsertSession(makeSession(withFabric(0))); err == nil {
+	if err := r.UpsertSession(context.Background(), makeSession(withFabric(0))); err == nil {
 		t.Fatal("a session of fabric 0 was stored")
 	}
 	if _, err := r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), wrdef.AttrCurrentSessions, nil); statusOf(err) == contract.StatusSuccess {

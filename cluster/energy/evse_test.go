@@ -29,7 +29,7 @@ type evseHost struct {
 	seen    []int64
 }
 
-func (h *evseHost) EvseEnergyMeter(discharging bool) int64 {
+func (h *evseHost) EvseEnergyMeter(_ context.Context, discharging bool) int64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if discharging {
@@ -38,7 +38,7 @@ func (h *evseHost) EvseEnergyMeter(discharging bool) int64 {
 	return h.meter
 }
 
-func (h *evseHost) EvseChanged(c energy.EvseChange) {
+func (h *evseHost) EvseChanged(_ context.Context, c energy.EvseChange) {
 	// Calls back into the server: safe, the lock is released.
 	limit := h.srv.MaximumChargeCurrent()
 	h.mu.Lock()
@@ -70,9 +70,9 @@ func newEvse(t *testing.T, features evse.Feature) (*energy.EvseServer, *energyEv
 func basicFunctionality(t *testing.T, srv *energy.EvseServer) {
 	t.Helper()
 	for _, err := range []error{
-		srv.SetMaxHardwareChargeCurrent(32000), srv.SetMaxHardwareDischargeCurrent(32000),
-		srv.SetCircuitCapacity(32000), srv.SetUserMaximumChargeCurrent(32000),
-		srv.SetHardwareState(evse.StateNotPluggedIn),
+		srv.SetMaxHardwareChargeCurrent(context.Background(), 32000), srv.SetMaxHardwareDischargeCurrent(context.Background(), 32000),
+		srv.SetCircuitCapacity(context.Background(), 32000), srv.SetUserMaximumChargeCurrent(context.Background(), 32000),
+		srv.SetHardwareState(context.Background(), evse.StateNotPluggedIn),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -83,10 +83,10 @@ func basicFunctionality(t *testing.T, srv *energy.EvseServer) {
 // pluggedIn is the EV Plugged-in trigger (:83-92): a 63 A cable.
 func pluggedIn(t *testing.T, srv *energy.EvseServer) {
 	t.Helper()
-	if err := srv.SetCableAssemblyLimit(63000); err != nil {
+	if err := srv.SetCableAssemblyLimit(context.Background(), 63000); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
+	if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInNoDemand); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -128,7 +128,7 @@ func TestEvseChargingSession(t *testing.T) {
 
 		until := evseNow() + 5
 		enableCharging(t, srv, &until, 6000, 60000)
-		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -161,7 +161,7 @@ func TestEvseChargingSession(t *testing.T) {
 		host.mu.Lock()
 		host.meter = 5000
 		host.mu.Unlock()
-		if err := srv.SetHardwareState(evse.StatePluggedInNoDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInNoDemand); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -171,7 +171,7 @@ func TestEvseChargingSession(t *testing.T) {
 		}
 		wantEvse(t, "10", srv, evse.StatePluggedInNoDemand, evse.SupplyStateChargingEnabled)
 
-		if err := srv.SetHardwareState(evse.StateNotPluggedIn); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StateNotPluggedIn); err != nil {
 			t.Fatal(err)
 		}
 		evs = ev.take()
@@ -184,7 +184,7 @@ func TestEvseChargingSession(t *testing.T) {
 		wantEvse(t, "14", srv, evse.StateNotPluggedIn, evse.SupplyStateChargingEnabled)
 
 		pluggedIn(t, srv)
-		if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+		if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 			t.Fatal(err)
 		}
 		if id := srv.SessionID(); id == nil || *id != 1 {
@@ -218,7 +218,7 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 	basicFunctionality(t, srv)
 	pluggedIn(t, srv)
 	ev.take()
-	if err := srv.SetFault(evse.FaultStateGroundFault); err != nil {
+	if err := srv.SetFault(context.Background(), evse.FaultStateGroundFault); err != nil {
 		t.Fatal(err)
 	}
 	evs := ev.take()
@@ -230,12 +230,12 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 		t.Errorf("Fault %+v", f)
 	}
 	wantEvse(t, "fault", srv, evse.StateFault, evse.SupplyStateDisabledError)
-	demWantStatus(t, "same fault", srv.SetFault(evse.FaultStateGroundFault), contract.StatusFailure)
+	demWantStatus(t, "same fault", srv.SetFault(context.Background(), evse.FaultStateGroundFault), contract.StatusFailure)
 	demWantStatus(t, "charging while faulted", demInvoke(srv, evse.CmdEnableCharging, evse.EnableChargingRequest{ChargingEnabledUntil: spec.NullOf[uint32](), MaximumChargeCurrent: 6000}), contract.StatusFailure)
-	if err := srv.SetFault(evse.FaultStateOverTemperature); err != nil {
+	if err := srv.SetFault(context.Background(), evse.FaultStateOverTemperature); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetFault(evse.FaultStateNoError); err != nil {
+	if err := srv.SetFault(context.Background(), evse.FaultStateNoError); err != nil {
 		t.Fatal(err)
 	}
 	wantEvse(t, "cleared", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
@@ -246,10 +246,10 @@ func TestEvseFaultAndDiagnostics(t *testing.T) {
 	wantEvse(t, "diagnostics", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabledDiagnostics)
 	demWantStatus(t, "diagnostics twice", demInvoke(srv, evse.CmdStartDiagnostics, nil), contract.StatusFailure)
 	demWantStatus(t, "disable in diagnostics", demInvoke(srv, evse.CmdDisable, nil), contract.StatusFailure)
-	if err := srv.DiagnosticsComplete(); err != nil {
+	if err := srv.DiagnosticsComplete(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	demWantStatus(t, "complete twice", srv.DiagnosticsComplete(), contract.StatusFailure)
+	demWantStatus(t, "complete twice", srv.DiagnosticsComplete(context.Background()), contract.StatusFailure)
 	wantEvse(t, "done", srv, evse.StatePluggedInNoDemand, evse.SupplyStateDisabled)
 }
 
@@ -275,13 +275,13 @@ func TestEvseCommandChecks(t *testing.T) {
 	}(), contract.StatusConstraintError)
 	demWantStatus(t, "malformed", demInvoke(srv, evse.CmdEnableCharging, 3), contract.StatusInvalidCommand)
 	for name, err := range map[string]error{
-		"hw charge": srv.SetMaxHardwareChargeCurrent(-1), "hw discharge": srv.SetMaxHardwareDischargeCurrent(-1),
-		"circuit": srv.SetCircuitCapacity(-1), "cable": srv.SetCableAssemblyLimit(-1),
-		"voltage": srv.SetNominalMainsVoltage(99999), "user": srv.SetUserMaximumChargeCurrent(-1),
+		"hw charge": srv.SetMaxHardwareChargeCurrent(context.Background(), -1), "hw discharge": srv.SetMaxHardwareDischargeCurrent(context.Background(), -1),
+		"circuit": srv.SetCircuitCapacity(context.Background(), -1), "cable": srv.SetCableAssemblyLimit(context.Background(), -1),
+		"voltage": srv.SetNominalMainsVoltage(context.Background(), 99999), "user": srv.SetUserMaximumChargeCurrent(context.Background(), -1),
 	} {
 		demWantStatus(t, name, err, contract.StatusConstraintError)
 	}
-	demWantStatus(t, "hw state", srv.SetHardwareState(evse.StatePluggedInCharging), contract.StatusFailure)
+	demWantStatus(t, "hw state", srv.SetHardwareState(context.Background(), evse.StatePluggedInCharging), contract.StatusFailure)
 
 	// V2X: discharging, then charging, is Enabled.
 	basicFunctionality(t, srv)
@@ -296,7 +296,7 @@ func TestEvseCommandChecks(t *testing.T) {
 		t.Errorf("SupplyState %d after both", srv.SupplyState())
 	}
 	pluggedIn(t, srv)
-	if err := srv.SetHardwareState(evse.StatePluggedInDemand); err != nil {
+	if err := srv.SetHardwareState(context.Background(), evse.StatePluggedInDemand); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MaximumDischargeCurrent() != 16000 || srv.State() != evse.StatePluggedInCharging {
@@ -305,27 +305,27 @@ func TestEvseCommandChecks(t *testing.T) {
 
 	// RFID, vehicle id, SoC.
 	ev.take()
-	if err := srv.ReportRFID([]byte{0, 0x11}); err != nil {
+	if err := srv.ReportRFID(context.Background(), []byte{0, 0x11}); err != nil {
 		t.Fatal(err)
 	}
 	if evs := ev.take(); len(evs) != 1 || evs[0].id != evse.EventRfid {
 		t.Errorf("RFID events %+v", evs)
 	}
-	if err := srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEF"); err != nil {
+	if err := srv.SetVehicleID(context.Background(), "Test-Vehicle-ID-012345789-ABCDEF"); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrVehicleId); v != "Test-Vehicle-ID-012345789-ABCDEF" {
 		t.Errorf("VehicleID %v", v)
 	}
-	demWantStatus(t, "long vehicle id", srv.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEFG"), contract.StatusFailure)
-	if err := srv.SetVehicleID(""); err != nil {
+	demWantStatus(t, "long vehicle id", srv.SetVehicleID(context.Background(), "Test-Vehicle-ID-012345789-ABCDEFG"), contract.StatusFailure)
+	if err := srv.SetVehicleID(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
 	soc, capacity := uint8(20), int64(70000000)
-	if err := srv.SetStateOfCharge(&soc); err != nil {
+	if err := srv.SetStateOfCharge(context.Background(), &soc); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetBatteryCapacity(&capacity); err != nil {
+	if err := srv.SetBatteryCapacity(context.Background(), &capacity); err != nil {
 		t.Fatal(err)
 	}
 	if *srv.StateOfCharge() != 20 || *srv.BatteryCapacity() != 70000000 {
@@ -456,7 +456,7 @@ func TestEvseScheduleAndConfig(t *testing.T) {
 		t.Errorf("RandomizationDelayWindow %v", v)
 	}
 	start, target, soc := uint32(100), uint32(200), uint8(100)
-	if err := srv.SetChargeSchedule(energy.ChargeSchedule{StartTime: &start, TargetTime: &target, TargetSoC: &soc}); err != nil {
+	if err := srv.SetChargeSchedule(context.Background(), energy.ChargeSchedule{StartTime: &start, TargetTime: &target, TargetSoC: &soc}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrNextChargeTargetTime); v != uint32(200) {
@@ -465,7 +465,7 @@ func TestEvseScheduleAndConfig(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), evse.AttrNextChargeRequiredEnergy); v != nil {
 		t.Errorf("NextChargeRequiredEnergy %v", v)
 	}
-	if err := srv.SetNominalMainsVoltage(230000); err != nil || srv.NominalMainsVoltage() != 230000 {
+	if err := srv.SetNominalMainsVoltage(context.Background(), 230000); err != nil || srv.NominalMainsVoltage() != 230000 {
 		t.Errorf("voltage %v", err)
 	}
 	basicFunctionality(t, srv)

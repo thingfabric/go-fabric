@@ -114,7 +114,7 @@ type emitted struct {
 	eps      []datatype.EndpointNumber
 }
 
-func (e *emitted) MatterEmitEvent(ep datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, prio contract.EventPriority) {
+func (e *emitted) MatterEmitEvent(_ context.Context, ep datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, prio contract.EventPriority) {
 	if prio != contract.EventPriorityInfo {
 		panic("every Switch event is info")
 	}
@@ -133,11 +133,14 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changed [][]datatype.AttributeID
-	s.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })
+	s.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})
 	e := &emitted{}
 	s.SetMatterEventEmitter(e)
 
-	if err := s.FireInitialPress(1); err != nil {
+	if err := s.FireInitialPress(context.Background(), 1); err != nil {
 		t.Fatalf("FireInitialPress: %v", err)
 	}
 	if s.CurrentPosition() != 1 {
@@ -145,16 +148,16 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	}
 	// No MSL: dropped, and said so (B6, #150); the release still moves
 	// CurrentPosition back.
-	if err := s.FireLongPress(1); !errors.Is(err, ErrEventNotServed) {
+	if err := s.FireLongPress(context.Background(), 1); !errors.Is(err, ErrEventNotServed) {
 		t.Errorf("FireLongPress without MSL = %v, want ErrEventNotServed", err)
 	}
-	if err := s.FireLongRelease(1); !errors.Is(err, ErrEventNotServed) {
+	if err := s.FireLongRelease(context.Background(), 1); !errors.Is(err, ErrEventNotServed) {
 		t.Errorf("FireLongRelease without MSL = %v, want ErrEventNotServed", err)
 	}
-	if err := s.FireInitialPress(1); err != nil {
+	if err := s.FireInitialPress(context.Background(), 1); err != nil {
 		t.Fatalf("FireInitialPress: %v", err)
 	}
-	if err := s.FireShortRelease(1); err != nil {
+	if err := s.FireShortRelease(context.Background(), 1); err != nil {
 		t.Fatalf("FireShortRelease: %v", err)
 	}
 	if s.CurrentPosition() != 0 {
@@ -171,14 +174,14 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 		t.Errorf("%d CurrentPosition changes reported, want 4 (1, 0, 1, 0)", len(changed))
 	}
 	// A position input continues from the gestures' position.
-	if err := s.SetCurrentPosition(1); err != nil {
+	if err := s.SetCurrentPosition(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if e.ids[len(e.ids)-1] != swdef.EventInitialPress {
 		t.Error("a press after the gestures reported no InitialPress")
 	}
 	// A gesture position outside the range emits but does not move.
-	if err := s.FireInitialPress(9); err != nil {
+	if err := s.FireInitialPress(context.Background(), 9); err != nil {
 		t.Fatalf("FireInitialPress(9): %v", err)
 	}
 	if s.CurrentPosition() != 1 {
@@ -197,7 +200,7 @@ func TestTimersRunOnTheSystemClock(t *testing.T) {
 	got := make(chan uint32, 4)
 	s.SetMatterEventEmitter(emitFunc(func(id uint32) { got <- id }))
 	s.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
-	if err := s.SetCurrentPosition(1); err != nil {
+	if err := s.SetCurrentPosition(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []datatype.EventID{swdef.EventInitialPress, swdef.EventLongPress} {
@@ -214,7 +217,7 @@ func TestTimersRunOnTheSystemClock(t *testing.T) {
 
 type emitFunc func(id uint32)
 
-func (f emitFunc) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, _ any, _ contract.EventPriority) {
+func (f emitFunc) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, _ any, _ contract.EventPriority) {
 	f(uint32(id))
 }
 
@@ -229,7 +232,7 @@ func TestStaleTimerRunDoesNothing(t *testing.T) {
 	}
 	ran := false
 	s.mu.Lock()
-	s.startTimer(&s.longPressTimer, time.Second, func() { ran = true })
+	s.startTimer(context.Background(), &s.longPressTimer, time.Second, func(context.Context) { ran = true })
 	s.longPressTimer.gen++ // stopped after its run began
 	s.mu.Unlock()
 	clk.Advance(time.Second)

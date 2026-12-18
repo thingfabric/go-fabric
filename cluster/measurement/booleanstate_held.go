@@ -64,7 +64,7 @@ type HeldBooleanState struct {
 	// call of the server.
 	mu       sync.Mutex
 	kept     bool
-	queue    []bool
+	queue    []stateChange
 	draining bool
 }
 
@@ -77,14 +77,22 @@ var (
 	_ contract.EventReceiver       = (*HeldBooleanState)(nil)
 )
 
+// stateChange is one StateChange queued: the value stored and the
+// context of the store that stored it, which the event is emitted under.
+type stateChange struct {
+	ctx context.Context
+	on  bool
+}
+
 // NewHeldBooleanState builds the server, StateValue false.
 func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) {
 	h := &HeldBooleanState{}
 	sc := specserver.Config{AroundStore: h.aroundStore}
 	if cfg.Source != nil {
-		sc.Initial = map[datatype.AttributeID]any{bsdef.AttrStateValue: stateValueOf(cfg.Source)}
-		h.feed = sourceFeed{src: cfg.Source, store: func() {
-			_ = h.Set(bsdef.AttrStateValue, stateValueOf(cfg.Source))
+		// no request: the assembly-time read of the initial value.
+		sc.Initial = map[datatype.AttributeID]any{bsdef.AttrStateValue: stateValueOf(context.Background(), cfg.Source)}
+		h.feed = sourceFeed{src: cfg.Source, store: func(ctx context.Context) {
+			_ = h.Set(ctx, bsdef.AttrStateValue, stateValueOf(ctx, cfg.Source))
 		}}
 	}
 	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, sc)
@@ -100,20 +108,22 @@ func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) 
 // aroundStore is the server's reaction to every store
 // ([specserver.Config.AroundStore]): with ChangeEvent a change of
 // StateValue queues StateChange in the store's hold (keep), and the call
-// emits what is queued once its store returned (drain).
-func (s *HeldBooleanState) aroundStore(_ context.Context, _ specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+// emits what is queued once its store returned (drain), under the
+// store's ctx.
+func (s *HeldBooleanState) aroundStore(ctx context.Context, _ specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
 	if !s.emits {
 		return store(nil)
 	}
-	err := store(s.keep)
+	err := store(func(stored specserver.Siblings) { s.keep(ctx, stored) })
 	s.drain()
 	return err
 }
 
 // keep queues StateChange when the stored StateValue differs from the one
 // kept last. It runs under the server's lock, in the hold that stores the
-// value, so the queue is in the order of the stores.
-func (s *HeldBooleanState) keep(stored specserver.Siblings) {
+// value, so the queue is in the order of the stores; the event is emitted
+// under ctx, the store's.
+func (s *HeldBooleanState) keep(ctx context.Context, stored specserver.Siblings) {
 	v, _ := stored(bsdef.AttrStateValue)
 	on, _ := v.(bool)
 	s.mu.Lock()
@@ -122,7 +132,7 @@ func (s *HeldBooleanState) keep(stored specserver.Siblings) {
 		return
 	}
 	s.kept = on
-	s.queue = append(s.queue, on)
+	s.queue = append(s.queue, stateChange{ctx: ctx, on: on})
 }
 
 // drain emits the queued StateChange events in order. One caller emits at
@@ -146,11 +156,11 @@ func (s *HeldBooleanState) drain() {
 		}
 	}()
 	for len(s.queue) > 0 {
-		on := s.queue[0]
+		next := s.queue[0]
 		s.queue = s.queue[1:]
 		s.mu.Unlock()
 		emitting = true
-		_ = s.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: on})
+		_ = s.EmitEvent(next.ctx, bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: next.on}) //nolint:contextcheck // the queued store's own context
 		emitting = false
 		s.mu.Lock()
 	}
@@ -161,18 +171,19 @@ func (s *HeldBooleanState) drain() {
 }
 
 // stateValueOf is the StateValue of src's reading: false while it observes
-// none, as the attribute is not nullable.
-func stateValueOf(src contract.BoolMeasurementSource) bool {
-	v, observed := src.MatterBoolValue()
+// none, as the attribute is not nullable. src is read under ctx.
+func stateValueOf(ctx context.Context, src contract.BoolMeasurementSource) bool {
+	v, observed := src.MatterBoolValue(ctx)
 	return v && observed
 }
 
 // MatterStart implements [contract.Lifecycle]: with a source, it stores
 // the source's reading and follows the source's notifications until
 // MatterClose. Idempotent: the bridge starts the servers it serves at
-// every reassembly.
+// every reassembly. The source is read, and its readings stored, under
+// ctx (a notification's under the notification's).
 func (s *HeldBooleanState) MatterStart(ctx context.Context) error {
-	s.feed.start()
+	s.feed.start(ctx)
 	return s.Server.MatterStart(ctx)
 }
 

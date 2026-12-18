@@ -25,7 +25,7 @@ type stateEvents struct {
 	values    []bool
 }
 
-func (e *stateEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (e *stateEvents) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.endpoints, e.values = append(e.endpoints, endpoint), append(e.values, ev.StateValue)
 }
@@ -46,7 +46,7 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	srv.SetEndpoint(7)
 	typed := wrapseam.Wrap[bsdef.Server](srv)
 	for _, v := range []bool{true, true, false} {
-		if err := typed.Set(bsdef.Patch{StateValue: &v}); err != nil {
+		if err := typed.Set(context.Background(), bsdef.Patch{StateValue: &v}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -61,7 +61,7 @@ func TestHeldBooleanStateEmitsStateChange(t *testing.T) {
 	quiet := &stateEvents{}
 	plain.SetMatterEventEmitter(quiet)
 	on := true
-	if err := wrapseam.Wrap[bsdef.Server](plain).Set(bsdef.Patch{StateValue: &on}); err != nil {
+	if err := wrapseam.Wrap[bsdef.Server](plain).Set(context.Background(), bsdef.Patch{StateValue: &on}); err != nil {
 		t.Fatal(err)
 	}
 	if len(quiet.values) != 0 {
@@ -80,33 +80,33 @@ var stateStorePaths = map[string]struct {
 	store   func(srv *measurement.HeldBooleanState, on bool) error
 }{
 	"HeldBooleanState.Set": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		return srv.Set(bsdef.AttrStateValue, on)
+		return srv.Set(context.Background(), bsdef.AttrStateValue, on)
 	}},
 	"HeldBooleanState.SetAttributes": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		return srv.SetAttributes(bsdef.Patch{StateValue: &on})
+		return srv.SetAttributes(context.Background(), bsdef.Patch{StateValue: &on})
 	}},
 	"HeldBooleanState.SetAttributesFrom": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		return srv.SetAttributesFrom(contract.OriginCommand, bsdef.Patch{StateValue: &on})
+		return srv.SetAttributesFrom(context.Background(), contract.OriginCommand, bsdef.Patch{StateValue: &on})
 	}},
 	"HeldBooleanState.SetAttributesKept": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		return srv.SetAttributesKept(contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() {})
+		return srv.SetAttributesKept(context.Background(), contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() {})
 	}},
 	"HeldBooleanState.MatterWrite": {true, func(srv *measurement.HeldBooleanState, on bool) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), bsdef.AttrStateValue, on)
 		return err
 	}},
 	"Tx.SetAttributes": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributes(contract.OriginHostSet, bsdef.Patch{StateValue: &on})
 	}},
 	"Tx.SetAttributesKept": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributesKept(contract.OriginHostSet, bsdef.Patch{StateValue: &on}, func() {})
 	}},
 	"Server.Set": {false, func(srv *measurement.HeldBooleanState, on bool) error {
-		return srv.Server.Set(bsdef.AttrStateValue, on) //nolint:staticcheck // QF1008: the embedded field is the path under test
+		return srv.Server.Set(context.Background(), bsdef.AttrStateValue, on) //nolint:staticcheck // QF1008: the embedded field is the path under test
 	}},
 }
 
@@ -193,7 +193,7 @@ func TestHeldBooleanStateOrigin(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			on := true
-			if err := wrapseam.Wrap[bsdef.Server](srv).Set(bsdef.Patch{StateValue: &on}); err != nil {
+			if err := wrapseam.Wrap[bsdef.Server](srv).Set(context.Background(), bsdef.Patch{StateValue: &on}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -212,7 +212,7 @@ type lockedEvents struct {
 	values []bool
 }
 
-func (e *lockedEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (e *lockedEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	ev, _ := data.(bsdef.StateChangeEvent)
 	e.mu.Lock()
 	e.values = append(e.values, ev.StateValue)
@@ -240,7 +240,7 @@ func TestHeldBooleanStateEventCarriesItsChange(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 2000 {
-				_ = typed.Set(bsdef.Patch{StateValue: &v})
+				_ = typed.Set(context.Background(), bsdef.Patch{StateValue: &v})
 			}
 		}()
 	}
@@ -268,10 +268,10 @@ func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(1)
 	typed := wrapseam.Wrap[bsdef.Server](srv)
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if v, _ := srv.Value(bsdef.AttrStateValue); v == true {
 			off := false
-			if err := typed.Set(bsdef.Patch{StateValue: &off}); err != nil {
+			if err := typed.Set(context.Background(), bsdef.Patch{StateValue: &off}); err != nil {
 				t.Error(err)
 			}
 		}
@@ -279,7 +279,7 @@ func TestHeldBooleanStateListenerSetsAgain(t *testing.T) {
 	// A lock held across the store hangs here until the test binary's
 	// timeout, whose goroutine dump shows the listener's Set waiting.
 	on := true
-	if err := typed.Set(bsdef.Patch{StateValue: &on}); err != nil {
+	if err := typed.Set(context.Background(), bsdef.Patch{StateValue: &on}); err != nil {
 		t.Fatal(err)
 	}
 	ev.mu.Lock()

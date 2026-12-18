@@ -36,21 +36,21 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s := wrapseam.Wrap[cp.Server](srv)
 	changes := 0
-	defer s.OnChanged(func(cp.State, contract.Change) { changes++ })()
+	defer s.OnChanged(func(context.Context, cp.State, contract.Change) { changes++ })()
 
 	price := cp.CommodityPriceStruct{PeriodStart: 10, PeriodEnd: spec.NullOf[uint32](), Price: typedPtr(int64(25))}
-	if err := s.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(price)), TariffUnit: typedPtr(cp.TariffUnitKVAh)}); err != nil {
+	if err := s.Set(context.Background(), cp.Patch{CurrentPrice: new(spec.ValueOf(price)), TariffUnit: typedPtr(cp.TariffUnitKVAh)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.CurrentPrice(); got == nil || *got.Price != 25 || s.Get().TariffUnit != cp.TariffUnitKVAh || changes == 0 {
-		t.Errorf("CurrentPrice %+v, TariffUnit %v, %d changes", got, s.Get().TariffUnit, changes)
+	if got := srv.CurrentPrice(); got == nil || *got.Price != 25 || s.Get(context.Background()).TariffUnit != cp.TariffUnitKVAh || changes == 0 {
+		t.Errorf("CurrentPrice %+v, TariffUnit %v, %d changes", got, s.Get(context.Background()).TariffUnit, changes)
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != cp.EventPriceChange {
 		t.Errorf("events %+v", evs)
 	}
 	// Neither Price nor PriceLevel: refused, the TariffUnit with it.
-	if err := s.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(cp.CommodityPriceStruct{PeriodEnd: spec.NullOf[uint32]()})), TariffUnit: typedPtr(cp.TariffUnitKWh)}); err == nil || s.Get().TariffUnit != cp.TariffUnitKVAh {
-		t.Errorf("a refused patch: %v, TariffUnit %v", err, s.Get().TariffUnit)
+	if err := s.Set(context.Background(), cp.Patch{CurrentPrice: new(spec.ValueOf(cp.CommodityPriceStruct{PeriodEnd: spec.NullOf[uint32]()})), TariffUnit: typedPtr(cp.TariffUnitKWh)}); err == nil || s.Get(context.Background()).TariffUnit != cp.TariffUnitKVAh {
+		t.Errorf("a refused patch: %v, TariffUnit %v", err, s.Get(context.Background()).TariffUnit)
 	}
 
 	called := 0
@@ -64,7 +64,7 @@ func TestTypedCommodityPriceServer(t *testing.T) {
 		t.Errorf("host handler: %v, called %d", err, called)
 	}
 	srv.SetEndpoint(3) // Record<Event> emits on the endpoint the server is mounted on
-	if err := s.RecordPriceChange(cp.PriceChangeEvent{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}); err != nil {
+	if err := s.RecordPriceChange(context.Background(), cp.PriceChangeEvent{CurrentPrice: spec.NullOf[cp.CommodityPriceStruct]()}); err != nil {
 		t.Fatal(err)
 	}
 	if evs := em.take(); len(evs) != 1 || evs[0].endpoint != 3 {
@@ -88,10 +88,10 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	srv.SetEndpoint(0) // mounted, as the bridge mounts it (EmitEvent needs the endpoint)
 	s := wrapseam.Wrap[egc.Server](srv)
 	c := egc.ElectricalGridConditionsStruct{PeriodStart: 1, PeriodEnd: spec.NullOf[uint32](), GridCarbonLevel: egc.ThreeLevelHigh}
-	if err := s.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(c)), LocalGenerationAvailable: typedPtr(spec.ValueOf(true))}); err != nil {
+	if err := s.Set(context.Background(), egc.Patch{CurrentConditions: new(spec.ValueOf(c)), LocalGenerationAvailable: typedPtr(spec.ValueOf(true))}); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.Get(); st.LocalGenerationAvailable == nil || !*st.LocalGenerationAvailable || st.CurrentConditions == nil {
+	if st := s.Get(context.Background()); st.LocalGenerationAvailable == nil || !*st.LocalGenerationAvailable || st.CurrentConditions == nil {
 		t.Errorf("state %+v", st)
 	}
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != egc.EventCurrentConditionsChanged {
@@ -99,7 +99,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	}
 	bad := c
 	bad.LocalCarbonLevel = 7
-	if err := s.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(bad))}); err == nil {
+	if err := s.Set(context.Background(), egc.Patch{CurrentConditions: new(spec.ValueOf(bad))}); err == nil {
 		t.Error("a carbon level outside the enum was set")
 	}
 	if err := srv.Handle(0, nil); !errors.Is(err, specserver.ErrNotAccepted) {

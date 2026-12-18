@@ -24,10 +24,10 @@ func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning)
 	srv.SetEndpoint(3)
-	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: true}); err != nil {
+	if err := srv.EmitEvent(context.Background(), closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: false}); err != nil {
+	if err := srv.EmitEvent(context.Background(), closuredef.EventSecureStateChanged, closuredef.SecureStateChangedEvent{SecureValue: false}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.ids(); len(got) != 2 || got[0] != closuredef.EventSecureStateChanged || rec.events[0].endpoint != 3 {

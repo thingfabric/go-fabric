@@ -330,7 +330,7 @@ type eventLog struct {
 	events []any
 }
 
-func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, data)
 	l.mu.Unlock()
@@ -347,13 +347,13 @@ func TestPushEventsAndExpiry(t *testing.T) {
 	o.ExpiryTime = &expiry
 	conn := allocatePush(t, p, o)
 	reason := padef.TriggerActivationReasonUserInitiated
-	if err := p.TransportStarted(conn.ConnectionId, padef.TransportTriggerTypeCommand, &reason); err != nil {
+	if err := p.TransportStarted(context.Background(), conn.ConnectionId, padef.TransportTriggerTypeCommand, &reason); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.TransportStopped(conn.ConnectionId); err != nil {
+	if err := p.TransportStopped(context.Background(), conn.ConnectionId); err != nil {
 		t.Fatal(err)
 	}
-	if statusOf(p.TransportStarted(99, padef.TransportTriggerTypeMotion, nil)) != contract.StatusNotFound || statusOf(p.TransportStopped(99)) != contract.StatusNotFound {
+	if statusOf(p.TransportStarted(context.Background(), 99, padef.TransportTriggerTypeMotion, nil)) != contract.StatusNotFound || statusOf(p.TransportStopped(context.Background(), 99)) != contract.StatusNotFound {
 		t.Fatal("an unknown connection's event") // :1985-1990, :2022-2027
 	}
 	if len(log.events) != 2 {

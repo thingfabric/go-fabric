@@ -268,11 +268,11 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 		t.Errorf("OverallTargetState.Position = %v after Stop, want MoveToFullyOpen kept", got.Position)
 	}
 	partial, opened := closuredef.CurrentPositionPartiallyOpened, closuredef.CurrentPositionFullyOpened
-	s.SetCurrentPosition(&partial)
+	s.SetCurrentPosition(context.Background(), &partial)
 	if got := readOverallTarget(t, s); got.Position == nil {
 		t.Error("PartiallyOpened on the way cleared the target")
 	}
-	s.SetCurrentPosition(&opened)
+	s.SetCurrentPosition(context.Background(), &opened)
 	if got := readOverallTarget(t, s); got.Position != nil {
 		t.Errorf("OverallTargetState.Position = %v after arriving FullyOpened, want null", *got.Position)
 	}
@@ -314,7 +314,7 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := mustServer(closure.NewControl(closure.ControlConfig{}))
-			s.SetCurrentPosition(tc.pos)
+			s.SetCurrentPosition(context.Background(), tc.pos)
 			got := readOverallCurrent(t, s).SecureState
 			switch {
 			case tc.wantSecure == nil && got != nil:
@@ -343,9 +343,9 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	t.Parallel()
 	s := mustServer(closure.NewControl(closure.ControlConfig{}))
 
-	s.SetCurrentPosition(new(closuredef.CurrentPositionFullyClosed))
-	s.SetMainState(closuredef.MainStateStopped)
-	s.SetCurrentPosition(nil)
+	s.SetCurrentPosition(context.Background(), new(closuredef.CurrentPositionFullyClosed))
+	s.SetMainState(context.Background(), closuredef.MainStateStopped)
+	s.SetCurrentPosition(context.Background(), nil)
 
 	if got := readOverallCurrent(t, s).Position; got != nil {
 		t.Errorf("Position = %v with an unknown position, want null", *got)
@@ -355,7 +355,7 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	}
 
 	// And the model's answer is what moves it.
-	s.SetMainState(closuredef.MainStateMoving)
+	s.SetMainState(context.Background(), closuredef.MainStateMoving)
 	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v != uint8(closuredef.MainStateMoving) {
 		t.Errorf("MainState = %v after the model reported motion, want Moving", v)
 	}
@@ -374,10 +374,10 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	for range 15 {
 		long = append(long, closuredef.ClosureErrorPhysicallyBlocked)
 	}
-	if err := s.SetErrorList(long); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.SetErrorList(context.Background(), long); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("SetErrorList of 15: %v, want ErrInvalidValue", err)
 	}
-	if err := s.SetErrorList(long[:10]); err != nil {
+	if err := s.SetErrorList(context.Background(), long[:10]); err != nil {
 		t.Fatal(err)
 	}
 
@@ -402,7 +402,7 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 	t.Parallel()
 	s := mustServer(closure.NewControl(closure.ControlConfig{}))
-	s.SetErrorList([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
+	s.SetErrorList(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
 
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
 	list, _ := v.([]closuredef.ClosureErrorEnum)
@@ -512,15 +512,19 @@ func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 		set  func() error
 		want error
 	}{
-		{"SetCurrentPosition outside the enum", func() error { return s.SetCurrentPosition(&beyond) }, specserver.ErrInvalidValue},
-		{"SetCurrentLatch without MotionLatching", func() error { return s.SetCurrentLatch(&latched) }, specserver.ErrNotServed},
-		{"SetCurrentSpeed without Speed", func() error { return s.SetCurrentSpeed(closuredef.ThreeLevelAutoLow) }, specserver.ErrNotServed},
-		{"SetMainState outside the enum", func() error { return s.SetMainState(closuredef.MainStateSetupRequired + 1) }, specserver.ErrInvalidValue},
-		{"SetMainState Calibrating without CL", func() error { return s.SetMainState(closuredef.MainStateCalibrating) }, specserver.ErrInvalidValue},
-		{"SetMainState Protected without PT", func() error { return s.SetMainState(closuredef.MainStateProtected) }, specserver.ErrInvalidValue},
-		{"SetMainState Disengaged without MO", func() error { return s.SetMainState(closuredef.MainStateDisengaged) }, specserver.ErrInvalidValue},
-		{"SetCurrentPosition OpenedForPedestrian without PD", func() error { return s.SetCurrentPosition(ptrTo(closuredef.CurrentPositionOpenedForPedestrian)) }, specserver.ErrInvalidValue},
-		{"SetCurrentPosition OpenedForVentilation without VT", func() error { return s.SetCurrentPosition(ptrTo(closuredef.CurrentPositionOpenedForVentilation)) }, specserver.ErrInvalidValue},
+		{"SetCurrentPosition outside the enum", func() error { return s.SetCurrentPosition(context.Background(), &beyond) }, specserver.ErrInvalidValue},
+		{"SetCurrentLatch without MotionLatching", func() error { return s.SetCurrentLatch(context.Background(), &latched) }, specserver.ErrNotServed},
+		{"SetCurrentSpeed without Speed", func() error { return s.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoLow) }, specserver.ErrNotServed},
+		{"SetMainState outside the enum", func() error { return s.SetMainState(context.Background(), closuredef.MainStateSetupRequired+1) }, specserver.ErrInvalidValue},
+		{"SetMainState Calibrating without CL", func() error { return s.SetMainState(context.Background(), closuredef.MainStateCalibrating) }, specserver.ErrInvalidValue},
+		{"SetMainState Protected without PT", func() error { return s.SetMainState(context.Background(), closuredef.MainStateProtected) }, specserver.ErrInvalidValue},
+		{"SetMainState Disengaged without MO", func() error { return s.SetMainState(context.Background(), closuredef.MainStateDisengaged) }, specserver.ErrInvalidValue},
+		{"SetCurrentPosition OpenedForPedestrian without PD", func() error {
+			return s.SetCurrentPosition(context.Background(), ptrTo(closuredef.CurrentPositionOpenedForPedestrian))
+		}, specserver.ErrInvalidValue},
+		{"SetCurrentPosition OpenedForVentilation without VT", func() error {
+			return s.SetCurrentPosition(context.Background(), ptrTo(closuredef.CurrentPositionOpenedForVentilation))
+		}, specserver.ErrInvalidValue},
 	} {
 		if err := c.set(); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
@@ -536,21 +540,21 @@ func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 	// and closuredef.Wrap's Set refuses what the setter refuses.
 	full := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS | fCL | closuredef.FeaturePedestrian | closuredef.FeatureVentilation | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: &fullMover{}}))
 	for _, st := range []closuredef.MainStateEnum{closuredef.MainStateCalibrating, closuredef.MainStateProtected, closuredef.MainStateDisengaged} {
-		if err := full.SetMainState(st); err != nil {
+		if err := full.SetMainState(context.Background(), st); err != nil {
 			t.Errorf("SetMainState(%d) with its feature: %v", st, err)
 		}
 	}
 	for _, p := range []closuredef.CurrentPositionEnum{closuredef.CurrentPositionOpenedForPedestrian, closuredef.CurrentPositionOpenedForVentilation} {
-		if err := full.SetCurrentPosition(&p); err != nil {
+		if err := full.SetCurrentPosition(context.Background(), &p); err != nil {
 			t.Errorf("SetCurrentPosition(%d) with its feature: %v", p, err)
 		}
 	}
 	calibrating := closuredef.MainStateCalibrating
-	if err := wrapseam.Wrap[closuredef.Server](s).Set(closuredef.Patch{MainState: &calibrating}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := wrapseam.Wrap[closuredef.Server](s).Set(context.Background(), closuredef.Patch{MainState: &calibrating}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Wrap.Set MainState Calibrating without CL: %v, want ErrInvalidValue", err)
 	}
 	speedy := mustServer(closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning | closuredef.FeatureSpeed, Mover: &fullMover{}}))
-	if err := speedy.SetCurrentSpeed(closuredef.ThreeLevelAutoHigh + 1); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := speedy.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoHigh+1); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetCurrentSpeed outside the enum: %v, want ErrInvalidValue", err)
 	}
 }

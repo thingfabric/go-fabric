@@ -59,7 +59,7 @@ func TestClosureControlCommandsRunOneAtATime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv.SetMainState(closuredef.MainStateStopped)
+		srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 		open, closed := closuredef.TargetPositionMoveToFullyOpen, closuredef.TargetPositionMoveToFullyClosed
 		first := make(chan error, 1)
 		go func() {

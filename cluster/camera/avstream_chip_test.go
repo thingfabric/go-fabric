@@ -833,7 +833,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 		id := resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		privacy := func(on bool) {
 			t.Helper()
-			if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
+			if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: on, csdef.AttrHardPrivacyModeOn: on}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -854,7 +854,7 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 	})
 	t.Run("TestCaptureSnapshotCommand_NoStreamAllocated", func(t *testing.T) { // :1581-1598
 		a, _ := newChipAvStream(t)
-		if err := a.SetAttributes(specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
+		if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrSoftLivestreamPrivacyModeEnabled: false, csdef.AttrHardPrivacyModeOn: false}); err != nil {
 			t.Fatal(err)
 		}
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, csdef.CaptureSnapshotRequest{SnapshotStreamId: spec.NullOf[uint16](), RequestedResolution: res(640, 480)})
@@ -864,29 +864,29 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 
 func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest per chip TEST_F
 	refCase := func(t *testing.T, allocate func(a *camera.AvStream) uint16, count func(a *camera.AvStream) uint8,
-		update func(a *camera.AvStream, id uint16, inc bool) error, underflow bool,
+		update func(a *camera.AvStream, ctx context.Context, id uint16, inc bool) error, underflow bool,
 	) {
 		t.Helper()
 		a, _ := newChipAvStream(t)
 		id := allocate(a)
 		initial := count(a)
-		if err := update(a, id, true); err != nil {
+		if err := update(a, context.Background(), id, true); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial+1 {
 			t.Fatalf("count %d after increment", count(a))
 		}
-		if err := update(a, id, false); err != nil {
+		if err := update(a, context.Background(), id, false); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial {
 			t.Fatalf("count %d after decrement", count(a))
 		}
-		if err := update(a, 999, true); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
+		if err := update(a, context.Background(), 999, true); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
 			t.Fatalf("unknown stream: %v", err)
 		}
 		if underflow {
-			if err := update(a, id, false); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
+			if err := update(a, context.Background(), id, false); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
 				t.Fatalf("below 0: %v", err)
 			}
 		}

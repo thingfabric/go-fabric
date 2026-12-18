@@ -32,7 +32,7 @@ func goneSessions(t *testing.T, p *camera.Provider) {
 		{Id: 3, PeerNodeId: 7, FabricIndex: 1, VideoStreams: &video},
 		{Id: 4, PeerNodeId: 7, FabricIndex: 2, VideoStreams: &video},
 	} {
-		if err := p.UpsertSession(s); err != nil {
+		if err := p.UpsertSession(context.Background(), s); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -421,7 +421,7 @@ func TestProviderEndLostPeerCountsOnlyWhatItRemoved(t *testing.T) {
 	})
 	hook.onEnd = func(id uint16) {
 		if id == 1 {
-			p.RemoveSession(3)
+			p.RemoveSession(context.Background(), 3)
 		}
 	}
 	p.AttachPeerConnector(&fakePeers{})
@@ -478,8 +478,8 @@ func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
 			}
 			// Between the snapshot and id 3's turn, the host removes 3
 			// and registers it for peer 8.
-			p.RemoveSession(3)
-			if err := p.UpsertSession(wpdef.WebRTCSessionStruct{Id: 3, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video}); err != nil {
+			p.RemoveSession(context.Background(), 3)
+			if err := p.UpsertSession(context.Background(), wpdef.WebRTCSessionStruct{Id: 3, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video}); err != nil {
 				t.Error(err)
 			}
 		}

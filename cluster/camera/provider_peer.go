@@ -15,6 +15,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The camera's side of the signalling: the provider invokes Offer, Answer,
@@ -163,7 +164,9 @@ func (p *Provider) End(ctx context.Context, sessionID uint16, reason wpdef.WebRT
 	if !found {
 		return targetErr(peers, sessionID)
 	}
-	removed, rerr := p.removeSessionReport(contract.OriginHostSet, sessionID)
+	// The removal is the host's call (internal/hostcall.Enter); the End
+	// to the requestor goes out under ctx, with its cancellation.
+	removed, rerr := p.removeSessionReport(hostcall.Enter(ctx), contract.OriginHostSet, sessionID)
 	if rerr == nil && !removed {
 		// A racing removal — an eviction, RemoveSession, the requestor's
 		// EndSession — took the session between the lookup and here: its

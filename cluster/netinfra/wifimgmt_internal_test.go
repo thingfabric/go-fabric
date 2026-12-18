@@ -5,6 +5,7 @@ package netinfra
 
 import (
 	"bytes"
+	"context"
 	"testing"
 )
 
@@ -15,13 +16,13 @@ func TestReplacedPassphraseIsZeroed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetNetworkCredentials([]byte("home"), []byte("passphrase-1")); err != nil {
+	if err := s.SetNetworkCredentials(context.Background(), []byte("home"), []byte("passphrase-1")); err != nil {
 		t.Fatal(err)
 	}
 	s.mu.Lock()
 	old := s.passphrase
 	s.mu.Unlock()
-	if err := s.SetNetworkCredentials([]byte("home"), []byte("passphrase-2")); err != nil {
+	if err := s.SetNetworkCredentials(context.Background(), []byte("home"), []byte("passphrase-2")); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(old, make([]byte, len(old))) {

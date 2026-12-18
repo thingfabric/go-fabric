@@ -157,17 +157,17 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		if _, err := z.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), zmdef.AttrSensitivity, uint64(5)); statusOf(err) != contract.StatusConstraintError {
 			t.Fatalf("write 5 of 4: %v", err)
 		}
-		if err := z.SetSensitivity(0); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := z.SetSensitivity(context.Background(), 0); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("host 0: %v", err)
 		}
-		if err := z.SetSensitivity(4); err != nil || z.Sensitivity() != 4 {
+		if err := z.SetSensitivity(context.Background(), 4); err != nil || z.Sensitivity() != 4 {
 			t.Fatalf("host 4: %v, %d", err, z.Sensitivity())
 		}
-		if err := z.SetAttributes(specbase.Values{zmdef.AttrMaxZones: uint8(2)}); !errors.Is(err, specserver.ErrNotHeld) {
+		if err := z.SetAttributes(context.Background(), specbase.Values{zmdef.AttrMaxZones: uint8(2)}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxZones set: %v", err)
 		}
 		pz, _ := newChipZones(t, zmdef.FeatureTwoDimensionalCartesianZone|zmdef.FeaturePerZoneSensitivity)
-		if err := pz.SetSensitivity(2); !errors.Is(err, specserver.ErrNotServed) {
+		if err := pz.SetSensitivity(context.Background(), 2); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("Sensitivity without its attribute: %v, want %v", err, specserver.ErrNotServed)
 		}
 	})

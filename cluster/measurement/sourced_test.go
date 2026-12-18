@@ -31,13 +31,14 @@ type notifyingBool struct {
 
 func (s *notifyingBool) MatterMeasurementClass() contract.MeasurementClass { return s.class }
 
-func (s *notifyingBool) MatterBoolValue() (value, observed bool) {
+func (s *notifyingBool) MatterBoolValue(_ context.Context) (value, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.value, s.ok
 }
 
-func (s *notifyingBool) OnMatterValueChanged(cb func()) func() {
+func (s *notifyingBool) OnMatterValueChanged(notify func(context.Context)) func() {
+	cb := func() { notify(context.Background()) }
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cbs == nil {
@@ -80,7 +81,7 @@ type eventLog struct {
 	events []any
 }
 
-func (l *eventLog) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, data)
 	l.mu.Unlock()

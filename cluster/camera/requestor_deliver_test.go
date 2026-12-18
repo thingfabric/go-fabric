@@ -98,11 +98,11 @@ func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 		port := newGatedPort()
 		r := newRequestor(t, port)
 		port.inOffer = func() {
-			if err := r.UpsertSession(session(9)); err != nil {
+			if err := r.UpsertSession(context.Background(), session(9)); err != nil {
 				t.Error(err)
 			}
-			r.RemoveSession(wrdef.KeyOf(session(9)))
-			if err := r.UpsertSession(session(8)); err != nil {
+			r.RemoveSession(context.Background(), wrdef.KeyOf(session(9)))
+			if err := r.UpsertSession(context.Background(), session(8)); err != nil {
 				t.Error(err)
 			}
 		}
@@ -178,7 +178,7 @@ func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	// removal.
 	unlock := camera.LockDeliver(f.r)
 	f.register(t, 7)
-	f.r.RemoveSession(wrdef.KeyOf(makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))))
+	f.r.RemoveSession(context.Background(), wrdef.KeyOf(makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))))
 	unlock()
 
 	wantStatus(t, settled(t, out), contract.StatusNotFound)

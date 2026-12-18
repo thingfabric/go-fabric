@@ -375,7 +375,7 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func()) {
 	in, gate := make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	unsubscribe := r.OnAttributeChange(func(contract.Change) {
+	unsubscribe := r.OnAttributeChange(func(context.Context, contract.Change) {
 		first := false
 		once.Do(func() { first = true })
 		if first {
@@ -421,7 +421,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		r := newRequestor(t, nil)
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
-		go func() { _ = r.UpsertSession(session(8)) }()
+		go func() { _ = r.UpsertSession(context.Background(), session(8)) }()
 		wait(t, entered)
 		ended := goEnd(r, 7)
 		pending(t, ended)
@@ -439,7 +439,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		r := newRequestor(t, rec)
 		upsert(t, r, session(7))
 		entered, release := blockNextChange(r)
-		go func() { _ = r.UpsertSession(session(8)) }()
+		go func() { _ = r.UpsertSession(context.Background(), session(8)) }()
 		wait(t, entered)
 		first, second := goEnd(r, 7), goEnd(r, 7)
 		release()
@@ -471,7 +471,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		// One change registers 8 and removes 7, as the other transaction
 		// of :1258-1260 does.
 		go func() {
-			_ = r.SetAttributes(specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
+			_ = r.SetAttributes(context.Background(), specbase.Values{wrdef.AttrCurrentSessions: spec.List[wrdef.WebRTCSessionStruct]{session(8)}})
 		}()
 		wait(t, entered)
 		ended := goEnd(r, 7)
@@ -492,7 +492,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		ended := goEnd(r, 5)
 		wait(t, entered)
 		registered := make(chan error, 1)
-		go func() { registered <- r.UpsertSession(session(7)) }()
+		go func() { registered <- r.UpsertSession(context.Background(), session(7)) }()
 		pending(t, registered)
 
 		release()
@@ -514,7 +514,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 		wait(t, entered)
 		removed := make(chan error, 1)
 		go func() {
-			r.RemoveSession(wrdef.KeyOf(session(7)))
+			r.RemoveSession(context.Background(), wrdef.KeyOf(session(7)))
 			removed <- nil
 		}()
 		pending(t, removed)

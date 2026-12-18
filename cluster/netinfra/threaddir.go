@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -318,7 +319,12 @@ func (s *ThreadDirectoryServer) load(ctx context.Context) error {
 // the store no longer holds is cleared, and the store saves the clearing;
 // a save that fails refuses the reload and keeps the table the attribute
 // lists (R2-P6-store-1119).
+//
+// ctx is the host's: entered (internal/hostcall.Enter) — the store is
+// read and saved, and the change's observers told, under it — and the
+// call is not abortable.
 func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
+	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prevOrder, prevEntries := s.order, s.entries
@@ -341,7 +347,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.srv.SetAttributes(specbase.Values(changes))
+	return s.srv.SetAttributes(ctx, specbase.Values(changes))
 }
 
 // sameNetworks compares a stored ThreadNetworks value with a new list.
@@ -481,7 +487,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -512,7 +518,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -565,16 +571,22 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 }
 
 // SetPreferredExtendedPanID sets the preferred network from the host,
-// nil for none, under the write's rule; the store saves it.
-func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) error {
-	return s.SetAttributes(specbase.Values{tdir.AttrPreferredExtendedPanId: extendedPanID})
+// nil for none, under the write's rule; the store saves it. ctx is the
+// host's, entered as [ThreadDirectoryServer.SetAttributes] enters it.
+func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(ctx context.Context, extendedPanID []byte) error {
+	return s.SetAttributes(ctx, specbase.Values{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
 // ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
-func (s *ThreadDirectoryServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter) — the store saves,
+// and the change's observers are told, under it — and the call is not
+// abortable.
+func (s *ThreadDirectoryServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -587,7 +599,7 @@ func (s *ThreadDirectoryServer) SetAttributes(patch specserver.Patch) error {
 			if err != nil {
 				return err
 			}
-			if undo, err = s.savePreferredLocked(context.Background(), stored); err != nil {
+			if undo, err = s.savePreferredLocked(ctx, stored); err != nil {
 				return err
 			}
 			set[id] = stored
@@ -613,7 +625,7 @@ func (s *ThreadDirectoryServer) SetAttributes(patch specserver.Patch) error {
 	if len(set) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(specbase.Values(set)); err != nil {
+	if err := s.srv.SetAttributes(ctx, specbase.Values(set)); err != nil {
 		undo()
 		return err
 	}
@@ -627,8 +639,9 @@ func (s *ThreadDirectoryServer) MatterDataVersion() datatype.DataVersion {
 	return s.srv.MatterDataVersion()
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *ThreadDirectoryServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 

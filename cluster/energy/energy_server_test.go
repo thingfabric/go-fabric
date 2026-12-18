@@ -54,7 +54,7 @@ type emitter struct {
 	events []event
 }
 
-func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, priority contract.EventPriority) {
+func (e *emitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, priority contract.EventPriority) {
 	e.mu.Lock()
 	e.events = append(e.events, event{endpoint, cluster, uint32(id), data, priority})
 	e.mu.Unlock()
@@ -109,7 +109,10 @@ func TestBoostLifecycle(t *testing.T) {
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(7)
 	var changed [][]datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	yes := true
 	info := whm.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: &yes}
@@ -162,7 +165,7 @@ func TestBoostLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	em.take()
-	if err := srv.EndBoost(); err != nil {
+	if err := srv.EndBoost(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if srv.BoostState() != whm.BoostStateInactive {
@@ -171,7 +174,7 @@ func TestBoostLifecycle(t *testing.T) {
 	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
 		t.Errorf("EndBoost events %+v", evs)
 	}
-	if err := srv.EndBoost(); err != nil || len(em.take()) != 0 {
+	if err := srv.EndBoost(context.Background()); err != nil || len(em.take()) != 0 {
 		t.Errorf("idle EndBoost: %v", err)
 	}
 }
@@ -229,16 +232,16 @@ func TestWaterHeaterState(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.AttrBoostState); v != uint8(whm.BoostStateInactive) {
 		t.Errorf("BoostState = %v", v)
 	}
-	if err := srv.SetHeatDemand(whm.WaterHeaterHeatSourceImmersionElement2); err != nil {
+	if err := srv.SetHeatDemand(context.Background(), whm.WaterHeaterHeatSourceImmersionElement2); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetTankPercentage(76); err != nil {
+	if err := srv.SetTankPercentage(context.Background(), 76); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetTankVolume(150); err != nil {
+	if err := srv.SetTankVolume(context.Background(), 150); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetEstimatedHeatRequired(4000); err != nil {
+	if err := srv.SetEstimatedHeatRequired(context.Background(), 4000); err != nil {
 		t.Fatal(err)
 	}
 	want := energy.WaterHeaterState{HeatDemand: whm.WaterHeaterHeatSourceImmersionElement2, TankVolume: 150, EstimatedHeatRequired: 4000, TankPercentage: 76}
@@ -246,10 +249,10 @@ func TestWaterHeaterState(t *testing.T) {
 		t.Errorf("State %+v, want %+v", st, want)
 	}
 	for name, err := range map[string]error{
-		"demand outside types": srv.SetHeatDemand(whm.WaterHeaterHeatSourceBoiler),
-		"reserved bit":         srv.SetHeatDemand(1 << 6),
-		"percentage over 100":  srv.SetTankPercentage(101),
-		"negative energy":      srv.SetEstimatedHeatRequired(-1),
+		"demand outside types": srv.SetHeatDemand(context.Background(), whm.WaterHeaterHeatSourceBoiler),
+		"reserved bit":         srv.SetHeatDemand(context.Background(), 1<<6),
+		"percentage over 100":  srv.SetTankPercentage(context.Background(), 101),
+		"negative energy":      srv.SetEstimatedHeatRequired(context.Background(), -1),
 	} {
 		if !errors.Is(err, energy.ErrInvalidValue) {
 			t.Errorf("%s: %v", name, err)
@@ -261,7 +264,7 @@ func TestWaterHeaterState(t *testing.T) {
 
 	// Without TP or EM the feature attributes are not served.
 	plain := newWaterHeater(t, 0, &booster{})
-	if err := plain.SetTankPercentage(10); err == nil {
+	if err := plain.SetTankPercentage(context.Background(), 10); err == nil {
 		t.Error("TankPercentage set without TP")
 	}
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), whm.AttrTankVolume); ok {

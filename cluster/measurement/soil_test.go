@@ -25,7 +25,9 @@ type soilStub struct {
 func (s *soilStub) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementSoilMoisture
 }
-func (s *soilStub) MatterFloatValue() (float64, bool) { return s.value, s.observed }
+
+func (s *soilStub) MatterFloatValue(_ context.Context) (float64, bool) { return s.value, s.observed }
+
 func (s *soilStub) MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct {
 	return s.limits
 }

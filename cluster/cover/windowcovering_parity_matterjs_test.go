@@ -543,7 +543,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv := mustServer(cover.New(cover.Config{Features: 0x05}))
 	var notes [][]datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wcdef.AttrConfigStatus)
 		return v.(uint8)

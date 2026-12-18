@@ -29,7 +29,7 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.SetMainState(closuredef.MainStateStopped)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 	fullyOpen := closuredef.TargetPositionMoveToFullyOpen
 	unlatch := false
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen, Latch: &unlatch}); err != nil {
@@ -37,8 +37,8 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	}
 	// The drive stopped short and latched: FullyOpen is still outstanding.
 	latched := true
-	srv.SetCurrentLatch(&latched)
-	srv.SetMainState(closuredef.MainStateStopped)
+	srv.SetCurrentLatch(context.Background(), &latched)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 	moves := m.moves
 	auto := closuredef.ThreeLevelAutoAuto
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Speed: &auto}); err != nil {

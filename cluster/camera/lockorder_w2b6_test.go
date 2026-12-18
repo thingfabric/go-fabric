@@ -28,7 +28,7 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 	t.Parallel()
 	p, _ := newProvider(t, nil)
 	p.AttachPeerConnector(&fakePeers{})
-	unsub := p.OnAttributeChange(func(contract.Change) { _ = p.Sessions() })
+	unsub := p.OnAttributeChange(func(context.Context, contract.Change) { _ = p.Sessions() })
 	defer unsub()
 	session := func(id uint16) wpdef.WebRTCSessionStruct {
 		return wpdef.WebRTCSessionStruct{
@@ -47,11 +47,11 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 		}()
 	}
 	run(func(i int) {
-		if err := p.UpsertSession(session(uint16(i % 4))); err != nil {
+		if err := p.UpsertSession(context.Background(), session(uint16(i%4))); err != nil {
 			t.Error(err)
 		}
 	})
-	run(func(i int) { p.RemoveSession(uint16(i % 4)) })
+	run(func(i int) { p.RemoveSession(context.Background(), uint16(i%4)) })
 	run(func(int) { _ = p.Sessions() })
 	run(func(int) { _ = p.MatterHeldFabrics() })
 	run(func(int) { p.AttachPeerConnector(&fakePeers{}) })
@@ -68,7 +68,7 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 func TestRequestorKeepUnderServerLockW2B6(t *testing.T) {
 	t.Parallel()
 	r := newRequestor(t, nil)
-	unsub := r.OnAttributeChange(func(contract.Change) { _ = r.Sessions() })
+	unsub := r.OnAttributeChange(func(context.Context, contract.Change) { _ = r.Sessions() })
 	defer unsub()
 	var wg sync.WaitGroup
 	run := func(fn func(i int)) {
@@ -81,12 +81,12 @@ func TestRequestorKeepUnderServerLockW2B6(t *testing.T) {
 		}()
 	}
 	run(func(i int) {
-		if err := r.UpsertSession(makeSession(withID(uint16(i%4 + 1)))); err != nil {
+		if err := r.UpsertSession(context.Background(), makeSession(withID(uint16(i%4+1)))); err != nil {
 			t.Error(err)
 		}
 	})
 	run(func(i int) {
-		r.RemoveSession(wrdef.KeyOf(makeSession(withID(uint16(i%4 + 1)))))
+		r.RemoveSession(context.Background(), wrdef.KeyOf(makeSession(withID(uint16(i%4+1)))))
 	})
 	run(func(int) { _ = r.Sessions() })
 	run(func(int) { _ = r.MatterHeldFabrics() })

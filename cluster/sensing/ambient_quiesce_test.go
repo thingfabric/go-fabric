@@ -25,7 +25,7 @@ func TestAmbientContextMatterClose(t *testing.T) {
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
 	var q contract.Lifecycle = c
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	if n := clk.Pending(); n != 1 {

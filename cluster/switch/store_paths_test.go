@@ -26,10 +26,12 @@ func TestStorePathsKeepThePressLogic(t *testing.T) {
 	}
 	one := uint8(1)
 	for name, store := range map[string]func() error{
-		"Set":               func() error { return s.Set(swdef.AttrCurrentPosition, one) },
-		"SetAttributesFrom": func() error { return s.SetAttributesFrom(contract.OriginHostSet, swdef.Patch{CurrentPosition: &one}) },
+		"Set": func() error { return s.Set(context.Background(), swdef.AttrCurrentPosition, one) },
+		"SetAttributesFrom": func() error {
+			return s.SetAttributesFrom(context.Background(), contract.OriginHostSet, swdef.Patch{CurrentPosition: &one})
+		},
 		"Tx": func() error {
-			tx := s.Begin()
+			tx := s.Begin(context.Background())
 			defer tx.Commit()
 			return tx.SetAttributes(contract.OriginHostSet, swdef.Patch{CurrentPosition: &one})
 		},
@@ -45,19 +47,19 @@ func TestStorePathsKeepThePressLogic(t *testing.T) {
 	if got := position(); got != uint8(0) {
 		t.Fatalf("CurrentPosition = %v after refused stores, want 0", got)
 	}
-	if err := s.SetCurrentPosition(1); err != nil {
+	if err := s.SetCurrentPosition(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if got := position(); got != uint8(1) {
 		t.Errorf("CurrentPosition = %v after SetCurrentPosition(1), want 1", got)
 	}
-	if err := s.SetCurrentPosition(2); !errors.Is(err, ErrPositionOutOfRange) {
+	if err := s.SetCurrentPosition(context.Background(), 2); !errors.Is(err, ErrPositionOutOfRange) {
 		t.Fatalf("SetCurrentPosition(2) with two positions = %v, want ErrPositionOutOfRange", err)
 	}
-	if err := s.Set(swdef.AttrNumberOfPositions, uint8(3)); err != nil {
+	if err := s.Set(context.Background(), swdef.AttrNumberOfPositions, uint8(3)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetCurrentPosition(2); err != nil {
+	if err := s.SetCurrentPosition(context.Background(), 2); err != nil {
 		t.Errorf("SetCurrentPosition(2) after NumberOfPositions 3 = %v", err)
 	}
 }
@@ -71,7 +73,7 @@ func TestValueIsTheReportedPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetCurrentPosition(1); err != nil {
+	if err := s.SetCurrentPosition(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok := s.Value(swdef.AttrCurrentPosition); !ok || v != uint8(1) {

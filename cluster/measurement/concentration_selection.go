@@ -16,6 +16,7 @@ package measurement
 // values the application supplies.
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"sync"
@@ -112,10 +113,10 @@ func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) (*spec
 }
 
 // concentrationReadingsOf is the source's [contract.ConcentrationReadings];
-// a source without them reads Unknown and null.
-func concentrationReadingsOf(src contract.FloatMeasurementSource) contract.ConcentrationReadings {
+// a source without them reads Unknown and null. They are read under ctx.
+func concentrationReadingsOf(ctx context.Context, src contract.FloatMeasurementSource) contract.ConcentrationReadings {
 	if rs, ok := src.(contract.ConcentrationReadingsSource); ok {
-		return rs.MatterConcentrationReadings()
+		return rs.MatterConcentrationReadings(ctx)
 	}
 	return contract.ConcentrationReadings{}
 }

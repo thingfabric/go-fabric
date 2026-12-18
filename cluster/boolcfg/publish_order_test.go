@@ -29,7 +29,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetAlarmsActive(def.AlarmModeVisual | def.AlarmModeAudible); err != nil {
+	if err := s.SetAlarmsActive(context.Background(), def.AlarmModeVisual|def.AlarmModeAudible); err != nil {
 		t.Fatal(err)
 	}
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -45,7 +45,7 @@ func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	}()
 	<-entered
 	// The device clears every alarm meanwhile: stored and published 0.
-	if err := s.SetAlarmsActive(0); err != nil {
+	if err := s.SetAlarmsActive(context.Background(), 0); err != nil {
 		t.Fatal(err)
 	}
 	close(release)

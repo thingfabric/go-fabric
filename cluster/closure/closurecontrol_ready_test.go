@@ -4,6 +4,8 @@
 package closure_test
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 )
@@ -13,6 +15,6 @@ import (
 // (connectedhomeip ClosureControlCluster.cpp:599-605 at 6170af84 refuses
 // it in SetupRequired).
 func ready(s *closure.ControlServer) *closure.ControlServer {
-	s.SetMainState(closuredef.MainStateStopped)
+	s.SetMainState(context.Background(), closuredef.MainStateStopped)
 	return s
 }

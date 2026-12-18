@@ -105,7 +105,7 @@ func TestWaitingAlarmCommandEndsWithItsContext(t *testing.T) {
 		if err := <-doneB; err == nil {
 			t.Error("a ModifyEnabledAlarms whose context ended while it waited was carried out")
 		}
-		if err := s.SetMask(0x3); err != nil {
+		if err := s.SetMask(context.Background(), 0x3); err != nil {
 			t.Errorf("SetMask while a command runs: %v", err)
 		}
 		close(d.release)

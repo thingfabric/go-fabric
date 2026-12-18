@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -169,7 +170,8 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(specbase.Values{
+	// no request: the constructor's initial store, before any observer.
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
 		}},
@@ -185,11 +187,14 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 // [PushTransportConfig] takes Connections (chip's LoadCurrentConnections,
 // :2067-2131), the server's table with it; any other value set as the
 // host's ([specserver.SelfHeld.SetAttributes]). All or nothing.
-func (p *PushTransport) RestoreAttributes(patch specserver.Patch) error {
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := maps.Clone(patch.AttributeValues())
 	v, ok := values[padef.AttrCurrentConnections]
 	if !ok {
-		return p.SetAttributes(patch)
+		return p.SetAttributes(ctx, patch)
 	}
 	checked, err := p.CheckSet(padef.AttrCurrentConnections, v, nil)
 	if err != nil {
@@ -202,7 +207,7 @@ func (p *PushTransport) RestoreAttributes(patch specserver.Patch) error {
 	values[padef.AttrCurrentConnections] = spec.List[padef.TransportConfigurationStruct](nonNil(conns))
 	p.pub.Lock()
 	defer p.pub.Unlock()
-	if err := p.srv.SetAttributes(specbase.Values(values)); err != nil {
+	if err := p.srv.SetAttributes(ctx, specbase.Values(values)); err != nil {
 		return err
 	}
 	p.mu.Lock()
@@ -277,15 +282,15 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 // reports a change, publishes the result (a command's change, as each one
 // is) and keeps it — both under pub; a
 // table the schema refuses is neither published nor kept (review II,
-// R2-P6-err-1611).
-func (p *PushTransport) change(edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
+// R2-P6-err-1611). The table is published under ctx.
+func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Connections())
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
+	if err := p.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()
@@ -755,7 +760,7 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 // no controller could deallocate a connection the table does not hold
 // (R2-C2-err-1602). The port's error, if any, joins the FAILURE's message.
 func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.TransportConfigurationStruct, expirySeconds *uint32) error {
-	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
 	}); err != nil {
 		if derr := p.port.DeallocatePushTransport(ctx, conn.ConnectionId); derr != nil {
@@ -825,11 +830,11 @@ func (p *PushTransport) expire(id uint16, e *expiry) {
 	if err := p.port.DeallocatePushTransport(e.ctx, id); err != nil {
 		return
 	}
-	_ = p.remove(id) // a shorter table the store held before cannot be refused
+	_ = p.remove(e.ctx, id) // a shorter table the store held before cannot be refused
 }
 
-// remove drops a connection and its expiry; the caller holds op.
-func (p *PushTransport) remove(id uint16) error {
+// remove drops a connection and its expiry under ctx; the caller holds op.
+func (p *PushTransport) remove(ctx context.Context, id uint16) error {
 	p.mu.Lock()
 	if e, ok := p.timers[id]; ok { // RemoveTimerAppState, :188-202
 		if e.timer != nil {
@@ -838,7 +843,7 @@ func (p *PushTransport) remove(id uint16) error {
 		delete(p.timers, id)
 	}
 	p.mu.Unlock()
-	return p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+	return p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { return c.ConnectionId == id })
 		if i < 0 {
 			return next, false
@@ -860,13 +865,13 @@ func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error)
 	switch {
 	case !found: // :1245
 		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
-	case p.port.TransportBusy(req.ConnectionId): // :1250-1252
+	case p.port.TransportBusy(ctx, req.ConnectionId): // :1250-1252
 		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
 	if err := p.port.DeallocatePushTransport(ctx, req.ConnectionId); err != nil { // :1256-1273
 		return nil, portError("DeallocatePushTransport", err)
 	}
-	if err := p.remove(req.ConnectionId); err != nil {
+	if err := p.remove(ctx, req.ConnectionId); err != nil {
 		return nil, commitError(err)
 	}
 	return nil, nil
@@ -891,7 +896,7 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	switch {
 	case !found: // :1306
 		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
-	case p.port.TransportBusy(req.ConnectionId): // :1311-1313
+	case p.port.TransportBusy(ctx, req.ConnectionId): // :1311-1313
 		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
 	stored, err := p.validateStreams(req.TransportOptions) // :1326-1332
@@ -901,7 +906,7 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	if err := p.port.ModifyPushTransport(ctx, req.ConnectionId, stored); err != nil { // :1334
 		return nil, portError("ModifyPushTransport", err)
 	}
-	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { // :1337-1352
 			return c.ConnectionId == req.ConnectionId && c.FabricIndex == fabric
 		})
@@ -947,7 +952,7 @@ func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) 
 	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1406
 		return nil, portError("SetTransportStatus", err)
 	}
-	if err := p.change(func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		for i := range next { // :1410-1419
 			if slices.Contains(ids, next[i].ConnectionId) {
 				next[i].TransportStatus = req.TransportStatus
@@ -998,7 +1003,7 @@ func (p *PushTransport) trigger(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	switch {
-	case p.port.TransportBusy(req.ConnectionId): // :1496-1502
+	case p.port.TransportBusy(ctx, req.ConnectionId): // :1496-1502
 		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	case conn.TransportStatus == padef.TransportStatusInactive: // :1504-1510
 		return nil, pushErr(padef.StatusCodeInvalidTransportStatus, "connection %d is inactive", req.ConnectionId)
@@ -1042,12 +1047,16 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 // NotifyTransportStarted (:1978-2015) and GeneratePushTransportBeginEvent
 // (:1903-1926): the container type, and for CMAF the port's session
 // number.
-func (p *PushTransport) TransportStarted(connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum) error {
-	container, number, err := p.eventFields(connectionID)
+// ctx is the host's: entered (internal/hostcall.Enter); the port's
+// session number is asked and the event emitted under it, and the call is
+// not abortable.
+func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum) error {
+	ctx = hostcall.Enter(ctx)
+	container, number, err := p.eventFields(ctx, connectionID)
 	if err != nil {
 		return err
 	}
-	return p.srv.EmitEvent(padef.EventPushTransportBegin, padef.PushTransportBeginEvent{
+	return p.srv.EmitEvent(ctx, padef.EventPushTransportBegin, padef.PushTransportBeginEvent{
 		ConnectionId: connectionID, TriggerType: triggerType, ActivationReason: activationReason,
 		ContainerType: &container, CmafSessionNumber: number,
 	})
@@ -1056,19 +1065,23 @@ func (p *PushTransport) TransportStarted(connectionID uint16, triggerType padef.
 // TransportStopped implements [padef.Host]. Mirrors chip
 // NotifyTransportStopped (:2016-2031) and GeneratePushTransportEndEvent
 // (:1927-1976).
-func (p *PushTransport) TransportStopped(connectionID uint16) error {
-	container, number, err := p.eventFields(connectionID)
+// ctx is the host's, entered as [PushTransport.TransportStarted] enters
+// it.
+func (p *PushTransport) TransportStopped(ctx context.Context, connectionID uint16) error {
+	ctx = hostcall.Enter(ctx)
+	container, number, err := p.eventFields(ctx, connectionID)
 	if err != nil {
 		return err
 	}
-	return p.srv.EmitEvent(padef.EventPushTransportEnd, padef.PushTransportEndEvent{
+	return p.srv.EmitEvent(ctx, padef.EventPushTransportEnd, padef.PushTransportEndEvent{
 		ConnectionId: connectionID, ContainerType: &container, CmafSessionNumber: number,
 	})
 }
 
 // eventFields are an event's container type and CMAF session number; an
-// unknown connection is NOT_FOUND (:1985-1990, :2022-2027).
-func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatEnum, *uint64, error) {
+// unknown connection is NOT_FOUND (:1985-1990, :2022-2027). The port is
+// asked under ctx.
+func (p *PushTransport) eventFields(ctx context.Context, connectionID uint16) (padef.ContainerFormatEnum, *uint64, error) {
 	p.mu.Lock()
 	i := p.indexLocked(connectionID, 0, true)
 	var conn padef.TransportConfigurationStruct
@@ -1082,7 +1095,7 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 	container := conn.TransportOptions.ContainerOptions.ContainerType
 	var number *uint64
 	if container == padef.ContainerFormatCmaf {
-		if n, ok := p.port.CMAFSessionNumber(connectionID); ok {
+		if n, ok := p.port.CMAFSessionNumber(ctx, connectionID); ok {
 			number = &n
 		}
 	}
@@ -1100,8 +1113,9 @@ func accessingFabricOf(ctx context.Context) datatype.FabricIndex {
 func (p *PushTransport) MatterDataVersion() datatype.DataVersion { return p.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]; the
-// host persists CurrentConnections from it.
-func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// host persists CurrentConnections from it. cb gets the change's context
+// without its cancellation.
+func (p *PushTransport) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return p.srv.OnAttributeChange(cb)
 }
 

@@ -23,7 +23,7 @@ type laterAlarm struct {
 	calls int
 }
 
-func (l *laterAlarm) SmokeCOState() smokedef.State {
+func (l *laterAlarm) SmokeCOState(_ context.Context) smokedef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st

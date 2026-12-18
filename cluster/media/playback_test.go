@@ -197,7 +197,7 @@ func TestPlaybackTransportCommands(t *testing.T) {
 	if !slices.Contains(*got, mpdef.AttrCurrentState) || !slices.Contains(*got, mpdef.AttrPlaybackSpeed) {
 		t.Errorf("reported %v, want CurrentState and PlaybackSpeed", *got)
 	}
-	if st := srv.State(); st.CurrentState != mpdef.PlaybackStateNotPlaying {
+	if st := srv.State(context.Background()); st.CurrentState != mpdef.PlaybackStateNotPlaying {
 		t.Errorf("State %+v", st)
 	}
 }
@@ -327,14 +327,14 @@ func TestPlaybackSetAttributesAndEvent(t *testing.T) {
 	t.Parallel()
 	srv, _ := newPlayer(t)
 	got := changes(t, srv)
-	if err := srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), mpdef.Patch{CurrentState: new(mpdef.PlaybackStateBuffering)}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(*got, []datatype.AttributeID{mpdef.AttrCurrentState}) {
 		t.Errorf("reported %v", *got)
 	}
 	// 9 is no PlaybackStateEnum value.
-	if err := srv.SetAttributes(mpdef.Patch{CurrentState: new(mpdef.PlaybackStateEnum(9))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(context.Background(), mpdef.Patch{CurrentState: new(mpdef.PlaybackStateEnum(9))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes out of range: %v", err)
 	}
 	if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStateBuffering) {
@@ -343,7 +343,7 @@ func TestPlaybackSetAttributesAndEvent(t *testing.T) {
 	ev := &emitted{}
 	srv.SetMatterEventEmitter(ev)
 	srv.SetEndpoint(7)
-	if err := srv.EmitStateChanged(mpdef.StateChangedEvent{CurrentState: mpdef.PlaybackStatePlaying}); err != nil {
+	if err := srv.EmitStateChanged(context.Background(), mpdef.StateChangedEvent{CurrentState: mpdef.PlaybackStatePlaying}); err != nil {
 		t.Fatal(err)
 	}
 	if len(ev.events) != 1 || ev.events[0].endpoint != 7 || ev.events[0].event != mpdef.EventStateChanged {

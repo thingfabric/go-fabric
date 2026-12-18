@@ -4,6 +4,7 @@
 package closure
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -31,7 +33,11 @@ var (
 // ([DimensionServer.SetUnitRange]) and LimitRange
 // ([DimensionServer.SetLimitRange]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DimensionServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *DimensionServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -51,9 +57,9 @@ func (s *DimensionServer) SetAttributes(patch specserver.Patch) error {
 				}
 			}
 			if id == cd.AttrCurrentState {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(tx, st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(ctx, tx, st) })
 			} else {
-				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(tx, st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(ctx, tx, st) })
 			}
 		case cd.AttrUnitRange:
 			r, ok := optionalStruct[cd.UnitRangeStruct](v)
@@ -63,7 +69,7 @@ func (s *DimensionServer) SetAttributes(patch specserver.Patch) error {
 			if err := s.checkUnitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(tx, r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(ctx, tx, r) })
 		case cd.AttrLimitRange:
 			r, ok := structValue[cd.RangePercent100thsStruct](v)
 			if !ok {
@@ -72,14 +78,14 @@ func (s *DimensionServer) SetAttributes(patch specserver.Patch) error {
 			if err := s.checkLimitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(tx, r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(ctx, tx, r) })
 		default:
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	// One set, one commit: the setters collect in tx, told — and the
 	// DataVersion advanced — once when the set closes it (F-db91886c-10).
-	tx := changetx.Begin(&s.AttributeChanges)
+	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {

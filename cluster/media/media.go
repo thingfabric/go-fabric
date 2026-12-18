@@ -150,7 +150,7 @@ func handle[Req any](h handlers, cmdID datatype.CommandID, fn func(ctx context.C
 // fn changes a copy of the state, committed when it succeeds.
 func handleState[Req, S any](h handlers, s *stateful[S], cmdID datatype.CommandID, fn func(ctx context.Context, st *S, req Req) (any, error)) {
 	handle(h, cmdID, func(ctx context.Context, req Req) (any, error) {
-		return s.transact(func(st *S) (any, error) { return fn(ctx, st, req) })
+		return s.transact(ctx, func(st *S) (any, error) { return fn(ctx, st, req) })
 	})
 }
 
@@ -299,8 +299,8 @@ type stateful[S any] struct {
 	values func(S) map[datatype.AttributeID]any
 	// clone copies a state so a port changing it touches no stored value.
 	clone func(S) S
-	// read is the state the store holds.
-	read func(*specserver.Server) S
+	// read is the state the store holds, read under the context given.
+	read func(context.Context, *specserver.Server) S
 
 	// op is the command queue: a command holds it from its copy of the
 	// state through its commit, across the port call, so commands run one
@@ -311,13 +311,14 @@ type stateful[S any] struct {
 }
 
 // init commits the initial state; the server's checks apply.
-func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[datatype.AttributeID]any, clone func(S) S, read func(*specserver.Server) S) error {
+func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[datatype.AttributeID]any, clone func(S) S, read func(context.Context, *specserver.Server) S) error {
 	s.srv, s.values, s.clone, s.read = srv, values, clone, read
 	vals, err := served(srv, values(st))
 	if err != nil {
 		return err
 	}
-	return srv.SetAttributes(specbase.Values(vals))
+	// no request: the constructor's initial store, before any observer.
+	return srv.SetAttributes(context.Background(), specbase.Values(vals))
 }
 
 // storeState reads the generated State S from the store ([specserver.StateOf]):
@@ -325,8 +326,8 @@ func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[data
 func storeState[S any, P interface {
 	*S
 	spec.StateReader
-}](srv *specserver.Server) S {
-	return specserver.StateOf[S, P](srv)
+}](ctx context.Context, srv *specserver.Server) S {
+	return specserver.StateOf[S, P](ctx, srv)
 }
 
 // State returns a copy of the state the store holds: what the last
@@ -334,27 +335,29 @@ func storeState[S any, P interface {
 // The attributes are the ones one store left, read together under the
 // server's lock ([specserver.StateOf]): a host set of two attributes is
 // in it whole or not at all. An attribute the selection does not serve
-// reads as its zero value.
-func (s *stateful[S]) State() S {
-	return s.clone(s.read(s.srv))
+// reads as its zero value. ctx is the read's, as the generated Get takes
+// it; the store answers it without a host's I/O.
+func (s *stateful[S]) State(ctx context.Context) S {
+	return s.clone(s.read(ctx, s.srv))
 }
 
 // transact runs fn on a copy of the state and commits the copy when fn
 // succeeds; a state the definition refuses fails the command with
 // FAILURE. fn — the host port — runs without a lock of the server's: a
 // SetAttributes it makes meanwhile is overwritten by the command's commit
-// (the command wins the overlap).
-func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
+// (the command wins the overlap). ctx is the command's: the read and the
+// commit run under it.
+func (s *stateful[S]) transact(ctx context.Context, fn func(st *S) (any, error)) (any, error) {
 	s.op.Lock()
 	defer s.op.Unlock()
-	next := s.State()
+	next := s.State(ctx)
 	resp, err := fn(&next)
 	if err != nil {
 		return nil, err
 	}
 	vals, err := served(s.srv, s.values(next))
 	if err == nil {
-		err = s.srv.SetAttributesFrom(contract.OriginCommand, specbase.Values(vals))
+		err = s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values(vals))
 	}
 	if err != nil {
 		return nil, spec.Errorf(contract.StatusFailure, "media: command answered %s: %w", contract.StatusFailure, err)

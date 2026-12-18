@@ -33,12 +33,12 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 // 27-49, endpoint 1 at :35 and :40); the app ignores the result of either call and reports the
 // trigger handled, and so does the server. Any other trigger is not its
 // ([contract.ErrUnknownTestEventTrigger]).
-func (s *Server) HandleTestEventTrigger(_ context.Context, trigger uint64) error {
+func (s *Server) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
 	switch trigger &^ contract.TestEventTriggerEndpointMask {
 	case TriggerSensorTrigger:
-		_ = s.SetAllEnabledAlarmsActive()
+		_ = s.SetAllEnabledAlarmsActive(ctx)
 	case TriggerSensorUntrigger:
-		s.ClearAllAlarms()
+		s.ClearAllAlarms(ctx)
 	default:
 		return fmt.Errorf("%w: BooleanStateConfiguration: 0x%016X", contract.ErrUnknownTestEventTrigger, trigger)
 	}

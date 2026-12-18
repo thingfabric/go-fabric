@@ -28,20 +28,20 @@ func TestTypedSetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(specbase.Values{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := wrapseam.Wrap[dwa.Server](srv)
-	if err := s.Set(dwa.Patch{Latch: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), dwa.Patch{Latch: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Latch 0x2: %v", err)
 	}
-	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x4))}); !errors.Is(err, alarmbase.ErrNotSupported) {
+	if err := s.Set(context.Background(), dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x4))}); !errors.Is(err, alarmbase.ErrNotSupported) {
 		t.Errorf("Mask outside Supported: %v", err)
 	}
-	if err := s.Set(dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x3)), Latch: alarm(dwa.AlarmBitmap(0x1))}); err != nil {
+	if err := s.Set(context.Background(), dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x3)), Latch: alarm(dwa.AlarmBitmap(0x1))}); err != nil {
 		t.Errorf("the fixed values themselves: %v", err)
 	}
-	if st := s.Get(); st.Mask != 0 || st.State != 0 {
+	if st := s.Get(context.Background()); st.Mask != 0 || st.State != 0 {
 		t.Errorf("state %+v", st)
 	}
 }
@@ -56,13 +56,13 @@ func TestTypedSetThresholds(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := wrapseam.Wrap[tma.Server](srv)
-	if err := s.Set(tma.Patch{MajorOverTemperatureThreshold: alarm(int16(6000))}); err != nil {
+	if err := s.Set(context.Background(), tma.Patch{MajorOverTemperatureThreshold: alarm(int16(6000))}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tma.AttrMajorOverTemperatureThreshold); v != int16(6000) {
 		t.Errorf("MajorOver = %v", v)
 	}
-	if err := s.Set(tma.Patch{CriticalOverTemperatureThreshold: alarm(int16(9500)), Mask: alarm(tma.AlarmBitmap(0x1))}); err != nil {
+	if err := s.Set(context.Background(), tma.Patch{CriticalOverTemperatureThreshold: alarm(int16(9500)), Mask: alarm(tma.AlarmBitmap(0x1))}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tma.AttrCriticalOverTemperatureThreshold); v != int16(9500) || srv.Mask() != 0x1 {
@@ -84,10 +84,10 @@ func TestGeneratedRequestsByPointer(t *testing.T) {
 	if _, err := temp.MatterInvoke(ctx, tma.CmdModifyEnabledAlarms, &tma.ModifyEnabledAlarmsRequest{Mask: 0x1}); err != nil || temp.Mask() != 0x1 {
 		t.Fatalf("ModifyEnabledAlarms by pointer: %v, Mask 0x%X", err, temp.Mask())
 	}
-	if err := temp.SetState(0x1); err != nil {
+	if err := temp.SetState(context.Background(), 0x1); err != nil {
 		t.Fatal(err)
 	}
-	if err := temp.SetState(0x0); err != nil {
+	if err := temp.SetState(context.Background(), 0x0); err != nil {
 		t.Fatal(err)
 	}
 	if temp.State() != 0x1 {

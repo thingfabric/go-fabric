@@ -88,11 +88,11 @@ func TestAmbientContextEvents(t *testing.T) {
 	c.SetMatterEventEmitter(em)
 	c.SetEndpoint(3)
 	clk.Advance(2 * time.Second)
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(5 * time.Second)
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	got := em.all()
@@ -117,10 +117,10 @@ func TestAmbientContextEvents(t *testing.T) {
 		def.ObjectCountConfigStruct{CountingObject: ptr(oiChild), ObjectCountThreshold: ptr[uint16](3)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetObjectCount(4); err != nil {
+	if err := c.SetObjectCount(context.Background(), 4); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.SetObjectCount(4); err != nil { // :374: the same count changes nothing
+	if err := c.SetObjectCount(context.Background(), 4); err != nil { // :374: the same count changes nothing
 		t.Fatal(err)
 	}
 	got = em.all()
@@ -150,11 +150,11 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(5 * time.Second)
-	if err := c.AddDetection(detect(haFall)); err != nil { // 5 + 20 <= 300: end = start + 20
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil { // 5 + 20 <= 300: end = start + 20
 		t.Fatal(err)
 	}
 	clk.Advance(14 * time.Second)
@@ -169,11 +169,11 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 	c = newACS(t, sensing.AmbientContextConfig{
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 30, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(15 * time.Second)
-	if err := c.AddDetection(detect(haFall)); err != nil { // 15 + 20 > 30: hold 30 - 15, end = start + 15 = now
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil { // 15 + 20 > 30: hold 30 - 15, end = start + 15 = now
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -193,7 +193,7 @@ func TestAmbientContextEviction(t *testing.T) {
 	em := &events{}
 	c.SetMatterEventEmitter(em)
 	for _, d := range []def.Semtag{haFall, oiAdult, audFall} {
-		if err := c.AddDetection(detect(d)); err != nil {
+		if err := c.AddDetection(context.Background(), detect(d)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -210,14 +210,14 @@ func TestAmbientContextEviction(t *testing.T) {
 		}
 	}
 	two := detect(haFall, oiAdult)
-	if err := c.AddDetection(two); err != nil {
+	if err := c.AddDetection(context.Background(), two); err != nil {
 		t.Fatal(err)
 	}
 	three := []def.Semtag{haFall, oiAdult, audFall}
-	if err := c.AddDetection(def.AmbientContextTypeStruct{AmbientContextSensed: &three}); !errors.Is(err, specserver.ErrInvalidValue) { // :208
+	if err := c.AddDetection(context.Background(), def.AmbientContextTypeStruct{AmbientContextSensed: &three}); !errors.Is(err, specserver.ErrInvalidValue) { // :208
 		t.Errorf("three tags: %v", err)
 	}
-	if err := c.AddDetection(def.AmbientContextTypeStruct{}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := c.AddDetection(context.Background(), def.AmbientContextTypeStruct{}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("no tags: %v", err)
 	}
 }
@@ -226,11 +226,11 @@ func TestAmbientContextEviction(t *testing.T) {
 // (:371) and a count of at least 1 (:373).
 func TestAmbientContextObjectCountRefusals(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectCounting, Clock: newFake()})
-	if err := c.SetObjectCount(3); !errors.Is(err, sensing.ErrNotSupported) {
+	if err := c.SetObjectCount(context.Background(), 3); !errors.Is(err, sensing.ErrNotSupported) {
 		t.Errorf("without OI: %v", err)
 	}
 	c = newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectCounting | def.FeatureObjectIdentification, Clock: newFake()})
-	if err := c.SetObjectCount(0); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := c.SetObjectCount(context.Background(), 0); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("count 0: %v", err)
 	}
 }
@@ -341,9 +341,9 @@ func TestAmbientContextChangeReports(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk})
 	var seen []datatype.AttributeID
-	c.OnAttributeChange(func(ch contract.Change) { seen = append(seen, ch.Attributes...) })
+	c.OnAttributeChange(func(_ context.Context, ch contract.Change) { seen = append(seen, ch.Attributes...) })
 	v0 := c.MatterDataVersion()
-	if err := c.AddDetection(detect(haFall)); err != nil {
+	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
 	if c.MatterDataVersion() == v0 || len(seen) != 2 || seen[0] != def.AttrHumanActivityDetected || seen[1] != def.AttrAmbientContextType {

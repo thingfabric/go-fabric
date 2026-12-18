@@ -38,7 +38,7 @@ func TestNetinfraOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	wifi, err := netinfra.NewWiFiManagement(netinfra.WiFiManagementConfig{Clock: site.Clock()})
 	mustT(t, err)
-	mustT(t, wifi.SetNetworkCredentials(testSSID, testPassphrase))
+	mustT(t, wifi.SetNetworkCredentials(context.Background(), testSSID, testPassphrase))
 	dir, err := netinfra.NewThreadDirectory(ctx, netinfra.ThreadDirectoryConfig{})
 	mustT(t, err)
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{

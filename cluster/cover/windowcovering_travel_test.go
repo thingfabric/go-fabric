@@ -31,7 +31,7 @@ func TestParityMatterJS_WindowCovering_TravellingMovement(t *testing.T) {
 		s := mustServer(cover.New(cover.Config{Features: 0b101, InitialPositionPercent100ths: 10000, MoveStep: step}))
 		var mu sync.Mutex
 		var reported [][]datatype.AttributeID
-		s.OnAttributeChange(func(change contract.Change) {
+		s.OnAttributeChange(func(_ context.Context, change contract.Change) {
 			ids := change.Attributes
 			mu.Lock()
 			reported = append(reported, ids)
@@ -126,12 +126,12 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(8334) {
 			t.Fatalf("position after one step = %v, want 8334", cur)
 		}
-		if err := typed.Set(wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
+		if err := typed.Set(context.Background(), wcdef.Patch{CurrentPositionLiftPercent100ths: new(spec.NullOf[uint16]())}); err != nil {
 			t.Fatal(err)
 		}
 		var mu sync.Mutex
 		var reported [][]datatype.AttributeID
-		srv.OnAttributeChange(func(change contract.Change) {
+		srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 			mu.Lock()
 			reported = append(reported, change.Attributes)
 			mu.Unlock()
@@ -149,7 +149,7 @@ func TestTravelFromAPositionTheHostMadeUnknown(t *testing.T) {
 		if steps != 0 {
 			t.Errorf("the steps over an unknown position reported %v, want nothing", reported)
 		}
-		srv.SetCurrentPosition(new(uint16(5000)), nil)
+		srv.SetCurrentPosition(context.Background(), new(uint16(5000)), nil)
 		time.Sleep(10 * step)
 		synctest.Wait()
 		if cur := read(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)); cur != uint16(5000) {
@@ -182,7 +182,7 @@ func TestCommandWithoutMoverNotifies(t *testing.T) {
 			s := mustServer(cover.New(cover.Config{Features: wcdef.Feature(c.features), InitialPositionPercent100ths: 10000}))
 			var mu sync.Mutex
 			var got []contract.Change
-			s.OnAttributeChange(func(ch contract.Change) {
+			s.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 				mu.Lock()
 				got = append(got, ch)
 				mu.Unlock()

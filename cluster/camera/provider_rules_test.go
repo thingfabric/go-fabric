@@ -265,17 +265,17 @@ func TestProviderHostSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	// A session names a stream: CurrentSessions' "O.a+" (R2-P6-par-1304).
 	s := wpdef.WebRTCSessionStruct{Id: 4, PeerNodeId: 1, FabricIndex: 1, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
-	if err := p.UpsertSession(s); err != nil {
+	if err := p.UpsertSession(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
 	s.PeerEndpointId = 3
-	if err := p.UpsertSession(s); err != nil {
+	if err := p.UpsertSession(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
 	if got := p.Sessions(); len(got) != 1 || got[0].PeerEndpointId != 3 {
 		t.Fatalf("sessions %+v", got)
 	}
-	p.RemoveSession(4)
+	p.RemoveSession(context.Background(), 4)
 	if len(p.Sessions()) != 0 {
 		t.Fatal("RemoveSession")
 	}

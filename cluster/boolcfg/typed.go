@@ -4,6 +4,7 @@
 package boolcfg
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -40,8 +42,10 @@ var (
 //
 // A change of the alarm state emits AlarmsStateChanged. SupportedSensitivityLevels,
 // DefaultSensitivityLevel and AlarmsSupported are the configuration's: a
-// different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// different value is refused ([specserver.ErrNotHeld]). ctx is the host's,
+// entered as [Server.SetCurrentSensitivityLevel] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[datatype.AttributeID]any, len(ids))
@@ -111,14 +115,14 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
-	s.publish(tx, contract.OriginHostSet, stored)
+	s.publish(ctx, tx, contract.OriginHostSet, stored)
 	if alarmsMoved && s.hasAlarms() {
-		s.alarmsStateChanged()
+		s.alarmsStateChanged(ctx)
 	}
 	if fault != nil {
-		s.setSensorFault(tx, *fault)
+		s.setSensorFault(ctx, tx, *fault)
 	}
 	return nil
 }

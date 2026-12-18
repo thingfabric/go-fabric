@@ -13,10 +13,10 @@ import (
 // notifyingLock is the test source with a change notifier.
 type notifyingLock struct {
 	*fakeLockSource
-	cb func()
+	cb func(context.Context)
 }
 
-func (n *notifyingLock) OnMatterValueChanged(cb func()) func() {
+func (n *notifyingLock) OnMatterValueChanged(cb func(context.Context)) func() {
 	n.cb = cb
 	return func() {}
 }
@@ -32,11 +32,11 @@ func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingLock{fakeLockSource: &fakeLockSource{}}
 	srv := mustServer(lock.New(context.Background(), lock.Config{Source: src}))
 	heard := false
-	srv.OnMatterValueChanged(func() { heard = true })
+	srv.OnMatterValueChanged(func(_ context.Context) { heard = true })
 	if src.cb == nil {
 		t.Fatal("the server did not subscribe to its source")
 	}
-	src.cb()
+	src.cb(context.Background())
 	if !heard {
 		t.Error("the source's change did not reach the listener")
 	}

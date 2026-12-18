@@ -122,7 +122,8 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 // stubBoolSrc is a minimal MatterBoolMeasurementSource for tests.
 type stubBoolSrc bool
 
-func (s stubBoolSrc) MatterBoolValue() (value, observed bool) { return bool(s), true }
+func (s stubBoolSrc) MatterBoolValue(_ context.Context) (value, observed bool) { return bool(s), true }
+
 func (stubBoolSrc) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementBattery
 }
@@ -130,7 +131,10 @@ func (stubBoolSrc) MatterMeasurementClass() contract.MeasurementClass {
 // stubFloatSrc is a minimal MatterFloatMeasurementSource for tests.
 type stubFloatSrc float64
 
-func (s stubFloatSrc) MatterFloatValue() (value float64, observed bool) { return float64(s), true }
+func (s stubFloatSrc) MatterFloatValue(_ context.Context) (value float64, observed bool) {
+	return float64(s), true
+}
+
 func (stubFloatSrc) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementPower
 }

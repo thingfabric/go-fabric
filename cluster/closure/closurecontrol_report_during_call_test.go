@@ -87,7 +87,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				srv.SetMainState(closuredef.MainStateStopped)
+				srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 				return srv, m
 			}
 			mainState := func(t *testing.T, srv *closure.ControlServer) closuredef.MainStateEnum {
@@ -113,8 +113,8 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, 0)
 				m.report = func() {
-					srv.SetCurrentPosition(&opened)
-					srv.SetMainState(closuredef.MainStateStopped)
+					srv.SetCurrentPosition(context.Background(), &opened)
+					srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 				}
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen})
 				if got := mainState(t, srv); got != closuredef.MainStateStopped {
@@ -127,7 +127,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			t.Run("MoveTo: Error", func(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, 0)
-				m.report = func() { srv.SetMainState(closuredef.MainStateError) }
+				m.report = func() { srv.SetMainState(context.Background(), closuredef.MainStateError) }
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen})
 				if got := mainState(t, srv); got != closuredef.MainStateError {
 					t.Errorf("MainState %d, want Error (3) as the drive reported", got)
@@ -143,16 +143,16 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				want     closuredef.MainStateEnum
 			}{
 				{"MoveTo: ReportError", closuredef.CmdMoveTo, 0, func(s *closure.ControlServer) {
-					s.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
+					s.ReportError(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
 				}, closuredef.MainStateError},
 				{"MoveTo: SetEngaged(false)", closuredef.CmdMoveTo, closuredef.FeatureManuallyOperable, func(s *closure.ControlServer) {
-					s.SetEngaged(false)
+					s.SetEngaged(context.Background(), false)
 				}, closuredef.MainStateDisengaged},
 				{"Calibrate: ReportError", closuredef.CmdCalibrate, closuredef.FeatureCalibration, func(s *closure.ControlServer) {
-					s.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
+					s.ReportError(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorBlockedBySensor})
 				}, closuredef.MainStateError},
 				{"Calibrate: SetEngaged(false)", closuredef.CmdCalibrate, closuredef.FeatureCalibration | closuredef.FeatureManuallyOperable, func(s *closure.ControlServer) {
-					s.SetEngaged(false)
+					s.SetEngaged(context.Background(), false)
 				}, closuredef.MainStateDisengaged},
 			} {
 				t.Run(rc.name, func(t *testing.T) {
@@ -173,7 +173,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, 0)
 				partly := closuredef.CurrentPositionPartiallyOpened
-				m.report = func() { srv.SetCurrentPosition(&partly) }
+				m.report = func() { srv.SetCurrentPosition(context.Background(), &partly) }
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &fullyOpen})
 				if got := mainState(t, srv); got != closuredef.MainStateMoving {
 					t.Errorf("MainState %d, want Moving (1)", got)
@@ -186,7 +186,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, closuredef.FeatureMotionLatching)
 				latched := true
-				m.report = func() { srv.SetCurrentLatch(&latched) }
+				m.report = func() { srv.SetCurrentLatch(context.Background(), &latched) }
 				invoke(t, srv, closuredef.CmdMoveTo, closuredef.MoveToRequest{Latch: &latched})
 				if got := target(t, srv).Latch; got == nil || !got.Null {
 					t.Errorf("OverallTargetState.Latch %v, want null: the drive reported latched", got)
@@ -207,8 +207,8 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, closuredef.FeatureCalibration)
 				m.report = func() {
-					srv.SetMainState(closuredef.MainStateCalibrating)
-					srv.SetMainState(closuredef.MainStateStopped)
+					srv.SetMainState(context.Background(), closuredef.MainStateCalibrating)
+					srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 				}
 				invoke(t, srv, closuredef.CmdCalibrate, nil)
 				if got := mainState(t, srv); got != closuredef.MainStateStopped {
@@ -224,8 +224,8 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			t.Run("Stop: Error", func(t *testing.T) {
 				t.Parallel()
 				srv, m := newServer(t, 0)
-				srv.SetMainState(closuredef.MainStateMoving)
-				m.report = func() { srv.SetMainState(closuredef.MainStateError) }
+				srv.SetMainState(context.Background(), closuredef.MainStateMoving)
+				m.report = func() { srv.SetMainState(context.Background(), closuredef.MainStateError) }
 				invoke(t, srv, closuredef.CmdStop, nil)
 				if got := mainState(t, srv); got != closuredef.MainStateError {
 					t.Errorf("MainState %d, want Error (3) as the drive reported", got)
@@ -234,7 +234,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			t.Run("Stop: no report", func(t *testing.T) {
 				t.Parallel()
 				srv, _ := newServer(t, 0)
-				srv.SetMainState(closuredef.MainStateMoving)
+				srv.SetMainState(context.Background(), closuredef.MainStateMoving)
 				invoke(t, srv, closuredef.CmdStop, nil)
 				if got := mainState(t, srv); got != closuredef.MainStateStopped {
 					t.Errorf("MainState %d, want Stopped (0)", got)

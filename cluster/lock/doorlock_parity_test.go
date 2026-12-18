@@ -17,8 +17,8 @@ import (
 // fakeLockSource satisfies StateSource for tests.
 type fakeLockSource struct{}
 
-func (f *fakeLockSource) IsJammed() bool                    { return false }
-func (f *fakeLockSource) IsLocked() (locked, observed bool) { return true, true }
+func (f *fakeLockSource) IsJammed(_ context.Context) bool                    { return false }
+func (f *fakeLockSource) IsLocked(_ context.Context) (locked, observed bool) { return true, true }
 func (f *fakeLockSource) LockInvoke(_ context.Context, _ datatype.CommandID) error {
 	return nil
 }

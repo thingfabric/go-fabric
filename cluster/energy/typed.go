@@ -4,6 +4,7 @@
 package energy
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces of the self-held CommodityPrice
@@ -81,7 +83,11 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 // [CommodityPriceServer.SetTariffUnit], [CommodityPriceServer.SetCurrency],
 // [CommodityPriceServer.SetCurrentPrice] (which emits PriceChange) and
 // [CommodityPriceServer.SetForecast].
-func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *CommodityPriceServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
@@ -96,7 +102,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 			if cp.TariffUnitEnum(n) > cp.TariffUnitKVAh {
 				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum")
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setTariffUnit(tx, cp.TariffUnitEnum(n)) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setTariffUnit(ctx, tx, cp.TariffUnitEnum(n)) })
 		case cp.AttrCurrency:
 			c, ok := structOf[cp.Currency](v)
 			if !ok {
@@ -105,7 +111,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 			if c != nil && c.Currency > commodityPriceMaxCurrencyValue {
 				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityPrice: Currency above 999")
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrency(tx, c) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrency(ctx, tx, c) })
 		case cp.AttrCurrentPrice:
 			p, ok := structOf[cp.CommodityPriceStruct](v)
 			if !ok {
@@ -116,7 +122,7 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 					return err
 				}
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrentPrice(tx, p) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrentPrice(ctx, tx, p) })
 		case cp.AttrPriceForecast:
 			f, ok := listOf[cp.CommodityPriceStruct](v)
 			if !ok {
@@ -130,12 +136,12 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 					return err
 				}
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setForecast(tx, f) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setForecast(ctx, tx, f) })
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {
@@ -153,7 +159,11 @@ func (s *CommodityPriceServer) SetAttributes(patch specserver.Patch) error {
 // [GridConditionsServer.SetLocalGenerationAvailable],
 // [GridConditionsServer.SetCurrentConditions] (which emits
 // CurrentConditionsChanged) and [GridConditionsServer.SetForecastConditions].
-func (s *GridConditionsServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *GridConditionsServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
@@ -168,7 +178,7 @@ func (s *GridConditionsServer) SetAttributes(patch specserver.Patch) error {
 			if b, ok := v.(bool); ok {
 				available = &b
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setLocalGenerationAvailable(tx, available) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setLocalGenerationAvailable(ctx, tx, available) })
 		case egc.AttrCurrentConditions:
 			c, ok := structOf[egc.ElectricalGridConditionsStruct](v)
 			if !ok {
@@ -179,18 +189,18 @@ func (s *GridConditionsServer) SetAttributes(patch specserver.Patch) error {
 					return err
 				}
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrentConditions(tx, c) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setCurrentConditions(ctx, tx, c) })
 		case egc.AttrForecastConditions:
 			f, ok := listOf[egc.ElectricalGridConditionsStruct](v)
 			if !ok {
 				return fmt.Errorf("%w: ElectricalGridConditions ForecastConditions %T", specserver.ErrInvalidValue, v)
 			}
-			apply = append(apply, func(tx *specserver.Tx) error { return s.setForecastConditions(tx, f) })
+			apply = append(apply, func(tx *specserver.Tx) error { return s.setForecastConditions(ctx, tx, f) })
 		}
 	}
 	// One set, one commit: the setters collect in tx, told once when the
 	// set closes it (F-db91886c-10).
-	tx := s.srv.Begin()
+	tx := s.srv.Begin(ctx)
 	defer tx.Commit()
 	for _, fn := range apply {
 		if err := fn(tx); err != nil {

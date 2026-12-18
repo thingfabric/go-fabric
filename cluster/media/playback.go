@@ -10,6 +10,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
@@ -149,8 +150,10 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 
 // EmitStateChanged emits StateChanged (event 0x00, info; :83-95), which the
 // server emits when cfg.Events lists it.
-func (s *PlaybackServer) EmitStateChanged(ev mpdef.StateChangedEvent) error {
-	return s.EmitEvent(mpdef.EventStateChanged, ev)
+// ctx is the host's: entered (internal/hostcall.Enter), the event's
+// emitter sees it, and the call is not abortable.
+func (s *PlaybackServer) EmitStateChanged(ctx context.Context, ev mpdef.StateChangedEvent) error {
+	return s.EmitEvent(hostcall.Enter(ctx), mpdef.EventStateChanged, ev)
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the

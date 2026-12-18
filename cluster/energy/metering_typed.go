@@ -4,6 +4,7 @@
 package energy
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -12,6 +13,7 @@ import (
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -24,9 +26,11 @@ var (
 	_ specserver.BeforeWriteSetter = (*CommodityMeteringServer)(nil)
 )
 
-// Set records a change the device made to attrID ([CommodityMeteringServer.SetAttributes]).
-func (s *CommodityMeteringServer) Set(attrID datatype.AttributeID, value any) error {
-	return s.SetAttributes(specbase.Values{attrID: value})
+// Set records a change the device made to attrID
+// ([CommodityMeteringServer.SetAttributes]); ctx is the host's, entered as
+// SetAttributes enters it.
+func (s *CommodityMeteringServer) Set(ctx context.Context, attrID datatype.AttributeID, value any) error {
+	return s.SetAttributes(ctx, specbase.Values{attrID: value})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change,
@@ -35,8 +39,10 @@ func (s *CommodityMeteringServer) Set(attrID datatype.AttributeID, value any) er
 // [CommodityMeteringServer.SetTariffUnit] (inside the enum) on top of the
 // definition's checks, which already refuse a MaximumMeteredQuantities
 // below 1 and more than 128 tariff component ids (constraints "min 1",
-// "max 128").
-func (s *CommodityMeteringServer) SetAttributes(patch specserver.Patch) error {
+// "max 128"). ctx is the host's: entered (internal/hostcall.Enter), the
+// change's observers see it, and the call is not abortable.
+func (s *CommodityMeteringServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
@@ -77,5 +83,5 @@ func (s *CommodityMeteringServer) SetAttributes(patch specserver.Patch) error {
 			}
 		}
 	}
-	return s.Server.SetAttributes(specbase.Values(checked))
+	return s.Server.SetAttributes(ctx, specbase.Values(checked))
 }
