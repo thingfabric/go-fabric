@@ -54,23 +54,23 @@ type (
 	fakeSmoke  struct{}
 )
 
-func (fakePump) PumpState() pumpdef.State                                          { return pumpdef.State{} }
+func (fakePump) PumpState(context.Context) pumpdef.State                           { return pumpdef.State{} }
 func (fakePump) SetOperationMode(context.Context, pumpdef.OperationModeEnum) error { return nil }
 
-func (fakeValve) CurrentState() (valvedef.ValveStateEnum, bool)         { return 0, true }
-func (fakeValve) TargetState() (valvedef.ValveStateEnum, bool)          { return 0, true }
-func (fakeValve) OpenDuration() (uint32, bool)                          { return 0, false }
-func (fakeValve) RemainingDuration() (uint32, bool)                     { return 0, false }
-func (fakeValve) DefaultOpenDuration() (uint32, bool)                   { return 0, false }
-func (fakeValve) SetDefaultOpenDuration(context.Context, *uint32) error { return nil }
-func (fakeValve) Open(context.Context, valvedef.OpenRequest) error      { return nil }
-func (fakeValve) Close(context.Context) error                           { return nil }
+func (fakeValve) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) { return 0, true }
+func (fakeValve) TargetState(context.Context) (valvedef.ValveStateEnum, bool)  { return 0, true }
+func (fakeValve) OpenDuration(context.Context) (uint32, bool)                  { return 0, false }
+func (fakeValve) RemainingDuration(context.Context) (uint32, bool)             { return 0, false }
+func (fakeValve) DefaultOpenDuration(context.Context) (uint32, bool)           { return 0, false }
+func (fakeValve) SetDefaultOpenDuration(context.Context, *uint32) error        { return nil }
+func (fakeValve) Open(context.Context, valvedef.OpenRequest) error             { return nil }
+func (fakeValve) Close(context.Context) error                                  { return nil }
 
-func (fakeModes2) ModeDescription() string                   { return "Speed" }
-func (fakeModes2) ModeNamespace() (uint8, bool)              { return 0, false }
-func (fakeModes2) CurrentMode() uint8                        { return 0 }
-func (fakeModes2) ChangeToMode(context.Context, uint8) error { return nil }
-func (fakeModes2) SupportedModes() []msdef.ModeOptionStruct {
+func (fakeModes2) ModeDescription(context.Context) string      { return "Speed" }
+func (fakeModes2) ModeNamespace(context.Context) (uint8, bool) { return 0, false }
+func (fakeModes2) CurrentMode(context.Context) uint8           { return 0 }
+func (fakeModes2) ChangeToMode(context.Context, uint8) error   { return nil }
+func (fakeModes2) SupportedModes(context.Context) []msdef.ModeOptionStruct {
 	return []msdef.ModeOptionStruct{{Label: "Low", Mode: 0}, {Label: "High", Mode: 1}}
 }
 
@@ -95,12 +95,12 @@ func (fakePanel) Step(context.Context, cddef.StepDirectionEnum, uint16, *cddef.T
 
 func (fakeTemp) SetTemperature(context.Context, *int16, *uint8) error { return nil }
 
-func (fakeOven) OperationalState() uint8   { return 0 }
-func (fakeOven) NormalMode() (uint8, bool) { return 0, true }
+func (fakeOven) OperationalState(context.Context) uint8   { return 0 }
+func (fakeOven) NormalMode(context.Context) (uint8, bool) { return 0, true }
 
-func (fakeOven) SupportedMode(uint8) bool { return true }
+func (fakeOven) SupportedMode(context.Context, uint8) bool { return true }
 
-func (fakeOven) StartSupported() bool { return false }
+func (fakeOven) StartSupported(context.Context) bool { return false }
 
 func (fakeOven) SetCookingParameters(context.Context, uint8, uint32, bool, *uint8, *uint8) error {
 	return nil
@@ -111,7 +111,7 @@ func (fakeOven) ModifyCookTime(context.Context, uint32) error { return nil }
 func (fakeBoost) Boost(context.Context, whmgdef.WaterHeaterBoostInfoStruct) error { return nil }
 func (fakeBoost) CancelBoost(context.Context) error                               { return nil }
 
-func (fakeSmoke) SmokeCOState() smokedef.State { return smokedef.State{} }
+func (fakeSmoke) SmokeCOState(context.Context) smokedef.State { return smokedef.State{} }
 
 // declaredCases are TestSelfHeldDefaults' cases of the servers brief BU-b
 // put on the declaration: the declaration with its port (or, for a server

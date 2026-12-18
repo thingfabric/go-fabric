@@ -141,7 +141,7 @@ func TestEnergyMarketDevices(t *testing.T) {
 
 func fireMarket(t *testing.T, f *fleet, trigger uint64) {
 	t.Helper()
-	if !f.energyMarketTestEventTrigger(trigger) {
+	if !f.energyMarketTestEventTrigger(t.Context(), trigger) {
 		t.Fatalf("trigger 0x%016X not handled", trigger)
 	}
 }
@@ -154,7 +154,7 @@ func fireMarket(t *testing.T, f *fleet, trigger uint64) {
 func marketFleet(t *testing.T) *fleet {
 	t.Helper()
 	f := &fleet{energyTariff: newDemoEnergyTariff("test tariff"), electricalMeter: newDemoElectricalMeter("test meter")}
-	dev, err := f.energyTariff.device(bridged("tariff", f.energyTariff.name))
+	dev, err := f.energyTariff.device(t.Context(), bridged("tariff", f.energyTariff.name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func marketFleet(t *testing.T) *fleet {
 		t.Fatal("the tariff server takes no Matter time")
 	}
 	p.AttachMatterTime(clock.MatterTimeOf(nil))
-	if _, err := f.electricalMeter.device(bridged("electricalmeter", f.electricalMeter.name)); err != nil {
+	if _, err := f.electricalMeter.device(t.Context(), bridged("electricalmeter", f.electricalMeter.name)); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -239,7 +239,7 @@ func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one seque
 	if !f.energyTariff.clock.enabled {
 		t.Error("the 4-hour shift left the test clock off")
 	}
-	if err := srv.(*energy.CommodityTariffServer).SyncTime(); err != nil {
+	if err := srv.(*energy.CommodityTariffServer).SyncTime(t.Context()); err != nil {
 		t.Error(err)
 	}
 }
@@ -257,25 +257,25 @@ func TestMeteringTriggers(t *testing.T) {
 		return *st.MeteredQuantity
 	}
 	fireMarket(t, f, triggerMeteringAttributesUpdate)
-	st := s.Get()
+	st := s.Get(t.Context())
 	if st.MaximumMeteredQuantities == nil || *st.MaximumMeteredQuantities != 2 || len(quantities(st)) != 2 ||
 		st.MeteredQuantityTimestamp == nil || st.TariffUnit == nil || *st.TariffUnit != commtr.TariffUnitKVAh {
 		t.Fatalf("first update: %+v", st)
 	}
 	fireMarket(t, f, triggerMeteringAttributesUpdate)
-	st = s.Get()
+	st = s.Get(t.Context())
 	if *st.TariffUnit != commtr.TariffUnitKWh || len(quantities(st)) != 3 || !reflect.DeepEqual(quantities(st)[2].TariffComponentIds, []uint32{2031, 2032}) {
 		t.Errorf("second update: %+v", st)
 	}
 	fireMarket(t, f, triggerMeteringAttributesClear)
-	if st = s.Get(); st.MaximumMeteredQuantities != nil || st.MeteredQuantity != nil || st.MeteredQuantityTimestamp != nil || st.TariffUnit != nil {
+	if st = s.Get(t.Context()); st.MaximumMeteredQuantities != nil || st.MeteredQuantity != nil || st.MeteredQuantityTimestamp != nil || st.TariffUnit != nil {
 		t.Errorf("the clear left a value: %+v", st)
 	}
 	fireMarket(t, f, triggerMeteringAttributesUpdate)
-	if st = s.Get(); st.TariffUnit == nil || *st.TariffUnit != commtr.TariffUnitKVAh {
+	if st = s.Get(t.Context()); st.TariffUnit == nil || *st.TariffUnit != commtr.TariffUnitKVAh {
 		t.Errorf("update after the clear: unit %v", st.TariffUnit)
 	}
-	if f.energyMarketTestEventTrigger(0x0b07_0000_0000_0009) {
+	if f.energyMarketTestEventTrigger(t.Context(), 0x0b07_0000_0000_0009) {
 		t.Error("an unknown metering trigger was handled")
 	}
 }
@@ -288,7 +288,7 @@ func TestPriceAndGridTriggers(t *testing.T) {
 	fireMarket(t, f, triggerPriceUpdate)
 	// The attribute carries no Description and no Components; a
 	// GetDetailedPriceRequest asks for them (cluster/energy).
-	if p := d.price.Get().CurrentPrice; p == nil || p.Price == nil || *p.Price != 15916 || p.Components != nil {
+	if p := d.price.Get(t.Context()).CurrentPrice; p == nil || p.Price == nil || *p.Price != 15916 || p.Components != nil {
 		t.Errorf("CurrentPrice %+v", p)
 	}
 	fireMarket(t, f, triggerPriceForecastUpdate|0x0000_0001_0000_0000) // endpoint bits are cleared
@@ -313,7 +313,7 @@ func TestPriceAndGridTriggers(t *testing.T) {
 			t.Errorf("carbonLevel(%d) = %d", level, got)
 		}
 	}
-	if f.energyMarketTestEventTrigger(0x0001_0000_0000_0000) {
+	if f.energyMarketTestEventTrigger(t.Context(), 0x0001_0000_0000_0000) {
 		t.Error("a foreign trigger was handled")
 	}
 }

@@ -54,7 +54,7 @@ func TestThermostatDeclaresSchedules(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := d.Thermostat()
-	st := srv.Get()
+	st := srv.Get(context.Background())
 	if len(st.Schedules) != 1 || st.Schedules[0].BuiltIn.Null || st.Schedules[0].BuiltIn.Value {
 		t.Fatalf("schedules %+v, want the declared one, its null BuiltIn false", st.Schedules)
 	}

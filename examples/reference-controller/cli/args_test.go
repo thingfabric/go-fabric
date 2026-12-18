@@ -178,10 +178,10 @@ func TestArguments(t *testing.T) {
 	}
 	e.opts.attestation = "ask"
 	p, _ := attestationPolicy(e)
-	if ok, _, _ := p.Decide([]attestation.Finding{{Check: "paa", Message: "unknown"}}); !ok {
+	if ok, _, _ := p.Decide(t.Context(), []attestation.Finding{{Check: "paa", Message: "unknown"}}); !ok {
 		t.Error("ask: yes was not taken")
 	}
-	if ok, reason, _ := p.Decide(nil); ok || reason == "" {
+	if ok, reason, _ := p.Decide(t.Context(), nil); ok || reason == "" {
 		t.Error("ask: an empty answer accepted")
 	}
 	if isTerminal(strings.NewReader("")) {

@@ -97,7 +97,7 @@ func TestOpenBasicWindowPairsWithItsCredentials(t *testing.T) {
 	// CommissioningComplete closed the window; the node has a fabric, so
 	// nothing is commissionable any more.
 	waitRecord(t, adv, "none after the commissioning", func(_, _ uint64, ok bool) bool { return !ok })
-	if n.Bridge().CommissioningWindow().IsOpen() {
+	if n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Error("the window is still open after CommissioningComplete")
 	}
 }
@@ -146,7 +146,7 @@ func TestOpenBasicWindowOnCommissionedNode(t *testing.T) {
 		recording   bool
 	)
 	done := make(chan struct{}, 8)
-	cfg.Observers.OnWindowTransition = func(s node.WindowSnapshot) {
+	cfg.Observers.OnWindowTransition = func(_ context.Context, s node.WindowSnapshot) {
 		mu.Lock()
 		defer mu.Unlock()
 		if recording {

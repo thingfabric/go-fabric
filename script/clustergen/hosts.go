@@ -101,7 +101,7 @@ var hosts = map[string]hostDecl{
 			"// the new threshold. matter.js's localTemperatureChangeThreshold",
 			"// state, checked on every change, ThermostatServer.ts:2195-2196 and",
 			"// :2202-2208 at b25ed960.",
-			"SetLocalTemperatureChangeThreshold(ctx context.Context, threshold int16) error",
+			"SetLocalTemperatureChangeThreshold(threshold int16) error",
 		},
 	},
 	"CameraAvSettingsUserLevelManagement": {

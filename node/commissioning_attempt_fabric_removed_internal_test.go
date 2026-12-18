@@ -40,7 +40,7 @@ func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 		}
 		gc.ExpireFailSafe(ctx)
 	}
-	if !win.IsOpen() {
+	if !win.IsOpen(context.Background()) {
 		t.Fatalf("window closed after %d failed attempts", attemptsBeforeCap)
 	}
 	// The twentieth: a fail-safe the commissioner's AddNOC re-stamped for
@@ -61,7 +61,7 @@ func TestCommissioningAttemptCapThroughFabricRemoved(t *testing.T) {
 	if gc.FailSafeArmed() {
 		t.Fatal("precondition: the fabric removal expired the fail-safe")
 	}
-	if win.IsOpen() {
+	if win.IsOpen(context.Background()) {
 		t.Fatal("window still open after the twentieth failed attempt, reached through the fabric removal")
 	}
 }

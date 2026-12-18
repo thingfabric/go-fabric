@@ -34,10 +34,10 @@ func TestServerOf(t *testing.T) {
 	if lc.Underlying() != d.Server(levelcontroldef.ClusterID) || lc.Underlying() != d.LevelControl().Underlying() {
 		t.Errorf("ServerOf over %T, the accessor over %T", lc.Underlying(), d.LevelControl().Underlying())
 	}
-	if err := lc.Set(levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(42)))}); err != nil {
+	if err := lc.Set(context.Background(), levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(42)))}); err != nil {
 		t.Fatal(err)
 	}
-	if got := d.LevelControl().Get().CurrentLevel; got == nil || *got != 42 {
+	if got := d.LevelControl().Get(context.Background()).CurrentLevel; got == nil || *got != 42 {
 		t.Errorf("CurrentLevel %v after a Set through ServerOf, want 42", got)
 	}
 	if _, err := ServerOf[onoffdef.Server](d.Device); err != nil {

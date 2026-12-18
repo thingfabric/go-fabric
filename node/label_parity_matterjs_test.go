@@ -171,7 +171,7 @@ func (lp *labelPair) rawWriteTo(t *testing.T, cluster datatype.ClusterID, writes
 
 // stored is labelDevice.stored (:52): the labels the device holds.
 func (lp *labelPair) stored() []userlabeldef.LabelStruct {
-	return lp.light.UserLabel().Get().LabelList
+	return lp.light.UserLabel().Get(context.Background()).LabelList
 }
 
 // read is labelDevice.read (:62-78): LabelList over the wire.
@@ -455,7 +455,7 @@ func fixedLabelDecl(labels []fixedlabeldef.LabelStruct) fixedlabeldef.Declare {
 }
 
 func (lp *labelPair) fixedStored() []fixedlabeldef.LabelStruct {
-	return lp.light.FixedLabel().Get().LabelList
+	return lp.light.FixedLabel().Get(context.Background()).LabelList
 }
 
 // TestFixedLabelServerParity ports FixedLabelServerTest.ts at db91886c: the

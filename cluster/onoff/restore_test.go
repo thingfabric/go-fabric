@@ -4,6 +4,7 @@
 package onoff_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -48,14 +49,14 @@ func TestRestoreAppliesStartUpOnOffToTheRestoredOnOff(t *testing.T) {
 			t.Parallel()
 			s := build(t, c.bridged)
 			for _, p := range c.patches {
-				if err := s.RestoreAttributes(p); err != nil {
+				if err := s.RestoreAttributes(context.Background(), p); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if got := s.OnOff(); got != c.want {
 				t.Errorf("OnOff %v, want %v", got, c.want)
 			}
-			if err := s.RestoreAttributes(specbase.Values{onoffdef.AttrOnOff: "not a bool"}); err == nil {
+			if err := s.RestoreAttributes(context.Background(), specbase.Values{onoffdef.AttrOnOff: "not a bool"}); err == nil {
 				t.Error("a value of another type was restored")
 			}
 		})

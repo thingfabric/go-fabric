@@ -22,7 +22,7 @@ type localTempEvents struct {
 	n  int
 }
 
-func (e *localTempEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *localTempEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
 	if eventID != thermostatdef.EventLocalTemperatureChange {
 		return
 	}
@@ -53,7 +53,7 @@ func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature,
 	if host == nil {
 		t.Fatal("the kit's Thermostat has no Host")
 	}
-	host.SetMeasuredTemperature(&start) // before the mount: the reported value, no event
+	host.SetMeasuredTemperature(context.Background(), &start) // before the mount: the reported value, no event
 	em := &localTempEvents{}
 	under := srv.Underlying()
 	r, ok := under.(contract.EventReceiver)
@@ -89,12 +89,12 @@ func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 			t.Fatal(err)
 		}
 		below := start + 100 // significant with the default 50, not with 200
-		host.SetMeasuredTemperature(&below)
+		host.SetMeasuredTemperature(context.Background(), &below)
 		if n := em.count(); n != 0 {
 			t.Fatalf("%d LocalTemperatureChange events for a change of 100 under a threshold of 200, want 0", n)
 		}
 		at := start + 200
-		host.SetMeasuredTemperature(&at)
+		host.SetMeasuredTemperature(context.Background(), &at)
 		if n := em.count(); n != 1 {
 			t.Fatalf("%d LocalTemperatureChange events for a change of 200 under a threshold of 200, want 1", n)
 		}
@@ -107,7 +107,7 @@ func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 			t.Fatal("a threshold of 0 with the event accepted, want refused")
 		}
 		at := start + 50 // the default threshold still in effect
-		host.SetMeasuredTemperature(&at)
+		host.SetMeasuredTemperature(context.Background(), &at)
 		if n := em.count(); n != 1 {
 			t.Fatalf("%d LocalTemperatureChange events for a change of 50 after the refusal, want 1 (the default 50 kept)", n)
 		}

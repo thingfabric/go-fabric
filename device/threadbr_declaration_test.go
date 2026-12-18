@@ -54,7 +54,7 @@ func TestThreadBorderRouterDeclaresTheThreadbrServers(t *testing.T) {
 	if m.BorderRouter() != br {
 		t.Error("the management server runs on another border router")
 	}
-	st := d.ThreadBorderRouterManagement().Get()
+	st := d.ThreadBorderRouterManagement().Get(context.Background())
 	if st.BorderRouterName != "kit OTBR" || len(st.BorderAgentId) != 16 || st.ThreadVersion != 5 || st.InterfaceEnabled || st.ActiveDatasetTimestamp != nil {
 		t.Errorf("management state %+v", st)
 	}

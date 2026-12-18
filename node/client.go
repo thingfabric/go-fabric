@@ -127,7 +127,10 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	// client node of a server node's peers subscribes through its
 	// interaction (NetworkClient.ts:168-210, the sustained default
 	// subscription); the reports reach the environment's subscriptions.
-	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger})
+	// Every exchange a peer opens on it — a report it pushes, a request
+	// it sends — runs under the node's handler base, the host's values
+	// of Config.HandlerContext (concept v15 §D).
+	cs.subs = interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: n.cfg.Clock, Logger: n.logger, BaseContext: n.handlers})
 	// The node's endpoint tree is served on the sessions this stack opens,
 	// as on the bridge's: a peer sends its next request on the session it
 	// last received on, which may be one we opened (review II, Fable P-9).
@@ -700,7 +703,7 @@ func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error 
 			}
 			if !n.bindSync.persisted[b] {
 				key := bindingKey(ep)
-				if err := b.Persist(n.persisted.bindingConfig(context.WithoutCancel(ctx), key)); err != nil {
+				if err := b.Persist(ctx, n.persisted.bindingConfig(context.WithoutCancel(ctx), key)); err != nil {
 					n.logger.WarnContext(ctx, "binding.restore", slog.String("key", key), slog.Any("err", err))
 					if n.bindSync.persisted == nil {
 						n.bindSync.persisted = map[*mattercore.Binding]bool{}

@@ -544,7 +544,7 @@ func (b *Bridge) waitBLEHandlers(ctx context.Context) error {
 		return nil
 	}
 	done := make(chan struct{})
-	go func() {
+	go func() { //nolint:contextcheck // a connection's teardown records its eviction under the run's values, not Stop's deadline
 		defer close(done)
 		for _, r := range rs {
 			r.close() // no delivery after this, so wait cannot race an Add

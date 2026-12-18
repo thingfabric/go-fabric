@@ -79,14 +79,14 @@ func TestValveStaleArrivalLeavesTheNewTravel(t *testing.T) {
 		t.Fatal(err)
 	}
 	arrive.fire(t, 0)
-	if st, _ := v.CurrentState(); st != valvedef.ValveStateTransitioning {
+	if st, _ := v.CurrentState(ctx); st != valvedef.ValveStateTransitioning {
 		t.Fatalf("after the Open's stale arrival: %v, want Transitioning", st)
 	}
 	if len(closer.fns) > 0 {
 		closer.fire(t, 0) // the Open's timed close, stopped by Close
 	}
 	arrive.fire(t, 1)
-	if st, _ := v.CurrentState(); st != valvedef.ValveStateClosed {
+	if st, _ := v.CurrentState(ctx); st != valvedef.ValveStateClosed {
 		t.Fatalf("after the Close's arrival: %v, want Closed", st)
 	}
 }
@@ -142,8 +142,8 @@ func TestPanelStaleTickStartsNoSecondChain(t *testing.T) {
 	var motion heldTimers
 	p := newDemoPanel("panel")
 	p.motion.after = motion.after
-	p.start(panelStepValue)
-	p.start(panelPositionStep)
+	p.start(t.Context(), panelStepValue)
+	p.start(t.Context(), panelPositionStep)
 	motion.fire(t, 0)
 	if len(motion.fns) != 2 {
 		t.Fatalf("%d armings, want 2: the stale tick armed a chain", len(motion.fns))
@@ -165,8 +165,9 @@ func TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost(t *testing.T) {
 	w.boostEnds.after = ends.after
 	w.mu.Lock()
 	w.boosting = true
-	w.boostEnds.armLocked(time.Minute, w.boostExpired)
-	w.boostEnds.armLocked(time.Minute, w.boostExpired)
+	expired := func(gen uint64) { w.boostExpired(t.Context(), gen) }
+	w.boostEnds.armLocked(time.Minute, expired)
+	w.boostEnds.armLocked(time.Minute, expired)
 	w.mu.Unlock()
 	ends.fire(t, 0)
 	w.mu.Lock()
@@ -182,24 +183,24 @@ func TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost(t *testing.T) {
 // CountdownTime over the Stop's null.
 func TestWasherStaleCountdownTickWritesNothing(t *testing.T) {
 	w := newDemoWasher("washer")
-	if _, err := w.device(bridged("washer", w.name)); err != nil {
+	if _, err := w.device(t.Context(), bridged("washer", w.name)); err != nil {
 		t.Fatal(err)
 	}
 	w.mu.Lock()
 	w.remaining = 30
 	w.mu.Unlock()
-	w.startCountdown()
+	w.startCountdown(t.Context())
 	w.mu.Lock()
 	stop := w.ticking
 	w.mu.Unlock()
 	w.stopCountdown()
-	if err := w.setCountdown(nil); err != nil {
+	if err := w.setCountdown(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if w.countdownTick(stop) {
+	if w.countdownTick(t.Context(), stop) {
 		t.Error("the stopped countdown's tick ran")
 	}
-	if v := w.ops.Get().CountdownTime; v != nil {
+	if v := w.ops.Get(t.Context()).CountdownTime; v != nil {
 		t.Errorf("CountdownTime %v after Stop, want null", *v)
 	}
 }

@@ -60,7 +60,8 @@ func TestWithServerMountsAClusterTheTypeDoesNotList(t *testing.T) {
 // notifier is a host model's change notifier.
 type notifier struct{ cbs []func() }
 
-func (n *notifier) OnMatterValueChanged(cb func()) func() {
+func (n *notifier) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	n.cbs = append(n.cbs, cb)
 	return func() {}
 }
@@ -98,7 +99,7 @@ func TestWithChangeNotifier(t *testing.T) {
 		t.Fatalf("source %T is no ChangeNotifier", spec.Source)
 	}
 	fired := 0
-	cn.OnMatterValueChanged(func() { fired++ })
+	cn.OnMatterValueChanged(func(context.Context) { fired++ })
 	n.fire()
 	if fired != 1 {
 		t.Errorf("fired %d times, want 1", fired)

@@ -43,8 +43,8 @@ func TestHostHooksAddToTheFacades(t *testing.T) {
 		events = append(events, e)
 		mu.Unlock()
 	}
-	cfg.Observers.OnCommissioningComplete = func(datatype.FabricIndex) { record("facade complete") }
-	cfg.Observers.OnFabricRemoved = func(node.FabricInfo) { record("facade removed") }
+	cfg.Observers.OnCommissioningComplete = func(context.Context, datatype.FabricIndex) { record("facade complete") }
+	cfg.Observers.OnFabricRemoved = func(context.Context, node.FabricInfo) { record("facade removed") }
 	n := newNode(t, cfg)
 	n.Bridge().CommissioningWindow().OnTransition(func() { record("host transition") })
 	n.Root().GeneralCommissioning.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { record("host complete") })

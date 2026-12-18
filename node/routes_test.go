@@ -15,9 +15,9 @@ import (
 
 type routeActions struct{}
 
-func (routeActions) ActionList() []actionsdef.ActionStruct                  { return nil }
-func (routeActions) EndpointLists() []actionsdef.EndpointListStruct         { return nil }
-func (routeActions) HandleAction(context.Context, node.ActionRequest) error { return nil }
+func (routeActions) ActionList(context.Context) []actionsdef.ActionStruct          { return nil }
+func (routeActions) EndpointLists(context.Context) []actionsdef.EndpointListStruct { return nil }
+func (routeActions) HandleAction(context.Context, node.ActionRequest) error        { return nil }
 
 type routeEcosystem struct{}
 

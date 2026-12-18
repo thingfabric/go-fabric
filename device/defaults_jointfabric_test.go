@@ -118,7 +118,7 @@ func TestJointFabricKit(t *testing.T) {
 	if err := ds.AddPendingNode(t.Context(), 1, "n"); err != nil {
 		t.Fatal(err)
 	}
-	if got := wrapseam.Wrap[dsdef.Server](d.Server(dsdef.ClusterID)).Get().NodeList; len(got) != 1 {
+	if got := wrapseam.Wrap[dsdef.Server](d.Server(dsdef.ClusterID)).Get(context.Background()).NodeList; len(got) != 1 {
 		t.Fatalf("typed NodeList = %v", got)
 	}
 }

@@ -188,7 +188,7 @@ func (c nowClock) Now() time.Time { return c.now() }
 // DeviceEnergyManagementMode is mounted) and the ElectricalSensor. The
 // app's four EnergyEvseMode modes; the zap file sets no CurrentMode, the
 // first is taken.
-func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
+func (e *demoEvse) device(ctx context.Context, opts device.Options) (*device.EnergyEvse, error) {
 	e.build()
 	mode := func(label string, m uint8, tags ...evsemdef.ModeTag) evsemdef.ModeOptionStruct {
 		o := evsemdef.ModeOptionStruct{Label: label, Mode: m}
@@ -204,21 +204,21 @@ func (e *demoEvse) device(opts device.Options) (*device.EnergyEvse, error) {
 		mode("Auto-scheduled with Solar charging", evseModeTimeOfUseAndSolarCharging, evsemdef.ModeTagTimeOfUse, evsemdef.ModeTagSolarCharging),
 	}
 	current := evseModeManual
-	charger, err := device.NewEnergyEvse(context.Background(), opts,
+	charger, err := device.NewEnergyEvse(ctx, opts,
 		evse.Declare{HostServer: e.evse},
 		evsemdef.Declare{ModeChanger: e, Initial: evsemdef.Patch{SupportedModes: &modes, CurrentMode: &current}})
 	if err != nil {
 		return nil, err
 	}
-	power, err := device.NewPowerSource(context.Background(), partOf(opts, "demo:evse:power"), wiredPowerSource())
+	power, err := device.NewPowerSource(ctx, partOf(opts, "demo:evse:power"), wiredPowerSource())
 	if err != nil {
 		return nil, err
 	}
-	esa, err := e.dem.device(partOf(opts, "demo:evse:dem", conditionControllableEsa))
+	esa, err := e.dem.device(ctx, partOf(opts, "demo:evse:dem", conditionControllableEsa))
 	if err != nil {
 		return nil, err
 	}
-	meter, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
+	meter, err := device.NewElectricalSensor(ctx, partOf(opts, "demo:evse:meter"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -241,15 +241,15 @@ func (e *demoEvse) ChangeToMode(_ context.Context, newMode uint8) (status evsemd
 // EvseEnergyMeter implements [energy.EvseHost]: the app's meter readings
 // stay 0 (EVSEManufacturerImpl.cpp:505-515; EVSEManufacturerImpl.h:
 // 208-209 never move).
-func (e *demoEvse) EvseEnergyMeter(bool) int64 { return 0 }
+func (e *demoEvse) EvseEnergyMeter(context.Context, bool) int64 { return 0 }
 
 // EvseChanged implements [energy.EvseHost]: the app recomputes the
 // charging schedule on a state, current-limit or preferences change
 // (EVSEManufacturerImpl.cpp:485-525).
-func (e *demoEvse) EvseChanged(change energy.EvseChange) {
+func (e *demoEvse) EvseChanged(ctx context.Context, change energy.EvseChange) {
 	switch change {
 	case energy.EvseStateChanged, energy.EvseChargeCurrentChanged, energy.EvseChargingPreferencesChanged:
-		e.computeChargingSchedule()
+		e.computeChargingSchedule(ctx)
 	case energy.EvseDischargeCurrentChanged:
 	}
 }
@@ -258,7 +258,7 @@ func (e *demoEvse) EvseChanged(change energy.EvseChange) {
 // (EVSEManufacturerImpl.cpp:335-423): with the EV plugged in and charging
 // enabled, the next target — today's after now, else tomorrow's earliest —
 // sets NextChargeTargetTime, and the energy it needs NextChargeStartTime.
-func (e *demoEvse) computeChargingSchedule() {
+func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 	now := e.now()
 	local := now.Local()
 	dayMap := uint8(1) << uint(local.Weekday())            // GetLocalDayOfWeekNow (EnergyTimeUtils.cpp:51-66)
@@ -291,7 +291,7 @@ func (e *demoEvse) computeChargingSchedule() {
 		}
 		sched.TargetSoC, sched.RequiredEnergy = soc, added // :417-420
 	}
-	if err := e.evse.SetChargeSchedule(sched); err != nil {
+	if err := e.evse.SetChargeSchedule(ctx, sched); err != nil {
 		slog.Warn("evse.schedule", slog.String("device", e.name), slog.Any("err", err))
 	}
 }
@@ -365,13 +365,13 @@ func (e *demoEvse) startTime(target, now uint32, required int64) *uint32 {
 // testEventTrigger handles the EVSE and DEM triggers as the app does
 // (EnergyEvseEventTriggers.cpp:195-274; DEMTestEventTriggers.cpp:366-463);
 // false for a trigger that is not one of them.
-func (e *demoEvse) testEventTrigger(trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
+func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
 	e.build()
 	e.triggers.Lock()
 	defer e.triggers.Unlock()
 	trigger &= smokeTriggerMask
 	if trigger>>48 == 0x0098 {
-		return e.dem.testEventTrigger(trigger)
+		return e.dem.testEventTrigger(ctx, trigger)
 	}
 	if trigger>>48 != 0x0099 {
 		return false
@@ -386,52 +386,52 @@ func (e *demoEvse) testEventTrigger(trigger uint64) bool { //nolint:funlen // a 
 	case triggerEvseBasicFunctionality: // :53-70
 		e.saved.maxHwCharge, e.saved.maxHwDischarge = s.MaxHardwareChargeCurrent(), s.MaxHardwareDischargeCurrent()
 		e.saved.circuit, e.saved.userMax, e.saved.hwBasic = s.CircuitCapacity(), s.UserMaximumChargeCurrent(), s.HardwareState()
-		logged(s.SetMaxHardwareChargeCurrent(32000))
-		logged(s.SetMaxHardwareDischargeCurrent(32000))
-		logged(s.SetCircuitCapacity(32000))
-		logged(s.SetUserMaximumChargeCurrent(32000))
-		logged(s.SetHardwareState(evse.StateNotPluggedIn))
+		logged(s.SetMaxHardwareChargeCurrent(ctx, 32000))
+		logged(s.SetMaxHardwareDischargeCurrent(ctx, 32000))
+		logged(s.SetCircuitCapacity(ctx, 32000))
+		logged(s.SetUserMaximumChargeCurrent(ctx, 32000))
+		logged(s.SetHardwareState(ctx, evse.StateNotPluggedIn))
 	case triggerEvseBasicFunctionalityClear: // :71-82
-		logged(s.SetMaxHardwareChargeCurrent(e.saved.maxHwCharge))
-		logged(s.SetMaxHardwareDischargeCurrent(e.saved.maxHwDischarge))
-		logged(s.SetCircuitCapacity(e.saved.circuit))
-		logged(s.SetUserMaximumChargeCurrent(e.saved.userMax))
-		logged(s.SetHardwareState(e.saved.hwBasic))
+		logged(s.SetMaxHardwareChargeCurrent(ctx, e.saved.maxHwCharge))
+		logged(s.SetMaxHardwareDischargeCurrent(ctx, e.saved.maxHwDischarge))
+		logged(s.SetCircuitCapacity(ctx, e.saved.circuit))
+		logged(s.SetUserMaximumChargeCurrent(ctx, e.saved.userMax))
+		logged(s.SetHardwareState(ctx, e.saved.hwBasic))
 	case triggerEvsePluggedIn: // :83-92
 		e.saved.cable, e.saved.hwPluggedIn = s.CableAssemblyLimit(), s.HardwareState()
-		logged(s.SetCableAssemblyLimit(63000))
-		logged(s.SetHardwareState(evse.StatePluggedInNoDemand))
+		logged(s.SetCableAssemblyLimit(ctx, 63000))
+		logged(s.SetHardwareState(ctx, evse.StatePluggedInNoDemand))
 	case triggerEvsePluggedInClear: // :93-98
-		logged(s.SetCableAssemblyLimit(e.saved.cable))
-		logged(s.SetHardwareState(e.saved.hwPluggedIn))
+		logged(s.SetCableAssemblyLimit(ctx, e.saved.cable))
+		logged(s.SetHardwareState(ctx, e.saved.hwPluggedIn))
 	case triggerEvseChargeDemand: // :100-106
 		e.saved.hwDemand = s.HardwareState()
-		logged(s.SetHardwareState(evse.StatePluggedInDemand))
+		logged(s.SetHardwareState(ctx, evse.StatePluggedInDemand))
 	case triggerEvseChargeDemandClear: // :107-112
-		logged(s.SetHardwareState(e.saved.hwDemand))
+		logged(s.SetHardwareState(ctx, e.saved.hwDemand))
 	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // :113-120, a TODO in chip
 	case triggerEvseGroundFault: // :121-126
-		logged(s.SetFault(evse.FaultStateGroundFault))
+		logged(s.SetFault(ctx, evse.FaultStateGroundFault))
 	case triggerEvseOverTemperatureFault: // :128-133
-		logged(s.SetFault(evse.FaultStateOverTemperature))
+		logged(s.SetFault(ctx, evse.FaultStateOverTemperature))
 	case triggerEvseFaultClear: // :135-140
-		logged(s.SetFault(evse.FaultStateNoError))
+		logged(s.SetFault(ctx, evse.FaultStateNoError))
 	case triggerEvseDiagnosticsComplete: // :142-147
-		logged(s.DiagnosticsComplete())
+		logged(s.DiagnosticsComplete(ctx))
 	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // :149-168: 20 % or 95 % of 70 kWh
 		soc, capacity := uint8(20), int64(70000000)
 		if trigger == triggerEvseSetSoCHigh {
 			soc = 95
 		}
-		logged(s.SetStateOfCharge(&soc))
-		logged(s.SetBatteryCapacity(&capacity))
+		logged(s.SetStateOfCharge(ctx, &soc))
+		logged(s.SetBatteryCapacity(ctx, &capacity))
 	case triggerEvseSetSoCClear: // :169-178
-		logged(s.SetStateOfCharge(nil))
-		logged(s.SetBatteryCapacity(nil))
+		logged(s.SetStateOfCharge(ctx, nil))
+		logged(s.SetBatteryCapacity(ctx, nil))
 	case triggerEvseSetVehicleID: // :179-185
-		logged(s.SetVehicleID("Test-Vehicle-ID-012345789-ABCDEF"))
+		logged(s.SetVehicleID(ctx, "Test-Vehicle-ID-012345789-ABCDEF"))
 	case triggerEvseTriggerRFID: // :186-193
-		logged(s.ReportRFID([]byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}))
+		logged(s.ReportRFID(ctx, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}))
 	default:
 		return false
 	}
@@ -477,7 +477,7 @@ func newDemoDem(name string, features dem.Feature) *demoDem {
 // ESAType EVSE, 1.2 kW to 7.6 kW (EVSEManufacturerImpl.cpp:73-78), and the
 // five modes of device-energy-management-modes.h, starting without
 // optimisation.
-func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, error) {
+func (d *demoDem) device(ctx context.Context, opts device.Options) (*device.DeviceEnergyManagement, error) {
 	esaType, state, minPower, maxPower := dem.ESATypeEvse, dem.ESAStateOnline, int64(1200000), int64(7600000)
 	mode := func(label string, m uint8, tags ...demmdef.ModeTag) demmdef.ModeOptionStruct {
 		o := demmdef.ModeOptionStruct{Label: label, Mode: m}
@@ -495,7 +495,7 @@ func (d *demoDem) device(opts device.Options) (*device.DeviceEnergyManagement, e
 			demmdef.ModeTagLocalOptimization, demmdef.ModeTagDeviceOptimization, demmdef.ModeTagGridOptimization),
 	}
 	current := demModeNoOptimization
-	dev, err := device.NewDeviceEnergyManagement(context.Background(), opts,
+	dev, err := device.NewDeviceEnergyManagement(ctx, opts,
 		dem.Declare{Features: d.features, DemManager: d, Initial: dem.Patch{
 			EsaType: &esaType, EsaState: &state, AbsMinPower: &minPower, AbsMaxPower: &maxPower,
 		}},
@@ -518,7 +518,7 @@ func (d *demoDem) server() *dem.Server {
 
 // ApproxEnergyDuringSession implements [dem.DemManager]
 // (EVSEManufacturerImpl.cpp:528-531).
-func (d *demoDem) ApproxEnergyDuringSession() int64 { return 300 }
+func (d *demoDem) ApproxEnergyDuringSession(_ context.Context) int64 { return 300 }
 
 // PowerAdjust implements [dem.DemManager]: the app's hook does nothing.
 func (d *demoDem) PowerAdjust(context.Context, int64, uint32, dem.AdjustmentCauseEnum) error {
@@ -526,10 +526,10 @@ func (d *demoDem) PowerAdjust(context.Context, int64, uint32, dem.AdjustmentCaus
 }
 
 // PowerAdjustCompleted implements [dem.DemManager].
-func (d *demoDem) PowerAdjustCompleted() error { return nil }
+func (d *demoDem) PowerAdjustCompleted(_ context.Context) error { return nil }
 
 // CancelPowerAdjust implements [dem.DemManager].
-func (d *demoDem) CancelPowerAdjust(dem.CauseEnum) error { return nil }
+func (d *demoDem) CancelPowerAdjust(context.Context, dem.CauseEnum) error { return nil }
 
 // StartTimeAdjust implements [dem.DemManager].
 func (d *demoDem) StartTimeAdjust(context.Context, uint32, dem.AdjustmentCauseEnum) error {
@@ -540,10 +540,10 @@ func (d *demoDem) StartTimeAdjust(context.Context, uint32, dem.AdjustmentCauseEn
 func (d *demoDem) Pause(context.Context, uint32, dem.AdjustmentCauseEnum) error { return nil }
 
 // PauseCompleted implements [dem.DemManager].
-func (d *demoDem) PauseCompleted() error { return nil }
+func (d *demoDem) PauseCompleted(_ context.Context) error { return nil }
 
 // CancelPause implements [dem.DemManager].
-func (d *demoDem) CancelPause(dem.CauseEnum) error { return nil }
+func (d *demoDem) CancelPause(context.Context, dem.CauseEnum) error { return nil }
 
 // CancelRequest implements [dem.DemManager].
 func (d *demoDem) CancelRequest(context.Context) error { return nil }
@@ -581,7 +581,7 @@ func matterEpochAt(t time.Time) uint32 {
 // The slots persist between calls as chip's static array does, and slot
 // n's MinPauseDuration is twice slot n-1's SlotIsPausable (:114), as
 // written there.
-func (d *demoDem) configureForecast(numSlots int) {
+func (d *demoDem) configureForecast(ctx context.Context, numSlots int) {
 	now := matterEpochNow()
 	earliest, latest := spec.ValueOf(now), now*3
 	f := &d.forecast
@@ -617,7 +617,7 @@ func (d *demoDem) configureForecast(numSlots int) {
 		}
 	}
 	f.Slots = append([]dem.SlotStruct(nil), d.slots[:numSlots]...)
-	d.setForecast(f)
+	d.setForecast(ctx, f)
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -675,17 +675,17 @@ func (d *demoDem) conform(f dem.ForecastStruct) dem.ForecastStruct {
 	return f
 }
 
-func (d *demoDem) setForecast(f *dem.ForecastStruct) {
+func (d *demoDem) setForecast(ctx context.Context, f *dem.ForecastStruct) {
 	conformed := d.conform(*f)
-	if err := d.srv.Set(dem.Patch{Forecast: new(spec.ValueOf(conformed))}); err != nil {
+	if err := d.srv.Set(ctx, dem.Patch{Forecast: new(spec.ValueOf(conformed))}); err != nil {
 		slog.Warn("evse.dem.forecast", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
 
 // current is GetDEMDelegate()->GetForecast().Value(), copied into the
 // trigger file's static; a null forecast leaves the static as it was.
-func (d *demoDem) current() *dem.ForecastStruct {
-	if f := d.srv.Get().Forecast; f != nil {
+func (d *demoDem) current(ctx context.Context) *dem.ForecastStruct {
+	if f := d.srv.Get(ctx).Forecast; f != nil {
 		d.forecast = *f
 	}
 	return &d.forecast
@@ -695,7 +695,7 @@ func (d *demoDem) current() *dem.ForecastStruct {
 // (DEMTestEventTriggers.cpp:137-177). A device without the PowerAdjustment
 // feature serves no PowerAdjustmentCapability and keeps none, as conform
 // holds the forecast to the features (R2-P6-err-2655).
-func (d *demoDem) setCapability(minPower, maxPower int64, minDuration, maxDuration uint32) {
+func (d *demoDem) setCapability(ctx context.Context, minPower, maxPower int64, minDuration, maxDuration uint32) {
 	if d.features&dem.FeaturePowerAdjustment == 0 {
 		return
 	}
@@ -703,83 +703,83 @@ func (d *demoDem) setCapability(minPower, maxPower int64, minDuration, maxDurati
 		PowerAdjustCapability: spec.ValueOf([]dem.PowerAdjustStruct{{MinPower: minPower, MaxPower: maxPower, MinDuration: minDuration, MaxDuration: maxDuration}}),
 		Cause:                 dem.PowerAdjustReasonNoAdjustment,
 	}
-	if err := d.srv.Set(dem.Patch{PowerAdjustmentCapability: new(spec.ValueOf(*c))}); err != nil {
+	if err := d.srv.Set(ctx, dem.Patch{PowerAdjustmentCapability: new(spec.ValueOf(*c))}); err != nil {
 		slog.Warn("evse.dem.capability", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
 
-func (d *demoDem) optOut(state dem.OptOutStateEnum) {
-	if err := d.srv.Set(dem.Patch{OptOutState: &state}); err != nil {
+func (d *demoDem) optOut(ctx context.Context, state dem.OptOutStateEnum) {
+	if err := d.srv.Set(ctx, dem.Patch{OptOutState: &state}); err != nil {
 		slog.Warn("evse.dem.optout", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
 
 // testEventTrigger is HandleDeviceEnergyManagementTestEventTrigger
 // (DEMTestEventTriggers.cpp:366-463).
-func (d *demoDem) testEventTrigger(trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
+func (d *demoDem) testEventTrigger(ctx context.Context, trigger uint64) bool { //nolint:funlen // a flat dispatch table: one case per trigger
 	if d.server() == nil {
 		return false
 	}
 	switch trigger {
 	case triggerDemPowerAdjustment: // :137-155: 5 kW to 30 kW, 10 s to 60 s
-		d.setCapability(5000*1000, 30000*1000, 10, 60)
+		d.setCapability(ctx, 5000*1000, 30000*1000, 10, 60)
 	case triggerDemPowerAdjustmentClear, triggerDemPausableClear, triggerDemForecastAdjustmentClear,
 		triggerDemConstraintBasedAdjustmentClear: // :157-177
-		d.setCapability(0, 0, 0, 0)
+		d.setCapability(ctx, 0, 0, 0, 0)
 	case triggerDemUserOptOutLocalOptimization: // :382-385
-		d.optOut(dem.OptOutStateLocalOptOut)
+		d.optOut(ctx, dem.OptOutStateLocalOptOut)
 	case triggerDemUserOptOutGridOptimization: // :386-389
-		d.optOut(dem.OptOutStateGridOptOut)
+		d.optOut(ctx, dem.OptOutStateGridOptOut)
 	case triggerDemUserOptOutClearAll: // :390-393
-		d.optOut(dem.OptOutStateNoOptOut)
+		d.optOut(ctx, dem.OptOutStateNoOptOut)
 	case triggerDemStartTimeAdjustment: // :179-208
-		d.configureForecast(2)
-		f := d.current()
+		d.configureForecast(ctx, 2)
+		f := d.current(ctx)
 		now := matterEpochNow()
 		earliest, latest := spec.ValueOf(now-60), now*3+60
 		f.StartTime, f.EarliestStartTime, f.EndTime, f.LatestEndTime = now, &earliest, now*3, &latest
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemStartTimeAdjustmentClear: // :210-222
-		f := d.current()
+		f := d.current(ctx)
 		f.StartTime, f.EndTime, f.EarliestStartTime, f.LatestEndTime = 0, 0, nil, nil
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemPausable, triggerDemForecast: // :229-232, :243-246
-		d.configureForecast(2)
+		d.configureForecast(ctx, 2)
 	case triggerDemPausableNextSlot: // :234-241
-		f := d.current()
+		f := d.current(ctx)
 		f.ActiveSlotNumber = spec.ValueOf(uint16(1))
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemForecastClear: // :248-259: the static, not the current forecast
 		f := &d.forecast
 		f.StartTime, f.EndTime, f.EarliestStartTime, f.LatestEndTime = 0, 0, nil, nil
 		f.IsPausable, f.ActiveSlotNumber, f.Slots = false, spec.NullOf[uint16](), nil
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemForecastAdjustment: // :261-275
-		d.configureForecast(2)
-		f := d.current()
+		d.configureForecast(ctx, 2)
+		f := d.current(ctx)
 		s0 := &d.slots[0]
 		s0.MinPowerAdjustment, s0.MaxPowerAdjustment = ptr(int64(20)), ptr(int64(2000))
 		s0.MinDurationAdjustment, s0.MaxDurationAdjustment = ptr(uint32(120)), ptr(uint32(240))
 		f.Slots = append([]dem.SlotStruct(nil), d.slots[:2]...)
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemForecastAdjustmentNextSlot: // :277-283
-		f := d.current()
+		f := d.current(ctx)
 		if !f.ActiveSlotNumber.Null {
 			f.ActiveSlotNumber = spec.ValueOf(f.ActiveSlotNumber.Value + 1)
 		}
-		d.setForecast(f)
+		d.setForecast(ctx, f)
 	case triggerDemConstraintBasedAdjustment: // :285-288
-		d.configureForecast(4)
+		d.configureForecast(ctx, 4)
 	case triggerDemPowerRangeAdjustment: // :290-329: AbsMinPower 1 kW, AbsMaxPower 7.6 kW
 		if !d.saved {
-			st := d.srv.Get()
+			st := d.srv.Get(ctx)
 			d.savedMin, d.savedMax, d.saved = st.AbsMinPower, st.AbsMaxPower, true
 		}
 		minPower, maxPower := int64(1000000), int64(7600000)
-		_ = d.srv.Set(dem.Patch{AbsMinPower: &minPower, AbsMaxPower: &maxPower})
+		_ = d.srv.Set(ctx, dem.Patch{AbsMinPower: &minPower, AbsMaxPower: &maxPower})
 	case triggerDemPowerRangeAdjustmentClear: // :331-364
 		if d.saved {
-			_ = d.srv.Set(dem.Patch{AbsMinPower: &d.savedMin, AbsMaxPower: &d.savedMax})
+			_ = d.srv.Set(ctx, dem.Patch{AbsMinPower: &d.savedMin, AbsMaxPower: &d.savedMax})
 			d.saved = false
 		}
 	default:

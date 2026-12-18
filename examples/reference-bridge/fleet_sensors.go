@@ -139,29 +139,29 @@ func (r *demoReading) flowDeclaration() device.Declaration {
 }
 
 // humiditySensor builds the HumiditySensor the reading drives.
-func (r *demoReading) humiditySensor(opts device.Options) (*device.HumiditySensor, error) {
-	d, err := device.NewHumiditySensor(context.Background(), opts, r.humidityDeclaration())
+func (r *demoReading) humiditySensor(ctx context.Context, opts device.Options) (*device.HumiditySensor, error) {
+	d, err := device.NewHumiditySensor(ctx, opts, r.humidityDeclaration())
 	if err != nil {
 		return nil, err
 	}
 	srv := d.RelativeHumidityMeasurement()
 	r.bind(func(v float64) error {
 		h := humidity(v)
-		return srv.Set(rhdef.Patch{MeasuredValue: new(spec.ValueOf(h))})
+		return srv.Set(ctx, rhdef.Patch{MeasuredValue: new(spec.ValueOf(h))})
 	})
 	return d, nil
 }
 
 // flowSensor builds the FlowSensor the reading drives.
-func (r *demoReading) flowSensor(opts device.Options) (*device.FlowSensor, error) {
-	d, err := device.NewFlowSensor(context.Background(), opts, r.flowDeclaration())
+func (r *demoReading) flowSensor(ctx context.Context, opts device.Options) (*device.FlowSensor, error) {
+	d, err := device.NewFlowSensor(ctx, opts, r.flowDeclaration())
 	if err != nil {
 		return nil, err
 	}
 	srv := d.FlowMeasurement()
 	r.bind(func(v float64) error {
 		f := flow(v)
-		return srv.Set(fmdef.Patch{MeasuredValue: new(spec.ValueOf(f))})
+		return srv.Set(ctx, fmdef.Patch{MeasuredValue: new(spec.ValueOf(f))})
 	})
 	return d, nil
 }
@@ -223,12 +223,12 @@ func occupancyOf(occupied bool) osdef.OccupancyBitmap {
 // for HoldTime after the sensor clears — chip's hold timer, which the
 // kit's server runs (cluster/sensing.Occupancy) — with the deprecated
 // PIROccupiedToUnoccupiedDelay alias chip serves beside it (TC-OCC-2.3).
-func (b *demoBinary) occupancySensor(opts device.Options) (*device.OccupancySensor, error) {
+func (b *demoBinary) occupancySensor(ctx context.Context, opts device.Options) (*device.OccupancySensor, error) {
 	occupied := occupancyOf(b.state())
 	kind, bitmap := osdef.OccupancySensorTypeEnumPir, osdef.OccupancySensorTypeBitmapPir
 	hold := uint16(10)
 	limits := osdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := device.NewOccupancySensor(context.Background(), opts, osdef.Declare{
+	d, err := device.NewOccupancySensor(ctx, opts, osdef.Declare{
 		Features: osdef.FeaturePassiveInfrared | osdef.FeatureOccupancyEvent,
 		Initial: osdef.Patch{
 			Occupancy: &occupied, OccupancySensorType: &kind, OccupancySensorTypeBitmap: &bitmap,
@@ -241,7 +241,7 @@ func (b *demoBinary) occupancySensor(opts device.Options) (*device.OccupancySens
 	srv := d.OccupancySensing()
 	b.bind(func(v bool) error {
 		o := occupancyOf(v)
-		return srv.Set(osdef.Patch{Occupancy: &o})
+		return srv.Set(ctx, osdef.Patch{Occupancy: &o})
 	})
 	return d, nil
 }
@@ -286,10 +286,10 @@ const demoButtonMultiPressMax = 3
 // acts: the position the button reports (a write of CurrentPosition the
 // host debounced itself) and the timing of the press logic.
 type switchServer interface {
-	SetCurrentPosition(position uint8) error
+	SetCurrentPosition(ctx context.Context, position uint8) error
 	SetLongPressDelay(time.Duration)
 	SetMultiPressDelay(time.Duration)
-	ResetState()
+	ResetState(ctx context.Context)
 }
 
 // switchFeatures are the button's: momentary, with release, long press
@@ -298,9 +298,9 @@ const switchFeatures = swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwit
 	swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress
 
 // device builds the GenericSwitch: two positions, idle and pressed.
-func (b *demoButton) device(opts device.Options) (*device.GenericSwitch, error) {
+func (b *demoButton) device(ctx context.Context, opts device.Options) (*device.GenericSwitch, error) {
 	positions, multi := uint8(2), uint8(demoButtonMultiPressMax)
-	d, err := device.NewGenericSwitch(context.Background(), opts, swdef.Declare{
+	d, err := device.NewGenericSwitch(ctx, opts, swdef.Declare{
 		Features: switchFeatures,
 		Initial:  swdef.Patch{NumberOfPositions: &positions, MultiPressMax: &multi},
 	})
@@ -329,7 +329,7 @@ var errButtonNotMounted = errors.New("the button has no Switch server yet (not b
 
 // execute moves the button through actions, in order, each followed by its
 // delay (SwitchSimulator.ts:25-65).
-func (b *demoButton) execute(tune func(switchServer), actions []switchAction) error {
+func (b *demoButton) execute(ctx context.Context, tune func(switchServer), actions []switchAction) error {
 	if !b.running.TryLock() {
 		return errors.New("still unprocessed switch actions")
 	}
@@ -344,7 +344,7 @@ func (b *demoButton) execute(tune func(switchServer), actions []switchAction) er
 		tune(srv)
 	}
 	for _, a := range actions {
-		if err := srv.SetCurrentPosition(a.position); err != nil {
+		if err := srv.SetCurrentPosition(ctx, a.position); err != nil {
 			return err
 		}
 		if a.delay > 0 {
@@ -357,8 +357,8 @@ func (b *demoButton) execute(tune func(switchServer), actions []switchAction) er
 // simulateLongPress holds the button at position for duration, after
 // setting the long-press delay to delay (0 keeps it). Mirrors matter.js
 // SwitchSimulator.simulateLongPress (SwitchSimulator.ts:81-92).
-func (b *demoButton) simulateLongPress(position uint8, delay, duration time.Duration) error {
-	err := b.execute(func(t switchServer) {
+func (b *demoButton) simulateLongPress(ctx context.Context, position uint8, delay, duration time.Duration) error {
+	err := b.execute(ctx, func(t switchServer) {
 		if delay > 0 {
 			t.SetLongPressDelay(delay)
 		}
@@ -373,7 +373,7 @@ func (b *demoButton) simulateLongPress(position uint8, delay, duration time.Dura
 // released for released between the presses, after setting the
 // multi-press delay to released + 500 ms. Mirrors matter.js
 // SwitchSimulator.simulateMultiPress (SwitchSimulator.ts:111-139).
-func (b *demoButton) simulateMultiPress(position uint8, n int, pressed, released time.Duration) error {
+func (b *demoButton) simulateMultiPress(ctx context.Context, position uint8, n int, pressed, released time.Duration) error {
 	actions := make([]switchAction, 0, 2*n)
 	for i := range n {
 		actions = append(actions, switchAction{position: position, delay: pressed})
@@ -382,7 +382,7 @@ func (b *demoButton) simulateMultiPress(position uint8, n int, pressed, released
 		}
 	}
 	actions = append(actions, switchAction{position: 0})
-	err := b.execute(func(t switchServer) { t.SetMultiPressDelay(released + 500*time.Millisecond) }, actions)
+	err := b.execute(ctx, func(t switchServer) { t.SetMultiPressDelay(released + 500*time.Millisecond) }, actions)
 	if err == nil {
 		slog.Info("button.press", slog.String("device", b.name), slog.Int("presses", n))
 	}
@@ -392,14 +392,14 @@ func (b *demoButton) simulateMultiPress(position uint8, n int, pressed, released
 // simulateIdle returns the button to its idle position, then resets the
 // server's press state. Mirrors matter.js support/chip-testing/src/
 // AllClustersTestInstance.ts:179-185 (simulateSwitchIdle).
-func (b *demoButton) simulateIdle() error {
-	if err := b.execute(nil, []switchAction{{position: 0}}); err != nil {
+func (b *demoButton) simulateIdle(ctx context.Context) error {
+	if err := b.execute(ctx, nil, []switchAction{{position: 0}}); err != nil {
 		return err
 	}
 	b.mu.Lock()
 	srv := b.srv
 	b.mu.Unlock()
-	srv.ResetState()
+	srv.ResetState(ctx)
 	return nil
 }
 
@@ -502,12 +502,12 @@ func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
 }
 
 // device builds the air quality sensor with its declarations.
-func (a *demoAirQualitySensor) device(opts device.Options) (*device.AirQualitySensor, error) {
+func (a *demoAirQualitySensor) device(ctx context.Context, opts device.Options) (*device.AirQualitySensor, error) {
 	decls, err := a.declarations()
 	if err != nil {
 		return nil, err
 	}
-	return device.NewAirQualitySensor(context.Background(), opts, decls...)
+	return device.NewAirQualitySensor(ctx, opts, decls...)
 }
 
 // --- device: a soil moisture sensor -------------------------------------------
@@ -546,12 +546,12 @@ func newDemoSoilSensor(name string) *demoSoilSensor {
 }
 
 // device builds the SoilSensor.
-func (s *demoSoilSensor) device(opts device.Options) (*device.SoilSensor, error) {
+func (s *demoSoilSensor) device(ctx context.Context, opts device.Options) (*device.SoilSensor, error) {
 	limits := demoSoilLimits()
 	s.mu.RLock()
 	value := s.value
 	s.mu.RUnlock()
-	d, err := device.NewSoilSensor(context.Background(), opts, soildef.Declare{
+	d, err := device.NewSoilSensor(ctx, opts, soildef.Declare{
 		Initial: soildef.Patch{SoilMoistureMeasurementLimits: &limits, SoilMoistureMeasuredValue: new(spec.NullableOf(value))},
 	})
 	if err != nil {
@@ -567,7 +567,7 @@ func (s *demoSoilSensor) device(opts device.Options) (*device.SoilSensor, error)
 // subscribers. A reading outside the limits is ignored, as the module's
 // soil server ignores it (cluster/measurement soil.go measured): the
 // sensor keeps the reading it had.
-func (s *demoSoilSensor) reportFromDevice(value *uint8) {
+func (s *demoSoilSensor) reportFromDevice(ctx context.Context, value *uint8) {
 	limits := demoSoilLimits()
 	if value != nil && (int64(*value) < limits.MinMeasuredValue || int64(*value) > limits.MaxMeasuredValue) {
 		slog.Info("sensor.ignored", slog.String("device", s.name), slog.Int("value", int(*value)))
@@ -584,7 +584,7 @@ func (s *demoSoilSensor) reportFromDevice(value *uint8) {
 		slog.Info("sensor.reported", slog.String("device", s.name), slog.Int("value", int(*value)))
 	}
 	if srv != nil {
-		if err := srv.Set(patch); err != nil {
+		if err := srv.Set(ctx, patch); err != nil {
 			slog.Warn("sensor.publish", slog.String("device", s.name), slog.Any("err", err))
 		}
 	}
@@ -607,11 +607,11 @@ func newDemoContactSensor(name string) *demoContactSensor {
 }
 
 // device builds the ContactSensor.
-func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, error) {
+func (c *demoContactSensor) device(ctx context.Context, opts device.Options) (*device.ContactSensor, error) {
 	closed := c.state()
 	levels, level := uint8(3), uint8(1)
 	visual := bscdef.AlarmModeVisual
-	d, err := device.NewContactSensor(context.Background(), opts,
+	d, err := device.NewContactSensor(ctx, opts,
 		bsdef.Declare{Features: bsdef.FeatureChangeEvent, Initial: bsdef.Patch{StateValue: &closed}},
 		bscdef.Declare{
 			Features: bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual | bscdef.FeatureAlarmSuppress,
@@ -625,7 +625,7 @@ func (c *demoContactSensor) device(opts device.Options) (*device.ContactSensor, 
 		return nil, err
 	}
 	state := d.BooleanState()
-	c.bind(func(v bool) error { return state.Set(bsdef.Patch{StateValue: &v}) })
+	c.bind(func(v bool) error { return state.Set(ctx, bsdef.Patch{StateValue: &v}) })
 	c.mu.Lock()
 	c.config = d.BooleanStateConfiguration()
 	c.mu.Unlock()
@@ -676,10 +676,10 @@ func batteryDeclaration(percent float64) device.Declaration {
 
 // powerSourceEndpointList sets a PowerSource's EndpointList to the
 // endpoint the node serves it under, once the node has numbered it.
-func powerSourceEndpointList(d *device.PowerSource) error {
+func powerSourceEndpointList(ctx context.Context, d *device.PowerSource) error {
 	n, ok := d.EndpointNumber()
 	if !ok {
 		return errors.New("the power source has no endpoint number yet")
 	}
-	return d.PowerSource().Set(psdef.Patch{EndpointList: &[]datatype.EndpointNumber{n}})
+	return d.PowerSource().Set(ctx, psdef.Patch{EndpointList: &[]datatype.EndpointNumber{n}})
 }

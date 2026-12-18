@@ -115,7 +115,7 @@ func newDemoWasher(name string) *demoWasher { return &demoWasher{name: name} }
 // device builds the washer: OperationalState with the four commands, the
 // three phases, CountdownTime and OperationCompletion; the four
 // programmes; spin speeds and rinses.
-func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) {
+func (w *demoWasher) device(ctx context.Context, opts device.Options) (*device.LaundryWasher, error) {
 	states := []opdef.OperationalStateStruct{
 		{OperationalStateId: opdef.OperationalStateStopped},
 		{OperationalStateId: opdef.OperationalStateRunning},
@@ -134,7 +134,7 @@ func (w *demoWasher) device(opts device.Options) (*device.LaundryWasher, error) 
 	speeds, spin := []string{"Off", "400", "800", "1200"}, uint8(2)
 	rinses := []lwcdef.NumberOfRinsesEnum{lwcdef.NumberOfRinsesNone, lwcdef.NumberOfRinsesNormal, lwcdef.NumberOfRinsesExtra}
 	rinse := lwcdef.NumberOfRinsesNormal
-	d, err := device.NewLaundryWasher(context.Background(), opts,
+	d, err := device.NewLaundryWasher(ctx, opts,
 		opdef.Declare{
 			CommandHandler: w,
 			Commands:       opdef.Commands{Pause: true, Resume: true, Start: true, Stop: true},
@@ -181,8 +181,8 @@ func (w *demoWasher) server() *opdef.Server {
 }
 
 // setCountdown sets CountdownTime; nil is null.
-func (w *demoWasher) setCountdown(seconds *uint32) error {
-	return w.server().Set(opdef.Patch{CountdownTime: new(spec.NullableOf(seconds))})
+func (w *demoWasher) setCountdown(ctx context.Context, seconds *uint32) error {
+	return w.server().Set(ctx, opdef.Patch{CountdownTime: new(spec.NullableOf(seconds))})
 }
 
 // Pause, Stop, Start and Resume implement [opdef.CommandHandler]. The
@@ -209,7 +209,7 @@ func (w *demoWasher) Resume(ctx context.Context) (opdef.ErrorStateStruct, error)
 
 // operate runs one command: the washer's state machine keys its moves by
 // the command.
-func (w *demoWasher) operate(_ context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
+func (w *demoWasher) operate(ctx context.Context, cmd datatype.CommandID) (opdef.ErrorStateStruct, error) {
 	var next opdef.OperationalStateEnum
 	switch cmd {
 	case opdef.CmdStart, opdef.CmdResume:
@@ -263,11 +263,11 @@ func (w *demoWasher) operate(_ context.Context, cmd datatype.CommandID) (opdef.E
 	}
 	w.mu.Unlock()
 	ops := w.server()
-	if err := ops.Set(opdef.Patch{OperationalState: &next}); err != nil {
+	if err := ops.Set(ctx, opdef.Patch{OperationalState: &next}); err != nil {
 		return opdef.ErrorStateStruct{}, err
 	}
 	if completion != nil {
-		if err := mountedOnly(ops.RecordOperationCompletion(*completion)); err != nil {
+		if err := mountedOnly(ops.RecordOperationCompletion(ctx, *completion)); err != nil {
 			return opdef.ErrorStateStruct{}, err
 		}
 	}
@@ -278,13 +278,13 @@ func (w *demoWasher) operate(_ context.Context, cmd datatype.CommandID) (opdef.E
 		w.mu.Lock()
 		remaining := w.remaining
 		w.mu.Unlock()
-		_ = w.setCountdown(&remaining)
-		w.startCountdown()
+		_ = w.setCountdown(ctx, &remaining)
+		w.startCountdown(ctx)
 	case opdef.OperationalStatePaused:
 		w.stopCountdown()
 	default:
 		w.stopCountdown()
-		_ = w.setCountdown(nil)
+		_ = w.setCountdown(ctx, nil)
 	}
 	slog.Info("washer.state", slog.String("device", w.name), slog.Int("state", int(next)))
 	return opdef.ErrorStateStruct{}, nil
@@ -292,7 +292,7 @@ func (w *demoWasher) operate(_ context.Context, cmd datatype.CommandID) (opdef.E
 
 // startCountdown counts CountdownTime down once a second until the cycle
 // stops or pauses; it does nothing when already counting.
-func (w *demoWasher) startCountdown() {
+func (w *demoWasher) startCountdown(ctx context.Context) {
 	w.mu.Lock()
 	if w.ticking != nil {
 		w.mu.Unlock()
@@ -302,6 +302,7 @@ func (w *demoWasher) startCountdown() {
 	w.ticking = stop
 	w.mu.Unlock()
 	go func() {
+		armed := context.WithoutCancel(ctx) // runs after the call returned: its values, not its cancellation
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 		for {
@@ -309,7 +310,7 @@ func (w *demoWasher) startCountdown() {
 			case <-stop:
 				return
 			case <-tick.C:
-				if !w.countdownTick(stop) {
+				if !w.countdownTick(armed, stop) {
 					return
 				}
 			}
@@ -321,7 +322,7 @@ func (w *demoWasher) startCountdown() {
 // channel is stop: false, and nothing written, once that goroutine is no
 // longer the counting one — a tick that fired before a stopCountdown and
 // runs after it.
-func (w *demoWasher) countdownTick(stop chan struct{}) bool {
+func (w *demoWasher) countdownTick(ctx context.Context, stop chan struct{}) bool {
 	w.countMu.Lock()
 	defer w.countMu.Unlock()
 	w.mu.Lock()
@@ -334,7 +335,7 @@ func (w *demoWasher) countdownTick(stop chan struct{}) bool {
 	}
 	remaining := w.remaining
 	w.mu.Unlock()
-	_ = w.setCountdown(&remaining)
+	_ = w.setCountdown(ctx, &remaining)
 	return true
 }
 
@@ -366,7 +367,7 @@ func (w *demoWasher) ChangeToMode(_ context.Context, newMode uint8) (status lwmd
 
 // reportError is the device reporting a fault: OperationalState goes to
 // Error and the OperationalError event fires (the server does both).
-func (w *demoWasher) reportError(id opdef.ErrorStateEnum) error {
+func (w *demoWasher) reportError(ctx context.Context, id opdef.ErrorStateEnum) error {
 	ops := w.server()
 	if ops == nil {
 		return errNotBuilt
@@ -378,22 +379,22 @@ func (w *demoWasher) reportError(id opdef.ErrorStateEnum) error {
 	w.startBlocked = id != opdef.ErrorStateNoError
 	w.mu.Unlock()
 	slog.Info("washer.error", slog.String("device", w.name), slog.Int("error_state", int(id)))
-	return ops.Set(opdef.Patch{OperationalError: &opdef.ErrorStateStruct{ErrorStateId: id}})
+	return ops.Set(ctx, opdef.Patch{OperationalError: &opdef.ErrorStateStruct{ErrorStateId: id}})
 }
 
 // reportState is the device moving its own cycle (the app pipe's
 // OperationalStateChange).
-func (w *demoWasher) reportState(st opdef.OperationalStateEnum) error {
+func (w *demoWasher) reportState(ctx context.Context, st opdef.OperationalStateEnum) error {
 	ops := w.server()
 	if ops == nil {
 		return errNotBuilt
 	}
-	return ops.Set(opdef.Patch{OperationalState: &st})
+	return ops.Set(ctx, opdef.Patch{OperationalState: &st})
 }
 
 // reportCompletion is the device finishing its cycle: the OperationCompletion
 // event, then Stopped with no countdown.
-func (w *demoWasher) reportCompletion() error {
+func (w *demoWasher) reportCompletion(ctx context.Context) error {
 	ops := w.server()
 	if ops == nil {
 		return errNotBuilt
@@ -402,16 +403,16 @@ func (w *demoWasher) reportCompletion() error {
 	w.mu.Lock()
 	w.running = false
 	w.mu.Unlock()
-	if err := mountedOnly(ops.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)})); err != nil {
+	if err := mountedOnly(ops.RecordOperationCompletion(ctx, opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)})); err != nil {
 		return err
 	}
-	if err := ops.Set(opdef.Patch{OperationalError: &opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateNoError}}); err != nil {
+	if err := ops.Set(ctx, opdef.Patch{OperationalError: &opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateNoError}}); err != nil {
 		return err
 	}
-	_ = w.setCountdown(nil)
+	_ = w.setCountdown(ctx, nil)
 	slog.Info("washer.complete", slog.String("device", w.name))
 	stopped := opdef.OperationalStateStopped
-	return ops.Set(opdef.Patch{OperationalState: &stopped})
+	return ops.Set(ctx, opdef.Patch{OperationalState: &stopped})
 }
 
 // --- device: a robotic vacuum cleaner ---------------------------------------
@@ -498,13 +499,13 @@ func (v *demoVacuum) device() *device.RoboticVacuumCleaner {
 }
 
 // state is the robot's current OperationalState.
-func (v *demoVacuum) state() rvcopdef.OperationalStateEnum {
-	return v.device().RvcOperationalState().Get().OperationalState
+func (v *demoVacuum) state(ctx context.Context) rvcopdef.OperationalStateEnum {
+	return v.device().RvcOperationalState().Get(ctx).OperationalState
 }
 
 // setState moves the robot's OperationalState.
-func (v *demoVacuum) setState(st rvcopdef.OperationalStateEnum) error {
-	return v.device().RvcOperationalState().Set(rvcopdef.Patch{OperationalState: &st})
+func (v *demoVacuum) setState(ctx context.Context, st rvcopdef.OperationalStateEnum) error {
+	return v.device().RvcOperationalState().Set(ctx, rvcopdef.Patch{OperationalState: &st})
 }
 
 // Pause, Resume and GoHome implement [rvcopdef.CommandHandler], as
@@ -527,9 +528,9 @@ func (v *demoVacuum) GoHome(ctx context.Context) (rvcopdef.ErrorStateStruct, err
 
 // operate runs one command: the vacuum's state machine keys its moves by
 // the command.
-func (v *demoVacuum) operate(_ context.Context, cmd datatype.CommandID) (rvcopdef.ErrorStateStruct, error) {
+func (v *demoVacuum) operate(ctx context.Context, cmd datatype.CommandID) (rvcopdef.ErrorStateStruct, error) {
 	var next rvcopdef.OperationalStateEnum
-	current := v.state()
+	current := v.state(ctx)
 	invalid := rvcopdef.ErrorStateStruct{ErrorStateId: rvcopdef.ErrorStateCommandInvalidInState}
 	switch cmd {
 	case rvcopdef.CmdPause:
@@ -551,7 +552,7 @@ func (v *demoVacuum) operate(_ context.Context, cmd datatype.CommandID) (rvcopde
 	v.paused = next == rvcopdef.OperationalStatePaused
 	v.mu.Unlock()
 	slog.Info("vacuum.state", slog.String("device", v.name), slog.Int("state", int(next)))
-	if err := v.setState(next); err != nil {
+	if err := v.setState(ctx, next); err != nil {
 		return rvcopdef.ErrorStateStruct{}, err
 	}
 	return rvcopdef.ErrorStateStruct{}, nil
@@ -563,7 +564,7 @@ func (v *demoVacuum) operate(_ context.Context, cmd datatype.CommandID) (rvcopde
 // Mapping cannot be entered while cleaning (InvalidInMode).
 type rvcRunChanger struct{ v *demoVacuum }
 
-func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status rvcrdef.ModeChangeStatus, text string, err error) {
+func (c rvcRunChanger) ChangeToMode(ctx context.Context, newMode uint8) (status rvcrdef.ModeChangeStatus, text string, err error) {
 	v := c.v
 	v.mu.Lock()
 	current := v.runMode
@@ -585,7 +586,7 @@ func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status rv
 	v.mu.Unlock()
 	slog.Info("vacuum.run_mode", slog.String("device", v.name), slog.Int("mode", int(newMode)))
 	if next != nil {
-		if err := v.setState(*next); err != nil {
+		if err := v.setState(ctx, *next); err != nil {
 			return rvcrdef.ModeChangeStatusGenericFailure, "", err
 		}
 	}
@@ -596,6 +597,7 @@ func (c rvcRunChanger) ChangeToMode(_ context.Context, newMode uint8) (status rv
 		// enables the event, TestRvcOperationalStateServer.ts).
 		d := v.device()
 		if err := mountedOnly(d.RvcOperationalState().RecordOperationCompletion(
+			ctx,
 			rvcopdef.OperationCompletionEvent{CompletionErrorCode: uint8(rvcopdef.ErrorStateNoError)})); err != nil {
 			return rvcrdef.ModeChangeStatusGenericFailure, "", err
 		}
@@ -622,39 +624,39 @@ func (c rvcCleanChanger) ChangeToMode(_ context.Context, newMode uint8) (status 
 
 // setRunMode sets the robot's RvcRunMode CurrentMode as the device's own
 // report.
-func (v *demoVacuum) setRunMode(mode uint8) error {
+func (v *demoVacuum) setRunMode(ctx context.Context, mode uint8) error {
 	v.mu.Lock()
 	v.runMode = mode
 	v.mu.Unlock()
-	return v.device().RvcRunMode().Set(rvcrdef.Patch{CurrentMode: &mode})
+	return v.device().RvcRunMode().Set(ctx, rvcrdef.Patch{CurrentMode: &mode})
 }
 
 // reportDocked is the robot arriving at its dock after GoHome.
-func (v *demoVacuum) reportDocked() error {
+func (v *demoVacuum) reportDocked(ctx context.Context) error {
 	if v.device() == nil {
 		return errNotBuilt
 	}
-	if err := v.setRunMode(rvcIdle); err != nil {
+	if err := v.setRunMode(ctx, rvcIdle); err != nil {
 		return err
 	}
 	slog.Info("vacuum.docked", slog.String("device", v.name))
 	// matter.js RvcTestInstance "docked": the robot charges on the dock.
-	return v.setState(rvcopdef.OperationalStateCharging)
+	return v.setState(ctx, rvcopdef.OperationalStateCharging)
 }
 
 // reportError is the robot reporting a fault (stuck, dust bin full, …).
-func (v *demoVacuum) reportError(id rvcopdef.ErrorStateEnum) error {
+func (v *demoVacuum) reportError(ctx context.Context, id rvcopdef.ErrorStateEnum) error {
 	d := v.device()
 	if d == nil {
 		return errNotBuilt
 	}
 	slog.Info("vacuum.error", slog.String("device", v.name), slog.Int("error_state", int(id)))
-	return d.RvcOperationalState().Set(rvcopdef.Patch{OperationalError: &rvcopdef.ErrorStateStruct{ErrorStateId: id}})
+	return d.RvcOperationalState().Set(ctx, rvcopdef.Patch{OperationalError: &rvcopdef.ErrorStateStruct{ErrorStateId: id}})
 }
 
 // reset is the rvc-app's Reset: Stopped, run mode Idle, no error — matter.js
 // RvcTestInstance "reset".
-func (v *demoVacuum) reset() error {
+func (v *demoVacuum) reset(ctx context.Context) error {
 	d := v.device()
 	if d == nil {
 		return errNotBuilt
@@ -662,23 +664,23 @@ func (v *demoVacuum) reset() error {
 	v.mu.Lock()
 	v.paused = false
 	v.mu.Unlock()
-	if err := v.setRunMode(rvcIdle); err != nil {
+	if err := v.setRunMode(ctx, rvcIdle); err != nil {
 		return err
 	}
-	if err := d.RvcOperationalState().Set(rvcopdef.Patch{OperationalError: &rvcopdef.ErrorStateStruct{}}); err != nil {
+	if err := d.RvcOperationalState().Set(ctx, rvcopdef.Patch{OperationalError: &rvcopdef.ErrorStateStruct{}}); err != nil {
 		return err
 	}
-	return v.setState(rvcopdef.OperationalStateStopped)
+	return v.setState(ctx, rvcopdef.OperationalStateStopped)
 }
 
 // reportState is a dock report of the rvc-app's pipe — ChargerFound and
 // Charging (Charging), Charged (Docked).
-func (v *demoVacuum) reportState(st rvcopdef.OperationalStateEnum) error {
+func (v *demoVacuum) reportState(ctx context.Context, st rvcopdef.OperationalStateEnum) error {
 	if v.device() == nil {
 		return errNotBuilt
 	}
 	slog.Info("vacuum.dock", slog.String("device", v.name), slog.Int("state", int(st)))
-	return v.setState(st)
+	return v.setState(ctx, st)
 }
 
 // --- device: a refrigerator ------------------------------------------------
@@ -755,7 +757,7 @@ func (r *demoFridge) ChangeToMode(_ context.Context, newMode uint8) (status rtcc
 // AllClustersCommandDelegate.cpp SetRefrigeratorDoorStatusHandler at the
 // harness pin): a closed door sets Mask to 0 (which clears State); an open
 // one sets Mask and State to DoorOpen.
-func (r *demoFridge) reportDoor(open bool) error {
+func (r *demoFridge) reportDoor(ctx context.Context, open bool) error {
 	r.mu.Lock()
 	alarm := r.alarm
 	r.mu.Unlock()
@@ -765,18 +767,18 @@ func (r *demoFridge) reportDoor(open bool) error {
 	slog.Info("fridge.door", slog.String("device", r.name), slog.Bool("open", open))
 	if !open {
 		var none rfadef.AlarmBitmap
-		return alarm.Set(rfadef.Patch{Mask: &none})
+		return alarm.Set(ctx, rfadef.Patch{Mask: &none})
 	}
 	mask, state := fridgeDoorOpen, fridgeDoorOpen
-	return alarm.Set(rfadef.Patch{Mask: &mask, State: &state})
+	return alarm.Set(ctx, rfadef.Patch{Mask: &mask, State: &state})
 }
 
 // device builds the fridge with its cooling compartment as a part: a
 // TemperatureControlledCabinet stating the Cooler condition the
 // Refrigerator requires of a descendant.
-func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
+func (r *demoFridge) device(ctx context.Context, opts device.Options) (*device.Refrigerator, error) {
 	auto, supported, mask := fridgeAuto, fridgeDoorOpen, fridgeDoorOpen
-	fridge, err := device.NewRefrigerator(context.Background(), opts,
+	fridge, err := device.NewRefrigerator(ctx, opts,
 		rtccdef.Declare{ModeChanger: r, Initial: rtccdef.Patch{SupportedModes: fridgeModes(), CurrentMode: &auto}},
 		rfadef.Declare{Initial: rfadef.Patch{Supported: &supported, Mask: &mask}})
 	if err != nil {
@@ -785,7 +787,7 @@ func (r *demoFridge) device(opts device.Options) (*device.Refrigerator, error) {
 	r.mu.Lock()
 	r.alarm = fridge.RefrigeratorAlarm()
 	r.mu.Unlock()
-	cabinet, err := device.NewTemperatureControlledCabinet(context.Background(), partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
+	cabinet, err := device.NewTemperatureControlledCabinet(ctx, partOf(opts, "demo:fridge:cabinet", conditionCooler), r.cabinet.declarations()...)
 	if err != nil {
 		return nil, err
 	}

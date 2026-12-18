@@ -44,7 +44,7 @@ func TestThermostatDeclaresSuggestions(t *testing.T) {
 		t.Fatalf("TSUGGEST without any register row: %v", err)
 	}
 	srv := d.Thermostat()
-	if got := srv.Get().MaxThermostatSuggestions; got != limit {
+	if got := srv.Get(context.Background()).MaxThermostatSuggestions; got != limit {
 		t.Errorf("MaxThermostatSuggestions %d, want %d", got, limit)
 	}
 	add := func() (any, error) {
@@ -65,7 +65,7 @@ func TestThermostatDeclaresSuggestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := srv.Get()
+	st := srv.Get(context.Background())
 	if r, ok := resp.(thermostatdef.AddThermostatSuggestionResponse); !ok || st.CurrentThermostatSuggestion == nil || st.CurrentThermostatSuggestion.UniqueId != r.UniqueId {
 		t.Errorf("response %+v, current %+v", resp, st.CurrentThermostatSuggestion)
 	}

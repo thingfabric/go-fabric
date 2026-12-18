@@ -110,7 +110,7 @@ func NewBorderRouter(c *Client, cfg BorderRouterConfig) (*BorderRouter, error) {
 func (b *BorderRouter) Client() *Client { return b.c }
 
 // BorderRouterName implements [threadborderroutermanagement.BorderRouter].
-func (b *BorderRouter) BorderRouterName() string { return b.cfg.Name }
+func (b *BorderRouter) BorderRouterName(context.Context) string { return b.cfg.Name }
 
 // BorderAgentID implements [threadborderroutermanagement.BorderRouter]: /node/ba-id
 // (GetBorderAgentId, :66-86).

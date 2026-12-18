@@ -33,14 +33,16 @@ import (
 // duration after an Open, so AutoCloseTime is served.
 type timedValve struct{}
 
-func (timedValve) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (timedValve) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	return valvedef.ValveStateOpen, true
 }
 
-func (timedValve) TargetState() (valvedef.ValveStateEnum, bool) { return valvedef.ValveStateOpen, true }
-func (timedValve) OpenDuration() (uint32, bool)                 { return 600, true }
-func (timedValve) RemainingDuration() (uint32, bool)            { return 600, true }
-func (timedValve) DefaultOpenDuration() (uint32, bool)          { return 600, true }
+func (timedValve) TargetState(context.Context) (valvedef.ValveStateEnum, bool) {
+	return valvedef.ValveStateOpen, true
+}
+func (timedValve) OpenDuration(context.Context) (uint32, bool)        { return 600, true }
+func (timedValve) RemainingDuration(context.Context) (uint32, bool)   { return 600, true }
+func (timedValve) DefaultOpenDuration(context.Context) (uint32, bool) { return 600, true }
 func (timedValve) SetDefaultOpenDuration(context.Context, *uint32) error {
 	return nil
 }

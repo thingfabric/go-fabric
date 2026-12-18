@@ -4,6 +4,7 @@
 package fabrictest_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -75,7 +76,7 @@ func TestControllerAttestationStore(t *testing.T) {
 			site := fabrictest.NewSite(t, fabrictest.Options{})
 			var seen []attestation.Finding
 			_ = site.CommissionedPair(fabrictest.PairOptions{Controller: c.opts, Commission: fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-				o.OnAttestationFailure = attestation.Policy{Decide: func(f []attestation.Finding) (bool, string, error) {
+				o.OnAttestationFailure = attestation.Policy{Decide: func(ctx context.Context, f []attestation.Finding) (bool, string, error) {
 					seen = f
 					return true, "", nil
 				}}

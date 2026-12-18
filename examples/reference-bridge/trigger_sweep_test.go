@@ -140,7 +140,7 @@ func TestEveryTriggerAtEveryLevelAnswersWithoutPanic(t *testing.T) {
 		for _, tr := range sweptTriggers {
 			f := newFleet()
 			f.surface = surface.Policies{Level: level}
-			if _, err := f.endpoints(); err != nil {
+			if _, err := f.endpoints(t.Context()); err != nil {
 				t.Fatalf("level %q: endpoints: %v", level, err)
 			}
 			func() {
@@ -212,11 +212,11 @@ func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(saved) })
 	e := newDemoEsa("Charger ESA")
-	if _, err := e.device(bridged("esa", e.name)); err != nil {
+	if _, err := e.device(t.Context(), bridged("esa", e.name)); err != nil {
 		t.Fatal(err)
 	}
 	for _, tr := range []uint64{triggerDemPowerAdjustment, triggerDemPowerAdjustmentClear, triggerDemPausableClear, triggerDemForecastAdjustmentClear, triggerDemConstraintBasedAdjustmentClear} {
-		e.testEventTrigger(tr)
+		e.testEventTrigger(t.Context(), tr)
 	}
 	if strings.Contains(logs.String(), "evse.dem.capability") {
 		t.Fatalf("the ESA was handed a capability it does not serve:\n%s", logs.String())
@@ -234,7 +234,7 @@ func TestStateForecastEsaTakesNoPowerAdjustmentCapability(t *testing.T) {
 func TestWithheldDevicesHandleNoTrigger(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	handlers := map[string]func(uint64) bool{
+	handlers := map[string]func(context.Context, uint64) bool{
 		"demoGarage":          f.garage.testEventTrigger,
 		"demoMeter":           f.meter.testEventTrigger,
 		"demoEnergyTariff":    f.energyTariff.testEventTrigger,
@@ -242,7 +242,7 @@ func TestWithheldDevicesHandleNoTrigger(t *testing.T) {
 	}
 	for name, handle := range handlers {
 		for _, tr := range sweptTriggers {
-			if handle(tr.v) {
+			if handle(t.Context(), tr.v) {
 				t.Errorf("withheld %s handled %s (%#x)", name, tr.name, tr.v)
 			}
 		}

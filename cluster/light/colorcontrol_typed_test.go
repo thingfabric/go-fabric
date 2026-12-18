@@ -37,7 +37,7 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedColorControl(t)
 	var changes [][]datatype.AttributeID
-	unsubscribe := s.OnChanged(func(_ ccdef.State, change contract.Change) {
+	unsubscribe := s.OnChanged(func(_ context.Context, _ ccdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})

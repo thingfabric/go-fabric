@@ -256,7 +256,7 @@ func run() error { //nolint:funlen // the composition root: one sequential pass,
 	}
 	started = true
 	// The PowerSource parts name their own endpoint, numbered now.
-	if err := devices.numberPowerSources(); err != nil {
+	if err := devices.numberPowerSources(ctx); err != nil {
 		logger.Warn("powersource.endpointlist", slog.Any("err", err))
 	}
 	if err := printPairingInfo(n, discriminator, passcode); err != nil {
@@ -464,7 +464,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	if err != nil {
 		return nil, err
 	}
-	n.OnHealthSample(func(s node.HealthSample) {
+	n.OnHealthSample(func(ctx context.Context, s node.HealthSample) {
 		if !s.Healthy {
 			cfg.Logger.Warn("health.listener", slog.String("note", s.Note))
 		}
@@ -497,7 +497,7 @@ func assemble(ctx context.Context, devices *fleet, cfg node.Config, applier *ota
 	}
 	devices.thermostat.attachStore(store.NewThermostatPresetStore(n.Store(), thermostatStoreKey), n.Store())
 
-	eps, err := devices.endpoints() //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
+	eps, err := devices.endpoints(ctx) //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
 	if err != nil {
 		return nil, err
 	}

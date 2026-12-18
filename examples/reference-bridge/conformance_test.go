@@ -172,7 +172,7 @@ const onOffTick = 100 * time.Millisecond
 func testLight(t *testing.T, name string) (*demoLight, *onoffdef.Server) {
 	t.Helper()
 	light := newDemoLight(name)
-	dev, err := light.device(bridged(name, name))
+	dev, err := light.device(t.Context(), bridged(name, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		light, srv := testLight(t, "timed")
 		var reportedMu sync.Mutex
 		var reported [][]datatype.AttributeID
-		srv.OnChanged(func(_ onoffdef.State, change contract.Change) {
+		srv.OnChanged(func(ctx context.Context, _ onoffdef.State, change contract.Change) {
 			ids := change.Attributes
 			reportedMu.Lock()
 			reported = append(reported, ids)
@@ -200,7 +200,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 			onoffdef.OnWithTimedOffRequest{OnTime: 3}); err != nil {
 			t.Fatalf("OnWithTimedOff: %v", err)
 		}
-		if !light.isOn() {
+		if !light.isOn(t.Context()) {
 			t.Fatal("OnWithTimedOff left the light off")
 		}
 		if v, _ := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnTime); v != uint16(3) {
@@ -211,7 +211,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		// still on one nanosecond before the third tick and off at it.
 		time.Sleep(3*onOffTick - time.Nanosecond)
 		synctest.Wait()
-		if !light.isOn() {
+		if !light.isOn(t.Context()) {
 			t.Fatal("the light turned off before the OnTime countdown elapsed")
 		}
 		if v, _ := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnTime); v != uint16(1) {
@@ -219,7 +219,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		}
 		time.Sleep(time.Nanosecond)
 		synctest.Wait()
-		if light.isOn() {
+		if light.isOn(t.Context()) {
 			t.Fatal("the light is still on after OnWithTimedOff(OnTime=3 tenths) elapsed")
 		}
 		if v, _ := srv.Underlying().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnTime); v != uint16(0) {
@@ -251,7 +251,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 		}
 		var reportedMu sync.Mutex
 		var reported [][]datatype.AttributeID
-		srv.OnChanged(func(_ onoffdef.State, change contract.Change) {
+		srv.OnChanged(func(ctx context.Context, _ onoffdef.State, change contract.Change) {
 			ids := change.Attributes
 			reportedMu.Lock()
 			reported = append(reported, ids)
@@ -282,13 +282,13 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	t.Parallel()
 	light := newDemoCeilingLight("ceiling")
-	dev, err := light.device(bridged("ceiling", "ceiling"))
+	dev, err := light.device(t.Context(), bridged("ceiling", "ceiling"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := dev.Server(onoffdef.ClusterID)
 	reads := 0
-	light.OnMatterValueChanged(func() {
+	light.OnMatterValueChanged(func(context.Context) {
 		if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), onoffdef.AttrOnTime); ok {
 			reads++
 		}
@@ -317,7 +317,7 @@ func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 	t.Parallel()
 	light := newDemoLight("kept")
-	dev, err := light.device(bridged("kept", "kept"))
+	dev, err := light.device(t.Context(), bridged("kept", "kept"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,28 +339,28 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		v := newDemoValve("travel", 600)
 		var notified atomic.Int32
-		v.OnMatterValueChanged(func() { notified.Add(1) })
+		v.OnMatterValueChanged(func(context.Context) { notified.Add(1) })
 		if err := v.Open(context.Background(), valveconfigurationandcontrol.OpenRequest{}); err != nil {
 			t.Fatalf("Open: %v", err)
 		}
-		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateTransitioning {
+		if st, _ := v.CurrentState(t.Context()); st != valveconfigurationandcontrol.ValveStateTransitioning {
 			t.Fatalf("CurrentState right after Open = %v, want Transitioning", st)
 		}
-		if tg, ok := v.TargetState(); !ok || tg != valveconfigurationandcontrol.ValveStateOpen {
+		if tg, ok := v.TargetState(t.Context()); !ok || tg != valveconfigurationandcontrol.ValveStateOpen {
 			t.Fatalf("TargetState right after Open = %v/%v, want Open", tg, ok)
 		}
-		if d, ok := v.OpenDuration(); !ok || d != 600 {
+		if d, ok := v.OpenDuration(t.Context()); !ok || d != 600 {
 			t.Fatalf("OpenDuration while travelling open = %v/%v, want 600", d, ok)
 		}
-		if _, ok := v.RemainingDuration(); !ok {
+		if _, ok := v.RemainingDuration(t.Context()); !ok {
 			t.Fatal("RemainingDuration while travelling open is null")
 		}
 		time.Sleep(valveTravel)
 		synctest.Wait()
-		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateOpen {
+		if st, _ := v.CurrentState(t.Context()); st != valveconfigurationandcontrol.ValveStateOpen {
 			t.Fatalf("CurrentState after travel = %v, want Open", st)
 		}
-		if _, ok := v.TargetState(); ok {
+		if _, ok := v.TargetState(t.Context()); ok {
 			t.Fatal("TargetState after travel is still set, want null")
 		}
 		if n := notified.Load(); n != 2 {
@@ -372,10 +372,10 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 		// Closing a closed valve moves nothing.
 		before := notified.Load()
 		_ = v.Close(context.Background())
-		if st, _ := v.CurrentState(); st != valveconfigurationandcontrol.ValveStateClosed {
+		if st, _ := v.CurrentState(t.Context()); st != valveconfigurationandcontrol.ValveStateClosed {
 			t.Fatalf("CurrentState after closing a closed valve = %v, want Closed", st)
 		}
-		if _, ok := v.TargetState(); ok {
+		if _, ok := v.TargetState(t.Context()); ok {
 			t.Fatal("closing a closed valve set a TargetState")
 		}
 		time.Sleep(valveTravel)

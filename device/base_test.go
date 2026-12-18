@@ -68,10 +68,10 @@ func TestBaseOptionalOnEveryType(t *testing.T) {
 			if n := len(ids); n < 2 || ids[n-2] != fixedlabeldef.ClusterID || ids[n-1] != userlabeldef.ClusterID {
 				t.Fatalf("servers %#04x: FixedLabel and UserLabel are not mounted after the type's", ids)
 			}
-			if got := wrapseam.Wrap[fixedlabeldef.Server](d.Server(fixedlabeldef.ClusterID)).Get().LabelList; !slices.Equal(got, fixed) {
+			if got := wrapseam.Wrap[fixedlabeldef.Server](d.Server(fixedlabeldef.ClusterID)).Get(context.Background()).LabelList; !slices.Equal(got, fixed) {
 				t.Errorf("FixedLabel %+v", got)
 			}
-			if got := wrapseam.Wrap[userlabeldef.Server](d.Server(userlabeldef.ClusterID)).Get().LabelList; !slices.Equal(got, user) {
+			if got := wrapseam.Wrap[userlabeldef.Server](d.Server(userlabeldef.ClusterID)).Get(context.Background()).LabelList; !slices.Equal(got, user) {
 				t.Errorf("UserLabel %+v", got)
 			}
 		})

@@ -65,12 +65,12 @@ import (
 func windowStatusOf(d *fabrictest.Device) admdef.CommissioningWindowStatusEnum {
 	w := d.Node().Bridge().CommissioningWindow()
 	switch {
-	case !w.IsOpen():
+	case !w.IsOpen(context.Background()):
 		return admdef.CommissioningWindowStatusWindowNotOpen
 	case w.IsOwnWindow():
 		return admdef.CommissioningWindowStatusBasicWindowOpen
 	default:
-		return w.CurrentWindow().Status
+		return w.CurrentWindow(context.Background()).Status
 	}
 }
 
@@ -238,7 +238,7 @@ func TestCommissioningWindowLifetime(t *testing.T) {
 		p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
 			// The window's onClose: the first close opens the next window
 			// (endCommissioning, then allowBasicCommissioning).
-			cfg.Observers.OnWindowTransition = func(s node.WindowSnapshot) {
+			cfg.Observers.OnWindowTransition = func(_ context.Context, s node.WindowSnapshot) {
 				mu.Lock()
 				armed := dev != nil
 				mu.Unlock()

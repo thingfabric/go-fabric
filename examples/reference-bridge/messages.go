@@ -30,9 +30,10 @@ var matterEpoch = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 type tvMessages struct {
 	logger *slog.Logger
 	// presented and complete are the server's Presented and Complete; a
-	// test sets fakes.
-	presented func(id []byte) bool
-	complete  func(id []byte)
+	// test sets fakes. Each runs under the context PresentMessage armed
+	// its timer with, without its cancellation.
+	presented func(ctx context.Context, id []byte) bool
+	complete  func(ctx context.Context, id []byte)
 
 	mu sync.Mutex
 	// timers is each message's one pending timer, its presentation or
@@ -51,7 +52,7 @@ func newTVMessages(logger *slog.Logger) (*core.Messages, error) {
 		return nil, err
 	}
 	p.presented = srv.Presented
-	p.complete = func(id []byte) { srv.Complete(id, core.MessageOutcome{}) }
+	p.complete = func(ctx context.Context, id []byte) { srv.Complete(ctx, id, core.MessageOutcome{}) }
 	return srv, nil
 }
 
@@ -60,7 +61,10 @@ func newTVMessages(logger *slog.Logger) (*core.Messages, error) {
 // R2-C2-conc-2603): a presentation or completion that fired before
 // CancelMessage or a newer PresentMessage of the id replaced it does
 // nothing.
-func (p *tvMessages) PresentMessage(_ context.Context, msg msgdef.MessageStruct) error {
+func (p *tvMessages) PresentMessage(ctx context.Context, msg msgdef.MessageStruct) error {
+	// The timers run after the command returned: its values, not its
+	// cancellation.
+	armed := context.WithoutCancel(ctx)
 	id := bytes.Clone(msg.MessageId)
 	delay := time.Duration(0)
 	if !msg.StartTime.Null {
@@ -77,7 +81,7 @@ func (p *tvMessages) PresentMessage(_ context.Context, msg msgdef.MessageStruct)
 		}
 		// The server takes the report while its present is still at the
 		// presenter, and applies it once it queued the message.
-		p.presented(id)
+		p.presented(armed, id)
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		// The report ran without p.mu: a cancel or a newer presentation
@@ -98,7 +102,7 @@ func (p *tvMessages) PresentMessage(_ context.Context, msg msgdef.MessageStruct)
 			}
 			p.mu.Unlock()
 			if taken {
-				p.complete(id)
+				p.complete(armed, id)
 			}
 		})
 	})

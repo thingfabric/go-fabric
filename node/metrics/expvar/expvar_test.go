@@ -4,6 +4,7 @@
 package expvarmetrics_test
 
 import (
+	"context"
 	"encoding/json"
 	"expvar"
 	"strconv"
@@ -34,11 +35,11 @@ func TestRoundTrip(t *testing.T) {
 			t.Errorf("%s = %s before any event", name, v.String())
 		}
 	}
-	m.Counter(contract.MetricIMReceived, 2)
-	m.Counter(contract.MetricIMReceived, 3)
-	m.Gauge(contract.MetricSessionsOpen, 4)
-	m.Gauge(contract.MetricSessionsOpen, 1)
-	m.Counter("custom.name", 1)
+	m.Counter(context.Background(), contract.MetricIMReceived, 2)
+	m.Counter(context.Background(), contract.MetricIMReceived, 3)
+	m.Gauge(context.Background(), contract.MetricSessionsOpen, 4)
+	m.Gauge(context.Background(), contract.MetricSessionsOpen, 1)
+	m.Counter(context.Background(), "custom.name", 1)
 	var got int64
 	if err := json.Unmarshal([]byte(expvar.Get(prefix+contract.MetricIMReceived).String()), &got); err != nil || got != 5 {
 		t.Errorf("im.received = %d (%v), want 5", got, err)

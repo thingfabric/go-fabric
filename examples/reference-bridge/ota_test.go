@@ -178,7 +178,7 @@ type otaEvents struct {
 	ids []uint32
 }
 
-func (e *otaEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *otaEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == otadef.ClusterID {
 		e.mu.Lock()
 		e.ids = append(e.ids, uint32(event))
@@ -330,7 +330,7 @@ type startUpEvents struct {
 	n  int
 }
 
-func (e *startUpEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *startUpEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == 0x0028 && event == 0x00 {
 		e.mu.Lock()
 		e.n++

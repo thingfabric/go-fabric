@@ -73,14 +73,14 @@ func TestObserversOnCommissioning(t *testing.T) {
 		recAt  bool
 		doneAt uint8
 	)
-	cfg.Observers.OnFabricAdded = func(info node.FabricInfo) {
+	cfg.Observers.OnFabricAdded = func(_ context.Context, info node.FabricInfo) {
 		mu.Lock()
 		defer mu.Unlock()
 		events = append(events, "added")
 		added = info
 		recAt = hasOperationalRecord(adv)
 	}
-	cfg.Observers.OnCommissioningComplete = func(fabricIndex datatype.FabricIndex) {
+	cfg.Observers.OnCommissioningComplete = func(_ context.Context, fabricIndex datatype.FabricIndex) {
 		mu.Lock()
 		defer mu.Unlock()
 		events = append(events, "complete")
@@ -137,7 +137,7 @@ func TestObserverOnFabricRemoved(t *testing.T) {
 		record  bool
 	}
 	removed := make(chan seen, 1)
-	cfg.Observers.OnFabricRemoved = func(info node.FabricInfo) {
+	cfg.Observers.OnFabricRemoved = func(_ context.Context, info node.FabricInfo) {
 		n := ref.Load()
 		ctx := context.Background()
 		fabrics, _ := n.FabricInfos(ctx)
@@ -198,7 +198,7 @@ func TestObserverOnWindowTransition(t *testing.T) {
 	}
 	var calls atomic.Int32
 	transitions := make(chan seen, 4)
-	cfg.Observers.OnWindowTransition = func(snap node.WindowSnapshot) {
+	cfg.Observers.OnWindowTransition = func(_ context.Context, snap node.WindowSnapshot) {
 		_, _, record := commissionableRecord(adv)
 		transitions <- seen{snap: snap, record: record}
 		if calls.Add(1) == 1 {
@@ -259,7 +259,7 @@ func TestObserveAsyncQueuesInOrder(t *testing.T) {
 	}
 	release := make(chan struct{})
 	seen := make(chan bool, 4)
-	unsubscribe := n.ObserveAsync(node.Observers{OnWindowTransition: func(s node.WindowSnapshot) {
+	unsubscribe := n.ObserveAsync(node.Observers{OnWindowTransition: func(_ context.Context, s node.WindowSnapshot) {
 		<-release
 		seen <- s.Open
 	}})
@@ -281,5 +281,74 @@ func TestObserveAsyncQueuesInOrder(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatalf("transition %d not delivered", i)
 		}
+	}
+}
+
+// TestObserversContext: every observer gets a context first (concept v15
+// §D). The hooks of a controller's request (AddNOC, CommissioningComplete)
+// get the request's context without its cancellation, the hooks no request
+// caused (a session the table opened, a window transition) the node's run
+// values — both carry the HandlerContext hook's values — and a hook queued
+// by ObserveAsync gets the event's context entered, the host's values kept.
+func TestObserversContext(t *testing.T) {
+	t.Parallel()
+	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
+	cfg.HandlerContext = stamped
+	var (
+		mu  sync.Mutex
+		got = map[string]context.Context{}
+	)
+	record := func(event string, ctx context.Context) {
+		mu.Lock()
+		defer mu.Unlock()
+		if _, seen := got[event]; !seen {
+			got[event] = ctx
+		}
+	}
+	cfg.Observers = node.Observers{
+		OnFabricAdded:           func(ctx context.Context, _ node.FabricInfo) { record("fabric_added", ctx) },
+		OnCommissioningComplete: func(ctx context.Context, _ datatype.FabricIndex) { record("commissioning_complete", ctx) },
+		OnSessionOpened:         func(ctx context.Context, _ node.SessionInfo) { record("session_opened", ctx) },
+		OnWindowTransition:      func(ctx context.Context, _ node.WindowSnapshot) { record("window_transition", ctx) },
+	}
+	n := newNode(t, cfg)
+	queued := make(chan context.Context, 1)
+	n.ObserveAsync(node.Observers{OnFabricAdded: func(ctx context.Context, _ node.FabricInfo) {
+		select {
+		case queued <- ctx:
+		default:
+		}
+	}})
+	if err := n.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	c := bridgetest.Dial(t, n.Bridge().LocalAddr(), commissionerOptions())
+	if _, err := c.Commission(t.Context()); err != nil {
+		t.Fatalf("Commission: %v", err)
+	}
+	// Stop returns once every queued call ran.
+	if err := n.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, event := range []string{"fabric_added", "commissioning_complete", "session_opened", "window_transition"} {
+		ctx, ok := got[event]
+		switch {
+		case !ok:
+			t.Errorf("%s: no call", event)
+		case surfaceOf(ctx) != "matter":
+			t.Errorf("%s: surface %q, want the hook's %q", event, surfaceOf(ctx), "matter")
+		case ctx.Done() != nil:
+			t.Errorf("%s: the context can be cancelled", event)
+		}
+	}
+	select {
+	case ctx := <-queued:
+		if surfaceOf(ctx) != "matter" || ctx.Done() != nil {
+			t.Errorf("queued fabric_added: surface %q, cancellable %t; want %q, not cancellable", surfaceOf(ctx), ctx.Done() != nil, "matter")
+		}
+	default:
+		t.Error("queued fabric_added: no call")
 	}
 }

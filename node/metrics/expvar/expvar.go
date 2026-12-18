@@ -14,6 +14,7 @@
 package expvarmetrics
 
 import (
+	"context"
 	"expvar"
 	"sync"
 
@@ -44,10 +45,12 @@ func New(prefix string) *Metrics {
 }
 
 // Counter implements [contract.Metrics]: adds delta to prefix + name.
-func (m *Metrics) Counter(name string, delta int64) { m.intVar(name).Add(delta) }
+// ctx is not read: expvar keeps no exemplar.
+func (m *Metrics) Counter(_ context.Context, name string, delta int64) { m.intVar(name).Add(delta) }
 
-// Gauge implements [contract.Metrics]: sets prefix + name to value.
-func (m *Metrics) Gauge(name string, value int64) { m.intVar(name).Set(value) }
+// Gauge implements [contract.Metrics]: sets prefix + name to value. ctx
+// is not read.
+func (m *Metrics) Gauge(_ context.Context, name string, value int64) { m.intVar(name).Set(value) }
 
 // Value returns the current value of name — what /debug/vars shows for
 // prefix + name.

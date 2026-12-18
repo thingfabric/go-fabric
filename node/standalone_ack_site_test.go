@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestStandaloneAckBeatsTheControllersRetransmit(t *testing.T) {
 	reports := make(chan bool, 16)
 	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
-		Updated: func(r *client.Report) error {
+		Updated: func(_ context.Context, r *client.Report) error {
 			if _, ok := r.Value(ep, onoffdef.ClusterID, onoffdef.AttrOnOff); ok {
 				state, _ := onoffdef.StateFrom(r.Values(ep, onoffdef.ClusterID))
 				reports <- state.OnOff
@@ -61,7 +62,7 @@ func TestStandaloneAckBeatsTheControllersRetransmit(t *testing.T) {
 	defer sub.Close()
 	for i := range 4 {
 		want := i%2 == 0
-		if err := pair.Device.Act(func(*node.Node) error { return light.OnOff().Set(onoffdef.Patch{OnOff: &want}) }); err != nil {
+		if err := pair.Device.Act(func(*node.Node) error { return light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: &want}) }); err != nil {
 			t.Fatal(err)
 		}
 		if err := site.Eventually(ctx, "the report", func() bool {

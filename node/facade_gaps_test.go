@@ -144,7 +144,7 @@ func TestOnAttributeChanged(t *testing.T) {
 	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Bridged: []node.Endpoint{light},
 		Configure: func(cfg *node.Config) {
-			cfg.Observers.OnAttributeChanged = func(c node.AttributeChange) {
+			cfg.Observers.OnAttributeChanged = func(_ context.Context, c node.AttributeChange) {
 				mu.Lock()
 				defer mu.Unlock()
 				inline = append(inline, c)
@@ -152,7 +152,7 @@ func TestOnAttributeChanged(t *testing.T) {
 		},
 	}})
 	ctx := parityCtx(t)
-	unsub := p.Device.Node().ObserveAsync(node.Observers{OnAttributeChanged: func(c node.AttributeChange) {
+	unsub := p.Device.Node().ObserveAsync(node.Observers{OnAttributeChanged: func(_ context.Context, c node.AttributeChange) {
 		mu.Lock()
 		defer mu.Unlock()
 		queued = append(queued, c)

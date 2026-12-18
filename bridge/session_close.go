@@ -360,7 +360,7 @@ func (b *Bridge) handleSecureChannelStatusReport(src net.Addr, requestHdr *messa
 	b.logger.Info("matter.rx.sc.close_session",
 		slog.String("src", srcString(src)),
 		slog.Int("session_id", int(requestHdr.SessionID)))
-	b.diagRing().Record(diagevent.Event{
+	b.diagRing().Record(b.runValues(), diagevent.Event{
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A controller closed its secure session with the bridge.",

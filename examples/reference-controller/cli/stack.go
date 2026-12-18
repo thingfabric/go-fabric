@@ -288,7 +288,7 @@ func attestationPolicy(e *env) (attestation.Policy, error) {
 	case "reject":
 		return attestation.Reject(), nil
 	case "ask":
-		return attestation.Policy{Decide: func(findings []attestation.Finding) (bool, string, error) {
+		return attestation.Policy{Decide: func(ctx context.Context, findings []attestation.Finding) (bool, string, error) {
 			for _, f := range findings {
 				e.printf("attestation finding: %s: %s\n", f.Check, f.Message)
 			}

@@ -199,7 +199,7 @@ type Node struct {
 	// Observables a handler attaches to with `on` and detaches from with
 	// `off` (packages/general/src/util/Observable.ts:55, :70 at db91886c).
 	// A callback's panic is contained and logged as observerPanic.
-	healthListeners    obs.Listeners[HealthSample]
+	healthListeners    obs.Listeners[healthEvent]
 	otaStatusListeners obs.Listeners[otaProviderStatus]
 	// attestationErr is the load error of an AttestationFromFiles under
 	// its BlockCommissioningOnError (attestation.go).
@@ -251,6 +251,12 @@ type Node struct {
 	// life bounds the goroutines New and Start begin (subscription
 	// engine, reapers, the operational-time keeper); Stop cancels it.
 	life context.Context //nolint:containedctx // the node's lifetime, cancelled by Stop
+	// handlers is the handler base: [Config].HandlerContext's result,
+	// called once by New, without its cancellation — context.Background()
+	// without a hook. The bridge's handlers and every client stack's
+	// reports run under it, and a host callback no request caused gets it
+	// ([Node.runValues]; concept v15 §D).
+	handlers context.Context //nolint:containedctx // the host's values for the node's lifetime, never cancelled
 	// reopenPending is set while a reopen after the last fabric waits for
 	// the node to become idle (reopenWhenIdle).
 	reopenPending atomic.Bool
@@ -379,7 +385,12 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	rec.Body(func(b *diagreport.Startup) { b.Attestation = attestationMaterial(&cfg, attestationErr) })
 	cfg.Clock = clock.Or(cfg.Clock)
+	handlers, err := handlerBase(cfg.HandlerContext)
+	if err != nil {
+		return nil, err
+	}
 	n := &Node{
+		handlers: handlers,
 		captures: captures, startRec: rec, queryConn: openQueryConn,
 		cfg: cfg, logger: cfg.Logger, advertiser: hostAdvertiser(cfg.Network.MDNS), callbacks: newCallbackQueue(cfg.Clock, cfg.Logger), bootReason: cfg.BootReason,
 		attestationErr: attestationErr, lifecycle: make(chan struct{}, 1),
@@ -470,8 +481,10 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
 		SessionIntervals: resolvedSessions(cfg.Sessions),
-		// The host's values on every handler's context (issue 810).
-		HandlerContext: cfg.HandlerContext,
+		// The host's values on every handler's context (issue 810): the
+		// base New derived once, handed to every run unchanged (concept
+		// v15 §D, A7).
+		HandlerContext: n.handlerHook(), //nolint:contextcheck // the handler base New derived once, not New's call
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)
@@ -581,7 +594,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	n.window = &commissioningHost{
 		br: n.br, sessions: n.sec.sessions, root: n.root, logger: n.logger,
-		baseline: n.sec.pase, salts: n.sec.salts, advert: advert, observers: n.observerList,
+		baseline: n.sec.pase, salts: n.sec.salts, advert: advert, observers: n.observerList, runValues: n.runValues,
 		deviceType:      &commissionableDeviceType{topology: n.br.Topology},
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
@@ -978,7 +991,7 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // closeSubscriptions(true), then the delete. A fail-safe's revert
 // deletes without leaving (FailsafeContext.ts:271-274) and emits none.
 func (n *Node) fabricLeaving(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.root.BasicInformation.EmitLeave(fabricIndex)
+	n.root.BasicInformation.EmitLeave(ctx, fabricIndex)
 	n.br.EmitFabricLeavingContext(ctx, fabricIndex)
 }
 
@@ -1213,9 +1226,10 @@ func (n *Node) observedFabricInstalled(ctx context.Context, fabricIndex datatype
 	if stored, ok := n.fabricInfo(ctx, fabricIndex); ok {
 		info.CompressedFabricID = stored.CompressedFabricID
 	}
+	octx := context.WithoutCancel(ctx)
 	for _, o := range list {
 		if fn := o.OnFabricAdded; fn != nil {
-			observe(n.logger, "fabric_added", func() { fn(info) })
+			observe(n.logger, "fabric_added", func() { fn(octx, info) })
 		}
 	}
 }
@@ -1429,9 +1443,10 @@ func (n *Node) owedHookCalls(fn func()) {
 // the host's OnFabricRemoved with info.
 func (n *Node) fabricRemovedWith(ctx context.Context, info FabricInfo) {
 	n.fabricRemoved(ctx, info.FabricIndex)
+	octx := context.WithoutCancel(ctx)
 	for _, o := range n.observerList() {
 		if fn := o.OnFabricRemoved; fn != nil {
-			observe(n.logger, "fabric_removed", func() { fn(info) })
+			observe(n.logger, "fabric_removed", func() { fn(octx, info) })
 		}
 	}
 }
@@ -1468,9 +1483,10 @@ func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.
 	// too.
 	n.ensureOTAProviderACL(ctx)
 	n.ensureRequestorACL(ctx)
+	octx := context.WithoutCancel(ctx)
 	for _, o := range n.observerList() {
 		if fn := o.OnCommissioningComplete; fn != nil {
-			observe(n.logger, "commissioning_complete", func() { fn(fabricIndex) })
+			observe(n.logger, "commissioning_complete", func() { fn(octx, fabricIndex) })
 		}
 	}
 }
@@ -1505,9 +1521,10 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 		return
 	}
 	info, _ := n.fabricInfo(ctx, fabricIndex)
+	octx := context.WithoutCancel(ctx)
 	for _, o := range list {
 		if fn := o.OnFabricUpdated; fn != nil {
-			observe(n.logger, "fabric_updated", func() { fn(info) })
+			observe(n.logger, "fabric_updated", func() { fn(octx, info) })
 		}
 	}
 }
@@ -1639,7 +1656,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// change raises the ConfigurationVersions (surface_stability.go).
 	n.announceSurface(ctx)
 	n.compRec.assembled(ctx)
-	n.deliverSurfaceChanges()
+	n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if n.agg != nil {
 		n.agg.setStarted()
 	}
@@ -1652,8 +1669,8 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 
 	// BasicInformation StartUp, then GeneralDiagnostics BootReason, the
 	// order matter.js emits them in (main.go:439-444 at b4ea1f96^).
-	n.root.BasicInformation.EmitStartUp()
-	n.root.GeneralDiagnostics.EmitBootReason()
+	n.root.BasicInformation.EmitStartUp(ctx)
+	n.root.GeneralDiagnostics.EmitBootReason(ctx)
 	n.keeperWG.Add(1)
 	// The keeper's store is read here, under the start's lock, not when its
 	// goroutine first runs: a port set after Start is not its store.
@@ -1917,7 +1934,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 		if err := storeOperationalTime(ctx, n.st, n.root.GeneralDiagnostics); err != nil {
 			n.logger.WarnContext(ctx, "gendiag.operational_hours.persist", slog.Any("err", err))
 		}
-		n.root.BasicInformation.EmitShutDown()
+		n.root.BasicInformation.EmitShutDown(ctx)
 	}
 	// Every live binding is removed before the client stack goes
 	// (BindingServer.ts:52, :160-163).

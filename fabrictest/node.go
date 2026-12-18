@@ -31,7 +31,7 @@ func (c *Controller) Discover(ctx context.Context, id discovery.Identifier, time
 		t := c.site.clk.AfterFunc(timeout, cancel)
 		defer t.Stop()
 		var found []client.Device
-		_, err := s.FindCommissionable(ctx, id, func(d client.Device) {
+		_, err := s.FindCommissionable(ctx, id, func(_ context.Context, d client.Device) {
 			found = append(found, d)
 			cancel()
 		})

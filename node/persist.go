@@ -258,13 +258,14 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 	b.RestoreConfigurationVersion(version)
 	// A store failure fails the write (mattercore.BasicInformation
 	// SetOnPersistentWrite): the host's SetNodeLabel returns it, a
-	// controller's write answers FAILURE. The write uses New's context
-	// without its cancellation, so a caller's cancelled context does not
-	// abort a store write already begun. Both keys go in one write
+	// controller's write answers FAILURE. The store gets the write's
+	// context with its cancellation (a port with a result, concept v15
+	// A3): a host's SetNodeLabel hands an entered one, which nothing
+	// cancels; a controller's write ends with its request. Both keys go in one write
 	// (store.Settings.SetSettings): a refused write leaves neither changed,
 	// so a label that answered FAILURE is not served after a restart.
-	b.SetOnPersistentWrite(func(nodeLabel, location string) error {
-		err := p.st.SetSettings(context.WithoutCancel(ctx), map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
+	b.SetOnPersistentWrite(func(ctx context.Context, nodeLabel, location string) error {
+		err := p.st.SetSettings(ctx, map[store.SettingKey]string{store.Setting(rootNodeLabelKey): nodeLabel, store.Setting(rootLocationKey): location})
 		if err != nil {
 			p.logger.WarnContext(ctx, "label.persist", slog.Any("err", err))
 		}
@@ -517,7 +518,9 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 	}
 	return mattercore.BindingConfig{
 		Fabrics: fabrics,
-		Load: func() ([]bindingdef.TargetStruct, error) {
+		// Load and Save run under the context the Binding hands them: the
+		// entered one of Persist, the change's without its cancellation.
+		Load: func(ctx context.Context) ([]bindingdef.TargetStruct, error) {
 			v, ok, err := p.st.GetSetting(ctx, store.Setting(key))
 			if err != nil || !ok {
 				return nil, err
@@ -535,14 +538,14 @@ func (p persisted) bindingConfig(ctx context.Context, key string) mattercore.Bin
 			}
 			return out, nil
 		},
-		Save: func(list []bindingdef.TargetStruct) error {
+		Save: func(ctx context.Context, list []bindingdef.TargetStruct) error {
 			stored := make([]storedBinding, 0, len(list))
 			for _, e := range list {
 				stored = append(stored, storeBinding(e))
 			}
 			b, err := json.Marshal(stored)
 			if err == nil {
-				err = p.st.SetSetting(context.WithoutCancel(ctx), store.Setting(key), string(b))
+				err = p.st.SetSetting(ctx, store.Setting(key), string(b))
 			}
 			if err != nil {
 				p.logger.WarnContext(ctx, "binding.persist", slog.String("key", key), slog.Any("err", err))

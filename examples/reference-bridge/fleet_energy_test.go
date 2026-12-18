@@ -28,16 +28,16 @@ type heaterStep struct {
 func builtHeater(t *testing.T) *demoWaterHeater {
 	t.Helper()
 	w := newDemoWaterHeater("test heater")
-	if _, err := w.device(bridged("waterheater", w.name)); err != nil {
+	if _, err := w.device(t.Context(), bridged("waterheater", w.name)); err != nil {
 		t.Fatal(err)
 	}
 	return w
 }
 
-func trigger(code uint64) func(*testing.T, *demoWaterHeater) {
+func trigger(ctx context.Context, code uint64) func(*testing.T, *demoWaterHeater) {
 	return func(t *testing.T, w *demoWaterHeater) {
 		t.Helper()
-		if !w.testEventTrigger(code) {
+		if !w.testEventTrigger(ctx, code) {
 			t.Fatalf("trigger 0x%016X not handled", code)
 		}
 	}
@@ -60,7 +60,7 @@ func replay(t *testing.T, w *demoWaterHeater, steps []heaterStep) {
 	t.Helper()
 	for _, s := range steps {
 		s.do(t, w)
-		st := w.whm.Get()
+		st := w.whm.Get(t.Context())
 		if (st.HeatDemand != 0) != s.demand || st.BoostState != s.boost || (s.percent >= 0 && int(st.TankPercentage) != s.percent) {
 			t.Errorf("step %s: demand 0x%02X, boost %d, tank %d%%; want demand %v, boost %d, tank %d%%",
 				s.step, st.HeatDemand, st.BoostState, st.TankPercentage, s.demand, s.boost, s.percent)
@@ -78,17 +78,17 @@ func TestWaterHeaterTankPercentSequence(t *testing.T) {
 	hundred, reheat := uint8(100), uint8(65)
 	active, inactive := whmdef.BoostStateActive, whmdef.BoostStateInactive
 	replay(t, w, []heaterStep{
-		{"4", trigger(triggerWaterHeaterInstallation), false, inactive, 0},
+		{"4", trigger(t.Context(), triggerWaterHeaterInstallation), false, inactive, 0},
 		{"5", boostFor(600, &hundred, nil), true, active, 0},
-		{"6", trigger(triggerWaterTemperature61C), false, active, 100},
-		{"7", trigger(triggerDrawOffHotWater), true, active, 76},
+		{"6", trigger(t.Context(), triggerWaterTemperature61C), false, active, 100},
+		{"7", trigger(t.Context(), triggerDrawOffHotWater), true, active, 76},
 		{"8", invoke(whmdef.CmdCancelBoost, whmdef.CancelBoostRequest{}), false, inactive, 76},
 		{"9", boostFor(400, &hundred, &reheat), true, active, 76},
-		{"10", trigger(triggerWaterTemperature61C), false, active, 100},
-		{"11", trigger(triggerDrawOffHotWater), false, active, 76},
-		{"12", trigger(triggerDrawOffHotWater), true, active, 57},
+		{"10", trigger(t.Context(), triggerWaterTemperature61C), false, active, 100},
+		{"11", trigger(t.Context(), triggerDrawOffHotWater), false, active, 76},
+		{"12", trigger(t.Context(), triggerDrawOffHotWater), true, active, 57},
 		{"13", invoke(whmdef.CmdCancelBoost, whmdef.CancelBoostRequest{}), false, inactive, 57},
-		{"14", trigger(triggerWaterHeaterInstallationClear), false, inactive, 57},
+		{"14", trigger(t.Context(), triggerWaterHeaterInstallationClear), false, inactive, 57},
 	})
 	w.mu.Lock()
 	w.stopTimerLocked()
@@ -107,19 +107,19 @@ func TestWaterHeaterModeAndBoostSequence(t *testing.T) {
 		yes := true
 		active, inactive := whmdef.BoostStateActive, whmdef.BoostStateInactive
 		replay(t, w, []heaterStep{
-			{"4", trigger(triggerWaterHeaterInstallation), false, inactive, -1},
-			{"5", trigger(triggerWaterHeaterManual), true, inactive, -1},
-			{"6", trigger(triggerWaterTemperature61C), false, inactive, -1},
-			{"7", trigger(triggerWaterTemperature20C), true, inactive, -1},
-			{"8", trigger(triggerWaterHeaterOff), false, inactive, -1},
+			{"4", trigger(t.Context(), triggerWaterHeaterInstallation), false, inactive, -1},
+			{"5", trigger(t.Context(), triggerWaterHeaterManual), true, inactive, -1},
+			{"6", trigger(t.Context(), triggerWaterTemperature61C), false, inactive, -1},
+			{"7", trigger(t.Context(), triggerWaterTemperature20C), true, inactive, -1},
+			{"8", trigger(t.Context(), triggerWaterHeaterOff), false, inactive, -1},
 			{"9", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: whmdef.WaterHeaterBoostInfoStruct{Duration: 5, OneShot: &yes}}), true, active, -1},
 			{"10", func(*testing.T, *demoWaterHeater) { time.Sleep(6 * time.Second); synctest.Wait() }, false, inactive, -1},
 			{"11", invoke(whmdef.CmdBoost, whmdef.BoostRequest{BoostInfo: whmdef.WaterHeaterBoostInfoStruct{Duration: 600, OneShot: &yes}}), true, active, -1},
 			// The one-shot boost ends when the water reaches its target.
-			{"12", trigger(triggerWaterTemperature61C), false, inactive, -1},
+			{"12", trigger(t.Context(), triggerWaterTemperature61C), false, inactive, -1},
 			{"26", invoke(whmdef.CmdCancelBoost, whmdef.CancelBoostRequest{}), false, inactive, -1},
 		})
-		if trigger := uint64(0x0094_0000_0000_00FF); w.testEventTrigger(trigger) {
+		if trigger := uint64(0x0094_0000_0000_00FF); w.testEventTrigger(t.Context(), trigger) {
 			t.Error("an unknown water heater trigger was handled")
 		}
 	})

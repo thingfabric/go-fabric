@@ -27,12 +27,12 @@ func TestFailedAddNOCIsNotReportedAsRemoved(t *testing.T) {
 		added, removed []node.FabricInfo
 	)
 	n.Observe(node.Observers{
-		OnFabricAdded: func(info node.FabricInfo) {
+		OnFabricAdded: func(_ context.Context, info node.FabricInfo) {
 			mu.Lock()
 			added = append(added, info)
 			mu.Unlock()
 		},
-		OnFabricRemoved: func(info node.FabricInfo) {
+		OnFabricRemoved: func(_ context.Context, info node.FabricInfo) {
 			mu.Lock()
 			removed = append(removed, info)
 			mu.Unlock()

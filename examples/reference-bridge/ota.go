@@ -112,7 +112,7 @@ func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32,
 	if err := sleepCtx(ctx, otaHarnessApplyHold); err != nil {
 		return err
 	}
-	if err := a.basicInfo.SetSoftwareVersion(newSoftwareVersion, header.SoftwareVersionString); err != nil {
+	if err := a.basicInfo.SetSoftwareVersion(ctx, newSoftwareVersion, header.SoftwareVersionString); err != nil {
 		return err
 	}
 	a.logger.Info("ota.applied_in_place", slog.Uint64("version", uint64(newSoftwareVersion)))
@@ -204,7 +204,7 @@ func (a *otaApplier) restartedWhenIdle(ctx context.Context) {
 		return
 	}
 	if a.basicInfo != nil {
-		a.basicInfo.EmitStartUp()
+		a.basicInfo.EmitStartUp(ctx)
 	}
 	r.Restarted(ctx)
 }

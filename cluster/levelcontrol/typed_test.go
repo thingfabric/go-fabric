@@ -80,7 +80,10 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s, _ := heldServer(t, nil)
 	var changed [][]datatype.AttributeID
-	defer s.OnChanged(func(_ lvldef.State, change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })()
+	defer s.OnChanged(func(_ context.Context, _ lvldef.State, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids)
+	})()
 
 	if err := s.Set(context.Background(), lvldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(100))), OnLevel: ptr(spec.ValueOf(uint8(50)))}); err != nil {
 		t.Fatal(err)

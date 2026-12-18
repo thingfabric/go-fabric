@@ -130,7 +130,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 		set := func(t *testing.T, v any) (any, error) {
 			t.Helper()
 			srv := newSoil(t)
-			if err := srv.Set(soil.AttrSoilMoistureMeasuredValue, v); err != nil {
+			if err := srv.Set(context.Background(), soil.AttrSoilMoistureMeasuredValue, v); err != nil {
 				return nil, err
 			}
 			got, _ := srv.Value(soil.AttrSoilMoistureMeasuredValue)

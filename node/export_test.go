@@ -144,7 +144,7 @@ func RollBackCredentials(ctx context.Context, n *Node, fabricIndex datatype.Fabr
 
 // RecordDiagnostic records e in n's diagnostic ring, the log DiagnosticLogs
 // serves.
-func RecordDiagnostic(n *Node, e DiagnosticEvent) { n.diagRing.Record(e) }
+func RecordDiagnostic(n *Node, e DiagnosticEvent) { n.diagRing.Record(context.Background(), e) }
 
 // PairSignal hands e to n's pairing recorder, as the bridge and the core
 // servers do.

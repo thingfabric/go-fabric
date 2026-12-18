@@ -449,8 +449,11 @@ func TestHostSet(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, onoffdef.FeatureLighting, onoffdef.Patch{OffWaitTime: new(uint16(30))})
 	var changed []datatype.AttributeID
-	f.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
-	f.srv.Set(true)
+	f.srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		changed = append(changed, ids...)
+	})
+	f.srv.Set(context.Background(), true)
 	if !f.srv.OnOff() || len(f.sink.calls) != 0 {
 		t.Errorf("OnOff %t, sink %v", f.srv.OnOff(), f.sink.calls)
 	}

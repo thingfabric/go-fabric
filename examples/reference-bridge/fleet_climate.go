@@ -69,7 +69,7 @@ func (f *demoFan) declaration() device.Declaration {
 }
 
 // FanState implements [fandef.StateSource].
-func (f *demoFan) FanState() fandef.State {
+func (f *demoFan) FanState(_ context.Context) fandef.State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	st := f.state
@@ -86,7 +86,7 @@ var fanModePercent = map[fandef.FanModeEnum]uint8{
 // ApplyFanSettings implements [fandef.StateSource]. A nil field is one the
 // cluster's rules leave to the device; the device fills it from its own
 // mapping and reports the outcome through FanState.
-func (f *demoFan) ApplyFanSettings(_ context.Context, s fandef.Patch) error {
+func (f *demoFan) ApplyFanSettings(ctx context.Context, s fandef.Patch) error {
 	f.mu.Lock()
 	st := &f.state
 	if s.FanMode != nil {
@@ -113,7 +113,7 @@ func (f *demoFan) ApplyFanSettings(_ context.Context, s fandef.Patch) error {
 	mode, percent := st.FanMode, st.PercentCurrent
 	f.mu.Unlock()
 	slog.Info("fan.set", slog.String("device", f.name), slog.Int("mode", int(mode)), slog.Int("percent", int(percent)))
-	f.notify()
+	f.notify(ctx)
 	return nil
 }
 
@@ -234,7 +234,7 @@ func newDemoThermostat(name string) *demoThermostat { return &demoThermostat{nam
 
 // device builds the Thermostat with its EnergyPreference and
 // ThermostatUserInterfaceConfiguration.
-func (t *demoThermostat) device(opts device.Options) (*device.Thermostat, error) {
+func (t *demoThermostat) device(ctx context.Context, opts device.Options) (*device.Thermostat, error) {
 	names := thermostatdef.PresetTypeFeaturesAutomatic | thermostatdef.PresetTypeFeaturesSupportsNames
 	presetTypes := []thermostatdef.PresetTypeStruct{
 		{PresetScenario: thermostatdef.PresetScenarioUserDefined, NumberOfPresets: 1, PresetTypeFeatures: names},
@@ -270,7 +270,7 @@ func (t *demoThermostat) device(opts device.Options) (*device.Thermostat, error)
 		t.declareSchedules(&decl)
 	}
 	decl.Features |= thermostatdef.FeatureThermostatSuggestions
-	d, err := device.NewThermostat(context.Background(), opts,
+	d, err := device.NewThermostat(ctx, opts,
 		decl,
 		epdef.Declare{
 			Features: epdef.FeatureEnergyBalance,
@@ -341,12 +341,12 @@ func (t *demoThermostat) CommitSchedules(_ context.Context, schedules []thermost
 }
 
 // reportTemperature is the device's room sensor reporting, in 0.01 °C.
-func (t *demoThermostat) reportTemperature(centi int16) {
+func (t *demoThermostat) reportTemperature(ctx context.Context, centi int16) {
 	t.mu.Lock()
 	srv := t.srv
 	t.mu.Unlock()
 	if srv != nil {
-		if err := srv.Set(thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(centi))}); err != nil {
+		if err := srv.Set(ctx, thermostatdef.Patch{LocalTemperature: new(spec.ValueOf(centi))}); err != nil {
 			slog.Warn("thermostat.temperature", slog.String("device", t.name), slog.Any("err", err))
 		}
 	}
@@ -403,8 +403,8 @@ func (p *demoPump) declarations() []device.Declaration {
 
 // device builds the pump: Pump with the device layer's default OnOff
 // server, which the pump follows through the device's OnChanged hook.
-func (p *demoPump) device(opts device.Options) (*device.Pump, error) {
-	dev, err := device.NewPump(context.Background(), opts, append(p.declarations(), device.WithChangeNotifier(p))...)
+func (p *demoPump) device(ctx context.Context, opts device.Options) (*device.Pump, error) {
+	dev, err := device.NewPump(ctx, opts, append(p.declarations(), device.WithChangeNotifier(p))...)
 	if err != nil {
 		return nil, err
 	}
@@ -412,14 +412,14 @@ func (p *demoPump) device(opts device.Options) (*device.Pump, error) {
 	p.dev = dev
 	p.mu.Unlock()
 	followOnOff(dev.Device, dev.OnOff(), func(on bool) {
-		p.setOn(on)
+		p.setOn(ctx, on)
 		slog.Info("pump.set", slog.String("device", p.name), slog.Bool("on", on))
 	})
 	return dev, nil
 }
 
 // PumpState implements [pumpdef.StateSource].
-func (p *demoPump) PumpState() pumpdef.State {
+func (p *demoPump) PumpState(_ context.Context) pumpdef.State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var speed uint16
@@ -438,24 +438,24 @@ func (p *demoPump) PumpState() pumpdef.State {
 }
 
 // SetOperationMode implements [pumpdef.StateSource].
-func (p *demoPump) SetOperationMode(_ context.Context, mode pumpdef.OperationModeEnum) error {
+func (p *demoPump) SetOperationMode(ctx context.Context, mode pumpdef.OperationModeEnum) error {
 	p.mu.Lock()
 	p.mode = mode
 	p.mu.Unlock()
 	slog.Info("pump.mode", slog.String("device", p.name), slog.Int("mode", int(mode)))
-	p.notify()
+	p.notify(ctx)
 	return nil
 }
 
-func (p *demoPump) setOn(on bool) {
+func (p *demoPump) setOn(ctx context.Context, on bool) {
 	p.mu.Lock()
 	p.on = on
 	p.mu.Unlock()
-	p.notify()
+	p.notify(ctx)
 }
 
 // reportEvent is the pump raising one of its declared fault events.
-func (p *demoPump) reportEvent(event datatype.EventID) error {
+func (p *demoPump) reportEvent(ctx context.Context, event datatype.EventID) error {
 	p.mu.Lock()
 	dev := p.dev
 	p.mu.Unlock()
@@ -468,9 +468,9 @@ func (p *demoPump) reportEvent(event datatype.EventID) error {
 	srv := dev.PumpConfigurationAndControl()
 	switch event {
 	case pumpdef.EventDryRunning:
-		return srv.RecordDryRunning(pumpdef.DryRunningEvent{})
+		return srv.RecordDryRunning(ctx, pumpdef.DryRunningEvent{})
 	case pumpdef.EventPumpBlocked:
-		return srv.RecordPumpBlocked(pumpdef.PumpBlockedEvent{})
+		return srv.RecordPumpBlocked(ctx, pumpdef.PumpBlockedEvent{})
 	default:
 		return errors.New("the pump declares no such event")
 	}

@@ -41,9 +41,9 @@ func TestAMeasurementIsDeclaredAndSet(t *testing.T) {
 	}
 	temp := d.TemperatureMeasurement()
 	var origin contract.Origin
-	temp.OnChanged(func(_ tmdef.State, c contract.Change) { origin = c.Origin })
+	temp.OnChanged(func(_ context.Context, _ tmdef.State, c contract.Change) { origin = c.Origin })
 	reading := int16(2150)
-	if err := temp.Set(tmdef.Patch{MeasuredValue: new(spec.ValueOf(reading))}); err != nil {
+	if err := temp.Set(context.Background(), tmdef.Patch{MeasuredValue: new(spec.ValueOf(reading))}); err != nil {
 		t.Fatal(err)
 	}
 	if origin != contract.OriginHostSet {

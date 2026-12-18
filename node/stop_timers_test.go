@@ -25,7 +25,7 @@ func TestStopLeavesNoTimerArmed(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if !n.Bridge().CommissioningWindow().IsOpen() {
+	if !n.Bridge().CommissioningWindow().IsOpen(context.Background()) {
 		t.Fatal("the uncommissioned node opened no window")
 	}
 	if err := n.Stop(ctx); err != nil {

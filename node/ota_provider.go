@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // OTAProviderConfig serves OTA software images to the requestors of the
@@ -126,11 +127,11 @@ func (n *Node) buildOTAProvider() error {
 		Clock:  n.cfg.Clock,
 		// The provider reports the statuses to the node's listeners,
 		// whichever manager runs.
-		OnAttemptStatus: func(peer OTAPeer, status OTAUpdateStatus, version uint32) {
+		OnAttemptStatus: func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32) {
 			if rec := n.otaRec; rec != nil {
 				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status.String(), version)
 			}
-			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{peer, status, version})
+			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{ctx, peer, status, version})
 		},
 	}
 	if cfg.Manager != nil {
@@ -150,6 +151,7 @@ func (n *Node) buildOTAProvider() error {
 // otaProviderStatus is one requestor's update state, as the provider
 // reports it.
 type otaProviderStatus struct {
+	ctx     context.Context //nolint:containedctx // the status's delivery context, handed to the listener
 	peer    OTAPeer
 	status  OTAUpdateStatus
 	version uint32
@@ -163,23 +165,27 @@ type otaProviderStatus struct {
 // goroutine and must not block — a download's WaitForApply is reported on
 // the receive path, when the requestor's final BlockAckEof arrives, so a
 // blocking fn stalls that session's datagrams; [Node.OnOTAProviderStatusAsync]
-// queues it instead. It returns the unsubscribe function (ADR 0025 principle 8).
-func (n *Node) OnOTAProviderStatus(fn func(peer OTAPeer, status OTAUpdateStatus, version uint32)) (unsubscribe func()) {
+// queues it instead. fn takes the context the provider reported the
+// status under, without its cancellation. It returns the unsubscribe
+// function (ADR 0025 principle 8).
+func (n *Node) OnOTAProviderStatus(fn func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return n.otaStatusListeners.Add(func(s otaProviderStatus) { fn(s.peer, s.status, s.version) })
+	return n.otaStatusListeners.Add(func(s otaProviderStatus) { fn(s.ctx, s.peer, s.status, s.version) })
 }
 
 // OnOTAProviderStatusAsync is [Node.OnOTAProviderStatus] with fn queued on
 // the node's callback goroutine, one call after the other, while the node
-// runs; Stop returns once every queued call ran.
-func (n *Node) OnOTAProviderStatusAsync(fn func(peer OTAPeer, status OTAUpdateStatus, version uint32)) (unsubscribe func()) {
+// runs; Stop returns once every queued call ran. fn takes the status's
+// context, entered (internal/hostcall.Enter).
+func (n *Node) OnOTAProviderStatusAsync(fn func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
 	return n.otaStatusListeners.Add(func(s otaProviderStatus) {
-		n.queued("ota_provider_status", func() { fn(s.peer, s.status, s.version) })
+		ctx := hostcall.Enter(s.ctx)
+		n.queued("ota_provider_status", func() { fn(ctx, s.peer, s.status, s.version) })
 	})
 }
 

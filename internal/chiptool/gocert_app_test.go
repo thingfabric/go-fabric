@@ -787,7 +787,7 @@ func caseSWTCH32() goCertCase {
 					// path, otherwise with its next report.
 					Events:           []im.ConcreteEventPath{{Endpoint: th.ep, Cluster: switchcluster.ClusterID, HasEndpoint: true, HasCluster: true, IsUrgent: true}},
 					MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Minute),
-					Updated: ev.add,
+					Updated: func(_ context.Context, r *interaction.Report) error { return ev.add(r) },
 				})
 				if err != nil {
 					return err

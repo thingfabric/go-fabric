@@ -29,7 +29,7 @@ func TestWindowSnapshotGeneration(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.Clock = clocktest.New(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)) // never advanced
 	seen := make(chan node.WindowSnapshot, 16)
-	cfg.Observers.OnWindowTransition = func(s node.WindowSnapshot) { seen <- s }
+	cfg.Observers.OnWindowTransition = func(_ context.Context, s node.WindowSnapshot) { seen <- s }
 	n := newNode(t, cfg)
 	if g := n.Window().Generation; g != 0 {
 		t.Fatalf("Generation before the first window = %d, want 0", g)

@@ -94,7 +94,7 @@ func cmdOTAServe(e *env, args []string) error {
 			return err
 		}
 		done := make(chan struct{}, 1)
-		stop := mgr.Observe(func(ev softwareupdate.UpdateEvent) {
+		stop := mgr.Observe(func(ctx context.Context, ev softwareupdate.UpdateEvent) {
 			if ev.Kind != softwareupdate.UpdateStatus {
 				return
 			}

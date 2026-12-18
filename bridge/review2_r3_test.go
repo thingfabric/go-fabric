@@ -64,7 +64,7 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
 		ring := diagevent.NewRing(16)
 		b.AttachDiagnosticEvents(ring)
-		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "seeded"})
+		ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "seeded"})
 		if b.claimPase(HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 1}) != paseClaimTaken {
 			t.Fatal("the first claim was not taken")
 		}
@@ -174,17 +174,17 @@ func TestRemovedFabricsEventsAreNotServedToItsIndexsNextHolder(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
 		ring := diagevent.NewRing(16)
 		b.AttachDiagnosticEvents(ring)
-		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric A's session", Detail: map[string]string{
+		ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "fabric A's session", Detail: map[string]string{
 			diagevent.DetailPeer: "[fd00::a]:5540", diagevent.DetailSessionID: "17", diagevent.DetailFabricIndex: "2",
 		}})
-		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric C's session", Detail: map[string]string{
+		ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "fabric C's session", Detail: map[string]string{
 			diagevent.DetailPeer: "[fd00::c]:5540", diagevent.DetailSessionID: "18", diagevent.DetailFabricIndex: "3",
 		}})
 
 		b.EmitFabricRemoved(context.Background(), 2) // fabric A goes; index 2 is free for reuse
 
 		// Fabric B is given index 2 and records its own session.
-		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric B's session", Detail: map[string]string{
+		ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "fabric B's session", Detail: map[string]string{
 			diagevent.DetailPeer: "[fd00::b]:5540", diagevent.DetailSessionID: "19", diagevent.DetailFabricIndex: "2",
 		}})
 
@@ -222,7 +222,7 @@ func TestFabricEventsRecordedBeforeTheDeferredCloseLeaveTheRing(t *testing.T) {
 
 	after := &im.AfterResponse{}
 	b.EmitFabricRemoved(im.WithAfterResponse(context.Background(), after), 2)
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "closed before the response went", Detail: map[string]string{
+	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "closed before the response went", Detail: map[string]string{
 		diagevent.DetailPeer: "[fd00::a]:5540", diagevent.DetailFabricIndex: "2",
 	}})
 	after.Run()

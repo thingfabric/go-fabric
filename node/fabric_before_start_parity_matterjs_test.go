@@ -130,9 +130,9 @@ func startWithFabric(t *testing.T) *fabricBeforeStart {
 		f.spy = spy
 		f.mu.Unlock()
 		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: spy}
-		cfg.Observers.OnFabricAdded = func(node.FabricInfo) { record("added") }
-		cfg.Observers.OnFabricRemoved = func(node.FabricInfo) { record("deleted") }
-		cfg.Observers.OnFabricUpdated = func(node.FabricInfo) { record("updated") }
+		cfg.Observers.OnFabricAdded = func(context.Context, node.FabricInfo) { record("added") }
+		cfg.Observers.OnFabricRemoved = func(context.Context, node.FabricInfo) { record("deleted") }
+		cfg.Observers.OnFabricUpdated = func(context.Context, node.FabricInfo) { record("updated") }
 	}}})
 	f.device = p.Device
 	if err := f.device.Stop(parityCtx(t)); err != nil {
@@ -174,7 +174,7 @@ func (f *fabricBeforeStart) commissioned(t *testing.T) bool {
 			return false
 		}
 	}
-	return len(fabrics) == 1 && !f.device.Node().Bridge().CommissioningWindow().IsOpen()
+	return len(fabrics) == 1 && !f.device.Node().Bridge().CommissioningWindow().IsOpen(context.Background())
 }
 
 // TestFabricBeforeStart ports the describe "A fabric created before the

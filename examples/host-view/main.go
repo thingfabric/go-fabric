@@ -52,7 +52,7 @@ func newBridge(ctx context.Context, switched func(on bool)) (*bridge, error) {
 	if err != nil {
 		return nil, err
 	}
-	light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+	light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 		if c.Origin != contract.OriginHostSet {
 			switched(s.OnOff) // drive the real lamp here
 		}
@@ -61,8 +61,8 @@ func newBridge(ctx context.Context, switched func(on bool)) (*bridge, error) {
 }
 
 // doorMoved reports the door sensor's new state: the host's own change.
-func (b *bridge) doorMoved(closed bool) error {
-	return b.door.BooleanState().Set(booleanstatedef.Patch{StateValue: &closed})
+func (b *bridge) doorMoved(ctx context.Context, closed bool) error {
+	return b.door.BooleanState().Set(ctx, booleanstatedef.Patch{StateValue: &closed})
 }
 
 // newNode builds the node with both devices under its Aggregator.
@@ -131,7 +131,7 @@ func run(ctx context.Context) error {
 	if err := errors.Join(b.light.Rename(ctx, "Kitchen ceiling"), b.door.SetReachable(ctx, true)); err != nil {
 		slog.Warn("host statement", slog.Any("err", err))
 	}
-	if err := b.doorMoved(false); err != nil {
+	if err := b.doorMoved(ctx, false); err != nil {
 		slog.Warn("door", slog.Any("err", err))
 	}
 	payload, err := n.SetupPayload()

@@ -125,7 +125,7 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 	}
 	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
 	if err == nil {
-		light.OnOff().OnChanged(func(s onoffdef.State, c contract.Change) {
+		light.OnOff().OnChanged(func(ctx context.Context, s onoffdef.State, c contract.Change) {
 			if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
 				slog.Info("light", slog.Bool("on", s.OnOff)) // drive the real lamp here
 			}

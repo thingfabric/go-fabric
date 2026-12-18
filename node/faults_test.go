@@ -17,8 +17,8 @@ import (
 // staticFaults is a fault port whose lists never change.
 type staticFaults contract.Faults
 
-func (f staticFaults) MatterActiveFaults() contract.Faults { return contract.Faults(f) }
-func (staticFaults) OnMatterValueChanged(func()) func()    { return func() {} }
+func (f staticFaults) MatterActiveFaults(context.Context) contract.Faults { return contract.Faults(f) }
+func (staticFaults) OnMatterValueChanged(func(context.Context)) func()    { return func() {} }
 
 // Config.Faults reaches the root GeneralDiagnostics: the three lists join
 // its attribute list and serve the host's faults; without it they stay

@@ -103,7 +103,7 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	var errs []error
 	light := func(key, label string) *bridgeSimLight {
 		l := newDemoLight(label)
-		dev, err := l.device(f.bridged(key, label))
+		dev, err := l.device(ctx, f.bridged(key, label))
 		errs = append(errs, err)
 		return &bridgeSimLight{light: l, dev: dev}
 	}
@@ -202,7 +202,7 @@ func (s *demoBridgeSim) attach(agg *node.Aggregator) {
 // numberPowerSource sets the composed device's EndpointList to the
 // endpoints the node serves it and its parts under (:344-348), once the
 // node has numbered them.
-func (s *demoBridgeSim) numberPowerSource() error {
+func (s *demoBridgeSim) numberPowerSource(ctx context.Context) error {
 	if s == nil {
 		return nil
 	}
@@ -215,7 +215,7 @@ func (s *demoBridgeSim) numberPowerSource() error {
 		}
 		list = append(list, n)
 	}
-	return s.composed.PowerSource().Set(psdef.Patch{EndpointList: &list})
+	return s.composed.PowerSource().Set(ctx, psdef.Patch{EndpointList: &list})
 }
 
 // errNoBridgeSim is a bridge-simulation command without the flag.
@@ -224,7 +224,7 @@ func errNoBridgeSim(name string) error { return fmt.Errorf("%s needs --bridge-si
 // toggle is #toggleLights (:205-214): OnOff toggled on the two lights the
 // command names, a light the bridge does not hold skipped; the action
 // lights are left alone.
-func (s *demoBridgeSim) toggle() error {
+func (s *demoBridgeSim) toggle(ctx context.Context) error {
 	if s == nil {
 		return errNoBridgeSim("toggleBridgedLights")
 	}
@@ -232,7 +232,7 @@ func (s *demoBridgeSim) toggle() error {
 	defer s.mu.Unlock()
 	for _, l := range []*bridgeSimLight{s.light1, s.light2} {
 		if l.added {
-			l.light.setOn(!l.light.isOn())
+			l.light.setOn(ctx, !l.light.isOn(ctx))
 		}
 	}
 	return nil
@@ -240,7 +240,7 @@ func (s *demoBridgeSim) toggle() error {
 
 // warm is #warmTemperatureSensors (:216-230): every sensor's MeasuredValue
 // one degree up, from the initial value where it holds none.
-func (s *demoBridgeSim) warm() error {
+func (s *demoBridgeSim) warm(ctx context.Context) error {
 	if s == nil {
 		return errNoBridgeSim("warmBridgedTemperatureSensors")
 	}
@@ -250,11 +250,11 @@ func (s *demoBridgeSim) warm() error {
 	for _, d := range s.sensors {
 		srv := d.TemperatureMeasurement()
 		v := int16(bridgeSimInitialCelsius * 100)
-		if cur := srv.Get().MeasuredValue; cur != nil {
+		if cur := srv.Get(ctx).MeasuredValue; cur != nil {
 			v = *cur
 		}
 		v += bridgeSimOneDegree
-		errs = append(errs, srv.Set(tmdef.Patch{MeasuredValue: new(spec.ValueOf(v))}))
+		errs = append(errs, srv.Set(ctx, tmdef.Patch{MeasuredValue: new(spec.ValueOf(v))}))
 	}
 	return errors.Join(errs...)
 }
@@ -263,7 +263,7 @@ func (s *demoBridgeSim) warm() error {
 // whichever of the two lights the bridge holds — the device's Rename,
 // which reports the NodeLabel to a subscribed controller
 // (device/lifecycle.go Rename, node/lifecycle.go NotifyEndpointNodeLabel).
-func (s *demoBridgeSim) rename() error {
+func (s *demoBridgeSim) rename(ctx context.Context) error {
 	if s == nil {
 		return errNoBridgeSim("renameBridgedLights")
 	}
@@ -272,7 +272,7 @@ func (s *demoBridgeSim) rename() error {
 	var errs []error
 	for i, l := range []*bridgeSimLight{s.light1, s.light2} {
 		if l.added {
-			errs = append(errs, l.dev.Rename(context.Background(), bridgeSimRenames[i]))
+			errs = append(errs, l.dev.Rename(ctx, bridgeSimRenames[i]))
 		}
 	}
 	return errors.Join(errs...)
@@ -283,7 +283,7 @@ func (s *demoBridgeSim) rename() error {
 // number no device had (node/aggregator.go Add); the running node
 // reassembles and reports the root's and the Aggregator's PartsList and
 // every attribute of the new endpoint (bridge/bridge.go Reassemble).
-func (s *demoBridgeSim) add() error {
+func (s *demoBridgeSim) add(ctx context.Context) error {
 	if s == nil {
 		return errNoBridgeSim("addBridgedLight")
 	}
@@ -295,7 +295,7 @@ func (s *demoBridgeSim) add() error {
 	if s.agg == nil {
 		return errors.New("addBridgedLight: the bridge simulation has no Aggregator")
 	}
-	if err := s.agg.Add(context.Background(), s.light2.dev); err != nil {
+	if err := s.agg.Add(ctx, s.light2.dev); err != nil {
 		return fmt.Errorf("addBridgedLight: %w", err)
 	}
 	s.light2.added = true
@@ -305,7 +305,7 @@ func (s *demoBridgeSim) add() error {
 // remove is #removeLight1 (:254-261): the first light taken off the
 // Aggregator, a no-op when it is gone. Its key keeps its number reserved
 // (node/aggregator.go Remove), so the second light never takes it.
-func (s *demoBridgeSim) remove() error {
+func (s *demoBridgeSim) remove(ctx context.Context) error {
 	if s == nil {
 		return errNoBridgeSim("removeBridgedLight")
 	}
@@ -317,7 +317,7 @@ func (s *demoBridgeSim) remove() error {
 	if s.agg == nil {
 		return errors.New("removeBridgedLight: the bridge simulation has no Aggregator")
 	}
-	if err := s.agg.Remove(context.Background(), s.light1.dev.Spec().StableKey); err != nil {
+	if err := s.agg.Remove(ctx, s.light1.dev.Spec().StableKey); err != nil {
 		return fmt.Errorf("removeBridgedLight: %w", err)
 	}
 	s.light1.added = false

@@ -47,13 +47,13 @@ func TestBoolCfgTestEventTriggers(t *testing.T) {
 	if err := srv.HandleTestEventTrigger(ctx, boolcfg.TriggerSensorTrigger|0x0000_0014_0000_0000); err != nil {
 		t.Fatalf("SensorTrigger: %v", err)
 	}
-	if got := f.contact.config.Get().AlarmsActive; got != booleanstateconfiguration.AlarmModeVisual {
+	if got := f.contact.config.Get(ctx).AlarmsActive; got != booleanstateconfiguration.AlarmModeVisual {
 		t.Fatalf("AlarmsActive after SensorTrigger = %v, want visual", got)
 	}
 	if err := srv.HandleTestEventTrigger(ctx, boolcfg.TriggerSensorUntrigger); err != nil {
 		t.Fatalf("SensorUntrigger: %v", err)
 	}
-	if got := f.contact.config.Get().AlarmsActive; got != 0 {
+	if got := f.contact.config.Get(ctx).AlarmsActive; got != 0 {
 		t.Fatalf("AlarmsActive after SensorUntrigger = %v, want none", got)
 	}
 }

@@ -20,9 +20,9 @@ import (
 // fakeLevel is a LevelSource that takes every command.
 type fakeLevel struct{}
 
-func (fakeLevel) CurrentLevel() (uint8, bool)                            { return 100, true }
-func (fakeLevel) Options() lvldef.OptionsBitmap                          { return 0 }
-func (fakeLevel) OnLevel() (uint8, bool)                                 { return 0, false }
+func (fakeLevel) CurrentLevel(context.Context) (uint8, bool)             { return 100, true }
+func (fakeLevel) Options(context.Context) lvldef.OptionsBitmap           { return 0 }
+func (fakeLevel) OnLevel(context.Context) (uint8, bool)                  { return 0, false }
 func (fakeLevel) SetOptions(context.Context, lvldef.OptionsBitmap) error { return nil }
 func (fakeLevel) SetOnLevel(context.Context, *uint8) error               { return nil }
 func (fakeLevel) MoveToLevel(context.Context, lvldef.MoveToLevelRequest) error {

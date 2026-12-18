@@ -1088,9 +1088,10 @@ func (n *Node) DiagnosticReport(id string) (*DiagnosticReport, bool) {
 // on, with the report's head; [Node.DiagnosticReport] reads the report. fn
 // runs on the recorder's own goroutine after the report was kept; it must
 // not block. A panicking fn is logged
-// (matter.node.diagreport.observer_panic) and the others run. It returns
-// the unsubscribe function.
-func (n *Node) OnDiagnosticReport(fn func(DiagnosticReportSummary)) (unsubscribe func()) {
+// (matter.node.diagreport.observer_panic) and the others run. fn takes
+// the context of the operation whose report was kept, without its
+// cancellation. It returns the unsubscribe function.
+func (n *Node) OnDiagnosticReport(fn func(ctx context.Context, s DiagnosticReportSummary)) (unsubscribe func()) {
 	if fn == nil || n.reports == nil {
 		return func() {}
 	}

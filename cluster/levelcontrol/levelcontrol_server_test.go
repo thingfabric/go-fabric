@@ -632,7 +632,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 				} else if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 60, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 					t.Fatal(err)
 				}
-				if lvl, _ := host.CurrentLevel(); lvl != 60 {
+				if lvl, _ := host.CurrentLevel(context.Background()); lvl != 60 {
 					t.Fatalf("the port is at %d, want 60", lvl)
 				}
 				if got := currentLevel(srv); got != uint8(60) {
@@ -678,7 +678,7 @@ func (h readNotifyHost) CurrentLevel(context.Context) (uint8, bool) {
 		h.level, h.levelKnown = 100, true
 		h.notify()
 	}
-	return h.fakeHost.CurrentLevel()
+	return h.fakeHost.CurrentLevel(context.Background())
 }
 
 func (h readNotifyHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {

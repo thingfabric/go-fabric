@@ -174,7 +174,7 @@ func TestServedEvents(t *testing.T) {
 
 	var mu sync.Mutex
 	var seen []node.Event
-	unsubscribe := n.Observe(node.Observers{OnEvent: func(e node.Event) {
+	unsubscribe := n.Observe(node.Observers{OnEvent: func(_ context.Context, e node.Event) {
 		mu.Lock()
 		seen = append(seen, e)
 		mu.Unlock()

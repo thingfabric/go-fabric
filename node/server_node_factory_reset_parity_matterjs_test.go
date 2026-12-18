@@ -206,7 +206,7 @@ func TestServerNodeFactoryResetParityMatterJS(t *testing.T) {
 		}
 		n := again.Device.Node()
 		var removed atomic.Int32
-		unsubscribe := n.Observe(node.Observers{OnFabricRemoved: func(node.FabricInfo) { removed.Add(1) }})
+		unsubscribe := n.Observe(node.Observers{OnFabricRemoved: func(context.Context, node.FabricInfo) { removed.Add(1) }})
 		defer unsubscribe()
 		infos, err := n.FabricInfos(ctx)
 		if err != nil || len(infos) != 1 {

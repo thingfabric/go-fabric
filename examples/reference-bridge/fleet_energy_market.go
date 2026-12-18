@@ -116,7 +116,7 @@ func (c *tariffTestClock) enable(on bool, unixS int64) {
 
 // advance is AdvanceTestTime (:174-195) up to the sync: the clock moves
 // only while enabled.
-func (c *tariffTestClock) advance(d time.Duration) {
+func (c *tariffTestClock) advance(ctx context.Context, d time.Duration) {
 	c.mu.Lock()
 	moved := c.enabled
 	if moved {
@@ -124,7 +124,7 @@ func (c *tariffTestClock) advance(d time.Duration) {
 	}
 	c.mu.Unlock()
 	if moved {
-		c.notify()
+		c.notify(ctx)
 	}
 }
 
@@ -157,9 +157,9 @@ func newDemoEnergyTariff(name string) *demoEnergyTariff { return &demoEnergyTari
 // test clock — the kit's server syncs itself every 30 s, the app's
 // kTimerPollIntervalInSec (commodity-tariff/include/
 // CommodityTariffInstance.h:27).
-func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergyTariff, error) {
+func (d *demoEnergyTariff) device(ctx context.Context, opts device.Options) (*device.ElectricalEnergyTariff, error) {
 	currency, available := cp.Currency{Currency: 826, DecimalPoints: 5}, true
-	dev, err := device.NewElectricalEnergyTariff(context.Background(), opts,
+	dev, err := device.NewElectricalEnergyTariff(ctx, opts,
 		cp.Declare{
 			Features: cp.FeatureForecasting,
 			Commands: cp.Commands{GetDetailedPriceRequest: true, GetDetailedForecastRequest: true},
@@ -185,7 +185,7 @@ func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergy
 // setPriceUpdate is SetTestEventTrigger_PriceUpdate
 // (commodity-price/src/CommodityPriceEventTriggers.cpp:34-76): 15.916 p/kWh
 // for 30 minutes from now, level 3, "Medium", ExVAT 95 % and VAT 5 %.
-func (d *demoEnergyTariff) setPriceUpdate() {
+func (d *demoEnergyTariff) setPriceUpdate(ctx context.Context) {
 	start := matterEpochNow()
 	amount := int64(15916)
 	p := cp.CommodityPriceStruct{
@@ -193,7 +193,7 @@ func (d *demoEnergyTariff) setPriceUpdate() {
 		Price: &amount, PriceLevel: ptr(int16(3)), Description: ptr(priceDescription(amount)),
 		Components: ptr(priceComponents(amount)),
 	}
-	if err := d.price.Set(cp.Patch{CurrentPrice: new(spec.ValueOf(p))}); err != nil {
+	if err := d.price.Set(ctx, cp.Patch{CurrentPrice: new(spec.ValueOf(p))}); err != nil {
 		slog.Warn("tariff.price", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -220,7 +220,7 @@ func priceComponents(amount int64) []cp.CommodityPriceComponentStruct {
 
 // setForecastUpdate is SetTestEventTrigger_ForecastUpdate (:78-142): 56
 // half-hour entries from now, each a random 4 p to 32 p.
-func (d *demoEnergyTariff) setForecastUpdate() {
+func (d *demoEnergyTariff) setForecastUpdate(ctx context.Context) {
 	start := matterEpochNow()
 	forecast := make([]cp.CommodityPriceStruct, 56)
 	for i := range forecast {
@@ -239,7 +239,7 @@ func (d *demoEnergyTariff) setForecastUpdate() {
 		}
 		start += 30 * 60
 	}
-	if err := d.price.Set(cp.Patch{PriceForecast: &forecast}); err != nil {
+	if err := d.price.Set(ctx, cp.Patch{PriceForecast: &forecast}); err != nil {
 		slog.Warn("tariff.forecast", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -259,21 +259,21 @@ func carbonLevel(level int16) egc.ThreeLevelEnum {
 // setGridCurrentConditions is SetTestEventTrigger_CurrentConditionsUpdate
 // (ElectricalGridConditionsEventTriggers.cpp:31-60): 230 g/kWh Medium on
 // the grid, 0 g/kWh Low locally, for 30 minutes from now.
-func (d *demoEnergyTariff) setGridCurrentConditions() {
+func (d *demoEnergyTariff) setGridCurrentConditions(ctx context.Context) {
 	start := matterEpochNow()
 	c := egc.ElectricalGridConditionsStruct{
 		PeriodStart: start, PeriodEnd: spec.ValueOf(start + 30*60),
 		GridCarbonIntensity: 230, GridCarbonLevel: egc.ThreeLevelMedium,
 		LocalCarbonIntensity: 0, LocalCarbonLevel: egc.ThreeLevelLow,
 	}
-	if err := d.grid.Set(egc.Patch{CurrentConditions: new(spec.ValueOf(c))}); err != nil {
+	if err := d.grid.Set(ctx, egc.Patch{CurrentConditions: new(spec.ValueOf(c))}); err != nil {
 		slog.Warn("tariff.grid", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
 
 // setGridForecastConditions is SetTestEventTrigger_ForecastConditionsUpdate
 // (:62-114): 48 half-hour entries from now, each a random 0 to 600 g/kWh.
-func (d *demoEnergyTariff) setGridForecastConditions() {
+func (d *demoEnergyTariff) setGridForecastConditions(ctx context.Context) {
 	start := matterEpochNow()
 	forecast := make([]egc.ElectricalGridConditionsStruct, 48)
 	for i := range forecast {
@@ -285,7 +285,7 @@ func (d *demoEnergyTariff) setGridForecastConditions() {
 		}
 		start += 30 * 60
 	}
-	if err := d.grid.Set(egc.Patch{ForecastConditions: &forecast}); err != nil {
+	if err := d.grid.Set(ctx, egc.Patch{ForecastConditions: &forecast}); err != nil {
 		slog.Warn("tariff.gridforecast", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -294,13 +294,13 @@ func (d *demoEnergyTariff) setGridForecastConditions() {
 // (commodity-tariff/src/CommodityTariffEventTriggers.cpp:207-284): the next
 // of the two presets, alternating, with the test clock enabled at the
 // preset's TariffTestTimestamp (a no-op while it already runs, :142-156).
-func (d *demoEnergyTariff) setTariffDataUpdated() {
+func (d *demoEnergyTariff) setTariffDataUpdated(ctx context.Context) {
 	d.mu.Lock()
 	preset := tariffPresets[d.presetIndex]
 	d.presetIndex = (d.presetIndex + 1) % len(tariffPresets) // GetNextPreset, :200-205
 	d.mu.Unlock()
 	d.clock.enable(true, preset.testTimestamp)
-	if err := d.tariff.Set(preset.tariff()); err != nil {
+	if err := d.tariff.Set(ctx, preset.tariff()); err != nil {
 		slog.Warn("tariff.update", slog.String("device", d.name), slog.Any("err", err))
 	}
 }
@@ -308,9 +308,9 @@ func (d *demoEnergyTariff) setTariffDataUpdated() {
 // shiftTariffTime is SetTestEventTrigger_TimeShift24h and _TimeShift4h
 // (:297-311): enable the test clock (at the real time, unless it runs) and
 // advance it; the server derives the current attributes again.
-func (d *demoEnergyTariff) shiftTariffTime(by time.Duration) {
+func (d *demoEnergyTariff) shiftTariffTime(ctx context.Context, by time.Duration) {
 	d.clock.enable(true, 0)
-	d.clock.advance(by)
+	d.clock.advance(ctx, by)
 }
 
 // testEventTrigger handles the CommodityPrice, ElectricalGridConditions
@@ -318,7 +318,7 @@ func (d *demoEnergyTariff) shiftTariffTime(by time.Duration) {
 // (CommodityPriceEventTriggers.cpp:144-164,
 // ElectricalGridConditionsEventTriggers.cpp:116-136,
 // CommodityTariffEventTriggers.cpp:318-349). False for any other.
-func (d *demoEnergyTariff) testEventTrigger(trigger uint64) bool {
+func (d *demoEnergyTariff) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	d.mu.Lock()
 	built := d.price != nil && d.grid != nil && d.tariff != nil
 	d.mu.Unlock()
@@ -329,24 +329,24 @@ func (d *demoEnergyTariff) testEventTrigger(trigger uint64) bool {
 	}
 	switch trigger & smokeTriggerMask {
 	case triggerPriceUpdate:
-		d.setPriceUpdate()
+		d.setPriceUpdate(ctx)
 	case triggerPriceForecastUpdate:
-		d.setForecastUpdate()
+		d.setForecastUpdate(ctx)
 	case triggerGridCurrentConditions:
-		d.setGridCurrentConditions()
+		d.setGridCurrentConditions(ctx)
 	case triggerGridForecastConditions:
-		d.setGridForecastConditions()
+		d.setGridForecastConditions(ctx)
 	case triggerTariffDataUpdated:
-		d.setTariffDataUpdated()
+		d.setTariffDataUpdated(ctx)
 	case triggerTariffDataClear: // :286-291
 		// Every tariff attribute null is the server's ClearTariff.
-		if err := d.tariff.Set(tariffCleared); err != nil {
+		if err := d.tariff.Set(ctx, tariffCleared); err != nil {
 			slog.Warn("tariff.clear", slog.String("device", d.name), slog.Any("err", err))
 		}
 	case triggerTariffTimeShift24h:
-		d.shiftTariffTime(24 * time.Hour)
+		d.shiftTariffTime(ctx, 24*time.Hour)
 	case triggerTariffTimeShift4h:
-		d.shiftTariffTime(4 * time.Hour)
+		d.shiftTariffTime(ctx, 4*time.Hour)
 	case triggerTariffTimeShiftDisable: // :313-316
 		d.clock.enable(false, 0)
 	default:
@@ -553,14 +553,14 @@ var meteringCleared = commtr.Patch{
 // from null), the sample is the first for kVAh and the second for kWh, and
 // MaximumMeteredQuantities is its length. The app ignores the setters'
 // results.
-func (m *demoElectricalMeter) update() {
+func (m *demoElectricalMeter) update(ctx context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.metering == nil {
 		return
 	}
 	if !m.saved {
-		m.saved, m.unit = true, m.metering.Get().TariffUnit
+		m.saved, m.unit = true, m.metering.Get(ctx).TariffUnit
 	}
 	ts := matterEpochNow()
 	unit := commtr.TariffUnitKVAh
@@ -576,21 +576,21 @@ func (m *demoElectricalMeter) update() {
 	// ("max maximumMeteredQuantities"), as the app's setters run in that
 	// order.
 	maximum := uint16(len(sample)) //nolint:gosec // two or three
-	m.log(m.metering.Set(commtr.Patch{MaximumMeteredQuantities: new(spec.ValueOf(maximum))}))
-	m.log(m.metering.Set(commtr.Patch{MeteredQuantity: new(spec.ValueOf(sample)), MeteredQuantityTimestamp: new(spec.ValueOf(ts)), TariffUnit: new(spec.ValueOf(unit))}))
+	m.log(m.metering.Set(ctx, commtr.Patch{MaximumMeteredQuantities: new(spec.ValueOf(maximum))}))
+	m.log(m.metering.Set(ctx, commtr.Patch{MeteredQuantity: new(spec.ValueOf(sample)), MeteredQuantityTimestamp: new(spec.ValueOf(ts)), TariffUnit: new(spec.ValueOf(unit))}))
 }
 
 // clear is TestDataManager::Clear (:251-255): ClearAttributes nulls the
 // saved values before RestoreAttributes writes them, so every attribute
 // becomes null; the saved state stays (mInstance is not reset).
-func (m *demoElectricalMeter) clear() {
+func (m *demoElectricalMeter) clear(ctx context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.metering == nil {
 		return
 	}
 	m.unit = nil
-	m.log(m.metering.Set(meteringCleared))
+	m.log(m.metering.Set(ctx, meteringCleared))
 }
 
 func (m *demoElectricalMeter) log(err error) {
@@ -603,7 +603,7 @@ func (m *demoElectricalMeter) log(err error) {
 // HandleCommodityMeteringTestEventTrigger does (:261-280), the endpoint
 // bits cleared, and offers the EnergyReporting triggers to the fake
 // readings of the meter's two measurement endpoints (fakeReadingsTrigger).
-func (m *demoElectricalMeter) testEventTrigger(trigger uint64) bool {
+func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint64) bool {
 	switch trigger & smokeTriggerMask {
 	case triggerMeteringAttributesUpdate, triggerMeteringAttributesClear:
 		m.mu.Lock()
@@ -616,12 +616,12 @@ func (m *demoElectricalMeter) testEventTrigger(trigger uint64) bool {
 			return false
 		}
 		if trigger&smokeTriggerMask == triggerMeteringAttributesUpdate {
-			m.update()
+			m.update(ctx)
 		} else {
-			m.clear()
+			m.clear(ctx)
 		}
 	default:
-		return m.fakeReadingsTrigger(trigger)
+		return m.fakeReadingsTrigger(ctx, trigger)
 	}
 	return true
 }
@@ -654,7 +654,7 @@ var (
 // Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at b25ed960
 // (handleTestEventTrigger), the codes :16-19. Endpoint bits of 0 reach
 // both of the meter's measurement endpoints — a divergence, see the branch.
-func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
+func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger uint64) bool {
 	code := trigger &^ fakeReadingsEndpointMask
 	if code != triggerFakeReadingsStop && code != triggerFakeReadingsLoadStart && code != triggerFakeReadingsGenStart {
 		return false
@@ -684,9 +684,9 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 		case triggerFakeReadingsStop:
 			r.stop()
 		case triggerFakeReadingsLoadStart:
-			r.start(fakeLoad1kW)
+			r.start(ctx, fakeLoad1kW)
 		case triggerFakeReadingsGenStart:
-			r.start(fakeGenerator3kW)
+			r.start(ctx, fakeGenerator3kW)
 		}
 	}
 	return handled
@@ -696,12 +696,12 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 // ElectricalSensor device type, min 1 (matter.js
 // packages/model/src/standard/elements/electrical-meter.element.ts:21):
 // the meter's sensor is a part, as the charger's is (fleet_evse.go).
-func (m *demoElectricalMeter) device(opts device.Options) (*device.ElectricalMeter, error) {
-	meter, err := device.NewElectricalMeter(context.Background(), opts, append(electricalDeclarations(), commtr.Declare{})...)
+func (m *demoElectricalMeter) device(ctx context.Context, opts device.Options) (*device.ElectricalMeter, error) {
+	meter, err := device.NewElectricalMeter(ctx, opts, append(electricalDeclarations(), commtr.Declare{})...)
 	if err != nil {
 		return withheldOr(meter, err)
 	}
-	sensor, err := device.NewElectricalSensor(context.Background(), partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
+	sensor, err := device.NewElectricalSensor(ctx, partOf(opts, "demo:electricalmeter:sensor"), electricalSensorDeclarations()...)
 	if err != nil {
 		return nil, err
 	}
@@ -793,13 +793,13 @@ func (r *fakeReadings) at(n datatype.EndpointNumber) bool {
 // start is #start (FakeElectricalReadingsHandler.ts:89-100 at db91886c):
 // stop, take the load, reset the totals, read at once and then every
 // interval.
-func (r *fakeReadings) start(load fakeLoad) {
+func (r *fakeReadings) start(ctx context.Context, load fakeLoad) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.cancelLocked()
 	r.load, r.loaded, r.running = load, true, true
 	r.imported, r.exported = 0, 0
-	r.readLocked()
+	r.readLocked(ctx)
 }
 
 // stop is #stop (:102-105): no further reading; the readings stay.
@@ -831,7 +831,7 @@ func (r *fakeReadings) stepped(base, randomness int64) int64 {
 // exported otherwise, added to the totals; ActivePower, Voltage and
 // ActiveCurrent set; the measurement set (snapshot); then the next
 // reading armed, as the periodic timer of :97-99 runs it.
-func (r *fakeReadings) readLocked() {
+func (r *fakeReadings) readLocked(ctx context.Context) {
 	if !r.running || !r.loaded {
 		return
 	}
@@ -851,10 +851,10 @@ func (r *fakeReadings) readLocked() {
 		r.exported += period
 	}
 
-	if err := r.target.power.Set(epmdef.Patch{ActivePower: new(spec.ValueOf(power)), Voltage: new(spec.ValueOf(voltage)), ActiveCurrent: new(spec.ValueOf(current))}); err != nil {
+	if err := r.target.power.Set(ctx, epmdef.Patch{ActivePower: new(spec.ValueOf(power)), Voltage: new(spec.ValueOf(voltage)), ActiveCurrent: new(spec.ValueOf(current))}); err != nil {
 		slog.Warn("meter.fakereadings", slog.String("cluster", "power"), slog.Any("err", err))
 	}
-	r.snapshot(matterEpochNow())
+	r.snapshot(ctx, matterEpochNow())
 
 	gen := r.gen
 	schedule := r.schedule
@@ -865,7 +865,7 @@ func (r *fakeReadings) readLocked() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.gen == gen {
-			r.readLocked()
+			r.readLocked(ctx)
 		}
 	})
 }
@@ -881,15 +881,15 @@ func (r *fakeReadings) readLocked() {
 // ElectricalEnergyMeasurementServer.ts:44-63 at db91886c), a generator's
 // reading included, whose imported total stays 0. The end timestamp is
 // Matter epoch seconds, the attribute's epoch-s type.
-func (r *fakeReadings) snapshot(now uint32) {
+func (r *fakeReadings) snapshot(ctx context.Context, now uint32) {
 	imported := eemdef.EnergyMeasurementStruct{Energy: r.imported, EndTimestamp: &now}
-	if err := r.target.energy.Set(eemdef.Patch{CumulativeEnergyImported: new(spec.ValueOf(imported))}); err != nil {
+	if err := r.target.energy.Set(ctx, eemdef.Patch{CumulativeEnergyImported: new(spec.ValueOf(imported))}); err != nil {
 		slog.Warn("meter.fakereadings", slog.String("cluster", "energy"), slog.Any("err", err))
 		return
 	}
 	// Before the meter is mounted the event has no log to go to
 	// (specserver.ErrNotMounted); a reading is not worth a warning then.
-	if err := r.target.energy.RecordCumulativeEnergyMeasured(eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &imported}); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
+	if err := r.target.energy.RecordCumulativeEnergyMeasured(ctx, eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &imported}); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
 		slog.Warn("meter.fakereadings", slog.String("event", "CumulativeEnergyMeasured"), slog.Any("err", err))
 	}
 }

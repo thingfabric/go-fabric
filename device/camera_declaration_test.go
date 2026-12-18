@@ -19,7 +19,7 @@ import (
 
 type chimePort struct{}
 
-func (chimePort) InstalledChimeSounds() ([]chimedef.ChimeSoundStruct, error) {
+func (chimePort) InstalledChimeSounds(context.Context) ([]chimedef.ChimeSoundStruct, error) {
 	return []chimedef.ChimeSoundStruct{{ChimeId: 1, Name: "Ding Dong"}}, nil
 }
 func (chimePort) PlayChimeSound(context.Context, uint8) error { return nil }
@@ -44,10 +44,10 @@ func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 		t.Fatalf("WebRtcTransportRequestor is %T", d.WebRtcTransportRequestor().Underlying())
 	}
 	video := []uint16{1}
-	if err := r.UpsertSession(wrdef.WebRTCSessionStruct{Id: 1, PeerNodeId: 2, PeerEndpointId: 1, StreamUsage: wrdef.StreamUsageLiveView, VideoStreams: &video, FabricIndex: 1}); err != nil {
+	if err := r.UpsertSession(context.Background(), wrdef.WebRTCSessionStruct{Id: 1, PeerNodeId: 2, PeerEndpointId: 1, StreamUsage: wrdef.StreamUsageLiveView, VideoStreams: &video, FabricIndex: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if st := d.WebRtcTransportRequestor().Get(); len(st.CurrentSessions) != 1 {
+	if st := d.WebRtcTransportRequestor().Get(context.Background()); len(st.CurrentSessions) != 1 {
 		t.Fatalf("CurrentSessions %+v", st.CurrentSessions)
 	}
 }

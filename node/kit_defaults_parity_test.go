@@ -69,7 +69,7 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 	if got, err := fabrictest.Read(ctx, pair, attributePath(lightEP, lvldef.ClusterID, lvldef.AttrCurrentLevel)); err != nil || got.Value.El.Uint != 100 {
 		t.Fatalf("CurrentLevel after MoveToLevel %+v, %v", got, err)
 	}
-	if lvl := light.LevelControl().Get().CurrentLevel; lvl == nil || *lvl != 100 {
+	if lvl := light.LevelControl().Get(context.Background()).CurrentLevel; lvl == nil || *lvl != 100 {
 		t.Errorf("the host reads CurrentLevel %v", lvl)
 	}
 
@@ -77,10 +77,10 @@ func TestKitDefaultsOverTheWire(t *testing.T) {
 	// controller: the light dimmed at the wall, the door opened.
 	if err := pair.Device.Act(func(*node.Node) error {
 		level, open := uint8(40), true
-		if err := light.LevelControl().Set(lvldef.Patch{CurrentLevel: new(spec.ValueOf(level))}); err != nil {
+		if err := light.LevelControl().Set(context.Background(), lvldef.Patch{CurrentLevel: new(spec.ValueOf(level))}); err != nil {
 			return err
 		}
-		return sensor.BooleanState().Set(booleanstatedef.Patch{StateValue: &open})
+		return sensor.BooleanState().Set(context.Background(), booleanstatedef.Patch{StateValue: &open})
 	}); err != nil {
 		t.Fatal(err)
 	}

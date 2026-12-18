@@ -224,7 +224,7 @@ func newPSFixture() *psFixture {
 	f := &psFixture{camera: map[uint16][]sessionPeer{psEndpoint: {}}}
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	log := slog.New(slog.DiscardHandler)
-	s := &Service{log: log, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, image: f, localNodeID: func() datatype.NodeID { return datatype.NodeID(psServer) }}
+	s := &Service{life: context.Background(), log: log, sessions: map[sessionKey]*Session{}, lastSeen: map[watchKey][]sessionPeer{}, image: f, localNodeID: func() datatype.NodeID { return datatype.NodeID(psServer) }}
 	s.m = newManager(&fakeIO{}, clk, log)
 	s.reported = func(node datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 		ids := make([]string, 0, len(present))

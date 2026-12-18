@@ -92,7 +92,7 @@ func (a *demoSmokeAlarm) bind(d *device.SmokeCoAlarm) {
 }
 
 // SmokeCOState implements [smokedef.StateSource].
-func (a *demoSmokeAlarm) SmokeCOState() smokedef.State {
+func (a *demoSmokeAlarm) SmokeCOState(_ context.Context) smokedef.State {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.state
@@ -105,12 +105,13 @@ const smokeSelfTestDuration = 5 * time.Second
 // [smokeSelfTestDuration] and then ends on its own — TestInProgress goes
 // back to false, which is what emits SelfTestComplete and, with
 // ExpressedState back at Normal, AllClear (TC-SMOKECO-2.4 waits for both).
-func (a *demoSmokeAlarm) SelfTest(context.Context) error {
+func (a *demoSmokeAlarm) SelfTest(ctx context.Context) error {
 	slog.Info("smoke.selftest", slog.String("device", a.name))
-	a.update(func(st *smokedef.State) { st.TestInProgress = true })
+	a.update(ctx, func(st *smokedef.State) { st.TestInProgress = true })
+	armed := context.WithoutCancel(ctx) // runs after the call returned: its values, not its cancellation
 	time.AfterFunc(smokeSelfTestDuration, func() {
 		slog.Info("smoke.selftest_done", slog.String("device", a.name))
-		a.update(func(st *smokedef.State) { st.TestInProgress = false })
+		a.update(armed, func(st *smokedef.State) { st.TestInProgress = false })
 	})
 	return nil
 }
@@ -135,7 +136,7 @@ func (a *demoSmokeAlarm) pressTestButton(ctx context.Context) error {
 	if srv == nil {
 		return errNotBuilt
 	}
-	if expressed := srv.Get().ExpressedState; slices.Contains(selfTestBusy, expressed) {
+	if expressed := srv.Get(ctx).ExpressedState; slices.Contains(selfTestBusy, expressed) {
 		slog.Info("smoke.selftest_refused", slog.String("device", a.name), slog.Int("expressed_state", int(expressed)))
 		return nil
 	}
@@ -143,19 +144,19 @@ func (a *demoSmokeAlarm) pressTestButton(ctx context.Context) error {
 }
 
 // SetSmokeSensitivityLevel implements [smokedef.SensitivitySetter].
-func (a *demoSmokeAlarm) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
+func (a *demoSmokeAlarm) SetSmokeSensitivityLevel(ctx context.Context, level smokedef.SensitivityEnum) error {
 	slog.Info("smoke.sensitivity", slog.String("device", a.name), slog.Int("level", int(level)))
-	a.update(func(st *smokedef.State) { st.SmokeSensitivityLevel = level })
+	a.update(ctx, func(st *smokedef.State) { st.SmokeSensitivityLevel = level })
 	return nil
 }
 
 // update applies a change the device observed and tells the server, which
 // emits the transition events, and the bridge.
-func (a *demoSmokeAlarm) update(change func(*smokedef.State)) {
+func (a *demoSmokeAlarm) update(ctx context.Context, change func(*smokedef.State)) {
 	a.mu.Lock()
 	change(&a.state)
 	a.mu.Unlock()
-	a.notify()
+	a.notify(ctx)
 }
 
 // --- device: a front-door lock ---------------------------------------------------
@@ -212,14 +213,14 @@ func (l *demoLock) declaration() device.Declaration {
 }
 
 // IsJammed implements [lockdef.StateSource].
-func (l *demoLock) IsJammed() bool {
+func (l *demoLock) IsJammed(_ context.Context) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.jammed
 }
 
 // IsLocked implements [lockdef.StateSource].
-func (l *demoLock) IsLocked() (locked, observed bool) {
+func (l *demoLock) IsLocked(_ context.Context) (locked, observed bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.locked, true
@@ -227,17 +228,17 @@ func (l *demoLock) IsLocked() (locked, observed bool) {
 
 // LockDoor implements [lockdef.StateSource]. A jammed bolt refuses to
 // move.
-func (l *demoLock) LockDoor(context.Context) error { return l.move(true) }
+func (l *demoLock) LockDoor(ctx context.Context) error { return l.move(ctx, true) }
 
 // UnlockDoor implements [lockdef.StateSource], as LockDoor.
-func (l *demoLock) UnlockDoor(context.Context) error { return l.move(false) }
+func (l *demoLock) UnlockDoor(ctx context.Context) error { return l.move(ctx, false) }
 
 // UnboltDoor implements [lockdef.StateSource]: the demo lock has no latch
 // beside its bolt, so unbolting unlocks.
-func (l *demoLock) UnboltDoor(context.Context) error { return l.move(false) }
+func (l *demoLock) UnboltDoor(ctx context.Context) error { return l.move(ctx, false) }
 
 // move drives the bolt to locked or unlocked.
-func (l *demoLock) move(lock bool) error {
+func (l *demoLock) move(ctx context.Context, lock bool) error {
 	l.mu.Lock()
 	if l.jammed {
 		l.mu.Unlock()
@@ -247,17 +248,17 @@ func (l *demoLock) move(lock bool) error {
 	locked := l.locked
 	l.mu.Unlock()
 	slog.Info("lock.set", slog.String("device", l.name), slog.Bool("locked", locked))
-	l.notify()
+	l.notify(ctx)
 	return nil
 }
 
 // reportJam is the bolt jamming — or freeing again.
-func (l *demoLock) reportJam(jammed bool) {
+func (l *demoLock) reportJam(ctx context.Context, jammed bool) {
 	l.mu.Lock()
 	l.jammed = jammed
 	l.mu.Unlock()
 	slog.Info("lock.jam", slog.String("device", l.name), slog.Bool("jammed", jammed))
-	l.notify()
+	l.notify(ctx)
 }
 
 // --- device: a roller blind -------------------------------------------------------
@@ -282,9 +283,9 @@ type demoBlind struct {
 func newDemoBlind(name string) *demoBlind { return &demoBlind{name: name} }
 
 // device builds the blind: a roller shade with Lift and PositionAwareLift.
-func (b *demoBlind) device(opts device.Options) (*device.WindowCovering, error) {
+func (b *demoBlind) device(ctx context.Context, opts device.Options) (*device.WindowCovering, error) {
 	kind, product, position := wcdef.TypeRollershade, wcdef.EndProductTypeRollerShade, b.position
-	d, err := device.NewWindowCovering(context.Background(), opts, wcdef.Declare{
+	d, err := device.NewWindowCovering(ctx, opts, wcdef.Declare{
 		Features:    wcdef.FeatureLift | wcdef.FeaturePositionAwareLift,
 		Transitions: true,
 		Initial:     wcdef.Patch{Type: &kind, EndProductType: &product, CurrentPositionLiftPercent100ths: new(spec.ValueOf(position))},
@@ -293,7 +294,7 @@ func (b *demoBlind) device(opts device.Options) (*device.WindowCovering, error) 
 		return nil, err
 	}
 	if b.persist != nil {
-		d.WindowCovering().OnChanged(func(st wcdef.State, change contract.Change) {
+		d.WindowCovering().OnChanged(func(ctx context.Context, st wcdef.State, change contract.Change) {
 			if slices.Contains(change.Attributes, wcdef.AttrCurrentPositionLiftPercent100ths) && st.CurrentPositionLiftPercent100ths != nil {
 				b.persist(*st.CurrentPositionLiftPercent100ths)
 			}

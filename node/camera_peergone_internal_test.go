@@ -157,7 +157,7 @@ func newPGNodeLoggedA9(t *testing.T, logger *slog.Logger) *pgNode {
 		{Id: 2, PeerNodeId: datatype.NodeID(pgPeerB), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
 		{Id: 3, PeerNodeId: datatype.NodeID(pgPeerA), FabricIndex: datatype.FabricIndex(pgFabric), StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &video},
 	} {
-		if err := g.prov.UpsertSession(s); err != nil {
+		if err := g.prov.UpsertSession(context.Background(), s); err != nil {
 			t.Fatal(err)
 		}
 	}

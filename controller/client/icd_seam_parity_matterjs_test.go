@@ -343,7 +343,7 @@ func TestIcdClientSeamParity(t *testing.T) {
 			t.Fatal("registered or fed before the flip")
 		}
 		before := p.subscriptionID()
-		if err := p.device().ICD().SetOperatingMode(node.ICDModeLIT); err != nil {
+		if err := p.device().ICD().SetOperatingMode(context.Background(), node.ICDModeLIT); err != nil {
 			t.Fatal(err)
 		}
 		p.eventually(t, "the auto-registration", p.icd().Registered)

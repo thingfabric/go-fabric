@@ -102,7 +102,7 @@ func serveAppPipe(ctx context.Context, f *fleet, path string, logger *slog.Logge
 				logger.Warn("apppipe.open", slog.Any("err", err))
 				return
 			}
-			readPipe(f, fh, logger) //nolint:contextcheck // each command is applied to completion; ctx only ends the reading loop
+			readPipe(ctx, f, fh, logger) //nolint:contextcheck // each command is applied to completion; ctx only ends the reading loop
 			_ = fh.Close()
 		}
 	}()
@@ -122,7 +122,7 @@ const maxPipeLine = 64 << 10
 // readPipe applies the commands of one writer, line by line. A read error
 // other than the writer's close ends the writer and is logged as
 // apppipe.error, the driver's only signal.
-func readPipe(f *fleet, r io.Reader, logger *slog.Logger) {
+func readPipe(ctx context.Context, f *fleet, r io.Reader, logger *slog.Logger) {
 	br := bufio.NewReader(r)
 	for {
 		line, n, err := readPipeLine(br)
@@ -130,7 +130,7 @@ func readPipe(f *fleet, r io.Reader, logger *slog.Logger) {
 		case n > maxPipeLine:
 			logger.Warn("apppipe.error", slog.Int("bytes", n), slog.String("err", fmt.Sprintf("line longer than %d bytes, skipped", maxPipeLine)))
 		case line != "":
-			applyPipeLine(f, line, logger)
+			applyPipeLine(ctx, f, line, logger)
 		}
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
@@ -166,11 +166,11 @@ func readPipeLine(br *bufio.Reader) (line string, n int, err error) {
 }
 
 // applyPipeLine applies one command line.
-func applyPipeLine(f *fleet, line string, logger *slog.Logger) {
+func applyPipeLine(ctx context.Context, f *fleet, line string, logger *slog.Logger) {
 	// The camera-app's commands carry fields of other types than the
 	// generic command's (a bool Value, a ZoneId that may be a list).
 	if name, ok := pipeCommandName(line); ok && isCameraPipeCommand(name) {
-		if err := f.applyCameraPipeCommand(line); err != nil {
+		if err := f.applyCameraPipeCommand(ctx, line); err != nil {
 			logger.Warn("apppipe.error", slog.String("name", name), slog.Any("err", err))
 			return
 		}
@@ -182,7 +182,7 @@ func applyPipeLine(f *fleet, line string, logger *slog.Logger) {
 		logger.Warn("apppipe.error", slog.String("line", line), slog.Any("err", err))
 		return
 	}
-	if err := f.applyPipeCommand(cmd); err != nil {
+	if err := f.applyPipeCommand(ctx, cmd); err != nil {
 		logger.Warn("apppipe.error", slog.String("name", cmd.Name), slog.Any("err", err))
 		return
 	}
@@ -202,7 +202,7 @@ func pipeCommandName(line string) (string, bool) {
 
 // applyCameraPipeCommand applies a camera-app command (camera.go) to the
 // --camera-sim camera.
-func (f *fleet) applyCameraPipeCommand(line string) error {
+func (f *fleet) applyCameraPipeCommand(ctx context.Context, line string) error {
 	if f.camera == nil {
 		return errors.New("the daemon runs without --camera-sim")
 	}
@@ -210,7 +210,7 @@ func (f *fleet) applyCameraPipeCommand(line string) error {
 	if err := json.Unmarshal([]byte(line), &cmd); err != nil {
 		return err
 	}
-	return f.camera.apply(cmd)
+	return f.camera.apply(ctx, cmd)
 }
 
 // userIntentWindowTimeout bounds UserIntentCommissioningStart's opening
@@ -223,23 +223,23 @@ var errUnknownPipeCommand = errors.New("not a command this daemon implements")
 // applyPipeCommand applies one command.
 //
 //nolint:gocyclo,cyclop,funlen // a flat dispatch table: one case per command
-func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
+func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 	switch cmd.Name {
 	// --- CHIP's own names ---
 	case "SimulateLongPress":
-		return f.button.simulateLongPress(cmd.buttonPosition(), millis(cmd.LongPressDelayMillis), millis(cmd.LongPressDurationMillis))
+		return f.button.simulateLongPress(ctx, cmd.buttonPosition(), millis(cmd.LongPressDelayMillis), millis(cmd.LongPressDurationMillis))
 	case "SimulateMultiPress":
 		n := 1
 		if cmd.NumPresses != nil {
 			n = int(*cmd.NumPresses)
 		}
-		return f.button.simulateMultiPress(cmd.buttonPosition(), n, millis(cmd.PressedTimeMillis), millis(cmd.ReleasedTimeMillis))
+		return f.button.simulateMultiPress(ctx, cmd.buttonPosition(), n, millis(cmd.PressedTimeMillis), millis(cmd.ReleasedTimeMillis))
 	case "SimulateSwitchIdle":
-		return f.button.simulateIdle()
+		return f.button.simulateIdle(ctx)
 	case "LongPress":
 		// CHIP's smoke-co-alarm app: a long press of the test button starts
 		// the self-test (TC-SMOKECO-2.4 step 37).
-		return f.smoke.pressTestButton(context.Background())
+		return f.smoke.pressTestButton(ctx)
 	case "SetUnmounted":
 		// CHIP's smoke-co-alarm app (TC-SMOKECO-2.7).
 		if cmd.Unmounted == nil {
@@ -248,7 +248,7 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		// An unmounted alarm cannot detect: it expresses Inoperative until it
 		// is mounted again (TC-SMOKECO-2.7 step 8).
 		unmounted := *cmd.Unmounted != 0
-		f.smoke.update(func(s *smokedef.State) {
+		f.smoke.update(ctx, func(s *smokedef.State) {
 			s.Unmounted, s.ExpressedState = unmounted, smokedef.ExpressedStateNormal
 			if unmounted {
 				s.ExpressedState = smokedef.ExpressedStateInoperative
@@ -272,7 +272,7 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		if f.openWindow == nil {
 			return errors.New("UserIntentCommissioningStart: no node wired")
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), userIntentWindowTimeout)
+		ctx, cancel := context.WithTimeout(ctx, userIntentWindowTimeout)
 		defer cancel()
 		return f.openWindow(ctx)
 	case "SetBooleanState":
@@ -292,41 +292,41 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		if cmd.DoorOpen == nil {
 			return errors.New("SetRefrigeratorDoorStatus needs DoorOpen")
 		}
-		return f.fridge.reportDoor(*cmd.DoorOpen != 0)
+		return f.fridge.reportDoor(ctx, *cmd.DoorOpen != 0)
 	case "SetSimulatedSoilMoisture":
 		// CHIP's all-clusters app, for the soil sensor (TC-SOIL-2.2).
-		return f.setSimulatedSoilMoisture(cmd.EndpointID, cmd.SoilMoistureValue)
+		return f.setSimulatedSoilMoisture(ctx, cmd.EndpointID, cmd.SoilMoistureValue)
 	case "OperationalStateChange":
 		// CHIP's all-clusters app routes by Device
 		// (AllClustersCommandDelegate.cpp:939-945 at the harness pin):
 		// "Generic" is its OperationalState instance, "Oven" its
 		// OvenCavityOperationalState one.
 		if cmd.Device == "Oven" {
-			return f.ovenOperation(cmd)
+			return f.ovenOperation(ctx, cmd)
 		}
-		return f.washerOperation(cmd)
+		return f.washerOperation(ctx, cmd)
 	case "ErrorEvent":
 		id, ok := rvcErrors[cmd.Error]
 		if !ok {
 			return fmt.Errorf("ErrorEvent %q is not an RVC error this daemon knows", cmd.Error)
 		}
-		return f.vacuum.reportError(id)
+		return f.vacuum.reportError(ctx, id)
 	case "Docked":
-		return f.vacuum.reportDocked()
+		return f.vacuum.reportDocked(ctx)
 	case "Reset":
 		// matter.js RvcTestInstance "reset" also clears the selected areas.
-		if err := f.vacuum.reset(); err != nil {
+		if err := f.vacuum.reset(ctx); err != nil {
 			return err
 		}
-		return f.vacuumArea.reset()
+		return f.vacuumArea.reset(ctx)
 	case "ChargerFound", "Charging":
-		return f.vacuum.reportState(rvcopdef.OperationalStateCharging)
+		return f.vacuum.reportState(ctx, rvcopdef.OperationalStateCharging)
 	case "Charged":
-		return f.vacuum.reportState(rvcopdef.OperationalStateDocked)
+		return f.vacuum.reportState(ctx, rvcopdef.OperationalStateDocked)
 
 	// --- this daemon's own fleet ---
 	case "OperationCompletion":
-		return f.washer.reportCompletion()
+		return f.washer.reportCompletion(ctx)
 	case "SetSensorValue":
 		switch cmd.Device {
 		case "humidity":
@@ -338,56 +338,56 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		}
 		return nil
 	case "SetLocalTemperature":
-		f.thermostat.reportTemperature(int16(cmd.Value))
+		f.thermostat.reportTemperature(ctx, int16(cmd.Value))
 		return nil
 	case "SetLockJammed":
-		f.lock.reportJam(cmd.Jammed)
+		f.lock.reportJam(ctx, cmd.Jammed)
 		return nil
 	case "PumpEvent":
 		ev, ok := map[string]datatype.EventID{"DryRunning": pumpdef.EventDryRunning, "PumpBlocked": pumpdef.EventPumpBlocked}[cmd.Event]
 		if !ok {
 			return fmt.Errorf("PumpEvent %q is not DryRunning or PumpBlocked", cmd.Event)
 		}
-		return f.pump.reportEvent(ev)
+		return f.pump.reportEvent(ctx, ev)
 	case "SetValveState":
 		st := valvedef.ValveStateClosed
 		if cmd.Value != 0 {
 			st = valvedef.ValveStateOpen
 		}
-		f.valve.reportFromDevice(st)
+		f.valve.reportFromDevice(ctx, st)
 		return nil
 	case "SetSelectorMode":
-		return f.selector.reportFromDevice(uint8(cmd.Value))
+		return f.selector.reportFromDevice(ctx, uint8(cmd.Value))
 	case "SetSpeakerLevel":
-		f.speaker.reportFromDevice(uint8(cmd.Value))
+		f.speaker.reportFromDevice(ctx, uint8(cmd.Value))
 		return nil
 	case "WiFiDiagnostics":
 		// The simulated Wi-Fi link of --wifi (wifi.go): CHIP's apps have no
 		// pipe command for it, only the TestEventTrigger codes.
-		return f.wifi.pipeCommand(cmd)
+		return f.wifi.pipeCommand(ctx, cmd)
 	case "MediaPlaybackState":
 		// The player's transport (--media, media.go); Operation names the
 		// PlaybackStateEnum value.
 		if f.media == nil {
 			return errors.New("MediaPlaybackState: the daemon runs without --media")
 		}
-		return f.media.setPlaybackState(cmd.Operation)
+		return f.media.setPlaybackState(ctx, cmd.Operation)
 	case "SendOnOffToBindings":
 		// The light switch of --light-switch (light_switch.go).
-		ctx, cancel := context.WithTimeout(context.Background(), 2*lightSwitchResolutionTimeout)
+		ctx, cancel := context.WithTimeout(ctx, 2*lightSwitchResolutionTimeout)
 		defer cancel()
 		return f.lightSwitch.sendOnOff(ctx, cmd.EndpointID, cmd.Command)
 	// --- matter.js's bridge backchannel (--bridge-sim, bridge_sim.go) ---
 	case "toggleBridgedLights":
-		return f.bridgeSim.toggle()
+		return f.bridgeSim.toggle(ctx)
 	case "warmBridgedTemperatureSensors":
-		return f.bridgeSim.warm()
+		return f.bridgeSim.warm(ctx)
 	case "renameBridgedLights":
-		return f.bridgeSim.rename()
+		return f.bridgeSim.rename(ctx)
 	case "addBridgedLight":
-		return f.bridgeSim.add()
+		return f.bridgeSim.add(ctx)
 	case "removeBridgedLight":
-		return f.bridgeSim.remove()
+		return f.bridgeSim.remove(ctx)
 	case "OtaProviderConsent":
 		// The test OTA provider of --ota-provider (ota_provider.go).
 		return f.otaImages.pipeCommand(cmd)
@@ -411,29 +411,29 @@ func millis(ms uint32) time.Duration { return time.Duration(ms) * time.Milliseco
 // operational-state device — the washer here. Operations and the OnFault
 // parameter follow the all-clusters app (and matter.js's
 // AllClustersTestInstance.ts operationalStateChange).
-func (f *fleet) washerOperation(cmd pipeCommand) error {
+func (f *fleet) washerOperation(ctx context.Context, cmd pipeCommand) error {
 	if cmd.Device != "" && cmd.Device != "Generic" {
 		return fmt.Errorf("OperationalStateChange for device %q: only Generic (the washer)", cmd.Device)
 	}
 	w := f.washer
 	switch cmd.Operation {
 	case "Start", "Resume":
-		return w.reportState(opdef.OperationalStateRunning)
+		return w.reportState(ctx, opdef.OperationalStateRunning)
 	case "Pause":
-		return w.reportState(opdef.OperationalStatePaused)
+		return w.reportState(ctx, opdef.OperationalStatePaused)
 	case "Stop":
-		return w.reportState(opdef.OperationalStateStopped)
+		return w.reportState(ctx, opdef.OperationalStateStopped)
 	case "OnFault":
 		if cmd.Param == nil {
 			return errors.New("OnFault needs Param (an ErrorStateEnum value)")
 		}
-		if err := w.reportError(opdef.ErrorStateEnum(*cmd.Param)); err != nil {
+		if err := w.reportError(ctx, opdef.ErrorStateEnum(*cmd.Param)); err != nil {
 			return err
 		}
 		if opdef.ErrorStateEnum(*cmd.Param) == opdef.ErrorStateNoError {
 			// Clearing the fault resumes the cycle (matter.js
 			// AllClustersTestInstance.ts OnFault 0).
-			return w.reportState(opdef.OperationalStateRunning)
+			return w.reportState(ctx, opdef.OperationalStateRunning)
 		}
 		return nil
 	}
@@ -450,21 +450,21 @@ func (f *fleet) washerOperation(cmd pipeCommand) error {
 // UnableToCompleteOperation without one, through OnOperationalErrorDetected
 // — which sets OperationalState to Error and emits OperationalError
 // (OperationalStateCluster.cpp:108-127).
-func (f *fleet) ovenOperation(cmd pipeCommand) error {
+func (f *fleet) ovenOperation(ctx context.Context, cmd pipeCommand) error {
 	c := f.oven.cavity
 	switch cmd.Operation {
 	case "Start", "Resume":
-		return c.setState(opdef.OperationalStateRunning)
+		return c.setState(ctx, opdef.OperationalStateRunning)
 	case "Pause":
-		return c.setState(opdef.OperationalStatePaused)
+		return c.setState(ctx, opdef.OperationalStatePaused)
 	case "Stop":
-		return c.setState(opdef.OperationalStateStopped)
+		return c.setState(ctx, opdef.OperationalStateStopped)
 	case "OnFault":
 		id := opdef.ErrorStateUnableToCompleteOperation
 		if cmd.Param != nil {
 			id = opdef.ErrorStateEnum(*cmd.Param)
 		}
-		return c.setError(id)
+		return c.setError(ctx, id)
 	}
 	return fmt.Errorf("OperationalStateChange operation %q: %w", cmd.Operation, errUnknownPipeCommand)
 }
@@ -533,9 +533,9 @@ func (f *fleet) HandleTestEventTrigger(ctx context.Context, trigger uint64) erro
 // testEventTrigger is the daemon's GeneralDiagnostics TestEventTrigger
 // handler. It mirrors what CHIP's smoke-co-alarm app does for each trigger
 // (HandleSmokeCOTestEventTrigger): set one condition, or clear it.
-func (f *fleet) testEventTrigger(_ context.Context, trigger uint64) error { //nolint:gocyclo,cyclop,funlen // a flat dispatch table: one case per trigger
+func (f *fleet) testEventTrigger(ctx context.Context, trigger uint64) error { //nolint:gocyclo,cyclop,funlen // a flat dispatch table: one case per trigger
 	set := func(change func(*smokedef.State)) error {
-		f.smoke.update(change)
+		f.smoke.update(ctx, change)
 		return nil
 	}
 	// The generic trigger the DGGEN cases send, and the alias matter.js's
@@ -544,15 +544,15 @@ func (f *fleet) testEventTrigger(_ context.Context, trigger uint64) error { //no
 	if trigger == triggerGeneric || trigger == triggerGenericAlias {
 		return nil
 	}
-	if f.garage.testEventTrigger(trigger) || f.heater.testEventTrigger(trigger) || //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
-		f.meter.testEventTrigger(trigger) ||
-		f.esa.testEventTrigger(trigger) || f.evse.testEventTrigger(trigger) || f.energyMarketTestEventTrigger(trigger) {
+	if f.garage.testEventTrigger(ctx, trigger) || f.heater.testEventTrigger(ctx, trigger) || //nolint:contextcheck // thermo.NewThermostat takes no context; its PresetStore load runs once, at construction
+		f.meter.testEventTrigger(ctx, trigger) ||
+		f.esa.testEventTrigger(ctx, trigger) || f.evse.testEventTrigger(ctx, trigger) || f.energyMarketTestEventTrigger(ctx, trigger) {
 		return nil
 	}
-	if handled, err := f.wifi.testEventTrigger(trigger); handled {
+	if handled, err := f.wifi.testEventTrigger(ctx, trigger); handled {
 		return err
 	}
-	if handled, err := f.icd.testEventTrigger(trigger); handled {
+	if handled, err := f.icd.testEventTrigger(ctx, trigger); handled {
 		return err
 	}
 	switch trigger & smokeTriggerMask {

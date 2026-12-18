@@ -338,3 +338,20 @@ func TestForgetFabricUnderConcurrentRecording(t *testing.T) {
 		}
 	}
 }
+
+// TestRecordWithANilContextStillNotifies: an optional call site that has
+// no context records anyway; its observers get a non-nil context with no
+// values and no cancellation.
+func TestRecordWithANilContextStillNotifies(t *testing.T) {
+	t.Parallel()
+	r := NewRing(4)
+	var got context.Context
+	r.Observe(func(ctx context.Context, _ Event) { got = ctx })
+	r.Record(nil, Event{At: at(1), Kind: KindPairing}) //nolint:staticcheck // the nil ctx is the case under test
+	if got == nil {
+		t.Fatal("the observer got a nil context")
+	}
+	if got.Done() != nil {
+		t.Fatal("the observer's context is cancellable")
+	}
+}

@@ -170,3 +170,31 @@ func TestReportKeeperSectionRefSanitized(t *testing.T) {
 		t.Fatalf("sections %+v %+v", got[0].Ref, got[1].Ref)
 	}
 }
+
+// TestReportKeeperOnReport: an observer gets every report kept from then
+// on, with Add's values and without its cancellation; a nil fn registers
+// nothing, and the unsubscribe stops the delivery.
+func TestReportKeeperOnReport(t *testing.T) {
+	t.Parallel()
+	k := NewKeeper(nil, slog.New(slog.DiscardHandler), "role.diagreport.", "matter.role.diagreport")
+	k.OnReport(nil)() // registers nothing; its unsubscribe is a no-op
+	type key struct{}
+	var (
+		ids  []string
+		vals []any
+		done []bool
+	)
+	stop := k.OnReport(func(ctx context.Context, s diagreport.Summary) {
+		ids = append(ids, s.ID)
+		vals = append(vals, ctx.Value(key{}))
+		done = append(done, ctx.Done() != nil)
+	})
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), key{}, "host"))
+	cancel()
+	k.Add(ctx, keptReport(1))
+	stop()
+	k.Add(context.Background(), keptReport(2))
+	if len(ids) != 1 || ids[0] != "r01" || vals[0] != "host" || done[0] {
+		t.Fatalf("ids %v, values %v, cancellable %v", ids, vals, done)
+	}
+}

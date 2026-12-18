@@ -161,7 +161,8 @@ type tariffTime struct {
 
 func (t *tariffTime) Now() time.Time { return t.now }
 
-func (t *tariffTime) OnMatterValueChanged(cb func()) func() {
+func (t *tariffTime) OnMatterValueChanged(fn func(context.Context)) func() {
+	cb := func() { fn(context.Background()) }
 	t.cb = cb
 	t.active.Add(1)
 	return func() { t.active.Add(-1) }

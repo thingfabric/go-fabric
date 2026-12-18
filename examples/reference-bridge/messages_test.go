@@ -25,8 +25,8 @@ func TestCancelledMessageIsNotCompleted(t *testing.T) {
 		logger:    slog.New(slog.DiscardHandler),
 		timers:    map[string]*latestTimer{},
 		after:     held.after,
-		presented: func([]byte) bool { return true },
-		complete:  func([]byte) { mu.Lock(); completed++; mu.Unlock() },
+		presented: func(context.Context, []byte) bool { return true },
+		complete:  func(context.Context, []byte) { mu.Lock(); completed++; mu.Unlock() },
 	}
 	ctx := context.Background()
 	msg := msgdef.MessageStruct{MessageId: []byte("0123456789abcdef"), StartTime: spec.NullOf[uint32](), Duration: spec.Nullable[uint64]{Value: 1000}}
@@ -62,7 +62,7 @@ func TestCancelledMessageIsNotCompleted(t *testing.T) {
 	}
 
 	// The cancel lands while the presentation reports to the server.
-	p.presented = func(id []byte) bool {
+	p.presented = func(_ context.Context, id []byte) bool {
 		if err := p.CancelMessage(ctx, id); err != nil {
 			t.Error(err)
 		}

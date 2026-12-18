@@ -159,14 +159,14 @@ func TestEventsAndSubscribe(t *testing.T) {
 	reports := make(chan *interaction.Report, 16)
 	sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-		Updated: func(r *interaction.Report) error { reports <- r; return nil },
+		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
 	}
 	defer sub.Close()
 	before := site.Clock().Now()
-	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
+	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(ctx, true); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	var on bool

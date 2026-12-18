@@ -1696,9 +1696,9 @@ func (a *Aggregator) IncreaseConfigurationVersions(ctx context.Context, keys ...
 			return fmt.Errorf("%w: %v", ErrUnknownKey, key)
 		}
 	}
-	versions, err := a.n.br.IncreaseNodeConfigurationVersionWith(func(c *bridge.ConfigurationChange) error {
+	versions, err := a.n.br.IncreaseNodeConfigurationVersionWith(ctx, func(c *bridge.ConfigurationChange) error {
 		for _, d := range devices {
-			if _, err := c.IncreaseConfigurationVersion(d); err != nil {
+			if _, err := c.IncreaseConfigurationVersion(ctx, d); err != nil {
 				return err
 			}
 		}
@@ -1726,7 +1726,7 @@ func (a *Aggregator) reassemble(ctx context.Context) error {
 		defer a.reassembleMu.Unlock()
 		return a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1749,7 +1749,7 @@ func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
 		}
 		return true, a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if ran && err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1772,7 +1772,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 	a.n.compRec.assembled(ctx)
 	a.n.cmdRec.endpointsGone(served)
 	a.reassemblies.Add(1)
-	a.n.count(MetricAggregatorReassemblies)
+	a.n.count(context.WithoutCancel(ctx), MetricAggregatorReassemblies)
 	return nil
 }
 

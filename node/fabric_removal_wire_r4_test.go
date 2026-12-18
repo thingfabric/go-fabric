@@ -4,6 +4,7 @@
 package node_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestFabricRemovalReachesAnotherFabricsSubscription(t *testing.T) {
 					lifecycleAttr(0, accesscontroldef.ClusterID, accesscontroldef.AttrAcl),
 				},
 				MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Hour),
-				Updated: func(r *interaction.Report) error {
+				Updated: func(_ context.Context, r *interaction.Report) error {
 					mu.Lock()
 					defer mu.Unlock()
 					reports++

@@ -87,7 +87,7 @@ func TestNonVolatileChangeSurvivesARestart(t *testing.T) {
 				t.Fatalf("write: %v", st)
 			}
 			srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-			if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+			if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -184,7 +184,7 @@ func TestNonVolatileForgottenDeviceIsReleased(t *testing.T) {
 	if _, ok := endpointOf(t, n, nvHeat.key); ok {
 		t.Fatal("the device is still served after Forget")
 	}
-	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	key := "nonvolatile.thermo.0201.0012"
@@ -449,7 +449,7 @@ func TestNonVolatileWriteToAReplacedServerIsNotStored(t *testing.T) {
 		t.Fatal("the new Device is not served")
 	}
 	srv := n.Bridge().Topology().FindByID(ep).Source.(*device.Device).Server(thermostatdef.ClusterID)
-	if err := srv.(specserver.AttributeSetter).SetAttributes(specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
+	if err := srv.(specserver.AttributeSetter).SetAttributes(context.Background(), specbase.Values{thermostatdef.AttrOccupiedHeatingSetpoint: int16(2250)}); err != nil {
 		t.Fatal(err)
 	}
 	path := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {

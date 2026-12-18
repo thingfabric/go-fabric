@@ -52,11 +52,11 @@ func (pushPort) SetTransportStatus(context.Context, []uint16, padef.TransportSta
 func (pushPort) ManuallyTriggerTransport(context.Context, uint16, padef.TriggerActivationReasonEnum, *padef.TransportMotionTriggerTimeControlStruct) error {
 	return nil
 }
-func (pushPort) TransportBusy(uint16) bool { return false }
+func (pushPort) TransportBusy(context.Context, uint16) bool { return false }
 func (pushPort) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *uint16, *uint16) error {
 	return nil
 }
-func (pushPort) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
+func (pushPort) CMAFSessionNumber(context.Context, uint16) (uint64, bool) { return 0, false }
 
 // serverOn returns the cluster's server on ep.
 func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {

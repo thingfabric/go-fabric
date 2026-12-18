@@ -63,7 +63,7 @@ func (n *Node) wireOTARecorder() {
 		observeOTAProvider(p, rec.prov.Sink)
 	}
 	if n.bdx != nil {
-		rec.unbdx = n.bdx.OnSessionStarted(func(s *bdx.ServerSession, scope string) {
+		rec.unbdx = n.bdx.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 			if scope == otaBDXScope {
 				rec.prov.Transfer(s)
 			}

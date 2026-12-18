@@ -261,7 +261,7 @@ func TestSurfaceChangeInProcess(t *testing.T) {
 	const identify datatype.ClusterID = 0x0003
 	desc, therm, ident := ep.ClusterDataVersion(0x001D), ep.ClusterDataVersion(thermostatdef.ClusterID), ep.ClusterDataVersion(identify)
 	var observed []surface.SurfaceChange
-	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(c surface.SurfaceChange) {
+	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(_ context.Context, c surface.SurfaceChange) {
 		observed = append(observed, c)
 	}})
 	defer unobserve()

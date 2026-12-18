@@ -80,9 +80,9 @@ func (a *vacuumArea) bind(d *device.RoboticVacuumCleaner) {
 	a.mu.Lock()
 	a.srv, a.run = d.ServiceArea(), d.RvcRunMode()
 	a.mu.Unlock()
-	a.run.OnChanged(func(st rvcrdef.State, change contract.Change) {
+	a.run.OnChanged(func(ctx context.Context, st rvcrdef.State, change contract.Change) {
 		if slices.Contains(change.Attributes, rvcrdef.AttrCurrentMode) && st.CurrentMode == rvcIdle {
-			a.skipAll()
+			a.skipAll(ctx)
 		}
 	})
 }
@@ -109,30 +109,30 @@ func (a *vacuumArea) servers() (areas *sadef.Server, run *rvcrdef.Server) {
 }
 
 // runMode is the vacuum's current RvcRunMode.
-func (a *vacuumArea) runMode() uint8 {
+func (a *vacuumArea) runMode(ctx context.Context) uint8 {
 	_, run := a.servers()
-	return run.Get().CurrentMode
+	return run.Get(ctx).CurrentMode
 }
 
 // skipAll marks every Progress entry Skipped.
-func (a *vacuumArea) skipAll() {
+func (a *vacuumArea) skipAll(ctx context.Context) {
 	srv, _ := a.servers()
-	progress := srv.Get().Progress
+	progress := srv.Get(ctx).Progress
 	if len(progress) == 0 {
 		return
 	}
 	for i := range progress {
 		progress[i].Status = sadef.OperationalStatusSkipped
 	}
-	if err := srv.Set(sadef.Patch{Progress: &progress}); err != nil {
+	if err := srv.Set(ctx, sadef.Patch{Progress: &progress}); err != nil {
 		slog.Warn("vacuum.area.progress", slog.Any("err", err))
 	}
 }
 
 // SelectAreas implements [sadef.Selector]: no selection while the run mode
 // is Cleaning (TestServiceAreaServer.selectAreas).
-func (a *vacuumArea) SelectAreas(_ context.Context, areas []uint32) (status sadef.SelectAreasStatus, text string, err error) {
-	if a.runMode() == rvcCleaning {
+func (a *vacuumArea) SelectAreas(ctx context.Context, areas []uint32) (status sadef.SelectAreasStatus, text string, err error) {
+	if a.runMode(ctx) == rvcCleaning {
 		return sadef.SelectAreasStatusInvalidInMode, "Cleaning mode does not support area selection", nil
 	}
 	slog.Info("vacuum.areas", slog.String("device", a.v.name), slog.Any("areas", areas))
@@ -141,18 +141,18 @@ func (a *vacuumArea) SelectAreas(_ context.Context, areas []uint32) (status sade
 
 // SkipArea implements [sadef.Skipper]: no skip while Idle; otherwise the
 // area's Progress entry becomes Skipped (TestServiceAreaServer.skipArea).
-func (a *vacuumArea) SkipArea(_ context.Context, area uint32) (status sadef.SkipAreaStatus, text string, err error) {
-	if a.runMode() == rvcIdle {
+func (a *vacuumArea) SkipArea(ctx context.Context, area uint32) (status sadef.SkipAreaStatus, text string, err error) {
+	if a.runMode(ctx) == rvcIdle {
 		return sadef.SkipAreaStatusInvalidInMode, "Idle mode does not support area skipping", nil
 	}
 	srv, _ := a.servers()
-	progress := srv.Get().Progress
+	progress := srv.Get(ctx).Progress
 	for i := range progress {
 		if progress[i].AreaId == area {
 			progress[i].Status = sadef.OperationalStatusSkipped
 		}
 	}
-	if err := srv.Set(sadef.Patch{Progress: &progress}); err != nil {
+	if err := srv.Set(ctx, sadef.Patch{Progress: &progress}); err != nil {
 		return 0, "", err
 	}
 	slog.Info("vacuum.skip", slog.String("device", a.v.name), slog.Uint64("area", uint64(area)))
@@ -161,11 +161,11 @@ func (a *vacuumArea) SkipArea(_ context.Context, area uint32) (status sadef.Skip
 
 // reset is RvcTestInstance's "reset" for the areas: nothing selected
 // (RvcTestInstance.ts:82-93).
-func (a *vacuumArea) reset() error {
+func (a *vacuumArea) reset(ctx context.Context) error {
 	srv, _ := a.servers()
 	if srv == nil {
 		return errNotBuilt
 	}
 	none := []uint32{}
-	return srv.Set(sadef.Patch{SelectedAreas: &none})
+	return srv.Set(ctx, sadef.Patch{SelectedAreas: &none})
 }

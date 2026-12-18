@@ -58,7 +58,7 @@ func startupReportOf(t *testing.T, err error, want diagreport.Code) *diagreport.
 func startAndAwaitReport(t *testing.T, n *Node, want error) *diagreport.Report {
 	t.Helper()
 	kept := make(chan string, 1)
-	unsub := n.OnDiagnosticReport(func(s DiagnosticReportSummary) {
+	unsub := n.OnDiagnosticReport(func(_ context.Context, s DiagnosticReportSummary) {
 		if s.Kind == diagreport.KindStartup {
 			select {
 			case kept <- s.ID:
