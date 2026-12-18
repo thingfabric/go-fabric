@@ -42,9 +42,9 @@ var (
 	_ valvedef.DefaultOpenLevelSource = (*levelHost)(nil)
 )
 
-func (h *levelHost) CurrentLevel() (uint8, bool) { return h.current, h.currentKnown }
-func (h *levelHost) TargetLevel() (uint8, bool)  { return h.target, h.targetKnown }
-func (h *levelHost) DefaultOpenLevel() uint8     { return h.defaultLevel }
+func (h *levelHost) CurrentLevel(context.Context) (uint8, bool) { return h.current, h.currentKnown }
+func (h *levelHost) TargetLevel(context.Context) (uint8, bool)  { return h.target, h.targetKnown }
+func (h *levelHost) DefaultOpenLevel(context.Context) uint8     { return h.defaultLevel }
 func (h *levelHost) SetDefaultOpenLevel(_ context.Context, p uint8) error {
 	h.levelSets = append(h.levelSets, p)
 	h.defaultLevel = p
@@ -418,34 +418,34 @@ type lockedHost struct {
 	h  *fakeHost
 }
 
-func (l *lockedHost) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (l *lockedHost) CurrentState(context.Context) (valvedef.ValveStateEnum, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.h.CurrentState()
+	return l.h.CurrentState(context.Background())
 }
 
-func (l *lockedHost) TargetState() (valvedef.ValveStateEnum, bool) {
+func (l *lockedHost) TargetState(context.Context) (valvedef.ValveStateEnum, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.h.TargetState()
+	return l.h.TargetState(context.Background())
 }
 
-func (l *lockedHost) OpenDuration() (uint32, bool) {
+func (l *lockedHost) OpenDuration(context.Context) (uint32, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.h.OpenDuration()
+	return l.h.OpenDuration(context.Background())
 }
 
-func (l *lockedHost) RemainingDuration() (uint32, bool) {
+func (l *lockedHost) RemainingDuration(context.Context) (uint32, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.h.RemainingDuration()
+	return l.h.RemainingDuration(context.Background())
 }
 
-func (l *lockedHost) DefaultOpenDuration() (uint32, bool) {
+func (l *lockedHost) DefaultOpenDuration(context.Context) (uint32, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.h.DefaultOpenDuration()
+	return l.h.DefaultOpenDuration(context.Background())
 }
 
 func (l *lockedHost) SetDefaultOpenDuration(ctx context.Context, seconds *uint32) error {

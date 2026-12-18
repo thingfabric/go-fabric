@@ -34,7 +34,7 @@ type loggedEvent struct {
 	priority contract.EventPriority
 }
 
-func (l *eventLog) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, loggedEvent{endpoint, clusterID, event, data, priority})
 	l.mu.Unlock()
@@ -59,10 +59,10 @@ func TestSetAttributesRefusesEveryValue(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost()}))
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(specbase.Values{valvedef.AttrCurrentState: uint8(valvedef.ValveStateOpen)})
+	err := srv.SetAttributes(context.Background(), specbase.Values{valvedef.AttrCurrentState: uint8(valvedef.ValveStateOpen)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -112,21 +112,21 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	}
 	// Without an emitter a declared event is not emitted: the server is not
 	// in the topology.
-	if err := srv.EmitEvent(valvedef.EventValveFault, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), valvedef.EventValveFault, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
 	srv.SetEndpoint(4)
 	data := valvedef.ValveFaultEvent{}
-	if err := srv.EmitEvent(valvedef.EventValveFault, data); err != nil {
+	if err := srv.EmitEvent(context.Background(), valvedef.EventValveFault, data); err != nil {
 		t.Fatalf("Emit(ValveFault) = %v", err)
 	}
 	got := log.all()
 	if len(got) != 1 || got[0].endpoint != 4 || got[0].event != valvedef.EventValveFault || got[0].cluster != valvedef.ClusterID {
 		t.Errorf("emitted %+v, want one ValveFault of the valve cluster on endpoint 4", got)
 	}
-	if err := srv.EmitEvent(valvedef.EventValveStateChanged, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(context.Background(), valvedef.EventValveStateChanged, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(ValveStateChanged) = %v, want ErrNotEmitted", err)
 	}
 
@@ -325,7 +325,7 @@ func TestChangeNotifierWithoutASource(t *testing.T) {
 		mustServer(valve.New(valve.Config{Source: fullyObservedHost()})),
 	} {
 		called := false
-		unsub := srv.OnMatterValueChanged(func() { called = true })
+		unsub := srv.OnMatterValueChanged(func(context.Context) { called = true })
 		if unsub == nil {
 			t.Fatal("nil unsubscribe")
 		}
@@ -339,7 +339,7 @@ func TestChangeNotifierWithoutASource(t *testing.T) {
 	srv := mustServer(valve.New(valve.Config{Source: src}))
 	before := srv.MatterDataVersion()
 	srv.OnMatterValueChanged(nil)
-	src.cb()
+	src.cb(context.Background())
 	if srv.MatterDataVersion() == before {
 		t.Error("a change with no callback did not move the data version")
 	}
