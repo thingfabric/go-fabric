@@ -91,7 +91,7 @@ Origin bleibt `OriginHostSet`, das Subject intern — das heutige Verhalten
 (`cluster/specserver/typed.go:158-160`, `server.go:763-765`), jetzt
 erzwungen. matter.js tut standardmäßig das Gegenteil: ein Reactor tritt dem
 Kontext des Auslösers bei und schreibt mit dessen Autorität
-(`Reactors.ts:307-317,439-440`, `StructManager.ts:186`). Eintrag in
+(`Reactors.ts:307-317,438-444`, `StructManager.ts:186`). Eintrag in
 `notes/parity/by_design.md`.
 
 **Die Lücke im node-Client-Stack.** node besitzt den Hook-Aufruf: `node.New`
