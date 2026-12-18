@@ -215,10 +215,12 @@ func TestPairTracingOverBLE(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		// Without the IP search, as TestPairingReportOverBLE: the device
+		// also advertises on IP, and a race would let either transport win.
+		_, err := c.Pair(ctx, manualCode(t, dev), controller.WithoutIPSearch(controller.PairOptions{
 			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Accept(),
-		})
+		}))
 		return err
 	}); err != nil {
 		t.Fatalf("Pair over BLE: %v", err)
