@@ -701,10 +701,16 @@ func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
 type unknownEthernet struct{}
 
 func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) { return 0, false }
-func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) { return false, false }
 
-func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) { return false, false }
-func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool)    { return 0, false }
+func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) {
+	return false, false
+}
+
+func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) {
+	return false, false
+}
+
+func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool) { return 0, false }
 
 // networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
 // server over the host's driver, whose network list the fail-safe role

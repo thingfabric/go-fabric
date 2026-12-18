@@ -154,7 +154,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 		reopen := h.transition(ctx, window)
 		// The host's observer runs after the facade's handling, the pairing
 		// recorder after it.
-		h.notifyTransition(h.observerContext(), window)
+		h.notifyTransition(h.observerContext(), window) //nolint:contextcheck // the transition carries no request: the observers get the node's run values, not the window's lifetime
 		if st, ok := state.(bridge.WindowState); ok && h.onWindow != nil {
 			h.onWindow(window, st)
 		}

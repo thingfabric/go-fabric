@@ -240,7 +240,7 @@ func (n *Node) wireICD() {
 	}
 	// The re-announcement is bounded by the node's lifetime, not by the
 	// change's context.
-	srv.SetOnOperatingModeChanged(func(context.Context) { n.reannounceFabrics(n.life) })
+	srv.SetOnOperatingModeChanged(func(context.Context) { n.reannounceFabrics(n.life) }) //nolint:contextcheck // bounded by the node's lifetime, not the change's context
 }
 
 // reannounceFabrics publishes every fabric's operational record again —

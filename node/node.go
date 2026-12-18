@@ -484,7 +484,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		// The host's values on every handler's context (issue 810): the
 		// base New derived once, handed to every run unchanged (concept
 		// v15 §D, A7).
-		HandlerContext: n.handlerHook(),
+		HandlerContext: n.handlerHook(), //nolint:contextcheck // the handler base New derived once, not New's call
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)
@@ -1656,7 +1656,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// change raises the ConfigurationVersions (surface_stability.go).
 	n.announceSurface(ctx)
 	n.compRec.assembled(ctx)
-	n.deliverSurfaceChanges()
+	n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if n.agg != nil {
 		n.agg.setStarted()
 	}

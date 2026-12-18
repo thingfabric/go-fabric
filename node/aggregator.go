@@ -1726,7 +1726,7 @@ func (a *Aggregator) reassemble(ctx context.Context) error {
 		defer a.reassembleMu.Unlock()
 		return a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1749,7 +1749,7 @@ func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
 		}
 		return true, a.reassembleLocked(ctx)
 	}()
-	a.n.deliverSurfaceChanges()
+	a.n.deliverSurfaceChanges() //nolint:contextcheck // the observers get the node's run values: the delivering goroutine may not be the one whose assembly made the change
 	if ran && err == nil {
 		a.ensureRequestorACL(ctx)
 	}

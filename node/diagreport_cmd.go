@@ -429,7 +429,7 @@ func (rec *cmdRecorder) watchLocked(e pairsignal.Event, seq uint64, srv contract
 		w.unsub = n.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if slices.Contains(c.Attributes, w.attr) {
 				byRequest := c.Origin == contract.OriginCommand || c.Origin == contract.OriginControllerWrite
-				rec.enqueue(func() { rec.observe(w, byRequest) })
+				rec.enqueue(func() { rec.observe(w, byRequest) }) //nolint:contextcheck // judged on the recorder's queue; a cut runs under the node's lifetime, not the change's context
 			}
 		})
 	}
