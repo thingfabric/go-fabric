@@ -96,8 +96,14 @@ type registryObservers struct {
 var noRegistry registryObservers
 
 // fire tells the node's own observers of an event, then the registry's,
-// under ctx without its cancellation.
+// under ctx without its cancellation; a nil ctx is the background one, as
+// the cluster side's notify seams treat it.
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func fire[T any](ctx context.Context, n *Node, name string, own *observe.Listeners[event[T]], all *observe.Listeners[nodeValue[T]], v T) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	ctx = context.WithoutCancel(ctx)
 	own.Emit(n.log, hookFailed, name, event[T]{ctx: ctx, v: v})
 	all.Emit(n.log, hookFailed, name, nodeValue[T]{ctx: ctx, n: n, v: v})
