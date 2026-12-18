@@ -898,9 +898,19 @@ type failSafeWatch struct {
 // watcher serves the window: before, every arm and re-arm started a
 // goroutine that slept to its own deadline, so a commissioner that
 // re-armed every few seconds left one parked per re-arm until that
-// deadline (review II, W2-conc-15). Caller holds g.mu.
+// deadline (review II, W2-conc-15).
+//
+// The watcher runs under ctx without its cancellation and deadline
+// (context.WithoutCancel): the arm's context carries the request's values
+// to the expiry hook, but it does not bound the window — an arm whose
+// caller's context ends before the deadline (a host's ArmFailSafeFor
+// under a timeout, a request context that ends with its exchange) still
+// expires and rolls back (#814). The watcher ends only by its timer,
+// by stopFailSafeWatchLocked (re-arm, disarm, expiry) and by close.
+// Caller holds g.mu.
 func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()
+	ctx = context.WithoutCancel(ctx)
 	w := &failSafeWatch{
 		timer:       g.clock.NewTimer(clock.Until(g.clock, expiresAt)),
 		stop:        make(chan struct{}),
@@ -959,15 +969,13 @@ func (g *GeneralCommissioning) stopFailSafeWatchLocked() {
 	close(w.stop)
 }
 
-// watchFailSafeExpiry blocks until w's timer fires (or w is stopped, or
-// ctx is cancelled) and runs the expiry (the role's FailSafeExpired) iff the fail-safe is
+// watchFailSafeExpiry blocks until w's timer fires (or w is stopped) and
+// runs the expiry (the role's FailSafeExpired) iff the fail-safe is
 // still armed and due at that moment. Runs in the one goroutine
 // [GeneralCommissioning.startFailSafeWatchLocked] starts per window.
 func (g *GeneralCommissioning) watchFailSafeExpiry(ctx context.Context, fabricIndex datatype.FabricIndex, w *failSafeWatch) {
 	defer w.timer.Stop()
 	select {
-	case <-ctx.Done():
-		return
 	case <-w.stop:
 		return
 	case <-w.timer.C():
