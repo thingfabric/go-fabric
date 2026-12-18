@@ -146,3 +146,44 @@ func TestLinks(t *testing.T) {
 		t.Errorf("report links = %+v", got)
 	}
 }
+
+// TestEndOnPanic: the deferred EndOnPanic ends a span a panic kept from
+// ending as failed with ErrPanicked and lets the panic go on; once the
+// caller ended and cleared the span it ends nothing; off it allocates
+// nothing.
+func TestEndOnPanic(t *testing.T) {
+	rec := tracetest.New(t)
+	p := tracing.New(rec)
+	func() {
+		defer func() {
+			if r := recover(); r != "boom" {
+				t.Errorf("recovered %v, want the work's panic", r)
+			}
+		}()
+		_, sp := p.Start(context.Background(), contract.SpanIMInvoke, contract.SpanInternal)
+		defer tracing.EndOnPanic(&sp)
+		panic("boom")
+	}()
+	func() {
+		_, sp := p.Start(context.Background(), contract.SpanIMRead, contract.SpanInternal)
+		defer tracing.EndOnPanic(&sp)
+		sp.End()
+		sp = tracing.Span{}
+	}()
+	rec.RequireEnded(t)
+	if s := rec.Named(contract.SpanIMInvoke); len(s) != 1 || !errors.Is(s[0].Err, tracing.ErrPanicked) {
+		t.Errorf("panicked spans %+v, want one failed with ErrPanicked", s)
+	}
+	if s := rec.Named(contract.SpanIMRead); len(s) != 1 || s[0].Err != nil {
+		t.Errorf("ended spans %+v, want one without failure", s)
+	}
+	var off tracing.Port
+	if n := testing.AllocsPerRun(100, func() {
+		_, sp := off.Start(context.Background(), contract.SpanIMRead, contract.SpanInternal)
+		defer tracing.EndOnPanic(&sp)
+		sp.End()
+		sp = tracing.Span{}
+	}); n != 0 {
+		t.Errorf("EndOnPanic off allocates %v times, want 0", n)
+	}
+}

@@ -14,13 +14,17 @@ import (
 // attached metrics port ([Bridge.AttachMetrics]), nil records nothing;
 // sessionCount is the session registry's counter for the sessions.open
 // gauge; tracer is the attached tracing port ([Bridge.AttachTracer]), nil
-// traces nothing. All atomic for the same reason as Bridge.diagEvents:
-// the record sites sit on the receive path, which runs concurrently with
-// an attach.
+// traces nothing; tracedIM counts the Interaction Model spans begun and
+// not yet finished ([Bridge.beginIMTrace], [imTrace.finish]), so a deep
+// site looks for a request's imTrace only while one can exist
+// ([Bridge.imTraceOf]). All atomic for the same reason as
+// Bridge.diagEvents: the record sites sit on the receive path, which runs
+// concurrently with an attach.
 type observationPorts struct {
 	metrics      atomic.Pointer[metricsPort]
 	sessionCount atomic.Pointer[sessionCounterRef]
 	tracer       atomic.Pointer[tracing.Port]
+	tracedIM     atomic.Int64
 }
 
 // AttachTracer wires the port the bridge reports its spans to

@@ -14,6 +14,7 @@ package tracing
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -122,3 +123,21 @@ func (s Span) End() {
 
 // Active reports whether a span was begun: the zero Span is not.
 func (s Span) Active() bool { return s.s != nil }
+
+// ErrPanicked fails a span whose work panicked; the panic goes on.
+var ErrPanicked = errors.New("tracing: the traced work panicked")
+
+// EndOnPanic ends the span *s still holds as failed with [ErrPanicked]
+// and clears *s. Deferred right after Start by a caller that ends the span
+// itself and then clears its variable (*s = Span{}), it ends the span a
+// panic kept from ending (rule T5: every span ends on every path). It
+// recovers nothing: the panic goes on unchanged (rule T1).
+func EndOnPanic(s *Span) {
+	if s.s == nil {
+		return
+	}
+	sp := *s
+	*s = Span{}
+	sp.Fail(ErrPanicked)
+	sp.End()
+}

@@ -196,6 +196,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
 	tr := served{ctx: ctx}
+	defer tr.abandon()
 	status := s.serve(ctx, x, first, false, &tr)
 	if status != contract.StatusSuccess {
 		s.sendStatus(tr.ctx, x, status, &tr) //nolint:contextcheck // ctx with the request span's values over it (concept v16 T2)
@@ -212,6 +213,20 @@ type served struct {
 	// sendErr is the first send of the answer that failed: the node could
 	// not serve.
 	sendErr error
+	// ended marks the span ended by [served.end]; [served.abandon] ends it
+	// otherwise.
+	ended bool
+}
+
+// abandon ends a span [served.end] did not — the handling panicked — as
+// failed; deferred by [Server.handle], it recovers nothing.
+func (t *served) abandon() {
+	if t.ended || !t.sp.Active() {
+		return
+	}
+	t.ended = true
+	t.sp.Fail(tracing.ErrPanicked)
+	t.sp.End()
 }
 
 // begin begins the span name of the request on x and returns the
@@ -234,9 +249,10 @@ func (t *served) sendFailed(err error) {
 // which the node could not serve; any other status is the requester's
 // (concept v16 §E, the server rule).
 func (t *served) end(status contract.Status) {
-	if !t.sp.Active() {
+	if t.ended || !t.sp.Active() {
 		return
 	}
+	t.ended = true
 	traceStatus(t.sp, status)
 	switch {
 	case t.sendErr != nil:

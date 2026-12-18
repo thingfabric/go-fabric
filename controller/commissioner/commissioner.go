@@ -388,6 +388,7 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 // under it.
 func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, error) {
 	ctx, sp := c.trace.Start(ctx, contract.SpanCommissioning, contract.SpanInternal)
+	defer tracing.EndOnPanic(&sp)
 	res, err := c.commission(ctx, &opts)
 	if sp.Recording() {
 		if opts.Fabric != nil {
@@ -403,6 +404,7 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 	}
 	sp.Fail(err)
 	sp.End()
+	sp = tracing.Span{}
 	return res, err
 }
 
@@ -425,13 +427,14 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 	}
 	var session *exchange.Session
 	pctx, psp := startStep(ctx, c.trace, 2, 2, StepPASE)
+	defer tracing.EndOnPanic(&psp)
 	opts.report(pctx, 2, 2, StepPASE, StepStarted, nil, nil)
 	if opts.Channel != nil {
 		s, err := c.establishOverChannel(pctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(*opts))
 		if err != nil {
 			_ = opts.Channel.Close(pctx)
 			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
-			endStep(psp, StepFailed, err)
+			endStep(&psp, StepFailed, err)
 			return Result{}, err
 		}
 		session = s
@@ -439,13 +442,13 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 		res, err := c.establishFromCandidates(pctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(*opts))
 		if err != nil {
 			opts.report(pctx, 2, 2, StepPASE, StepFailed, err, nil)
-			endStep(psp, StepFailed, err)
+			endStep(&psp, StepFailed, err)
 			return Result{}, err
 		}
 		session = res.session
 	}
 	opts.report(pctx, 2, 2, StepPASE, StepSucceeded, nil, nil)
-	endStep(psp, StepSucceeded, nil)
+	endStep(&psp, StepSucceeded, nil)
 	nodeID := opts.NodeID
 	if opts.ClaimNodeIDAfterPASE != nil {
 		id, ok := opts.ClaimNodeIDAfterPASE(ctx)

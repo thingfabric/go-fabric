@@ -1574,6 +1574,7 @@ type pairRequest struct {
 // node id; failed with every error the call returns.
 func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare func() (pairRequest, error), entry string) (*client.Node, error) {
 	ctx, sp := c.trace.Start(ctx, contract.SpanControllerPair, contract.SpanInternal)
+	defer tracing.EndOnPanic(&sp)
 	rec := c.newPairRecorder(entry)
 	n, err := c.runPairingTraced(ctx, opts, prepare, rec)
 	if sp.Recording() {
@@ -1588,6 +1589,7 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 	}
 	sp.Fail(err)
 	sp.End()
+	sp = tracing.Span{}
 	return n, err
 }
 

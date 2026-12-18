@@ -203,20 +203,45 @@ func (r *traceRun) interact(changeCtxs []context.Context) [][]byte {
 	return all
 }
 
+// faultyTracer is a tracer whose fault is mode: "start" panics in
+// StartSpan, "span" begins a span whose every method but Recording
+// panics, "nil" hands back a nil Span.
+type faultyTracer struct{ mode string }
+
+func (f faultyTracer) StartSpan(ctx context.Context, _ string, _ contract.SpanStart) (context.Context, contract.Span) {
+	switch f.mode {
+	case "start":
+		panic("faultyTracer: StartSpan")
+	case "nil":
+		return ctx, nil
+	}
+	return ctx, panickingSpan{}
+}
+
+// panickingSpan records, and panics in every call that is not Recording.
+type panickingSpan struct{}
+
+func (panickingSpan) Recording() bool               { return true }
+func (panickingSpan) SetAttributes(...slog.Attr)    { panic("panickingSpan: SetAttributes") }
+func (panickingSpan) AddEvent(string, ...slog.Attr) { panic("panickingSpan: AddEvent") }
+func (panickingSpan) Fail(error)                    { panic("panickingSpan: Fail") }
+func (panickingSpan) End()                          { panic("panickingSpan: End") }
+
 // TestIMTracingIsObservationOnly is rule T1 on the wire: the Read, the
 // timed Write, the Invoke, the Subscribe with its priming report and a
 // flushed subscription report go out byte for byte the same — sealed,
 // as the peer receives them — without a tracer and with one, recording or
 // hostile: a StartSpan that hands back context.Background, a cancelled
-// context or nil. Each run draws the same randomness (the DataVersions,
-// the exchange ids), so the bytes are comparable; not parallel, as
-// cryptotest.SetGlobalRandom requires.
+// context or nil, one that panics, a span that panics in SetAttributes,
+// AddEvent, Fail and End, a nil span. Each run draws the same randomness
+// (the DataVersions, the exchange ids), so the bytes are comparable; not
+// parallel, as cryptotest.SetGlobalRandom requires.
 func TestIMTracingIsObservationOnly(t *testing.T) {
-	run := func(t *testing.T, ret func(module, withSpan context.Context) context.Context, traced bool) (got [][]byte) {
+	run := func(t *testing.T, ret func(module, withSpan context.Context) context.Context, traced bool, faulty contract.Tracer) (got [][]byte) {
 		t.Helper()
 		cryptotest.SetGlobalRandom(t, 812)
 		inBubble(t, func(t *testing.T) {
-			var tracer contract.Tracer
+			tracer := faulty
 			var rec *tracetest.Recorder
 			if traced {
 				rec = tracetest.New(t)
@@ -237,20 +262,24 @@ func TestIMTracingIsObservationOnly(t *testing.T) {
 		return got
 	}
 	var want [][]byte
-	t.Run("untraced", func(t *testing.T) { want = run(t, nil, false) })
+	t.Run("untraced", func(t *testing.T) { want = run(t, nil, false, nil) })
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	for _, tc := range []struct {
-		name string
-		ret  func(module, withSpan context.Context) context.Context
+		name   string
+		ret    func(module, withSpan context.Context) context.Context
+		faulty contract.Tracer
 	}{
-		{"recording", nil},
-		{"background", func(context.Context, context.Context) context.Context { return context.Background() }},
-		{"cancelled", func(context.Context, context.Context) context.Context { return cancelled }},
-		{"nil", func(context.Context, context.Context) context.Context { return nil }},
+		{"recording", nil, nil},
+		{"background", func(context.Context, context.Context) context.Context { return context.Background() }, nil},
+		{"cancelled", func(context.Context, context.Context) context.Context { return cancelled }, nil},
+		{"nil", func(context.Context, context.Context) context.Context { return nil }, nil},
+		{"start-panics", nil, faultyTracer{mode: "start"}},
+		{"span-panics", nil, faultyTracer{mode: "span"}},
+		{"nil-span", nil, faultyTracer{mode: "nil"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := run(t, tc.ret, true)
+			got := run(t, tc.ret, tc.faulty == nil, tc.faulty)
 			if len(got) != len(want) {
 				t.Fatalf("%d IM messages with the tracer, %d without", len(got), len(want))
 			}
@@ -463,6 +492,71 @@ func TestIMTracingOffAllocatesNothing(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Errorf("the IM span sites allocate %v times without a tracer, want 0", allocs)
+	}
+}
+
+// TestIMTraceSurvivesDetach: a request begun with a tracer keeps noting
+// its outcome when the tracer is detached meanwhile — its status is the
+// one answered, not a Success its finish would otherwise default to — as
+// AttachTracer promises (review #812 M1).
+func TestIMTraceSurvivesDetach(t *testing.T) {
+	rec := tracetest.New(t)
+	b := &Bridge{}
+	b.AttachTracer(rec)
+	ctx, tr := b.beginIMTrace(context.Background(), contract.SpanIMInvoke, contract.SpanServer)
+	tr.served = true
+	b.AttachTracer(nil)
+	b.imTraceOf(ctx).noteStatus(contract.StatusUnsupportedCommand)
+	tr.finish(nil)
+	tr.finish(nil) // a second finish neither ends twice nor counts down twice
+	got := only(t, rec, contract.SpanIMInvoke)
+	wantAttrs(t, got, slog.String(contract.TraceStatus, contract.StatusUnsupportedCommand.String()))
+	if n := b.obs.tracedIM.Load(); n != 0 {
+		t.Errorf("%d traced IM spans under way after finish, want 0", n)
+	}
+	if b.imTraceOf(ctx) != nil {
+		t.Error("imTraceOf found an imTrace with no traced span under way")
+	}
+	rec.RequireEnded(t)
+}
+
+// TestIMFlushUnderRequestNotesNothingIntoIt: the reports a request's
+// flush runs — one goroutine per subscription, on the request's context —
+// note nothing into the request's imTrace, with the tracer still attached
+// (each report its own span) and detached meanwhile (no span, the key
+// shadowed); under the race detector two subscriptions would race on it
+// otherwise (review #812 M2).
+func TestIMFlushUnderRequestNotesNothingIntoIt(t *testing.T) {
+	for _, detach := range []bool{false, true} {
+		name := "attached"
+		if detach {
+			name = "detached"
+		}
+		t.Run(name, func(t *testing.T) {
+			inBubble(t, func(t *testing.T) {
+				rec := tracetest.New(t)
+				r := newTraceRun(t, rec)
+				for _, ex := range []datatype.ExchangeID{0x24, 0x25} {
+					r.send(ex, im.OpcodeSubscribeRequest, tlvBytes(t, im.SubscribeRequest{
+						AttributeRequests: []im.ConcreteAttributePath{onOffPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+					}.MarshalTLV), 2)
+				}
+				ctx, req := r.b.beginIMTrace(context.Background(), contract.SpanIMInvoke, contract.SpanServer)
+				if detach {
+					r.b.AttachTracer(nil)
+				}
+				root := r.b.Topology().FindByID(0)
+				r.b.reportServerChange(context.Background(), r.mgr, root, 0x0006, contract.Change{Attributes: []datatype.AttributeID{0x4001}, Origin: contract.OriginHostSet}, false)
+				r.mgr.FlushSession(ctx, paseTestSessionID)
+				r.take(2)
+				if req.hasReports || req.hasChunks || req.hasExchange || req.err != nil {
+					t.Errorf("the flush noted into the request's imTrace: reports %v, chunks %v, exchange %v, err %v",
+						req.hasReports, req.hasChunks, req.hasExchange, req.err)
+				}
+				req.finish(nil)
+				rec.RequireEnded(t)
+			})
+		})
 	}
 }
 

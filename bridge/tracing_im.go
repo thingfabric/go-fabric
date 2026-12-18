@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -25,9 +26,15 @@ import (
 // status answered, the reports sent) note it here instead of building
 // attributes: a plain store, and nothing at all without a tracer, as
 // they find no imTrace then ([Bridge.imTraceOf]). One goroutine — the
-// request's or the report's — writes it.
+// request's or the report's — writes it: a run that begins on a context
+// carrying another's imTrace without a span of its own shadows it
+// ([Bridge.withoutIMTrace]).
 type imTrace struct {
 	span tracing.Span
+	// live is the bridge's count of IM spans begun and not finished
+	// (observationPorts.tracedIM), decremented once by finish.
+	live     *atomic.Int64
+	finished bool
 	// served marks a request served: one that returned no error and
 	// noted no status answered Success.
 	served bool
@@ -64,15 +71,34 @@ type imTraceKey struct{}
 // (internal/hostcall.RequestKey): a host neither sees nor replaces it.
 func (imTraceKey) ModuleRequestKey() {}
 
-// imTraceOf returns the imTrace ctx carries, nil when it carries none —
-// always without a tracer attached, at the cost of a nil check. Every
-// method of a nil imTrace does nothing.
+// imTraceOf returns the imTrace ctx carries, nil when it carries none.
+// It looks only while a traced IM span is under way anywhere on the
+// bridge (observationPorts.tracedIM), so without one — always without a
+// tracer — it costs an atomic load. It does not ask whether a tracer is
+// attached now: a request begun with one keeps noting its outcome when
+// the tracer is detached meanwhile ([Bridge.AttachTracer]), as its own
+// span counts until it finishes. Every method of a nil imTrace does
+// nothing.
 func (b *Bridge) imTraceOf(ctx context.Context) *imTrace {
-	if b.obs.tracer.Load() == nil || ctx == nil {
+	if b.obs.tracedIM.Load() == 0 || ctx == nil {
 		return nil
 	}
 	t, _ := ctx.Value(imTraceKey{}).(*imTrace)
 	return t
+}
+
+// withoutIMTrace returns ctx for a run that begins no span of its own —
+// a report or a request served after the tracer was detached — with any
+// imTrace ctx carries shadowed, so the run notes nothing into the span of
+// the request it was started from: a flush a request triggers
+// (RemoveFabric's FlushFabric) runs one report per subscription
+// concurrently with it. ctx itself, without an allocation, when it
+// carries none.
+func (b *Bridge) withoutIMTrace(ctx context.Context) context.Context {
+	if b.imTraceOf(ctx) == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, imTraceKey{}, (*imTrace)(nil))
 }
 
 // beginIMTrace begins the span name of kind on ctx and returns the
@@ -84,7 +110,8 @@ func (b *Bridge) beginIMTrace(ctx context.Context, name string, kind contract.Sp
 		return ctx, nil
 	}
 	ctx, sp := tr.Start(ctx, name, kind, links...)
-	t := &imTrace{span: sp}
+	t := &imTrace{span: sp, live: &b.obs.tracedIM}
+	t.live.Add(1)
 	return context.WithValue(ctx, imTraceKey{}, t), t
 }
 
@@ -192,8 +219,12 @@ var errIMPanic = errors.New("bridge: interaction panicked")
 // requester's). A served request that
 // returned no error and noted no status answered Success.
 func (t *imTrace) finish(err error) {
-	if t == nil {
+	if t == nil || t.finished {
 		return
+	}
+	t.finished = true
+	if t.live != nil {
+		defer t.live.Add(-1)
 	}
 	sp := t.span
 	if t.served && !t.hasStatus && err == nil && t.err == nil {
@@ -296,7 +327,7 @@ func imServerSpanName(opcode uint8) (string, bool) {
 func (b *Bridge) serveIMTraced(ctx context.Context, name string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
 	ctx, t := b.beginIMTrace(ctx, name, contract.SpanServer)
 	if t == nil { // detached meanwhile
-		return b.serveIMRequest(ctx, src, requestHdr, proto, payload, dispatcher)
+		return b.serveIMRequest(b.withoutIMTrace(ctx), src, requestHdr, proto, payload, dispatcher)
 	}
 	t.served = true
 	t.sessionID, t.hasSession = requestHdr.SessionID, true
@@ -326,7 +357,7 @@ func (t *imTrace) recording() bool { return t != nil && t.span.Recording() }
 func (b *Bridge) sendSubscriptionReportTraced(ctx context.Context, sub *subscription.Subscription, r subscription.Report) {
 	ctx, t := b.beginIMTrace(ctx, contract.SpanIMReport, contract.SpanClient, r.Links...)
 	if t == nil { // detached meanwhile
-		b.dispatchSubscriptionReport(ctx, sub, r)
+		b.dispatchSubscriptionReport(b.withoutIMTrace(ctx), sub, r)
 		return
 	}
 	if t.recording() && sub != nil {
@@ -356,7 +387,7 @@ func (b *Bridge) serveGroupTraced(ctx context.Context, msg *groups.Message, prot
 	}
 	ctx, t := b.beginIMTrace(ctx, name, contract.SpanServer)
 	if t == nil { // detached meanwhile
-		return b.serveGroupRequest(ctx, msg, proto, bodyOffset, srcIP, src, port, dispatcher, subject)
+		return b.serveGroupRequest(b.withoutIMTrace(ctx), msg, proto, bodyOffset, srcIP, src, port, dispatcher, subject)
 	}
 	t.noteSubject(subject)
 	if t.recording() {

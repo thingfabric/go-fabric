@@ -191,13 +191,18 @@ type pending struct {
 	event *exchangeseam.MessageEvent
 	// span is the send's matter.mrp.send span, the zero Span untraced;
 	// retransmissions counts what [Exchange.retransmit] sent again of it.
-	// Both under the exchange's lock, which keeps a retransmit event from
-	// following the span's end.
+	// Both under the exchange's lock.
 	span            tracing.Span
 	retransmissions int
-	started         time.Time
-	done            chan sendResult
-	resolved        bool
+	// spanMu orders the span's calls into the tracer after the first
+	// transmission — a retransmit event, the end — outside the exchange's
+	// lock (tracer code never runs under it); spanEnded, under spanMu,
+	// keeps a retransmit event from following the end.
+	spanMu    sync.Mutex
+	spanEnded bool
+	started   time.Time
+	done      chan sendResult
+	resolved  bool
 }
 
 type sendResult struct {
@@ -563,8 +568,10 @@ func (x *Exchange) Send(ctx context.Context, opcode uint8, payload []byte, opts 
 
 // endSendSpan ends the matter.mrp.send span sp of the send that left p
 // pending (nil when nothing went out reliably): detached from p under the
-// lock, so no retransmit event follows, then its attributes, its failure
-// — every error the send returns — and its end.
+// exchange's lock, then marked ended under p.spanMu, which a retransmit
+// event takes too, so none follows; then its attributes, its failure —
+// every error the send returns — and its end, outside the exchange's
+// lock.
 func (x *Exchange) endSendSpan(sp tracing.Span, p *pending, err error) {
 	retransmissions := 0
 	if p != nil {
@@ -572,6 +579,9 @@ func (x *Exchange) endSendSpan(sp tracing.Span, p *pending, err error) {
 		retransmissions = p.retransmissions
 		p.span = tracing.Span{}
 		x.mu.Unlock()
+		p.spanMu.Lock()
+		defer p.spanMu.Unlock()
+		p.spanEnded = true
 	}
 	if sp.Recording() {
 		sp.SetAttributes(
@@ -913,15 +923,20 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	backoff := x.backoffLocked(x.retransCount)
 	count := x.retransCount
 	onSend := x.onSend
-	if p.span.Active() {
-		// Under the lock, which the span's end takes too
-		// ([Exchange.endSendSpan]).
+	sp := p.span
+	if sp.Active() {
 		p.retransmissions++
-		if p.span.Recording() {
-			p.span.AddEvent(contract.SpanEventRetransmit, slog.Int(contract.TraceRetransmissions, count))
-		}
 	}
 	x.mu.Unlock()
+	if sp.Active() {
+		// The event, outside the exchange's lock, under the span's own
+		// ([Exchange.endSendSpan] ends it under spanMu too).
+		p.spanMu.Lock()
+		if !p.spanEnded && sp.Recording() {
+			sp.AddEvent(contract.SpanEventRetransmit, slog.Int(contract.TraceRetransmissions, count))
+		}
+		p.spanMu.Unlock()
+	}
 	if onSend != nil {
 		onSend(count)
 	}

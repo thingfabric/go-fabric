@@ -40,8 +40,11 @@ func startStep(ctx context.Context, trace tracing.Port, number, sub int, name st
 // endStep ends a step's span with the phase it ended in — succeeded,
 // skipped or failed, as [StepPhase.String] names them — failed with err
 // for every failed step, the recoverable one the flow continues after
-// included (concept v16 §E).
-func endStep(sp tracing.Span, phase StepPhase, err error) {
+// included (concept v16 §E). It clears *span, so the
+// [tracing.EndOnPanic] deferred for it ends nothing more.
+func endStep(span *tracing.Span, phase StepPhase, err error) {
+	sp := *span
+	*span = tracing.Span{}
 	if sp.Recording() {
 		sp.SetAttributes(slog.String(contract.TraceResult, phase.String()))
 	}

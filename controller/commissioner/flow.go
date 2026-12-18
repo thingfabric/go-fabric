@@ -320,10 +320,15 @@ func (f *flow) execute(ctx context.Context) error {
 	// The BLE re-arm timer ends with the flow (close, :2256-2259).
 	defer f.stopArmInterval()
 	rearmedAfterPrevious := false
+	// sp is the running step's span until it ends; one a panic kept from
+	// ending ends failed, the panic going on.
+	var sp tracing.Span
+	defer tracing.EndOnPanic(&sp)
 	for _, s := range f.steps {
 		// The step is a span under the commissioning's (concept v16 §E):
 		// it runs under sctx, ended with every report that ends it.
-		sctx, sp := startStep(ctx, f.c.trace, s.number, s.sub, s.name)
+		var sctx context.Context
+		sctx, sp = startStep(ctx, f.c.trace, s.number, s.sub, s.name)
 		f.log.InfoContext(sctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
 		f.report(sctx, s, StepStarted, nil)
 		var err error
@@ -345,19 +350,19 @@ func (f *flow) execute(ctx context.Context) error {
 		if err == nil {
 			f.results[[2]int{s.number, s.sub}] = res
 			if res == stepStop {
-				f.endStep(sctx, sp, s, phaseOf(res), nil)
+				f.endStep(sctx, &sp, s, phaseOf(res), nil)
 				break
 			}
 			rearmedAfterPrevious, err = f.afterStep(f.requestContext(sctx), s)
 			if err == nil {
-				f.endStep(sctx, sp, s, phaseOf(res), nil)
+				f.endStep(sctx, &sp, s, phaseOf(res), nil)
 				continue
 			}
 		}
 		canceledBeforeCleanup := f.canceled(ctx)
 		if ce, ok := err.(*CommissioningError); ok && ce.Kind == errRecoverable && !canceledBeforeCleanup { //nolint:errorlint // instanceof RecoverableCommissioningError (:459)
 			f.log.WarnContext(sctx, "matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
-			f.endStep(sctx, sp, s, StepFailed, err)
+			f.endStep(sctx, &sp, s, StepFailed, err)
 			continue
 		}
 		classed := isCommissioningError(err) || isStatusError(err)
@@ -378,7 +383,7 @@ func (f *flow) execute(ctx context.Context) error {
 				err = newError(ErrCommissioning, se.Error(), se)
 			}
 		}
-		f.endStep(sctx, sp, s, StepFailed, err)
+		f.endStep(sctx, &sp, s, StepFailed, err)
 		return err
 	}
 	return nil
@@ -454,7 +459,7 @@ func (f *flow) report(ctx context.Context, s step, phase StepPhase, err error) {
 
 // endStep reports the phase step s ended in and ends its span
 // (tracing.go's endStep).
-func (f *flow) endStep(ctx context.Context, sp tracing.Span, s step, phase StepPhase, err error) {
+func (f *flow) endStep(ctx context.Context, sp *tracing.Span, s step, phase StepPhase, err error) {
 	f.report(ctx, s, phase, err)
 	endStep(sp, phase, err)
 }

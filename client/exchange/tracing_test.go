@@ -207,7 +207,8 @@ func sendRoundAllocs(t *testing.T, m *Manager) float64 {
 const sendRoundAllocsBefore = 45
 
 // TestSendOffPathAllocs (rule T5): without a tracer a reliable send
-// allocates nothing more than before the span was added.
+// allocates exactly what it did before the span was added — an equality
+// ratchet, so a later saving lowers sendRoundAllocsBefore.
 func TestSendOffPathAllocs(t *testing.T) {
 	if raceEnabled {
 		t.Skip("allocation counts differ under -race")
@@ -217,7 +218,7 @@ func TestSendOffPathAllocs(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close(context.Background()) })
-	if n := sendRoundAllocs(t, m); n > sendRoundAllocsBefore {
-		t.Errorf("reliable send without a tracer: %v allocations per round, want at most %d", n, sendRoundAllocsBefore)
+	if n := sendRoundAllocs(t, m); n != sendRoundAllocsBefore {
+		t.Errorf("reliable send without a tracer: %v allocations per round, want %d — a saving lowers sendRoundAllocsBefore in the same commit", n, sendRoundAllocsBefore)
 	}
 }

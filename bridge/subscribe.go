@@ -260,7 +260,7 @@ func (b *Bridge) sendSubscriptionReport(ctx context.Context, sub *subscription.S
 		b.sendSubscriptionReportTraced(ctx, sub, r)
 		return subscription.Sent
 	}
-	b.dispatchSubscriptionReport(ctx, sub, r)
+	b.dispatchSubscriptionReport(b.withoutIMTrace(ctx), sub, r)
 	return subscription.Sent
 }
 

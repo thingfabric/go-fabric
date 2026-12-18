@@ -98,6 +98,29 @@ func TestFlowTracing(t *testing.T) {
 	}
 }
 
+// TestStepSpanEndsOnPanic: a step that panics ends its span failed with
+// tracing.ErrPanicked, and the panic goes on out of execute unchanged
+// (review #812 L1).
+func TestStepSpanEndsOnPanic(t *testing.T) {
+	dev := &failsafeDevice{}
+	rec := tracetest.New(t)
+	f, _ := newTestFlow(t, dev.handle)
+	f.c.trace = tracing.New(rec)
+	f.steps = []step{{10, 1, "Boom", func(context.Context) (stepResult, error) { panic("boom") }}}
+	func() {
+		defer func() {
+			if r := recover(); r != "boom" {
+				t.Errorf("recovered %v, want the step's panic", r)
+			}
+		}()
+		_ = f.execute(context.Background())
+	}()
+	rec.RequireEnded(t)
+	if s := rec.Named(contract.SpanCommissioningStep); len(s) != 1 || !errors.Is(s[0].Err, tracing.ErrPanicked) {
+		t.Fatalf("step spans %+v, want one failed with ErrPanicked", s)
+	}
+}
+
 // TestStepSpanOffAllocatesNothing: without a tracer a step's span is the
 // nil check alone (concept v16 T5).
 func TestStepSpanOffAllocatesNothing(t *testing.T) {
@@ -105,7 +128,8 @@ func TestStepSpanOffAllocatesNothing(t *testing.T) {
 	err := errors.New("x")
 	if n := testing.AllocsPerRun(100, func() {
 		_, sp := startStep(ctx, tracing.Port{}, 10, 1, StepPASE)
-		endStep(sp, StepFailed, err)
+		defer tracing.EndOnPanic(&sp)
+		endStep(&sp, StepFailed, err)
 	}); n != 0 {
 		t.Fatalf("a step's span without a tracer allocates %v times, want 0", n)
 	}
