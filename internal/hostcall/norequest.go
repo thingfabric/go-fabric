@@ -64,9 +64,7 @@ func IsNoRequest(ctx context.Context) bool {
 func isBareNoRequest(ctx context.Context) bool {
 	v := reflect.ValueOf(ctx)
 	for v.Type() == withoutCancelType && v.Kind() == reflect.Struct && v.NumField() == 1 && v.Field(0).Kind() == reflect.Interface {
-		if v = v.Field(0).Elem(); !v.IsValid() {
-			return false
-		}
+		v = v.Field(0).Elem() // never nil: WithoutCancel refuses a nil parent
 	}
 	return v.Kind() == reflect.Pointer && v.Pointer() == noRequestPtr
 }
