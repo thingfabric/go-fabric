@@ -23,7 +23,7 @@ type genPort struct {
 	steps   []fandef.StepRequest
 }
 
-func (p *genPort) FanState() fandef.State { return p.state }
+func (p *genPort) FanState(context.Context) fandef.State { return p.state }
 
 func (p *genPort) ApplyFanSettings(_ context.Context, patch fandef.Patch) error {
 	p.patches = append(p.patches, patch)

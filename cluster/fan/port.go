@@ -40,8 +40,8 @@ func sourceOf(p fandef.StateSource, step fandef.Stepper) source {
 }
 
 // FanState implements [source].
-func (s portSource) FanState() fanState {
-	st := s.p.FanState()
+func (s portSource) FanState(ctx context.Context) fanState {
+	st := s.p.FanState(ctx)
 	return fanState{
 		FanMode: st.FanMode, PercentSetting: st.PercentSetting, PercentCurrent: st.PercentCurrent,
 		SpeedSetting: st.SpeedSetting, SpeedCurrent: st.SpeedCurrent,

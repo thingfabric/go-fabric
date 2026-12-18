@@ -4,6 +4,7 @@
 package fan_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
@@ -12,10 +13,10 @@ import (
 // notifyingDevice is the test source with a change notifier.
 type notifyingDevice struct {
 	*device
-	cb func()
+	cb func(context.Context)
 }
 
-func (n *notifyingDevice) OnMatterValueChanged(cb func()) func() {
+func (n *notifyingDevice) OnMatterValueChanged(cb func(context.Context)) func() {
 	n.cb = cb
 	return func() {}
 }
@@ -31,11 +32,11 @@ func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	}
 	before := srv.MatterDataVersion()
 	heard := false
-	srv.OnMatterValueChanged(func() { heard = true })
+	srv.OnMatterValueChanged(func(context.Context) { heard = true })
 	if src.cb == nil {
 		t.Fatal("the server did not subscribe to its source")
 	}
-	src.cb()
+	src.cb(context.Background())
 	if !heard || srv.MatterDataVersion() == before {
 		t.Errorf("heard %v, data version %d → %d", heard, before, srv.MatterDataVersion())
 	}
