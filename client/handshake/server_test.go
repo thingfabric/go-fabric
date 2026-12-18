@@ -513,7 +513,7 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	}
 }
 
-// TestCASEServerHandsTheSessionOverAsItIsEstablished (F-db91886c-44, cut
+// TestCASEServerHandsTheSessionOverAsItIsEstablished (F-b25ed960-44, cut
 // C): the responder hands a session over ([handshake.CASEServerConfig]
 // OnSession) inside its establishment, before what the establishment sets
 // off — the per-peer cap's eviction of the peer's least recently used

@@ -724,7 +724,7 @@ func (s *Session) completeEstablishment() bool {
 // after the session became established and before the per-peer cap's
 // eviction it sets off, so whoever onEstablished hands the session to
 // holds it before the establishment's eviction and before the
-// establishing call returns (F-db91886c-44) — an order inside that call,
+// establishing call returns (F-b25ed960-44) — an order inside that call,
 // not a state other goroutines can rely on: the session reads as
 // established before onEstablished ran. matter.js's established event
 // adds the session to the established set, whose added observer adopts it

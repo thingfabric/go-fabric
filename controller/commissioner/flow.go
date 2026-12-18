@@ -779,7 +779,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 			nets, err := decodeNetworks(a.Value)
 			if err != nil {
 				// A value whose shape does not decode is skipped and the
-				// read goes on (F-db91886c-15, reportedValue).
+				// read goes on (F-db021da0-15, reportedValue).
 				f.log.WarnContext(ctx, "matter.controller.commissioning.reported_value_skipped", slog.String("attribute", "NetworkCommissioning Networks"), slog.Int("endpoint", int(a.Path.Endpoint)), slog.Any("err", err))
 				continue
 			}
@@ -891,7 +891,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		if err != nil {
 			return 0, err
 		}
-		// By shape, a malformed value absent (F-db91886c-15, reportedValue).
+		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
 		def := gencomm.BasicCommissioningInfoDef
 		var fields map[uint32]any
 		if ok[0] {
@@ -903,7 +903,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 		var info gencomm.BasicCommissioningInfo
 		var has bool
 		// A value without FailSafeExpiryLengthSeconds is refused: this
-		// module's rule — the flow cannot arm without it (F-db91886c-15).
+		// module's rule — the flow cannot arm without it (F-db021da0-15).
 		if info.FailSafeExpiryLengthSeconds, has = fieldUint[uint16](def, fields, "FailSafeExpiryLengthSeconds"); !has {
 			return 0, fmt.Errorf("%w: no BasicCommissioningInfo FailSafeExpiryLengthSeconds", errUnexpectedResponse)
 		}
@@ -1169,7 +1169,7 @@ func (f *flow) configureRegulatoryInformation(ctx context.Context) (stepResult, 
 	}
 	var capability uint8
 	if ok[0] {
-		// By shape, a malformed value absent (F-db91886c-15, reportedValue).
+		// By shape, a malformed value absent (F-db021da0-15, reportedValue).
 		var isNull bool
 		capability, isNull, ok[0] = reportedUint[uint8](f.log, "LocationCapability", 8, v[0])
 		ok[0] = ok[0] && !isNull

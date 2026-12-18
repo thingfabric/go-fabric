@@ -854,7 +854,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// Every command of the request was answered with nothing — a handler
 	// returned [im.NoResponse], which leaves its command out: no
 	// InvokeResponse is sent, only the owed acknowledgement (review II,
-	// R2-P6-fsm-1001, F-db91886c-10; the NetworkCommissioning server's
+	// R2-P6-fsm-1001, F-db021da0-10; the NetworkCommissioning server's
 	// ConnectNetwork that outlived its fail-safe, as connectedhomeip). A
 	// concrete command always leaves an entry otherwise, so the test is
 	// exact for a request of concrete commands. A request with a

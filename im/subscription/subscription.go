@@ -96,7 +96,7 @@ type Subscription struct {
 	pendingDirty  map[im.ConcreteAttributePath]struct{}
 	// owedPaths are the attribute paths of a failed update
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
-	// they do not ask for (review II, F-db91886c-3).
+	// they do not ask for (review II, F-db021da0-3).
 	owedPaths map[im.ConcreteAttributePath]struct{}
 	// failedUpdates counts the requeues of failed updates: a flush that
 	// waited for a report in flight sees whether it failed. An aborted
@@ -347,7 +347,7 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // it is reportable only from then (:120-125), a dirty handler inside the
 // floor is scheduled for its end (ReportSchedulerImpl.cpp:190-204), and an
 // urgent event waits too (reporting/Engine.cpp:1234). Owner decision 144
-// keeps chip's floor (review II, F-db91886c-4, R2-P6-par-0779).
+// keeps chip's floor (review II, F-db021da0-4, R2-P6-par-0779).
 func (s *Subscription) EndPriming(now time.Time) {
 	s.mu.Lock()
 	s.priming = false
@@ -670,7 +670,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // — #prepareDataUpdate is called by the change handler (:380-382), an
 // urgent event (:396-398) and the send-interval timer (:480-484), not
 // there. It reported the retry once MinIntervalFloor had elapsed since the
-// failed report (review II, F-db91886c-3).
+// failed report (review II, F-db021da0-3).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not
@@ -727,7 +727,7 @@ func (s *Subscription) failedUpdateCount() uint64 {
 // RequeueAttributes owes paths to the next report again: the reporter
 // calls it when a report carrying them could not be sent. They do not ask
 // for a report — the next one another cause starts takes them
-// ([Subscription.RequeueEvents]; review II, F-db91886c-3).
+// ([Subscription.RequeueEvents]; review II, F-db021da0-3).
 //
 // It counts one failed update: a flush that waited for the report sends
 // nothing more ([Manager.FlushFabric]). A report that was aborted, not

@@ -50,7 +50,7 @@ type GroupKeyManagement struct {
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
 	// :1446-1457 at db91886c). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping; review II,
-	// F-db91886c-42). It is taken before mu, never under it, and the store
+	// F-db021da0-42). It is taken before mu, never under it, and the store
 	// is called under it.
 	writeMu sync.Mutex
 	// keySetMu makes a key set's budget check and its store one step —
@@ -1609,7 +1609,7 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 // same resource a controller's write of the attribute takes: one writer
 // of the map at a time, whichever cluster the write comes through. The
 // check is repeated under the lock, where it binds; the caller's earlier
-// one only answers before anything moved (review II, F-db91886c-42).
+// one only answers before anything moved (review II, F-db021da0-42).
 // Lock order: Groupcast.cmdMu, then writeMu.
 func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, keySetID uint16) error {
 	g.writeMu.Lock()
@@ -1628,7 +1628,7 @@ func (g *GroupKeyManagement) setGroupKeyMapping(ctx context.Context, fabric data
 
 // removeGroupKeyMapping drops the fabric's binding of groupID. Mirrors
 // matter.js GroupcastServer #removeGroupKeyMappings. Under writeMu, as
-// [GroupKeyManagement.setGroupKeyMapping] (review II, F-db91886c-42).
+// [GroupKeyManagement.setGroupKeyMapping] (review II, F-db021da0-42).
 func (g *GroupKeyManagement) removeGroupKeyMapping(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) error {
 	g.writeMu.Lock()
 	defer g.writeMu.Unlock()

@@ -32,7 +32,7 @@ func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) 
 // post-read): the response check runs in the dispatcher with the request
 // gate, after the server ([responseHeld]), so it reaches the hand-written
 // cluster/core servers as every other: an absent response of a command
-// whose response has a mandatory field is FAILURE (F-db91886c-30, matter.js
+// whose response has a mandatory field is FAILURE (F-b25ed960-30, matter.js
 // ProtocolService.ts:624-625, :717-733 at db91886c), the generated form of
 // a response is judged, a handler's deliberate NoResponse is not, and —
 // with no response writer set (a host's own dispatcher) — a hand-written

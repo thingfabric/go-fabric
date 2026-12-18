@@ -1363,7 +1363,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 		// adds to a standard cluster: scoped as its own declaration states,
 		// as matter.js takes an element's scope from that element's own
 		// schema (packages/protocol/src/action/server/AccessControl.ts:508-525
-		// at db91886c; review II, F-db91886c-55).
+		// at db91886c; review II, F-db021da0-55).
 		ds, ok := srv.MatterDescribe().FabricScopes[attrID]
 		if !ok {
 			return nil

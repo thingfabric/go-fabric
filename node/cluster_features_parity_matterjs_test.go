@@ -37,7 +37,7 @@ import (
 // Each row is read off the FeatureMap of the server the node and the
 // device kit build by default — root, a light's Groups and
 // ScenesManagement, a contact sensor's BooleanState, an ICD's ICDManagement
-// (review II, F-db91886c-23, R2-P5-apidev-12).
+// (review II, F-db021da0-23, R2-P5-apidev-12).
 func TestIntentionallyEnabledFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("features:light"), Name: "light"})

@@ -161,7 +161,7 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 	return r
 }
 
-// TestDoorLockRefusalKindsParityMatterJS (F-db91886c-20): DoorLock's
+// TestDoorLockRefusalKindsParityMatterJS (F-db021da0-20): DoorLock's
 // refusal commands answer INVALID_COMMAND for a value over its bound and a
 // missing mandatory field, as matter.js answers the fifteen's validation
 // errors with StatusResponseError("Invalid field value",
@@ -193,7 +193,7 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 	})
 }
 
-// TestDoorLockRequestGateRefusalKindsParityMatterJS (F-db91886c-20): the
+// TestDoorLockRequestGateRefusalKindsParityMatterJS (F-db021da0-20): the
 // three kinds matter.js's model validator refuses before the handler — an
 // enum value that is no member
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:174-181),

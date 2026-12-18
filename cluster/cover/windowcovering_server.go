@@ -564,7 +564,7 @@ var (
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
 // value differs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
-// the list handed on at :1319, at db91886c; F-db91886c-57).
+// the list handed on at :1319, at db91886c; F-db021da0-57).
 func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {

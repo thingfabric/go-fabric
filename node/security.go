@@ -993,7 +993,7 @@ func retransmitIntervalOf(sessions *operational.Manager) func(datatype.SessionID
 }
 
 // peerScheduleOf answers a session's peer MRP schedule from its entry
-// ([operational.Entry.PeerMRPSchedule]; review II, F-db91886c-13).
+// ([operational.Entry.PeerMRPSchedule]; review II, F-db021da0-13).
 func peerScheduleOf(sessions *operational.Manager) func(datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
 	return func(id datatype.SessionID) (time.Duration, time.Duration, time.Duration, bool, bool) {
 		e, err := sessions.Get(id)
@@ -1354,7 +1354,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// (packages/protocol/src/session/case/CaseServer.ts:204-217, :329-357
 	// at db91886c). Here the record is built at the install and saved at
 	// the handshake's completion ([caseEstablishment.complete];
-	// F-db91886c-37); TC-SC-3.2 checks the resume.
+	// F-b25ed960-37); TC-SC-3.2 checks the resume.
 	storeCtx := context.WithoutCancel(life)
 	responder.SetResumptionStore(resumptionLookup{ctx: storeCtx, sessions: sessions, claims: &ids.claims, logger: ids.logger})
 
@@ -1611,7 +1611,7 @@ func (s *caseEstablishment) save(p *pendingCASE) {
 // put records p's session as establishing. A unit still pending under
 // the same id — its session closed and the id handed out again before its
 // handshake's completion — ends as a failed handshake ends: its presented
-// id goes back and nothing is saved (F-db91886c-58).
+// id goes back and nothing is saved (F-b25ed960-58).
 func (s *caseEstablishment) put(p *pendingCASE) {
 	s.mu.Lock()
 	if s.entries == nil {

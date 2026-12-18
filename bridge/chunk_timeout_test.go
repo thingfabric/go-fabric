@@ -119,7 +119,7 @@ func TestMaxScheduleTimeLeavesActiveOnlyPastTheThreshold(t *testing.T) {
 }
 
 // TestChunkStatusResponseTimeoutSumsThePeersSchedule (review II,
-// F-db91886c-13): with the session lookup stating the peer's whole MRP
+// F-db021da0-13): with the session lookup stating the peer's whole MRP
 // schedule, the peer term is matter.js's maxResponseTimeOf over it — on
 // the active interval while the peer was active at the send and the wait
 // has not passed its active threshold, on the idle interval after — not

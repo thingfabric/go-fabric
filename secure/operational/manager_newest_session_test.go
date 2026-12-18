@@ -13,7 +13,7 @@ import (
 
 // TestNewestSessionForPeer_OrdersByLastPeerActivity pins the order a
 // peer's sessions are offered for reuse in (review II, R2-P5-port-07,
-// F-db91886c-34): the session the peer sent on last wins, not the highest
+// F-db021da0-34): the session the peer sent on last wins, not the highest
 // id, and this node's own sends do not move it. matter.js newestSession
 // (Peer.ts:572-592 at db91886c) takes the highest activeTimestamp, which
 // moves on a received message only (Session.ts:142-147).

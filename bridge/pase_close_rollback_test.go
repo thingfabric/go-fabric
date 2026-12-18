@@ -201,7 +201,7 @@ type paseProbe struct {
 // db91886c): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
 // is out. The bridge deferred the close past the response for every
-// interaction (F-db91886c-54).
+// interaction (F-b25ed960-54).
 func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.T) {
 	t.Parallel()
 	// probeAfterResponse arms the rig so that, when the rollback runs, a

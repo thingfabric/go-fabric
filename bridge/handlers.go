@@ -1679,7 +1679,7 @@ func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.Ses
 // [operational.Entry.PeerMRPSchedule]). The bound of a chunk's
 // StatusResponse wait sums the peer's retransmissions on it, switching
 // from the active to the idle interval past the threshold, as matter.js's
-// maxResponseTimeOf does (review II, F-db91886c-13). Sessions the
+// maxResponseTimeOf does (review II, F-db021da0-13). Sessions the
 // resolver does not know answer ok false; the bound then sums one base
 // interval ([SessionRetransmitIntervalResolver]).
 type SessionPeerScheduleResolver interface {

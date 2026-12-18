@@ -148,7 +148,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	}
 	// One resumption record per peer for both roles: the store's, which
 	// the CASE responder reads and writes (review II, R2-P5-port-06,
-	// F-db91886c-19; matter.js SessionManager.ts:263, :896-908 at
+	// F-db021da0-19; matter.js SessionManager.ts:263, :896-908 at
 	// db91886c). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
@@ -192,7 +192,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // path: events are not reported in a read, a SubscribeRequest answers
 // InvalidAction, a chunked write (MoreChunkedMessages) is refused whole
 // with FAILURE before any of it is applied until ADR 0032's single session
-// layer (client/interaction, F-db91886c-51, decision 242), and a write or
+// layer (client/interaction, F-db021da0-51, decision 242), and a write or
 // invoke reaches the bridge's subscriptions through the servers' own change
 // notifications only.
 func (n *Node) clientServerConfig() interaction.ServerConfig {

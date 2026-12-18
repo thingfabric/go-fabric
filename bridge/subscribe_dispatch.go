@@ -521,7 +521,7 @@ func (b *Bridge) releaseTargetOfClosed(m *subscription.Manager, subID uint32) bo
 // SubscribeRequest: before the request is checked any further, so a
 // request refused afterwards (no path, an illegal path) has cancelled the
 // peer's subscriptions too, as matter.js InteractionServer.ts:652-670 at
-// db91886c runs it before those refusals (F-db91886c-14, review II
+// db91886c runs it before those refusals (F-db021da0-14, review II
 // R2-P2-sess-04). A no-op when the request keeps its subscriptions, its
 // session has no fabric (PASE), or no manager is attached.
 func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, req im.SubscribeRequest) {

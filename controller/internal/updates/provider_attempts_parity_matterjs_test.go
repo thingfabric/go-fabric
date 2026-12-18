@@ -180,7 +180,7 @@ func (r *attemptRig) entryStatus() (*mattercore.OTAUpdateStatus, bool) {
 	return q[0].LastProgressStatus, true
 }
 
-// TestManagerConsentRemovalEndsTheApplyRightParity is F-db91886c-57 (C-24):
+// TestManagerConsentRemovalEndsTheApplyRightParity is F-b25ed960-57 (C-24):
 // removeConsent takes the apply right of the offers of the peer
 // (SoftwareUpdateManager.ts:1670-1692 at db91886c), so the apply under the
 // token is refused (:1951-1955 → :1936-1938) — unless the attempt already
@@ -405,7 +405,7 @@ func TestManagerAttemptsUnderTheManagerLock(t *testing.T) {
 	wg.Wait()
 }
 
-// TestManagerQueueRunWithAnUpdateInProgress (F-db91886c-C1): the queue run
+// TestManagerQueueRunWithAnUpdateInProgress (F-b25ed960-C1): the queue run
 // reads the transfer of an entry in progress with m.mu held, so it reads
 // the BDX responder without taking m.mu again. Before, it called
 // bdxResponder, which locks m.mu whether or not SetBDX ran (5aaabb82

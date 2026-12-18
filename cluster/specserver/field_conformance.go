@@ -949,7 +949,7 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // a mandatory field is missing and the command answers FAILURE: matter.js
 // validates `data ?? {}` for the response too (Mirrors matter.js
 // packages/node/src/node/integration/ProtocolService.ts:624-625, :718-733
-// at db91886c, completeResponse; F-db91886c-30). A payload in neither the
+// at db91886c, completeResponse; F-b25ed960-30). A payload in neither the
 // definition's generated form nor a declared one ([payloadValue]) is not
 // judged.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {

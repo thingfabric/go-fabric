@@ -565,7 +565,7 @@ func (b *Bridge) holdWrite(ctx context.Context, scope writeScope, run func() []i
 //     :1476-1481). A change held while no attribute data was open (a
 //     dispatcher that does not number them, a group write, or between two)
 //     is settled against the whole record, once per cluster (review II,
-//     F-db91886c-56, owner decision 146; F56-1); one held while the
+//     F-db021da0-56, owner decision 146; F56-1); one held while the
 //     attribute data of several writes were open, none of them its own,
 //     advances its cluster once ([phaseUnattributed], R2-P7-req-02).
 //

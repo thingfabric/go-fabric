@@ -195,7 +195,7 @@ func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 // db91886c). A session a host installed establishing was closed by entry
 // by entry, where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
-// ([Bridge.handleCase], F-db91886c-38). The controller's CASE
+// ([Bridge.handleCase], F-b25ed960-38). The controller's CASE
 // responder closes such a session too (client/handshake). It is a liveness
 // rule, not a defence: an acknowledgement authenticates nothing. An entry
 // that lost its place in the retransmit table to a newer one

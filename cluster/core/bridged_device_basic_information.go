@@ -72,7 +72,7 @@ type BridgedDeviceBasicInformation struct {
 	// writeMu serialises the NodeLabel's writes — a controller's and the
 	// host's — from the comparison through the store and the set, so the
 	// label served is the label stored last (R2-P5-apidev-16, decision
-	// 226, F-db91886c-43). Taken before mu.
+	// 226, F-db021da0-43). Taken before mu.
 	writeMu sync.Mutex
 
 	vendorName        string
@@ -201,7 +201,7 @@ type BridgedConfig struct {
 	// label included. NodeLabel is served when the label served is not
 	// empty or the host stated it; otherwise the attribute is not served —
 	// not listed, not read, a write answers UNSUPPORTED_ATTRIBUTE (review
-	// II, F-db91886c-28, decision 143).
+	// II, F-db021da0-28, decision 143).
 	NodeLabelStated bool
 	Reachable       bool
 	// ConfigurationVersion enables the attribute with this value; zero

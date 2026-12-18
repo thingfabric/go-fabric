@@ -994,7 +994,7 @@ func (c *ICDClient) feed(table *icd.PeerTable, addr PeerAddress, reg *ICDRegistr
 	}
 	w.SetTimings(c.n.icdImage().timings)
 	// The flip and the seed of activity in one step, as matter.js's two
-	// synchronous statements (F-db91886c-C6).
+	// synchronous statements (F-b25ed960-C6).
 	w.SetOperatingMode(c.litOperating(), seed)
 	c.unwatchAll()
 	unAvail := w.OnAvailableChanged(c.onAvailableChanged)
@@ -1224,7 +1224,7 @@ func (c *ICDClient) onSubscriptionActive(active bool) {
 // automatic registration. The flip and the activity are one step
 // (SetOperatingMode): matter.js runs them with no await between, so a
 // sustained subscription's recreate, woken by the flip, finds the peer
-// awake and keeps the subscription live (F-db91886c-C6).
+// awake and keeps the subscription live (F-b25ed960-C6).
 // Mirrors matter.js packages/node/src/behavior/system/icd/IcdClient.ts:166-178 at db91886c (#onOperatingModeChanged).
 func (c *ICDClient) onOperatingModeChanged() {
 	if w := c.Wakefulness(); w != nil {

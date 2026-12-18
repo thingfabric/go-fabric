@@ -89,7 +89,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	}
 }
 
-// TestFanWriteCommitNamesTheSiblings (F-db91886c-57): a write names the
+// TestFanWriteCommitNamesTheSiblings (F-db021da0-57): a write names the
 // attributes it changed — the written one, and each sibling the coupling
 // rules hand the host whose value differs from the held one — and advances
 // the version once; the held value names nothing. Mirrors matter.js: a

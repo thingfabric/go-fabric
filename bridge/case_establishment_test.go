@@ -44,7 +44,7 @@ func (c *completions) snapshot() []completion {
 // session once its Success went out for the first time, before the
 // initiator acknowledged it; a resumed one once the initiator's Success
 // arrived, a failure report instead ending it (CaseServer.ts:204-210,
-// :329-344 at db91886c; findings F-db91886c-23).
+// :329-344 at db91886c; findings F-b25ed960-23).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
 	t.Run("full handshake, provider", func(t *testing.T) {
@@ -262,7 +262,7 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 // wait had before it had a deadline.
 const sessionIdleTimeoutForTest = 5 * time.Minute
 
-// TestCASEResumeGiveUpClosesByEntryOnly: F-db91886c-38 — for a host that
+// TestCASEResumeGiveUpClosesByEntryOnly: F-b25ed960-38 — for a host that
 // installs a resumed session establishing (the completion hook), every close
 // of that session is by entry. The Sigma2_Resume's give-up names only an id,
 // which by then may belong to another session, so it closes nothing by id:

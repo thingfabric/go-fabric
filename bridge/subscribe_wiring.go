@@ -437,7 +437,7 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	// advances the version before the commit's changes are handed on
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
 	// :1319 at db91886c), so no report carries the written value under the
-	// version from before the write (review II, F-db91886c-59).
+	// version from before the write (review II, F-db021da0-59).
 	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
 		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
 		if hook := b.onAttributeChange.Load(); hook != nil {

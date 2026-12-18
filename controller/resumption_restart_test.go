@@ -23,7 +23,7 @@ import (
 // TestControllerResumesAcrossARestart: the controller keeps its CASE
 // resumption records in its database, one per peer, so a controller
 // restarted on the same database resumes with a node instead of running a
-// full CASE (review II, R2-P5-port-06, F-db91886c-19; matter.js keeps one
+// full CASE (review II, R2-P5-port-06, F-db021da0-19; matter.js keeps one
 // persisted record per peer, SessionManager.ts:263, :896-908 at db91886c).
 func TestControllerResumesAcrossARestart(t *testing.T) {
 	t.Parallel()

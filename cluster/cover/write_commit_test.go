@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestWindowCoveringWriteCommitNamesConfigStatus (F-db91886c-57): a Mode
+// TestWindowCoveringWriteCommitNamesConfigStatus (F-db021da0-57): a Mode
 // write names what it changed — Mode, and ConfigStatus when the Mode moved
 // it — and the Mode in effect names nothing. Mirrors matter.js: a commit
 // names a property only when its value differs (Datasource.ts:1692-1697,

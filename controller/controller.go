@@ -606,7 +606,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	// One resumption record per peer, kept in the database: a controller
 	// restarted resumes with a node instead of a full CASE (review II,
-	// R2-P5-port-06, F-db91886c-19). The records hang on the controller's
+	// R2-P5-port-06, F-db021da0-19). The records hang on the controller's
 	// own fabric row, which ensureFabricRow settled above, before the
 	// socket opened and before the peer set and the CASE responder below
 	// read the table.

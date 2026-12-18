@@ -24,7 +24,7 @@ import (
 // too — matter.js keeps one record per peer for both roles
 // (SessionManager.ts:263, :896-908; CaseClient.ts:128, :379;
 // CaseServer.ts:117, :219, :344 at db91886c; review II, R2-P5-port-06,
-// F-db91886c-19).
+// F-db021da0-19).
 func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 	t.Parallel()
 	st := memstore.New()

@@ -72,7 +72,7 @@ const (
 // (MRP.ts:101-102, :198-224 at db91886c): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
-// ([SessionPeerScheduleResolver]; review II, F-db91886c-13); else on the
+// ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
 // one base interval it resolves now (the spec idle default when it
 // resolves none). Not in either term: the per-transmission margin a
 // tracked send may carry (outboundReliableTracker.TrackWithMargin, the
@@ -350,7 +350,7 @@ func (b *Bridge) subscribeWith(
 	req im.SubscribeRequest,
 ) error {
 	// The order is matter.js InteractionServer.handleSubscribeRequest's
-	// at db91886c (F-db91886c-14, review II R2-P2-sess-04): the path
+	// at db91886c (F-db021da0-14, review II R2-P2-sess-04): the path
 	// count (:635-641), the KeepSubscriptions=false teardown (:647-665),
 	// the request naming no path (:667-672), the illegal paths
 	// (validateReadPaths, :699). A request refused for naming no path or

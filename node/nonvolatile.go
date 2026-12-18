@@ -351,7 +351,7 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
 	// changes nothing, which matter.js neither notes nor stores
-	// (Datasource.ts:1662-1668, :1476-1481 at db91886c; F-db91886c-47) —
+	// (Datasource.ts:1662-1668, :1476-1481 at db91886c; F-db021da0-47) —
 	// a restart serves the same value from the declaration. An owed key
 	// is not skipped: the server holds a change the store refused, which
 	// a restart would not serve (review II, R2-C2-store-2402).

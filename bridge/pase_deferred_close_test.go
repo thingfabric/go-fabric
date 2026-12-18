@@ -130,7 +130,7 @@ func (r *deferredRevokeRig) assertOpenAndQuiet(t *testing.T, when string) {
 	}
 }
 
-// TestRevokeClosesThePASESessionWhenItIsIdle: F-db91886c-56 (iv)(v) — a
+// TestRevokeClosesThePASESessionWhenItIsIdle: F-b25ed960-56 (iv)(v) — a
 // revoked PASE session closes, with its CloseSession, once it has no
 // exchange in flight: revoked over the PASE session itself, after the
 // RevokeCommissioning's response is acknowledged or its retransmissions

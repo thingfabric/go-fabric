@@ -452,7 +452,7 @@ func TestServeWrite(t *testing.T) {
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
 // exchange until ADR 0032's single session layer (review II,
-// F-db91886c-51).
+// F-db021da0-51).
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

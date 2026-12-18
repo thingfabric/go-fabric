@@ -86,7 +86,7 @@ type CASEServerConfig struct {
 	// (packages/protocol/src/peer/PeerSet.ts:104-110). It runs inside the
 	// establishment, before the per-peer cap's eviction the establishment
 	// sets off, so no effect of an establishment is observable before the
-	// session is handed over (F-db91886c-44); it must not block on the
+	// session is handed over (F-b25ed960-44); it must not block on the
 	// session's own handshake. It runs before the record is saved, as
 	// matter.js saves it after (:216-217, :356-357). Nil ignores it.
 	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
@@ -500,7 +500,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		s.Close()
 		return err
 	}
-	// Handed over inside the establishment (F-db91886c-44).
+	// Handed over inside the establishment (F-b25ed960-44).
 	if err := c.completeEstablishmentOf(s, fabric); err != nil {
 		s.Close()
 		return err
@@ -614,7 +614,7 @@ func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*
 // that closed during its handshake, and hands s over in the call that
 // establishes it ([CASEServer.handOver]) — before the per-peer cap's
 // eviction the establishment sets off, so the peer holds every established
-// session (F-db91886c-44); a session established already was handed over
+// session (F-b25ed960-44); a session established already was handed over
 // then. Mirrors matter.js CaseServer.ts:367-376 at db91886c
 // (completeEstablishmentOf).
 func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric) error {

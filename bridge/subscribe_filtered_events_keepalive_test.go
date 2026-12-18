@@ -7,7 +7,7 @@ package bridge
 // check, or a fabric-sensitive event of another fabric — goes out empty
 // and counts as the subscription's report, as an attribute report whose
 // changes are all filtered does: one rule (owner decision 169, which
-// replaced decision 145; review II, F-db91886c-8). Before decision 145's
+// replaced decision 145; review II, F-db021da0-8). Before decision 145's
 // rule, the pass went to the event reporter, which sent nothing, and
 // counted as the subscription's last report, so the keep-alive of the send
 // interval never left (R2-P0-rv-A03); after decision 145 it sent nothing

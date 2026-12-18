@@ -192,7 +192,7 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(ctx context.Context, peer OTAPee
 // defaultOTAManagerConfig is the configuration of the default manager the
 // node builds when cfg names none. The node builds it itself: the manager
 // compares a transfer's session with a query's by the peer's last activity
-// on each (review II, F-db91886c-27), which only the node knows.
+// on each (review II, F-db021da0-27), which only the node knows.
 func (n *Node) defaultOTAManagerConfig(cfg *OTAProviderConfig) mattercore.OTAStandaloneManagerConfig {
 	return mattercore.OTAStandaloneManagerConfig{
 		BDX: n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,

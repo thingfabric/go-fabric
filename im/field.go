@@ -198,7 +198,7 @@ func contextMember(el tlv.Element) error {
 // connectedhomeip's reader as CHIP_ERROR_INVALID_TLV_TAG
 // (src/lib/core/TLVReader.cpp:873-875 at 6170af84). Every array reader of
 // a message refuses it with its malformed error (review II,
-// F-db91886c-48).
+// F-db021da0-48).
 func taggedArrayElement(el tlv.Element) bool {
 	return !el.IsEndContainer && el.Tag.Kind != tlv.TagKindAnonymous
 }

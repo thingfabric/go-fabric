@@ -473,7 +473,7 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // runAckPumpOnce but no UDP datagram is sent. The pump sends from
 // runAckPumpOnce itself, so the bridge's own socket has written nothing
 // when it returns; before review II, phase 5 a peer socket on a shared
-// loopback waited 50 ms for a datagram (F-db91886c-37).
+// loopback waited 50 ms for a datagram (F-db021da0-37).
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

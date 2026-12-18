@@ -381,7 +381,7 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // exchange and would apply the first chunk alone — an ACL replace would
 // leave the list at its first chunk. It fails closed until ADR 0032's
 // single session layer serves these sessions with the bridge's server
-// (review II, F-db91886c-51).
+// (review II, F-db021da0-51).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch

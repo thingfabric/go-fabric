@@ -236,7 +236,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// after the decryption, fails, and goes on to the next key
 		// (src/transport/SessionManager.cpp:1148-1151, :1213-1230;
 		// src/transport/SecureMessageCodec.cpp:91-93 at 6170af84). Review
-		// II, F-db91886c-35.
+		// II, F-db021da0-35.
 		if _, _, err := message.UnmarshalProtocolHeader(msg.Payload); err != nil {
 			continue
 		}

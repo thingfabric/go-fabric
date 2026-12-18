@@ -351,7 +351,7 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // advances once (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
 // :1456-1457, the list handed on at :1319, at db91886c); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
-// F-db91886c-57).
+// F-db021da0-57).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	before := s.src.FanState(ctx)
 	var (

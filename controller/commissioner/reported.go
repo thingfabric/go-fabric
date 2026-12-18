@@ -35,7 +35,7 @@ var (
 // refusal, where both references fail too (matter.js
 // ControllerCommissioningFlow.ts:894-905 at db91886c; connectedhomeip
 // src/controller/CHIPDeviceController.cpp:2781-2790 at 6170af84). Review
-// II, F-db91886c-15.
+// II, F-db021da0-15.
 func reportedValue(log *slog.Logger, what string, t spec.Type, n spec.Node) (any, bool) {
 	v, err := spec.DecodeValue(t, n)
 	if err != nil {

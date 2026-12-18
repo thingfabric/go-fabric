@@ -86,7 +86,7 @@ func (r *establishingRig) openedIDs() []uint16 {
 }
 
 // TestCASEResponderSessionEstablishingOnTheDevice: the node's CASE responder
-// installs its session establishing (findings F-db91886c-23): before the
+// installs its session establishing (findings F-b25ed960-23): before the
 // Success is sent it routes (Get) but no picker returns it, it is not
 // listed and the host has not been told; the bridge's completion
 // establishes it, its failure closes it. matter.js CaseServer.ts:314-344,

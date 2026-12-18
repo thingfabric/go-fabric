@@ -91,7 +91,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.m.OnAttributeChanged(attrPath)
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.paths) != 2 {
@@ -110,7 +110,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			t0 := time.Now()
 			r.b.EmitEvent(context.Background(), 1, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityInfo))
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			if len(r.events) != 2 {
@@ -132,7 +132,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			subscriptionseam.Of(r.m).Tick(context.Background(), t0)
 			// The failed report took the path with its event; both are owed
 			// again and leave together in the retry.
-			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db91886c-3)
+			subscriptionseam.Of(r.m).Tick(context.Background(), t0.Add(r.sub.SendInterval())) // the next report: the send interval's (F-db021da0-3)
 			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
@@ -338,7 +338,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 		for failed := 1; failed <= 3; failed++ {
 			if failed > 1 {
 				// The failed update's data is owed, not due: a change starts
-				// the next update, which carries it (F-db91886c-3).
+				// the next update, which carries it (F-db021da0-3).
 				r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 			}
 			r.pending(t)
@@ -362,7 +362,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // returns, which is after the peer's StatusResponse to the report
 // (packages/protocol/src/interaction/InteractionMessenger.ts:839-846,
 // waitForSuccess at :844). The report's acknowledgement alone delivers
-// nothing (F-db91886c-36).
+// nothing (F-db021da0-36).
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -372,7 +372,7 @@ func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 			r.pending(t)
 			r.exhaust()
 			// The failed update's data is owed, not due: a change starts
-			// the next update (F-db91886c-3).
+			// the next update (F-db021da0-3).
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
 		counter := r.pending(t)

@@ -340,7 +340,7 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 // origin through the server's change notifier, is held with the write: the
 // cluster's DataVersion advances once — the write's commit — and the
 // written attribute and the sibling are each reported once (review II,
-// R2-P5-write-03, F-db91886c-45). matter.js advances a datasource's
+// R2-P5-write-03, F-db021da0-45). matter.js advances a datasource's
 // version once per commit (Datasource.ts:1672-1673 at db91886c).
 func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
@@ -428,7 +428,7 @@ func (*rootNotifyingServer) MatterInvoke(context.Context, datatype.CommandID, an
 // TestRootNotifierInsideAWriteAdvancesOnce: a host's root server whose
 // change notifier fires from inside a controller's write is held with the
 // write: the cluster's DataVersion advances once and each attribute is
-// reported once (review II, R2-P5-write-03, F-db91886c-45).
+// reported once (review II, R2-P5-write-03, F-db021da0-45).
 func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -606,7 +606,7 @@ type noReportViewServer struct {
 func (noReportViewServer) OnAttributeReport() {}
 
 // TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance
-// (F-db91886c-59): the sibling of
+// (F-db021da0-59): the sibling of
 // TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances for a server
 // wired on its change view alone. The write's own change is not marked
 // while the server tells it — before the dispatcher advanced the version —

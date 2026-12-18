@@ -99,7 +99,7 @@ func labelEndpoint(p Persistence) *Endpoint {
 	}
 }
 
-// TestNodeLabelWritesOnTwoServerInstances (F-db91886c-43): two server
+// TestNodeLabelWritesOnTwoServerInstances (F-db021da0-43): two server
 // instances of one endpoint — built per dispatch — compare a controller's
 // NodeLabel write with the label the endpoint serves under its lock, not
 // with the label each instance was built with: a second write of the same

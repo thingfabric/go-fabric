@@ -558,7 +558,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// racing the completing Sigma3 included — abandons nothing: the
 	// success report it sent stays tracked (review II, N3-fixrrdev-1,
 	// N4-rwsub-3). Nor does a Sigma3 that fails: an unacknowledged Sigma2
-	// goes on being retransmitted (F-db91886c-7, owner decision 173).
+	// goes on being retransmitted (F-db021da0-7, owner decision 173).
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	if ok := b.handshakeCompleted(key); ok {
 		return b.dropHandshakeNotBegun(src, proto)
@@ -738,7 +738,7 @@ func (b *Bridge) dispatchPase(
 		// whatever of the handshake still waits for an acknowledgement is
 		// done. After the handler and before its reply is sent, so the
 		// reply to Pake3 itself stays tracked, and handlePase has read
-		// whether the Pake2 was unacknowledged before (F-db91886c-7). A
+		// whether the Pake2 was unacknowledged before (F-db021da0-7). A
 		// Pake3 that fails drops nothing: an unacknowledged Pake2 goes on
 		// being retransmitted (owner decision 173).
 		processPake3 := func(p []byte) (mrp.HandshakeReply, error) {
@@ -827,7 +827,7 @@ func (b *Bridge) handshakeReplyUnacknowledged(key HandshakeKey) bool {
 // goes on being retransmitted until the peer acknowledges it or its
 // retransmissions are spent ([Bridge.sendHandshakeFailureReport]); the
 // failing message's own acknowledgement is left to the ACK pump. Review II,
-// F-db91886c-7 and owner decision 173: before, the unacknowledged messages
+// F-db021da0-7 and owner decision 173: before, the unacknowledged messages
 // were dropped and the report sent as a reliable message.
 //
 // Since review II, phase 7 (decision 277) a failing message that does not
@@ -1097,7 +1097,7 @@ func (b *Bridge) handleCase(
 	// path — the give-up and the abandonment end its wait
 	// ([Bridge.endAwaitedResume]), a failed send below, silence its
 	// deadline — never by an id another session may hold by then
-	// (F-db91886c-38). installed itself stays set: the send-failure close
+	// (F-b25ed960-38). installed itself stays set: the send-failure close
 	// reads it. matter.js closes the session object, never an id
 	// (packages/protocol/src/session/case/CaseServer.ts:177-190, :192-211 at
 	// db91886c).
@@ -1161,7 +1161,7 @@ func (b *Bridge) handleCase(
 // with the failure StatusReport body, as a reliable message retransmitted
 // until the peer acknowledges it. While a message the handshake sent still
 // waits for its acknowledgement no report is sent: the handshake ends
-// unreported ([Bridge.endHandshakeUnreported]; review II, F-db91886c-7),
+// unreported ([Bridge.endHandshakeUnreported]; review II, F-db021da0-7),
 // and that message is not dropped but goes on being retransmitted until it
 // is acknowledged or its retransmissions are spent (owner decision 173) —
 // in both references the message that fails here does not reach the

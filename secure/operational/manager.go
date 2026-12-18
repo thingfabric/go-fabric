@@ -54,7 +54,7 @@ type Manager struct {
 	// establishment ran, so the hooks of one establishment all run before
 	// those of the next, as matter.js emits them synchronously on one
 	// thread (packages/protocol/src/session/SessionManager.ts:750-769 at
-	// db91886c, #sessionEstablished; F-db91886c-40). Released before the
+	// db91886c, #sessionEstablished; F-b25ed960-40). Released before the
 	// per-peer eviction closes anything — matter.js queues that eviction
 	// (:764-768). Lock order: establishMu, then mu; never the reverse.
 	establishMu sync.Mutex
@@ -484,7 +484,7 @@ func (m *Manager) SetOnPaseSessionClose(fn func(sessionID datatype.SessionID)) {
 // The hooks of one establishment all run before those of the next
 // ([Manager.establishMu]), as matter.js emits them synchronously on one
 // thread: a subscription moved off a session another establishment just
-// evicted is not left behind on a superseded one (F-db91886c-40). The hook
+// evicted is not left behind on a superseded one (F-b25ed960-40). The hook
 // therefore must not open or complete a session on this Manager, and a
 // caller must not establish one while holding a lock the hook takes; a
 // hook that blocks holds up every establishment of the Manager.
@@ -585,7 +585,7 @@ func (m *Manager) unindexPeerLocked(e *Entry) {
 
 // removeLocked takes e, the entry under id, out of the table and out of
 // the peer index in one step, so no removal leaves the index behind
-// (F-db91886c-41). A keyed session leaves at once, as matter.js drops a
+// (F-b25ed960-41). A keyed session leaves at once, as matter.js drops a
 // closed session from its sets at the end of its close
 // (packages/protocol/src/session/NodeSession.ts:485-504 at db91886c,
 // registeredSessions.delete :503; SessionManager.ts:333-335). A
@@ -938,7 +938,7 @@ func (e *Entry) RetransmitBaseInterval(_ time.Time) time.Duration {
 // client/handshake/case.go builds for the client's session.
 // [Entry.RetransmitBaseInterval] picks one interval of it; a bound on a
 // wait for the peer's answer sums the whole schedule (review II,
-// F-db91886c-13).
+// F-db021da0-13).
 func (e *Entry) PeerMRPSchedule() (idle, active, threshold time.Duration, peerActive bool) {
 	// The peer-active decision is an interval, judged on the clock's
 	// monotonic reading so a wall-clock step cannot flip it (matter.js

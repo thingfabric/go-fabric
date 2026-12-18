@@ -1370,7 +1370,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 		// ran, and OnFailSafeExpired reverted the networks: the result
 		// touches neither the reverted state nor the Breadcrumb, and the
 		// command is answered with nothing ([im.NoResponse]; review II,
-		// R2-P1-core-06, R2-P6-fsm-1001, F-db91886c-10).
+		// R2-P1-core-06, R2-P6-fsm-1001, F-db021da0-10).
 		// Follows connectedhomeip
 		// src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 		// at 6170af84: the fail-safe expiry reverts the driver and releases

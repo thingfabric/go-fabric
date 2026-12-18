@@ -155,7 +155,7 @@ func (t *jcmTrust) logger() *slog.Logger {
 
 // parse is ParseExtraCommissioningInfo's JCM half (:343-362). Every
 // reported value is decoded by its shape, one that does not decode absent
-// (F-db91886c-15, reportedValue); a value the trust cannot do without is
+// (F-db021da0-15, reportedValue); a value the trust cannot do without is
 // then the parse's own "no …" refusal.
 func (t *jcmTrust) parse(r *interaction.Report) error {
 	if err := t.parseAdminFabricIndexAndEndpointID(r); err != nil {

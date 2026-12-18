@@ -434,7 +434,7 @@ func TestManagerQueueEndsParity(t *testing.T) {
 	})
 }
 
-// TestManagerScriptedDiscontinueParity is F-db91886c-C3: a scripted
+// TestManagerScriptedDiscontinueParity is F-b25ed960-C3: a scripted
 // Discontinue removes the consent of the version the token applies
 // (appliedVersionOf) only when there is one, and the provider answers by
 // its apply table (InProcessControllerAdapter.ts:763-776 at db91886c).

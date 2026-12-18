@@ -641,7 +641,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // matter.js CaseClient.pair sends StatusReport(InvalidParam) unless the
 // failure was a transport one. The report is tracked like the rest. Nothing is
 // sent when sigma1Unacked: the Sigma1 still waits for its acknowledgement,
-// and the handshake ends unreported (review II, F-db91886c-7;
+// and the handshake ends unreported (review II, F-db021da0-7;
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).

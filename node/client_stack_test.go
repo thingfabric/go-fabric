@@ -8,7 +8,7 @@ package node_test
 // client role (R2-P5-peer-01, by meaning matter.js
 // packages/node/test/node/ClientNodeTcpTest.ts against a node's client
 // stack), and resumes with a peer across a restart from the store's one
-// resumption record per peer (R2-P5-port-06, F-db91886c-19).
+// resumption record per peer (R2-P5-port-06, F-db021da0-19).
 
 import (
 	"bytes"

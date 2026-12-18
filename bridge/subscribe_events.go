@@ -106,7 +106,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// check, a fabric-sensitive event of another fabric — sends the
 	// ReportData empty and counts as the subscription's report, as the
 	// attribute path does: one rule, both references' (owner decision 169,
-	// which replaced decision 145; review II, F-db91886c-8). matter.js
+	// which replaced decision 145; review II, F-db021da0-8). matter.js
 	// sends the DataReport empty here
 	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
 	// db91886c, `suppressEmptyReport: onlyWithData`, false for the pass a
