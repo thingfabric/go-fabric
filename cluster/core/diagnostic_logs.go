@@ -495,7 +495,9 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	// timeout (kBdxTimeout, :36-37) and ended early by MatterClose
 	// (done cancels it). Its cancel is in place from the claim on, so a
 	// quiesce at any point after it reaches the collector's start
-	// (review II, R4-conc-4155).
+	// (review II, R4-conc-4155). It keeps the request's values rather than
+	// entering (concept v15 A15): the transfer runs on the command's session
+	// to the requesting peer.
 	tctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	d.stopTransfer = cancel
 	logger := d.logger

@@ -324,6 +324,13 @@ type serverTimer struct {
 // controller's command armed does not reach the host context-less —
 // without ctx's cancellation and deadline: the action is never cancelled
 // (goTimerAction).
+//
+// Unlike the module's other timers it keeps the request's values, not
+// hostcall.Enter's (concept v15 A15): the actions' events name their
+// source by the subject — emitLockOperationLocked and
+// emitLockUserChangeLocked read its fabric and node — and whether an auto
+// relock or a user's expiry reports the arming controller there or none
+// is a reference question not settled in #811 (left open for a Fable read).
 func timerContext(ctx context.Context) context.Context {
 	return context.WithoutCancel(ctx)
 }

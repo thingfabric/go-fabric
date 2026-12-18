@@ -160,7 +160,7 @@ type DeviceEnergyManagementServer struct {
 	powerAdjustStartUtc   uint32
 	powerAdjustTimer      clock.Timer
 	powerAdjustUntil      time.Time       // the timer's deadline on clock
-	powerAdjustCtx        context.Context // the arming request's, without its cancellation: the expiry runs under it
+	powerAdjustCtx        context.Context // the arming call's, entered (hostcall.Enter, concept v15 A15): the expiry runs under it
 	powerAdjustGen        uint64          // the armed timer's; an older one's expiry does nothing
 	pauseInProgress       bool
 	pauseTimer            clock.Timer
@@ -652,7 +652,7 @@ func (s *DeviceEnergyManagementServer) delegatePowerAdjustLocked(ctx context.Con
 // armPowerAdjustLocked arms the power-adjustment timer for d, until
 // powerAdjustUntil; the caller holds mu.
 func (s *DeviceEnergyManagementServer) armPowerAdjustLocked(ctx context.Context, d time.Duration) {
-	s.powerAdjustUntil, s.powerAdjustCtx = s.clock.Now().Add(d), context.WithoutCancel(ctx)
+	s.powerAdjustUntil, s.powerAdjustCtx = s.clock.Now().Add(d), hostcall.Enter(ctx)
 	if s.quiesced { // SetEndpoint arms it for the time left
 		s.quiescedPowerAdjust = true
 		return
@@ -664,14 +664,14 @@ func (s *DeviceEnergyManagementServer) armPowerAdjustLocked(ctx context.Context,
 // its cancellation.
 func (s *DeviceEnergyManagementServer) rearmPowerAdjustLocked(ctx context.Context, d time.Duration) {
 	s.powerAdjustGen++
-	gen, armed := s.powerAdjustGen, context.WithoutCancel(ctx)
+	gen, armed := s.powerAdjustGen, hostcall.Enter(ctx)
 	s.powerAdjustTimer = s.clock.AfterFunc(d, func() { s.powerAdjustExpired(armed, gen) })
 }
 
 // armPauseLocked arms the pause timer for d, until pauseUntil; the caller
 // holds mu.
 func (s *DeviceEnergyManagementServer) armPauseLocked(ctx context.Context, d time.Duration) {
-	s.pauseUntil, s.pauseCtx = s.clock.Now().Add(d), context.WithoutCancel(ctx)
+	s.pauseUntil, s.pauseCtx = s.clock.Now().Add(d), hostcall.Enter(ctx)
 	if s.quiesced { // SetEndpoint arms it for the time left
 		s.quiescedPause = true
 		return
@@ -683,7 +683,7 @@ func (s *DeviceEnergyManagementServer) armPauseLocked(ctx context.Context, d tim
 // cancellation.
 func (s *DeviceEnergyManagementServer) rearmPauseLocked(ctx context.Context, d time.Duration) {
 	s.pauseGen++
-	gen, armed := s.pauseGen, context.WithoutCancel(ctx)
+	gen, armed := s.pauseGen, hostcall.Enter(ctx)
 	s.pauseTimer = s.clock.AfterFunc(d, func() { s.pauseExpired(armed, gen) })
 }
 
@@ -720,7 +720,8 @@ func (s *DeviceEnergyManagementServer) haltPauseTimerLocked() {
 
 // powerAdjustExpired is HandlePowerAdjustTimerExpiry (DelegateImpl.cpp:
 // 222-241). It runs under ctx, the context the timer was armed under,
-// without its cancellation.
+// entered (hostcall.Enter, concept v15 A15): the arming call's host
+// values, none of its request's.
 func (s *DeviceEnergyManagementServer) powerAdjustExpired(ctx context.Context, gen uint64) {
 	tx, end := s.begin(ctx, nil)
 	defer end(new(error)) // after op and mu: see mu; an emit error is logged

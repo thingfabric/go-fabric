@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Transitions turns on the module's transition engine for a LevelControl
@@ -430,7 +431,7 @@ func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff 
 	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}
-	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	s.engine.CancelAll()
 	s.invalidateScenes()
 	return nil
@@ -482,7 +483,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 			return err
 		}
 	}
-	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
 	if err := s.engine.Start(transition.Transition{
 		Name: propCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
 		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
@@ -601,7 +602,8 @@ type armedContext struct{ ctx context.Context }
 // of the call that started the transition — the host's handler context
 // among them (node.Config.HandlerContext, issue 810), so a step a
 // controller's command started does not reach the host context-less —
-// without its cancellation, since the steps outlive it.
+// entered (hostcall.Enter, concept v15 A15), since the steps outlive it:
+// none of the request's own values.
 // context.Background() before any transition started: no request has
 // armed one.
 func (s *Server) stepContext() context.Context {

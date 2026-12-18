@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -106,7 +107,8 @@ type suggestions struct {
 	// a later one takes effect; nil when nothing is due.
 	timer clock.Timer
 	// timerCtx is the context the timer re-evaluates under: the values of
-	// the re-evaluation that armed it, without its cancellation — a
+	// the re-evaluation that armed it, entered with its origin kept
+	// (deferredContext, concept v15 A15) — a
 	// controller's suggestion command's, the host's handler context among
 	// them (node.Config.HandlerContext, issue 810), so a suggestion that
 	// takes effect later does not reach the Sink context-less; a host
@@ -821,7 +823,7 @@ func (s *ThermostatServer) armSuggestionTimerLocked(ctx context.Context, now, wa
 	if wake == 0 || wake <= now {
 		return
 	}
-	s.suggest.timerCtx = context.WithoutCancel(ctx)
+	s.suggest.timerCtx = deferredContext(ctx)
 	s.suggest.timer = s.clk.AfterFunc(time.Duration(wake-now)*time.Second, s.suggestionTimerFired)
 }
 
@@ -851,7 +853,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 // command queue, off the caller's goroutine: the inbound setters take only
 // s.mu, so a hold or a not-following reason the host reports — from inside
 // the Sink as well — re-evaluates without taking the queue. The
-// re-evaluation runs under ctx without its cancellation.
+// re-evaluation runs under ctx entered, its origin kept (deferredContext).
 func (s *ThermostatServer) scheduleSuggestionReevaluation(ctx context.Context) {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return
@@ -862,6 +864,16 @@ func (s *ThermostatServer) scheduleSuggestionReevaluation(ctx context.Context) {
 		s.suggest.timer.Stop()
 	}
 	s.suggest.pending = true
-	s.suggest.timerCtx = context.WithoutCancel(ctx)
+	s.suggest.timerCtx = deferredContext(ctx)
 	s.suggest.timer = s.clk.AfterFunc(0, s.suggestionTimerFired)
+}
+
+// deferredContext is the context deferred work — a timer, a step — runs
+// under: ctx entered as a host call (concept v15 A15), so the work keeps
+// the arming call's host values and none of its request's module values,
+// with the request's origin put back: a change the work reports keeps the
+// origin of the request that armed it, which a host reads to tell a
+// controller's change from its own (#811 fix2).
+func deferredContext(ctx context.Context) context.Context {
+	return contract.WithOrigin(hostcall.Enter(ctx), contract.OriginFrom(ctx))
 }

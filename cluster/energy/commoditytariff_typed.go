@@ -114,7 +114,7 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 	if s.syncEvery <= 0 || s.syncTimer != nil {
 		return
 	}
-	armed := context.WithoutCancel(ctx)
+	armed := hostcall.Enter(ctx)
 	s.syncTimer = s.clock.AfterFunc(s.syncEvery, func() { s.syncTick(armed) })
 }
 
@@ -122,7 +122,8 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 // next one — unless the server was quiesced meanwhile, which a tick
 // already waiting on the lock sees before it stores anything (review II,
 // R2-P6-conc-1621). Every tick runs under ctx, the context the sync was
-// armed under, without its cancellation.
+// armed under, entered (hostcall.Enter, concept v15 A15): the arming
+// call's host values, none of its request's.
 func (s *CommodityTariffServer) syncTick(ctx context.Context) {
 	tx := s.srv.Begin(ctx)
 	defer tx.Commit() // after mu: see mu

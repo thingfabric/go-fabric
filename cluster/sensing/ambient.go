@@ -589,7 +589,8 @@ func (c *AmbientContext) mutateIn(ctx context.Context, tx *specserver.Tx, fn fun
 // rearmLocked arms the timer at the earliest end of a detection or of the
 // object count, or stops it when there is none (UpdateEventTimeout,
 // :649-681; FindEarliestEndTimestamp, :822-842). The expiry runs under
-// ctx without its cancellation: the context of the change that armed it.
+// ctx entered (hostcall.Enter, concept v15 A15): the arming change's host
+// values, none of its request's.
 func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	c.gen++
 	if c.timer != nil {
@@ -608,7 +609,7 @@ func (c *AmbientContext) rearmLocked(ctx context.Context) {
 	if earliest.IsZero() {
 		return
 	}
-	gen, armed := c.gen, context.WithoutCancel(ctx)
+	gen, armed := c.gen, hostcall.Enter(ctx)
 	c.timer = c.clock.AfterFunc(max(earliest.Sub(c.clock.Now()), 0), func() { c.timerFired(armed, gen) })
 }
 

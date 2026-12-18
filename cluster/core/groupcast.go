@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -933,9 +934,9 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
 	}
-	// The period's end reports under the values of the command that armed
-	// it, without its cancellation (concept v15 §D).
-	armed := context.WithoutCancel(ctx)
+	// The period's end reports under the host values of the command that
+	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
+	armed := hostcall.Enter(ctx)
 	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
 	g.mu.Unlock()
 	g.setFabricUnderTest(ctx, fabric, gen)
