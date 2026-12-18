@@ -20,7 +20,7 @@ import (
 // originOf records the origin of every change the server reports.
 type originOf struct{ seen []contract.Change }
 
-func (o *originOf) record(c contract.Change) { o.seen = append(o.seen, c) }
+func (o *originOf) record(_ context.Context, c contract.Change) { o.seen = append(o.seen, c) }
 
 // TestTheChangesOrigin is the origin audit of the OperationalState server:
 // a host's Set reports OriginHostSet, a change the handler of a command
@@ -36,13 +36,13 @@ func TestTheChangesOrigin(t *testing.T) {
 	}{
 		{"host set", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
-			if err := wrapseam.Wrap[opdef.Server](srv).Set(opdef.Patch{OperationalState: &running}); err != nil {
+			if err := wrapseam.Wrap[opdef.Server](srv).Set(context.Background(), opdef.Patch{OperationalState: &running}); err != nil {
 				t.Fatal(err)
 			}
 		}, []contract.Change{{Attributes: []datatype.AttributeID{opdef.AttrOperationalState}, Origin: contract.OriginHostSet}}},
 		{"command", func(t *testing.T, srv *opstate.Server) {
 			t.Helper()
-			if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
+			if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.CmdPause, nil); err != nil {
@@ -95,17 +95,17 @@ func TestTypedServer(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	typed := wrapseam.Wrap[opdef.Server](srv)
 	// Record<Event> before the endpoint is known: ErrNotMounted.
-	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := typed.RecordOperationCompletion(context.Background(), opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("RecordOperationCompletion before mounting: %v, want ErrNotMounted", err)
 	}
 
 	one, sixty := uint8(1), uint32(60)
 	label := "lid open"
 	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &label}
-	if err := typed.Set(opdef.Patch{CurrentPhase: new(spec.ValueOf(one)), CountdownTime: new(spec.ValueOf(sixty)), OperationalError: &failure}); err != nil {
+	if err := typed.Set(context.Background(), opdef.Patch{CurrentPhase: new(spec.ValueOf(one)), CountdownTime: new(spec.ValueOf(sixty)), OperationalError: &failure}); err != nil {
 		t.Fatal(err)
 	}
-	st := typed.Get()
+	st := typed.Get(context.Background())
 	if st.OperationalState != opdef.OperationalStateError || st.CurrentPhase == nil || *st.CurrentPhase != 1 ||
 		st.CountdownTime == nil || *st.CountdownTime != 60 || st.OperationalError.ErrorStateId != opdef.ErrorStateUnableToStartOrResume ||
 		st.OperationalError.ErrorStateDetails == nil || *st.OperationalError.ErrorStateDetails != label {
@@ -120,32 +120,32 @@ func TestTypedServer(t *testing.T) {
 
 	// All or nothing: a phase outside the list refuses the whole Set.
 	five, stopped := uint8(5), opdef.OperationalStateStopped
-	if err := typed.Set(opdef.Patch{CurrentPhase: new(spec.ValueOf(five)), OperationalState: &stopped}); !errors.Is(err, opstate.ErrCurrentPhase) {
+	if err := typed.Set(context.Background(), opdef.Patch{CurrentPhase: new(spec.ValueOf(five)), OperationalState: &stopped}); !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("Set with an out-of-list phase: %v, want ErrCurrentPhase", err)
 	}
-	if typed.Get().OperationalState != opdef.OperationalStateError {
+	if typed.Get(context.Background()).OperationalState != opdef.OperationalStateError {
 		t.Error("a refused Set changed OperationalState")
 	}
 	list := []opdef.OperationalStateStruct{{OperationalStateId: opdef.OperationalStateStopped}}
-	if err := typed.Set(opdef.Patch{OperationalStateList: &list}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := typed.Set(context.Background(), opdef.Patch{OperationalStateList: &list}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of OperationalStateList: %v, want ErrNotHeld", err)
 	}
-	if err := typed.Set(opdef.Patch{PhaseList: new(spec.NullOf[[]string]())}); err != nil {
+	if err := typed.Set(context.Background(), opdef.Patch{PhaseList: new(spec.NullOf[[]string]())}); err != nil {
 		t.Errorf("Set PhaseList null: %v", err)
 	}
-	if st := typed.Get(); st.PhaseList != nil || st.CurrentPhase != nil {
+	if st := typed.Get(context.Background()); st.PhaseList != nil || st.CurrentPhase != nil {
 		t.Errorf("after a null PhaseList: %+v, want both null", st)
 	}
 
 	// Events.
 	srv.SetEndpoint(3) // Record<Event> emits on the endpoint the server is mounted on
-	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}); err != nil {
+	if err := typed.RecordOperationCompletion(context.Background(), opdef.OperationCompletionEvent{CompletionErrorCode: uint8(opdef.ErrorStateNoError)}); err != nil {
 		t.Errorf("EmitOperationCompletion: %v", err)
 	}
 	if evs := rec.all(); len(evs) != 1 || evs[0].event != opdef.EventOperationCompletion || evs[0].endpoint != 3 {
 		t.Errorf("events: %+v, want an OperationCompletion on endpoint 3", evs)
 	}
-	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{CompletionErrorCode: 0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
+	if err := typed.RecordOperationCompletion(context.Background(), opdef.OperationCompletionEvent{CompletionErrorCode: 0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("EmitOperationCompletion with an unknown code: %v, want ErrUnknownError", err)
 	}
 

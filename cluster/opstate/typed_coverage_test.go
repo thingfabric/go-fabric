@@ -75,7 +75,7 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 			t.Parallel()
 			srv, rec := phasedWasher(t)
 			before := srv.MatterDataVersion()
-			err := srv.SetAttributes(specbase.Values(c.values))
+			err := srv.SetAttributes(context.Background(), specbase.Values(c.values))
 			switch {
 			case err == nil:
 				t.Fatal("SetAttributes succeeded")
@@ -95,12 +95,12 @@ func TestSetAttributesPhaseListWithoutAPhase(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"a"}})
+	err := plain.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: []string{"a"}})
 	if !errors.Is(err, opstate.ErrCurrentPhase) {
 		t.Errorf("a phase list without a current phase: %v, want ErrCurrentPhase", err)
 	}
 	// Both together are accepted; an any-typed list is a list of strings.
-	if err := plain.SetAttributes(specbase.Values{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
+	if err := plain.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: []any{"a", "b"}, opdef.AttrCurrentPhase: uint8(1)}); err != nil {
 		t.Errorf("SetAttributes(any list) = %v", err)
 	}
 	if v, _ := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCurrentPhase); v != uint8(1) {
@@ -120,11 +120,11 @@ func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
+	err = srv.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: []string{"baking"}, opdef.AttrCurrentPhase: uint8(0)})
 	if !errors.Is(err, opstate.ErrPhaseNotAllowed) {
 		t.Errorf("a phase outside the cluster's: %v, want ErrPhaseNotAllowed", err)
 	}
-	err = srv.SetAttributes(specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
+	err = srv.SetAttributes(context.Background(), specbase.Values{opdef.AttrPhaseList: opstate.OvenCavityPhases, opdef.AttrCurrentPhase: uint8(1)})
 	if err != nil {
 		t.Errorf("the cluster's own phases: %v", err)
 	}
@@ -137,32 +137,32 @@ func TestEmitRefusesWhatTheEventListDoesNot(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	if err := plain.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := plain.EmitEvent(context.Background(), opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(OperationCompletion) on a server without it = %v, want ErrNotEmitted", err)
 	}
 
 	srv, rec := phasedWasher(t)
 	srv.SetMatterEventEmitter(nil)
 	// Without an emitter the server is not in the topology.
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(2)
 	// A payload without a completion code is not held to the error states.
 	for _, data := range []any{nil, struct{ Other uint8 }{}, &struct{ CompletionErrorCode *uint8 }{}} {
-		if err := srv.EmitEvent(opdef.EventOperationCompletion, data); err != nil {
+		if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, data); err != nil {
 			t.Errorf("EmitEvent(%T) = %v", data, err)
 		}
 	}
 	code := uint8(opdef.ErrorStateNoError)
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, &struct{ CompletionErrorCode *uint8 }{&code}); err != nil {
+	if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, &struct{ CompletionErrorCode *uint8 }{&code}); err != nil {
 		t.Fatalf("Emit(pointer payload) = %v", err)
 	}
 	if evs := rec.all(); len(evs) != 4 || evs[3].endpoint != 2 {
 		t.Errorf("events %+v, want four on endpoint 2", evs)
 	}
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, struct{ CompletionErrorCode uint8 }{0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
+	if err := srv.EmitEvent(context.Background(), opdef.EventOperationCompletion, struct{ CompletionErrorCode uint8 }{0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("Emit(unknown code) = %v, want ErrUnknownError", err)
 	}
 }
@@ -208,7 +208,7 @@ func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 
 	srv := newWasher(t, &device{}, nil)
 	before := srv.MatterDataVersion()
-	if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
+	if err := srv.SetOperationalState(context.Background(), opstate.StateRunning); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == before {
@@ -267,10 +267,10 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 				t.Fatal(err)
 			}
 			typeOf("the command response", resp)
-			if err := srv.SetOperationalError(opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
+			if err := srv.SetOperationalError(context.Background(), opstate.ErrorState{ID: opstate.ErrorUnableToCompleteOperation}); err != nil {
 				t.Fatal(err)
 			}
-			if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
+			if err := srv.EmitOperationCompletion(context.Background(), opstate.OperationCompletion{}); err != nil {
 				t.Fatal(err)
 			}
 			events := rec.all()

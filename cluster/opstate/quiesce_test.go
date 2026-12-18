@@ -32,9 +32,9 @@ func TestMatterCloseStopsTheCountdownThrottle(t *testing.T) {
 		t.Fatal("OperationalState has no MatterClose: its CountdownTime throttle outlives the bridge's use of it")
 	}
 	reports := 0
-	srv.OnAttributeReport(func(contract.Change) { reports++ })
+	srv.OnAttributeReport(func(context.Context, contract.Change) { reports++ })
 	for _, v := range []uint32{600, 599} { // from null at once, the second held back
-		if err := srv.SetCountdownTime(&v); err != nil {
+		if err := srv.SetCountdownTime(context.Background(), &v); err != nil {
 			t.Fatal(err)
 		}
 	}

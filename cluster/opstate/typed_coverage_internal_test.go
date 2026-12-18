@@ -4,6 +4,7 @@
 package opstate
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -18,7 +19,7 @@ import (
 // afterEmit is an event emitter that runs fn when an event reaches it.
 type afterEmit func()
 
-func (f afterEmit) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+func (f afterEmit) MatterEmitEvent(context.Context, datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
 	f()
 }
 
@@ -54,11 +55,11 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// states on the phase list's report no longer runs between the
 		// phase list and the error, and the set is applied whole.
 		var told [][]datatype.AttributeID
-		srv.OnAttributeChange(func(c contract.Change) {
+		srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			told = append(told, c.Attributes)
 			srv.v.errors = &spec.Enum{}
 		})
-		err := srv.SetAttributes(specbase.Values{
+		err := srv.SetAttributes(context.Background(), specbase.Values{
 			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
 		})
 		if err != nil {
@@ -86,7 +87,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 			t.Parallel()
 			srv := opServer(t)
 			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
-			if err := srv.SetAttributes(specbase.Values(c.set)); !errors.Is(err, c.want) {
+			if err := srv.SetAttributes(context.Background(), specbase.Values(c.set)); !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)
 			}
 		})
@@ -101,7 +102,7 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		// R2-P6-fsm-1568, so the state given is Error.)
 		srv.SetMatterEventEmitter(afterEmit(func() { srv.states = []StateEntry{{ID: StateRunning}} }))
 		srv.SetEndpoint(1) // events go out on the endpoint the server is mounted on
-		err := srv.SetAttributes(specbase.Values{
+		err := srv.SetAttributes(context.Background(), specbase.Values{
 			opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError),
 		})
 		if !errors.Is(err, ErrStateNotListed) {

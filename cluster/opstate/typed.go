@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -42,7 +43,10 @@ var (
 // R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
 // [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
 // OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's, entered as [Server.SetOperationalState] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var (
 		st                                  State
@@ -98,32 +102,32 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told — and the
 	// DataVersion advanced — once when the set closes it (F-db91886c-10).
-	tx := changetx.Begin(&s.AttributeChanges)
+	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
 	if setPhases {
 		if !setCur {
 			cur = s.phase()
 		}
-		if err := s.setPhaseList(tx, phases, cur); err != nil {
+		if err := s.setPhaseList(ctx, tx, phases, cur); err != nil {
 			return err
 		}
 	} else if setCur {
-		if err := s.setCurrentPhase(tx, cur); err != nil {
+		if err := s.setCurrentPhase(ctx, tx, cur); err != nil {
 			return err
 		}
 	}
 	if setErr {
-		if err := s.setOperationalError(tx, es); err != nil {
+		if err := s.setOperationalError(ctx, tx, es); err != nil {
 			return err
 		}
 	}
 	if setState {
-		if err := s.setOperationalState(tx, st); err != nil {
+		if err := s.setOperationalState(ctx, tx, st); err != nil {
 			return err
 		}
 	}
 	if setCount {
-		return s.setCountdownTime(tx, count)
+		return s.setCountdownTime(ctx, tx, count)
 	}
 	return nil
 }
@@ -196,8 +200,8 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 // CompletionErrorCode must be one of the cluster's error states. Without
 // an emitter the event is dropped. OperationalError is emitted by
 // [Server.SetOperationalError] on its own; emitted here it changes no
-// attribute.
-func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
+// attribute. The emitter gets ctx.
+func (s *Server) emit(ctx context.Context, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
@@ -210,7 +214,7 @@ func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID
 	emitter := s.emitter
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.inst.MatterDescribe().ID, eventID, data, s.inst.EventPriority(eventID))
+		emitter.MatterEmitEvent(ctx, endpoint, s.inst.MatterDescribe().ID, eventID, data, s.inst.EventPriority(eventID))
 	}
 	return nil
 }
