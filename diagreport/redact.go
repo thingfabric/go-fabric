@@ -314,7 +314,8 @@ func (p *publicizer) attrs(attrs []Attr) {
 // [SectionRef] describes: a random-looking id stays, any other is hashed;
 // a path that is not relative is dropped, and of one that is, a segment
 // that is the id takes the id's public value, a segment without a digit
-// stays and every other is hashed.
+// or naming an API version (v1, v2, …: [apiVersionSegment]) stays and
+// every other is hashed.
 func (p *publicizer) sectionRef(sec *Section) {
 	*sec = sec.Sanitized()
 	ref := sec.Ref
@@ -333,12 +334,18 @@ func (p *publicizer) sectionRef(sec *Section) {
 		switch {
 		case id != "" && seg == id:
 			segs[i] = ref.ID
+		case apiVersionSegment.MatchString(seg):
 		case strings.ContainsAny(seg, "0123456789"):
 			segs[i] = p.token("v", seg)
 		}
 	}
 	ref.Path = strings.Join(segs, "/")
 }
+
+// apiVersionSegment is a path segment that names an API version — "v"
+// and one to three digits, as api/v1/… — and with it no installation,
+// so the public variant keeps it (issue 810).
+var apiVersionSegment = regexp.MustCompile(`^v[0-9]{1,3}$`)
 
 // opaqueReportID is the shape of a random report id: an optional
 // lower-case prefix and a hyphen, then 16 to 64 lower-case hex digits

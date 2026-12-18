@@ -298,6 +298,9 @@ type Server struct {
 	// hand-off path and the levels the engine is handing it, so a change
 	// the host's notifier reports meanwhile is the command's.
 	forwarding atomic.Int32
+	// stepCtx is the context the engine's steps reach the host under
+	// ([Server.stepContext]).
+	stepCtx atomic.Pointer[armedContext]
 
 	// mu guards startUp.
 	mu sync.Mutex

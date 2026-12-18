@@ -791,9 +791,10 @@ type Section struct {
 // The public variant keeps an ID shaped like a random report id (an
 // optional lower-case prefix and a hyphen, then 16 to 64 lower-case hex
 // digits, as [Report].ID) and hashes any other; it keeps a path's
-// segments that are the ID or carry no digit and hashes the others, so a
-// link of words and the report id survives and an identifier in the path
-// does not.
+// segments that are the ID, carry no digit or name an API version ("v"
+// and one to three digits) and hashes the others, so a link of words,
+// its API version and the report id survive and an identifier in the
+// path does not.
 type SectionRef struct {
 	ID   string `json:"id"`
 	Path string `json:"path,omitempty"`

@@ -306,7 +306,7 @@ func (s *DoorLockServer) hasExpired(user *store.DoorLockUser) bool {
 }
 
 // armExpiringUserOnFirstUseLocked mirrors matter.js DoorLockServer.ts:1208-1221.
-func (s *DoorLockServer) armExpiringUserOnFirstUseLocked(user store.DoorLockUser) {
+func (s *DoorLockServer) armExpiringUserOnFirstUseLocked(ctx context.Context, user store.DoorLockUser) {
 	if lockdef.UserTypeEnum(user.UserType) != lockdef.UserTypeExpiringUser || user.ExpiringUserExpiresAt != nil {
 		return
 	}
@@ -319,17 +319,18 @@ func (s *DoorLockServer) armExpiringUserOnFirstUseLocked(user store.DoorLockUser
 		live.ExpiringUserExpiresAt = &expiresAt
 		s.dirty = true
 	}
-	s.armExpiryTimer(user.UserIndex, expiresAt)
+	s.armExpiryTimer(ctx, user.UserIndex, expiresAt)
 }
 
 // armExpiryTimer mirrors matter.js DoorLockServer.ts:1223-1231: the timer
 // waits for the remaining time, at most [maxExpiryDelay], at once for a
-// deadline that has passed. The caller holds mu (or is New).
-func (s *DoorLockServer) armExpiryTimer(userIndex uint16, expiresAt int64) {
+// deadline that has passed; the expiry runs under ctx's values
+// ([timerContext]). The caller holds mu (or is New).
+func (s *DoorLockServer) armExpiryTimer(ctx context.Context, userIndex uint16, expiresAt int64) {
 	s.stopExpiryTimerLocked(userIndex)
 	remaining := time.Duration(expiresAt-s.clock.Now().UnixMilli()) * time.Millisecond
 	delay := min(max(remaining, 0), maxExpiryDelay)
-	t := &serverTimer{}
+	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op: it runs in a goroutine of its own, as matter.js's
 	// callback waits for the lock (:166, `{ lock: true }`).
 	t.t = s.clock.AfterFunc(delay, func() { s.goTimerAction(t, func(ctx context.Context) { s.runExpireUser(ctx, userIndex, t) }) })
@@ -359,7 +360,7 @@ func (s *DoorLockServer) runExpireUser(ctx context.Context, userIndex uint16, t 
 			return nil
 		}
 		if !s.hasExpired(user) {
-			s.armExpiryTimer(userIndex, *user.ExpiringUserExpiresAt)
+			s.armExpiryTimer(ctx, userIndex, *user.ExpiringUserExpiresAt)
 			return nil
 		}
 		s.disableUserLocked(userIndex)

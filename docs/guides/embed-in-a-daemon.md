@@ -73,6 +73,30 @@ Two fields are easy to forget:
 
 `node.New(ctx, cfg)` builds the node and binds nothing yet; ctx bounds the store work, and none of the node's goroutines runs before `Start` (the opt-in `Config.Client` stack excepted).
 
+ctx's values outlive the call: the node keeps them, without its
+cancellation, as its lifetime, and the diagnostic reports it cuts on its own
+(pairing, reachability, start-up, a command's host failure, an OTA update)
+hand them to the daemon's section sources. The contexts the daemon's sinks
+and handlers receive for a controller's request are another matter: they
+start from `context.Background()`. A daemon that tags its writes with where
+they came from sets `Config.HandlerContext`, the `net/http`
+`Server.BaseContext` of Matter, and adds its values there once:
+
+```go
+cfg.HandlerContext = func(ctx context.Context) context.Context {
+	return context.WithValue(ctx, surfaceKey{}, "matter")
+}
+```
+
+Every Invoke and Write then reaches the cluster server, and through it the
+daemon's sink, with those values, and so does a sink call a cluster timer
+makes for a command: an OnWithTimedOff expiry, a scene's delayed OnOff, a
+level or colour transition's steps, Identify's stop, a door lock's relock
+or a user's expiry, a thermostat suggestion taking effect. The timer runs
+under the values of the request that armed it. The hook cannot end
+serving: the node keeps only the values of what it returns and cancels its
+own context at `Stop`. A hook that returns nil fails `Start`.
+
 Commits: [`3cfa56c`](https://github.com/SukramJ/go-zendure2mqtt/commit/3cfa56c7d53387fdf83b11367964a76c378f1d29)
 (the block), [`6de3e76`](https://github.com/SukramJ/go-zendure2mqtt/commit/6de3e768459e99250cf83693451665588872567d)
 (`NodeConfig`).

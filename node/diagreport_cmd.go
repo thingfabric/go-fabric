@@ -633,8 +633,10 @@ func (rec *cmdRecorder) autoCutLocked(ep uint16) {
 		}
 	}
 	rec.queue.run(func() {
-		//nolint:contextcheck // a kept report is written under the node's lifetime, as the reachability recorder's
-		if _, err := rec.report(context.Background(), ep, time.Time{}, diagreport.TriggerHostFailure); err != nil {
+		// Under the node's lifetime, as the reachability recorder's: a
+		// host's section source sees node.New's values on this trigger
+		// too (issue 810).
+		if _, err := rec.report(context.WithoutCancel(rec.n.life), ep, time.Time{}, diagreport.TriggerHostFailure); err != nil {
 			rec.log.Debug(nodeReportLogs+".command_cut", slog.Any("err", err))
 		}
 	})

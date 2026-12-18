@@ -148,7 +148,8 @@ func (s *Server) readLevel(string) (float64, bool) {
 
 // applyLevel hands the engine's level to the host as an immediate
 // MoveToLevel that executes whatever the On/Off state — the engine gated
-// the command already — then reports the change and couples.
+// the command already — then reports the change and couples, under the
+// values of the call that started the transition ([Server.stepContext]).
 func (s *Server) applyLevel(changes []transition.Change) error {
 	s.mu.Lock()
 	ended := s.offEndedGen != 0 && s.offEndedGen == s.couplingGen
@@ -159,7 +160,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 	if ended {
 		return errOffEndedTransition
 	}
-	ctx := context.Background()
+	ctx := s.stepContext()
 	// A change the host's notifier reports while the level is handed over
 	// is the command's.
 	s.forwarding.Add(1)
@@ -473,6 +474,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 			return err
 		}
 	}
+	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
 	if err := s.engine.Start(transition.Transition{
 		Name: propCurrentLevel, Rate: rate, RateFrom: rateFrom, Target: target,
 		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
@@ -582,4 +584,20 @@ func (s *Server) commit(ctx context.Context, c coupling) error {
 		}
 	}
 	return nil
+}
+
+// armedContext is the context a transition's steps run under.
+type armedContext struct{ ctx context.Context }
+
+// stepContext is the context the engine's steps hand the host: the values
+// of the call that started the transition — the host's handler context
+// among them (node.Config.HandlerContext, issue 810), so a step a
+// controller's command started does not reach the host context-less —
+// without its cancellation, since the steps outlive it.
+// context.Background() before any transition started.
+func (s *Server) stepContext() context.Context {
+	if a := s.stepCtx.Load(); a != nil {
+		return a.ctx
+	}
+	return context.Background()
 }

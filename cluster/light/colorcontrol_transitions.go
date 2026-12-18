@@ -136,9 +136,10 @@ func (s *ColorControlServer) cropMireds(v float64) float64 {
 }
 
 // applyChanges is the engine's Apply: the values of one step, or of a
-// transition that applies at once.
+// transition that applies at once. It writes to the host under the values
+// of the call that started the transitions last ([ColorControlServer.startTransitions]).
 func (s *ColorControlServer) applyChanges(changes []transition.Change) error {
-	return s.update(contract.WithOrigin(context.Background(), contract.OriginCommand), func(st *colorState) {
+	return s.update(contract.WithOrigin(s.stepContext(), contract.OriginCommand), func(st *colorState) {
 		for _, c := range changes {
 			st.setProperty(c.Name, c.Value)
 		}
@@ -333,16 +334,18 @@ func (s *ColorControlServer) state() colorState {
 
 // startTransition is matter.js #startTransition: a hue transition stops
 // the other hue's, then the engine starts it.
-func (s *ColorControlServer) startTransition(t transition.Transition) error {
-	return s.startTransitions(t)
+func (s *ColorControlServer) startTransition(ctx context.Context, t transition.Transition) error {
+	return s.startTransitions(ctx, t)
 }
 
 // startTransitions starts the transitions of one command as one
 // (matter.js starts them inside the command's transaction, so the
 // immediate ones commit together — one update, one write to the
 // ColorWriter, #84): #startTransition's hue rule for each, then
-// [transition.Engine.StartAll].
-func (s *ColorControlServer) startTransitions(ts ...transition.Transition) error {
+// [transition.Engine.StartAll]. The steps write to the host under ctx's
+// values ([ColorControlServer.stepContext]).
+func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transition.Transition) error {
+	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
 	for _, t := range ts {
 		switch t.Name {
 		case propHue:
@@ -382,7 +385,7 @@ func (s *ColorControlServer) endTransitions() { s.engine.CancelAll() }
 // physical maximum, the maximum level to CoupleColorTempToLevelMinMireds,
 // a level in between linearly; the value applies at once. It implements
 // levelcontrol.ColorTemperatureCoupling.
-func (s *ColorControlServer) SyncColorTemperatureWithLevel(_ context.Context, level uint8) error {
+func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, level uint8) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
 	if st := s.state(); st.mode != ColorModeColorTemperature && st.enhancedMode != ColorModeColorTemperature {
@@ -405,5 +408,23 @@ func (s *ColorControlServer) SyncColorTemperatureWithLevel(_ context.Context, le
 	default:
 		mireds = physMax - math.Floor((physMax-coupleMin)*float64(level)/(maxCurrentLevel-minCurrentLevel+1))
 	}
-	return s.moveToColorTemperatureLogic(mireds, 0)
+	return s.moveToColorTemperatureLogic(ctx, mireds, 0)
+}
+
+// armedContext is the context a transition's steps run under.
+type armedContext struct{ ctx context.Context }
+
+// stepContext is the context the engine's steps hand the host's writers:
+// the values of the call that started the transitions last — the host's
+// handler context among them (node.Config.HandlerContext, issue 810), so
+// a step a controller's command started does not reach the host
+// context-less — without its cancellation, since the steps outlive it.
+// context.Background() before any transition started. The engine applies
+// the steps of every running transition together, so one context serves
+// them all.
+func (s *ColorControlServer) stepContext() context.Context {
+	if a := s.stepCtx.Load(); a != nil {
+		return a.ctx
+	}
+	return context.Background()
 }

@@ -130,3 +130,32 @@ func TestPublicSectionRefAndModel(t *testing.T) {
 		t.Fatalf("Public changed the full report: %+v", r.Sections[1].Ref)
 	}
 }
+
+// TestPublicSectionRefKeepsAPIVersion: a path segment that names an API
+// version ("v" and one to three digits) stays in the public variant; one
+// that only starts like one is hashed as any segment with a digit
+// (issue 810).
+func TestPublicSectionRefKeepsAPIVersion(t *testing.T) {
+	t.Parallel()
+	r := sample()
+	const id = "ccu-0123456789abcdef"
+	r.Sections = []diagreport.Section{
+		{Source: "loom", Title: "v1", Ref: &diagreport.SectionRef{ID: id, Path: "api/v1/diagnostic-reports/" + id}},
+		{Source: "loom", Title: "v123", Ref: &diagreport.SectionRef{ID: id, Path: "api/v123/x"}},
+		{Source: "loom", Title: "v1234", Ref: &diagreport.SectionRef{ID: id, Path: "api/v1234/x"}},
+		{Source: "loom", Title: "v1a", Ref: &diagreport.SectionRef{ID: id, Path: "api/v1a/x"}},
+		{Source: "loom", Title: "V1", Ref: &diagreport.SectionRef{ID: id, Path: "api/V1/x"}},
+	}
+	got := r.Public().Sections
+	for i, want := range []string{"api/v1/diagnostic-reports/" + id, "api/v123/x"} {
+		if ref := got[i].Ref; ref == nil || ref.Path != want {
+			t.Errorf("section %d: path %+v, want %q", i, ref, want)
+		}
+	}
+	for i, seg := range map[int]string{2: "v1234", 3: "v1a", 4: "V1"} {
+		ref := got[i].Ref
+		if ref == nil || strings.Contains(ref.Path, seg) || !strings.HasPrefix(ref.Path, "api/") || !strings.HasSuffix(ref.Path, "/x") {
+			t.Errorf("section %d: %q kept or the path lost: %+v", i, seg, ref)
+		}
+	}
+}

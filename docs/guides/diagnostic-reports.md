@@ -179,8 +179,9 @@ digits and `._~-` is dropped when the section is added
 (`diagreport.RelativePath`). The public variant keeps an id shaped like
 a random report id — an optional lower-case prefix and a hyphen, then
 16 to 64 lower-case hex digits, as go-fabric's own — and hashes any
-other; of the path it keeps the segments that are the id or carry no
-digit and hashes the rest. The attribute keys `model`, `paramset` and
+other; of the path it keeps the segments that are the id, carry no
+digit or name an API version (`v` and one to three digits, as in
+`api/v1/…`) and hashes the rest. The attribute keys `model`, `paramset` and
 `parameter` keep their value there: they name a product type or a
 schema entry, never one installation.
 

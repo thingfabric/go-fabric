@@ -309,10 +309,22 @@ type queuedEvent struct {
 // serverTimer is one armed timer; its identity tells a superseded run to
 // do nothing (DoorLockServer.ts:969-972). stopped, guarded by the
 // server's mu, tells a callback that fired as the timer was stopped not
-// to start its action.
+// to start its action. ctx is the context its action runs under: the
+// values of the call that armed it ([timerContext]).
 type serverTimer struct {
 	t       clock.Timer
 	stopped bool
+	ctx     context.Context
+}
+
+// timerContext is the context a timer armed under ctx runs its action
+// under: ctx's values — the host's handler context among them
+// (node.Config.HandlerContext, issue 810), so a relock or an expiry a
+// controller's command armed does not reach the host context-less —
+// without ctx's cancellation and deadline: the action is never cancelled
+// (goTimerAction).
+func timerContext(ctx context.Context) context.Context {
+	return context.WithoutCancel(ctx)
 }
 
 // stop stops the timer; the caller holds the server's mu.
@@ -329,8 +341,8 @@ func (t *serverTimer) stop() {
 // — fn takes op, which a lock operation may hold, so the clock's callback
 // does not wait for it — unless t was stopped meanwhile. MatterClose
 // waits for the running actions. No request carries a timer action: its
-// context is its own, made for the one run and never cancelled, so a
-// hardware move it started finishes (MatterClose waits for it).
+// context carries the arming call's values but never ends ([timerContext]),
+// so a hardware move it started finishes (MatterClose waits for it).
 // matter.js's dispose, DoorLockServer.ts:182-189, stops the auto-relock and
 // expiry timers and aborts no running action; that a running relock ends is
 // this module's conclusion from that absence, not a line of matter.js.
@@ -341,7 +353,11 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Conte
 		return
 	}
 	s.actions++
+	ctx := t.ctx
 	s.mu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
 		defer func() {
 			s.mu.Lock()
@@ -351,7 +367,7 @@ func (s *DoorLockServer) goTimerAction(t *serverTimer, fn func(ctx context.Conte
 			}
 			s.mu.Unlock()
 		}()
-		fn(context.Background())
+		fn(ctx)
 	}()
 }
 
@@ -445,7 +461,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		if lockdef.UserTypeEnum(u.UserType) == lockdef.UserTypeExpiringUser &&
 			lockdef.UserStatusEnum(u.UserStatus) != lockdef.UserStatusOccupiedDisabled &&
 			u.ExpiringUserExpiresAt != nil {
-			s.armExpiryTimer(u.UserIndex, *u.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
+			s.armExpiryTimer(ctx, u.UserIndex, *u.ExpiringUserExpiresAt)
 		}
 	}
 	return s, nil
@@ -847,7 +863,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		if actuation == ActuationLock {
 			s.stopAutoRelockLocked()
 		} else {
-			s.scheduleAutoRelockLocked(timeout) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
+			s.scheduleAutoRelockLocked(ctx, timeout)
 		}
 		s.mu.Unlock()
 		return nil, err
@@ -1010,8 +1026,8 @@ func (s *DoorLockServer) stopAutoRelockLocked() {
 
 // scheduleAutoRelockLocked mirrors matter.js DoorLockServer.ts:956-967:
 // the timeout of UnlockWithTimeout, else AutoRelockTime; none or zero
-// arms nothing.
-func (s *DoorLockServer) scheduleAutoRelockLocked(timeoutSeconds *uint16) {
+// arms nothing. The relock runs under ctx's values ([timerContext]).
+func (s *DoorLockServer) scheduleAutoRelockLocked(ctx context.Context, timeoutSeconds *uint16) {
 	s.stopAutoRelockLocked()
 	var seconds uint32
 	switch {
@@ -1027,7 +1043,7 @@ func (s *DoorLockServer) scheduleAutoRelockLocked(timeoutSeconds *uint16) {
 	if seconds == 0 {
 		return
 	}
-	t := &serverTimer{}
+	t := &serverTimer{ctx: timerContext(ctx)}
 	// The action takes op, which a lock operation may hold: it runs in a
 	// goroutine of its own, as matter.js's callback waits for the lock
 	// (:167, `{ lock: true }`).
@@ -1123,7 +1139,7 @@ func (s *DoorLockServer) authorizeUserLocked(ctx context.Context, opType lockdef
 	expired := s.hasExpired(user)
 	status := lockdef.UserStatusEnum(user.UserStatus)
 	if expired && status != lockdef.UserStatusOccupiedDisabled {
-		s.armExpiryTimer(user.UserIndex, *user.ExpiringUserExpiresAt) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
+		s.armExpiryTimer(ctx, user.UserIndex, *user.ExpiringUserExpiresAt)
 	}
 	if status == lockdef.UserStatusOccupiedDisabled || expired {
 		s.emitLockOperationErrorLocked(ctx, opType, lockdef.OperationErrorDisabledUserDenied, req)
@@ -1166,7 +1182,7 @@ func (s *DoorLockServer) completeOperationLocked(ctx context.Context, opType loc
 	if lockdef.UserTypeEnum(user.UserType) == lockdef.UserTypeDisposableUser && opType == lockdef.LockOperationTypeUnlock {
 		s.disableUserLocked(user.UserIndex)
 	}
-	s.armExpiringUserOnFirstUseLocked(*user) //nolint:contextcheck // a timer action runs under its own context (goTimerAction): no request stands behind it
+	s.armExpiringUserOnFirstUseLocked(ctx, *user)
 }
 
 // identifyPinLocked mirrors matter.js DoorLockServer.ts:1145-1167

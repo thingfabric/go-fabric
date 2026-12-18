@@ -292,6 +292,9 @@ type ColorControlServer struct {
 	cfg    Config
 	inst   *specserver.Elements
 	engine *transition.Engine
+	// stepCtx is the context the engine's steps write under
+	// ([ColorControlServer.stepContext]).
+	stepCtx atomic.Pointer[armedContext]
 	// points are the primaries, white point and colour points the
 	// configuration supplies, by attribute; fixed after construction.
 	points map[datatype.AttributeID]any

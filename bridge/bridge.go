@@ -496,6 +496,20 @@ type Config struct {
 	// DeviceAdvertiser.ts:361-364, which advertises the session manager's
 	// intervals unless the ICD provider governs them.
 	SessionIntervals sessionparams.Intervals
+	// HandlerContext, when set, derives the base context every handler
+	// runs under — the Interaction Model and secure-channel handlers of
+	// every transport, and through them each cluster server and host
+	// sink an Invoke or a Write reaches — from context.Background(),
+	// the base a nil HandlerContext leaves in place. It is called once
+	// per run, by [Bridge.Start] before it binds a socket, as net/http's
+	// Server.BaseContext is called once per listener: a host stamps
+	// request-scoped values there (a surface tag, a logger, a trace
+	// root) instead of in every handler it registers. Only the values
+	// of what it returns count: the bridge derives its serve context
+	// from context.WithoutCancel of it and cancels that itself at
+	// [Bridge.Stop], so a cancellation or a deadline the hook sets
+	// never ends serving. A hook that returns nil fails Start.
+	HandlerContext func(context.Context) context.Context
 }
 
 // Bridge owns the live Matter runtime: the assembled topology, the
