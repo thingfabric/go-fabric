@@ -136,7 +136,7 @@ type refusalKind struct {
 }
 
 // assertInvalidCommand holds each kind to INVALID_COMMAND, the status
-// matter.js answers the ten refusal commands' validation errors with.
+// matter.js answers the fifteen refusal commands' validation errors with.
 func assertInvalidCommand(t *testing.T, kinds []refusalKind) {
 	t.Helper()
 	for _, c := range kinds {
@@ -163,7 +163,7 @@ func userRequest(mod func(*lockdef.SetUserRequest)) lockdef.SetUserRequest {
 
 // TestDoorLockRefusalKindsParityMatterJS (F-db91886c-20): DoorLock's
 // refusal commands answer INVALID_COMMAND for a value over its bound and a
-// missing mandatory field, as matter.js answers the ten's validation
+// missing mandatory field, as matter.js answers the fifteen's validation
 // errors with StatusResponseError("Invalid field value",
 // Status.InvalidCommand)
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at
@@ -204,7 +204,7 @@ func TestDoorLockRefusalKindsParityMatterJS(t *testing.T) {
 // defines
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:210-226, :307-311;
 // DaysMaskBitmap, door-lock-cluster.element.ts:581-588) — answer INVALID_COMMAND for the
-// ten refusal commands (DoorLockServer.ts:1494-1516 at db91886c). The
+// fifteen refusal commands (DoorLockServer.ts:1494-1516 at db91886c). The
 // decoder passes them (decision 64's split: types and constraints at the
 // decoder, conformance and enums at the gate); the server's request gate
 // (Elements.CheckRequest, answered with the command's stated Refusal)

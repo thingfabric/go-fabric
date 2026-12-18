@@ -180,8 +180,10 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // overlongBeforeIS1 refuses a character string the decoder cut at its
 // first IS1 when the string as it arrived exceeds the attribute's maximum
 // length: matter.js decodes a write with the attribute's TlvString, which
-// checks `value.length > maxLength` before it slices at the IS1
-// (packages/types/src/tlv/TlvString.ts:66-79 at db91886c) and answers the
+// checks the string's UTF-8 byte length (`byteLengthOf(value) >
+// this.maxLength`) before it slices at the IS1
+// (packages/types/src/tlv/TlvString.ts:66-79, the check :72-73, at
+// db91886c) and answers the
 // ValidationOutOfBoundsError CONSTRAINT_ERROR. The value is an
 // [undecodedValue], which the server's write check answers
 // CONSTRAINT_ERROR. Attributes of a cluster no registered definition

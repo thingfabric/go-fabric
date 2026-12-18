@@ -69,8 +69,10 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // against the one budget of [paseMaxErrors] whichever transport carried it
 // — UDP, TCP or BLE all enter Bridge.receive — and the lockout a failure on
 // one transport engages refuses PASE on the others (matter.js counts every
-// error of its one PaseServer, PaseServer.ts:94-110 at db021da0, whatever
-// channel the exchange came over; docs/security.md states the shared budget;
+// failed pairing of its one PaseServer against the open window,
+// PaseServer.ts:100-118 and DeviceCommissioner.ts:181-198, :251 at
+// db91886c, whatever channel the exchange came over; docs/security.md
+// states the shared budget;
 // review II, docA-22).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:22", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}

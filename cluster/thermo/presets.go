@@ -27,12 +27,13 @@ import (
 )
 
 // The Presets feature of the Thermostat server: the port of matter.js
-// packages/node/src/behaviors/thermostat/ThermostatServer.ts at db021da0 —
-// the seed and the active-handle check of initialize (:134-152),
-// #validatePresetWriteRequest (:1367-1493), #normalizePresets (:1516-1537)
-// and #validatePresetCommit (:1544-1580), handleSetActivePresetRequest /
-// setActivePresetRequest (:281-316) and the Presets accessor over
-// persistedPresets (:1660-1703).
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts at db91886c —
+// the seed and the active-handle check of initialize (:286-311),
+// #validatePresetWriteRequest (:1842-1968), #normalizePresets (:1993-2017)
+// and #validatePresetCommit (:2024-2072), handleSetActivePresetRequest /
+// setActivePresetRequest with #applyPresetSetpoints (:515-559) and the
+// Presets accessor over
+// persistedPresets (:3188-3232).
 
 // ErrPresets reports a ThermostatConfig whose presets the server refuses:
 // a NumberOfPresets or PresetTypes outside their constraints, configured

@@ -753,10 +753,11 @@ func (r *brRun) step3d(th *goTH) error {
 }
 
 // step3e: the TH removes LIGHT_1; it leaves the DUT's image on the
-// subscription alone — the root's parts list no longer names it, so the
-// image erases it (ClientStructure.ts:1076-1145 at db021da0; controller/client
-// structure.go synchronizePartsList) —, and the root and the aggregator no longer name
-// it (:858-897).
+// subscription alone — neither the root's parts list nor the aggregator's
+// names it any more, so it left the node and the image erases it
+// (ClientStructure.ts:1533-1566 at db91886c; controller/client
+// structure.go eraseEndpointsOffTheNode) —, and the root and the
+// aggregator no longer name it (:858-897).
 func (r *brRun) step3e(th *goTH) error {
 	start := time.Now()
 	if err := backchannel(th, "removeBridgedLight"); err != nil {

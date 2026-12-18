@@ -75,11 +75,13 @@ type signedElements struct {
 // CSR signature verification failure (an empty one stays unexpected
 // data). Mirrors matter.js, whose client decodes the signature without
 // validating its length
-// (packages/protocol/src/action/client/ClientInteraction.ts:552, :561 at
-// db021da0) and judges the length in EcdsaSignature
+// (packages/protocol/src/action/client/ClientInteraction.ts:570, :579 at
+// db91886c) and judges the length in EcdsaSignature
 // (packages/general/src/crypto/EcdsaSignature.ts:39-40):
-// DeviceAttestationValidator.ts:295-306 for the attestation,
-// ControllerCommissioningFlow.ts:1419-1421 and :1424-1434 for the CSR.
+// DeviceAttestationValidator.ts:342-353 for the attestation,
+// packages/protocol/src/certificate/NocsrValidator.ts:86-91 (empty
+// elements or signature refused) and :100-109 (the signature judged by
+// EcdsaSignature in the verification) for the CSR.
 // The generated opcredsdef.AttestationResponse and CsrResponse decode
 // the signature at exactly 64 and so are not used here (review II,
 // R2-P6-doc-1857 (b), owner decision 216).

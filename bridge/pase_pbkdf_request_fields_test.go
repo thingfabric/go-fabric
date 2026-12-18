@@ -60,7 +60,7 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // PBKDFParamRequest that lacks one of its mandatory fields, or carries
 // one of another type or width, is refused before a response is built,
 // and the refusal reaches the PASE failure count. Mirrors matter.js at
-// db021da0: TlvPbkdfParamRequest makes tags 1-4 TlvFields
+// db91886c: TlvPbkdfParamRequest makes tags 1-4 TlvFields
 // (packages/protocol/src/session/pase/PaseMessages.ts:70-73: ByteString of
 // 32, UInt16, UInt16, Boolean); Schema.decode validates
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws
@@ -70,8 +70,9 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // rethrows it as UnexpectedDataError
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:123-137),
 // read inside handlePairingRequest (PaseServer.ts:122, the read :143;
-// PaseMessenger.ts:37), whose throw is counted and answered
-// (PaseServer.ts:90-104). Before this check the request without
+// PaseMessenger.ts:37), whose throw is answered (PaseServer.ts:96-106,
+// cancelPairing :106) and counted as a failed attempt of the window
+// (:116-118 `pairingFailed`, DeviceCommissioner.ts:181-198, :251). Before this check the request without
 // PasscodeID and HasPBKDFParameters was answered with a
 // PBKDFParamResponse: PasscodeID read as the default 0 and
 // HasPBKDFParameters as false.

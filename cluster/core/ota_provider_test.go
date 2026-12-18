@@ -590,8 +590,9 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 // [OTAStandaloneManagerConfig].SessionActivity), a query on
 // another session cancels the running transfer only when the transfer's
 // session was last active before the query's — matter.js compares the two
-// sessions' activeTimestamp (OtaSoftwareUpdateProviderServer.ts:197-201
-// at db021da0; review II, F-db021da0-27). A transfer whose session heard
+// sessions' activeTimestamp (SoftwareUpdateManager.ts:1851-1855,
+// admitQuery, called from OtaSoftwareUpdateProviderServer.ts:188-194 at
+// db91886c; review II, F-db021da0-27). A transfer whose session heard
 // from the peer after the query's session did is not a reboot: Busy.
 func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	t.Parallel()

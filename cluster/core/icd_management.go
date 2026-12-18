@@ -1123,9 +1123,10 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	// defines: matter.js validates the entry as it enters the list state
 	// (IcdManagementServer.ts:572-583 at db91886c, ListManager.ts:367-374 and
 	// :428-432, the enum validator packages/node/src/behavior/state/validation/
-	// ValueValidator.ts:162-183 —
-	// Status.ConstraintError); its request schema holds the field to its
-	// type only (packages/types/src/tlv/TlvOfModel.ts:221-223).
+	// ValueValidator.ts:162-183 — UnknownEnumValueError,
+	// Status.ConstraintError (packages/protocol/src/action/errors.ts:99-103));
+	// its request schema holds the field to its type only
+	// (packages/types/src/tlv/TlvOfModel.ts:221-223).
 	if !s.inst.EnumSupported(icddef.ClientTypeEnumDef, uint64(req.ClientType)) {
 		return icddef.RegisterClientResponse{}, spec.Errorf(contract.StatusConstraintError, "core: ICD ClientType %d is not defined in ClientTypeEnum", req.ClientType)
 	}

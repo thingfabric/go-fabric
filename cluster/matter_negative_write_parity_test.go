@@ -963,8 +963,9 @@ func TestPositiveInvokeControl(t *testing.T) {
 // ManufacturerStates and ErrorStateEnum ManufacturerError 128..191,
 // closure-control.element.ts ClosureErrorEnum ManufacturerError 128..191)
 // to matter.js's enum validator: a value inside a range is valid, the first
-// value past it is ConstraintError
-// (packages/node/src/behavior/state/validation/ValueValidator.ts:167-180).
+// value past it is UnknownEnumValueError, Status.ConstraintError
+// (packages/node/src/behavior/state/validation/ValueValidator.ts:167-180,
+// packages/protocol/src/action/errors.ts:99-103).
 //
 // No enum of these backs a writable attribute (every one is read-only or
 // sits inside a read-only struct), so the rows go against

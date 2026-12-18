@@ -503,8 +503,9 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 // at db91886c); the refusal comes when the entry enters the
 // RegisteredClients state (IcdManagementServer.ts:572-583,
 // ListManager.ts:367-374 and :428-432, the enum validator
-// packages/node/src/behavior/state/validation/ValueValidator.ts:162-183:
-// Status.ConstraintError).
+// packages/node/src/behavior/state/validation/ValueValidator.ts:162-183 —
+// UnknownEnumValueError, Status.ConstraintError
+// (packages/protocol/src/action/errors.ts:99-103)).
 func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{

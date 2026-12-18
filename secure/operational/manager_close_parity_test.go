@@ -249,7 +249,7 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 // that pair's fabric: matter.js runs the sessions.deleted check per
 // deleted session and resumes only the session's fabric's advertisement
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at
-// db021da0). Two fabrics losing their peer in one sweep fire twice, one
+// db91886c). Two fabrics losing their peer in one sweep fire twice, one
 // each; two sessions of one pair fire once.
 func TestReapIdle_ReannouncePerFabricPeerPair(t *testing.T) {
 	t.Parallel()
@@ -318,11 +318,14 @@ func TestClose_PeerInitiated_DoesNotEchoGracefulClose(t *testing.T) {
 
 // TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce verifies the
 // shutdown drain: every live session is notified before its keys are
-// zeroised (matter.js shutdown chain Session.ts:248 →
-// ExchangeManager.ts:716-726), placeholders are dropped silently, and the
-// reannounce trigger stays silent — matter.js shuts the advertiser
-// down before removing sessions to prevent re-announces during
-// teardown (ServerNetworkRuntime.ts:450-453 at db021da0).
+// zeroised (matter.js's graceful-close hook: NodeSession.ts:490-496 emits
+// gracefulClose, ExchangeManager.ts:767 answers it with
+// #sendCloseSession, :790-800, at db91886c; its own shutdown force-closes
+// without it — BD-Matter-Shutdown-CloseSessionKept), placeholders are
+// dropped silently, and the reannounce trigger stays silent — matter.js
+// shuts the advertiser down before removing sessions to prevent
+// re-announces during teardown (ServerNetworkRuntime.ts:450-453 at
+// db91886c).
 func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
