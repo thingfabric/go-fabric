@@ -124,10 +124,12 @@ type OTASoftwareUpdateRequestor struct {
 	// announcedDuringQuery are the announcements that arrived while a
 	// query ran, handled once it ends (announceOtaProvider).
 	announcedDuringQuery []otaAnnouncement
-	runCtx               context.Context
-	cancelRun            context.CancelFunc
-	wg                   sync.WaitGroup
-	started, stopped     bool
+	// runCtx is the background work's context (goRun) and cancelRun ends
+	// it; Start replaces both, Stop calls cancelRun. Guarded by mu.
+	runCtx           context.Context //nolint:containedctx // the background work's lifetime, from construction (then Start) to Stop
+	cancelRun        context.CancelFunc
+	wg               sync.WaitGroup
+	started, stopped bool
 	// bdxMaxImageSize caps the bytes a BDX download takes
 	// ([otaBdxMaxImageSize]; a test lowers it).
 	bdxMaxImageSize uint64
@@ -1032,6 +1034,17 @@ func (r *OTASoftwareUpdateRequestor) Start(ctx context.Context) error {
 		return errors.New("core: OTA requestor already started")
 	}
 	r.started = true
+	// From Start on the background work — the scheduled queries, the
+	// report of the previous update — runs under Start's values without its
+	// cancellation, so a host's store and provider ports see them; Stop
+	// still ends it (#814). Work begun before Start keeps the constructor's
+	// context, which Stop ends as well.
+	prevCancel := r.cancelRun
+	runCtx, cancelRun := context.WithCancel(context.WithoutCancel(ctx))
+	r.runCtx, r.cancelRun = runCtx, func() { prevCancel(); cancelRun() }
+	if r.stopped {
+		cancelRun()
+	}
 	r.mu.Unlock()
 	if err := r.load(ctx); err != nil {
 		r.mu.Lock()
@@ -1101,8 +1114,9 @@ func (r *OTASoftwareUpdateRequestor) Stop() {
 	r.mu.Lock()
 	r.stopped = true
 	r.stopTimerLocked()
+	cancelRun := r.cancelRun
 	r.mu.Unlock()
-	r.cancelRun()
+	cancelRun()
 	r.wg.Wait()
 }
 
@@ -1113,10 +1127,11 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 		return
 	}
 	r.wg.Add(1)
+	ctx := r.runCtx
 	r.mu.Unlock()
 	go func() {
 		defer r.wg.Done()
-		fn(r.runCtx)
+		fn(ctx)
 	}()
 }
 

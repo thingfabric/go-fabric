@@ -567,6 +567,13 @@ type OpcredsConfig struct {
 	Keystore contract.OperationalKeystore
 	// Logger receives the server's diagnostics; nil is slog.Default().
 	Logger *slog.Logger
+	// Context is the context of the store and keystore I/O
+	// NewOperationalCredentials runs itself — the rollback of the
+	// commissioning a restart interrupted and the default keystore's load —
+	// so a host's store sees the values its own context carries (a node
+	// passes the context it is built under). The constructor does not keep
+	// it. Nil is context.Background() (#814).
+	Context context.Context //nolint:containedctx // the constructor's I/O context, not kept past it
 }
 
 // NewOperationalCredentials constructs the cluster.
@@ -620,7 +627,10 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	// wrote uncommitted; it goes before anything reads the stored fabrics
 	// (review II, R2-P1-core-01, owner decision 36). Fails closed: a
 	// fabric that never passed CommissioningComplete is not served.
-	ctx := context.Background()
+	ctx := cfg.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := o.recoverLegacyPendingNOC(ctx); err != nil {
 		return nil, fmt.Errorf("core: OperationalCredentials: roll back the commissioning a restart interrupted: %w", err)
 	}
@@ -1267,11 +1277,9 @@ type NOCStruct struct {
 	FabricIndex datatype.FabricIndex
 }
 
-// readPlain is MatterRead's read with no request behind it.
-//
-//nolint:contextcheck // the unfiltered read: ScopedReadFailed found no accessing fabric, so no request state applies below
-func (o *OperationalCredentials) readPlain(attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
-	ctx := context.Background()
+// readPlain is MatterRead's read with no fabric filter: ctx is the
+// request's (or the caller's), and carries the store I/O only.
+func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
 	switch attrID {
 	case opcredsAttrNOCs:
 		fabrics, err := o.store.ListFabrics(ctx)
@@ -1474,7 +1482,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	subject := contract.SubjectOf(ctx)
 	fabricIndex, filtered, request := subject.FabricView()
 	if !request {
-		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(ctx, attrID)
 	}
 	// CurrentFabricIndex per Matter §11.18.6.6 is the FabricIndex of
 	// the requesting session. On CASE (fabricIndex > 0) we MUST return
@@ -1500,7 +1508,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	// An unfiltered read, and every attribute that is not fabric-scoped,
 	// is served by the unfiltered MatterRead path.
 	if !filtered || fabricIndex == 0 {
-		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(ctx, attrID)
 	}
 
 	switch attrID {
@@ -1560,7 +1568,7 @@ func (o *OperationalCredentials) readScoped(ctx context.Context, attrID datatype
 	default:
 		// All other attributes (scalars, TrustedRootCertificates, …) are
 		// not fabric-scoped per Matter §11.18; forward to MatterRead.
-		return o.readPlain(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
+		return o.readPlain(ctx, attrID)
 	}
 }
 
@@ -1575,7 +1583,7 @@ func (o *OperationalCredentials) MatterRead(ctx context.Context, attrID datatype
 	if cluster.ScopedReadFailed(ctx, o.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
-	return o.readPlain(attrID)
+	return o.readPlain(ctx, attrID)
 }
 
 // MatterWrite always rejects — every state change goes through commands.
