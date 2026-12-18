@@ -814,7 +814,8 @@ type ConcentrationReadingsSource interface {
 // shortly after the initial ReportData expires.
 //
 // cb takes the context of the change, first, as matter.js hands every
-// `$Changed` observer the change's context
+// `ChangedObservable` observer (an attribute's $Changed event) the
+// change's context
 // (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at
 // db91886c). The source decides it: a change a controller's request made
 // is reported with that request's context, one the host made with the
@@ -873,12 +874,13 @@ type ChangeNotifier interface {
 // listener's own.
 //
 // cb takes the context of the change, first — matter.js hands every
-// `$Changed` observer the change's context, the session of the
-// transaction that committed it
+// `ChangedObservable` observer (an attribute's $Changed event) the
+// change's context, the session of the transaction that committed it
 // (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at db91886c;
 // state/managed/Datasource.ts:1702-1708 queues it as the notification's
 // last parameter) — and runs after the change is committed, as matter.js
-// emits `$Changed` post-commit (Datasource.ts:1512-1533). Which context
+// emits the changed events post-commit in `emitChanged`
+// (Datasource.ts:1512-1533). Which context
 // (concept v15 §D):
 //
 //   - a change a controller's request made (a write, a command, and what

@@ -19,7 +19,7 @@
   },
   {
     "file": "bdx/outbound.go",
-    "line": 62,
+    "line": 72,
     "citation": "OutboundFlow.ts:93-110",
     "resolved": "packages/protocol/src/bdx/flow/OutboundFlow.ts",
     "identifier": "readDataChunk",
@@ -37,7 +37,7 @@
   },
   {
     "file": "bdx/responder.go",
-    "line": 431,
+    "line": 433,
     "citation": "BdxProtocol.ts:159-164",
     "resolved": "packages/protocol/src/bdx/BdxProtocol.ts",
     "identifier": "onNewExchange",
@@ -55,7 +55,7 @@
   },
   {
     "file": "bdx/session.go",
-    "line": 144,
+    "line": 145,
     "citation": "bdx-session-initiator.ts:155-178",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1314,
+    "line": 1326,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -787,7 +787,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 154,
+    "line": 157,
     "citation": "InteractionMessenger.ts:1227-1250",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -796,7 +796,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 393,
+    "line": 397,
     "citation": "InteractionMessenger.ts:1440-1452",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "sendTimedRequest",
@@ -922,7 +922,7 @@
   },
   {
     "file": "client/interaction/report_internal_test.go",
-    "line": 161,
+    "line": 162,
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "DataVersionFilters",
@@ -931,7 +931,7 @@
   },
   {
     "file": "client/interaction/report_internal_test.go",
-    "line": 203,
+    "line": 204,
     "citation": "InteractionMessenger.ts:1145-1165",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
@@ -987,7 +987,7 @@
   },
   {
     "file": "client/interaction/subscribe.go",
-    "line": 394,
+    "line": 403,
     "citation": "InteractionMessenger.ts:1052-1055",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#encodeReadingRequest",
@@ -1124,7 +1124,7 @@
   },
   {
     "file": "cluster/attribute_changes.go",
-    "line": 176,
+    "line": 196,
     "citation": "Datasource.ts:679-688",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "advanceVersionFor",
@@ -1133,7 +1133,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 405,
+    "line": 415,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -1196,7 +1196,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1023,
+    "line": 1029,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1244,7 +1244,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 576,
+    "line": 580,
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
@@ -1253,7 +1253,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 699,
+    "line": 703,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -1271,7 +1271,7 @@
   },
   {
     "file": "cluster/core/operational_credentials.go",
-    "line": 372,
+    "line": 381,
     "citation": "Fabric.ts:548",
     "resolved": "packages/protocol/src/fabric/Fabric.ts",
     "identifier": "UpdateNOC",
@@ -1299,7 +1299,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 764,
+    "line": 770,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
@@ -1355,7 +1355,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 289,
+    "line": 290,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1364,7 +1364,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 945,
+    "line": 954,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1383,7 +1383,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 268,
+    "line": 269,
     "citation": "LevelControlServer.ts:186-195",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
@@ -1402,7 +1402,7 @@
   },
   {
     "file": "cluster/light/colorcontrol_set.go",
-    "line": 36,
+    "line": 38,
     "citation": "packages/node/src/behavior/Transitions.ts:455-534",
     "resolved": "packages/node/src/behavior/Transitions.ts",
     "identifier": "RemainingTime",
@@ -1576,7 +1576,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 44,
+    "line": 45,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1585,7 +1585,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 200,
+    "line": 201,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1595,7 +1595,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 253,
+    "line": 254,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1604,7 +1604,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 367,
+    "line": 368,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1613,7 +1613,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 374,
+    "line": 375,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1622,7 +1622,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 385,
+    "line": 386,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
@@ -1703,7 +1703,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 270,
+    "line": 271,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-603",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1713,7 +1713,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 322,
+    "line": 323,
     "citation": "ThermostatServer.ts:448-449",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1723,7 +1723,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1257,
+    "line": 1282,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1733,7 +1733,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1541,
+    "line": 1567,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1742,7 +1742,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1687,
+    "line": 1713,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1752,7 +1752,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 376,
+    "line": 381,
     "citation": "ThermostatServer.ts:2296-2307",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1816,7 +1816,7 @@
   },
   {
     "file": "controller/attestation/policy_test.go",
-    "line": 14,
+    "line": 15,
     "citation": "ControllerCommissioningFlow.ts:1341-1368",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "identifier": "#resolveAttestationFindings",
@@ -2023,7 +2023,7 @@
   },
   {
     "file": "controller/client/icd_errors.go",
-    "line": 107,
+    "line": 111,
     "citation": "ClientInteraction.ts:194",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "icdAwaitTimeout",
@@ -2041,7 +2041,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 104,
+    "line": 106,
     "citation": "NetworkClient.ts:385-391",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "isNewlyCommissioned",
@@ -2050,7 +2050,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 125,
+    "line": 127,
     "citation": "NetworkClient.ts:268-273",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "fabricLabelReconciled",
@@ -2059,7 +2059,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 474,
+    "line": 476,
     "citation": "NetworkClient.ts:60-102",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -2169,7 +2169,7 @@
   },
   {
     "file": "controller/client/registry.go",
-    "line": 433,
+    "line": 444,
     "citation": "CommissioningClient.ts:685-714",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "#bindPeer",
@@ -2252,7 +2252,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 227,
+    "line": 231,
     "citation": "ControllerCommissioner.ts:740-746",
     "resolved": "packages/protocol/src/peer/ControllerCommissioner.ts",
     "identifier": "CommissionResult",
@@ -2261,7 +2261,7 @@
   },
   {
     "file": "controller/commissioner/commissioner.go",
-    "line": 473,
+    "line": 477,
     "citation": "NodeSession.ts:349-352",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -2496,7 +2496,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 771,
+    "line": 772,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "db91886c",
@@ -2871,7 +2871,7 @@
   },
   {
     "file": "internal/chiptool/gocert_idm_test.go",
-    "line": 984,
+    "line": 985,
     "citation": "tc-idm-3.1-support.ts:158-162",
     "resolved": "support/chip-testing/test/cert/tc-idm-3.1-support.ts",
     "identifier": "expectChunkedWrite",
@@ -2934,7 +2934,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 714,
+    "line": 727,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
@@ -2972,7 +2972,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 331,
+    "line": 337,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -3011,7 +3011,7 @@
   },
   {
     "file": "node/ota_parity_matterjs_test.go",
-    "line": 645,
+    "line": 647,
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",
@@ -3029,7 +3029,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 749,
+    "line": 758,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",

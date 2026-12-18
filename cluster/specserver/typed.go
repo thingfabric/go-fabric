@@ -210,7 +210,8 @@ func localRead(ctx context.Context, srv contract.ClusterServer) func(datatype.At
 // that notifies nothing never calls fn.
 //
 // fn takes the context of the change, first, as [Changes] hands it on —
-// matter.js hands every `$Changed` observer the change's context
+// matter.js hands every `ChangedObservable` observer (an attribute's $Changed
+// event) the change's context
 // (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at db91886c)
 // and emits it after the commit (state/managed/Datasource.ts:1512-1533).
 // The state is read under that context. Which context it is, is stated
