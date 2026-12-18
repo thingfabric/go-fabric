@@ -181,9 +181,9 @@ func (st *ScenesState) snapshot() string {
 	return st.infoDigest()
 }
 
-func (st *ScenesState) reportIfChanged(before string) {
+func (st *ScenesState) reportIfChanged(ctx context.Context, before string) {
 	if st.snapshot() != before {
-		st.changes.Notify(scenesAttrFabricSceneInfo)
+		st.changes.Notify(ctx, scenesAttrFabricSceneInfo)
 	}
 }
 
@@ -247,8 +247,10 @@ type ScenesStateConfig struct {
 	// Save stores a table, returning the store's error.
 	Save func(context.Context, []byte) error
 	// Persist takes each changed table, for a state without a store to
-	// load from ([LoadScenesState] restores one); it cannot fail.
-	Persist func([]byte)
+	// load from ([LoadScenesState] restores one); it cannot fail. ctx is
+	// the change's — a command's, a fabric removal's — without its
+	// cancellation, as Save's.
+	Persist func(ctx context.Context, table []byte)
 	// Logger receives the state's diagnostics; nil logs to
 	// slog.Default().
 	Logger *slog.Logger
@@ -264,8 +266,8 @@ func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
 	}
 	st := &ScenesState{info: map[datatype.FabricIndex]*SceneInfoStruct{}, tableSize: scenesDefaultTableSize, loaded: true, save: cfg.Save, log: cfg.Logger}
 	if persist := cfg.Persist; persist != nil {
-		st.save = func(_ context.Context, data []byte) error {
-			persist(data)
+		st.save = func(ctx context.Context, data []byte) error {
+			persist(ctx, data)
 			return nil
 		}
 	}
@@ -602,7 +604,7 @@ func (st *ScenesState) RemoveScenesForGroup(fabric datatype.FabricIndex, groupID
 // (RemoveAllScenes) the store refuses answers FAILURE with the scenes
 // kept. The error is changeKeyed's.
 func (st *ScenesState) removeScenesForGroup(ctx context.Context, command bool, fabric datatype.FabricIndex, groupID datatype.GroupID) (contract.Status, error) {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.changeKeyed(ctx, command, fabric, scenesGroupKey(fabric, groupID), func() (contract.Status, bool) {
@@ -631,7 +633,7 @@ func (st *ScenesState) RemoveScenesForFabric(fabric datatype.FabricIndex) {
 
 // removeScenesForFabric is RemoveScenesForFabric with ctx for the store.
 func (st *ScenesState) removeScenesForFabric(ctx context.Context, fabric datatype.FabricIndex) {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
@@ -673,7 +675,7 @@ func (st *ScenesState) ForgetFabric(fabric datatype.FabricIndex) error {
 // entry again (review II, R4-store-4154). The entry goes at once as well:
 // while the table does not load, Fabrics lists the info entries.
 func (st *ScenesState) forgetFabric(ctx context.Context, fabric datatype.FabricIndex) error {
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	_, err := st.changeKeyed(ctx, false, fabric, scenesFabricKey(fabric), func() (contract.Status, bool) {
@@ -710,7 +712,11 @@ func (st *ScenesState) Fabrics() []datatype.FabricIndex {
 // a command that changes a scene-able attribute ends the current scene's
 // validity.
 func (st *ScenesState) InvalidateCurrentScene() {
-	defer st.reportIfChanged(st.snapshot())
+	// No request reaches here: the scenes port of the OnOff, LevelControl
+	// and ColorControl servers is a module-to-module seam without a
+	// context (concept v15 §C, B-int).
+	ctx := context.Background()
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.monitor == 0 {
@@ -787,7 +793,7 @@ func (s *ScenesManagement) MakeAllFabricSceneInfoEntriesInvalid() {
 // its values replaced. The current scene does not change.
 func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	values := s.captureValues()
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -826,7 +832,7 @@ func (s *ScenesManagement) StoreGlobalScene(ctx context.Context, fabricIndex dat
 // apply the values.
 func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	st := s.cfg.State
-	defer st.reportIfChanged(st.snapshot())
+	defer st.reportIfChanged(ctx, st.snapshot())
 	st.mu.Lock()
 	// The table is loaded first: on one nothing has loaded since start the
 	// stored global scene would be missed (review II, R2-P6-store-1203).
@@ -853,7 +859,9 @@ func (s *ScenesManagement) RecallGlobalScene(ctx context.Context, fabricIndex da
 // FabricSceneInfo reports whenever a scene count, the current scene or its
 // validity changes (matter.js fabricSceneInfo is behavior state). The
 // listeners live on the endpoint's [ScenesState], which outlives the server.
-func (s *ScenesManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (s *ScenesManagement) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.cfg.State.changes.OnAttributeChange(cb)
 }
 
@@ -1102,7 +1110,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	if err := groupZeroInGroupMessage(ctx, fields); err != nil {
 		return nil, err
 	}
-	defer s.cfg.State.reportIfChanged(s.cfg.State.snapshot())
+	defer s.cfg.State.reportIfChanged(ctx, s.cfg.State.snapshot())
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would
 	// answer NOT_FOUND for a stored scene, and its change would be stored

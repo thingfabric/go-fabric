@@ -125,7 +125,7 @@ func TestParityMatterJS_DescriptorServer_AddsServersAutomatically(t *testing.T) 
 	}
 	// Simulate adding OnOff via the provider (matter.js: behaviors.require(OnOffServer)
 	// triggers serverList$Changed → [29, 6] — Descriptor=0x001D, OnOff=0x0006).
-	d.SetServerListProvider(func() []datatype.ClusterID {
+	d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID {
 		return []datatype.ClusterID{0x001D, 0x0006}
 	})
 	v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)

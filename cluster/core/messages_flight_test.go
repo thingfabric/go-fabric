@@ -150,7 +150,7 @@ func TestMessagesRepresentRechecksTheBound(t *testing.T) {
 	m, p, done := fullQueueWithBlockedRepresent(t)
 	m.mu.Lock()
 	m.removeLocked(m.indexLocked(flightID(1)))
-	m.unlock()
+	m.unlock(context.Background())
 	if _, err := m.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), messagesdef.CmdPresentMessagesRequest, flightReq(10)); err != nil {
 		t.Fatalf("present 10: %v", err)
 	}

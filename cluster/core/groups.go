@@ -90,7 +90,7 @@ type RemoveGroupResponse struct {
 type Groups struct {
 	endpoint     datatype.EndpointNumber
 	groups       *groups.Manager
-	identifyTime func() uint16
+	identifyTime func(context.Context) uint16
 	// scenes is the endpoint's scene table, whose scenes of a removed
 	// group go with it (matter.js GroupsServer → ScenesManagementServer
 	// removeScenesForGroupOnFabric / removeScenesForAllGroupsForFabric).
@@ -108,8 +108,9 @@ type GroupsConfig struct {
 	// Manager is the node's group manager; required.
 	Manager *groups.Manager
 	// IdentifyTime reports the endpoint's Identify.IdentifyTime; nil is
-	// never identifying.
-	IdentifyTime func() uint16
+	// never identifying. ctx is the AddGroupIfIdentifying command's, with
+	// its cancellation.
+	IdentifyTime func(ctx context.Context) uint16
 }
 
 // NewGroups returns the Groups server of cfg.Endpoint.
@@ -332,7 +333,7 @@ func (s *Groups) removeAllGroups(ctx context.Context, fabric datatype.FabricInde
 // AddGroup status into the command's status; otherwise it does nothing and
 // succeeds.
 func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, name string) (any, error) {
-	if s.identifyTime == nil || s.identifyTime() == 0 {
+	if s.identifyTime == nil || s.identifyTime(ctx) == 0 {
 		return nil, nil
 	}
 	resp, err := s.addGroup(ctx, fabric, groupID, name)

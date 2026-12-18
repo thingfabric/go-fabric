@@ -227,7 +227,7 @@ type Groupcast struct {
 	testingGen      uint64
 	stopTesting     func()
 	unlisten        func()
-	notifiers       map[uint64]func()
+	notifiers       map[uint64]func(context.Context)
 	nextNotifier    uint64
 
 	dataVersion contract.DataVersionTracker
@@ -273,34 +273,38 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 	}
 	g.dataVersion.Bump()
 	g.acl.registerAuxiliaryProvider(context.Background(), cfg.Groups)
-	cfg.Groups.OnGroupcastChanged(func(context.Context, datatype.FabricIndex) { g.changed() })
+	cfg.Groups.OnGroupcastChanged(func(ctx context.Context, _ datatype.FabricIndex) { g.changed(ctx) })
 	return g, nil
 }
 
 // changed bumps the DataVersion and tells the subscribers that Membership
 // or a count may have moved.
-func (g *Groupcast) changed() {
+func (g *Groupcast) changed(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx) // the change is committed (concept v15, invariant I)
 	g.dataVersion.Bump()
 	g.mu.RLock()
-	fns := make([]func(), 0, len(g.notifiers))
+	fns := make([]func(context.Context), 0, len(g.notifiers))
 	for _, fn := range g.notifiers {
 		fns = append(fns, fn)
 	}
 	g.mu.RUnlock()
 	for _, fn := range fns {
-		fn()
+		fn(ctx)
 	}
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier]: cb fires after
-// Membership, UsedMcastAddrCount or FabricUnderTest changed.
-func (g *Groupcast) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// Membership, UsedMcastAddrCount or FabricUnderTest changed, with the
+// change's context without its cancellation — the command's, the group
+// key change's, or the arming command's values for the end of a testing
+// period.
+func (g *Groupcast) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	if cb == nil {
 		return func() {}
 	}
 	g.mu.Lock()
 	if g.notifiers == nil {
-		g.notifiers = make(map[uint64]func())
+		g.notifiers = make(map[uint64]func(context.Context))
 	}
 	g.nextNotifier++
 	id := g.nextNotifier
@@ -515,7 +519,7 @@ func (g *Groupcast) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, 
 		if !ok {
 			return nil, groupcastErr(contract.StatusInvalidCommand, "GroupcastTestingRequest expected, got %T", fields)
 		}
-		return nil, g.groupcastTesting(fabric, req)
+		return nil, g.groupcastTesting(ctx, fabric, req)
 	}
 	return nil, im.UnsupportedCommandf("core: Groupcast command 0x%02X not supported", cmdID)
 }
@@ -904,7 +908,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 // command replaces or clears it, and removing the fabric under test does
 // not end the test before its timer, as matter.js (:404-430, :522-525)
 // (review II, R2-P6-fsm-1018).
-func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastTestingRequest) error {
+func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.FabricIndex, req groupcastTestingRequest) error {
 	switch req.TestOperation {
 	case groupcastTestingDisable, groupcastTestingEnableListener, groupcastTestingEnableSender:
 	default:
@@ -926,12 +930,15 @@ func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastT
 	gen := g.testingGen
 	if req.TestOperation == groupcastTestingDisable {
 		g.mu.Unlock()
-		g.setFabricUnderTest(0, gen)
+		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
 	}
-	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(0, gen) })
+	// The period's end reports under the values of the command that armed
+	// it, without its cancellation (concept v15 §D).
+	armed := context.WithoutCancel(ctx)
+	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
 	g.mu.Unlock()
-	g.setFabricUnderTest(fabric, gen)
+	g.setFabricUnderTest(ctx, fabric, gen)
 	return nil
 }
 
@@ -939,7 +946,7 @@ func (g *Groupcast) groupcastTesting(fabric datatype.FabricIndex, req groupcastT
 // GroupcastTesting superseded generation gen, and follows the group
 // message reports while a fabric is under test. Mirrors matter.js
 // #handleFabricUnderTestChanged / #attachGroupMessageListener.
-func (g *Groupcast) setFabricUnderTest(fabric datatype.FabricIndex, gen uint64) {
+func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.FabricIndex, gen uint64) {
 	g.mu.Lock()
 	if gen != g.testingGen {
 		g.mu.Unlock()
@@ -969,7 +976,7 @@ func (g *Groupcast) setFabricUnderTest(fabric datatype.FabricIndex, gen uint64) 
 		}
 	}
 	if changed {
-		g.changed()
+		g.changed(ctx)
 	}
 }
 
@@ -1018,7 +1025,7 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 		}
 	}
 	if rejected {
-		emitter.MatterEmitEvent(endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, GroupcastTestingEvent{
+		emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, GroupcastTestingEvent{
 			SourceIPAddress:      ipv6EventAddress(ev.SourceIP),
 			DestinationIPAddress: ipv6EventAddress(dest),
 			GroupcastTestResult:  ev.ResultFor(fut),
@@ -1045,7 +1052,7 @@ func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 			out.EndpointID = &ep
 		}
 	}
-	emitter.MatterEmitEvent(endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, out, contract.EventPriorityInfo)
+	emitter.MatterEmitEvent(ctx, endpoint, GroupcastClusterID, groupcastEventGroupcastTesting, out, contract.EventPriorityInfo)
 }
 
 // ipv6EventAddress is the 16-byte ipv6adr of an IPv6 address; an IPv4

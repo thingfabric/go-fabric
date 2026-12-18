@@ -444,7 +444,10 @@ var (
 // shrank, after its locks are released; no AccessControlEntryChanged or
 // AccessControlExtensionChanged event is emitted for it. A controller's
 // write is reported by the bridge itself (review II, R4-par-4051).
-func (a *AccessControl) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change: the drop's own (MatterDropFabric's
+// ctx), without its cancellation.
+func (a *AccessControl) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return a.changes.OnAttributeChange(cb)
 }
 
@@ -491,7 +494,7 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
 	if len(moved) > 0 {
-		a.changes.Notify(moved...)
+		a.changes.Notify(ctx, moved...)
 	}
 	return err
 }
@@ -1200,7 +1203,7 @@ func (a *AccessControl) notifyACLChanged(ctx context.Context, fabric datatype.Fa
 		nodeID, passcodeID := aclAdminFromContext(ctx)
 		emit := func(changeType acldef.ChangeTypeEnum, latest store.ACLEntry) {
 			v := aclEntryStruct(latest)
-			emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
+			emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventEntryChanged,
 				AccessControlEntryChangedEvent{
 					AdminNodeID:     nodeID,
 					AdminPasscodeID: passcodeID,
@@ -1403,6 +1406,7 @@ func (a *AccessControl) notifyExtensionChanged(ctx context.Context, fabric datat
 			latest = &v
 		}
 		emitter.MatterEmitEvent(
+			ctx,
 			endpoint,
 			accessControlClusterID,
 			accessControlEventExtensionChanged,
@@ -1715,7 +1719,9 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	}
 	v := aclEntryStruct(storeACLEntry(entry))
 	zero := uint16(0)
-	emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventEntryChanged,
+	// No request reaches here: contract.AdminEntryReporter is a
+	// module-to-module seam without a context (concept v15 §C, B-int).
+	emitter.MatterEmitEvent(context.Background(), endpoint, accessControlClusterID, accessControlEventEntryChanged,
 		AccessControlEntryChangedEvent{
 			AdminPasscodeID: &zero,
 			ChangeType:      acldef.ChangeTypeAdded,

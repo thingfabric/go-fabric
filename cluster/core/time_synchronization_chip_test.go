@@ -40,7 +40,7 @@ type tsEvents struct {
 	onRoot bool
 }
 
-func (r *tsEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *tsEvents) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.onRoot = endpoint == 0

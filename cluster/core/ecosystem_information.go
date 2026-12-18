@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The bounds connectedhomeip holds an EcosystemInformation entry to
@@ -127,10 +128,13 @@ func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformat
 
 // DirectoryChanged tells the server the host's directory moved: both
 // attributes change, as connectedhomeip marks the attribute dirty on
-// every AddDeviceInfo / AddLocationInfo (:267, :286).
-func (e *EcosystemInformation) DirectoryChanged() {
+// every AddDeviceInfo / AddLocationInfo (:267, :286). ctx is the host's,
+// entered as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// listeners see it.
+func (e *EcosystemInformation) DirectoryChanged(ctx context.Context) {
 	e.dv.Bump()
-	e.Notify(ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
+	e.Notify(hostcall.Enter(ctx), ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -309,7 +313,7 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID datatype.Co
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
 // [specserver.ErrNotHeld]; an empty map changes nothing.
-func (e *EcosystemInformation) SetAttributes(patch specserver.Patch) error {
+func (e *EcosystemInformation) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
@@ -331,8 +335,8 @@ func (e *EcosystemInformation) Handle(cmdID datatype.CommandID, fn specserver.Co
 
 // EmitEvent implements [specserver.EventEmitting]. EcosystemInformation defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (e *EcosystemInformation) EmitEvent(eventID datatype.EventID, data any) error {
-	return e.events.EmitEvent(e.Elements, eventID, data)
+func (e *EcosystemInformation) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return e.events.EmitEvent(ctx, e.Elements, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

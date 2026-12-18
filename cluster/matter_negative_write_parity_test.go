@@ -138,7 +138,7 @@ func newWindowCoveringServer() *cover.WindowCoveringServer {
 // write and remembers the level.
 type smokeAlarmSource struct{ st smokedef.State }
 
-func (s *smokeAlarmSource) SmokeCOState() smokedef.State { return s.st }
+func (s *smokeAlarmSource) SmokeCOState(context.Context) smokedef.State { return s.st }
 
 func (s *smokeAlarmSource) SetSmokeSensitivityLevel(_ context.Context, level smokedef.SensitivityEnum) error {
 	s.st.SmokeSensitivityLevel = level
@@ -160,7 +160,7 @@ func newSmokeAlarmServer() *alarm.Server {
 // fanSource is a FanControl host that accepts every change.
 type fanSource struct{ st fandef.State }
 
-func (f *fanSource) FanState() fandef.State { return f.st }
+func (f *fanSource) FanState(context.Context) fandef.State { return f.st }
 
 func (f *fanSource) ApplyFanSettings(_ context.Context, p fandef.Patch) error {
 	if p.FanMode != nil {
@@ -240,7 +240,7 @@ func newDishwasherModeServer() *modebase.Server {
 // write.
 type pumpSource struct{ st pumpdef.State }
 
-func (p *pumpSource) PumpState() pumpdef.State { return p.st }
+func (p *pumpSource) PumpState(context.Context) pumpdef.State { return p.st }
 
 func (p *pumpSource) SetOperationMode(_ context.Context, m pumpdef.OperationModeEnum) error {
 	p.st.OperationMode = m

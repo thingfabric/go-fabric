@@ -45,7 +45,7 @@ type fakeWindowController struct {
 	revokeCalls     int
 }
 
-func (f *fakeWindowController) CurrentWindow() core.WindowStatusSnapshot {
+func (f *fakeWindowController) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	return f.snapshot
 }
 

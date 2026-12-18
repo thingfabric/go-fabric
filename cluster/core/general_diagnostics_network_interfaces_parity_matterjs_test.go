@@ -91,7 +91,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		g, ifaces, clk := networkInterfacesDevice(t)
 		var mu sync.Mutex
 		var changes []contract.Change
-		unsub := g.OnAttributeChange(func(c contract.Change) {
+		unsub := g.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			mu.Lock()
 			changes = append(changes, c)
 			mu.Unlock()
@@ -120,7 +120,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		g, ifaces, clk := networkInterfacesDevice(t)
 		var mu sync.Mutex
 		fired := 0
-		unsub := g.OnAttributeChange(func(contract.Change) {
+		unsub := g.OnAttributeChange(func(context.Context, contract.Change) {
 			mu.Lock()
 			fired++
 			mu.Unlock()
@@ -141,7 +141,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		}
 
 		// Coming online reads the interfaces again.
-		defer g.OnAttributeChange(func(contract.Change) {})()
+		defer g.OnAttributeChange(func(context.Context, contract.Change) {})()
 		if got := ipv6Count(t, g); got != before+1 {
 			t.Errorf("IPv6 addresses %d, want %d", got, before+1)
 		}
@@ -151,7 +151,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 		t.Parallel()
 		g, ifaces, clk := networkInterfacesDeviceWith(t, GeneralDiagnosticsConfig{InterfaceCheckInterval: -1})
 		fired := false
-		defer g.OnAttributeChange(func(contract.Change) { fired = true })()
+		defer g.OnAttributeChange(func(context.Context, contract.Change) { fired = true })()
 		ifaces.addIPv6("2001:db8::99")
 		clk.Advance(2 * netwatch.DefaultInterval)
 		if fired {

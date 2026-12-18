@@ -133,7 +133,7 @@ func TestFailSafeExpiryDisconnectsWithoutACommittedNetwork(t *testing.T) {
 	}
 	awaitJoin(t, d.linkDriver)
 	armed.Store(false)
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	clk.Advance(0)
 	awaitDisconnect(t, d)
 	if d.on() != "" || d.disconnectCount() != 1 {
@@ -161,7 +161,7 @@ func TestFailSafeExpiryDisconnectsAfterAFailedRejoin(t *testing.T) {
 	d.reachable["home"] = false
 	d.linkDriver.mu.Unlock()
 	armed.Store(false)
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	clk.Advance(0)
 	if got := awaitJoin(t, d.linkDriver); got != "home" {
 		t.Fatalf("the expiry rejoined %q, want home", got)

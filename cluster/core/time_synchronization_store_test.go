@@ -32,7 +32,7 @@ func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
 	var changed []datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changed = append(changed, c.Attributes...) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != contract.StatusFailure {
 		t.Errorf("SetDefaultNTP: %v, want FAILURE", err)
 	}

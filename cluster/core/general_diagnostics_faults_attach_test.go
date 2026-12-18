@@ -4,6 +4,7 @@
 package core
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -19,7 +20,7 @@ type lateFaultHost struct {
 	late contract.Faults
 }
 
-func (h *lateFaultHost) OnMatterValueChanged(cb func()) func() {
+func (h *lateFaultHost) OnMatterValueChanged(cb func(context.Context)) func() {
 	h.mu.Lock()
 	h.faults = h.late
 	h.mu.Unlock()

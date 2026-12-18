@@ -388,7 +388,9 @@ var (
 // ticks quiet (IdentifyServer.ts:42-48 at db91886c). A controller's write
 // and the Identify command are reported by the bridge's write and invoke
 // paths (W3-clucore-05).
-func (i *Identify) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (i *Identify) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return i.attributeChanges().OnAttributeChange(cb)
 }
 
@@ -586,7 +588,7 @@ func (i *Identify) maybeStartCountdown(ctx context.Context) {
 				if zero {
 					// Reported outside op, so a listener may call
 					// back into this server.
-					i.attributeChanges().Notify(identifyAttrTime)
+					i.attributeChanges().Notify(r.ctx, identifyAttrTime)
 				}
 				if over {
 					return

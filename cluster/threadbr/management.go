@@ -109,6 +109,7 @@ var (
 	_ contract.ClusterDataVersion      = (*ManagementServer)(nil)
 	_ contract.AttributeChangeNotifier = (*ManagementServer)(nil)
 	_ contract.Lifecycle               = (*ManagementServer)(nil)
+	_ specserver.AttributeSetter       = (*ManagementServer)(nil)
 )
 
 // MatterStart implements [contract.Lifecycle]: it arms the server's own
@@ -194,8 +195,8 @@ func (s *ManagementServer) AttachFailSafe(failSafe func() (datatype.FabricIndex,
 func (s *ManagementServer) read(ctx context.Context, strict bool) (map[datatype.AttributeID]any, error) {
 	values := map[datatype.AttributeID]any{}
 	var errs []error
-	values[tbrm.AttrBorderRouterName] = s.br.BorderRouterName() // :41-46
-	switch id, err := s.br.BorderAgentID(ctx); {                // :47-56
+	values[tbrm.AttrBorderRouterName] = s.br.BorderRouterName(ctx) // :41-46
+	switch id, err := s.br.BorderAgentID(ctx); {                   // :47-56
 	case err != nil:
 		errs = append(errs, fmt.Errorf("threadbr: BorderAgentID: %w", err))
 	case len(id) != BorderAgentIDLen:
@@ -258,7 +259,7 @@ func activeTimestamp(ds []byte) (uint64, bool) {
 // its own changes through AttributeChangeCallback, Delegate.h:48-55).
 func (s *ManagementServer) Refresh(ctx context.Context) error {
 	values, err := s.read(ctx, false)
-	if setErr := s.srv.SetAttributes(specbase.Values(values)); setErr != nil {
+	if setErr := s.srv.SetAttributes(ctx, specbase.Values(values)); setErr != nil {
 		return errors.Join(err, setErr)
 	}
 	return err
@@ -483,7 +484,7 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [ManagementServer.Refresh] reads them again.
-func (s *ManagementServer) SetAttributes(patch specserver.Patch) error {
+func (s *ManagementServer) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
@@ -513,7 +514,9 @@ func sameValue(a, b any) bool {
 func (s *ManagementServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *ManagementServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (s *ManagementServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 

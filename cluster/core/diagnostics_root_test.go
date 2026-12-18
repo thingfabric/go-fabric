@@ -24,9 +24,9 @@ type heap struct {
 	resetErr         error
 }
 
-func (h *heap) CurrentHeapFree() (uint64, bool)          { return h.free, h.known }
-func (h *heap) CurrentHeapUsed() (uint64, bool)          { return h.used, h.known }
-func (h *heap) CurrentHeapHighWatermark() (uint64, bool) { return h.mark, h.known }
+func (h *heap) CurrentHeapFree(context.Context) (uint64, bool)          { return h.free, h.known }
+func (h *heap) CurrentHeapUsed(context.Context) (uint64, bool)          { return h.used, h.known }
+func (h *heap) CurrentHeapHighWatermark(context.Context) (uint64, bool) { return h.mark, h.known }
 func (h *heap) ResetWatermarks(context.Context) error {
 	h.resets++
 	return h.resetErr
@@ -86,10 +86,12 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 
 type ether struct{ known bool }
 
-func (e ether) PHYRate() (ethdiagdef.PHYRateEnum, bool) { return ethdiagdef.PHYRateRate1G, e.known }
-func (e ether) FullDuplex() (duplex, ok bool)           { return true, e.known }
-func (e ether) CarrierDetect() (carrier, ok bool)       { return true, e.known }
-func (e ether) TimeSinceReset() (uint64, bool)          { return 42, e.known }
+func (e ether) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) {
+	return ethdiagdef.PHYRateRate1G, e.known
+}
+func (e ether) FullDuplex(context.Context) (duplex, ok bool)     { return true, e.known }
+func (e ether) CarrierDetect(context.Context) (carrier, ok bool) { return true, e.known }
+func (e ether) TimeSinceReset(context.Context) (uint64, bool)    { return 42, e.known }
 
 // TestParityMatterJS_EthernetNetworkDiagnostics: the generated server
 // (matter.js EthernetNetworkDiagnosticsServer.ts:14) without PKTCNT /

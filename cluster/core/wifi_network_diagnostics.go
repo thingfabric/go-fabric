@@ -12,6 +12,7 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // WiFiReporter is the host port for WiFiNetworkDiagnostics, read on every
@@ -26,40 +27,42 @@ import (
 //
 // A Linux host reads these from nl80211 (or `iw dev <if> link` and
 // `iw dev <if> station dump`); the module carries no reporter of its own.
+// ctx is the read's, with its cancellation — or the ResetCounts command's:
+// the host may answer with I/O and give up when the request is gone.
 type WiFiReporter interface {
 	// BSSID is the access point's BSSID, 6 bytes (constraint "6",
 	// element file :28). An empty value reads as null as well, as
 	// connectedhomeip's ReadWiFiBssId does (:62-81).
-	BSSID() (bssid []byte, ok bool)
+	BSSID(ctx context.Context) (bssid []byte, ok bool)
 	// SecurityType is the security of the current association.
-	SecurityType() (wifidiagdef.SecurityTypeEnum, bool)
+	SecurityType(ctx context.Context) (wifidiagdef.SecurityTypeEnum, bool)
 	// WiFiVersion is the 802.11 version in use.
-	WiFiVersion() (wifidiagdef.WiFiVersionEnum, bool)
+	WiFiVersion(ctx context.Context) (wifidiagdef.WiFiVersionEnum, bool)
 	// ChannelNumber is the channel the interface is on.
-	ChannelNumber() (uint16, bool)
+	ChannelNumber(ctx context.Context) (uint16, bool)
 	// RSSI is the current signal strength in dBm, within -120 to 0
 	// (element file :41).
-	RSSI() (int8, bool)
+	RSSI(ctx context.Context) (int8, bool)
 	// BeaconLostCount is the ERRCNT counter of missed beacons.
-	BeaconLostCount() (uint32, bool)
+	BeaconLostCount(ctx context.Context) (uint32, bool)
 	// BeaconRxCount is the PKTCNT counter of received beacons.
-	BeaconRxCount() (uint32, bool)
+	BeaconRxCount(ctx context.Context) (uint32, bool)
 	// PacketMulticastRxCount is the PKTCNT counter of multicast frames received.
-	PacketMulticastRxCount() (uint32, bool)
+	PacketMulticastRxCount(ctx context.Context) (uint32, bool)
 	// PacketMulticastTxCount is the PKTCNT counter of multicast frames sent.
-	PacketMulticastTxCount() (uint32, bool)
+	PacketMulticastTxCount(ctx context.Context) (uint32, bool)
 	// PacketUnicastRxCount is the PKTCNT counter of unicast frames received.
-	PacketUnicastRxCount() (uint32, bool)
+	PacketUnicastRxCount(ctx context.Context) (uint32, bool)
 	// PacketUnicastTxCount is the PKTCNT counter of unicast frames sent.
-	PacketUnicastTxCount() (uint32, bool)
+	PacketUnicastTxCount(ctx context.Context) (uint32, bool)
 	// CurrentMaxRate is the current maximum PHY rate in bits per second
 	// (optional attribute).
-	CurrentMaxRate() (uint64, bool)
+	CurrentMaxRate(ctx context.Context) (uint64, bool)
 	// OverrunCount is the ERRCNT counter of dropped packets.
-	OverrunCount() (uint64, bool)
+	OverrunCount(ctx context.Context) (uint64, bool)
 	// ResetCounts restarts the ERRCNT and PKTCNT counters at 0
 	// (connectedhomeip's ResetWiFiNetworkDiagnosticsCounts).
-	ResetCounts()
+	ResetCounts(ctx context.Context)
 }
 
 // WiFiNetworkDiagnosticsConfig carries the construction parameters of a
@@ -133,8 +136,8 @@ func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDi
 		Events:     wifiDiagEvents,
 	}, specserver.Config{
 		Source: wifiSource{cfg.Reporter},
-		Handlers: map[datatype.CommandID]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(context.Context, any) (any, error) {
-			reporter.ResetCounts()
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(ctx context.Context, _ any) (any, error) {
+			reporter.ResetCounts(ctx)
 			return nil, nil
 		}},
 	})
@@ -155,29 +158,36 @@ func (w *WiFiNetworkDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // OnDisconnectionDetected emits Disconnection (event 0x00, info) with the
 // 802.11 reason code — connectedhomeip's OnDisconnectionDetected (:84-92).
-func (w *WiFiNetworkDiagnostics) OnDisconnectionDetected(reasonCode uint16) error {
-	return w.emit(wifidiagdef.EventDisconnection, wifidiagdef.DisconnectionEvent{ReasonCode: reasonCode})
+// ctx is the host's, entered as every host call that changes module state
+// is (internal/hostcall.Enter): not abortable, no module request value;
+// the event emitter sees it.
+func (w *WiFiNetworkDiagnostics) OnDisconnectionDetected(ctx context.Context, reasonCode uint16) error {
+	return w.emit(ctx, wifidiagdef.EventDisconnection, wifidiagdef.DisconnectionEvent{ReasonCode: reasonCode})
 }
 
 // OnAssociationFailureDetected emits AssociationFailure (event 0x01, info)
 // with the cause and the 802.11 status code — connectedhomeip's
 // OnAssociationFailureDetected (:94-102).
-func (w *WiFiNetworkDiagnostics) OnAssociationFailureDetected(cause wifidiagdef.AssociationFailureCauseEnum, status uint16) error {
-	return w.emit(wifidiagdef.EventAssociationFailure, wifidiagdef.AssociationFailureEvent{
+// ctx is the host's, entered as [WiFiNetworkDiagnostics.OnDisconnectionDetected]
+// enters it.
+func (w *WiFiNetworkDiagnostics) OnAssociationFailureDetected(ctx context.Context, cause wifidiagdef.AssociationFailureCauseEnum, status uint16) error {
+	return w.emit(ctx, wifidiagdef.EventAssociationFailure, wifidiagdef.AssociationFailureEvent{
 		AssociationFailureCause: cause, Status: status,
 	})
 }
 
 // OnConnectionStatusChanged emits ConnectionStatus (event 0x02, info) —
 // connectedhomeip's OnConnectionStatusChanged (:104-112).
-func (w *WiFiNetworkDiagnostics) OnConnectionStatusChanged(status wifidiagdef.ConnectionStatusEnum) error {
-	return w.emit(wifidiagdef.EventConnectionStatus, wifidiagdef.ConnectionStatusEvent{ConnectionStatus: status})
+// ctx is the host's, entered as [WiFiNetworkDiagnostics.OnDisconnectionDetected]
+// enters it.
+func (w *WiFiNetworkDiagnostics) OnConnectionStatusChanged(ctx context.Context, status wifidiagdef.ConnectionStatusEnum) error {
+	return w.emit(ctx, wifidiagdef.EventConnectionStatus, wifidiagdef.ConnectionStatusEvent{ConnectionStatus: status})
 }
 
 // emit records a detected link event; a server not in the topology
 // (specserver.ErrNotMounted) has no event log, and the detection is dropped.
-func (w *WiFiNetworkDiagnostics) emit(eventID datatype.EventID, data any) error {
-	if err := w.EmitEvent(eventID, data); !errors.Is(err, specserver.ErrNotMounted) {
+func (w *WiFiNetworkDiagnostics) emit(ctx context.Context, eventID datatype.EventID, data any) error {
+	if err := w.EmitEvent(hostcall.Enter(ctx), eventID, data); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -189,41 +199,41 @@ type wifiSource struct{ r WiFiReporter }
 
 // MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
-func (s wifiSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s wifiSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case wifidiagdef.AttrBssid:
-		if v, ok := s.r.BSSID(); ok && len(v) > 0 {
+		if v, ok := s.r.BSSID(ctx); ok && len(v) > 0 {
 			return v, true
 		}
 		return nil, true
 	case wifidiagdef.AttrSecurityType:
-		v, ok := s.r.SecurityType()
+		v, ok := s.r.SecurityType(ctx)
 		return nullable(uint8(v), ok), true
 	case wifidiagdef.AttrWiFiVersion:
-		v, ok := s.r.WiFiVersion()
+		v, ok := s.r.WiFiVersion(ctx)
 		return nullable(uint8(v), ok), true
 	case wifidiagdef.AttrChannelNumber:
-		v, ok := s.r.ChannelNumber()
+		v, ok := s.r.ChannelNumber(ctx)
 		return nullable(v, ok), true
 	case wifidiagdef.AttrRssi:
-		v, ok := s.r.RSSI()
+		v, ok := s.r.RSSI(ctx)
 		return nullable(v, ok), true
 	case wifidiagdef.AttrCurrentMaxRate:
-		v, ok := s.r.CurrentMaxRate()
+		v, ok := s.r.CurrentMaxRate(ctx)
 		return nullable(v, ok), true
 	case wifidiagdef.AttrOverrunCount:
-		v, ok := s.r.OverrunCount()
+		v, ok := s.r.OverrunCount(ctx)
 		return nullable(v, ok), true
 	}
 	if read, isCounter := s.counter32(attrID); isCounter {
-		v, ok := read()
+		v, ok := read(ctx)
 		return nullable(v, ok), true
 	}
 	return nil, false
 }
 
 // counter32 returns the reporter method of a uint32 counter.
-func (s wifiSource) counter32(attrID datatype.AttributeID) (func() (uint32, bool), bool) {
+func (s wifiSource) counter32(attrID datatype.AttributeID) (func(context.Context) (uint32, bool), bool) {
 	switch attrID {
 	case wifidiagdef.AttrBeaconLostCount:
 		return s.r.BeaconLostCount, true

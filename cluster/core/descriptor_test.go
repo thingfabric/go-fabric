@@ -270,7 +270,7 @@ func TestDescriptor_ServerListProvider_Overrides(t *testing.T) {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
 	calls := 0
-	d.SetServerListProvider(func() []datatype.ClusterID {
+	d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID {
 		calls++
 		// Simulate the daemon-side "mounted clusters" iteration: every
 		// call returns the live snapshot.
@@ -318,7 +318,7 @@ func TestDescriptor_ServerListProvider_NilReverts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDescriptor: %v", err)
 	}
-	d.SetServerListProvider(func() []datatype.ClusterID { return []datatype.ClusterID{0xCAFE} })
+	d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID { return []datatype.ClusterID{0xCAFE} })
 	d.SetServerListProvider(nil)
 
 	v, _ := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
@@ -375,7 +375,7 @@ func TestDescriptorProviderInstallRacesRead(t *testing.T) {
 		for i := range 500 {
 			parts := []datatype.EndpointNumber{datatype.EndpointNumber(i)}
 			d.SetPartsListProvider(func() []datatype.EndpointNumber { return parts })
-			d.SetServerListProvider(func() []datatype.ClusterID { return []datatype.ClusterID{0x001D} })
+			d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID { return []datatype.ClusterID{0x001D} })
 			d.SetPartsList(parts)
 		}
 	}()
@@ -411,7 +411,7 @@ func TestDescriptor_ProviderReadDoesNotCopyStaticLists(t *testing.T) {
 		}
 		providedServers := []datatype.ClusterID{0x001D}
 		providedParts := []datatype.EndpointNumber{7}
-		d.SetServerListProvider(func() []datatype.ClusterID { return providedServers })
+		d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID { return providedServers })
 		d.SetPartsListProvider(func() []datatype.EndpointNumber { return providedParts })
 		return d
 	}
@@ -446,7 +446,7 @@ func TestDescriptorDataVersionFollowsItsLists(t *testing.T) {
 	}
 	parts := []datatype.EndpointNumber{1, 2}
 	d.SetPartsListProvider(func() []datatype.EndpointNumber { return parts })
-	d.SetServerListProvider(func() []datatype.ClusterID { return []datatype.ClusterID{0x1D, 0x28} })
+	d.SetServerListProvider(func(_ context.Context) []datatype.ClusterID { return []datatype.ClusterID{0x1D, 0x28} })
 	v1 := d.MatterDataVersion()
 	if v1 <= 1 {
 		t.Fatalf("DataVersion %d is the sentinel", v1)

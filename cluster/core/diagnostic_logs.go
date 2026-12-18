@@ -108,8 +108,9 @@ type LogSession interface {
 	// the end of the log (:90-100).
 	CollectLog(ctx context.Context, buf []byte) (n int, endOfLog bool, err error)
 	// EndLogCollection ends the session; err is why — nil for a completed
-	// transfer (:69-88).
-	EndLogCollection(err error)
+	// transfer (:69-88). ctx is the transfer's without its cancellation:
+	// the session ends also when the transfer was cancelled.
+	EndLogCollection(ctx context.Context, err error)
 }
 
 // BDXExchangeOpener opens a new exchange on the secure session a command
@@ -354,7 +355,7 @@ func (s *sliceSession) CollectLog(_ context.Context, buf []byte) (n int, endOfLo
 	return n, len(s.rest) == 0, nil
 }
 
-func (s *sliceSession) EndLogCollection(error) {}
+func (s *sliceSession) EndLogCollection(context.Context, error) {}
 
 // Compile-time assertions: DiagnosticLogs satisfies MatterClusterServer,
 // the attribute-lister capability, and the command-lister capability.
@@ -569,7 +570,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 	}
 	ex, err := opener.OpenSessionExchange(tctx, sessionID) // :67-70
 	if err != nil {
-		session.EndLogCollection(err)
+		session.EndLogCollection(context.WithoutCancel(tctx), err)
 		logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
@@ -582,7 +583,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 	})
 	if err != nil {
 		_ = ex.Close()
-		session.EndLogCollection(err)
+		session.EndLogCollection(context.WithoutCancel(tctx), err)
 		logger.InfoContext(ctx, "diaglogs.bdx.not_accepted", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
@@ -592,7 +593,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 		go func() {
 			_, err := transfer.Run(tctx)
 			_ = ex.Close() // :271-278, Reset
-			session.EndLogCollection(err)
+			session.EndLogCollection(context.WithoutCancel(tctx), err)
 			if err != nil {
 				logger.InfoContext(ctx, "diaglogs.bdx.transfer_failed", slog.Any("err", err))
 			}

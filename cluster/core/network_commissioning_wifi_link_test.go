@@ -8,6 +8,7 @@ package core
 // connected and is not joined again (review II, R2-P3-dr-net-04).
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -53,7 +54,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 
 	armed.Store(false)
 	before := d.joinCount()
-	w.OnFailSafeExpired()
+	w.OnFailSafeExpired(context.Background())
 	clk.Advance(0)
 	if n := d.joinCount() - before; n != 0 {
 		t.Fatalf("the expiry joined %d times with the radio on the committed network home", n)

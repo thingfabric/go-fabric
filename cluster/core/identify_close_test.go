@@ -158,7 +158,7 @@ func TestIdentify_CloseDoesNotWaitForTheHostsHandler(t *testing.T) {
 		id, clk := armedIdentify(t, h, 1)
 		reported := make(chan struct{})
 		var once sync.Once
-		id.OnAttributeChange(func(contract.Change) { once.Do(func() { close(reported) }) })
+		id.OnAttributeChange(func(context.Context, contract.Change) { once.Do(func() { close(reported) }) })
 
 		clk.Advance(time.Second)
 		await(ctx, t, h.entered, "the countdown's stop reaching the host's handler")
@@ -268,7 +268,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	h := &identifyRecorder{}
 	id, clk := armedIdentify(t, h, 5)
 	var reported atomic.Bool
-	id.OnAttributeChange(func(contract.Change) { reported.Store(true) })
+	id.OnAttributeChange(func(context.Context, contract.Change) { reported.Store(true) })
 	before := id.MatterDataVersion()
 	id.Close()
 	for len(h.handled()) < 2 && ctx.Err() == nil {

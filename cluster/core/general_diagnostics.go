@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -109,7 +110,7 @@ type GeneralDiagnostics struct {
 	// deviceLoad supplies DeviceLoadStatus for an accessing fabric; nil
 	// reports the zeroed struct matter.js reports before its interaction
 	// server is online.
-	deviceLoad func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct
+	deviceLoad func(ctx context.Context, fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct
 
 	// upTimeHighWater is the highest UpTime (in nanoseconds) reported since
 	// startTime; see upTime.
@@ -420,7 +421,9 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 does not
 	// produce false-positive cache hits.
 	g.dataVersion.Bump()
-	g.attachFaults(cfg.Faults)
+	// No request: the constructor takes no context, so the first read of
+	// the host's faults is an assembly-time read.
+	g.attachFaults(context.Background(), cfg.Faults)
 	return g, nil
 }
 
@@ -682,7 +685,8 @@ func (g *GeneralDiagnostics) upTimeFrom(mono, wall time.Duration) time.Duration 
 // SetDeviceLoadProvider wires the source of DeviceLoadStatus. The bridge
 // installs its own counters when the cluster is attached to the root
 // (bridge.AttachRootClusters); a host only calls this to override them.
-func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct) {
+// fn gets the read's context, with its cancellation.
+func (g *GeneralDiagnostics) SetDeviceLoadProvider(fn func(ctx context.Context, fabricIndex datatype.FabricIndex) gendiagdef.DeviceLoadStruct) {
 	g.mu.Lock()
 	g.deviceLoad = fn
 	g.mu.Unlock()
@@ -703,7 +707,7 @@ func (g *GeneralDiagnostics) readScoped(ctx context.Context, attrID datatype.Att
 	if fn == nil {
 		return gendiagdef.DeviceLoadStruct{}, true
 	}
-	return fn(fabricIndex), true
+	return fn(ctx, fabricIndex), true
 }
 
 // MatterRead implements [contract.ClusterServer]: the read of
@@ -975,8 +979,11 @@ func (g *GeneralDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 // once at startup after topology assembly. Mirrors matter.js
 // packages/node/src/behaviors/general-diagnostics/
 // GeneralDiagnosticsServer.ts where the BootReason event is emitted
-// on startup with the persisted boot-reason value.
-func (g *GeneralDiagnostics) EmitBootReason() {
+// on startup with the persisted boot-reason value. ctx is the host's,
+// entered as every host call that changes module state is
+// (internal/hostcall.Enter): not abortable, no module request value; the
+// event emitter sees it.
+func (g *GeneralDiagnostics) EmitBootReason(ctx context.Context) {
 	g.mu.RLock()
 	emitter := g.emitter
 	endpoint := g.endpoint
@@ -989,7 +996,7 @@ func (g *GeneralDiagnostics) EmitBootReason() {
 	}
 	g.logger().Info("matter.general_diagnostics.emit_bootreason",
 		slog.Any("endpoint", endpoint), slog.Any("boot_reason", bootReason))
-	emitter.MatterEmitEvent(endpoint, gendiagClusterID, gendiagEventBootReason,
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, gendiagClusterID, gendiagEventBootReason,
 		gendiagdef.BootReasonEvent{BootReason: bootReason},
 		g.def().EventPriority(gendiagEventBootReason))
 }
@@ -1147,7 +1154,9 @@ func selectNetworkInterfaces(candidates []NetworkInterfaceStruct) []NetworkInter
 // (#interfacesChanged, :447-457 at db021da0), and the Network polls only
 // while observed (Network.ts:142-171). The bridge registers here when it
 // mounts the root endpoint.
-func (g *GeneralDiagnostics) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+//
+// cb gets the context of the change, without its cancellation.
+func (g *GeneralDiagnostics) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	unsub := g.changes.OnAttributeChange(cb)
 	// Start and Stop run under obsMu, so a register racing an unregister
 	// cannot leave the watcher running with no observer or stopped with one.
@@ -1248,11 +1257,18 @@ type faultsWorker struct {
 	// pending counts the signals sent and not yet read through, so a
 	// caller can tell the worker is idle.
 	pending atomic.Int32
+	// ctx is the context of the latest notification, entered as a host
+	// call is (internal/hostcall.Enter): the re-read, the attribute
+	// report and the change event run under it.
+	ctx atomic.Pointer[context.Context]
 }
 
 // notify signals a re-read; one pending signal covers any number of
-// notifications, since its read comes after them.
-func (w *faultsWorker) notify() {
+// notifications, since its read comes after them, and the read runs under
+// the latest notification's context.
+func (w *faultsWorker) notify(ctx context.Context) {
+	ctx = hostcall.Enter(ctx)
+	w.ctx.Store(&ctx)
 	select {
 	case w.signal <- struct{}{}:
 		w.pending.Add(1)
@@ -1267,8 +1283,9 @@ func (w *faultsWorker) stop() {
 }
 
 // attachFaults attaches the host's fault port at construction
-// ([GeneralDiagnosticsConfig].Faults); nil attaches none.
-func (g *GeneralDiagnostics) attachFaults(src contract.FaultSource) {
+// ([GeneralDiagnosticsConfig].Faults); nil attaches none. ctx is the
+// first read's.
+func (g *GeneralDiagnostics) attachFaults(ctx context.Context, src contract.FaultSource) {
 	if src == nil {
 		return
 	}
@@ -1281,7 +1298,7 @@ func (g *GeneralDiagnostics) attachFaults(src contract.FaultSource) {
 	// would be neither (review II, R2-P1-core-09).
 	w := &faultsWorker{signal: make(chan struct{}, 1), done: make(chan struct{}), exited: make(chan struct{})}
 	off := src.OnMatterValueChanged(w.notify)
-	lists := g.faultListsOf(src.MatterActiveFaults())
+	lists := g.faultListsOf(src.MatterActiveFaults(ctx))
 	g.mu.Lock()
 	g.activeFaults, g.faultsUnsub, g.faultsWorker = lists, off, w
 	g.mu.Unlock()
@@ -1296,7 +1313,7 @@ func (g *GeneralDiagnostics) runFaults(w *faultsWorker, gen uint64) {
 		case <-w.done:
 			return
 		case <-w.signal:
-			g.faultsChanged(gen)
+			g.faultsChanged(*w.ctx.Load(), gen)
 			w.pending.Add(-1)
 		}
 	}
@@ -1358,14 +1375,14 @@ func (g *GeneralDiagnostics) warnFault(list int, v uint8) {
 // nothing, as a register of an active fault or a clear of an absent one
 // does not change matter.js's state. It runs on the worker only, with no
 // lock held across the host's call.
-func (g *GeneralDiagnostics) faultsChanged(gen uint64) {
+func (g *GeneralDiagnostics) faultsChanged(ctx context.Context, gen uint64) {
 	g.mu.RLock()
 	src, current := g.faults, g.faultsGen == gen
 	g.mu.RUnlock()
 	if src == nil || !current {
 		return
 	}
-	next := g.faultListsOf(src.MatterActiveFaults())
+	next := g.faultListsOf(src.MatterActiveFaults(ctx))
 	g.mu.Lock()
 	if g.faultsGen != gen {
 		g.mu.Unlock()
@@ -1381,13 +1398,13 @@ func (g *GeneralDiagnostics) faultsChanged(gen uint64) {
 		}
 		attr, event := gendiagFaultAttrs[i], gendiagFaultEvents[i]
 		g.dataVersion.Bump()
-		g.changes.Notify(attr)
+		g.changes.Notify(ctx, attr)
 		if emitter == nil {
 			g.logger().Warn("matter.general_diagnostics.fault_event_skipped", slog.Uint64("event", uint64(event)),
 				slog.String("reason", "no event emitter wired"))
 			continue
 		}
-		emitter.MatterEmitEvent(endpoint, gendiagClusterID, event, faultChangeEvent(i, next[i], prev[i]),
+		emitter.MatterEmitEvent(ctx, endpoint, gendiagClusterID, event, faultChangeEvent(i, next[i], prev[i]),
 			inst.EventPriority(event))
 	}
 }
@@ -1435,7 +1452,9 @@ func enums[E ~uint8](in []uint8) []E {
 // GeneralDiagnosticsServer.ts:469-525 at db021da0).
 func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
-	g.changes.Notify(gendiagAttrNetworkInterfaces)
+	// No request: the interface watcher's own poll, and the server has no
+	// run context.
+	g.changes.Notify(context.Background(), gendiagAttrNetworkInterfaces)
 }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.

@@ -146,7 +146,7 @@ func TestParityMatterJS_BridgedServer_ReachableChangedEventFired(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(3)
 
-	b.SetReachable(false)
+	b.SetReachable(context.Background(), false)
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -188,12 +188,12 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 
 	// Start from unreachable so the flip to true generates an event.
-	b.SetReachable(false) // transition true→false (event 1, ignored)
+	b.SetReachable(context.Background(), false) // transition true→false (event 1, ignored)
 	emitter.mu.Lock()
 	emitter.events = emitter.events[:0] // clear after the first transition
 	emitter.mu.Unlock()
 
-	b.SetReachable(true) // flip false→true: this is the event under test
+	b.SetReachable(context.Background(), true) // flip false→true: this is the event under test
 
 	emitter.mu.Lock()
 	got := append([]recordedEvent(nil), emitter.events...)
@@ -392,7 +392,7 @@ func TestParityMatterJS_BridgedServer_ReachableNoEmitOnSameValue(t *testing.T) {
 	b.SetMatterEventEmitter(emitter)
 	b.SetEndpoint(1)
 
-	b.SetReachable(true) // same value — must not emit
+	b.SetReachable(context.Background(), true) // same value — must not emit
 
 	emitter.mu.Lock()
 	n := len(emitter.events)

@@ -430,7 +430,7 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 		}
 	}
 	changes := 0
-	unsub := oc.OnMatterValueChanged(func() { changes++ })
+	unsub := oc.OnMatterValueChanged(func(_ context.Context) { changes++ })
 	defer unsub()
 	update(testDefaultNodeID + 7)
 	// A statement set under the pending update goes with it (TC-OPCREDS-3.8).

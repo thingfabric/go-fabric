@@ -19,11 +19,14 @@ import (
 // (src/app/clusters/software-diagnostics-server/SoftwareDiagnosticsCluster.cpp
 // EncodeValue :98-109, at the harness pin
 // 6170af8461b10b1766044122ac83332c6d00ab20).
+//
+// ctx is the read's, with its cancellation: the host may answer with I/O
+// and give up when the request is gone.
 type HeapReporter interface {
 	// CurrentHeapFree is the heap memory, in bytes, free for allocation.
-	CurrentHeapFree() (bytes uint64, ok bool)
+	CurrentHeapFree(ctx context.Context) (bytes uint64, ok bool)
 	// CurrentHeapUsed is the heap memory, in bytes, in use.
-	CurrentHeapUsed() (bytes uint64, ok bool)
+	CurrentHeapUsed(ctx context.Context) (bytes uint64, ok bool)
 }
 
 // WatermarkReporter is the host port for the Watermarks (WTRMRK) feature:
@@ -33,8 +36,9 @@ type HeapReporter interface {
 // GetFeatureMap :82-88).
 type WatermarkReporter interface {
 	// CurrentHeapHighWatermark is the most heap memory, in bytes, used
-	// since boot or the last ResetWatermarks; a false ok reads as 0.
-	CurrentHeapHighWatermark() (bytes uint64, ok bool)
+	// since boot or the last ResetWatermarks; a false ok reads as 0. ctx
+	// is the read's, with its cancellation.
+	CurrentHeapHighWatermark(ctx context.Context) (bytes uint64, ok bool)
 	// ResetWatermarks restarts the high watermark at the current use
 	// (SoftwareDiagnosticsCluster.h ResetWatermarks :90). An error
 	// answers FAILURE, or the status it carries.
@@ -92,18 +96,18 @@ type softwareDiagnosticsSource struct {
 
 // MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
-func (s softwareDiagnosticsSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
+func (s softwareDiagnosticsSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	var (
 		v  uint64
 		ok bool
 	)
 	switch attrID {
 	case swdiagdef.AttrCurrentHeapFree:
-		v, ok = s.heap.CurrentHeapFree()
+		v, ok = s.heap.CurrentHeapFree(ctx)
 	case swdiagdef.AttrCurrentHeapUsed:
-		v, ok = s.heap.CurrentHeapUsed()
+		v, ok = s.heap.CurrentHeapUsed(ctx)
 	case swdiagdef.AttrCurrentHeapHighWatermark:
-		v, ok = s.marks.CurrentHeapHighWatermark()
+		v, ok = s.marks.CurrentHeapHighWatermark(ctx)
 	default:
 		return nil, false
 	}

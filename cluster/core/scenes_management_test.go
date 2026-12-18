@@ -47,7 +47,11 @@ func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ a
 
 func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Persist: persist}))
+	var keep func(context.Context, []byte)
+	if persist != nil {
+		keep = func(_ context.Context, b []byte) { persist(b) }
+	}
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Persist: keep}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
@@ -221,7 +225,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	reports := 0
-	unsub := srv.OnAttributeChange(func(change contract.Change) {
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		if len(ids) == 1 && ids[0] == 0x0002 {
 			reports++

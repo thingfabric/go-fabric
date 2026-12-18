@@ -96,7 +96,7 @@ func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 		mu      sync.Mutex
 		changes [][]datatype.AttributeID
 	)
-	id.OnAttributeChange(func(c contract.Change) {
+	id.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		changes = append(changes, c.Attributes)
 		mu.Unlock()
