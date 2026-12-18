@@ -26,7 +26,9 @@ var (
 
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // StateSource's ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is unused: the call changes nothing.
+func (*Server) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: valve: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
@@ -41,8 +43,10 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// ctx is the host's, entered as a host call (internal/hostcall.Enter); the
+// event emitter gets the entered context.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetEndpoint implements contract.EndpointReceiver: the endpoint

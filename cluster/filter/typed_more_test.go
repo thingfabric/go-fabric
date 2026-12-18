@@ -25,19 +25,19 @@ import (
 func TestTypedSetRefusalsAndFixedValues(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
-	if err := srv.SetAttributes(specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := wrapseam.Wrap[hepa.Server](srv)
-	own := s.Get().DegradationDirection
-	if err := s.Set(hepa.Patch{DegradationDirection: &own}); err != nil {
+	own := s.Get(context.Background()).DegradationDirection
+	if err := s.Set(context.Background(), hepa.Patch{DegradationDirection: &own}); err != nil {
 		t.Errorf("the configured DegradationDirection itself: %v", err)
 	}
-	list := s.Get().ReplacementProductList
+	list := s.Get(context.Background()).ReplacementProductList
 	if len(list) == 0 {
 		t.Fatal("no ReplacementProductList configured")
 	}
-	if err := s.Set(hepa.Patch{ReplacementProductList: &list}); err != nil {
+	if err := s.Set(context.Background(), hepa.Patch{ReplacementProductList: &list}); err != nil {
 		t.Errorf("the configured ReplacementProductList itself: %v", err)
 	}
 }
@@ -50,7 +50,7 @@ func TestTypedChangeIndicationNeedsItsFeature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := wrapseam.Wrap[hepa.Server](srv).Set(hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := wrapseam.Wrap[hepa.Server](srv).Set(context.Background(), hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Warning without WRN: %v", err)
 	}
 }
@@ -62,14 +62,14 @@ func TestTypedReplacementProductList(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
 	stored, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrReplacementProductList)
-	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: stored}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{hepa.AttrReplacementProductList: stored}); err != nil {
 		t.Errorf("the stored list: %v", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: slices.Clone(products)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{hepa.AttrReplacementProductList: slices.Clone(products)}); err != nil {
 		t.Errorf("the stored list as a plain slice: %v", err)
 	}
 	other := []hepa.ReplacementProductStruct{{ProductIdentifierType: hepa.ProductIdentifierTypeUpc, ProductIdentifierValue: "000000000000"}}
-	if err := wrapseam.Wrap[hepa.Server](srv).Set(hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[hepa.Server](srv).Set(context.Background(), hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another list: %v", err)
 	}
 
@@ -84,11 +84,11 @@ func TestTypedReplacementProductList(t *testing.T) {
 	for i, p := range products {
 		same[i] = carbon.ReplacementProductStruct{ProductIdentifierType: carbon.ProductIdentifierTypeEnum(p.ProductIdentifierType), ProductIdentifierValue: p.ProductIdentifierValue}
 	}
-	if err := wrapseam.Wrap[carbon.Server](carbonSrv).Set(carbon.Patch{ReplacementProductList: &same}); err != nil {
+	if err := wrapseam.Wrap[carbon.Server](carbonSrv).Set(context.Background(), carbon.Patch{ReplacementProductList: &same}); err != nil {
 		t.Errorf("ActivatedCarbon's own list: %v", err)
 	}
 	// The plain slice a host's untyped Set hands over is the same list.
-	if err := carbonSrv.SetAttributes(specbase.Values{carbon.AttrReplacementProductList: same}); err != nil {
+	if err := carbonSrv.SetAttributes(context.Background(), specbase.Values{carbon.AttrReplacementProductList: same}); err != nil {
 		t.Errorf("ActivatedCarbon's own list as a plain slice: %v", err)
 	}
 }
@@ -100,7 +100,7 @@ func TestTypedReplacementProductListOfAnotherForm(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
 	untyped := []any{products[0], products[1]}
-	if err := srv.SetAttributes(specbase.Values{hepa.AttrReplacementProductList: untyped}); err == nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{hepa.AttrReplacementProductList: untyped}); err == nil {
 		t.Error("an untyped list was taken as the configured one")
 	}
 }

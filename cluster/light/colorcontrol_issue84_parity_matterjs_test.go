@@ -53,7 +53,7 @@ func TestIssue84_OneWritePerCommand(t *testing.T) {
 			}))
 			// The device's colour as observed: HS 127/127, which the XY
 			// mode switch converts to x 13102, y 22196.
-			srv.Set(ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 127, Saturation: 127})
+			srv.Set(context.Background(), ccdef.Color{Mode: light.ColorModeHueSaturation, Hue: 127, Saturation: 127})
 			dev := &hsDevice{srv: srv}
 			srv.SetColorWriter(dev)
 			if _, err := invokeWire(context.Background(), srv, tc.cmd, tc.fields); err != nil {

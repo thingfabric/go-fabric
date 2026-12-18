@@ -40,19 +40,19 @@ type device struct {
 
 func newDevice(level uint8, on bool) *device { return &device{level: level, known: true, on: on} }
 
-func (d *device) CurrentLevel() (uint8, bool) {
+func (d *device) CurrentLevel(context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.level, d.known
 }
 
-func (d *device) Options() lvldef.OptionsBitmap {
+func (d *device) Options(context.Context) lvldef.OptionsBitmap {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return lvldef.OptionsBitmap(d.options)
 }
 
-func (d *device) OnLevel() (uint8, bool) {
+func (d *device) OnLevel(context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.onLevel == nil {
@@ -118,7 +118,8 @@ func (d *device) StopWithOnOff(context.Context, lvldef.StopWithOnOffRequest) err
 	return d.record("StopWithOnOff")
 }
 
-func (d *device) OnMatterValueChanged(cb func()) func() {
+func (d *device) OnMatterValueChanged(ctxCB func(context.Context)) func() {
+	cb := func() { ctxCB(context.Background()) }
 	d.mu.Lock()
 	d.notify = append(d.notify, cb)
 	i := len(d.notify) - 1
@@ -175,9 +176,9 @@ func observe(t *testing.T, srv *levelcontrol.Server) *reports {
 	return collect(srv, srv.OnAttributeChange)
 }
 
-func collect(srv *levelcontrol.Server, subscribe func(func(contract.Change)) func()) *reports {
+func collect(srv *levelcontrol.Server, subscribe func(func(context.Context, contract.Change)) func()) *reports {
 	r := &reports{}
-	subscribe(func(change contract.Change) {
+	subscribe(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		for _, id := range ids {
 			v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
@@ -800,7 +801,7 @@ func TestLightingSurface(t *testing.T) {
 			eng.MatterDescribe().SelfReported, eng.MatterDescribe().Reportable)
 	}
 	called := false
-	eng.OnMatterValueChanged(func() { called = true })()
+	eng.OnMatterValueChanged(func(context.Context) { called = true })()
 	if called {
 		t.Error("the host-notifier hop fired under the engine")
 	}

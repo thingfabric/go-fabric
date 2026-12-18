@@ -49,13 +49,13 @@ var (
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] through the
 // port's own.
-func (s notifyingPortSource) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+func (s notifyingPortSource) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	return s.n.OnMatterValueChanged(cb)
 }
 
-func (s portSource) CurrentLevel() (uint8, bool) { return s.p.CurrentLevel() }
-func (s portSource) Options() uint8              { return uint8(s.p.Options()) }
-func (s portSource) OnLevel() (uint8, bool)      { return s.p.OnLevel() }
+func (s portSource) CurrentLevel(ctx context.Context) (uint8, bool) { return s.p.CurrentLevel(ctx) }
+func (s portSource) Options(ctx context.Context) uint8              { return uint8(s.p.Options(ctx)) }
+func (s portSource) OnLevel(ctx context.Context) (uint8, bool)      { return s.p.OnLevel(ctx) }
 
 func (s portSource) SetOptions(ctx context.Context, options uint8) error {
 	return s.p.SetOptions(ctx, lvldef.OptionsBitmap(options))
@@ -115,7 +115,7 @@ var _ source = nativeDriven{}
 // drivenSource is the NativeSource the server drives directly.
 func (n *NativeSource) drivenSource() source { return nativeDriven{n} }
 
-func (w nativeDriven) Options() uint8 { return w.optionsDriven() }
+func (w nativeDriven) Options(context.Context) uint8 { return w.optionsDriven() }
 
 func (w nativeDriven) SetOptions(ctx context.Context, options uint8) error {
 	return w.setOptionsDriven(ctx, options)
@@ -154,7 +154,9 @@ func (w nativeDriven) StopWithOnOff(ctx context.Context, req lvldef.StopRequest)
 }
 
 // Options implements [lvldef.LevelSource]: the stored OptionsBitmap.
-func (n *NativeSource) Options() lvldef.OptionsBitmap { return lvldef.OptionsBitmap(n.optionsDriven()) }
+func (n *NativeSource) Options(context.Context) lvldef.OptionsBitmap {
+	return lvldef.OptionsBitmap(n.optionsDriven())
+}
 
 // SetOptions implements [lvldef.LevelSource]: the server has checked the bitmap.
 func (n *NativeSource) SetOptions(ctx context.Context, options lvldef.OptionsBitmap) error {

@@ -41,7 +41,7 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}
 	}
-	if _, ok := (modeSource{s}).MatterAttribute(0xFFF0); ok {
+	if _, ok := (modeSource{s}).MatterAttribute(context.Background(), 0xFFF0); ok {
 		t.Error("the store's source answers an attribute the server does not serve")
 	}
 	if changedIDs, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), rvcrunmode.AttrCurrentMode, uint8(0)); (len(changedIDs) > 0) || err == nil {
@@ -83,7 +83,7 @@ func TestHostHandlerAndEvents(t *testing.T) {
 	}
 	s.SetEndpoint(3)
 	s.SetMatterEventEmitter(nil)
-	if s.EmitEvent(0, nil) == nil {
+	if s.EmitEvent(context.Background(), 0, nil) == nil {
 		t.Error("an event ModeBase does not define was emitted")
 	}
 }

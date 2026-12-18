@@ -118,7 +118,7 @@ func TestSetActivePresetRequest(t *testing.T) {
 	if err := activate(t, srv, []byte{1}); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetOccupiedCoolingSetpoint(2800)
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 2800)
 	if h := srv.ActivePresetHandle(); h != nil {
 		t.Errorf("active handle %x after an inbound setpoint, want null", h)
 	}
@@ -181,7 +181,7 @@ func TestOccupancySetpointsInEffect(t *testing.T) {
 		t.Errorf("active handle %x after a write of the unoccupied pair, want null", h)
 	}
 
-	srv.SetOccupied(true)
+	srv.SetOccupied(context.Background(), true)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); v != uint8(1) {
 		t.Errorf("Occupancy %v, want 1", v)
 	}
@@ -367,7 +367,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after a limit write that moved the setpoint in effect, want 01", h)
 	}
 	// The application's limit change moves it again and keeps the preset.
-	if err := srv.SetAttributes(specbase.Values{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2050 {
@@ -377,7 +377,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after the application's limit change moved the setpoint, want 01", h)
 	}
 	// Its direct write of the setpoint ends the preset.
-	if err := srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {

@@ -96,7 +96,10 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 		t.Parallel()
 		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
 		var reported [][]datatype.AttributeID
-		s.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; reported = append(reported, ids) })
+		s.OnAttributeChange(func(_ context.Context, change contract.Change) {
+			ids := change.Attributes
+			reported = append(reported, ids)
+		})
 		if _, err := s.MatterWrite(ctx, attrOccupiedHeating, int16(2500)); err != nil {
 			t.Fatal(err)
 		}

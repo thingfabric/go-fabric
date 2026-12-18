@@ -436,7 +436,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 
 	s.quiet = map[datatype.AttributeID]*cluster.Quieter{}
 	for _, id := range quietAttributes {
-		s.quiet[id] = &cluster.Quieter{Report: func() { s.changes.ReportFrom(contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
+		s.quiet[id] = &cluster.Quieter{Report: func(ctx context.Context) { s.changes.ReportFrom(ctx, contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
 	}
 	s.engine = transition.New(transition.Config{
 		Manage:       cfg.ManageTransitions,
@@ -456,7 +456,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 			return s.st.property(name)
 		},
 		Apply:                s.applyChanges,
-		RemainingTimeChanged: func() { s.changes.NotifyFrom(contract.OriginCommand, ccdef.AttrRemainingTime) },
+		RemainingTimeChanged: func() { s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, ccdef.AttrRemainingTime) },
 		Settled: func(name string) {
 			if q := s.quiet[propAttribute[name]]; q != nil {
 				q.EmitNow()
@@ -498,9 +498,11 @@ func (s *ColorControlServer) initializeColorTemperature() {
 // them, and then StartUpColorTemperatureMireds applied again where New
 // applies it ([ColorControlServer.initializeColorTemperature]), so the
 // server starts as New would have started it with the kept values. The
-// server is not served yet: nothing more is reported.
-func (s *ColorControlServer) RestoreAttributes(patch specserver.Patch) error {
-	if err := s.SetAttributes(patch); err != nil {
+// server is not served yet: nothing more is reported. ctx is the
+// restoring caller's, entered as a host call by
+// [ColorControlServer.SetAttributes].
+func (s *ColorControlServer) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
+	if err := s.SetAttributes(ctx, patch); err != nil {
 		return err
 	}
 	if s.has(ccdef.FeatureColorTemperature) {
@@ -737,7 +739,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	// Datasource.ts:1486-1492, and postCommit emits it, :1302-1317, at
 	// db021da0).
 	if changed {
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), attrID)
+		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	}
 	return changed, nil
 }

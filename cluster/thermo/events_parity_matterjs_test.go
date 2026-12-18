@@ -56,7 +56,7 @@ type payloadRecorder struct {
 	events []emitted
 }
 
-func (r *payloadRecorder) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *payloadRecorder) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, emitted{endpoint, uint32(event), data})
@@ -160,7 +160,7 @@ func (c *eventsCase) record() { _ = c.rec.take() }
 // LocalTemperature.
 func (c *eventsCase) setTemperature(t *testing.T, v *int16) {
 	t.Helper()
-	c.srv.SetLocalTemperature(v)
+	c.srv.SetLocalTemperature(context.Background(), v)
 }
 
 func temp(v int16) *int16 { return &v }
@@ -319,7 +319,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			c.srv.SetSystemMode(tdef.SystemModeHeat)
+			c.srv.SetSystemMode(context.Background(), tdef.SystemModeHeat)
 			got := c.rec.of(uint32(tdef.EventSystemModeChange))
 			if len(got) != 1 {
 				t.Fatalf("SystemModeChange %+v, want one", got)
@@ -333,7 +333,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			c.srv.SetSystemMode(tdef.SystemModeAuto)
+			c.srv.SetSystemMode(context.Background(), tdef.SystemModeAuto)
 			if got := c.rec.of(uint32(tdef.EventSystemModeChange)); len(got) != 0 {
 				t.Fatalf("SystemModeChange %+v, want none", got)
 			}
@@ -364,7 +364,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			c := onlineEvents(t, basicConfig())
 			c.record()
 			for range 2 {
-				if err := c.srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); err != nil {
+				if err := c.srv.SetThermostatRunningMode(context.Background(), tdef.ThermostatRunningModeHeat); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -381,7 +381,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat)}); err != nil {
 				t.Fatal(err)
 			}
 			got := c.rec.of(uint32(tdef.EventRunningModeChange))
@@ -398,8 +398,8 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			state := tdef.RelayStateBitmap(0)
 			c := onlineEvents(t, basicConfig(func(cfg *thermo.ThermostatConfig) { cfg.ThermostatRunningState = &state }))
 			c.record()
-			c.srv.SetThermostatRunningState(tdef.RelayStateHeat)
-			c.srv.SetThermostatRunningState(tdef.RelayStateHeat)
+			c.srv.SetThermostatRunningState(context.Background(), tdef.RelayStateHeat)
+			c.srv.SetThermostatRunningState(context.Background(), tdef.RelayStateHeat)
 			got := c.rec.of(uint32(tdef.EventRunningStateChange))
 			if len(got) != 1 {
 				t.Fatalf("RunningStateChange %+v, want one", got)
@@ -417,8 +417,8 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			occupied := true
 			c := onlineEvents(t, fullConfig(func(cfg *thermo.ThermostatConfig) { cfg.Occupied = &occupied }))
 			c.record()
-			c.srv.SetOccupied(false)
-			c.srv.SetOccupied(false)
+			c.srv.SetOccupied(context.Background(), false)
+			c.srv.SetOccupied(context.Background(), false)
 			got := c.rec.of(uint32(tdef.EventOccupancyChange))
 			if len(got) != 1 {
 				t.Fatalf("OccupancyChange %+v, want one", got)
@@ -449,7 +449,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 					cfg.InitialUnoccupiedHeatingSetpoint, cfg.InitialUnoccupiedCoolingSetpoint = temp(1900), temp(2700)
 				}))
 				c.record()
-				if err := c.srv.SetAttributes(specbase.Values{tc.attrID: tc.current}); err != nil {
+				if err := c.srv.SetAttributes(context.Background(), specbase.Values{tc.attrID: tc.current}); err != nil {
 					t.Fatal(err)
 				}
 				got := c.rec.of(uint32(tdef.EventSetpointChange))
@@ -471,7 +471,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, fullConfig(func(cfg *thermo.ThermostatConfig) { cfg.InitialUnoccupiedHeatingSetpoint = temp(1900) }))
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrUnoccupiedHeatingSetpoint: int16(1950)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrUnoccupiedHeatingSetpoint: int16(1950)}); err != nil {
 				t.Fatal(err)
 			}
 			got := c.rec.of(uint32(tdef.EventSetpointChange))
@@ -508,7 +508,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, configBase(tdef.FeatureHeating|tdef.FeatureEvents, heatingOnly))
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2100)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2100)}); err != nil {
 				t.Fatal(err)
 			}
 			got := c.rec.of(uint32(tdef.EventSetpointChange))
@@ -524,7 +524,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, configBase(tdef.FeatureCooling|tdef.FeatureEvents, func(cfg *thermo.ThermostatConfig) { cfg.InitialCoolingSetpoint = 2600 }))
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedCoolingSetpoint: int16(2500)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupiedCoolingSetpoint: int16(2500)}); err != nil {
 				t.Fatal(err)
 			}
 			got := c.rec.of(uint32(tdef.EventSetpointChange))
@@ -540,7 +540,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, fullConfig())
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
 				t.Fatal(err)
 			}
 			if got := c.rec.of(uint32(tdef.EventSetpointChange)); len(got) != 0 {
@@ -552,7 +552,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2100)}); err != nil {
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupiedHeatingSetpoint: int16(2100)}); err != nil {
 				t.Fatal(err)
 			}
 			got := c.rec.of(uint32(tdef.EventSetpointChange))
@@ -705,13 +705,13 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		t.Run("generates one event per change of the active schedule", func(t *testing.T) {
 			t.Parallel()
 			c := onlineEvents(t, fullConfig())
-			if err := c.srv.SetSchedules([]tdef.ScheduleStruct{newSchedule()}); err != nil {
+			if err := c.srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule()}); err != nil {
 				t.Fatal(err)
 			}
 			handle := c.srv.Schedules()[0].ScheduleHandle.Value
 			c.record()
 			for range 2 {
-				if err := c.srv.SetActiveScheduleHandle(handle); err != nil {
+				if err := c.srv.SetActiveScheduleHandle(context.Background(), handle); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -734,7 +734,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			t.Parallel()
 			c := onlineEvents(t, basicConfig())
 			c.record()
-			c.srv.SetMeasuredTemperature(temp(2000))
+			c.srv.SetMeasuredTemperature(context.Background(), temp(2000))
 			wantTemperatures(t, c, temp(2000))
 		})
 
@@ -815,7 +815,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 		})
 
 		configured := func(srv *thermo.ThermostatServer) {
-			if err := srv.SetAttributes(specbase.Values{tdef.AttrLocalTemperature: int16(2000)}); err != nil {
+			if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrLocalTemperature: int16(2000)}); err != nil {
 				panic(err)
 			}
 		}
@@ -1006,7 +1006,7 @@ func TestParityMatterJS_ThermostatEventsTest(t *testing.T) { //nolint:funlen,goc
 			}))
 			c.record()
 			log.capture()
-			if err := c.srv.SetAttributes(specbase.Values{
+			if err := c.srv.SetAttributes(context.Background(), specbase.Values{
 				tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrOccupiedHeatingSetpoint: int16(2100), tdef.AttrLocalTemperature: int16(2000),
 			}); err != nil {
 				t.Fatal(err)

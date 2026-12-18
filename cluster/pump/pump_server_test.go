@@ -29,7 +29,7 @@ type device struct {
 	control []pumpdef.ControlModeEnum
 }
 
-func (d *device) PumpState() pumpdef.State {
+func (d *device) PumpState(context.Context) pumpdef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -64,7 +64,7 @@ func (d *device) SetLifetimeEnergyConsumed(_ context.Context, e *uint32) error {
 // plain has only the mandatory port.
 type plain struct{ d *device }
 
-func (p plain) PumpState() pumpdef.State { return p.d.PumpState() }
+func (p plain) PumpState(ctx context.Context) pumpdef.State { return p.d.PumpState(ctx) }
 func (p plain) SetOperationMode(ctx context.Context, m pumpdef.OperationModeEnum) error {
 	return p.d.SetOperationMode(ctx, m)
 }
@@ -79,7 +79,7 @@ type recorder struct {
 	}
 }
 
-func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, struct {
@@ -343,7 +343,7 @@ func TestLifetimeCounterWrites(t *testing.T) {
 func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	t.Parallel()
 	srv := newFull(t, &device{})
-	if err := srv.EmitEvent(pumpdef.EventDryRunning, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), pumpdef.EventDryRunning, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before an emitter is wired: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
@@ -355,13 +355,13 @@ func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	if got := srv.Endpoint(); got != 4 {
 		t.Errorf("Endpoint after SetEndpoint(4) = %d, want 4", got)
 	}
-	if err := srv.EmitEvent(pumpdef.EventDryRunning, nil); err != nil {
+	if err := srv.EmitEvent(context.Background(), pumpdef.EventDryRunning, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEvent(pumpdef.EventSupplyVoltageLow, nil); err != nil {
+	if err := srv.EmitEvent(context.Background(), pumpdef.EventSupplyVoltageLow, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.EmitEvent(pumpdef.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
+	if err := srv.EmitEvent(context.Background(), pumpdef.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
 		t.Errorf("undeclared event: %v", err)
 	}
 	if len(rec.events) != 2 {

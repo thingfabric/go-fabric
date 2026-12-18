@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -365,7 +366,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, pr
 	s.mu.Unlock()
 	// Presets is computed from persistedPresets, whose change announces it
 	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1508-1510).
-	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrPresets)
 	return nil
 }
 
@@ -389,8 +390,10 @@ func (s *ThermostatServer) commitPresets(ctx context.Context, staged []tdef.Pres
 // handle, a built-in preset and the active preset cannot be removed, and
 // the result is saved to the [tdef.PresetStore] and announced. The error is the
 // refusal, with its IM status. presets is not modified.
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
 func (s *ThermostatServer) SetPresets(ctx context.Context, presets []tdef.PresetStruct) error {
-	return s.setPresets(ctx, nil, presets)
+	return s.setPresets(hostcall.Enter(ctx), nil, presets)
 }
 
 // setPresets is [ThermostatServer.SetPresets] as a part of the host set tx collects
@@ -426,8 +429,10 @@ func (s *ThermostatServer) ActivePresetHandle() []byte {
 // SetActivePresetHandle sets ActivePresetHandle locally (nil for null) — a
 // local state change in matter.js, held to the attribute's "max 16" and
 // nothing else; it is saved and announced.
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
 func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []byte) error {
-	return s.setActivePresetHandle(ctx, nil, handle)
+	return s.setActivePresetHandle(hostcall.Enter(ctx), nil, handle)
 }
 
 // setActivePresetHandle is [ThermostatServer.SetActivePresetHandle] as a part of the host set tx collects
@@ -466,7 +471,11 @@ func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *change
 // (setActivePresetRequest: handleSetActivePresetRequest, :523-538, then
 // #applyPresetSetpoints, :556-567); the preset staying active is the
 // method's documented contract (:505-521).
+//
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it; the [Sink] and the [tdef.PresetStore] get the entered context.
 func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) error {
+	ctx = hostcall.Enter(ctx)
 	if s.features&tdef.FeaturePresets == 0 {
 		return spec.Errorf(contract.StatusUnsupportedCommand, "thermo: SetActivePresetRequest needs the Presets feature")
 	}
@@ -509,7 +518,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx
 	s.activePresetHandle = handle
 	reevaluate = s.trackOverrideLocked(handle, false)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	return previous, true, reevaluate, nil
 }
 
@@ -560,7 +569,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	if err != nil {
 		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 	}
-	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	// The cleared handle is a change of ActivePresetHandle: its event.
 	s.emitActivePresetChange(ctx, previous, nil)
 	return reevaluate
@@ -692,7 +701,7 @@ func (s *ThermostatServer) limitCoveringStored(name string, limit uint8, require
 // normalised — saved; then an ActivePresetHandle that matches no preset is
 // cleared with a warning.
 func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
-	ctx := context.Background()
+	ctx := context.Background() // no request: construction
 	if v, err := s.inst.CheckValue(tdef.AttrNumberOfPresets, cfg.NumberOfPresets, nil); err != nil {
 		return fmt.Errorf("%w: NumberOfPresets: %w", ErrPresets, err)
 	} else if n, ok := v.(uint64); ok {

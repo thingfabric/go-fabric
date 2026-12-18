@@ -157,7 +157,7 @@ func readReason(t *testing.T, srv *thermo.ThermostatServer) *uint16 {
 func recordChanges(srv *thermo.ThermostatServer) func() []datatype.AttributeID {
 	var mu sync.Mutex
 	var ids []datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		ids = append(ids, c.Attributes...)
 		mu.Unlock()
@@ -278,7 +278,7 @@ func (c *suggestCase) activate(handle []byte) {
 // set is ctx.set: the application's change, its re-evaluation settled.
 func (c *suggestCase) set(values map[datatype.AttributeID]any) {
 	c.t.Helper()
-	if err := c.srv.SetAttributes(specbase.Values(values)); err != nil {
+	if err := c.srv.SetAttributes(context.Background(), specbase.Values(values)); err != nil {
 		c.t.Fatalf("SetAttributes %v: %v", values, err)
 	}
 	c.settle()
@@ -1294,13 +1294,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				}
 				t.Run("keeps the preset on a write of "+inactiveName+" and leaves it on a write of "+activeName, func(t *testing.T) {
 					srv := occupancyOnline(t, occupied)
-					if err := srv.SetAttributes(specbase.Values{inactive: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(context.Background(), specbase.Values{inactive: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); !bytes.Equal(h, presetA) {
 						t.Errorf("ActivePresetHandle %x after a write of %s, want %x", h, inactiveName, presetA)
 					}
-					if err := srv.SetAttributes(specbase.Values{active: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(context.Background(), specbase.Values{active: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); h != nil {
@@ -1454,7 +1454,7 @@ type activePresetEvents struct {
 	events []tdef.ActivePresetChangeEvent
 }
 
-func (r *activePresetEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *activePresetEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	if event != tdef.EventActivePresetChange {
 		return
 	}

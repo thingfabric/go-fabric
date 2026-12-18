@@ -14,9 +14,13 @@ import (
 // heldSource answers the reads of the specserver.Server a self-held server
 // routes its commands through ([newHeld]) from the server's own state:
 // the attributes a request's or a response's conformance names.
-type heldSource func(attrID datatype.AttributeID) (any, bool)
+type heldSource func(ctx context.Context, attrID datatype.AttributeID) (any, bool)
 
-func (h heldSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) { return h(attrID) }
+// MatterAttribute implements [specserver.Source]: the read runs under the
+// reading operation's ctx.
+func (h heldSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return h(ctx, attrID)
+}
 
 // newHeld builds the specserver.Server a self-held server that keeps its own
 // state routes MatterInvoke through with [specserver.InvokeHeld] (review II,
@@ -25,7 +29,7 @@ func (h heldSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) { r
 // server's own logic, which runs when the host registered no handler. The
 // request is admitted, and the response checked, with the server's
 // attributes resolving the names their conformance takes.
-func newHeld(def *spec.Cluster, opts specserver.Selection, read func(datatype.AttributeID) (any, bool), invoke func(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error)) (*specserver.Server, error) {
+func newHeld(def *spec.Cluster, opts specserver.Selection, read func(context.Context, datatype.AttributeID) (any, bool), invoke func(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error)) (*specserver.Server, error) {
 	// Every command id of the definition: a response id is never
 	// dispatched (the instance accepts requests only), and one that shares
 	// a request's id maps to the same handler.

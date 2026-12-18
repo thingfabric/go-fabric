@@ -65,7 +65,9 @@ func TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep(t *testing.T) {
 		}
 		srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
 		hostDone := make(chan error, 1)
-		go func() { hostDone <- srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1) }()
+		go func() {
+			hostDone <- srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1)
+		}()
 		<-settings.first
 		writeDone := make(chan error, 1)
 		go func() {

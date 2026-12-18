@@ -27,7 +27,7 @@ func TestMatterCloseStopsTheEndTimeThrottle(t *testing.T) {
 	var q contract.Lifecycle = srv
 	seen := notifications(srv)
 	for _, v := range []uint32{100, 200} { // from null at once, the increase held back
-		if err := srv.SetEstimatedEndTime(&v); err != nil {
+		if err := srv.SetEstimatedEndTime(context.Background(), &v); err != nil {
 			t.Fatal(err)
 		}
 	}

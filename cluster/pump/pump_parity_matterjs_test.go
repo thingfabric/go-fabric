@@ -193,7 +193,7 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(0)
 	for _, id := range all {
-		if err := srv.EmitEvent(id, nil); err != nil {
+		if err := srv.EmitEvent(context.Background(), id, nil); err != nil {
 			t.Fatalf("EmitEvent(0x%02X): %v", id, err)
 		}
 	}

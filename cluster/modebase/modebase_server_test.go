@@ -267,7 +267,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	c := &changer{}
 	srv := newRun(t, c)
 	var notes [][]datatype.AttributeID
-	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 
 	// The current mode: Success, the device is not asked.
 	if r := change(t, srv, 0); r != (modeResponse{Status: 0}) || len(c.asked) != 0 {
@@ -335,14 +335,14 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 	t.Parallel()
 	srv := newRun(t, &changer{})
 	var notes int
-	srv.OnAttributeChange(func(contract.Change) { notes++ })
-	if err := srv.SetCurrentMode(7); !errors.Is(err, modebase.ErrUnsupportedMode) {
+	srv.OnAttributeChange(func(context.Context, contract.Change) { notes++ })
+	if err := srv.SetCurrentMode(context.Background(), 7); !errors.Is(err, modebase.ErrUnsupportedMode) {
 		t.Errorf("unsupported mode: %v", err)
 	}
-	if err := srv.SetCurrentMode(0); err != nil || notes != 0 {
+	if err := srv.SetCurrentMode(context.Background(), 0); err != nil || notes != 0 {
 		t.Errorf("same mode: %v, %d notes", err, notes)
 	}
-	if err := srv.SetCurrentMode(2); err != nil || notes != 1 || current(srv) != 2 {
+	if err := srv.SetCurrentMode(context.Background(), 2); err != nil || notes != 1 || current(srv) != 2 {
 		t.Errorf("out-of-band change: %v, %d notes", err, notes)
 	}
 	var sce im.StatusCodeError
@@ -352,7 +352,7 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusUnsupportedAttribute {
 		t.Errorf("StartUpMode write: %v", err)
 	}
-	if err := srv.SetCurrentMode(1); err != nil || notes != 2 {
+	if err := srv.SetCurrentMode(context.Background(), 1); err != nil || notes != 2 {
 		t.Errorf("an out-of-band change: %v, %d notes, want 2", err, notes)
 	}
 }

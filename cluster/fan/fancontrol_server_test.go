@@ -47,7 +47,7 @@ type fanSettings struct {
 	SpeedSetting   *fanSetting
 }
 
-func (d *device) FanState() fandef.State {
+func (d *device) FanState(context.Context) fandef.State {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.st
@@ -118,7 +118,7 @@ func (d *device) last() fanSettings {
 // plainDevice is the port without a stepper of its own.
 type plainDevice struct{ d *device }
 
-func (p plainDevice) FanState() fandef.State { return p.d.FanState() }
+func (p plainDevice) FanState(ctx context.Context) fandef.State { return p.d.FanState(ctx) }
 func (p plainDevice) ApplyFanSettings(ctx context.Context, patch fandef.Patch) error {
 	return p.d.ApplyFanSettings(ctx, patch)
 }

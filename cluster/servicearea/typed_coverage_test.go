@@ -38,7 +38,7 @@ func TestSetAttributesAppliesEveryHeldAttribute(t *testing.T) {
 
 	srv := newServer(t, vacuum(&device{}))
 	seen := notifications(srv)
-	err := srv.SetAttributes(specbase.Values{
+	err := srv.SetAttributes(context.Background(), specbase.Values{
 		sa.AttrSupportedMaps:    spec.List[sa.MapStruct]{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
 		sa.AttrSupportedAreas:   []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
 		sa.AttrSelectedAreas:    []uint32{7, 10},
@@ -74,13 +74,13 @@ func TestSetAttributesAppliesEveryHeldAttribute(t *testing.T) {
 	}
 
 	// An empty list is accepted, and an empty map changes nothing.
-	if err := srv.SetAttributes(specbase.Values{sa.AttrSelectedAreas: []uint32{}, sa.AttrProgress: []sa.ProgressStruct{}}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrSelectedAreas: []uint32{}, sa.AttrProgress: []sa.ProgressStruct{}}); err != nil {
 		t.Fatalf("SetAttributes(empty lists): %v", err)
 	}
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); len(got) != 0 {
 		t.Errorf("SelectedAreas %v, want empty", got)
 	}
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Errorf("SetAttributes(specbase.Values(nil)) = %v", err)
 	}
 }
@@ -93,10 +93,10 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	cfg := vacuum(&device{})
 	cfg.InitialCurrentArea = ptr[uint32](7)
 	srv := newServer(t, cfg)
-	if err := srv.SetEstimatedEndTime(ptr[uint32](500)); err != nil {
+	if err := srv.SetEstimatedEndTime(context.Background(), ptr[uint32](500)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(specbase.Values{sa.AttrCurrentArea: nil}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrCurrentArea: nil}); err != nil {
 		t.Fatalf("SetAttributes: %v", err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrCurrentArea); v != nil {
@@ -106,10 +106,10 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 		t.Errorf("EstimatedEndTime %v, want null", v)
 	}
 
-	if err := srv.SetAttributes(specbase.Values{sa.AttrEstimatedEndTime: uint32(40)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrEstimatedEndTime: uint32(40)}); err != nil {
 		t.Fatalf("SetAttributes(EstimatedEndTime): %v", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{sa.AttrEstimatedEndTime: nil}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrEstimatedEndTime: nil}); err != nil {
 		t.Fatalf("SetAttributes(EstimatedEndTime null): %v", err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrEstimatedEndTime); v != nil {
@@ -121,7 +121,7 @@ func TestSetAttributesNullCurrentAreaResetsTheEstimate(t *testing.T) {
 	plain.EstimatedEndTime = false
 	plain.InitialCurrentArea = ptr[uint32](7)
 	psrv := newServer(t, plain)
-	if err := psrv.SetAttributes(specbase.Values{sa.AttrCurrentArea: nil}); err != nil {
+	if err := psrv.SetAttributes(context.Background(), specbase.Values{sa.AttrCurrentArea: nil}); err != nil {
 		t.Errorf("SetAttributes without EstimatedEndTime: %v", err)
 	}
 }
@@ -136,14 +136,14 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 	before := srv.MatterDataVersion()
 	areasBefore := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas)
 
-	if err := srv.SetAttributes(specbase.Values{0xFFF0: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{0xFFF0: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unknown attribute: %v, want ErrNotServed", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{sa.AttrCurrentArea: "kitchen"}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrCurrentArea: "kitchen"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("CurrentArea of a string: %v, want ErrInvalidValue", err)
 	}
 	// The maps and areas are stored before the selection is refused.
-	err := srv.SetAttributes(specbase.Values{
+	err := srv.SetAttributes(context.Background(), specbase.Values{
 		sa.AttrSupportedMaps:  []sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}},
 		sa.AttrSupportedAreas: []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")},
 		sa.AttrSelectedAreas:  []uint32{99},
@@ -168,7 +168,7 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 		"progress dup":      {sa.AttrProgress: []sa.ProgressStruct{{AreaId: 7}, {AreaId: 7}}},
 		"areas without map": {sa.AttrSupportedAreas: []sa.AreaStruct{area(7, nil, "Kitchen")}},
 	} {
-		if err := srv.SetAttributes(specbase.Values(values)); !errors.Is(err, servicearea.ErrInvalidState) {
+		if err := srv.SetAttributes(context.Background(), specbase.Values(values)); !errors.Is(err, servicearea.ErrInvalidState) {
 			t.Errorf("%s: %v, want ErrInvalidState", name, err)
 		}
 	}
@@ -184,7 +184,7 @@ func TestSetAttributesNeedsTheOptionalAttribute(t *testing.T) {
 	cfg.SupportedMaps = nil
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, nil, "Kitchen")}
 	srv := newServer(t, cfg)
-	if err := srv.SetAttributes(specbase.Values{sa.AttrProgress: []sa.ProgressStruct{{AreaId: 7}}}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{sa.AttrProgress: []sa.ProgressStruct{{AreaId: 7}}}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Progress without PROG: %v, want ErrNotServed", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := newServer(t, vacuum(&device{}))
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }

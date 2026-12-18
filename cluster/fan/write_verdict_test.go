@@ -24,7 +24,7 @@ type laterFan struct {
 	calls int
 }
 
-func (l *laterFan) FanState() fandef.State {
+func (l *laterFan) FanState(context.Context) fandef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st

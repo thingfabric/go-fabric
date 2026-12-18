@@ -38,7 +38,7 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 	s.endsScene = false
 	err := s.invoke(ctx, cmdID, fields)
 	if err != nil {
-		s.rollback(prev, gen)
+		s.rollback(ctx, prev, gen)
 		return nil, err
 	}
 	// The scene ends with the command's success, never before it: a
@@ -59,7 +59,9 @@ func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // matter.js's transaction rolls back every state change of a command
 // that throws. A colour the device reported meanwhile
 // ([ColorControlServer.Set], setGen moved) stands.
-func (s *ColorControlServer) rollback(prev colorState, gen uint64) {
+//
+// The rollback is told under ctx, the failed command's.
+func (s *ColorControlServer) rollback(ctx context.Context, prev colorState, gen uint64) {
 	s.commit.Lock()
 	defer s.commit.Unlock()
 	s.mu.Lock()
@@ -70,7 +72,7 @@ func (s *ColorControlServer) rollback(prev colorState, gen uint64) {
 	}
 	s.st = prev
 	s.mu.Unlock()
-	s.report(nil, contract.OriginCommand, cur, prev)
+	s.report(ctx, nil, contract.OriginCommand, cur, prev)
 }
 
 func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
@@ -493,7 +495,7 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 	}
 	if r.RateX == 0 && r.RateY == 0 {
 		s.stopAllColorMovement()
-		s.endTransitions()
+		s.endTransitions(ctx)
 		return nil
 	}
 	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
@@ -755,7 +757,7 @@ func (s *ColorControlServer) startColorLoopLogic(ctx context.Context, startHue u
 // movement stops where it is and RemainingTime reports 0 — except a running
 // colour loop, which only ColorLoopSet stops, so its transition and the
 // remaining time survive.
-func (s *ColorControlServer) stopMoveStep(_ context.Context, fields any) error {
+func (s *ColorControlServer) stopMoveStep(ctx context.Context, fields any) error {
 	r, err := stopMoveStepFields(fields)
 	if err != nil {
 		return err
@@ -777,6 +779,6 @@ func (s *ColorControlServer) stopMoveStep(_ context.Context, fields any) error {
 	if looping {
 		return nil
 	}
-	s.endTransitions()
+	s.endTransitions(ctx)
 	return nil
 }

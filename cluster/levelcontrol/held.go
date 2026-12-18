@@ -121,8 +121,11 @@ const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateComplete
 // kept across a restart, set as [Server.SetAttributes] sets them, and then
 // StartUpCurrentLevel applied again where New applied it, so the server
 // starts as New would have started it with the kept values.
-func (s *Server) RestoreAttributes(patch specserver.Patch) error {
-	if err := s.SetAttributes(patch); err != nil {
+//
+// ctx is the restoring caller's, entered as a host call
+// (internal/hostcall.Enter) by [Server.SetAttributes].
+func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
+	if err := s.SetAttributes(ctx, patch); err != nil {
 		return err
 	}
 	if s.startUpRule {
@@ -196,21 +199,21 @@ func (h *heldLevel) setLevel(p *uint8) {
 }
 
 // CurrentLevel implements [lvldef.LevelSource].
-func (h *heldLevel) CurrentLevel() (uint8, bool) {
+func (h *heldLevel) CurrentLevel(context.Context) (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.level, h.levelKnown
 }
 
 // Options implements [lvldef.LevelSource].
-func (h *heldLevel) Options() uint8 {
+func (h *heldLevel) Options(context.Context) uint8 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.options
 }
 
 // OnLevel implements [lvldef.LevelSource].
-func (h *heldLevel) OnLevel() (uint8, bool) {
+func (h *heldLevel) OnLevel(context.Context) (uint8, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return levelOf(h.onLevel)
@@ -267,7 +270,7 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 	s.mu.Lock()
 	s.wasOn = s.onOff.OnOff()
 	s.mu.Unlock()
-	n.OnAttributeChange(func(c contract.Change) {
+	n.OnAttributeChange(func(ctx context.Context, c contract.Change) {
 		on := s.onOff.OnOff()
 		s.mu.Lock()
 		turnedOn := on && !s.wasOn
@@ -276,9 +279,9 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		if !turnedOn {
 			return
 		}
-		if onLevel, known := s.held.OnLevel(); known {
+		if onLevel, known := s.held.OnLevel(ctx); known {
 			s.held.setLevel(&onLevel)
-			s.observeLevel(nil, c.Origin)
+			s.observeLevel(ctx, nil, c.Origin)
 		}
 	})
 }

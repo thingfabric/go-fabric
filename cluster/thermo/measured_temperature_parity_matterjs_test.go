@@ -35,21 +35,21 @@ func TestParityMatterJS_MeasuredTemperatureIsCalibrated(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := int16(2150)
-	srv.SetMeasuredTemperature(&m)
+	srv.SetMeasuredTemperature(context.Background(), &m)
 	if got := read(srv); got != int16(2100) {
 		t.Errorf("measured 2150 with calibration -5 reads %v, want 2100", got)
 	}
-	srv.SetLocalTemperature(&m)
+	srv.SetLocalTemperature(context.Background(), &m)
 	if got := read(srv); got != int16(2150) {
 		t.Errorf("the direct setter's 2150 reads %v, want it uncalibrated", got)
 	}
-	srv.SetMeasuredTemperature(nil)
+	srv.SetMeasuredTemperature(context.Background(), nil)
 	if got := read(srv); got != nil {
 		t.Errorf("a null measurement reads %v, want null", got)
 	}
 
 	ltne, _ := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
-	ltne.SetMeasuredTemperature(&m)
+	ltne.SetMeasuredTemperature(context.Background(), &m)
 	if got := read(ltne); got != nil {
 		t.Errorf("a measurement under LTNE reads %v, want null", got)
 	}

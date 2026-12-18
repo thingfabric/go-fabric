@@ -64,15 +64,15 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 		t.Errorf("schedules %+v, want the null BuiltIn taken as false", got)
 	}
 	rec := recordHoldChanges(t, srv)
-	if err := srv.SetActiveScheduleHandle([]byte{0x09}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetActiveScheduleHandle(context.Background(), []byte{0x09}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetActiveScheduleHandle(09): %v, want specserver.ErrInvalidValue", err)
 	}
-	if err := srv.SetActiveScheduleHandle([]byte{0x02}); err != nil {
+	if err := srv.SetActiveScheduleHandle(context.Background(), []byte{0x02}); err != nil {
 		t.Fatal(err)
 	}
 	// Dropping the active schedule and the built-in one, adding a schedule
 	// with a handle of the host's own: accepted, the active handle cleared.
-	if err := srv.SetSchedules([]tdef.ScheduleStruct{builtInSchedule(0x03)}); err != nil {
+	if err := srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{builtInSchedule(0x03)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActiveScheduleHandle(); h != nil {
@@ -89,7 +89,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 		t.Errorf("the setters called the port %d and %d times", n, m)
 	}
 	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
-	if err := plain.SetSchedules(nil); err == nil {
+	if err := plain.SetSchedules(context.Background(), nil); err == nil {
 		t.Error("SetSchedules without MSCH succeeded")
 	}
 }
@@ -103,20 +103,20 @@ func TestHostReplaceOfSchedules(t *testing.T) {
 	t.Parallel()
 	srv := newSchedulesServer(t, schedulesConfig(5, nil))
 	fixed := newSchedule(scHandle([]byte("P1")), scBuiltIn(true))
-	if err := srv.SetSchedules([]tdef.ScheduleStruct{fixed}); err != nil {
+	if err := srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{fixed}); err != nil {
 		t.Fatalf("a new schedule with a fixed handle: %v", err)
 	}
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte("P1")) || !got[0].BuiltIn.Value {
 		t.Fatalf("schedules %+v, want P1, built in", got)
 	}
-	wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), contract.StatusConstraintError, "names no preset")
+	wantStatusCode(t, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{fixed, newSchedule(scHandle([]byte("P2")), scPreset(filled(16, 9)))}), contract.StatusConstraintError, "names no preset")
 	if got := srv.Schedules(); len(got) != 1 {
 		t.Errorf("schedules %+v after a refused replace, want P1 alone", got)
 	}
-	if err := srv.SetActiveScheduleHandle([]byte("P1")); err != nil {
+	if err := srv.SetActiveScheduleHandle(context.Background(), []byte("P1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(scHandle([]byte("P2")))}); err != nil {
+	if err := srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(scHandle([]byte("P2")))}); err != nil {
 		t.Fatalf("a replace dropping the active schedule: %v", err)
 	}
 	if h := srv.ActiveScheduleHandle(); h != nil {
@@ -134,7 +134,7 @@ type confirmingSchedulePort struct {
 func (*confirmingSchedulePort) SetActiveSchedule(context.Context, []byte) error { return nil }
 
 func (c *confirmingSchedulePort) CommitSchedules(_ context.Context, list []tdef.ScheduleStruct) error {
-	c.err = c.srv.SetSchedules(list)
+	c.err = c.srv.SetSchedules(context.Background(), list)
 	return c.err
 }
 
@@ -165,15 +165,15 @@ func TestTypedSetOfSchedules(t *testing.T) {
 	list := []tdef.ScheduleStruct{builtInSchedule(0x07)}
 	list[0].Transitions[0].TransitionTime = 60
 	active := []byte{0x07}
-	if err := typed.Set(tdef.Patch{Schedules: &list, ActiveScheduleHandle: new(spec.ValueOf(active))}); err != nil {
+	if err := typed.Set(context.Background(), tdef.Patch{Schedules: &list, ActiveScheduleHandle: new(spec.ValueOf(active))}); err != nil {
 		t.Fatal(err)
 	}
-	st := typed.Get()
+	st := typed.Get(context.Background())
 	if len(st.Schedules) != 1 || st.Schedules[0].Transitions[0].TransitionTime != 60 || st.ActiveScheduleHandle == nil || !bytes.Equal(*st.ActiveScheduleHandle, active) {
 		t.Errorf("state schedules %+v active %v", st.Schedules, st.ActiveScheduleHandle)
 	}
 	n := uint8(3)
-	if err := typed.Set(tdef.Patch{NumberOfSchedules: &n}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := typed.Set(context.Background(), tdef.Patch{NumberOfSchedules: &n}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set NumberOfSchedules: %v, want specserver.ErrNotHeld", err)
 	}
 }

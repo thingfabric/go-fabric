@@ -103,7 +103,7 @@ func newServer(t *testing.T, cfg servicearea.Config) *servicearea.Server {
 func notifications(srv *servicearea.Server) *[]datatype.AttributeID {
 	var mu sync.Mutex
 	seen := &[]datatype.AttributeID{}
-	srv.OnAttributeReport(func(change contract.Change) {
+	srv.OnAttributeReport(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
 		*seen = append(*seen, ids...)
@@ -275,7 +275,7 @@ func TestSkipArea(t *testing.T) {
 	if err != nil || resp.(sa.SkipAreaResponse).Status != sa.SkipAreaStatusInvalidAreaList {
 		t.Errorf("nothing selected: %+v %v", resp, err)
 	}
-	if err := srv.SetSelectedAreas([]uint32{9}); err != nil {
+	if err := srv.SetSelectedAreas(context.Background(), []uint32{9}); err != nil {
 		t.Fatal(err)
 	}
 	resp, _ = srv.MatterInvoke(ctx, sa.CmdSkipArea, &sa.SkipAreaRequest{SkippedArea: 7})
@@ -326,17 +326,17 @@ func TestInvokeRefusals(t *testing.T) {
 func TestSetters(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))
-	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}); err != nil {
+	if err := srv.SetSupportedMaps(context.Background(), []sa.MapStruct{{MapId: 0, Name: "Ground"}, {MapId: 1, Name: "Upstairs"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}); !errors.Is(err, servicearea.ErrInvalidState) {
+	if err := srv.SetSupportedMaps(context.Background(), []sa.MapStruct{{MapId: 0, Name: "A"}, {MapId: 0, Name: "B"}}); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("duplicate MapID: %v", err)
 	}
 	areas := []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(10, ptr[uint32](1), "Bedroom")}
-	if err := srv.SetSupportedAreas(areas); err != nil {
+	if err := srv.SetSupportedAreas(context.Background(), areas); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetSupportedAreas([]sa.AreaStruct{area(7, nil, "Kitchen")}); !errors.Is(err, servicearea.ErrInvalidState) {
+	if err := srv.SetSupportedAreas(context.Background(), []sa.AreaStruct{area(7, nil, "Kitchen")}); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("null MapID next to maps: %v", err)
 	}
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || got[1].AreaId != 10 {
@@ -345,19 +345,19 @@ func TestSetters(t *testing.T) {
 	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 2 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
-	if err := srv.SetSelectedAreas([]uint32{9}); err == nil {
+	if err := srv.SetSelectedAreas(context.Background(), []uint32{9}); err == nil {
 		t.Error("a removed area was selected")
 	}
-	if err := srv.SetCurrentArea(ptr[uint32](9)); err == nil {
+	if err := srv.SetCurrentArea(context.Background(), ptr[uint32](9)); err == nil {
 		t.Error("an unsupported CurrentArea was accepted")
 	}
-	if err := srv.SetProgress([]sa.ProgressStruct{{AreaId: 9}}); err == nil {
+	if err := srv.SetProgress(context.Background(), []sa.ProgressStruct{{AreaId: 9}}); err == nil {
 		t.Error("an unsupported Progress entry was accepted")
 	}
-	if err := srv.SetProgress([]sa.ProgressStruct{{AreaId: 10, Status: sa.OperationalStatusOperating}}); err != nil {
+	if err := srv.SetProgress(context.Background(), []sa.ProgressStruct{{AreaId: 10, Status: sa.OperationalStatusOperating}}); err != nil {
 		t.Error(err)
 	}
-	if err := srv.SetCurrentArea(ptr[uint32](10)); err != nil {
+	if err := srv.SetCurrentArea(context.Background(), ptr[uint32](10)); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[uint32](t, srv, sa.AttrCurrentArea); got != 10 {
@@ -366,16 +366,16 @@ func TestSetters(t *testing.T) {
 
 	// The setters of elements the server does not serve are refused.
 	bare := newServer(t, servicearea.Config{Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall")}})
-	if err := bare.SetSupportedMaps(nil); !errors.Is(err, servicearea.ErrConfig) {
+	if err := bare.SetSupportedMaps(context.Background(), nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetSupportedMaps without MAPS: %v", err)
 	}
-	if err := bare.SetProgress(nil); !errors.Is(err, servicearea.ErrConfig) {
+	if err := bare.SetProgress(context.Background(), nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetProgress without PROG: %v", err)
 	}
-	if err := bare.SetCurrentArea(nil); !errors.Is(err, servicearea.ErrConfig) {
+	if err := bare.SetCurrentArea(context.Background(), nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetCurrentArea unserved: %v", err)
 	}
-	if err := bare.SetEstimatedEndTime(nil); !errors.Is(err, servicearea.ErrConfig) {
+	if err := bare.SetEstimatedEndTime(context.Background(), nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetEstimatedEndTime unserved: %v", err)
 	}
 	if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrCurrentArea); ok {
@@ -384,9 +384,9 @@ func TestSetters(t *testing.T) {
 	if v, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); !ok || v != sa.Revision {
 		t.Errorf("ClusterRevision %v", v)
 	}
-	bare.RemoveSupportedMapsEntry(0) // no maps: nothing to do
+	bare.RemoveSupportedMapsEntry(context.Background(), 0) // no maps: nothing to do
 	empty := newServer(t, servicearea.Config{Selector: &device{}})
-	empty.RemoveSupportedAreasEntry(1) // no areas: nothing to do
+	empty.RemoveSupportedAreasEntry(context.Background(), 1) // no areas: nothing to do
 }
 
 // TestEstimatedEndTime follows matter.js's shouldEmit (:57-71) and the
@@ -409,29 +409,29 @@ func TestEstimatedEndTime(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrEstimatedEndTime); v != nil {
 		t.Errorf("EstimatedEndTime starts at %v, want null", v)
 	}
-	if err := srv.SetEstimatedEndTime(ptr[uint32](1000)); err != nil {
+	if err := srv.SetEstimatedEndTime(context.Background(), ptr[uint32](1000)); err != nil {
 		t.Fatal(err)
 	}
 	if count() != 1 {
 		t.Fatalf("from null: %d reports", count())
 	}
-	_ = srv.SetEstimatedEndTime(ptr[uint32](1000)) // equal: nothing
-	_ = srv.SetEstimatedEndTime(ptr[uint32](900))  // decrease: now
+	_ = srv.SetEstimatedEndTime(context.Background(), ptr[uint32](1000)) // equal: nothing
+	_ = srv.SetEstimatedEndTime(context.Background(), ptr[uint32](900))  // decrease: now
 	if count() != 2 {
 		t.Errorf("decrease: %d reports", count())
 	}
-	_ = srv.SetEstimatedEndTime(ptr[uint32](950)) // increase: throttled
+	_ = srv.SetEstimatedEndTime(context.Background(), ptr[uint32](950)) // increase: throttled
 	if count() != 2 {
 		t.Errorf("an increase inside the interval reported at once")
 	}
 	if got := read[uint32](t, srv, sa.AttrEstimatedEndTime); got != 950 {
 		t.Errorf("a throttled value reads %v", got)
 	}
-	_ = srv.SetEstimatedEndTime(ptr[uint32](0)) // to 0: now
+	_ = srv.SetEstimatedEndTime(context.Background(), ptr[uint32](0)) // to 0: now
 	if count() != 3 {
 		t.Errorf("to 0: %d reports", count())
 	}
-	if err := srv.SetCurrentArea(nil); err != nil {
+	if err := srv.SetCurrentArea(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrEstimatedEndTime); v != nil {
@@ -469,11 +469,11 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 			t.Fatalf("%s: %d reports, want %d", when, n, reports)
 		}
 	}
-	if err := srv.SetEstimatedEndTime(ptr[uint32](1000)); err != nil {
+	if err := srv.SetEstimatedEndTime(context.Background(), ptr[uint32](1000)); err != nil {
 		t.Fatal(err)
 	}
 	step("from null, reported at once", 1, 1)
-	if err := srv.SetEstimatedEndTime(ptr[uint32](1050)); err != nil {
+	if err := srv.SetEstimatedEndTime(context.Background(), ptr[uint32](1050)); err != nil {
 		t.Fatal(err)
 	}
 	step("an increase the throttle holds", 2, 1)
@@ -494,10 +494,10 @@ func TestRemoveEntries(t *testing.T) {
 	cfg.Progress = []sa.ProgressStruct{{AreaId: 7}, {AreaId: 9}, {AreaId: 10}}
 	cfg.InitialCurrentArea = ptr[uint32](7)
 	srv := newServer(t, cfg)
-	_ = srv.SetEstimatedEndTime(ptr[uint32](500))
+	_ = srv.SetEstimatedEndTime(context.Background(), ptr[uint32](500))
 	before := srv.MatterDataVersion()
 
-	srv.RemoveSupportedAreasEntry(7)
+	srv.RemoveSupportedAreasEntry(context.Background(), 7)
 	if got := read[[]uint32](t, srv, sa.AttrSelectedAreas); !slices.Equal(got, []uint32{9, 10}) {
 		t.Errorf("SelectedAreas %v", got)
 	}
@@ -514,15 +514,15 @@ func TestRemoveEntries(t *testing.T) {
 		t.Error("a removal did not bump the data version")
 	}
 
-	srv.RemoveSupportedMapsEntry(0) // takes area 9, the one left on map 0
+	srv.RemoveSupportedMapsEntry(context.Background(), 0) // takes area 9, the one left on map 0
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 1 || got[0].AreaId != 10 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
 	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 1 || got[0].MapId != 1 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
-	srv.RemoveSupportedMapsEntry(5) // unknown: nothing
-	srv.RemoveSupportedMapsEntry(1)
+	srv.RemoveSupportedMapsEntry(context.Background(), 5) // unknown: nothing
+	srv.RemoveSupportedMapsEntry(context.Background(), 1)
 	if got := read[spec.List[sa.MapStruct]](t, srv, sa.AttrSupportedMaps); len(got) != 0 {
 		t.Errorf("SupportedMaps %+v", got)
 	}
@@ -531,7 +531,7 @@ func TestRemoveEntries(t *testing.T) {
 	cfg = vacuum(&device{})
 	cfg.SupportedMaps = append(slices.Clone(cfg.SupportedMaps), sa.MapStruct{MapId: 3, Name: "Garage"})
 	srv = newServer(t, cfg)
-	srv.RemoveSupportedMapsEntry(3)
+	srv.RemoveSupportedMapsEntry(context.Background(), 3)
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {
 		t.Errorf("SupportedAreas %+v", got)
 	}
@@ -554,13 +554,13 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	srv := newServer(t, cfg)
 
 	stray := []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen"), area(11, ptr[uint32](4), "Shed")}
-	if err := srv.SetSupportedAreas(stray); !errors.Is(err, servicearea.ErrInvalidState) {
+	if err := srv.SetSupportedAreas(context.Background(), stray); !errors.Is(err, servicearea.ErrInvalidState) {
 		t.Errorf("SetSupportedAreas with an area on map 4: %v, want ErrInvalidState", err)
 	}
 
 	// A new maps list without map 1 takes area 10 along, as chip's
 	// RemoveSupportedMap (Fable D2).
-	if err := srv.SetSupportedMaps([]sa.MapStruct{{MapId: 0, Name: "Ground"}}); err != nil {
+	if err := srv.SetSupportedMaps(context.Background(), []sa.MapStruct{{MapId: 0, Name: "Ground"}}); err != nil {
 		t.Fatalf("SetSupportedMaps dropping map 1: %v", err)
 	}
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 || slices.ContainsFunc(got, func(a sa.AreaStruct) bool { return a.AreaId == 10 }) {
@@ -570,7 +570,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 		t.Errorf("SelectedAreas %v, want [7 9]", got)
 	}
 
-	srv.RemoveSupportedMapsEntry(0)
+	srv.RemoveSupportedMapsEntry(context.Background(), 0)
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
 		t.Errorf("SupportedAreas %+v after map 0 went, want none", got)
 	}
@@ -584,7 +584,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	cfg.SupportedMaps = []sa.MapStruct{{MapId: 0, Name: "Ground"}}
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, ptr[uint32](0), "Kitchen")}
 	srv = newServer(t, cfg)
-	if err := srv.SetSupportedMaps(nil); err != nil {
+	if err := srv.SetSupportedMaps(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 0 {
@@ -599,7 +599,7 @@ func TestAreasNameASupportedMap(t *testing.T) {
 	cfg.SupportedAreas = []sa.AreaStruct{area(7, nil, "Kitchen"), area(9, nil, "Hall")}
 	cfg.SelectedAreas = []uint32{9}
 	srv = newServer(t, cfg)
-	if err := srv.SetSupportedMaps(nil); err != nil {
+	if err := srv.SetSupportedMaps(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := read[spec.List[sa.AreaStruct]](t, srv, sa.AttrSupportedAreas); len(got) != 2 {

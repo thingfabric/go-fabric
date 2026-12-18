@@ -238,13 +238,13 @@ func TestThermostatLocalTemperatureIsNullableAndSettable(t *testing.T) {
 	}
 
 	temp := int16(2145)
-	srv.SetLocalTemperature(&temp)
+	srv.SetLocalTemperature(context.Background(), &temp)
 	if got := readInt16(t, srv, attrLocalTemperature); got != 2145 {
 		t.Errorf("LocalTemperature = %d, want 2145", got)
 	}
 
 	// Back to null when the sensor drops out.
-	srv.SetLocalTemperature(nil)
+	srv.SetLocalTemperature(context.Background(), nil)
 	raw, ok = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrLocalTemperature)
 	if !ok || raw != nil {
 		t.Errorf("LocalTemperature = %v (ok=%v), want present-with-null again", raw, ok)

@@ -123,7 +123,7 @@ type rampDevice struct {
 	arrival *time.Timer
 }
 
-func (d *rampDevice) Level() (uint8, bool) {
+func (d *rampDevice) Level(context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.level, d.known
@@ -187,7 +187,8 @@ func (d *rampDevice) SetOnOff(_ context.Context, on bool) error {
 	return nil
 }
 
-func (d *rampDevice) OnMatterValueChanged(cb func()) func() {
+func (d *rampDevice) OnMatterValueChanged(ctxCB func(context.Context)) func() {
+	cb := func() { ctxCB(context.Background()) }
 	d.mu.Lock()
 	d.notify = append(d.notify, cb)
 	d.mu.Unlock()
@@ -562,7 +563,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 
 	// The device's notifier reaches the server.
 	fired := 0
-	srv.OnMatterValueChanged(func() { fired++ })
+	srv.OnMatterValueChanged(func(context.Context) { fired++ })
 	d.mu.Lock()
 	cbs := slices.Clone(d.notify)
 	d.mu.Unlock()
@@ -577,7 +578,7 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 // silentRamp has no notifier and no On/Off cluster beside it.
 type silentRamp struct{ log []string }
 
-func (s *silentRamp) Level() (uint8, bool) { return 10, true }
+func (s *silentRamp) Level(context.Context) (uint8, bool) { return 10, true }
 func (s *silentRamp) Ramp(_ context.Context, l uint8, d time.Duration, w bool) error {
 	s.log = append(s.log, fmt.Sprintf("ramp %d %v %t", l, d, w))
 	return nil
@@ -592,7 +593,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 	dev := &silentRamp{}
 	src := levelcontrol.NewNativeSource(dev, nil, levelcontrol.NativeConfig{})
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: src}))
-	srv.OnMatterValueChanged(func() {})()
+	srv.OnMatterValueChanged(func(context.Context) {})()
 	for _, c := range []struct {
 		cmd    datatype.CommandID
 		fields any

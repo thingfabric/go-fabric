@@ -21,7 +21,7 @@ import (
 func TestSetAttributesRefusedLimitStoresNoPreset(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermostatConfig(5, []tdef.PresetStruct{setpointPreset(1, 2000, 2600)}))
-	err := srv.SetAttributes(specbase.Values{
+	err := srv.SetAttributes(context.Background(), specbase.Values{
 		tdef.AttrPresets:                 []tdef.PresetStruct{setpointPreset(1, 2100, 2600)},
 		tdef.AttrAbsMinHeatSetpointLimit: int16(1500), // above the user limit MinHeat 700
 	})
@@ -47,7 +47,7 @@ func TestSetAttributesJudgesASetpointAgainstTheCallsLimit(t *testing.T) {
 	cfg.MinHeatSetpointLimit = &minHeat
 	cfg.InitialHeatingSetpoint = 1200
 	srv := mustNew(t, cfg)
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		tdef.AttrMinHeatSetpointLimit:    int16(900),
 		tdef.AttrOccupiedHeatingSetpoint: int16(950),
 	}); err != nil {
@@ -59,7 +59,7 @@ func TestSetAttributesJudgesASetpointAgainstTheCallsLimit(t *testing.T) {
 		}
 	}
 	// The setpoint is still held to the call's limit.
-	if err := srv.SetAttributes(specbase.Values{
+	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		tdef.AttrMinHeatSetpointLimit:    int16(1100),
 		tdef.AttrOccupiedHeatingSetpoint: int16(1000),
 	}); err == nil {

@@ -4,11 +4,13 @@
 package light
 
 import (
+	"context"
 	"log/slog"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Set records a colour the device took on itself — a program on the
@@ -48,7 +50,12 @@ import (
 // blocking. When a writer calls Set with a colour other than the one it
 // is given, the device's colour stays stored and the command answers
 // SUCCESS: the device accepted the command and reported what it did.
-func (s *ColorControlServer) Set(c ccdef.Color) {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. Set is not abortable.
+func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
+	ctx = hostcall.Enter(ctx)
 	if !s.supportsColorMode(c.Mode) {
 		s.logger().Warn("matter.colorcontrol.inbound_color_mode_ignored",
 			slog.Int("color_mode", int(c.Mode)),
@@ -77,7 +84,7 @@ func (s *ColorControlServer) Set(c ccdef.Color) {
 	s.st = next
 	s.setGen++
 	s.mu.Unlock()
-	s.report(nil, contract.OriginHostSet, prev, next)
+	s.report(ctx, nil, contract.OriginHostSet, prev, next)
 }
 
 // deviceColor is st with the device's colour c: the mode switch's

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -34,7 +35,10 @@ var (
 // — before any is applied, and reported as one change; EstimatedEndTime
 // follows [Server.SetEstimatedEndTime] (its quiet reporting), and a null
 // CurrentArea makes it null too.
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's, entered as [Server.SetSupportedAreas] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var (
 		areas    []sa.AreaStruct
@@ -72,24 +76,24 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	}
 	// One set, one commit: the setters collect in tx, told — and the
 	// DataVersion advanced — once when the set closes it (F-db91886c-10).
-	tx := changetx.Begin(&s.AttributeChanges)
+	tx := changetx.Begin(ctx, &s.AttributeChanges)
 	defer tx.Close()
-	if err := s.setState(tx, set, areas, mapList, selected, current, progress); err != nil {
+	if err := s.setState(ctx, tx, set, areas, mapList, selected, current, progress); err != nil {
 		return err
 	}
 	switch {
 	case set[sa.AttrEstimatedEndTime]:
-		return s.setEstimatedEndTime(tx, end)
+		return s.setEstimatedEndTime(ctx, tx, end)
 	case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
-		return s.setEstimatedEndTime(tx, nil)
+		return s.setEstimatedEndTime(ctx, tx, nil)
 	}
 	return nil
 }
 
 // setState checks and stores the list and CurrentArea values of a Set
 // under the lock, restoring the state when one is refused, and reports the
-// ones it stored.
-func (s *Server) setState(tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
+// ones it stored, under ctx.
+func (s *Server) setState(ctx context.Context, tx *changetx.Tx, set map[datatype.AttributeID]bool, areas []sa.AreaStruct, mapList []sa.MapStruct, selected []uint32, current *uint32, progress []sa.ProgressStruct) error {
 	s.mu.Lock()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
 	steps := []struct {
@@ -119,7 +123,7 @@ func (s *Server) setState(tx *changetx.Tx, set map[datatype.AttributeID]bool, ar
 	s.mu.Unlock()
 	if len(changed) > 0 {
 		slices.Sort(changed)
-		s.changed(tx, changed...)
+		s.changed(ctx, tx, changed...)
 	}
 	return nil
 }
@@ -155,9 +159,10 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ServiceArea defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.Elements, eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call (internal/hostcall.Enter).
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).

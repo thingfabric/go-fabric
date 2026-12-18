@@ -122,7 +122,7 @@ type changeRecorder struct {
 
 func recordThermostatChanges(srv *thermo.ThermostatServer) *changeRecorder {
 	r := &changeRecorder{}
-	srv.OnAttributeChange(func(change contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		r.mu.Lock()
 		defer r.mu.Unlock()

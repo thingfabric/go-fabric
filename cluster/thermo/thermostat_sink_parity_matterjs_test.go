@@ -269,7 +269,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	srv := newSinkHeatCool(sink)
 	var mu sync.Mutex
 	var reported []datatype.AttributeID
-	unsub := srv.OnAttributeChange(func(change contract.Change) {
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
 		reported = append(reported, ids...)
@@ -277,15 +277,15 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	})
 	defer unsub()
 
-	srv.SetSystemMode(tdef.SystemModeHeat)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeHeat)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat", v)
 	}
-	srv.SetOccupiedHeatingSetpoint(2500)
+	srv.SetOccupiedHeatingSetpoint(context.Background(), 2500)
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedCoolingSetpoint, "cool"); got != 2700 {
 		t.Errorf("OccupiedCoolingSetpoint = %d, want 2700 (reconciled)", got)
 	}
-	srv.SetOccupiedCoolingSetpoint(9000) // above MaxCoolSetpointLimit 3200: clamped
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 9000) // above MaxCoolSetpointLimit 3200: clamped
 	if got := readSetpoint(t, srv, tdef.AttrOccupiedCoolingSetpoint, "cool"); got != 3200 {
 		t.Errorf("OccupiedCoolingSetpoint = %d, want 3200 (clamped)", got)
 	}
@@ -310,11 +310,11 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 	t.Parallel()
 	srv := newHeatOnly()
-	srv.SetSystemMode(tdef.SystemModeCool)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeCool)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrSystemMode); v != uint8(tdef.SystemModeHeat) {
 		t.Errorf("SystemMode = %v, want Heat kept", v)
 	}
-	srv.SetOccupiedCoolingSetpoint(2000) // no COOL: ignored
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 2000) // no COOL: ignored
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedCoolingSetpoint); ok {
 		t.Error("OccupiedCoolingSetpoint served without COOL")
 	}

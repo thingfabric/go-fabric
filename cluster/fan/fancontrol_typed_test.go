@@ -29,23 +29,23 @@ func TestTypedFanServer(t *testing.T) {
 	srv := newFull(t, d)
 	s := wrapseam.Wrap[fandef.Server](srv)
 
-	if st := s.Get(); st.FanMode != fandef.FanModeLow || st.PercentSetting == nil || *st.PercentSetting != 30 || st.SpeedMax != 10 {
+	if st := s.Get(context.Background()); st.FanMode != fandef.FanModeLow || st.PercentSetting == nil || *st.PercentSetting != 30 || st.SpeedMax != 10 {
 		t.Errorf("state %+v", st)
 	}
 
 	// Set: checked first (a percent above 100 is refused as invalid), then
 	// refused as not held.
 	mode := fandef.FanModeHigh
-	if err := s.Set(fandef.Patch{FanMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), fandef.Patch{FanMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set FanMode: %v, want ErrNotHeld", err)
 	}
-	if err := s.Set(fandef.Patch{PercentSetting: new(spec.NullableOf(u8(150)))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), fandef.Patch{PercentSetting: new(spec.NullableOf(u8(150)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Set PercentSetting 150: %v, want ErrInvalidValue", err)
 	}
-	if err := s.Set(fandef.Patch{}); err != nil {
+	if err := s.Set(context.Background(), fandef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
-	unsubscribe := s.OnChanged(func(fandef.State, contract.Change) { t.Error("OnChanged fired") })
+	unsubscribe := s.OnChanged(func(context.Context, fandef.State, contract.Change) { t.Error("OnChanged fired") })
 	unsubscribe()
 
 	// HandleStep replaces the default step: the host's handler gets the
@@ -105,7 +105,7 @@ func TestTypedFanServer(t *testing.T) {
 		t.Errorf("the veto saw %v", seen)
 	}
 
-	if err := s.Underlying().(*fan.Server).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := s.Underlying().(*fan.Server).EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 }

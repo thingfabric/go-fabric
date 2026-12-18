@@ -168,12 +168,19 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes, Events: cfg.Events}, s.localRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}
 	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	return s, nil
+}
+
+// localRead is the server's read as a local actor's, under the reading
+// operation's ctx: the held server's siblings and the request checks
+// resolve against it, so the host's per-read port sees that ctx.
+func (s *Server) localRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
+	return s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), attrID)
 }
 
 // tracker returns the server's DataVersion counter.
@@ -200,22 +207,22 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 	}
 	switch attrID {
 	case valvedef.AttrAutoCloseTime:
-		return s.readAutoClose()
+		return s.readAutoClose(ctx)
 	case valvedef.AttrCurrentLevel:
-		return nullablePercent(s.level.CurrentLevel())
+		return nullablePercent(s.level.CurrentLevel(ctx))
 	case valvedef.AttrTargetLevel:
-		return nullablePercent(s.level.TargetLevel())
+		return nullablePercent(s.level.TargetLevel(ctx))
 	case valvedef.AttrDefaultOpenLevel:
 		// "1 to 100": a host value outside it reads the nearer bound
 		// (R2-C2-wire-1553).
-		return min(max(s.defaults.DefaultOpenLevel(), 1), maxPercent), true
+		return min(max(s.defaults.DefaultOpenLevel(ctx), 1), maxPercent), true
 	case valvedef.AttrLevelStep:
 		return s.levelStep, true
 	}
 	if s.src == nil {
 		return nil, true
 	}
-	return s.readFromSource(attrID)
+	return s.readFromSource(ctx, attrID)
 }
 
 // readAutoClose answers AutoCloseTime: the value the last Open set, while
@@ -223,14 +230,14 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 // otherwise — after a Close, a self-close or an Open without a duration or
 // a synchronized time (connectedhomeip ValveConfigurationAndControlCluster.cpp
 // CloseValve :243-247 and SetAutoCloseTime :391-413 at 6170af84).
-func (s *Server) readAutoClose() (any, bool) {
+func (s *Server) readAutoClose(ctx context.Context) (any, bool) {
 	s.mu.Lock()
 	at := s.autoClose
 	s.mu.Unlock()
 	if at == nil || s.src == nil {
 		return nil, true
 	}
-	if left, known := s.src.RemainingDuration(); !known || left == 0 {
+	if left, known := s.src.RemainingDuration(ctx); !known || left == 0 {
 		return nil, true
 	}
 	return *at, true
@@ -253,19 +260,19 @@ func nullablePercent(percent uint8, known bool) (any, bool) {
 // the encoder expects: elapsed-s as uint32 (4-byte TLV uint) and
 // ValveStateEnum as uint8. Returning the named [valvedef.ValveStateEnum] type instead
 // would fall through the encoder's type switch.
-func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
+func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case valvedef.AttrOpenDuration:
-		return nullableSeconds(s.src.OpenDuration())
+		return nullableSeconds(s.src.OpenDuration(ctx))
 	case valvedef.AttrDefaultOpenDuration:
-		return nullableSeconds(s.src.DefaultOpenDuration())
+		return nullableSeconds(s.src.DefaultOpenDuration(ctx))
 	case valvedef.AttrRemainingDuration:
-		return nullableSeconds(s.src.RemainingDuration())
+		return nullableSeconds(s.src.RemainingDuration(ctx))
 	case valvedef.AttrCurrentState:
-		state, known := s.src.CurrentState()
+		state, known := s.src.CurrentState(ctx)
 		return s.admitState(attrID, &s.lastCurrentState, state, known)
 	case valvedef.AttrTargetState:
-		state, known := s.src.TargetState()
+		state, known := s.src.TargetState(ctx)
 		return s.admitState(attrID, &s.lastTargetState, state, known)
 	default:
 		return nil, false
@@ -338,7 +345,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 	// DataVersion. Mirrors connectedhomeip
 	// src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:165-166
 	// at 6170af84 (kWriteSuccessNoOp; W3-club2-05).
-	if cur, known := s.src.DefaultOpenDuration(); (seconds == nil && !known) || (seconds != nil && known && cur == *seconds) {
+	if cur, known := s.src.DefaultOpenDuration(ctx); (seconds == nil && !known) || (seconds != nil && known && cur == *seconds) {
 		return false, nil
 	}
 	if err := veto(); err != nil {
@@ -381,7 +388,7 @@ func (s *Server) writeDefaultOpenLevel(ctx context.Context, v any, veto func() e
 	if !s.compliesWithLevelStep(level) {
 		return false, spec.Errorf(contract.StatusConstraintError, "valve: DefaultOpenLevel %d is not 100 or a multiple of LevelStep %d", level, s.levelStep)
 	}
-	if s.defaults.DefaultOpenLevel() == level {
+	if s.defaults.DefaultOpenLevel(ctx) == level {
 		return false, nil
 	}
 	if err := veto(); err != nil {
@@ -422,7 +429,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 		if err != nil {
 			return nil, err
 		}
-		if err := s.resolveLevel(&req); err != nil {
+		if err := s.resolveLevel(ctx, &req); err != nil {
 			return nil, err
 		}
 		if s.src == nil {
@@ -430,7 +437,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 		}
 		s.cmd.Lock()
 		defer s.cmd.Unlock()
-		at := s.autoCloseFor(req)
+		at := s.autoCloseFor(ctx, req)
 		if err := s.src.Open(ctx, req); err != nil {
 			return nil, fmt.Errorf("valve: Open: %w", err)
 		}
@@ -459,7 +466,7 @@ func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields an
 // StateSource opens to. Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:312-341
 // at 6170af84.
-func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
+func (s *Server) resolveLevel(ctx context.Context, req *valvedef.OpenRequest) error {
 	if s.level == nil {
 		if req.TargetLevel != nil {
 			return errTargetLevel
@@ -474,7 +481,7 @@ func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 	}
 	level := maxLevel
 	if s.defaults != nil {
-		level = s.defaults.DefaultOpenLevel()
+		level = s.defaults.DefaultOpenLevel(ctx)
 	}
 	req.TargetLevel = &level
 	return nil
@@ -487,7 +494,7 @@ func (s *Server) resolveLevel(req *valvedef.OpenRequest) error {
 // Mirrors connectedhomeip
 // src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp:391-413
 // at 6170af84 (SetAutoCloseTime), with the epoch-s the node's time carries.
-func (s *Server) autoCloseFor(req valvedef.OpenRequest) *uint64 {
+func (s *Server) autoCloseFor(ctx context.Context, req valvedef.OpenRequest) *uint64 {
 	if !s.timeSync {
 		return nil
 	}
@@ -498,7 +505,7 @@ func (s *Server) autoCloseFor(req valvedef.OpenRequest) *uint64 {
 	case req.OpenDuration != nil:
 		seconds = req.OpenDuration.Value
 	default:
-		d, known := s.src.DefaultOpenDuration()
+		d, known := s.src.DefaultOpenDuration(ctx)
 		if !known {
 			return nil
 		}
@@ -549,6 +556,7 @@ func (s *Server) MatterTimeChanged() {
 	if !s.timeSync || s.src == nil {
 		return
 	}
+	ctx := context.Background() // no request: a change of the node's time
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
 	matterTime := s.matterTime.Load()
@@ -559,7 +567,7 @@ func (s *Server) MatterTimeChanged() {
 	if !ok {
 		return
 	}
-	left, known := s.src.RemainingDuration()
+	left, known := s.src.RemainingDuration(ctx)
 	if !known || left == 0 {
 		return
 	}
@@ -652,16 +660,17 @@ func errNoSource(what string) error {
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // StateSource's: a change the host reports there moves the server's data
 // version, then cb runs — the bridge hears a pull server's change through
-// it. A StateSource that notifies nothing never calls cb.
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// it. A StateSource that notifies nothing never calls cb. cb gets the
+// context the StateSource's notifier handed over.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
+	return n.OnMatterValueChanged(func(ctx context.Context) {
 		s.tracker().Bump()
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	})
 }

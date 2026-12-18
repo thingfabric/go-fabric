@@ -95,10 +95,10 @@ func TestColorControlPrimaries(t *testing.T) {
 		}
 	}
 
-	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
 		t.Errorf("setting Primary1X to its value: %v", err)
 	}
-	if err := srv.SetAttributes(specbase.Values{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 

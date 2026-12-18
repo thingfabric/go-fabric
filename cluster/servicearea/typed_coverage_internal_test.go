@@ -28,7 +28,7 @@ func definitionWith(tb testing.TB, edit func(attrs []spec.Attribute)) *Server {
 	def.Attributes = append([]spec.Attribute(nil), sa.Definition.Attributes...)
 	edit(def.Attributes)
 	s := &Server{op: make(chan struct{}, 1)}
-	srv, err := newHeld(&def, specserver.Selection{}, specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(&def, specserver.Selection{}, s.localRead, s.invoke)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestSetAttributesRefusesAListOfAnotherType(t *testing.T) {
 		a := attrIn(attrs, uint32(sa.AttrSelectedAreas))
 		a.Type = spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	})
-	err := s.SetAttributes(specbase.Values{sa.AttrSelectedAreas: uint8(3)})
+	err := s.SetAttributes(context.Background(), specbase.Values{sa.AttrSelectedAreas: uint8(3)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes = %v, want ErrInvalidValue", err)
 	}

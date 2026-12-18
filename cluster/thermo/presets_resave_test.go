@@ -56,11 +56,11 @@ func TestClearedActivePresetReachesTheStoreAfterAFailedSave(t *testing.T) {
 	ps.mu.Lock()
 	ps.failNext = true
 	ps.mu.Unlock()
-	srv.SetOccupiedHeatingSetpoint(1900) // ends the preset; its save fails
+	srv.SetOccupiedHeatingSetpoint(context.Background(), 1900) // ends the preset; its save fails
 	if h := srv.ActivePresetHandle(); h != nil {
 		t.Fatalf("active handle %x after a direct setpoint change, want none", h)
 	}
-	srv.SetOccupiedHeatingSetpoint(1800) // a further change
+	srv.SetOccupiedHeatingSetpoint(context.Background(), 1800) // a further change
 	ps.mu.Lock()
 	active := ps.active
 	ps.mu.Unlock()

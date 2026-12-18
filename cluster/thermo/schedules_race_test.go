@@ -23,7 +23,7 @@ type droppingSchedulePort struct {
 }
 
 func (d *droppingSchedulePort) SetActiveSchedule(context.Context, []byte) error {
-	return d.srv.SetSchedules(d.keep)
+	return d.srv.SetSchedules(context.Background(), d.keep)
 }
 
 func (d *droppingSchedulePort) CommitSchedules(context.Context, []tdef.ScheduleStruct) error {

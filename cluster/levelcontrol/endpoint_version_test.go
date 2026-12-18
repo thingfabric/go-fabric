@@ -82,7 +82,7 @@ type changeReports struct {
 func countChanges(t *testing.T, srv *levelcontrol.Server) *changeReports {
 	t.Helper()
 	c := &changeReports{}
-	t.Cleanup(srv.OnAttributeChange(func(contract.Change) {
+	t.Cleanup(srv.OnAttributeChange(func(context.Context, contract.Change) {
 		c.mu.Lock()
 		c.n++
 		c.mu.Unlock()

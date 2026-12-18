@@ -160,12 +160,13 @@ const optionsSupportedMask = OptionExecuteIfOff
 // A host's [lvldef.LevelSource] reaches the server through portSource, the
 // module's [NativeSource] directly.
 type source interface {
-	// CurrentLevel reports the level the device is at.
-	CurrentLevel() (level uint8, known bool)
+	// CurrentLevel reports the level the device is at; ctx is the
+	// operation's that reads it.
+	CurrentLevel(ctx context.Context) (level uint8, known bool)
 	// Options reports the stored OptionsBitmap.
-	Options() (options uint8)
+	Options(ctx context.Context) (options uint8)
 	// OnLevel reports the configured on-level.
-	OnLevel() (level uint8, known bool)
+	OnLevel(ctx context.Context) (level uint8, known bool)
 
 	// SetOptions persists a bitmap the server has already checked
 	// against the advertised FeatureMap; it is called only for a bitmap
@@ -388,7 +389,7 @@ func newPortServer(cfg PortConfig) (*Server, error) {
 		}
 		s.initEngine(t, true)
 	} else if s.src != nil {
-		s.level, s.levelKnown = s.src.CurrentLevel()
+		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
 	}
 	return s, nil
 }
@@ -454,7 +455,9 @@ func (s *Server) features() lvldef.Feature { return s.featureBits }
 // for the listeners' change (bridge quieterChanged). The server keeps no
 // DataVersion of its own: the dispatcher reports the endpoint's
 // (endpoint/dispatcher.go clusterDataVersionFor).
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+//
+// cb gets the context the host's notifier handed the change.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil || s.engine != nil {
 		return func() {}
@@ -479,16 +482,16 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 // forward is one callback [Server.OnMatterValueChanged] forwards to.
 type forward struct {
 	id uint64
-	cb func()
+	cb func(ctx context.Context)
 }
 
 // onHost is the server's one subscription to the host's notifier: the
 // forwarded callbacks first, then, while a
 // change listener is registered, the server's own observation of
-// CurrentLevel.
-func (s *Server) onHost() {
+// CurrentLevel, all under ctx, the host notification's context.
+func (s *Server) onHost(ctx context.Context) {
 	s.mu.Lock()
-	cbs := make([]func(), len(s.forwards))
+	cbs := make([]func(context.Context), len(s.forwards))
 	for i, f := range s.forwards {
 		cbs[i] = f.cb
 	}
@@ -496,11 +499,11 @@ func (s *Server) onHost() {
 	s.mu.Unlock()
 	for _, cb := range cbs {
 		if cb != nil {
-			cb()
+			cb(ctx)
 		}
 	}
 	if follow {
-		s.observeLevel(nil, s.sourceOrigin())
+		s.observeLevel(ctx, nil, s.sourceOrigin())
 	}
 }
 
@@ -551,7 +554,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 		if s.src == nil {
 			return nil, true
 		}
-		return s.readFromSource(attrID)
+		return s.readFromSource(ctx, attrID)
 	case lvldef.AttrMinLevel:
 		return s.minLevel(), true
 	case lvldef.AttrMaxLevel:
@@ -578,18 +581,19 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (v
 
 // readFromSource projects one host-reported value onto the wire types
 // the encoder expects: uint8 for the two level attributes and for the
-// map8 bitmap. Only reached with a non-nil port.
-func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
+// map8 bitmap. Only reached with a non-nil port; the port reads under
+// ctx, the read's.
+func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case lvldef.AttrCurrentLevel:
-		return nullableLevel(s.src.CurrentLevel())
+		return nullableLevel(s.src.CurrentLevel(ctx))
 	case lvldef.AttrOnLevel:
-		return nullableLevel(s.src.OnLevel())
+		return nullableLevel(s.src.OnLevel(ctx))
 	case lvldef.AttrOptions:
 		// Masked on the way out for the same reason a write is checked:
 		// a bit whose feature is not advertised must not be readable as
 		// though the cluster honoured it.
-		return s.src.Options() & s.optionsMask(), true
+		return s.src.Options(ctx) & s.optionsMask(), true
 	default:
 		return nil, false
 	}
@@ -639,7 +643,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 		s.startUp = next
 		s.mu.Unlock()
 		if changed {
-			s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrStartUpCurrentLevel)
+			s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrStartUpCurrentLevel)
 		}
 		return changed, nil
 	}
@@ -712,7 +716,7 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// when the setter returns (Datasource.ts:1456-1457, :1476-1492 at
 	// db021da0 #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
 	// Options write).
-	if s.src.Options() == options {
+	if s.src.Options(ctx) == options {
 		return false, nil
 	}
 	if err := s.veto.Check(ctx, lvldef.AttrOptions, options); err != nil {
@@ -721,7 +725,7 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	if err := s.src.SetOptions(ctx, options); err != nil {
 		return false, fmt.Errorf("levelcontrol: Options write: %w", err)
 	}
-	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOptions)
+	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrOptions)
 	return true, nil
 }
 
@@ -733,7 +737,7 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	}
 	// The on-level in effect, written again, reaches no setter and changes
 	// nothing, as for Options above.
-	if held, known := s.src.OnLevel(); known == (level != nil) && (!known || held == *level) {
+	if held, known := s.src.OnLevel(ctx); known == (level != nil) && (!known || held == *level) {
 		return false, nil
 	}
 	var vetoed any // the stored form: a uint8, nil for null
@@ -746,7 +750,7 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	if err := s.src.SetOnLevel(ctx, level); err != nil {
 		return false, fmt.Errorf("levelcontrol: OnLevel write: %w", err)
 	}
-	s.changes.NotifyFrom(contract.OriginControllerWrite, lvldef.AttrOnLevel)
+	s.changes.NotifyFrom(ctx, contract.OriginControllerWrite, lvldef.AttrOnLevel)
 	return true, nil
 }
 
@@ -796,7 +800,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	s.readStart()
+	s.readStart(ctx)
 	if s.engine != nil {
 		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == lvldef.CmdMoveToLevelWithOnOff))
 	}
@@ -805,7 +809,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID
 		call = s.src.MoveToLevelWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveToLevelWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
@@ -827,7 +831,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	s.readStart()
+	s.readStart(ctx)
 	if s.engine != nil {
 		return s.finish(name, s.runMove(ctx, req, cmdID == lvldef.CmdMoveWithOnOff))
 	}
@@ -836,7 +840,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.MoveWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdMoveWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
@@ -853,7 +857,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	s.readStart()
+	s.readStart(ctx)
 	if s.engine != nil {
 		return s.finish(name, s.runStep(ctx, req, cmdID == lvldef.CmdStepWithOnOff))
 	}
@@ -862,7 +866,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 		call = s.src.StepWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStepWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
@@ -876,16 +880,16 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	s.readStart()
+	s.readStart(ctx)
 	if s.engine != nil {
-		return s.finish(name, s.runStop(req, cmdID == lvldef.CmdStopWithOnOff))
+		return s.finish(name, s.runStop(ctx, req, cmdID == lvldef.CmdStopWithOnOff))
 	}
 	call := s.src.Stop
 	if cmdID == lvldef.CmdStopWithOnOff {
 		call = s.src.StopWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == lvldef.CmdStopWithOnOff, uint8(req.OptionsMask), uint8(req.OptionsOverride))
-	return s.forward(name, executes, func() error { return call(ctx, req) })
+	return s.forward(ctx, name, executes, func() error { return call(ctx, req) })
 }
 
 // forward runs a command on the hand-off path — call hands it to the
@@ -893,13 +897,13 @@ func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, field
 // ([Server.observeLevel]); a change the host's notifier reports while
 // call runs is the command's too. A command that executes
 // ([Server.handOffExecutes]) and that the port accepted ends the current
-// scene ([Server.MatterInvalidatesScenes]).
-func (s *Server) forward(name string, executes bool, call func() error) (any, error) {
+// scene ([Server.MatterInvalidatesScenes]). ctx is the command's.
+func (s *Server) forward(ctx context.Context, name string, executes bool, call func() error) (any, error) {
 	s.forwarding.Add(1)
 	err := call()
 	s.forwarding.Add(-1)
 	if err == nil {
-		s.observeLevel(nil, contract.OriginCommand)
+		s.observeLevel(ctx, nil, contract.OriginCommand)
 		if executes {
 			s.invalidateScenes()
 		}
@@ -924,12 +928,12 @@ func (s *Server) finish(name string, err error) (any, error) {
 // [Server.observeLevel] holds while it reads the level the command moved —
 // that notification observes the level itself ([Server.onHost]) and would
 // wait on the lock (TestHandOffCommandReportsEveryLevelOnItsOwn).
-func (s *Server) readStart() { s.sourceLevel() }
+func (s *Server) readStart(ctx context.Context) { s.sourceLevel(ctx) }
 
 // sourceLevel reads CurrentLevel from the source, which is not nil; the
-// level of an unknown one is 0.
-func (s *Server) sourceLevel() (uint8, bool) {
-	level, known := s.src.CurrentLevel()
+// level of an unknown one is 0. ctx is the operation's that reads it.
+func (s *Server) sourceLevel(ctx context.Context) (uint8, bool) {
+	level, known := s.src.CurrentLevel(ctx)
 	if !known {
 		level = 0
 	}

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // TemperatureControl (0x0056) is built on its generated definition
@@ -327,41 +328,49 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 	// Reported after op is released: a change listener that invokes
 	// SetTemperature on this goroutine does not wait for this command.
 	if changed {
-		s.report(contract.OriginCommand, attr)
+		s.report(ctx, contract.OriginCommand, attr)
 	}
 	return nil, nil
 }
 
 // SetTemperatureSetpoint records a setpoint the device took on its own
 // (TN); it is refused outside the cluster's rules.
-func (s *TemperatureControlServer) SetTemperatureSetpoint(t int16) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. It is not abortable.
+func (s *TemperatureControlServer) SetTemperatureSetpoint(ctx context.Context, t int16) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.Serves(tc.AttrTemperatureSetpoint) {
 		return fmt.Errorf("%w: TemperatureSetpoint needs the TN feature", ErrTemperatureControlValue)
 	}
 	if err := s.checkTarget(t); err != nil {
 		return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 	}
-	s.apply(contract.OriginHostSet, tc.AttrTemperatureSetpoint, func() bool { return swap(&s.setpoint, t) })
+	s.apply(ctx, contract.OriginHostSet, tc.AttrTemperatureSetpoint, func() bool { return swap(&s.setpoint, t) })
 	return nil
 }
 
 // SetSelectedTemperatureLevel records a level the device took on its own
-// (TL); it is refused outside SupportedTemperatureLevels.
-func (s *TemperatureControlServer) SetSelectedTemperatureLevel(l uint8) error {
+// (TL); it is refused outside SupportedTemperatureLevels. ctx is the
+// host's, entered as [TemperatureControlServer.SetTemperatureSetpoint]
+// enters it.
+func (s *TemperatureControlServer) SetSelectedTemperatureLevel(ctx context.Context, l uint8) error {
+	ctx = hostcall.Enter(ctx)
 	if !s.Serves(tc.AttrSelectedTemperatureLevel) {
 		return fmt.Errorf("%w: SelectedTemperatureLevel needs the TL feature", ErrTemperatureControlValue)
 	}
 	if err := s.checkLevel(l); err != nil {
 		return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 	}
-	s.apply(contract.OriginHostSet, tc.AttrSelectedTemperatureLevel, func() bool { return swap(&s.level, l) })
+	s.apply(ctx, contract.OriginHostSet, tc.AttrSelectedTemperatureLevel, func() bool { return swap(&s.level, l) })
 	return nil
 }
 
-// apply runs change under the lock and reports attr when it changed.
-func (s *TemperatureControlServer) apply(origin contract.Origin, attr datatype.AttributeID, change func() bool) {
+// apply runs change under the lock and reports attr when it changed, under ctx.
+func (s *TemperatureControlServer) apply(ctx context.Context, origin contract.Origin, attr datatype.AttributeID, change func() bool) {
 	if s.change(change) {
-		s.report(origin, attr)
+		s.report(ctx, origin, attr)
 	}
 }
 
@@ -372,10 +381,10 @@ func (s *TemperatureControlServer) change(change func() bool) bool {
 	return change()
 }
 
-// report advances the data version and tells the listeners of attr.
-func (s *TemperatureControlServer) report(origin contract.Origin, attr datatype.AttributeID) {
+// report advances the data version and tells the listeners of attr under ctx.
+func (s *TemperatureControlServer) report(ctx context.Context, origin contract.Origin, attr datatype.AttributeID) {
 	s.tracker().Bump()
-	s.NotifyFrom(origin, attr)
+	s.NotifyFrom(ctx, origin, attr)
 }
 
 // swap stores v in *p and reports whether it differed.

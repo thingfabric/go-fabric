@@ -133,7 +133,7 @@ type eventRecorder struct {
 	events []uint32
 }
 
-func (e *eventRecorder) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (e *eventRecorder) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.events = append(e.events, uint32(event))

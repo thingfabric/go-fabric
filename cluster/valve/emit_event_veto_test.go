@@ -23,13 +23,13 @@ import (
 func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
 	srv := mustServer(valve.New(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}}))
-	if err := srv.EmitEvent(valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before mounting: %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
 	srv.SetEndpoint(6)
-	if err := wrapseam.Wrap[valvedef.Server](srv).RecordValveFault(valvedef.ValveFaultEvent{}); err != nil {
+	if err := wrapseam.Wrap[valvedef.Server](srv).RecordValveFault(context.Background(), valvedef.ValveFaultEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := log.all(); len(got) != 1 || got[0].endpoint != 6 {
@@ -46,7 +46,7 @@ func TestDefaultOpenLevelVetoHearsAChangeOnly(t *testing.T) {
 	refusal := errors.New("no")
 	calls := 0
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
-	held := uint64(host.DefaultOpenLevel())
+	held := uint64(host.DefaultOpenLevel(context.Background()))
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.AttrDefaultOpenLevel, held); err != nil || calls != 0 {
 		t.Errorf("held level: %v, %d veto calls", err, calls)
 	}

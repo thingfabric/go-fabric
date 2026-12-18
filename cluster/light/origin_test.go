@@ -42,7 +42,7 @@ func TestColorControlOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{ccdef.AttrColorTemperatureMireds}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			m := uint16(300)
-			if err := wrapseam.Wrap[ccdef.Server](srv).Set(ccdef.Patch{ColorTemperatureMireds: &m}); err != nil {
+			if err := wrapseam.Wrap[ccdef.Server](srv).Set(context.Background(), ccdef.Patch{ColorTemperatureMireds: &m}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
@@ -71,9 +71,9 @@ func TestColorControlHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 		if !ok {
 			t.Fatal("not a ColorControlServer")
 		}
-		count := func(subscribe func(func(contract.Change)) func()) *atomic.Int32 {
+		count := func(subscribe func(func(context.Context, contract.Change)) func()) *atomic.Int32 {
 			n := new(atomic.Int32) // the quieter's deferred report runs on its timer's goroutine
-			subscribe(func(c contract.Change) {
+			subscribe(func(_ context.Context, c contract.Change) {
 				if slices.Contains(c.Attributes, ccdef.AttrColorTemperatureMireds) {
 					n.Add(1)
 				}
@@ -82,7 +82,7 @@ func TestColorControlHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 		}
 		host, onWire := count(srv.OnAttributeChange), count(srv.OnAttributeReport)
 		for _, m := range []uint16{260, 270, 280} {
-			if err := wrapseam.Wrap[ccdef.Server](srv).Set(ccdef.Patch{ColorTemperatureMireds: &m}); err != nil {
+			if err := wrapseam.Wrap[ccdef.Server](srv).Set(context.Background(), ccdef.Patch{ColorTemperatureMireds: &m}); err != nil {
 				t.Fatal(err)
 			}
 		}

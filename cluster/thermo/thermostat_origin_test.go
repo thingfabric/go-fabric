@@ -34,7 +34,7 @@ func TestThermostatOrigins(t *testing.T) {
 		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			sp := int16(2100)
-			if err := wrapseam.Wrap[tdef.Server](srv).Set(tdef.Patch{OccupiedHeatingSetpoint: &sp}); err != nil {
+			if err := wrapseam.Wrap[tdef.Server](srv).Set(context.Background(), tdef.Patch{OccupiedHeatingSetpoint: &sp}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
