@@ -26,8 +26,9 @@ type stubSource struct {
 	invoked  []uint32
 }
 
-func (s *stubSource) IsJammed() bool                    { return s.jammed }
-func (s *stubSource) IsLocked() (locked, observed bool) { return s.locked, s.observed }
+func (s *stubSource) IsJammed(_ context.Context) bool { return s.jammed }
+func (s *stubSource) IsLocked(_ context.Context) (locked, observed bool) { return s.locked, s.observed }
+
 func (s *stubSource) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
 	s.invoked = append(s.invoked, uint32(cmdID))
 	return nil

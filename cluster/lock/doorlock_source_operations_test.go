@@ -22,9 +22,9 @@ type operationSource struct {
 	ops    []string
 }
 
-func (s *operationSource) IsJammed() bool { return false }
+func (s *operationSource) IsJammed(_ context.Context) bool { return false }
 
-func (s *operationSource) IsLocked() (locked, observed bool) {
+func (s *operationSource) IsLocked(_ context.Context) (locked, observed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.locked, true

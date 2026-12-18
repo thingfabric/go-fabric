@@ -371,17 +371,17 @@ func TestScheduleCommandStatuses(t *testing.T) {
 func TestDoorStateAndAlarms(t *testing.T) {
 	t.Parallel()
 	srv, em := newLocal(t, nil)
-	if err := srv.SetDoorState(lockdef.DoorStateDoorOpen); err != nil {
+	if err := srv.SetDoorState(context.Background(), lockdef.DoorStateDoorOpen); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetDoorState(lockdef.DoorStateDoorJammed); err != nil {
+	if err := srv.SetDoorState(context.Background(), lockdef.DoorStateDoorJammed); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrDoorState); v != uint8(lockdef.DoorStateDoorJammed) {
 		t.Errorf("DoorState %v", v)
 	}
-	srv.ReportAlarm(lockdef.AlarmCodeLockJammed)
-	if err := srv.SetLockState(lockdef.LockStateNotFullyLocked); err != nil {
+	srv.ReportAlarm(context.Background(), lockdef.AlarmCodeLockJammed)
+	if err := srv.SetLockState(context.Background(), lockdef.LockStateNotFullyLocked); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState); v != uint8(lockdef.LockStateNotFullyLocked) {
@@ -439,7 +439,7 @@ func TestDoorStateUnchangedIsNoChange(t *testing.T) {
 	t.Parallel()
 	srv, em := newLocal(t, nil)
 	for range 3 {
-		if err := srv.SetDoorState(lockdef.DoorStateDoorOpen); err != nil {
+		if err := srv.SetDoorState(context.Background(), lockdef.DoorStateDoorOpen); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -26,8 +26,10 @@ type eventTestSource struct {
 	invoked   []uint32
 }
 
-func (s *eventTestSource) IsJammed() bool                    { return false }
-func (s *eventTestSource) IsLocked() (locked, observed bool) { return s.locked, s.observed }
+func (s *eventTestSource) IsJammed(_ context.Context) bool { return false }
+func (s *eventTestSource) IsLocked(_ context.Context) (locked, observed bool) {
+	return s.locked, s.observed
+}
 
 func (s *eventTestSource) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
 	s.invoked = append(s.invoked, uint32(cmdID))
@@ -49,7 +51,7 @@ type fakeEventEmitter struct {
 	calls []emitCall
 }
 
-func (f *fakeEventEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
+func (f *fakeEventEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, priority contract.EventPriority) {
 	f.calls = append(f.calls, emitCall{endpoint: endpoint, cluster: clusterID, event: eventID, data: data, priority: priority})
 }
 

@@ -155,8 +155,8 @@ func TestEmptySelectionIsNone(t *testing.T) {
 // stubSourceFull is a locked, observed StateSource.
 type stubSourceFull struct{}
 
-func (stubSourceFull) IsJammed() bool                                         { return false }
-func (stubSourceFull) IsLocked() (locked, observed bool)                      { return true, true }
+func (stubSourceFull) IsJammed(_ context.Context) bool                        { return false }
+func (stubSourceFull) IsLocked(_ context.Context) (locked, observed bool)     { return true, true }
 func (r stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { return nil }
 
 // TestLockCommandPinIsCheckedWithoutCOTA holds that the PINCode of a lock
