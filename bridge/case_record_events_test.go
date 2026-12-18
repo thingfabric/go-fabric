@@ -673,7 +673,7 @@ func TestCASEReplacedRecordsDeadlineEndsNothing(t *testing.T) {
 		if old.deadline == nil || old.adapter == nil {
 			t.Fatalf("the begun record has deadline %v and adapter %v, want both", old.deadline, old.adapter)
 		}
-		c.r.b.sigma1BeganHandshake(caseKey, sha256.Sum256([]byte("another Sigma1")), true, old.adapter, false)
+		c.r.b.sigma1BeganHandshake(caseKey, sha256.Sum256([]byte("another Sigma1")), true, old.adapter, false, nil)
 		if old.deadline.Stop() {
 			t.Fatal("the replaced record's deadline was still armed")
 		}
@@ -707,7 +707,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 				last = HandshakeKey{InitiatorNodeID: datatype.NodeID(0x9000 + uint64(i)), ExchangeID: 0x0300}
 				h := sha256.Sum256([]byte{byte(i), byte(i >> 8)})
 				c.r.b.markSigma1Replied(last, h)
-				c.r.b.sigma1BeganHandshake(last, h, false, nil, false)
+				c.r.b.sigma1BeganHandshake(last, h, false, nil, false, nil)
 			}
 			c.r.b.boundSigma1Records(last)
 		}},
@@ -762,7 +762,7 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 		other := HandshakeKey{InitiatorNodeID: 0x7777, ExchangeID: 0x0303}
 		h := sha256.Sum256([]byte("the other key's Sigma1"))
 		c.r.b.markSigma1Replied(other, h)
-		c.r.b.sigma1BeganHandshake(other, h, false, shared, false)
+		c.r.b.sigma1BeganHandshake(other, h, false, shared, false, nil)
 		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
