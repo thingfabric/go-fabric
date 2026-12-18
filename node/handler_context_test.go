@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -21,8 +22,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -240,6 +243,14 @@ func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("New called the hook %d times, want 1", got)
 	}
+	sink := &surfaceSink{}
+	lamp, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Aggregator().Add(ctx, &sinkPlug{key: "lamp", srv: lamp}); err != nil {
+		t.Fatal(err)
+	}
 	if err := n.Start(ctx); err == nil {
 		_ = held.Close()
 		t.Fatal("Start on a held port succeeded")
@@ -253,6 +264,46 @@ func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("New, a failed Start and a Start called the hook %d times, want 1", got)
 	}
+
+	// The served handlers carry the hook's values: an Invoke on the
+	// bridged lamp reaches its sink under them.
+	var ep datatype.EndpointNumber
+	for _, b := range n.Bridge().Topology().Bridged() {
+		if b.SourceKey != nil && b.SourceKey.String() == "lamp" {
+			ep = b.ID
+		}
+	}
+	if ep == 0 {
+		t.Fatal("the lamp has no endpoint")
+	}
+	c := bridgetest.Dial(t, n.Bridge().LocalAddr(), commissionerOptions())
+	s, err := c.Commission(ctx)
+	if err != nil {
+		t.Fatalf("Commission: %v", err)
+	}
+	if _, err := s.Invoke(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: onoffdef.ClusterID, Command: onoffdef.CmdOn}, nil); err != nil {
+		t.Fatalf("On: %v", err)
+	}
+	wantSurfaces(t, "On after the retried Start", sink.take(), true)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("serving called the hook again: %d calls, want 1", got)
+	}
+}
+
+// sinkPlug is a bridged plug serving one OnOff server.
+type sinkPlug struct {
+	key string
+	srv *onoff.Server
+}
+
+func (p *sinkPlug) Spec() endpoint.Spec {
+	return endpoint.Spec{StableKey: endpoint.StringKey(p.key), DeviceType: device.OnOffPlugInUnitID, FriendlyName: p.key, Source: p}
+}
+
+func (*sinkPlug) MatterDeviceType() datatype.DeviceTypeID { return device.OnOffPlugInUnitID }
+
+func (p *sinkPlug) MatterClusterServers() []contract.ClusterServer {
+	return []contract.ClusterServer{p.srv}
 }
 
 // TestNodeHandlerContextReachesClientStackReports: a report a peer pushes
