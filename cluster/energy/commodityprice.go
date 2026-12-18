@@ -224,26 +224,24 @@ func (s *CommodityPriceServer) SetCurrentPrice(ctx context.Context, p *cp.Commod
 
 // setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
 // the host set tx collects; nil outside one.
-func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserver.Tx, p *cp.CommodityPriceStruct) error {
+func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserver.Tx, p *cp.CommodityPriceStruct) (err error) {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
 		}
 	}
-	// Nothing is told under mu (reentry): the stores go through tx — the
-	// caller's, or one of the call's own, committed after mu is released —
-	// and the event is emitted after mu is released, in the order raised
-	// ([eventQueue]).
-	commit := tx == nil
-	if commit {
+	// Nothing is told under mu (reentry): the stores go through tx, and
+	// the event is raised into events ([eventQueue]). The call's own tx is
+	// committed after mu is released and the event emitted after it, an
+	// emit error the call's; a caller's tx — the host set SetAttributes
+	// collects — is committed by that caller, which emits after it.
+	if tx == nil {
 		tx = s.srv.Begin(ctx)
-	}
-	defer func() {
-		if commit {
+		defer func() {
 			tx.Commit()
-		}
-		s.events.emit(s.srv)
-	}()
+			err = errors.Join(err, s.events.emit(ctx, s.srv))
+		}()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var stored any

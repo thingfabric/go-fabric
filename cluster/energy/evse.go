@@ -275,7 +275,9 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	host := s.host
 	s.mu.Unlock()
 	tx.Commit()
-	s.events.emit(s.srv)
+	// An emit error is logged (eventQueue.emit): the state machine's
+	// events never were an operation's error (every emitLocked is `_ =`).
+	_ = s.events.emit(ctx, s.srv)
 	if host == nil {
 		return
 	}
