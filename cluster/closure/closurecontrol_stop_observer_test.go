@@ -32,13 +32,13 @@ var _ closuredef.StopObserver = (*observingMover)(nil)
 func stopServer(t *testing.T, m closuredef.Mover, state closuredef.MainStateEnum) (srv *closure.ControlServer, changes *int) {
 	t.Helper()
 	srv = mustServer(closure.NewControl(closure.ControlConfig{Mover: m}))
-	srv.SetMainState(state)
+	srv.SetMainState(context.Background(), state)
 	n, ok := any(srv).(contract.AttributeChangeNotifier)
 	if !ok {
 		t.Fatal("ControlServer reports no attribute changes")
 	}
 	changes = new(int)
-	n.OnAttributeChange(func(contract.Change) { *changes++ })
+	n.OnAttributeChange(func(context.Context, contract.Change) { *changes++ })
 	return srv, changes
 }
 

@@ -27,7 +27,7 @@ type emitted struct {
 
 type recordingEmitter struct{ events []emitted }
 
-func (r *recordingEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
+func (r *recordingEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.events = append(r.events, emitted{endpoint, event, data, priority})
 }
 
@@ -100,17 +100,17 @@ func TestClosureControlEvents(t *testing.T) {
 	srv, rec, _ := newEmittingServer(t, 0)
 	closed := closuredef.CurrentPositionFullyClosed
 	opened := closuredef.CurrentPositionFullyOpened
-	srv.SetCurrentPosition(&closed)
-	srv.SetMainState(closuredef.MainStateStopped)
+	srv.SetCurrentPosition(context.Background(), &closed)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped)
 	open := closuredef.TargetPositionMoveToFullyOpen
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetCurrentPosition(&opened)
-	srv.SetMainState(closuredef.MainStateStopped)
-	srv.SetCurrentPosition(&opened) // no change, no event
-	srv.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(0)})
-	if err := srv.ReportError(nil); !errors.Is(err, specserver.ErrInvalidValue) { // an error event carries at least one error
+	srv.SetCurrentPosition(context.Background(), &opened)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped)
+	srv.SetCurrentPosition(context.Background(), &opened) // no change, no event
+	srv.ReportError(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(0)})
+	if err := srv.ReportError(context.Background(), nil); !errors.Is(err, specserver.ErrInvalidValue) { // an error event carries at least one error
 		t.Errorf("ReportError(nil): %v, want ErrInvalidValue", err)
 	}
 	want := []datatype.EventID{0x03, 0x03, 0x01, 0x00}
@@ -145,9 +145,9 @@ func TestClosureControlEvents(t *testing.T) {
 func TestClosureControlEngageState(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, closuredef.FeaturePositioning|closuredef.FeatureManuallyOperable)
-	srv.SetEngaged(false)
-	srv.SetEngaged(false)
-	srv.SetEngaged(true)
+	srv.SetEngaged(context.Background(), false)
+	srv.SetEngaged(context.Background(), false)
+	srv.SetEngaged(context.Background(), true)
 	if got := rec.ids(); !slices.Equal(got, []datatype.EventID{0x02, 0x02}) {
 		t.Fatalf("events %v, want two EngageStateChanged", got)
 	}
@@ -155,7 +155,7 @@ func TestClosureControlEngageState(t *testing.T) {
 		t.Errorf("MainState after re-engaging = %v, want Stopped", raw)
 	}
 	plain, prec, _ := newEmittingServer(t, 0)
-	plain.SetEngaged(false)
+	plain.SetEngaged(context.Background(), false)
 	if len(prec.events) != 0 {
 		t.Error("EngageStateChanged without the ManuallyOperable feature")
 	}
@@ -183,7 +183,7 @@ func TestClosureControlMoveToAndStopRules(t *testing.T) {
 	if !slices.Equal(h.moved, []closuredef.TargetPositionEnum{vent, vent}) {
 		t.Errorf("moves %v, want the ventilation target twice (the second from the OverallTargetState fallback)", h.moved)
 	}
-	srv.SetMainState(closuredef.MainStateSetupRequired)
+	srv.SetMainState(context.Background(), closuredef.MainStateSetupRequired)
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdStop, nil); err != nil || h.stopped != 0 {
 		t.Errorf("Stop in SetupRequired: err %v, stopped %d — want SUCCESS and no action", err, h.stopped)
 	}
@@ -199,17 +199,20 @@ func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEmittingServer(t, 0)
 	var got [][]datatype.AttributeID
-	unsub := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, slices.Clone(ids)) })
+	unsub := srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
+		ids := change.Attributes
+		got = append(got, slices.Clone(ids))
+	})
 	defer unsub()
 	open := closuredef.TargetPositionMoveToFullyOpen
 	if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdMoveTo, closuredef.MoveToRequest{Position: &open}); err != nil {
 		t.Fatal(err)
 	}
 	opened := closuredef.CurrentPositionFullyOpened
-	srv.SetCurrentPosition(&opened)
-	srv.SetMainState(closuredef.MainStateStopped)
-	srv.SetMainState(closuredef.MainStateStopped) // unchanged: no notification
-	srv.ReportError([]closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(1)})
+	srv.SetCurrentPosition(context.Background(), &opened)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped)
+	srv.SetMainState(context.Background(), closuredef.MainStateStopped) // unchanged: no notification
+	srv.ReportError(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorEnum(1)})
 	want := [][]datatype.AttributeID{
 		{closuredef.AttrMainState, closuredef.AttrOverallTargetState},
 		{closuredef.AttrOverallCurrentState, closuredef.AttrOverallTargetState},
@@ -264,7 +267,7 @@ func TestClosureControlEventPayloadBytes(t *testing.T) {
 func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, 0)
-	if err := srv.ReportError(make([]closuredef.ClosureErrorEnum, 12)); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.ReportError(context.Background(), make([]closuredef.ClosureErrorEnum, 12)); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("ReportError of 12: %v, want ErrInvalidValue", err)
 	}
 	if len(rec.events) != 0 {
@@ -273,7 +276,7 @@ func TestClosureControlReportErrorRefusesPastTen(t *testing.T) {
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrMainState); v == uint8(closuredef.MainStateError) {
 		t.Error("a refused ReportError set MainState Error")
 	}
-	if err := srv.ReportError(make([]closuredef.ClosureErrorEnum, 10)); err != nil {
+	if err := srv.ReportError(context.Background(), make([]closuredef.ClosureErrorEnum, 10)); err != nil {
 		t.Fatal(err)
 	}
 	if v := rec.events[0].data.(closure.OperationalErrorEvent); len(v.ErrorState) != 10 {

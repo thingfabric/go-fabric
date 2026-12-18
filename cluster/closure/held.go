@@ -16,7 +16,9 @@ import (
 // the attributes a request's or a response's conformance names.
 type heldSource func(attrID datatype.AttributeID) (any, bool)
 
-func (h heldSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) { return h(attrID) }
+func (h heldSource) MatterAttribute(_ context.Context, attrID datatype.AttributeID) (any, bool) {
+	return h(attrID)
+}
 
 // newHeld builds the specserver.Server a self-held server that keeps its own
 // state routes MatterInvoke through with [specserver.InvokeHeld] (review II,

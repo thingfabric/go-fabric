@@ -4,6 +4,7 @@
 package closure
 
 import (
+	"context"
 	"fmt"
 
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -11,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,8 +69,8 @@ type pendingEvent struct {
 	priority contract.EventPriority
 }
 
-// emit sends events outside the server lock.
-func (s *ControlServer) emit(events []pendingEvent) {
+// emit sends events outside the server lock, under ctx.
+func (s *ControlServer) emit(ctx context.Context, events []pendingEvent) {
 	if len(events) == 0 {
 		return
 	}
@@ -79,7 +81,7 @@ func (s *ControlServer) emit(events []pendingEvent) {
 		return
 	}
 	for _, ev := range events {
-		emitter.MatterEmitEvent(endpoint, closuredef.ClusterID, ev.id, ev.data, ev.priority)
+		emitter.MatterEmitEvent(ctx, endpoint, closuredef.ClusterID, ev.id, ev.data, ev.priority)
 	}
 }
 
@@ -89,41 +91,49 @@ func (s *ControlServer) emit(events []pendingEvent) {
 // an error the definition refuses change nothing and are
 // [specserver.ErrInvalidValue], as [ControlServer.SetErrorList] refuses
 // them.
-func (s *ControlServer) ReportError(errs []closuredef.ClosureErrorEnum) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) ReportError(ctx context.Context, errs []closuredef.ClosureErrorEnum) error {
+	ctx = hostcall.Enter(ctx)
 	if len(errs) == 0 {
 		return fmt.Errorf("%w: closure: ReportError without an error", specserver.ErrInvalidValue)
 	}
 	if err := s.checkErrorList(errs); err != nil {
 		return err
 	}
-	s.reportError(nil, errs)
+	s.reportError(ctx, nil, errs)
 	return nil
 }
 
 // reportError is [ControlServer.ReportError] as a part of the host set tx
 // collects (internal/changetx); nil outside one. The caller checked errs,
 // a non-empty list.
-func (s *ControlServer) reportError(tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
+func (s *ControlServer) reportError(ctx context.Context, tx *changetx.Tx, errs []closuredef.ClosureErrorEnum) {
 	list := make([]closuredef.ClosureErrorEnum, len(errs))
 	copy(list, errs)
 	s.mu.Lock()
 	s.errorList = list
 	s.reportMainStateLocked(closuredef.MainStateError)
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState, closuredef.AttrCurrentErrorList)
-	s.emit([]pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState, closuredef.AttrCurrentErrorList)
+	s.emit(ctx, []pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
 }
 
 // SetEngaged records whether a manually operable closure is engaged
 // (MainState leaves or enters Disengaged) and emits EngageStateChanged on a
 // change. Without the ManuallyOperable feature it does nothing.
-func (s *ControlServer) SetEngaged(engaged bool) {
-	s.setEngaged(nil, engaged)
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers and events see it, and the call is not abortable.
+func (s *ControlServer) SetEngaged(ctx context.Context, engaged bool) {
+	ctx = hostcall.Enter(ctx)
+	s.setEngaged(ctx, nil, engaged)
 }
 
 // setEngaged is [ControlServer.SetEngaged] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
+func (s *ControlServer) setEngaged(ctx context.Context, tx *changetx.Tx, engaged bool) {
 	if !s.inst.Emits(closuredef.EventEngageStateChanged) {
 		return
 	}
@@ -136,8 +146,8 @@ func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
 		s.reportMainStateLocked(closuredef.MainStateStopped)
 	}
 	s.mu.Unlock()
-	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, closuredef.AttrMainState)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(ctx, contract.OriginHostSet, closuredef.AttrMainState)
 	if was != engaged {
-		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
+		s.emit(ctx, []pendingEvent{{closuredef.EventEngageStateChanged, closuredef.EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}
 }
