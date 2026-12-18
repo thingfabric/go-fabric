@@ -61,7 +61,7 @@ func TestPairingReportOnASite(t *testing.T) {
 	var db *sql.DB
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) { db = cfg.DB })
 	var heard []diagreport.Summary
-	stop := c.OnDiagnosticReport(func(s diagreport.Summary) { heard = append(heard, s) })
+	stop := c.OnDiagnosticReport(func(_ context.Context, s diagreport.Summary) { heard = append(heard, s) })
 	defer stop()
 	removeSection := c.AddDiagnosticSection(diagreport.KindPairing, func(_ context.Context, r *diagreport.Report) []diagreport.Section {
 		return []diagreport.Section{{Source: "test-host", Title: "Host", Attrs: []diagreport.Attr{{Key: "attempt", Value: r.ID}}}}
@@ -99,7 +99,7 @@ func TestPairingReportOnASite(t *testing.T) {
 	_ = site.Run(cctx, func(ctx context.Context) error {
 		pctx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		_, err = c.Pair(pctx, manualCode(t, dev), controller.PairOptions{Progress: func(st controller.PairingStep) {
+		_, err = c.Pair(pctx, manualCode(t, dev), controller.PairOptions{Progress: func(_ context.Context, st controller.PairingStep) {
 			if st.Name == "PASE" && st.Phase == controller.PairingStarted {
 				cancel()
 			}

@@ -31,13 +31,13 @@ func newFakeMetrics() *fakeMetrics {
 	return &fakeMetrics{counters: map[string]int64{}, gauges: map[string]int64{}}
 }
 
-func (m *fakeMetrics) Counter(name string, delta int64) {
+func (m *fakeMetrics) Counter(_ context.Context, name string, delta int64) {
 	m.mu.Lock()
 	m.counters[name] += delta
 	m.mu.Unlock()
 }
 
-func (m *fakeMetrics) Gauge(name string, value int64) {
+func (m *fakeMetrics) Gauge(_ context.Context, name string, value int64) {
 	m.mu.Lock()
 	m.gauges[name] = value
 	m.mu.Unlock()
@@ -75,16 +75,16 @@ func TestTracePairing(t *testing.T) {
 	c, m := traced()
 	tr := c.newPairRecorder("pair")
 	var host []PairingStep
-	progress := c.tracePairing(PairingCode{Manual: true, Discriminator: 15}, tr, func(st PairingStep) {
+	progress := c.tracePairing(PairingCode{Manual: true, Discriminator: 15}, tr, func(_ context.Context, st PairingStep) {
 		if st.Phase == PairingFailed && c.DiagnosticEvents()[0].Severity != diagevent.SeverityWarning {
 			t.Error("the host ran before the failed step was recorded")
 		}
 		host = append(host, st)
 	})
-	progress(PairingStep{Name: "Discovery", Phase: PairingStarted})
-	progress(PairingStep{Name: "Discovery", Phase: PairingSucceeded})
-	progress(PairingStep{Name: "PASE", Phase: PairingStarted})
-	progress(PairingStep{Name: "PASE", Phase: PairingFailed, Err: fmt.Errorf("boom%s", ".")})
+	progress(context.Background(), PairingStep{Name: "Discovery", Phase: PairingStarted})
+	progress(context.Background(), PairingStep{Name: "Discovery", Phase: PairingSucceeded})
+	progress(context.Background(), PairingStep{Name: "PASE", Phase: PairingStarted})
+	progress(context.Background(), PairingStep{Name: "PASE", Phase: PairingFailed, Err: fmt.Errorf("boom%s", ".")})
 	events := c.DiagnosticEvents()
 	if len(events) != 2 || len(host) != 4 {
 		t.Fatalf("events %+v, host %d reports", events, len(host))
@@ -98,20 +98,20 @@ func TestTracePairing(t *testing.T) {
 	if got := m.counter(MetricPairFailures); got != 0 {
 		t.Fatalf("pair.failures %d after a failed step", got)
 	}
-	c.recordPairFailed(tr, errors.New("boom"), "")
+	c.recordPairFailed(context.Background(), tr, errors.New("boom"), "")
 	if e := c.DiagnosticEvents()[0]; e.Severity != diagevent.SeverityError || e.Message != "Pairing failed at step PASE: boom." || e.Detail["step"] != "PASE" {
 		t.Fatalf("failed pairing %+v", e)
 	}
 	if got := m.counter(MetricPairFailures); got != 1 {
 		t.Fatalf("pair.failures %d", got)
 	}
-	c.recordPairFailed(c.newPairRecorder("pair"), nil, "")
+	c.recordPairFailed(context.Background(), c.newPairRecorder("pair"), nil, "")
 	if e := c.DiagnosticEvents()[0]; e.Message != "Pairing failed." || e.Detail["step"] != "" {
 		t.Fatalf("a failure without a step %+v", e)
 	}
 	qr := c.tracePairing(PairingCode{}, c.newPairRecorder("pair"), nil)
-	qr(PairingStep{Name: "PASE", Phase: PairingStarted})
-	qr(PairingStep{Name: "PASE", Phase: PairingFailed})
+	qr(context.Background(), PairingStep{Name: "PASE", Phase: PairingStarted})
+	qr(context.Background(), PairingStep{Name: "PASE", Phase: PairingFailed})
 	if e := c.DiagnosticEvents()[0]; e.Message != "Pairing step PASE failed." {
 		t.Fatalf("a failed step without an error %+v", e)
 	}
@@ -138,7 +138,7 @@ func TestTraceConnectionStates(t *testing.T) {
 		{client.Disconnected, diagevent.SeverityInfo, `Node "peer1" is disconnected.`},
 		{client.ConnectionState(9), diagevent.SeverityInfo, `Node "peer1" is ConnectionState(9).`},
 	} {
-		c.connectionStateChanged("peer1", tc.state)
+		c.connectionStateChanged(context.Background(), "peer1", tc.state)
 		e := c.DiagnosticEvents()[0]
 		if e.Kind != diagevent.KindSession || e.Severity != tc.severity || e.Message != tc.message || e.Detail["node"] != "peer1" {
 			t.Fatalf("%v: event %+v", tc.state, e)
@@ -153,7 +153,7 @@ func TestTraceOTAStatus(t *testing.T) {
 	c, _ := traced()
 	p := exchange.PeerAddress{FabricIndex: 1, NodeID: 0x55}
 	on := func(p exchange.PeerAddress, s mattercore.OTAUpdateStatus, v uint32) {
-		c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
+		c.traceOTAStatus(context.Background(), softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateStatus, Peer: p, Status: s, Version: v})
 	}
 	on(p, mattercore.OTAUpdateDownloading, 2)
 	if e := only(t, c); e.Kind != diagevent.KindOTA || e.Severity != diagevent.SeverityInfo ||
@@ -164,7 +164,7 @@ func TestTraceOTAStatus(t *testing.T) {
 	if e := c.DiagnosticEvents()[0]; e.Severity != diagevent.SeverityWarning {
 		t.Fatalf("a cancelled update %+v", e)
 	}
-	c.traceOTAStatus(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone, Peer: p})
+	c.traceOTAStatus(context.Background(), softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone, Peer: p})
 	on(p, mattercore.OTAUpdateDone, 3)
 	if len(c.DiagnosticEvents()) != 3 {
 		t.Fatalf("events %d, want the three statuses", len(c.DiagnosticEvents()))
@@ -176,7 +176,7 @@ func TestTraceOTAStatus(t *testing.T) {
 func TestCameraPortRefusalTrace(t *testing.T) {
 	t.Parallel()
 	ring := diagevent.NewRing(8)
-	p := cameraPort{s: &served{listeners: map[uint64]func(CameraSignal){}}, ring: ring}
+	p := cameraPort{s: &served{listeners: map[uint64]func(context.Context, CameraSignal){}}, ring: ring}
 	p.Refused(context.Background(), wrdef.SignalOffer, 7, 1, 0x55)
 	p.Refused(context.Background(), wrdef.Signal("end"), 8, 1, 0x55)
 	events := ring.Snapshot()

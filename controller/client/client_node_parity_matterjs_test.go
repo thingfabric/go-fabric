@@ -256,7 +256,7 @@ func TestClientNodeParity(t *testing.T) {
 		site := quietSite(t)
 		p := site.UncommissionedPair(fabrictest.PairOptions{})
 		if err := p.Device.Act(func(n *node.Node) error {
-			n.Root().BasicInformation.EmitLeave(1)
+			n.Root().BasicInformation.EmitLeave(context.Background(), 1)
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -479,7 +479,7 @@ func TestClientNodeParity(t *testing.T) {
 		}
 		cp.eventually(t, "the default subscription after the restart", n.SubscriptionActive)
 		at := cp.site.Clock().Now()
-		_ = cp.light.OnOff().Set(onoffdef.Patch{OnOff: new(true)})
+		_ = cp.light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)})
 		cp.eventually(t, "OnOff true in the image", func() bool {
 			v, ok := imageValue(n, cp.lightPath(onoffdef.ClusterID, onoffdef.AttrOnOff))
 			return ok && v.El.Bool
@@ -604,7 +604,7 @@ func TestClientNodeParity(t *testing.T) {
 		startUp = nil
 		mu.Unlock()
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
-			n.Root().BasicInformation.EmitStartUp()
+			n.Root().BasicInformation.EmitStartUp(context.Background())
 			return nil
 		}); err != nil {
 			t.Fatal(err)

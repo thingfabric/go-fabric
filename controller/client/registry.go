@@ -254,6 +254,17 @@ func (r *Registry) allocateIDLocked() string {
 // registry builds is the registry's — its events reach the registry's
 // observers — a node that failed to load as well (R3-fsm-3801), so a
 // registry observer sees its Deleted.
+// values is the context of the registry's observers when no host
+// operation caused the event: the handler base of its subscription
+// registry ([interaction.Subscriptions.BaseContext]), or the values of the
+// context NewRegistry was given when it has none — never a cancellation.
+func (r *Registry) values() context.Context {
+	if r.cfg.Subscriptions != nil {
+		return r.cfg.Subscriptions.BaseContext()
+	}
+	return context.WithoutCancel(r.ctx)
+}
+
 func (r *Registry) nodeSpec(id string) nodeSpec {
 	cfg := nodeSpec{Config: r.cfg.Node, ID: id, Store: r.store, owner: r, maxImageBytes: r.cfg.MaxImageBytesPerNode}
 	if cfg.Logger == nil {
@@ -482,7 +493,7 @@ func (r *Registry) add(n *Node) {
 // remove drops n and manages the expiry timer (Peers.ts:112 at db021da0),
 // then tells n's deleted observers — once, for a node the registry held (review
 // II, R2-P1-ctl-05).
-func (r *Registry) remove(n *Node) {
+func (r *Registry) remove(ctx context.Context, n *Node) {
 	r.mu.Lock()
 	held := len(r.nodes)
 	r.nodes = slices.DeleteFunc(r.nodes, func(x *Node) bool { return x == n })
@@ -490,7 +501,7 @@ func (r *Registry) remove(n *Node) {
 	r.mu.Unlock()
 	r.manageExpiration()
 	if removed {
-		fire(n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
+		fire(ctx, n, "deleted", &n.on.deleted, &n.all.deleted, struct{}{})
 	}
 }
 
@@ -544,7 +555,7 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) e
 	if err != nil {
 		return err
 	}
-	r.remove(n)
+	r.remove(ctx, n)
 	return nil
 }
 
@@ -671,7 +682,7 @@ func (r *Registry) Erase(ctx context.Context) {
 		if err := n.Close(ctx); err != nil {
 			r.log.WarnContext(ctx, "matter.controller.client.registry.close_failed", slog.String("node", n.ID()), slog.Any("err", err))
 		}
-		r.remove(n)
+		r.remove(ctx, n)
 	}
 }
 

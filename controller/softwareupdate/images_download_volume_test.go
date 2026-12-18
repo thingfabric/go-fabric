@@ -76,14 +76,14 @@ func (w *volumeWriter) Write(p []byte) (int, error) {
 	return w.buf.Write(p)
 }
 
-func (w *volumeWriter) Commit() error {
+func (w *volumeWriter) Commit(context.Context) error {
 	w.v.mu.Lock()
 	w.v.commits++
 	w.v.mu.Unlock()
 	return w.v.Put(context.Background(), w.name, w.buf.Bytes())
 }
 
-func (w *volumeWriter) Abort() error {
+func (w *volumeWriter) Abort(context.Context) error {
 	w.v.mu.Lock()
 	w.v.aborts++
 	w.v.mu.Unlock()

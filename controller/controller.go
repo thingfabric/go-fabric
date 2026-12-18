@@ -461,7 +461,10 @@ type Controller struct {
 	// reach is the reachability recorder (diagreport_reach.go).
 	reach   *reachRecorder
 	metrics contract.Metrics
-	peerSet atomic.Pointer[PeerSet]
+	// handlers is the handler base ([Config].HandlerContext, without its
+	// cancellation; runValues).
+	handlers context.Context
+	peerSet  atomic.Pointer[PeerSet]
 	// live holds the components the background callbacks reach — the
 	// reboot armer's timers, the peer set's and the subscriptions'
 	// session hooks, the update manager's session lookup. Those run on
@@ -555,7 +558,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
@@ -1019,7 +1022,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	}
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
-	c.gauge(MetricSessionsOpen, 0)
+	c.gauge(c.runValues(), MetricSessionsOpen, 0) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
 	return errors.Join(errs...)
 }
 
@@ -1039,6 +1042,18 @@ func (c *Controller) lifeValues() context.Context {
 		return context.Background()
 	}
 	return context.WithoutCancel(c.life)
+}
+
+// runValues is the handler base ([Config].HandlerContext without its
+// cancellation): the context of a host callback that no host operation
+// caused — an observer of a peer's session, a metric of the controller's
+// own work — as the bridge's runValues. context.Background() before New
+// set it.
+func (c *Controller) runValues() context.Context {
+	if c == nil || c.handlers == nil {
+		return context.Background()
+	}
+	return c.handlers
 }
 
 // handlerBase is the base of the context the controller's handlers run
@@ -1300,8 +1315,10 @@ type PairOptions struct {
 	// then the node's start, "Subscribe" 21.1. A failed step is the last
 	// report. It runs on the pairing's goroutines — Pair's, and in a
 	// discovery race each transport's search and each attempt — one call
-	// at a time. Pair waits for it, so it must not block.
-	Progress func(PairingStep)
+	// at a time. Pair waits for it, so it must not block. ctx is Pair's
+	// without its cancellation (an attempt's, within a discovery race): a
+	// notification, which the pairing's own ctx keeps governing.
+	Progress func(ctx context.Context, step PairingStep)
 	// NodeID is the operational node id the commissioning assigns the
 	// device (commissioner.Options.NodeID); 0 draws a random one no peer
 	// of the fabric has. Any other id outside the operational range
@@ -1552,12 +1569,12 @@ func (c *Controller) runPairing(ctx context.Context, opts PairOptions, prepare f
 	}
 	switch {
 	case err != nil:
-		c.recordPairFailed(rec, err, reportID)
+		c.recordPairFailed(ctx, rec, err, reportID)
 		if reportID != "" {
 			err = &diagreport.Error{ReportID: reportID, Err: err}
 		}
 	case n != nil:
-		c.recordPaired(n)
+		c.recordPaired(ctx, n)
 	}
 	return n, err
 }
@@ -1589,7 +1606,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	if known == nil {
 		return req.search(ctx, st, opts)
 	}
-	commissioner.ReportDiscovery(opts.Progress, PairingSkipped, nil)
+	commissioner.ReportDiscovery(ctx, opts.Progress, PairingSkipped, nil)
 	ci := rec.candidate(string(discovery.TransportIP), *known)
 	bctx, cancel, ended, remaining := opts.commissionContext(ctx, c.clock)
 	defer cancel()
@@ -1635,7 +1652,7 @@ func (opts PairOptions) keptCode(o CommissioningOptions, passcode uint32) string
 // the node id, the regulatory configuration, the CATs, Joint
 // Commissioning, the PASE and CASE budgets, progress and the attestation
 // policy (Reject by default), then a package test's seam (editForTest).
-func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(PairingStep)) CommissioningOptions {
+func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, opts PairOptions, progress func(context.Context, PairingStep)) CommissioningOptions {
 	o := CommissioningOptions{
 		Passcode: passcode, NodeID: opts.NodeID, OnAttestationFailure: opts.OnAttestationFailure,
 		Channel: channel, WiFiNetwork: opts.WiFi, ThreadNetwork: opts.Thread,

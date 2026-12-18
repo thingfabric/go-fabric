@@ -45,7 +45,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	// goroutine: the host's hook runs one call at a time (review II,
 	// R2-P6-doc-2313).
 	opts.Progress = serialProgress(opts.Progress)
-	r := &pairRace{progress: opts.Progress}
+	r := &pairRace{ctx: context.WithoutCancel(ctx), progress: opts.Progress}
 	log := opts.rec.logger(c.log)
 	opts.rec.searchStarted()
 	var transports []discovery.Transport
@@ -66,7 +66,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 		caps = &cc
 	}
 	r.multi = len(discovery.SelectTransports(transports, caps)) > 1
-	commissioner.ReportDiscovery(opts.Progress, PairingStarted, nil)
+	commissioner.ReportDiscovery(ctx, opts.Progress, PairingStarted, nil)
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
 		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
 	}, identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
@@ -81,7 +81,7 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	}
 	if !r.attempted() {
 		err = fmt.Errorf("%w: %w", ErrNoDevice, err)
-		commissioner.ReportDiscovery(opts.Progress, PairingFailed, err)
+		commissioner.ReportDiscovery(ctx, opts.Progress, PairingFailed, err)
 		return nil, err
 	}
 	r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingFailed, Err: err})
@@ -145,14 +145,14 @@ func (c *Controller) commissionCandidate(actx, unbounded context.Context, remain
 	opts.rec.setNode(n)
 	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
-	o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
+	o.ClaimNodeIDAfterPASE = func(cctx context.Context) (datatype.NodeID, bool) {
 		if !win() {
 			return 0, false
 		}
 		r.won(cand.Transport, n)
 		opts.rec.candidateWon(ci)
 		if claim != nil {
-			return claim()
+			return claim(cctx)
 		}
 		return nodeID, true
 	}
@@ -177,15 +177,15 @@ func (c *Controller) forDevice(ctx context.Context, reg *client.Registry, d clie
 }
 
 // serialProgress is progress called one report at a time; nil stays nil.
-func serialProgress(progress func(PairingStep)) func(PairingStep) {
+func serialProgress(progress func(context.Context, PairingStep)) func(context.Context, PairingStep) {
 	if progress == nil {
 		return nil
 	}
 	var mu sync.Mutex
-	return func(st PairingStep) {
+	return func(ctx context.Context, st PairingStep) {
 		mu.Lock()
 		defer mu.Unlock()
-		progress(st)
+		progress(ctx, st)
 	}
 }
 
@@ -205,7 +205,10 @@ func bothContexts(a, b context.Context) (ctx context.Context, stop func()) {
 // race reports PASE succeeded for the winner, and only the winner reports
 // the steps after it.
 type pairRace struct {
-	progress func(PairingStep)
+	// ctx is Pair's without its cancellation, the context of the race's
+	// own reports.
+	ctx      context.Context //nolint:containedctx // Pair's values for the race's progress reports
+	progress func(context.Context, PairingStep)
 	multi    bool
 
 	mu       sync.Mutex
@@ -215,9 +218,12 @@ type pairRace struct {
 	results  map[string]bool // ... and reported
 }
 
-func (r *pairRace) report(st PairingStep) {
+func (r *pairRace) report(st PairingStep) { r.reportIn(r.ctx, st) }
+
+// reportIn reports st under ctx, an attempt's or the race's own.
+func (r *pairRace) reportIn(ctx context.Context, st PairingStep) {
 	if r.progress != nil {
-		r.progress(st)
+		r.progress(ctx, st)
 	}
 }
 
@@ -241,18 +247,18 @@ func (r *pairRace) attemptStarted() {
 	r.started = true
 	r.mu.Unlock()
 	if first {
-		commissioner.ReportDiscovery(r.progress, PairingSucceeded, nil)
+		commissioner.ReportDiscovery(r.ctx, r.progress, PairingSucceeded, nil)
 		r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingStarted})
 	}
 }
 
 // attemptProgress is an attempt's progress hook: its PASE reports are
 // the race's to make; every other step runs only after the attempt won.
-func (r *pairRace) attemptProgress(st PairingStep) {
+func (r *pairRace) attemptProgress(ctx context.Context, st PairingStep) {
 	if st.Name == commissioner.StepPASE {
 		return
 	}
-	r.report(st)
+	r.reportIn(ctx, st)
 }
 
 // won reports the transports' sub-steps (the winner's succeeded, the

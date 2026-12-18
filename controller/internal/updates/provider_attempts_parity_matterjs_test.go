@@ -136,7 +136,7 @@ func (r *attemptRig) startTransfer(t *testing.T, sessionID datatype.SessionID, u
 	// The observer is registered under the lock the progress takes: a
 	// progress before it shows in Transferred, one after it calls it.
 	progressed := make(chan struct{}, 1)
-	s.OnProgress(func(uint64, *uint64) {
+	s.OnProgress(func(context.Context, uint64, *uint64) {
 		select {
 		case progressed <- struct{}{}:
 		default:
@@ -469,7 +469,7 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 		if got := r.apply(t, *q.UpdateToken, 2); got != provdef.ApplyUpdateActionProceed {
 			t.Fatalf("apply: action %d", got)
 		}
-		a := providerPorts{r.m}.AttemptFor(otaPeerOfTest(), *q.UpdateToken)
+		a := providerPorts{r.m}.AttemptFor(context.Background(), otaPeerOfTest(), *q.UpdateToken)
 		if a == nil || a.Status() != mattercore.OTAUpdateApplying {
 			t.Fatalf("attempt %v, want Applying", a)
 		}
@@ -490,8 +490,8 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 		r := newAttemptRig(t)
 		r.queue(2, nil)
 		q := r.query(t, 7, 1)
-		a := providerPorts{r.m}.AttemptFor(otaPeerOfTest(), *q.UpdateToken)
-		if a == nil || !(providerPorts{r.m}).ReportAttemptStatus(a, mattercore.OTAUpdateWaitForApply) {
+		a := providerPorts{r.m}.AttemptFor(context.Background(), otaPeerOfTest(), *q.UpdateToken)
+		if a == nil || !(providerPorts{r.m}).ReportAttemptStatus(context.Background(), a, mattercore.OTAUpdateWaitForApply) {
 			t.Fatalf("attempt %v: WaitForApply not recorded", a)
 		}
 		r.m.onSoftwareVersionChanged(testPeer, 1, true)
@@ -551,7 +551,7 @@ func TestManagerDelegatesConsentOnlyWhenOnParity(t *testing.T) {
 			r.m.mu.Lock()
 			chosen, required := r.m.offerOfLocked(testPeer, candidates, 0xFFF1, 0x8001, delegate)
 			r.m.mu.Unlock()
-			if delegated := (providerPorts{r.m}).MayDelegateConsentTo(otaPeerOfTest(), req); delegated != on {
+			if delegated := (providerPorts{r.m}).MayDelegateConsentTo(context.Background(), otaPeerOfTest(), req); delegated != on {
 				t.Errorf("delegation %v: MayDelegateConsentTo %v", on, delegated)
 			}
 			switch {

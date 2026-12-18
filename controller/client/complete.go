@@ -153,7 +153,7 @@ func (r *Registry) complete(ctx context.Context, n *Node, addr PeerAddress, o Co
 	now := r.clock.Now()
 	perr = errors.Join(perr, n.updateRecord(func(rec *Record) { rec.CommissionedAt = now })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	r.log.InfoContext(ctx, "matter.controller.client.registry.commissioning_completed", slog.String("node", n.ID()), slog.String("peer", peerAddressString(addr)))
-	fire(n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
+	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
 	return perr, nil
 }
 

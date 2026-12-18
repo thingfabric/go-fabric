@@ -4,6 +4,7 @@
 package camera
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestReportDropsListedRawSession(t *testing.T) {
 		t.Fatal("a report that never listed the raw session removed it")
 	}
 	// Listed, then gone without an End (the camera restarted).
-	_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) {
+	_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) {
 		s.Id, s.PeerEndpointId = 4, datatype.EndpointNumber(psOtherEndpoint)
 	}))
 	f.setCamera(datatype.EndpointNumber(psEndpoint), []sessionPeer{{9, datatype.NodeID(psServer)}})

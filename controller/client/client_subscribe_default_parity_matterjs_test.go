@@ -238,7 +238,7 @@ func (cp *clientPair) onOffOf(n *client.Node) any {
 // switchOn turns the device's light on.
 func (cp *clientPair) switchOn(t *testing.T) {
 	t.Helper()
-	if err := cp.light.OnOff().Set(onoffdef.Patch{OnOff: new(true)}); err != nil {
+	if err := cp.light.OnOff().Set(context.Background(), onoffdef.Patch{OnOff: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -488,10 +488,10 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		fp.eventually(t, "the replacement", fp.node.SubscriptionActive)
 		successor := client.DefaultSubscriptionOf(fp.node)
 		fp.hooksSeen()
-		_ = replaced.Updated(&interaction.Report{})
-		replaced.KeepaliveReceived()
-		replaced.Closed()
-		replaced.ActiveChanged(true)
+		_ = replaced.Updated(context.Background(), &interaction.Report{})
+		replaced.KeepaliveReceived(context.Background())
+		replaced.Closed(context.Background())
+		replaced.ActiveChanged(context.Background(), true)
 		if statuses, alive := fp.hooksSeen(); alive != 0 || len(statuses) != 0 {
 			t.Fatalf("the replaced subscription's callbacks acted: alive %d, statuses %v", alive, statuses)
 		}
@@ -509,7 +509,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 			s, err := subscribe()
 			if err == nil {
 				created = append(created, s)
-				r.Closed()
+				r.Closed(context.Background())
 			}
 			return s, err
 		})
@@ -682,7 +682,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		fp.hooksSeen()
 		// Ends as an abort that lands before the subscription reported
 		// itself not live would.
-		r.Closed()
+		r.Closed(context.Background())
 		fp.eventually(t, "the status hooks", func() bool {
 			fp.mu.Lock()
 			defer fp.mu.Unlock()
@@ -769,7 +769,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		}
 	})
 
-	failing := func(t *testing.T, changed bool, updated func(*interaction.Report) error) {
+	failing := func(t *testing.T, changed bool, updated func(context.Context, *interaction.Report) error) {
 		t.Helper()
 		cp, log := newCancelPair(t)
 		if changed {
@@ -796,12 +796,12 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 
 	t.Run("answers the priming report with INVALID_SUBSCRIPTION when processing fails before reading it", func(t *testing.T) {
 		t.Parallel()
-		failing(t, false, func(*interaction.Report) error { return errSubscribeRefused })
+		failing(t, false, func(context.Context, *interaction.Report) error { return errSubscribeRefused })
 	})
 
 	t.Run("answers the priming report with INVALID_SUBSCRIPTION when processing it fails", func(t *testing.T) {
 		t.Parallel()
-		failing(t, true, func(r *interaction.Report) error {
+		failing(t, true, func(_ context.Context, r *interaction.Report) error {
 			if len(r.Attributes) > 0 {
 				return errSubscribeRefused
 			}

@@ -223,7 +223,7 @@ func TestFabricAuthorityFabricAdded(t *testing.T) {
 	t.Parallel()
 	a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 	var added []*Fabric
-	stop := a.OnFabricAdded(func(f *Fabric) {
+	stop := a.OnFabricAdded(func(_ context.Context, f *Fabric) {
 		if _, ok, _ := st.LoadFabric(context.Background()); !ok {
 			t.Error("fabricAdded before the fabric was persisted")
 		}

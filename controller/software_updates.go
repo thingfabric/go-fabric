@@ -48,8 +48,10 @@ func closed(err error) error {
 // (ota.manager.observer_panic) and the others still run. The controller's
 // Close ends the events: those emitted before it are still delivered,
 // after it returned when they had not been yet, and none emitted after
-// it.
-func (s *SoftwareUpdates) Observe(fn func(OTAUpdateEvent)) (stop func()) {
+// it. ctx is the values of the context [New] was given, without its
+// cancellation: the event is delivered after the state moved, so no
+// caller's context owns it.
+func (s *SoftwareUpdates) Observe(fn func(ctx context.Context, ev OTAUpdateEvent)) (stop func()) {
 	return s.m.Observe(fn)
 }
 

@@ -86,7 +86,7 @@ func DefaultSubscriptionOwned(n *Node) bool {
 // apply is applyIn in the current epoch: the internal tests feed the image
 // a report as matter.js's clientStructureOf(peer).mutate does.
 func (n *Node) apply(sc scope, r *Report, emitEvents bool) {
-	n.applyIn(sc, r, emitEvents, nil)
+	n.applyIn(context.Background(), sc, r, emitEvents, nil)
 }
 
 // KnownReadVersions are the version filters a read with req's paths and

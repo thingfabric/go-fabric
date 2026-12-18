@@ -103,7 +103,7 @@ func continuousForgetting(t *testing.T, last int) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = s.FindContinuously(ctx, id, func(d Device) {
+		_, _ = s.FindContinuously(ctx, id, func(_ context.Context, d Device) {
 			mu.Lock()
 			reported[d.Peripheral.Address]++
 			mu.Unlock()

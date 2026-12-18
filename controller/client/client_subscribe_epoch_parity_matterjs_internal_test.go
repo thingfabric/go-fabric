@@ -50,7 +50,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		}
 		in := n.s.epoch
 		// The report's data passes the cache check before the switch.
-		n.applyIn(wildcard, &onOffReport(77).r, false, in)
+		n.applyIn(context.Background(), wildcard, &onOffReport(77).r, false, in)
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +74,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		}
 		// The interaction started before the switch; its data arrives
 		// after it, under the filter it switched to.
-		n.applyIn(wildcard, &onOffReport(78).r, false, in)
+		n.applyIn(context.Background(), wildcard, &onOffReport(78).r, false, in)
 		if f := onOffFilters(n, true); len(f) != 0 {
 			t.Fatalf("filters %v, want none", f)
 		}
@@ -94,7 +94,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}
-		n.applyIn(unfiltered, &onOffReport(79).r, false, in)
+		n.applyIn(context.Background(), unfiltered, &onOffReport(79).r, false, in)
 		if f := onOffFilters(n, false); len(f) != 0 {
 			t.Fatalf("filters %v, want none", f)
 		}

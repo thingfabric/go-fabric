@@ -144,7 +144,7 @@ func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	e := r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
-	providerPorts{r.m}.ReportAttemptStatus(e.phase.attempt, mattercore.OTAUpdateCancelled)
+	providerPorts{r.m}.ReportAttemptStatus(context.Background(), e.phase.attempt, mattercore.OTAUpdateCancelled)
 	q := r.m.QueuedUpdates()
 	if len(q) != 1 || q[0].Status != softwareupdate.PendingQueued || q[0].LastProgressStatus == nil || *q[0].LastProgressStatus != mattercore.OTAUpdateUnknown {
 		t.Fatalf("queue %+v, want one queued entry with status Unknown", q)
@@ -277,7 +277,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 					t.Fatal("the apply was refused")
 				}
 			} else {
-				providerPorts{r.m}.ReportAttemptStatus(a, tc.status)
+				providerPorts{r.m}.ReportAttemptStatus(context.Background(), a, tc.status)
 			}
 			r.clock.Advance(tc.after)
 			r.m.subscribedAfterApply(testPeer, 1)

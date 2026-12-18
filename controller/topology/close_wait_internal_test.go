@@ -4,6 +4,7 @@
 package topology
 
 import (
+	"context"
 	"runtime"
 	"sync/atomic"
 	"testing"
@@ -17,7 +18,7 @@ func TestServiceCloseWaitsForTheObserver(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	var finished atomic.Bool
 	called := 0
-	h.svc.OnChanged(func(Topology) {
+	h.svc.OnChanged(func(context.Context, Topology) {
 		called++
 		close(entered)
 		<-release

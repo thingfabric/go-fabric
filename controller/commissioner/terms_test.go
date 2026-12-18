@@ -194,7 +194,7 @@ func TestTermsRequiredBeforeArmFailSafe(t *testing.T) {
 	dev := &termsDevice{termsConfig: termsConfig{tc: true, min: 1, required: true}}
 	f, _ := newTestFlow(t, dev.handle)
 	var failed []Step
-	f.opts.Progress = func(s Step) {
+	f.opts.Progress = func(_ context.Context, s Step) {
 		if s.Phase == StepFailed {
 			failed = append(failed, s)
 		}

@@ -21,7 +21,7 @@ type transport struct{ s *Scanner }
 func (transport) Kind() discovery.TransportKind { return discovery.TransportBLE }
 
 func (t transport) FindContinuously(ctx context.Context, id discovery.Identifier, found func(discovery.Device)) error {
-	_, err := t.s.FindContinuously(ctx, id, func(d Device) { found(d.Commissionable()) }, 0)
+	_, err := t.s.FindContinuously(ctx, id, func(_ context.Context, d Device) { found(d.Commissionable()) }, 0)
 	if err != nil && ctx.Err() == nil {
 		return err
 	}

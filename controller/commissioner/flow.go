@@ -321,7 +321,7 @@ func (f *flow) execute(ctx context.Context) error {
 	rearmedAfterPrevious := false
 	for _, s := range f.steps {
 		f.log.InfoContext(ctx, "matter.controller.commissioning.step", slog.String("step", fmt.Sprintf("%d.%d", s.number, s.sub)), slog.String("name", s.name))
-		f.report(s, StepStarted, nil)
+		f.report(ctx, s, StepStarted, nil)
 		var err error
 		if f.canceled(ctx) {
 			err = cancelError(ctx)
@@ -341,19 +341,19 @@ func (f *flow) execute(ctx context.Context) error {
 		if err == nil {
 			f.results[[2]int{s.number, s.sub}] = res
 			if res == stepStop {
-				f.report(s, phaseOf(res), nil)
+				f.report(ctx, s, phaseOf(res), nil)
 				break
 			}
 			rearmedAfterPrevious, err = f.afterStep(f.requestContext(ctx), s)
 			if err == nil {
-				f.report(s, phaseOf(res), nil)
+				f.report(ctx, s, phaseOf(res), nil)
 				continue
 			}
 		}
 		canceledBeforeCleanup := f.canceled(ctx)
 		if ce, ok := err.(*CommissioningError); ok && ce.Kind == errRecoverable && !canceledBeforeCleanup { //nolint:errorlint // instanceof RecoverableCommissioningError (:459)
 			f.log.WarnContext(ctx, "matter.controller.commissioning.step_failed_recoverable", slog.String("name", s.name), slog.Any("err", err))
-			f.report(s, StepFailed, err)
+			f.report(ctx, s, StepFailed, err)
 			continue
 		}
 		classed := isCommissioningError(err) || isStatusError(err)
@@ -374,7 +374,7 @@ func (f *flow) execute(ctx context.Context) error {
 				err = newError(ErrCommissioning, se.Error(), se)
 			}
 		}
-		f.report(s, StepFailed, err)
+		f.report(ctx, s, StepFailed, err)
 		return err
 	}
 	return nil
@@ -438,14 +438,14 @@ func (e *canceledError) Unwrap() []error { return []error{e.cause, e.ctxErr} }
 
 // report reports the step through Options.Progress ([Step]); a failed
 // step's err is the error the flow returns or, recoverable, goes on after.
-func (f *flow) report(s step, phase StepPhase, err error) {
+func (f *flow) report(ctx context.Context, s step, phase StepPhase, err error) {
 	var ev *StepData
 	if phase != StepStarted {
 		ev = f.takeData()
 	} else {
 		f.takeData() // a step starts without the previous one's
 	}
-	f.opts.report(uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (:536-656)
+	f.opts.report(ctx, uint8(s.number), uint8(s.sub), s.name, phase, err, ev) //nolint:gosec // step numbers are 0-99 (:536-656)
 }
 
 // phaseOf is the phase a step's result reports: Stop as Succeeded.
@@ -1362,7 +1362,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	}
 	f.noteData(func(e *StepData) { e.Attestation = evidence })
 	if len(findings) > 0 {
-		proceed, reason, perr := f.opts.OnAttestationFailure.Resolve(findings, f.log)
+		proceed, reason, perr := f.opts.OnAttestationFailure.Resolve(ctx, findings, f.log)
 		if perr != nil {
 			return 0, perr
 		}

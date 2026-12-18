@@ -4,6 +4,8 @@
 package client
 
 import (
+	"context"
+
 	"thingfabric.dev/go-fabric/internal/observe"
 )
 
@@ -36,13 +38,21 @@ import (
 // hookFailed is the log message of a panicking observer.
 const hookFailed = "matter.controller.client.hook_failed"
 
-// signal adapts an observer without a value; nil stays nil, so it
-// registers nothing.
-func signal(fn func()) func(struct{}) {
-	if fn == nil {
-		return nil
-	}
-	return func(struct{}) { fn() }
+// Every observer gets ctx first (concept v15 §D): the context the event
+// arose under, without its cancellation, so an observer may carry the
+// host's values on but is never cut off by an operation that ended. An
+// event of a report — a subscription's or a read's — or of the node's own
+// lifecycle (its connection state, its seeding, a peer's leave) gets the
+// registry's handler base ([interaction.Subscriptions.BaseContext], the
+// controller's [thingfabric.dev/go-fabric/controller.Config].HandlerContext
+// values); an event a host operation caused — a commissioning, a
+// decommission, a Forget, a read the host made — gets that operation's
+// context without its cancellation.
+
+// event is an event's value with the context it is delivered under.
+type event[T any] struct {
+	ctx context.Context
+	v   T
 }
 
 // clusterChange is the value of a cluster event.
@@ -51,22 +61,23 @@ type clusterChange struct {
 	c  *Cluster
 }
 
-// nodeValue is an event's value with the node it is about, as the
-// registry's observers receive it.
+// nodeValue is an event's value with the node it is about and its
+// context, as the registry's observers receive it.
 type nodeValue[T any] struct {
-	n *Node
-	v T
+	ctx context.Context
+	n   *Node
+	v   T
 }
 
 // nodeObservers are a node's own observers, one list per event.
 type nodeObservers struct {
-	endpointInstalled, configurationVersionChanged    observe.Listeners[*Endpoint]
-	clusterInstalled, clusterReplaced, clusterDeleted observe.Listeners[clusterChange]
-	connectionStateChanged                            observe.Listeners[ConnectionState]
-	subscriptionStatusChanged                         observe.Listeners[bool]
-	event                                             observe.Listeners[RecordedEvent]
-	changed, subscriptionAlive, seeded                observe.Listeners[struct{}]
-	commissioned, decommissioned, deleted             observe.Listeners[struct{}]
+	endpointInstalled, configurationVersionChanged    observe.Listeners[event[*Endpoint]]
+	clusterInstalled, clusterReplaced, clusterDeleted observe.Listeners[event[clusterChange]]
+	connectionStateChanged                            observe.Listeners[event[ConnectionState]]
+	subscriptionStatusChanged                         observe.Listeners[event[bool]]
+	event                                             observe.Listeners[event[RecordedEvent]]
+	changed, subscriptionAlive, seeded                observe.Listeners[event[struct{}]]
+	commissioned, decommissioned, deleted             observe.Listeners[event[struct{}]]
 }
 
 // registryObservers are a registry's observers of every node it holds.
@@ -84,84 +95,104 @@ type registryObservers struct {
 // nothing registers on them.
 var noRegistry registryObservers
 
-// fire tells the node's own observers of an event, then the registry's.
-func fire[T any](n *Node, event string, own *observe.Listeners[T], all *observe.Listeners[nodeValue[T]], v T) {
-	own.Emit(n.log, hookFailed, event, v)
-	all.Emit(n.log, hookFailed, event, nodeValue[T]{n: n, v: v})
+// fire tells the node's own observers of an event, then the registry's,
+// under ctx without its cancellation.
+func fire[T any](ctx context.Context, n *Node, name string, own *observe.Listeners[event[T]], all *observe.Listeners[nodeValue[T]], v T) {
+	ctx = context.WithoutCancel(ctx)
+	own.Emit(n.log, hookFailed, name, event[T]{ctx: ctx, v: v})
+	all.Emit(n.log, hookFailed, name, nodeValue[T]{ctx: ctx, n: n, v: v})
+}
+
+// own adapts a node observer to the value.
+func own[T any](l *observe.Listeners[event[T]], fn func(context.Context, T)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return l.Add(func(x event[T]) { fn(x.ctx, x.v) })
+}
+
+// ownSignal adapts a node observer of a value-less event.
+func ownSignal(l *observe.Listeners[event[struct{}]], fn func(context.Context)) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return l.Add(func(x event[struct{}]) { fn(x.ctx) })
 }
 
 // registered adapts a registry observer to the node and the value.
-func registered[T any](l *observe.Listeners[nodeValue[T]], fn func(*Node, T)) (stop func()) {
+func registered[T any](l *observe.Listeners[nodeValue[T]], fn func(context.Context, *Node, T)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return l.Add(func(x nodeValue[T]) { fn(x.n, x.v) })
+	return l.Add(func(x nodeValue[T]) { fn(x.ctx, x.n, x.v) })
 }
 
 // registeredSignal adapts a registry observer of a value-less event.
-func registeredSignal(l *observe.Listeners[nodeValue[struct{}]], fn func(*Node)) (stop func()) {
+func registeredSignal(l *observe.Listeners[nodeValue[struct{}]], fn func(context.Context, *Node)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return l.Add(func(x nodeValue[struct{}]) { fn(x.n) })
+	return l.Add(func(x nodeValue[struct{}]) { fn(x.ctx, x.n) })
 }
 
 // registeredCluster adapts a registry observer of a cluster event.
-func registeredCluster(l *observe.Listeners[nodeValue[clusterChange]], fn func(*Node, *Endpoint, *Cluster)) (stop func()) {
+func registeredCluster(l *observe.Listeners[nodeValue[clusterChange]], fn func(context.Context, *Node, *Endpoint, *Cluster)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return l.Add(func(x nodeValue[clusterChange]) { fn(x.n, x.v.ep, x.v.c) })
+	return l.Add(func(x nodeValue[clusterChange]) { fn(x.ctx, x.n, x.v.ep, x.v.c) })
 }
 
 // ownCluster adapts a node observer of a cluster event.
-func ownCluster(l *observe.Listeners[clusterChange], fn func(*Endpoint, *Cluster)) (stop func()) {
+func ownCluster(l *observe.Listeners[event[clusterChange]], fn func(context.Context, *Endpoint, *Cluster)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return l.Add(func(x clusterChange) { fn(x.ep, x.c) })
+	return l.Add(func(x event[clusterChange]) { fn(x.ctx, x.v.ep, x.v.c) })
 }
 
 // OnEndpointInstalled registers fn for every endpoint that joined the
 // image under its owner. Its clusters come with it; no cluster-installed
 // event follows for them (ClientStructureEvents.ts:88-107).
-func (n *Node) OnEndpointInstalled(fn func(ep *Endpoint)) (stop func()) {
-	return n.on.endpointInstalled.Add(fn)
+func (n *Node) OnEndpointInstalled(fn func(ctx context.Context, ep *Endpoint)) (stop func()) {
+	return own(&n.on.endpointInstalled, fn)
 }
 
 // OnClusterInstalled registers fn for every cluster that joined an
 // installed endpoint.
-func (n *Node) OnClusterInstalled(fn func(ep *Endpoint, c *Cluster)) (stop func()) {
+func (n *Node) OnClusterInstalled(fn func(ctx context.Context, ep *Endpoint, c *Cluster)) (stop func()) {
 	return ownCluster(&n.on.clusterInstalled, fn)
 }
 
 // OnClusterReplaced registers fn for every installed cluster whose shape
 // changed (its revision, features, attribute or command lists).
-func (n *Node) OnClusterReplaced(fn func(ep *Endpoint, c *Cluster)) (stop func()) {
+func (n *Node) OnClusterReplaced(fn func(ctx context.Context, ep *Endpoint, c *Cluster)) (stop func()) {
 	return ownCluster(&n.on.clusterReplaced, fn)
 }
 
 // OnClusterDeleted registers fn for every cluster the peer's ServerList
 // dropped.
-func (n *Node) OnClusterDeleted(fn func(ep *Endpoint, c *Cluster)) (stop func()) {
+func (n *Node) OnClusterDeleted(fn func(ctx context.Context, ep *Endpoint, c *Cluster)) (stop func()) {
 	return ownCluster(&n.on.clusterDeleted, fn)
 }
 
 // OnChanged registers fn for every applied read or report
 // (ClientStructure.ts:166-168, :1550).
-func (n *Node) OnChanged(fn func()) (stop func()) { return n.on.changed.Add(signal(fn)) }
+func (n *Node) OnChanged(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.changed, fn)
+}
 
 // OnConnectionStateChanged registers fn for every change of the
 // connection state (ClientNodeLifecycle.ts:101-107), delivered in order.
-func (n *Node) OnConnectionStateChanged(fn func(s ConnectionState)) (stop func()) {
-	return n.on.connectionStateChanged.Add(fn)
+func (n *Node) OnConnectionStateChanged(fn func(ctx context.Context, s ConnectionState)) (stop func()) {
+	return own(&n.on.connectionStateChanged, fn)
 }
 
 // OnSubscriptionStatusChanged registers fn for every time the default
 // subscription gained or lost its underlying subscription
 // (NetworkClient.ts:226-231 at db91886c).
-func (n *Node) OnSubscriptionStatusChanged(fn func(active bool)) (stop func()) {
-	return n.on.subscriptionStatusChanged.Add(fn)
+func (n *Node) OnSubscriptionStatusChanged(fn func(ctx context.Context, active bool)) (stop func()) {
+	return own(&n.on.subscriptionStatusChanged, fn)
 }
 
 // OnSubscriptionAlive registers fn for every report or keepalive the
@@ -169,8 +200,8 @@ func (n *Node) OnSubscriptionStatusChanged(fn func(active bool)) (stop func()) {
 // (NetworkClient.ts:179-200, :233-235 at db91886c). For a report it runs after the
 // report's other events — its endpoint, cluster and peer events — as
 // matter.js emits subscriptionAlive once the report's mutate has finished.
-func (n *Node) OnSubscriptionAlive(fn func()) (stop func()) {
-	return n.on.subscriptionAlive.Add(signal(fn))
+func (n *Node) OnSubscriptionAlive(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.subscriptionAlive, fn)
 }
 
 // OnEvent registers fn for every event the peer reported, for every
@@ -182,13 +213,17 @@ func (n *Node) OnSubscriptionAlive(fn func()) (stop func()) {
 // its Report only (matter.js ClientStructure.ts:412,
 // NetworkClient.ts:171-173). The event is in [Node.EventHistory] when fn
 // runs, so fn is the history's change notification.
-func (n *Node) OnEvent(fn func(e RecordedEvent)) (stop func()) { return n.on.event.Add(fn) }
+func (n *Node) OnEvent(fn func(ctx context.Context, e RecordedEvent)) (stop func()) {
+	return own(&n.on.event, fn)
+}
 
 // OnSeeded registers fn for the moment the structure is known, once —
 // BasicInformation is present and every endpoint the root's PartsList
 // names is installed, more than the root when no PartsList was reported
 // (Peers.ts:760-797, ClientNodeLifecycle.ts:51-75).
-func (n *Node) OnSeeded(fn func()) (stop func()) { return n.on.seeded.Add(signal(fn)) }
+func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.seeded, fn)
+}
 
 // OnDecommissioned registers fn for the node's removal from its fabric by
 // a [Registry], or the peer's leaving it — matter.js
@@ -199,8 +234,8 @@ func (n *Node) OnSeeded(fn func()) (stop func()) { return n.on.seeded.Add(signal
 // deleted (Peers.ts:826-833): fn must not start a fabric operation of the
 // same registry (decommission, a fabric change), which waits for that one
 // to end.
-func (n *Node) OnDecommissioned(fn func()) (stop func()) {
-	return n.on.decommissioned.Add(signal(fn))
+func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.decommissioned, fn)
 }
 
 // OnDeleted registers fn for the node's leaving its [Registry] —
@@ -211,99 +246,104 @@ func (n *Node) OnDecommissioned(fn func()) (stop func()) {
 // carries a deleted observable of its own (node/client/Peers.ts:112 at
 // db021da0). It can run inside the registry's fabric operation (Erase, a
 // leave): fn must not start a fabric operation of the same registry.
-func (n *Node) OnDeleted(fn func()) (stop func()) { return n.on.deleted.Add(signal(fn)) }
+func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.deleted, fn)
+}
 
 // OnCommissioned registers fn for the node's commissioning by the
 // registry — matter.js lifecycle.commissioned (CommissioningClient.ts:359
 // at db021da0), emitted after the record and settings are saved and
 // before the node starts.
-func (n *Node) OnCommissioned(fn func()) (stop func()) { return n.on.commissioned.Add(signal(fn)) }
+func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
+	return ownSignal(&n.on.commissioned, fn)
+}
 
 // OnConfigurationVersionChanged registers fn for every report that changed
 // the ConfigurationVersion of the node's BasicInformation (ep the root) or
 // of a bridged endpoint's BridgedDeviceBasicInformation — matter.js
 // lifecycle.configurationVersionChanged (node/client/Peers.ts:757,
 // :803-814). The first value the image takes is no change.
-func (n *Node) OnConfigurationVersionChanged(fn func(ep *Endpoint)) (stop func()) {
-	return n.on.configurationVersionChanged.Add(fn)
+func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *Endpoint)) (stop func()) {
+	return own(&n.on.configurationVersionChanged, fn)
 }
 
 // The registry-wide registrations: each is the node registration of the
-// same name for every node the registry holds, now and later, with the
+// same name for every node the registry holds, ctx first and the node
+// second, now and later, with the
 // node first — what a host composes per node id (matter.js gives each
 // paired node its own events, packages/matter.js/src/device/PairedNode.ts:277-290
 // at db021da0). A node's own observers run before these.
 
 // OnNodeEndpointInstalled is [Node.OnEndpointInstalled] for every node.
-func (r *Registry) OnNodeEndpointInstalled(fn func(n *Node, ep *Endpoint)) (stop func()) {
+func (r *Registry) OnNodeEndpointInstalled(fn func(ctx context.Context, n *Node, ep *Endpoint)) (stop func()) {
 	return registered(&r.on.endpointInstalled, fn)
 }
 
 // OnNodeClusterInstalled is [Node.OnClusterInstalled] for every node.
-func (r *Registry) OnNodeClusterInstalled(fn func(n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
+func (r *Registry) OnNodeClusterInstalled(fn func(ctx context.Context, n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
 	return registeredCluster(&r.on.clusterInstalled, fn)
 }
 
 // OnNodeClusterReplaced is [Node.OnClusterReplaced] for every node.
-func (r *Registry) OnNodeClusterReplaced(fn func(n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
+func (r *Registry) OnNodeClusterReplaced(fn func(ctx context.Context, n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
 	return registeredCluster(&r.on.clusterReplaced, fn)
 }
 
 // OnNodeClusterDeleted is [Node.OnClusterDeleted] for every node.
-func (r *Registry) OnNodeClusterDeleted(fn func(n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
+func (r *Registry) OnNodeClusterDeleted(fn func(ctx context.Context, n *Node, ep *Endpoint, c *Cluster)) (stop func()) {
 	return registeredCluster(&r.on.clusterDeleted, fn)
 }
 
 // OnNodeChanged is [Node.OnChanged] for every node.
-func (r *Registry) OnNodeChanged(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeChanged(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.changed, fn)
 }
 
 // OnNodeConnectionStateChanged is [Node.OnConnectionStateChanged] for
 // every node.
-func (r *Registry) OnNodeConnectionStateChanged(fn func(n *Node, s ConnectionState)) (stop func()) {
+func (r *Registry) OnNodeConnectionStateChanged(fn func(ctx context.Context, n *Node, s ConnectionState)) (stop func()) {
 	return registered(&r.on.connectionStateChanged, fn)
 }
 
 // OnNodeSubscriptionStatusChanged is [Node.OnSubscriptionStatusChanged]
 // for every node.
-func (r *Registry) OnNodeSubscriptionStatusChanged(fn func(n *Node, active bool)) (stop func()) {
+func (r *Registry) OnNodeSubscriptionStatusChanged(fn func(ctx context.Context, n *Node, active bool)) (stop func()) {
 	return registered(&r.on.subscriptionStatusChanged, fn)
 }
 
 // OnNodeSubscriptionAlive is [Node.OnSubscriptionAlive] for every node.
-func (r *Registry) OnNodeSubscriptionAlive(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeSubscriptionAlive(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.subscriptionAlive, fn)
 }
 
 // OnNodeEvent is [Node.OnEvent] for every node.
-func (r *Registry) OnNodeEvent(fn func(n *Node, e RecordedEvent)) (stop func()) {
+func (r *Registry) OnNodeEvent(fn func(ctx context.Context, n *Node, e RecordedEvent)) (stop func()) {
 	return registered(&r.on.event, fn)
 }
 
 // OnNodeSeeded is [Node.OnSeeded] for every node.
-func (r *Registry) OnNodeSeeded(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeSeeded(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.seeded, fn)
 }
 
 // OnNodeDecommissioned is [Node.OnDecommissioned] for every node.
-func (r *Registry) OnNodeDecommissioned(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeDecommissioned(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.decommissioned, fn)
 }
 
 // OnNodeDeleted is [Node.OnDeleted] for every node, a node that failed to
 // load included.
-func (r *Registry) OnNodeDeleted(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeDeleted(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.deleted, fn)
 }
 
 // OnNodeCommissioned is [Node.OnCommissioned] for every node.
-func (r *Registry) OnNodeCommissioned(fn func(n *Node)) (stop func()) {
+func (r *Registry) OnNodeCommissioned(fn func(ctx context.Context, n *Node)) (stop func()) {
 	return registeredSignal(&r.on.commissioned, fn)
 }
 
 // OnNodeConfigurationVersionChanged is [Node.OnConfigurationVersionChanged]
 // for every node.
-func (r *Registry) OnNodeConfigurationVersionChanged(fn func(n *Node, ep *Endpoint)) (stop func()) {
+func (r *Registry) OnNodeConfigurationVersionChanged(fn func(ctx context.Context, n *Node, ep *Endpoint)) (stop func()) {
 	return registered(&r.on.configurationVersionChanged, fn)
 }

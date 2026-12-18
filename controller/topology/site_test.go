@@ -27,25 +27,25 @@ var siteBSSID = []byte{0x02, 0x00, 0x5E, 0x10, 0x00, 0x01}
 // link is a node.WiFiReporter of one association at -72 dBm.
 type link struct{}
 
-func (link) BSSID() ([]byte, bool) { return bytes.Clone(siteBSSID), true }
-func (link) SecurityType() (wifidiagdef.SecurityTypeEnum, bool) {
+func (link) BSSID(context.Context) ([]byte, bool) { return bytes.Clone(siteBSSID), true }
+func (link) SecurityType(context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
 	return wifidiagdef.SecurityTypeWpa2, true
 }
 
-func (link) WiFiVersion() (wifidiagdef.WiFiVersionEnum, bool) {
+func (link) WiFiVersion(context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
 	return wifidiagdef.WiFiVersionAx, true
 }
-func (link) ChannelNumber() (uint16, bool)          { return 6, true }
-func (link) RSSI() (int8, bool)                     { return -72, true }
-func (link) BeaconLostCount() (uint32, bool)        { return 0, true }
-func (link) BeaconRxCount() (uint32, bool)          { return 0, true }
-func (link) PacketMulticastRxCount() (uint32, bool) { return 0, true }
-func (link) PacketMulticastTxCount() (uint32, bool) { return 0, true }
-func (link) PacketUnicastRxCount() (uint32, bool)   { return 0, true }
-func (link) PacketUnicastTxCount() (uint32, bool)   { return 0, true }
-func (link) CurrentMaxRate() (uint64, bool)         { return 0, false }
-func (link) OverrunCount() (uint64, bool)           { return 0, true }
-func (link) ResetCounts()                           {}
+func (link) ChannelNumber(context.Context) (uint16, bool)          { return 6, true }
+func (link) RSSI(context.Context) (int8, bool)                     { return -72, true }
+func (link) BeaconLostCount(context.Context) (uint32, bool)        { return 0, true }
+func (link) BeaconRxCount(context.Context) (uint32, bool)          { return 0, true }
+func (link) PacketMulticastRxCount(context.Context) (uint32, bool) { return 0, true }
+func (link) PacketMulticastTxCount(context.Context) (uint32, bool) { return 0, true }
+func (link) PacketUnicastRxCount(context.Context) (uint32, bool)   { return 0, true }
+func (link) PacketUnicastTxCount(context.Context) (uint32, bool)   { return 0, true }
+func (link) CurrentMaxRate(context.Context) (uint64, bool)         { return 0, false }
+func (link) OverrunCount(context.Context) (uint64, bool)           { return 0, true }
+func (link) ResetCounts(context.Context)                           {}
 
 // joinAll is a Wi-Fi driver that joins every network.
 type joinAll struct{}
@@ -122,7 +122,7 @@ func TestServiceOnASite(t *testing.T) {
 	t.Cleanup(svc.Close)
 	var mu sync.Mutex
 	var seen []topology.Topology
-	svc.OnChanged(func(t topology.Topology) {
+	svc.OnChanged(func(_ context.Context, t topology.Topology) {
 		mu.Lock()
 		defer mu.Unlock()
 		seen = append(seen, t)

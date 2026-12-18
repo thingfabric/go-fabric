@@ -230,7 +230,7 @@ func TestRotationDoesNotHoldTheObserverLock(t *testing.T) {
 	go func() { _, err := a.DefaultFabric(context.Background(), cfg, true); done <- err }()
 	<-entered
 	observed := make(chan struct{})
-	go func() { a.OnFabricAdded(func(*Fabric) {})(); close(observed) }()
+	go func() { a.OnFabricAdded(func(context.Context, *Fabric) {})(); close(observed) }()
 	receive(t, "OnFabricAdded to return while the rotation's save waits", observed)
 	close(release)
 	if err := <-done; err != nil {

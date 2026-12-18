@@ -55,7 +55,7 @@ func TestMaxReportBytesPerSessionBoundsTheCommissioningSteps(t *testing.T) {
 	err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
 			OnAttestationFailure: attestation.Accept(),
-			Progress: func(s controller.PairingStep) {
+			Progress: func(_ context.Context, s controller.PairingStep) {
 				if s.Phase == controller.PairingFailed {
 					failed = append(failed, s)
 				}

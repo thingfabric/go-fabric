@@ -33,7 +33,7 @@ func TestPairTimeoutBoundsTheSearchOnly(t *testing.T) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(context.WithoutCancel(ctx), manualCode(t, dev), controller.PairOptions{
 			OnAttestationFailure: attestation.Accept(),
-			Progress: func(s controller.PairingStep) {
+			Progress: func(_ context.Context, s controller.PairingStep) {
 				// CommissioningComplete has disarmed the fail-safe and the
 				// flow is not over (Subscribe follows): let the search's
 				// timeout pass here, where no fail-safe of the device's

@@ -262,8 +262,8 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 		io, f := dioRouted(func(context.Context, target, datatype.ClusterID, datatype.CommandID, spec.Encodable) (any, error) {
 			return nil, answer
 		})
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
-		_ = f.upsert(trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 7, datatype.NodeID(psOtherCamera) }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id = 7 }))
+		_ = f.upsert(context.Background(), trackedSession(func(s *wrdef.WebRTCSessionStruct) { s.Id, s.PeerNodeId = 7, datatype.NodeID(psOtherCamera) }))
 		_, err := io.invoke(ctx, deviceCall{target: at, cluster: clusterProvider, command: callEndSession, fields: wpdef.EndSessionRequest{WebRtcSessionId: 7, Reason: 2}})
 		return f.sessions(), err
 	}

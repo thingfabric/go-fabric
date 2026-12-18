@@ -97,24 +97,24 @@ func newLiveHooks() *liveHooks {
 
 // observe registers the recorder on n.
 func (h *liveHooks) observe(n *client.Node) {
-	n.OnEndpointInstalled(func(ep *client.Endpoint) {
+	n.OnEndpointInstalled(func(_ context.Context, ep *client.Endpoint) {
 		h.mu.Lock()
 		h.installed = append(h.installed, uint16(ep.Number()))
 		h.mu.Unlock()
 	})
-	n.OnClusterDeleted(func(ep *client.Endpoint, c *client.Cluster) {
+	n.OnClusterDeleted(func(_ context.Context, ep *client.Endpoint, c *client.Cluster) {
 		h.mu.Lock()
 		h.deleted = append(h.deleted, c.Name())
 		h.mu.Unlock()
 	})
-	n.OnChanged(func() {
+	n.OnChanged(func(_ context.Context) {
 		select {
 		case h.changed <- struct{}{}:
 		default:
 		}
 	})
-	n.OnConnectionStateChanged(func(s client.ConnectionState) { h.state <- s })
-	n.OnEvent(func(client.RecordedEvent) {
+	n.OnConnectionStateChanged(func(_ context.Context, s client.ConnectionState) { h.state <- s })
+	n.OnEvent(func(context.Context, client.RecordedEvent) {
 		h.mu.Lock()
 		h.events++
 		h.mu.Unlock()
@@ -262,7 +262,7 @@ func TestLiveClientNode(t *testing.T) {
 	}
 
 	// A toggle on the node reaches the image.
-	lv.srv.Set(true)
+	lv.srv.Set(context.Background(), true)
 	h.waitFor(t, lv, "OnOff true", func() bool { v, _ := c.Decoded(onoffdef.AttrOnOff); return v == true })
 
 	// The node restarts on its database: the subscription delivers again.
@@ -270,7 +270,7 @@ func TestLiveClientNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.waitFor(t, lv, "the subscription after the restart", n.SubscriptionActive)
-	lv.srv.Set(false)
+	lv.srv.Set(context.Background(), false)
 	h.waitFor(t, lv, "OnOff false after the restart", func() bool {
 		cl := n.Endpoint(datatype.EndpointNumber(lv.plugEP)).Cluster(onoffdef.ClusterID)
 		v, _ := cl.Decoded(onoffdef.AttrOnOff)

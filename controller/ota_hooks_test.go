@@ -4,6 +4,7 @@
 package controller_test
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -50,7 +51,7 @@ func installHooks(c *controller.Controller, o *controller.OTAConfig) {
 	if h.OnStatus == nil && h.OnUpdateFailed == nil {
 		return
 	}
-	c.SoftwareUpdates().Observe(func(ev softwareupdate.UpdateEvent) {
+	c.SoftwareUpdates().Observe(func(_ context.Context, ev softwareupdate.UpdateEvent) {
 		switch {
 		case ev.Kind == softwareupdate.UpdateStatus && h.OnStatus != nil:
 			h.OnStatus(ev.Peer, ev.Status, ev.Version)

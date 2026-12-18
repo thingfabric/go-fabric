@@ -384,7 +384,7 @@ func TestOTAPushScriptedProvider(t *testing.T) {
 
 // record is the rig's observer of the update manager: the statuses and
 // the updates done, failed, applying and available.
-func (r *otaRig) record(ev softwareupdate.UpdateEvent) {
+func (r *otaRig) record(_ context.Context, ev softwareupdate.UpdateEvent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch ev.Kind { //nolint:exhaustive // the rig records what its cases count

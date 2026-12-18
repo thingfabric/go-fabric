@@ -12,6 +12,7 @@
 package client_test
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -48,7 +49,7 @@ func TestClientStartUpParity(t *testing.T) {
 		before := startUps
 		mu.Unlock()
 		if err := cp.pair.Device.Act(func(n *node.Node) error {
-			n.Root().BasicInformation.EmitStartUp()
+			n.Root().BasicInformation.EmitStartUp(context.Background())
 			return nil
 		}); err != nil {
 			t.Fatal(err)

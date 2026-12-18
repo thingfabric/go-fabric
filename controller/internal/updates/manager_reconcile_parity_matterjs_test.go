@@ -84,14 +84,14 @@ var lastUpdateToken atomic.Uint64
 func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUpdateAttempt {
 	t.Helper()
 	pp := providerPorts{r.m}
-	a := pp.BeginQuery(testOTAPeer)
+	a := pp.BeginQuery(context.Background(), testOTAPeer)
 	token := binary.BigEndian.AppendUint64(nil, lastUpdateToken.Add(1))
-	if !pp.OfferUpdate(a, token, version) {
+	if !pp.OfferUpdate(context.Background(), a, token, version) {
 		t.Fatalf("the offer of version %d was not made", version)
 	}
-	pp.ReportAttemptStatus(a, mattercore.OTAUpdateQuerying)
-	pp.OfferAnswered(a)
-	pp.EndQuery(a)
+	pp.ReportAttemptStatus(context.Background(), a, mattercore.OTAUpdateQuerying)
+	pp.OfferAnswered(context.Background(), a)
+	pp.EndQuery(context.Background(), a)
 	return a
 }
 
@@ -100,7 +100,7 @@ func deliverOffer(t *testing.T, r *managerRig, version uint32) *mattercore.OTAUp
 func reportStatus(t *testing.T, r *managerRig, version uint32, status mattercore.OTAUpdateStatus) *mattercore.OTAUpdateAttempt {
 	t.Helper()
 	a := deliverOffer(t, r, version)
-	providerPorts{r.m}.ReportAttemptStatus(a, status)
+	providerPorts{r.m}.ReportAttemptStatus(context.Background(), a, status)
 	return a
 }
 
@@ -728,7 +728,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 		if !r.applyUpdate(unknownToken, 1) {
 			t.Fatal("apply refused, want Proceed")
 		}
-		a := providerPorts{r.m}.AttemptFor(testOTAPeer, unknownToken)
+		a := providerPorts{r.m}.AttemptFor(context.Background(), testOTAPeer, unknownToken)
 		if a == nil || a.Status() != mattercore.OTAUpdateApplying {
 			t.Fatalf("attempt %v, want Applying", a)
 		}
@@ -790,7 +790,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		a := reportStatus(t, r, 1, mattercore.OTAUpdateDownloading)
 		r.consentTo(t, 2) // the update underway keeps its version
 		r.m.RemoveConsent(testPeer, 1)
-		providerPorts{r.m}.ReportAttemptStatus(a, mattercore.OTAUpdateCancelled) // as the closed transfer reports
+		providerPorts{r.m}.ReportAttemptStatus(context.Background(), a, mattercore.OTAUpdateCancelled) // as the closed transfer reports
 		r.settle(t, l)
 		if failed, _ := r.counts(); failed != 1 || cancels != 1 {
 			t.Fatalf("failures %d, cancels %d; want 1 and 1", failed, cancels)
@@ -805,8 +805,8 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r.consentTo(t, 2)
 		offered := deliverOffer(t, r, 1) // as offered by an override that obtained the consent for 1
 		pp := providerPorts{r.m}
-		ofRemoved := pp.BeginQuery(testOTAPeer) // an offer of 2 whose query still runs
-		if !pp.OfferUpdate(ofRemoved, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x02}, 2) {
+		ofRemoved := pp.BeginQuery(context.Background(), testOTAPeer) // an offer of 2 whose query still runs
+		if !pp.OfferUpdate(context.Background(), ofRemoved, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x02}, 2) {
 			t.Fatal("offer of 2 not made")
 		}
 		r.m.RemoveConsent(testPeer, 2)
@@ -822,12 +822,12 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r.consentTo(t, 1)
 		delivered := deliverOffer(t, r, 1)
 		pp := providerPorts{r.m}
-		ended := pp.BeginQuery(testOTAPeer)
-		pp.OfferUpdate(ended, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x07}, 1)
+		ended := pp.BeginQuery(context.Background(), testOTAPeer)
+		pp.OfferUpdate(context.Background(), ended, []byte{0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x01, 0x07}, 1)
 		r.m.mu.Lock()
 		r.m.attempts.End(ended) // as the provider ends an attempt while its query still runs
 		r.m.mu.Unlock()
-		pp.OfferAnswered(ended)
+		pp.OfferAnswered(context.Background(), ended)
 		r.m.mu.Lock()
 		linked := r.m.linkedEntryLocked(delivered) != nil
 		r.m.mu.Unlock()
@@ -846,7 +846,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		r.consentTo(t, 3)
 		wantPhases(t, r, phase{2, "progress", tokenHex(replaced)})
 		replacing := deliverOffer(t, r, 3)
-		providerPorts{r.m}.ReportAttemptStatus(replacing, mattercore.OTAUpdateDownloading)
+		providerPorts{r.m}.ReportAttemptStatus(context.Background(), replacing, mattercore.OTAUpdateDownloading)
 		if !replaced.Ended() {
 			t.Fatal("the replaced attempt runs on")
 		}
@@ -874,7 +874,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatalf("%d announcements, want 2", n)
 		}
 		wantPhases(t, r, phase{1, "announcing", ""})
-		providerPorts{r.m}.ReportAttemptStatus(a, mattercore.OTAUpdateCancelled)
+		providerPorts{r.m}.ReportAttemptStatus(context.Background(), a, mattercore.OTAUpdateCancelled)
 		r.clock.Advance(time.Second)
 		if a.Ended() {
 			t.Fatal("the late Cancelled ended the attempt")

@@ -62,7 +62,7 @@ func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 	set := func(v uint32) {
 		t.Helper()
 		if err := r.dev.Act(func(n *node.Node) error {
-			return n.Root().BasicInformation.SetSoftwareVersion(v, "v")
+			return n.Root().BasicInformation.SetSoftwareVersion(context.Background(), v, "v")
 		}); err != nil {
 			t.Fatal(err)
 		}

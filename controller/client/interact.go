@@ -74,7 +74,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 		return nil, err
 	}
 	n.noteICDActive()
-	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	n.applyIn(ctx, sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return rep, nil
 }
 
@@ -170,7 +170,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	n.mu.RUnlock()
 	floor, ceiling := n.IntervalBounds(req.MinIntervalFloor, req.MaxIntervalCeiling)
 	r.MinIntervalFloor, r.MaxIntervalCeiling = &floor, &ceiling
-	r.Updated = func(rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	r.Updated = func(ctx context.Context, rep *Report) error { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		sentMu.Lock()
 		sc, in := sent, sentIn
 		sentMu.Unlock()
@@ -179,9 +179,9 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 		// report's final StatusResponse waits for neither (W4-ctlim-04,
 		// ClientStructure.ts:417-439; the caller's updated iterates the
 		// mutate inline, ClientNodeInteraction.ts:146-158).
-		n.applyDeferred(sc, rep, emitEvents != nil && emitEvents(), in)
+		n.applyDeferred(ctx, sc, rep, emitEvents != nil && emitEvents(), in)
 		if req.Updated != nil {
-			return req.Updated(rep)
+			return req.Updated(ctx, rep)
 		}
 		return nil
 	}

@@ -38,7 +38,7 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 		CASEConnectionTimeout: 9 * time.Second, CASEConnectionTiming: timing,
 	}
 	progressed := false
-	o := c.pairOptions(20202021, nil, opts, func(PairingStep) { progressed = true })
+	o := c.pairOptions(20202021, nil, opts, func(context.Context, PairingStep) { progressed = true })
 	switch {
 	case o.Passcode != 20202021, o.NodeID != 0x1234, o.RegulatoryLocation != &indoor, o.RegulatoryCountryCode != "DE",
 		o.WiFiNetwork != wifi, o.ThreadNetwork != thread, o.TermsAndConditions != terms, o.OnAttestationFailure.OnFailure == nil,
@@ -47,7 +47,7 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 		o.Logger != log:
 		t.Fatalf("pairOptions = %+v; want every stated field carried", o)
 	}
-	o.Progress(commissioner.Step{})
+	o.Progress(context.Background(), commissioner.Step{})
 	if !progressed {
 		t.Fatal("the progress hook was not the commissioner's")
 	}

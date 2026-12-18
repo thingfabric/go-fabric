@@ -4,6 +4,7 @@
 package updates
 
 import (
+	"context"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -30,17 +31,25 @@ type observers struct {
 }
 
 // Observe is [controller.SoftwareUpdates].Observe, whose documentation states
-// the contract.
-func (m *Manager) Observe(fn func(softwareupdate.UpdateEvent)) (stop func()) {
+// the contract. fn gets the manager's values (the context New was given,
+// without its cancellation): an event is delivered after the state moved,
+// often long after the call that moved it, so no caller's context owns it.
+//
+//nolint:contextcheck // the manager's values, never a caller's: a manager built without a context has none, and context.Background stands in for them
+func (m *Manager) Observe(fn func(ctx context.Context, ev softwareupdate.UpdateEvent)) (stop func()) {
 	if fn == nil {
 		return func() {}
+	}
+	ctx := m.saveCtx
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	var active atomic.Bool
 	active.Store(true)
 	m.obs.count.Add(1)
 	remove := m.obs.list.Add(func(ev softwareupdate.UpdateEvent) {
 		if active.Load() {
-			fn(ev)
+			fn(ctx, ev)
 		}
 	})
 	return func() {

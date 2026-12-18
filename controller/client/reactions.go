@@ -174,7 +174,7 @@ func (r *Registry) onLeave(n *Node, fabricIndex datatype.FabricIndex, live bool)
 	if n.icd != nil {
 		n.icd.onDecommissioned()
 	}
-	fire(n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
+	fire(r.values(), n, "decommissioned", &n.on.decommissioned, &n.all.decommissioned, struct{}{})
 	if p := n.peer(); p != nil {
 		p.Disconnect(r.ctx, ErrPeerLeft)
 	}

@@ -56,13 +56,13 @@ func (n *Node) defaultRequest() SubscribeRequest {
 // reported subscribed — matter.js's subscriptionActive reads false while
 // activeSubscription is unset (NetworkClient.ts:362-367) — so it ends
 // without an announcement, whatever its ActiveChanged latched.
-func (n *Node) endDefaultSubscription() {
+func (n *Node) endDefaultSubscription(ctx context.Context) {
 	owner := n.lockSubOwner()
 	s, wasActive := n.sub, n.subReported
 	n.sub, n.subOwner, n.subReported, n.subLatched = nil, nil, false, false
 	n.mu.Unlock()
 	if wasActive {
-		n.announceSubscriptionStatus(false, nil)
+		n.announceSubscriptionStatus(ctx, false, nil)
 	}
 	owner.unlockAnnounce()
 	if s != nil {
@@ -166,7 +166,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 		return nil
 	}
 	if !desired {
-		n.endDefaultSubscription() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		n.endDefaultSubscription(ctx) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		return nil
 	}
 	return n.establishDefaultSubscription(ctx, req, didRead)
@@ -243,7 +243,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 		return nil
 	}
 	err := n.syncAutoSubscribeLocked(ctx, nil)
-	n.recompute()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
 
@@ -412,7 +412,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// The callbacks act only while this is the node's default
 	// subscription, so a replaced or ended one never acts for its
 	// successor (NetworkClient.ts:166-167, :179-205, :208-237 at db91886c).
-	alive := func() {
+	alive := func(ctx context.Context) {
 		n.mu.RLock()
 		current := n.subOwner == owner
 		n.mu.RUnlock()
@@ -420,14 +420,14 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 			return
 		}
 		n.noteICDActive()
-		n.queueAlive(owner, true)
+		n.queueAlive(ctx, owner, true)
 	}
 	n.icdSustainHooks(&sreq)
-	sreq.Updated = func(*Report) error { alive(); return nil }
+	sreq.Updated = func(ctx context.Context, _ *Report) error { alive(ctx); return nil }
 	sreq.KeepaliveReceived = alive
-	sreq.Closed = func() { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	sreq.Closed = func(ctx context.Context) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		if isCurrent() {
-			n.endDefaultSubscription()
+			n.endDefaultSubscription(ctx)
 		}
 	}
 	// The status is announced only for the adopted subscription, and only
@@ -439,7 +439,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// call is latched or announced, never both; owner.announce orders the
 	// announcements after the adoption's. Repeats of true are announced, as
 	// the subscription's mode-flip re-announce needs (setActive).
-	sreq.ActiveChanged = func(active bool) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	sreq.ActiveChanged = func(ctx context.Context, active bool) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		owner.announce.Lock()
 		defer owner.announce.Unlock()
 		n.mu.Lock()
@@ -454,7 +454,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		}
 		n.subReported = active
 		n.mu.Unlock()
-		n.announceSubscriptionStatus(active, owner)
+		n.announceSubscriptionStatus(ctx, active, owner)
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
 	// stopped: no default subscription is established on it. Mirrors
@@ -485,8 +485,8 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 // reactions (NetworkClient.ts:226-235): the status hook, the ICD client,
 // and on going live the alive hook of owner's subscription and a flush of
 // the cache.
-func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner) {
-	fire(n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
+func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owner *subscriptionOwner) {
+	fire(ctx, n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
 	if n.icd != nil {
 		n.icd.onSubscriptionActive(active)
 	}
@@ -499,12 +499,12 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 		// needs no subscription id, and it is the only alive of a
 		// subscription going live: the priming report's was dropped when it
 		// was queued (see queueAlive).
-		n.queueAlive(owner, false)
+		n.queueAlive(ctx, owner, false)
 		if n.cfg.FlushInterval > 0 {
-			n.persist.flush()
+			n.persist.flush() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		}
 	}
-	n.recompute()
+	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 }
 
 // queueAlive tells the subscription-alive observers on the node's job queue, behind
@@ -530,7 +530,7 @@ func (n *Node) announceSubscriptionStatus(active bool, owner *subscriptionOwner)
 // when its job runs. The job still asks whether owner's subscription is
 // the node's, so a subscription ended meanwhile (Stop, a replacement)
 // emits no alive for its successor.
-func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
+func (n *Node) queueAlive(ctx context.Context, owner *subscriptionOwner, needID bool) {
 	if needID {
 		n.mu.RLock()
 		s := n.sub
@@ -552,7 +552,7 @@ func (n *Node) queueAlive(owner *subscriptionOwner, needID bool) {
 		if r := n.owner; r != nil && n.latchLabel() {
 			r.goWork(func() { r.reconcileLabel(n) })
 		}
-		fire(n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})
+		fire(ctx, n, "subscription_alive", &n.on.subscriptionAlive, &n.all.subscriptionAlive, struct{}{})
 	})
 }
 
@@ -616,7 +616,7 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, own **Subscription, own
 		if seam != nil {
 			seam()
 		}
-		n.announceSubscriptionStatus(true, owner)
+		n.announceSubscriptionStatus(n.values(), true, owner)
 	}
 	return true
 }
@@ -643,7 +643,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEven
 	if err != nil {
 		return err
 	}
-	n.applyIn(sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	n.applyIn(n.values(), sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return nil
 }
 
@@ -759,7 +759,7 @@ func (n *Node) recompute() {
 		next := n.pendingStates[0]
 		n.pendingStates = n.pendingStates[1:]
 		n.mu.Unlock()
-		fire(n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
+		fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
 	}
 }
 
@@ -782,7 +782,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // (:47-53); decoded through the event's definition; an unknown cluster or
 // event noted once (:156-175) and delivered raw; the event cursor raised
 // and persisted (:70-76).
-func (n *Node) deliverEvent(e *EventData) {
+func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 	n.mu.RLock()
 	closing := n.closing
 	n.mu.RUnlock()
@@ -817,13 +817,13 @@ func (n *Node) deliverEvent(e *EventData) {
 	// The registry's own reactions run before the observers (D6 of brief
 	// AL).
 	if r := n.owner; r != nil {
-		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load())
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
-	fire(n, "event", &n.on.event, &n.all.event, rec)
+	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
 	if e.Number > n.settings.maxEventNumber {
 		n.settings.maxEventNumber = e.Number
-		n.warnUnsaved(n.saveSettingsLocked())
+		n.warnUnsaved(n.saveSettingsLocked()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	n.mu.Unlock()
 }
@@ -883,7 +883,7 @@ func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, i
 // root. A root-only node whose reported DeviceTypeList names nothing but
 // Root Node is logged as offering no function beyond node management
 // (:787-797).
-func (n *Node) evaluateSeeded() {
+func (n *Node) evaluateSeeded(ctx context.Context) {
 	n.mu.Lock()
 	if n.seeded || n.s.root == nil || readyCluster(n.s.root, basicinformation.ClusterID) == nil {
 		n.mu.Unlock()
@@ -921,7 +921,7 @@ func (n *Node) evaluateSeeded() {
 			slog.String("node", n.cfg.ID),
 			slog.String("reason", "has no endpoint besides its root and no device type besides Root Node, so it offers no function beyond node management"))
 	}
-	fire(n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
+	fire(ctx, n, "seeded", &n.on.seeded, &n.all.seeded, struct{}{})
 }
 
 // reportedParts is the root Descriptor's PartsList, its valid endpoint

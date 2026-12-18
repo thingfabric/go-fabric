@@ -82,7 +82,7 @@ func writeLabels(t *testing.T, value []userlabeldef.LabelStruct, opts client.Wri
 	if o := oversized(); len(o) != 0 {
 		t.Fatalf("oversized datagrams %v", o)
 	}
-	return statuses, cp.light.UserLabel().Get().LabelList
+	return statuses, cp.light.UserLabel().Get(context.Background()).LabelList
 }
 
 func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want []userlabeldef.LabelStruct) {
@@ -218,7 +218,7 @@ func TestClientWriteRefusedBeforeSending(t *testing.T) {
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
-			if got := cp.light.UserLabel().Get().LabelList; len(got) != 0 {
+			if got := cp.light.UserLabel().Get(context.Background()).LabelList; len(got) != 0 {
 				t.Fatalf("LabelList has %d entries after a refused write", len(got))
 			}
 		})

@@ -165,8 +165,10 @@ type Options struct {
 	// [DefaultPASETimeout].
 	Timeout time.Duration
 	// ClaimNodeIDAfterPASE, when set, returns the node id once PASE is
-	// established; false cancels the commissioning (:283-292).
-	ClaimNodeIDAfterPASE func() (datatype.NodeID, bool)
+	// established; false cancels the commissioning (:283-292). ctx is
+	// Commission's, with its cancellation: a provider whose answer the
+	// commissioning waits for.
+	ClaimNodeIDAfterPASE func(ctx context.Context) (datatype.NodeID, bool)
 	// RegulatoryLocation is used when the device is IndoorOutdoor; nil is
 	// [DefaultRegulatoryLocation].
 	RegulatoryLocation *gencomm.RegulatoryLocationTypeEnum
@@ -209,8 +211,10 @@ type Options struct {
 	// Progress, when set, is called on the commissioning goroutine as
 	// each step starts and ends: [StepPASE] first, then the flow's steps
 	// in matter.js's order and names ([Step]). Commission waits for it,
-	// so it must not block.
-	Progress func(Step)
+	// so it must not block. ctx is Commission's without its
+	// cancellation: a notification, which the commissioning's own ctx
+	// keeps governing.
+	Progress func(ctx context.Context, s Step)
 	// CATs are the CASE Authenticated Tags of the device's NOC — a Joint
 	// Fabric administrator's administrator and anchor CATs, as
 	// connectedhomeip's credential issuer sets them
@@ -261,8 +265,8 @@ type PASEOptions struct {
 	// ContinueAfterPASE, when set, decides whether the session is kept
 	// (:197-206). A session not kept has the fail-safe its device armed
 	// with it expired before it is closed, so the device accepts the next
-	// PASE at once.
-	ContinueAfterPASE func() bool
+	// PASE at once. ctx is EstablishPASE's, with its cancellation.
+	ContinueAfterPASE func(ctx context.Context) bool
 }
 
 // Commissioner commissions nodes onto a fabric — matter.js
@@ -386,27 +390,27 @@ func (c *Commissioner) Commission(ctx context.Context, opts Options) (Result, er
 		opts.Timeout = DefaultPASETimeout
 	}
 	var session *exchange.Session
-	opts.report(2, 2, StepPASE, StepStarted, nil, nil)
+	opts.report(ctx, 2, 2, StepPASE, StepStarted, nil, nil)
 	if opts.Channel != nil {
 		s, err := c.establishOverChannel(ctx, opts.Channel, opts.Timeout, opts.Passcode, c.logFor(opts))
 		if err != nil {
 			_ = opts.Channel.Close(ctx)
-			opts.report(2, 2, StepPASE, StepFailed, err, nil)
+			opts.report(ctx, 2, 2, StepPASE, StepFailed, err, nil)
 			return Result{}, err
 		}
 		session = s
 	} else {
 		res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(opts))
 		if err != nil {
-			opts.report(2, 2, StepPASE, StepFailed, err, nil)
+			opts.report(ctx, 2, 2, StepPASE, StepFailed, err, nil)
 			return Result{}, err
 		}
 		session = res.session
 	}
-	opts.report(2, 2, StepPASE, StepSucceeded, nil, nil)
+	opts.report(ctx, 2, 2, StepPASE, StepSucceeded, nil, nil)
 	nodeID := opts.NodeID
 	if opts.ClaimNodeIDAfterPASE != nil {
-		id, ok := opts.ClaimNodeIDAfterPASE()
+		id, ok := opts.ClaimNodeIDAfterPASE(ctx)
 		if !ok {
 			err := newError(ErrCommissioning, "Commissioning cancelled: another device was already successfully connected", nil)
 			c.disarmPASE(ctx, session, opts.Channel)
@@ -589,7 +593,7 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 	if err != nil {
 		return nil, nil, err
 	}
-	if opts.ContinueAfterPASE != nil && !opts.ContinueAfterPASE() {
+	if opts.ContinueAfterPASE != nil && !opts.ContinueAfterPASE(ctx) {
 		c.disarmPASE(ctx, res.session, nil)
 		res.session.HandlePeerLoss(newError(ErrCommissioning, "PASE established but another candidate already won", nil))
 		return nil, nil, newError(ErrCommissioning, "PASE cancelled: another candidate was already selected", nil)

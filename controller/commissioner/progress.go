@@ -4,6 +4,8 @@
 package commissioner
 
 import (
+	"context"
+
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
 )
@@ -89,28 +91,31 @@ const (
 	StepSubscribe = "Subscribe"
 )
 
-// report calls the progress hook, if any.
-func (o *Options) report(number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
+// report calls the progress hook, if any, under the commissioning's ctx
+// without its cancellation.
+func (o *Options) report(ctx context.Context, number, sub uint8, name string, phase StepPhase, err error, ev *StepData) {
 	if o.Progress != nil {
-		o.Progress(Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
+		o.Progress(context.WithoutCancel(ctx), Step{Number: number, Sub: sub, Name: name, Phase: phase, Err: err, Data: ev})
 	}
 }
 
 // ReportSubscribe reports the [StepSubscribe] step through progress, a nil
 // progress reporting nothing. The node starts after
-// [Commissioner.Commission] returned, so its caller reports it.
-func ReportSubscribe(progress func(Step), phase StepPhase, err error) {
+// [Commissioner.Commission] returned, so its caller reports it, with the
+// context of its own operation; progress gets it without its cancellation.
+func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
 	if progress != nil {
-		progress(Step{Number: 21, Sub: 1, Name: StepSubscribe, Phase: phase, Err: err})
+		progress(context.WithoutCancel(ctx), Step{Number: 21, Sub: 1, Name: StepSubscribe, Phase: phase, Err: err})
 	}
 }
 
 // ReportDiscovery reports the [StepDiscovery] step through progress, a nil
 // progress reporting nothing. The search for the device runs before
-// [Commissioner.Commission], so its caller reports it.
-func ReportDiscovery(progress func(Step), phase StepPhase, err error) {
+// [Commissioner.Commission], so its caller reports it, with the context of
+// its own operation; progress gets it without its cancellation.
+func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
 	if progress != nil {
-		progress(Step{Number: 2, Sub: 1, Name: StepDiscovery, Phase: phase, Err: err})
+		progress(context.WithoutCancel(ctx), Step{Number: 2, Sub: 1, Name: StepDiscovery, Phase: phase, Err: err})
 	}
 }
 

@@ -4,6 +4,7 @@
 package client_test
 
 import (
+	"context"
 	"sync"
 
 	"thingfabric.dev/go-fabric/controller/client"
@@ -31,33 +32,33 @@ type nodeHooks struct {
 
 // observeHooks registers h on every node of r.
 func observeHooks(r *client.Registry, h nodeHooks) {
-	sig := func(fn func()) func(*client.Node) {
+	sig := func(fn func()) func(context.Context, *client.Node) {
 		if fn == nil {
 			return nil
 		}
-		return func(*client.Node) { fn() }
+		return func(context.Context, *client.Node) { fn() }
 	}
 	if h.EndpointInstalled != nil {
-		r.OnNodeEndpointInstalled(func(_ *client.Node, ep *client.Endpoint) { h.EndpointInstalled(ep) })
+		r.OnNodeEndpointInstalled(func(_ context.Context, _ *client.Node, ep *client.Endpoint) { h.EndpointInstalled(ep) })
 	}
 	for _, c := range []struct {
 		fn  func(*client.Endpoint, *client.Cluster)
-		reg func(func(*client.Node, *client.Endpoint, *client.Cluster)) func()
+		reg func(func(context.Context, *client.Node, *client.Endpoint, *client.Cluster)) func()
 	}{{h.ClusterInstalled, r.OnNodeClusterInstalled}, {h.ClusterReplaced, r.OnNodeClusterReplaced}, {h.ClusterDeleted, r.OnNodeClusterDeleted}} {
 		if fn := c.fn; fn != nil {
-			c.reg(func(_ *client.Node, ep *client.Endpoint, cl *client.Cluster) { fn(ep, cl) })
+			c.reg(func(_ context.Context, _ *client.Node, ep *client.Endpoint, cl *client.Cluster) { fn(ep, cl) })
 		}
 	}
 	r.OnNodeChanged(sig(h.Changed))
 	if h.ConnectionStateChanged != nil {
-		r.OnNodeConnectionStateChanged(func(_ *client.Node, s client.ConnectionState) { h.ConnectionStateChanged(s) })
+		r.OnNodeConnectionStateChanged(func(_ context.Context, _ *client.Node, s client.ConnectionState) { h.ConnectionStateChanged(s) })
 	}
 	if h.SubscriptionStatusChanged != nil {
-		r.OnNodeSubscriptionStatusChanged(func(_ *client.Node, a bool) { h.SubscriptionStatusChanged(a) })
+		r.OnNodeSubscriptionStatusChanged(func(_ context.Context, _ *client.Node, a bool) { h.SubscriptionStatusChanged(a) })
 	}
 	r.OnNodeSubscriptionAlive(sig(h.SubscriptionAlive))
 	if h.Event != nil {
-		r.OnNodeEvent(func(_ *client.Node, e client.RecordedEvent) {
+		r.OnNodeEvent(func(_ context.Context, _ *client.Node, e client.RecordedEvent) {
 			h.Event(e.Path.Endpoint, e.Path.Cluster, e.Path.Event, e.EventData, e.Decoded)
 		})
 	}
@@ -66,7 +67,7 @@ func observeHooks(r *client.Registry, h nodeHooks) {
 	r.OnNodeDeleted(sig(h.Deleted))
 	r.OnNodeCommissioned(sig(h.Commissioned))
 	if h.ConfigurationVersionChanged != nil {
-		r.OnNodeConfigurationVersionChanged(func(_ *client.Node, ep *client.Endpoint) { h.ConfigurationVersionChanged(ep) })
+		r.OnNodeConfigurationVersionChanged(func(_ context.Context, _ *client.Node, ep *client.Endpoint) { h.ConfigurationVersionChanged(ep) })
 	}
 }
 
