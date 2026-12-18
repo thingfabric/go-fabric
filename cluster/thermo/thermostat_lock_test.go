@@ -20,13 +20,13 @@ import (
 // echoSink is a Sink whose calls run the given functions; a nil function
 // consents.
 type echoSink struct {
-	mode     func(mode tdef.SystemModeEnum) error
+	mode     func(ctx context.Context, mode tdef.SystemModeEnum) error
 	setpoint func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange)
 }
 
-func (e *echoSink) SetSystemMode(_ context.Context, mode tdef.SystemModeEnum) error {
+func (e *echoSink) SetSystemMode(ctx context.Context, mode tdef.SystemModeEnum) error {
 	if e.mode != nil {
-		return e.mode(mode)
+		return e.mode(ctx, mode)
 	}
 	return nil
 }
@@ -45,9 +45,9 @@ func (*echoSink) SetTemperatureSetpointHold(context.Context, tdef.TemperatureSet
 // echoSetpoint stores value through the inbound setter for attrID.
 func echoSetpoint(srv *thermo.ThermostatServer, attrID datatype.AttributeID, value int16) {
 	if attrID == tdef.AttrOccupiedHeatingSetpoint {
-		srv.SetOccupiedHeatingSetpoint(value)
+		srv.SetOccupiedHeatingSetpoint(context.Background(), value)
 	} else {
-		srv.SetOccupiedCoolingSetpoint(value)
+		srv.SetOccupiedCoolingSetpoint(context.Background(), value)
 	}
 }
 
@@ -178,10 +178,13 @@ func TestSinkCompanionsRecomputedOnTheReReadState(t *testing.T) {
 			var saw []tdef.SetpointChange
 			sink.setpoint = func(_ datatype.AttributeID, _ int16, companions []tdef.SetpointChange) {
 				saw = companions
-				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
+				srv.SetOccupiedCoolingSetpoint(context.Background(), tc.hostCool)
 			}
 			var changed []datatype.AttributeID
-			srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
+			srv.OnAttributeChange(func(_ context.Context, change contract.Change) {
+				ids := change.Attributes
+				changed = append(changed, ids...)
+			})
 			within(t, "the setpoint write", func() {
 				if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2500)); err != nil {
 					t.Errorf("write: %v", err)

@@ -36,7 +36,7 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	t.Parallel()
 	s := typedThermostat(t)
 	var changes [][]datatype.AttributeID
-	unsubscribe := s.OnChanged(func(_ tdef.State, change contract.Change) {
+	unsubscribe := s.OnChanged(func(_ context.Context, _ tdef.State, change contract.Change) {
 		changed := change.Attributes
 		changes = append(changes, changed)
 	})
@@ -44,14 +44,14 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 
 	// A heating setpoint 1.00 °C below cooling: the reconcile moves the
 	// cooling setpoint to keep the 2.0 °C deadband, as a write's does.
-	if err := s.Set(tdef.Patch{
+	if err := s.Set(context.Background(), tdef.Patch{
 		OccupiedHeatingSetpoint: ptrOf(int16(2500)),
 		LocalTemperature:        ptrOf(spec.ValueOf(int16(2150))),
 		SystemMode:              ptrOf(tdef.SystemModeHeat),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	st := s.Get()
+	st := s.Get(context.Background())
 	if st.OccupiedHeatingSetpoint != 2500 || st.OccupiedCoolingSetpoint != 2700 || st.SystemMode != tdef.SystemModeHeat ||
 		st.LocalTemperature == nil || *st.LocalTemperature != 2150 {
 		t.Errorf("state %+v", st)
@@ -60,21 +60,21 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	if len(changes) != 1 || !slices.Equal(changes[0], want) {
 		t.Errorf("changes %v, want [%v]", changes, want)
 	}
-	if err := s.Set(tdef.Patch{LocalTemperature: new(spec.NullOf[int16]())}); err != nil {
+	if err := s.Set(context.Background(), tdef.Patch{LocalTemperature: new(spec.NullOf[int16]())}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get(); got.LocalTemperature != nil {
+	if got := s.Get(context.Background()); got.LocalTemperature != nil {
 		t.Errorf("LocalTemperature after null: %d", *got.LocalTemperature)
 	}
 
 	// Above MaxHeatSetpointLimit: nothing of the patch is stored.
-	if err := s.Set(tdef.Patch{OccupiedHeatingSetpoint: ptrOf(int16(3500)), SystemMode: ptrOf(tdef.SystemModeCool)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), tdef.Patch{OccupiedHeatingSetpoint: ptrOf(int16(3500)), SystemMode: ptrOf(tdef.SystemModeCool)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a setpoint above its limit: %v", err)
 	}
-	if got := s.Get(); got.OccupiedHeatingSetpoint != 2500 || got.SystemMode != tdef.SystemModeHeat {
+	if got := s.Get(context.Background()); got.OccupiedHeatingSetpoint != 2500 || got.SystemMode != tdef.SystemModeHeat {
 		t.Errorf("a refused patch stored %+v", got)
 	}
-	if err := s.Set(tdef.Patch{ControlSequenceOfOperation: ptrOf(tdef.ControlSequenceOfOperationEnum(0))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), tdef.Patch{ControlSequenceOfOperation: ptrOf(tdef.ControlSequenceOfOperationEnum(0))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ControlSequenceOfOperation: %v", err)
 	}
 }
@@ -94,8 +94,8 @@ func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 	if _, err := s.Underlying().MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, req); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0] != req || s.Get().OccupiedHeatingSetpoint != 2000 {
-		t.Errorf("the host's handler saw %v; heating %d", got, s.Get().OccupiedHeatingSetpoint)
+	if len(got) != 1 || got[0] != req || s.Get(context.Background()).OccupiedHeatingSetpoint != 2000 {
+		t.Errorf("the host's handler saw %v; heating %d", got, s.Get(context.Background()).OccupiedHeatingSetpoint)
 	}
 	if err := s.HandleSetpointRaiseLower(nil); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 	if _, err := s.Underlying().MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, &req); err != nil {
 		t.Fatal(err)
 	}
-	if h := s.Get().OccupiedHeatingSetpoint; h != 2100 || len(got) != 1 {
+	if h := s.Get(context.Background()).OccupiedHeatingSetpoint; h != 2100 || len(got) != 1 {
 		t.Errorf("after nil: heating %d, host calls %d", h, len(got))
 	}
 	// SetActivePresetRequest needs the Presets feature.
@@ -119,7 +119,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedThermostat(t)
 	// The server serves none of the event feature TEVT's events.
-	if err := s.RecordSystemModeChange(tdef.SystemModeChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := s.RecordSystemModeChange(context.Background(), tdef.SystemModeChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside EventList: %v", err)
 	}
 	refusal := errors.New("the boiler is in service")
@@ -136,8 +136,8 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	if _, err := s.Underlying().MatterWrite(ctx, tdef.AttrOccupiedHeatingSetpoint, int64(2100)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
-	if len(seen) != 1 || seen[0] != 2100 || s.Get().OccupiedHeatingSetpoint != 2000 {
-		t.Errorf("the veto saw %v; heating %d", seen, s.Get().OccupiedHeatingSetpoint)
+	if len(seen) != 1 || seen[0] != 2100 || s.Get(context.Background()).OccupiedHeatingSetpoint != 2000 {
+		t.Errorf("the veto saw %v; heating %d", seen, s.Get(context.Background()).OccupiedHeatingSetpoint)
 	}
 }
 
@@ -155,32 +155,32 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 
 	// A handle the old list does not hold is refused (NOT_FOUND), and the
 	// patch's LocalTemperature is not stored.
-	if err := s.Set(tdef.Patch{
+	if err := s.Set(context.Background(), tdef.Patch{
 		Presets:          ptrOf([]tdef.PresetStruct{newPreset(withHandle([]byte{1, 2, 3, 4}))}),
 		LocalTemperature: ptrOf(spec.ValueOf(int16(2150))),
 	}); specserver.StatusOf(err) != contract.StatusNotFound {
 		t.Fatalf("a preset with an unknown handle: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusNotFound)
 	}
-	if st := s.Get(); len(st.Presets) != 0 || st.LocalTemperature != nil {
+	if st := s.Get(context.Background()); len(st.Presets) != 0 || st.LocalTemperature != nil {
 		t.Fatalf("a refused patch stored %+v / %v", st.Presets, st.LocalTemperature)
 	}
 
-	if err := s.Set(tdef.Patch{Presets: ptrOf([]tdef.PresetStruct{newPreset()}), LocalTemperature: ptrOf(spec.ValueOf(int16(2150)))}); err != nil {
+	if err := s.Set(context.Background(), tdef.Patch{Presets: ptrOf([]tdef.PresetStruct{newPreset()}), LocalTemperature: ptrOf(spec.ValueOf(int16(2150)))}); err != nil {
 		t.Fatal(err)
 	}
-	st := s.Get()
+	st := s.Get(context.Background())
 	if len(st.Presets) != 1 || len(st.Presets[0].PresetHandle.Value) != 16 || st.LocalTemperature == nil || *st.LocalTemperature != 2150 {
 		t.Fatalf("presets %+v, LocalTemperature %v", st.Presets, st.LocalTemperature)
 	}
 	handle := st.Presets[0].PresetHandle.Value
-	if err := s.Set(tdef.Patch{ActivePresetHandle: new(spec.ValueOf(handle))}); err != nil {
+	if err := s.Set(context.Background(), tdef.Patch{ActivePresetHandle: new(spec.ValueOf(handle))}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get().ActivePresetHandle; got == nil || !slices.Equal(*got, handle) {
+	if got := s.Get(context.Background()).ActivePresetHandle; got == nil || !slices.Equal(*got, handle) {
 		t.Errorf("ActivePresetHandle %v, want %v", got, handle)
 	}
 	// The configuration's lists stay refused.
-	if err := s.Set(tdef.Patch{NumberOfPresets: ptrOf(uint8(9))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), tdef.Patch{NumberOfPresets: ptrOf(uint8(9))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("NumberOfPresets: %v", err)
 	}
 }

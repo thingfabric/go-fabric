@@ -12,6 +12,7 @@
 package thermo_test
 
 import (
+	"context"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -56,7 +57,7 @@ func TestScheduleWriteRules(t *testing.T) {
 		// TS:2793-2806 after the loop: the third schedule's unknown preset
 		// answers, not the second schedule's count.
 		srv := newSchedulesServer(t, schedulesConfig(1, nil))
-		wantStatusCode(t, srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), contract.StatusConstraintError, "names no preset")
+		wantStatusCode(t, srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(), newSchedule(), newSchedule(scPreset(filled(16, 0xee)))}), contract.StatusConstraintError, "names no preset")
 	})
 
 	t.Run("the handle rules come before the schedule type", func(t *testing.T) {

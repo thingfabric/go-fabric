@@ -365,11 +365,11 @@ func TestHostSettersReturnTheirRefusal(t *testing.T) {
 		set  func() error
 		want error
 	}{
-		{"SetOccupiedCoolingSetpoint without COOL", func() error { return srv.SetOccupiedCoolingSetpoint(2600) }, specserver.ErrNotServed},
-		{"SetSystemMode Cool without COOL", func() error { return srv.SetSystemMode(tdef.SystemModeCool) }, specserver.ErrInvalidValue},
-		{"SetTemperatureSetpointHold unserved", func() error { return srv.SetTemperatureSetpointHold(0) }, specserver.ErrNotServed},
-		{"SetThermostatRunningState unserved", func() error { return srv.SetThermostatRunningState(1) }, specserver.ErrNotServed},
-		{"SetOccupied without OCC", func() error { return srv.SetOccupied(true) }, specserver.ErrNotServed},
+		{"SetOccupiedCoolingSetpoint without COOL", func() error { return srv.SetOccupiedCoolingSetpoint(context.Background(), 2600) }, specserver.ErrNotServed},
+		{"SetSystemMode Cool without COOL", func() error { return srv.SetSystemMode(context.Background(), tdef.SystemModeCool) }, specserver.ErrInvalidValue},
+		{"SetTemperatureSetpointHold unserved", func() error { return srv.SetTemperatureSetpointHold(context.Background(), 0) }, specserver.ErrNotServed},
+		{"SetThermostatRunningState unserved", func() error { return srv.SetThermostatRunningState(context.Background(), 1) }, specserver.ErrNotServed},
+		{"SetOccupied without OCC", func() error { return srv.SetOccupied(context.Background(), true) }, specserver.ErrNotServed},
 	}
 	before, _ := srv.MatterRead(ctx, tdef.AttrSystemMode)
 	for _, c := range cases {
@@ -385,14 +385,14 @@ func TestHostSettersReturnTheirRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	hot := int16(32767)
-	if err := srv.SetMeasuredTemperature(&hot); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetMeasuredTemperature(context.Background(), &hot); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetMeasuredTemperature past int16 after calibration: %v, want ErrInvalidValue", err)
 	}
 	ok := int16(2100)
-	if err := srv.SetMeasuredTemperature(&ok); err != nil {
+	if err := srv.SetMeasuredTemperature(context.Background(), &ok); err != nil {
 		t.Errorf("SetMeasuredTemperature in range: %v", err)
 	}
-	if err := srv.SetOccupiedHeatingSetpoint(2100); err != nil {
+	if err := srv.SetOccupiedHeatingSetpoint(context.Background(), 2100); err != nil {
 		t.Errorf("SetOccupiedHeatingSetpoint served: %v", err)
 	}
 }

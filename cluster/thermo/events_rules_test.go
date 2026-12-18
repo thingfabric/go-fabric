@@ -32,12 +32,12 @@ func TestEventsNeedTEVT(t *testing.T) {
 		t.Fatalf("EventList %v without TEVT", got)
 	}
 	v := int16(2100)
-	srv.SetLocalTemperature(&v)
-	srv.SetSystemMode(tdef.SystemModeCool)
+	srv.SetLocalTemperature(context.Background(), &v)
+	srv.SetSystemMode(context.Background(), tdef.SystemModeCool)
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2100)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeHeat); !isStatus(err, contract.StatusUnsupportedAttribute) {
+	if err := srv.SetThermostatRunningMode(context.Background(), tdef.ThermostatRunningModeHeat); !isStatus(err, contract.StatusUnsupportedAttribute) {
 		t.Errorf("SetThermostatRunningMode without TEVT: %v, want UnsupportedAttribute", err)
 	}
 	wantIDs(t, rec.take())
@@ -71,19 +71,19 @@ func TestEventListFollowsTheSelection(t *testing.T) {
 func TestEventsOnlyForAChange(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featAutoTEVT)
-	srv.SetSystemMode(tdef.SystemModeAuto) // the default
+	srv.SetSystemMode(context.Background(), tdef.SystemModeAuto) // the default
 	if _, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupiedHeatingSetpoint, int16(2000)); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThermostatRunningMode(tdef.ThermostatRunningModeOff); err != nil {
+	if err := srv.SetThermostatRunningMode(context.Background(), tdef.ThermostatRunningModeOff); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetLocalTemperature(nil) // null, as it starts
+	srv.SetLocalTemperature(context.Background(), nil) // null, as it starts
 	wantIDs(t, rec.take())
 	v := int16(1900)
-	srv.SetLocalTemperature(&v)
+	srv.SetLocalTemperature(context.Background(), &v)
 	// The null waits for the end of the 60 s window (the ported cases).
-	srv.SetLocalTemperature(nil)
+	srv.SetLocalTemperature(context.Background(), nil)
 	got := rec.take()
 	wantIDs(t, got, uint32(tdef.EventLocalTemperatureChange))
 	if e := got[0].data.(tdef.LocalTemperatureChangeEvent); e.CurrentLocalTemperature.Null || e.CurrentLocalTemperature.Value != 1900 {
@@ -136,7 +136,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	if got[0].endpoint != 7 || got[0].data.(tdef.SetpointChangeEvent).CurrentSetpoint != 2100 {
 		t.Errorf("command event %+v", got[0])
 	}
-	if err := srv.SetAttributes(specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrSystemMode: uint8(tdef.SystemModeHeat), tdef.AttrLocalTemperature: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	got = rec.take()
@@ -146,7 +146,7 @@ func TestEventsOfCommandsAndHostSets(t *testing.T) {
 	if got[0].endpoint != 3 {
 		t.Errorf("host event on endpoint %d, want the stamped 3", got[0].endpoint)
 	}
-	srv.SetOccupiedCoolingSetpoint(2900)
+	srv.SetOccupiedCoolingSetpoint(context.Background(), 2900)
 	got = rec.take()
 	wantIDs(t, got, uint32(tdef.EventSetpointChange))
 }
@@ -231,7 +231,7 @@ func TestStartupEventsWaitForTheEndpoint(t *testing.T) {
 func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	t.Parallel()
 	c := onlineEvents(t, fullConfig())
-	if err := c.srv.SetSchedules([]tdef.ScheduleStruct{newSchedule(), newSchedule()}); err != nil {
+	if err := c.srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{newSchedule(), newSchedule()}); err != nil {
 		t.Fatal(err)
 	}
 	list := c.srv.Schedules()
@@ -250,7 +250,7 @@ func TestActiveScheduleChangeFromEverySource(t *testing.T) {
 	if got[0].endpoint != 1 {
 		t.Errorf("event on endpoint %d, want the stamped 1", got[0].endpoint)
 	}
-	if err := c.srv.SetSchedules([]tdef.ScheduleStruct{list[1]}); err != nil {
+	if err := c.srv.SetSchedules(context.Background(), []tdef.ScheduleStruct{list[1]}); err != nil {
 		t.Fatal(err)
 	}
 	got = c.rec.take()
@@ -279,7 +279,7 @@ func TestOccupancyChangeFromSetAttributes(t *testing.T) {
 	t.Parallel()
 	c := onlineEvents(t, fullConfig())
 	c.record()
-	if err := c.srv.SetAttributes(specbase.Values{tdef.AttrOccupancy: uint8(0)}); err != nil {
+	if err := c.srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrOccupancy: uint8(0)}); err != nil {
 		t.Fatal(err)
 	}
 	got := c.rec.take()

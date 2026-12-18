@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The Events feature (TEVT) and its events, as matter.js's ThermostatServer
@@ -263,7 +264,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 	if path, ok := im.CommandPathFromContext(ctx); ok {
 		ep = path.Endpoint
 	}
-	if err := s.events.Emit(s.inst, ep, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := s.events.Emit(ctx, s.inst, ep, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
 		s.logger().WarnContext(ctx, "matter.thermostat.event_failed", slog.String("reason", err.Error()))
 	}
 }
@@ -289,11 +290,15 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.startupEvents = nil
 	s.ltEvent.started = true
 	s.mu.Unlock()
+	// No request: SetEndpoint is the bridge's assembly-time stamp; the
+	// start's events and the re-evaluation of a server that comes back
+	// run under the background context.
+	ctx := context.Background()
 	for _, e := range startup {
-		s.emit(context.Background(), e.id, e.data)
+		s.emit(ctx, e.id, e.data)
 	}
 	if back {
-		s.scheduleSuggestionReevaluation()
+		s.scheduleSuggestionReevaluation(ctx)
 	}
 }
 
@@ -305,7 +310,10 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // ThermostatClusterBase::SetRunningMode refuses it
 // (ThermostatClusterBase.cpp:213-252 at 6170af84). A server that does not
 // serve the attribute refuses with UnsupportedAttribute.
-func (s *ThermostatServer) SetThermostatRunningMode(m tdef.ThermostatRunningModeEnum) error {
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
+func (s *ThermostatServer) SetThermostatRunningMode(ctx context.Context, m tdef.ThermostatRunningModeEnum) error {
+	ctx = hostcall.Enter(ctx)
 	mode := uint8(m)
 	if !s.inst.Serves(tdef.AttrThermostatRunningMode) {
 		return spec.Errorf(contract.StatusUnsupportedAttribute, "thermo: ThermostatRunningMode needs the Events and AutoMode features")
@@ -329,8 +337,8 @@ func (s *ThermostatServer) SetThermostatRunningMode(m tdef.ThermostatRunningMode
 	after := s.eventStateLocked()
 	s.mu.Unlock()
 	if before.runningMode != after.runningMode {
-		s.changes.NotifyFrom(contract.OriginHostSet, tdef.AttrThermostatRunningMode)
-		s.emitChanges(context.Background(), before, after)
+		s.changes.NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrThermostatRunningMode)
+		s.emitChanges(ctx, before, after)
 	}
 	return nil
 }
@@ -399,6 +407,9 @@ type localTempEvent struct {
 	// its decision was taken over.
 	timer clock.Timer
 	gen   uint64
+	// ctx is the context the timer's report goes out under: the values of
+	// the change that armed it, without its cancellation.
+	ctx context.Context
 	// started is set by the first SetEndpoint.
 	started bool
 }
@@ -480,7 +491,7 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 		return
 	}
 	s.mu.Lock()
-	report := s.decideLocalTemperatureLocked(v) //nolint:contextcheck // a deferred report outlives the change's context; it emits on the stamped endpoint
+	report := s.decideLocalTemperatureLocked(ctx, v)
 	s.mu.Unlock()
 	if report {
 		s.emitLocalTemperatureChange(ctx, v)
@@ -494,7 +505,9 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 // the last report (or there was none), else a timer waits for the rest of
 // the window. Mirrors matter.js
 // ThermostatServer.ts:2215-2237 at b25ed960 (#handleLocalTemperatureChange).
-func (s *ThermostatServer) decideLocalTemperatureLocked(v *int16) bool {
+// A deferred report goes out under ctx's values without its cancellation:
+// it outlives the change.
+func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *int16) bool {
 	lt := &s.ltEvent
 	if lt.timer != nil {
 		lt.timer.Stop()
@@ -518,6 +531,7 @@ func (s *ThermostatServer) decideLocalTemperatureLocked(v *int16) bool {
 		return true
 	}
 	gen := lt.gen
+	lt.ctx = context.WithoutCancel(ctx)
 	lt.timer = s.clk.AfterFunc(localTemperatureChangeInterval-elapsed, func() { s.localTemperatureTimerFired(gen) })
 	return false
 }
@@ -534,11 +548,12 @@ func (s *ThermostatServer) localTemperatureTimerFired(gen uint64) {
 		return
 	}
 	s.ltEvent.timer = nil
+	ctx := s.ltEvent.ctx
 	v := cloneTemperature(s.eventStateLocked().localTemp)
-	report := s.decideLocalTemperatureLocked(v)
+	report := s.decideLocalTemperatureLocked(ctx, v)
 	s.mu.Unlock()
 	if report {
-		s.emitLocalTemperatureChange(context.Background(), v)
+		s.emitLocalTemperatureChange(ctx, v)
 	}
 }
 

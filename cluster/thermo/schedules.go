@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -170,8 +171,10 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // and reported through the change notifier, without the port. The error
 // is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without MSCH);
 // schedules is not modified.
-func (s *ThermostatServer) SetSchedules(schedules []tdef.ScheduleStruct) error {
-	return s.setSchedules(context.Background(), nil, schedules)
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
+func (s *ThermostatServer) SetSchedules(ctx context.Context, schedules []tdef.ScheduleStruct) error {
+	return s.setSchedules(hostcall.Enter(ctx), nil, schedules)
 }
 
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
@@ -205,7 +208,7 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 	}
 	s.mu.Unlock()
 	if len(changed) > 0 {
-		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, changed...)
+		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	}
 	s.emitActiveScheduleChange(ctx, dropped, nil)
 	return nil
@@ -215,8 +218,10 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 // (nil for none), without the port: stored and reported through the change
 // notifier, and with TEVT a change emits ActiveScheduleChange. A handle
 // that names no stored schedule is refused ([specserver.ErrInvalidValue]).
-func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
-	return s.setActiveScheduleHandle(context.Background(), nil, handle)
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it.
+func (s *ThermostatServer) SetActiveScheduleHandle(ctx context.Context, handle []byte) error {
+	return s.setActiveScheduleHandle(hostcall.Enter(ctx), nil, handle)
 }
 
 // setActiveScheduleHandle is [ThermostatServer.SetActiveScheduleHandle] as
@@ -238,7 +243,7 @@ func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *chan
 	s.activeScheduleHandle = bytes.Clone(handle)
 	s.mu.Unlock()
 	if changed {
-		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
+		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
 		s.emitActiveScheduleChange(ctx, previous, handle)
 	}
 	return nil
@@ -310,7 +315,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	s.activeScheduleHandle = handle
 	s.mu.Unlock()
 	s.logger().InfoContext(ctx, "matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
+	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
 	s.emitActiveScheduleChange(ctx, previous, handle)
 	return nil
 }

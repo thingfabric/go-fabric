@@ -5,6 +5,7 @@ package thermo_test
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func TestPresetSinkStoresOnTheReReadState(t *testing.T) {
 			var told []tdef.SetpointChange
 			sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []tdef.SetpointChange) {
 				told = append([]tdef.SetpointChange{{AttrID: attrID, Value: value}}, companions...)
-				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
+				srv.SetOccupiedCoolingSetpoint(context.Background(), tc.hostCool)
 			}
 			within(t, "SetActivePresetRequest", func() {
 				if err := activate(t, srv, []byte{1}); err != nil {

@@ -23,14 +23,14 @@ func TestParityMatterJS_LocalTemperatureNotExposed(t *testing.T) {
 	t.Parallel()
 	srv, rec := tevtServer(t, featHeatTEVT|tdef.FeatureLocalTemperatureNotExposed)
 	v := int16(2150)
-	srv.SetLocalTemperature(&v)
+	srv.SetLocalTemperature(context.Background(), &v)
 	if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); !ok || got != nil {
 		t.Fatalf("LocalTemperature %v, %v under LTNE; want null", got, ok)
 	}
 	if got := rec.take(); len(got) != 0 {
 		t.Fatalf("events %+v under LTNE, want none", got)
 	}
-	if err := srv.SetAttributes(specbase.Values{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{tdef.AttrLocalTemperature: int16(2200)}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrLocalTemperature); got != nil {

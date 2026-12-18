@@ -155,6 +155,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		display = *cfg.TemperatureDisplayMode
 	case cfg.UnitLocalization != nil:
 		// matter.js ThermostatUserInterfaceConfigurationServer.ts:20-24.
+		// No request: construction reads the sibling once.
 		if v, ok := cfg.UnitLocalization.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrTemperatureUnit); ok && v == any(uint8(unitdef.TempUnitFahrenheit)) {
 			display = tsuic.TemperatureDisplayModeFahrenheit
 		}
@@ -168,7 +169,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		keypad = *cfg.KeypadLockout
 	}
 	if cfg.Settings != nil {
-		v, ok, err := cfg.Settings.GetSetting(context.Background(), store.Setting(key))
+		v, ok, err := cfg.Settings.GetSetting(context.Background(), store.Setting(key)) // no request: construction
 		if err != nil {
 			return nil, fmt.Errorf("thermostatuserinterfaceconfiguration: load KeypadLockout: %w", err)
 		}

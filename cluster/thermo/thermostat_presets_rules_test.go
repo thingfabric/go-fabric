@@ -81,7 +81,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 	plain := mustNew(t, thermo.DefaultThermostatConfig())
 	wantStatusCode(t, plain.SetPresets(ctx, nil), contract.StatusUnsupportedAttribute, "")
 	wantStatusCode(t, plain.SetActivePresetHandle(ctx, nil), contract.StatusUnsupportedAttribute, "")
-	if err := plain.SetOccupied(false); !errors.Is(err, specserver.ErrNotServed) {
+	if err := plain.SetOccupied(context.Background(), false); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("SetOccupied without OCC: %v, want ErrNotServed", err)
 	}
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrOccupancy); ok {
@@ -124,14 +124,14 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	t.Parallel()
 	srv := mustNew(t, thermo.DefaultThermostatConfig())
 	changes := recordThermostatChanges(srv)
-	if err := srv.SetAbsoluteSetpointLimit(tdef.AttrOccupiedHeatingSetpoint, 1); err == nil {
+	if err := srv.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrOccupiedHeatingSetpoint, 1); err == nil {
 		t.Error("a setpoint taken for an absolute limit")
 	}
 	for attr, v := range map[datatype.AttributeID]int16{
 		tdef.AttrAbsMinHeatSetpointLimit: 600, tdef.AttrAbsMaxHeatSetpointLimit: 3100,
 		tdef.AttrAbsMinCoolSetpointLimit: 1500, tdef.AttrAbsMaxCoolSetpointLimit: 3300,
 	} {
-		if err := srv.SetAbsoluteSetpointLimit(attr, v); err != nil {
+		if err := srv.SetAbsoluteSetpointLimit(context.Background(), attr, v); err != nil {
 			t.Fatalf("0x%04X = %d: %v", attr, v, err)
 		}
 		if got := readInt16(t, srv, attr); got != v {
@@ -141,14 +141,14 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 			t.Errorf("0x%04X announced %d times, want 1", attr, changes.count(attr))
 		}
 	}
-	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(tdef.AttrAbsMaxHeatSetpointLimit, 2000), contract.StatusConstraintError,
+	wantStatusCode(t, srv.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrAbsMaxHeatSetpointLimit, 2000), contract.StatusConstraintError,
 		"maxHeatSetpointLimit (3000) must be less than or equal to absMaxHeatSetpointLimit (2000)")
 	heat := mustNew(t, thermo.ThermostatConfig{Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000})
-	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinCoolSetpointLimit, 1600), contract.StatusUnsupportedAttribute, "")
+	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrAbsMinCoolSetpointLimit, 1600), contract.StatusUnsupportedAttribute, "")
 	// min > max of the user limits cannot arise from an absolute limit
 	// change alone; an absolute minimum above the maximum is refused by the
 	// user-limit order.
-	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(tdef.AttrAbsMinHeatSetpointLimit, 900), contract.StatusConstraintError,
+	wantStatusCode(t, heat.SetAbsoluteSetpointLimit(context.Background(), tdef.AttrAbsMinHeatSetpointLimit, 900), contract.StatusConstraintError,
 		"absMinHeatSetpointLimit (900) must be less than or equal to minHeatSetpointLimit (700)")
 }
 
@@ -245,10 +245,10 @@ func TestKeypadLockoutPersistsAControllersWrite(t *testing.T) {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrKeypadLockout, uint8(4))
 		return err
 	}(), contract.StatusFailure, "")
-	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {
+	if err := srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout4); err == nil {
 		t.Error("a local change the settings refused reported no error")
 	}
-	if err := srv.Set(tsuic.AttrKeypadLockout, uint8(99)); err == nil {
+	if err := srv.Set(context.Background(), tsuic.AttrKeypadLockout, uint8(99)); err == nil {
 		t.Error("an undefined KeypadLockout accepted")
 	}
 	settings.values["ui.1"] = "x"

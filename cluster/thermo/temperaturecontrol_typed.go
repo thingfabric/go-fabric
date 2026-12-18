@@ -12,6 +12,7 @@ import (
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -31,8 +32,10 @@ var (
 // ([TemperatureControlServer.SetSelectedTemperatureLevel], TL), each
 // checked against the cluster's rules before either is applied. The
 // limits, Step and SupportedTemperatureLevels are the configuration's
-// ([specserver.ErrNotHeld]).
-func (s *TemperatureControlServer) SetAttributes(patch specserver.Patch) error {
+// ([specserver.ErrNotHeld]). ctx is the host's, entered as
+// [TemperatureControlServer.SetTemperatureSetpoint] enters it.
+func (s *TemperatureControlServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -46,13 +49,13 @@ func (s *TemperatureControlServer) SetAttributes(patch specserver.Patch) error {
 			if err := s.checkTarget(t); err != nil {
 				return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 			}
-			apply = append(apply, func() error { return s.SetTemperatureSetpoint(t) })
+			apply = append(apply, func() error { return s.SetTemperatureSetpoint(ctx, t) })
 		case tc.AttrSelectedTemperatureLevel:
 			l, _ := v.(uint8)
 			if err := s.checkLevel(l); err != nil {
 				return fmt.Errorf("%w: %w", ErrTemperatureControlValue, err)
 			}
-			apply = append(apply, func() error { return s.SetSelectedTemperatureLevel(l) })
+			apply = append(apply, func() error { return s.SetSelectedTemperatureLevel(ctx, l) })
 		default:
 			return fmt.Errorf("%w: thermo: TemperatureControl attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
@@ -71,9 +74,10 @@ func (s *TemperatureControlServer) Handle(cmdID datatype.CommandID, fn specserve
 }
 
 // EmitEvent implements [specserver.EventEmitting]. TemperatureControl defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *TemperatureControlServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.Elements, eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call (internal/hostcall.Enter).
+func (s *TemperatureControlServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).

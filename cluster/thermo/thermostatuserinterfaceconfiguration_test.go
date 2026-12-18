@@ -149,7 +149,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	// display mode alone.
 	ul := unit(unitdef.TempUnitCelsius)
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{UnitLocalization: ul})
-	if err := ul.Set(unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
+	if err := ul.Set(context.Background(), unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
 		t.Fatalf("Set TemperatureUnit: %v", err)
 	}
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
@@ -225,7 +225,7 @@ func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	settings := &flakySettings{values: map[string]string{}}
 	srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
 	settings.fail = true
-	if err := srv.Set(tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1); err == nil {
+	if err := srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1); err == nil {
 		t.Fatal("a KeypadLockout whose save failed was accepted")
 	}
 	if v, _ := srv.Value(tsuic.AttrKeypadLockout); v != any(uint8(tsuic.KeypadLockoutNoLockout)) {
@@ -233,7 +233,7 @@ func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	}
 	settings.fail = false
 	// A call the store refuses for another value puts the saved one back.
-	if err := srv.SetAttributes(specbase.Values{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
 		t.Fatal("an undefined TemperatureDisplayMode was accepted")
 	}
 	if got := settings.values[thermo.DefaultKeypadLockoutSetting]; got != "0" {

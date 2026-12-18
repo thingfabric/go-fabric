@@ -104,7 +104,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 			t.Error("a SetTemperature whose context ended while it waited was carried out")
 		}
 		again := true
-		srv.OnAttributeChange(func(contract.Change) {
+		srv.OnAttributeChange(func(context.Context, contract.Change) {
 			if again {
 				again = false
 				_, _ = srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.CmdSetTemperature, tc.SetTemperatureRequest{TargetTemperature: ptr[int16](0)})

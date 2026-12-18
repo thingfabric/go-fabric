@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -101,7 +102,12 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // 271-272 and the struct's :674-679, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
-func (s *ThermostatServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
+// enters it: the setters the set runs, its listeners and its events see
+// the entered context.
+func (s *ThermostatServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
@@ -113,14 +119,13 @@ func (s *ThermostatServer) SetAttributes(patch specserver.Patch) error {
 	// One set, one commit: every setter the set runs collects in tx, and
 	// the set is told once when it closes tx, after s.mu is released
 	// (F-db91886c-10).
-	tx := changetx.Begin(&s.changes)
+	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
-	ctx := context.Background()
 	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {
 		return err
 	}
 	if len(checked) == 0 {
-		s.setSuggestionsAlone(tx, presets)
+		s.setSuggestionsAlone(ctx, tx, presets)
 		return nil
 	}
 	a, err := s.applyHeld(checked, presets)
@@ -129,11 +134,11 @@ func (s *ThermostatServer) SetAttributes(patch specserver.Patch) error {
 	}
 	s.emitChanges(ctx, a.before, a.after)
 	if a.reevaluate {
-		s.scheduleSuggestionReevaluation()
+		s.scheduleSuggestionReevaluation(ctx)
 	}
 	if len(a.changed) > 0 {
 		slices.Sort(a.changed)
-		tx.NotifyFrom(contract.OriginHostSet, a.changed...)
+		tx.NotifyFrom(ctx, contract.OriginHostSet, a.changed...)
 	}
 	if a.setpoints {
 		s.clearActivePresetAfterSet(ctx, tx, a.direct)
@@ -275,7 +280,7 @@ func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *ch
 		}
 	}
 	if reevaluate {
-		s.scheduleSuggestionReevaluation()
+		s.scheduleSuggestionReevaluation(ctx)
 	}
 }
 
@@ -387,8 +392,9 @@ func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestion
 
 // setSuggestionsAlone is setSuggestionsLocked for a SetAttributes that
 // sets no other held attribute: it announces the change and schedules the
-// re-evaluation itself. Without ThermostatSuggestions in p it does nothing.
-func (s *ThermostatServer) setSuggestionsAlone(tx *changetx.Tx, p presetValues) {
+// re-evaluation itself, under ctx. Without ThermostatSuggestions in p it
+// does nothing.
+func (s *ThermostatServer) setSuggestionsAlone(ctx context.Context, tx *changetx.Tx, p presetValues) {
 	if !p.hasSuggestions {
 		return
 	}
@@ -404,8 +410,8 @@ func (s *ThermostatServer) setSuggestionsAlone(tx *changetx.Tx, p presetValues) 
 		return
 	}
 	slices.Sort(changed)
-	tx.NotifyFrom(contract.OriginHostSet, changed...)
-	s.scheduleSuggestionReevaluation()
+	tx.NotifyFrom(ctx, contract.OriginHostSet, changed...)
+	s.scheduleSuggestionReevaluation(ctx)
 }
 
 // setPresetAttributes applies p through the preset setters, Presets first,
@@ -577,8 +583,10 @@ func (s *ThermostatServer) Handle(cmdID datatype.CommandID, fn specserver.Comman
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *ThermostatServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// ctx is the host's, entered as a host call (internal/hostcall.Enter); the
+// event emitter gets the entered context.
+func (s *ThermostatServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

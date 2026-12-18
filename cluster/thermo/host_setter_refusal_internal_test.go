@@ -32,7 +32,7 @@ func TestInboundSetpointReconcileRefusalIsErrSetpoints(t *testing.T) {
 	srv.mu.Lock()
 	srv.minSetpointDeadBand = 127 // 12.7 °C: wider than the limits leave room for
 	srv.mu.Unlock()
-	err := srv.SetOccupiedHeatingSetpoint(srv.maxHeat)
+	err := srv.SetOccupiedHeatingSetpoint(context.Background(), srv.maxHeat)
 	if !errors.Is(err, ErrSetpoints) {
 		t.Fatalf("SetOccupiedHeatingSetpoint the reconcile cannot fit: %v, want ErrSetpoints", err)
 	}
@@ -53,10 +53,10 @@ func TestSetpointHoldOutsideTheEnumIsRefused(t *testing.T) {
 	off := tdef.TemperatureSetpointHoldSetpointHoldOff
 	cfg.TemperatureSetpointHold = &off
 	srv := mustServer(NewThermostat(cfg))
-	if err := srv.SetTemperatureSetpointHold(1); err != nil {
+	if err := srv.SetTemperatureSetpointHold(context.Background(), 1); err != nil {
 		t.Fatalf("SetTemperatureSetpointHold(1) served: %v", err)
 	}
-	if err := srv.SetTemperatureSetpointHold(2); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetTemperatureSetpointHold(context.Background(), 2); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetTemperatureSetpointHold(2): %v, want ErrInvalidValue", err)
 	}
 	if srv.hold != 1 {

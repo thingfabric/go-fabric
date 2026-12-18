@@ -56,7 +56,7 @@ type holdChangeRecorder struct {
 func recordHoldChanges(t *testing.T, srv *thermo.ThermostatServer) *holdChangeRecorder {
 	t.Helper()
 	r := &holdChangeRecorder{}
-	t.Cleanup(srv.OnAttributeChange(func(c contract.Change) {
+	t.Cleanup(srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		r.mu.Lock()
 		r.changes = append(r.changes, c)
 		r.mu.Unlock()
@@ -279,12 +279,12 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	srv := newHoldThermostat(t, sink)
 	rec := recordHoldChanges(t, srv)
 
-	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn)
-	srv.SetTemperatureSetpointHold(tdef.TemperatureSetpointHoldSetpointHoldOn) // unchanged: not reported
-	srv.SetTemperatureSetpointHold(2)                                          // outside the enum: ignored
+	srv.SetTemperatureSetpointHold(context.Background(), tdef.TemperatureSetpointHoldSetpointHoldOn)
+	srv.SetTemperatureSetpointHold(context.Background(), tdef.TemperatureSetpointHoldSetpointHoldOn) // unchanged: not reported
+	srv.SetTemperatureSetpointHold(context.Background(), 2)                                          // outside the enum: ignored
 	heating := tdef.RelayStateHeat | tdef.RelayStateHeatStage2
-	srv.SetThermostatRunningState(heating)
-	srv.SetThermostatRunningState(1 << 7) // reserved bit: ignored
+	srv.SetThermostatRunningState(context.Background(), heating)
+	srv.SetThermostatRunningState(context.Background(), 1<<7) // reserved bit: ignored
 
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold); v != uint8(1) {
 		t.Errorf("TemperatureSetpointHold = %v, want SetpointHoldOn", v)
@@ -301,8 +301,8 @@ func TestInboundHoldAndRunningState(t *testing.T) {
 	}
 
 	plain := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
-	plain.SetTemperatureSetpointHold(1)
-	plain.SetThermostatRunningState(1)
+	plain.SetTemperatureSetpointHold(context.Background(), 1)
+	plain.SetThermostatRunningState(context.Background(), 1)
 	if _, ok := plain.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.AttrTemperatureSetpointHold); ok {
 		t.Error("the inbound hold served an attribute the configuration left out")
 	}
@@ -318,12 +318,12 @@ func TestTypedSetOfHoldAndRunningState(t *testing.T) {
 	on := tdef.TemperatureSetpointHoldSetpointHoldOn
 	minutes := uint16(45)
 	cooling := tdef.RelayStateCool | tdef.RelayStateFan
-	if err := typed.Set(tdef.Patch{
+	if err := typed.Set(context.Background(), tdef.Patch{
 		TemperatureSetpointHold: &on, TemperatureSetpointHoldDuration: new(spec.ValueOf(minutes)), ThermostatRunningState: &cooling,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	st := typed.Get()
+	st := typed.Get(context.Background())
 	if st.TemperatureSetpointHold != on || st.ThermostatRunningState != cooling {
 		t.Errorf("state hold %v running %v, want %v / %v", st.TemperatureSetpointHold, st.ThermostatRunningState, on, cooling)
 	}

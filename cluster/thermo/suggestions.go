@@ -109,8 +109,10 @@ type suggestions struct {
 	// the re-evaluation that armed it, without its cancellation — a
 	// controller's suggestion command's, the host's handler context among
 	// them (node.Config.HandlerContext, issue 810), so a suggestion that
-	// takes effect later does not reach the Sink context-less; nil (no
-	// request behind it) for one a host's setter or a time change scheduled.
+	// takes effect later does not reach the Sink context-less; a host
+	// setter's entered context for one it scheduled; the background
+	// context (no request behind it) for one a time change or the Matter
+	// time's attach scheduled.
 	timerCtx context.Context
 	// pending marks a re-evaluation scheduled (scheduleSuggestionReevaluation)
 	// that has not started: a re-evaluation already running read the Matter
@@ -173,7 +175,7 @@ func (s *ThermostatServer) seedSuggestions(cfg ThermostatConfig) error {
 	if s.suggest.store == nil {
 		return nil
 	}
-	ctx := context.Background()
+	ctx := context.Background() // no request: construction
 	b, overridden, ok, err := s.suggest.store.LoadSuggestions(ctx)
 	if err != nil {
 		return fmt.Errorf("%w: load thermostat suggestions: %w", ErrPresets, err)
@@ -308,7 +310,7 @@ func (s *ThermostatServer) AttachMatterTime(matterTime clock.MatterTime) {
 	s.suggest.restored = false
 	s.mu.Unlock()
 	if restored {
-		s.scheduleSuggestionReevaluation()
+		s.scheduleSuggestionReevaluation(context.Background()) // no request: the node attaches its time at assembly
 	}
 }
 
@@ -322,7 +324,12 @@ func (s *ThermostatServer) AttachMatterTime(matterTime clock.MatterTime) {
 // (thermostat-suggestions-delegate-impl.cpp:264-269 at 6170af84): the
 // times a controller wrote are Matter epoch seconds, so a moved time
 // moves what is due.
-func (s *ThermostatServer) MatterTimeChanged() { s.scheduleSuggestionReevaluation() }
+//
+// A time change has no request behind it: the re-evaluation runs under
+// the background context.
+func (s *ThermostatServer) MatterTimeChanged() {
+	s.scheduleSuggestionReevaluation(context.Background())
+}
 
 // RequiresMatterTime is false: the Thermostat serves TSUGGEST without the
 // node's time, each suggestion refused with INVALID_IN_STATE while there
@@ -490,7 +497,7 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx, nil)
 	return tdef.AddThermostatSuggestionResponse{UniqueId: id}, nil
 }
@@ -532,7 +539,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx, nil)
 	return nil
 }
@@ -704,7 +711,7 @@ func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *chan
 		ids = append(ids, tdef.AttrThermostatSuggestionNotFollowingReason)
 	}
 	if len(ids) > 0 {
-		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), ids...)
+		changetx.Or(tx, &s.changes).NotifyFrom(ctx, contract.OriginFrom(ctx), ids...)
 	}
 }
 
@@ -835,7 +842,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 		return
 	}
 	if ctx == nil {
-		ctx = context.Background()
+		ctx = context.Background() // no request: every arming stores one; kept for safety
 	}
 	s.reevaluateSuggestions(contract.WithOrigin(ctx, contract.OriginCommand), nil)
 }
@@ -843,8 +850,9 @@ func (s *ThermostatServer) suggestionTimerFired() {
 // scheduleSuggestionReevaluation re-evaluates the suggestions on the
 // command queue, off the caller's goroutine: the inbound setters take only
 // s.mu, so a hold or a not-following reason the host reports — from inside
-// the Sink as well — re-evaluates without taking the queue.
-func (s *ThermostatServer) scheduleSuggestionReevaluation() {
+// the Sink as well — re-evaluates without taking the queue. The
+// re-evaluation runs under ctx without its cancellation.
+func (s *ThermostatServer) scheduleSuggestionReevaluation(ctx context.Context) {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return
 	}
@@ -854,6 +862,6 @@ func (s *ThermostatServer) scheduleSuggestionReevaluation() {
 		s.suggest.timer.Stop()
 	}
 	s.suggest.pending = true
-	s.suggest.timerCtx = nil
+	s.suggest.timerCtx = context.WithoutCancel(ctx)
 	s.suggest.timer = s.clk.AfterFunc(0, s.suggestionTimerFired)
 }

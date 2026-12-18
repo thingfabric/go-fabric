@@ -36,7 +36,7 @@ func withPreset2Schedule(cfg *ThermostatConfig) {
 // INVALID_IN_STATE for the active schedule it drops.
 func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 	s := presetsAndSchedulesServer(t, withPreset2Schedule)
-	if err := s.SetActiveScheduleHandle([]byte{0x01}); err != nil {
+	if err := s.SetActiveScheduleHandle(context.Background(), []byte{0x01}); err != nil {
 		t.Fatal(err)
 	}
 	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
@@ -63,7 +63,7 @@ func (p *activatingSchedulePort) CommitSchedules(context.Context, []tdef.Schedul
 	}
 	h := p.handle
 	p.handle = nil
-	return p.s.SetActiveScheduleHandle(h)
+	return p.s.SetActiveScheduleHandle(context.Background(), h)
 }
 
 // scheduleEventsA4 records the ActiveScheduleChange events of a server.
@@ -72,7 +72,7 @@ type scheduleEventsA4 struct {
 	events []tdef.ActiveScheduleChangeEvent
 }
 
-func (r *scheduleEventsA4) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *scheduleEventsA4) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	if event != tdef.EventActiveScheduleChange {
 		return
 	}
