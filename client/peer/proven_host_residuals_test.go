@@ -139,7 +139,7 @@ func TestProvenHostNewAddressFirst(t *testing.T) {
 // record while the proven host is absent does not retire the fallback —
 // after AddressChangeStabilizationDelay the attempt at the operational
 // address still runs (fallbackSuperseded; matter.js retires it,
-// PeerConnection.ts:264-303, issue 488).
+// PeerConnection.ts:274-313, issue 488).
 func TestProvenHostAbsentFallbackNotRetired(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

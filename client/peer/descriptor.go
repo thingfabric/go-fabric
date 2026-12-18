@@ -44,7 +44,7 @@ type Descriptor struct {
 	// TCPUnsupported records a peer that negotiated a TCP session but
 	// reported no TCP server: TCP is not attempted again until a later
 	// session reports TCP server support (PeerDescriptor.ts:62-66,
-	// Peer.ts:353-355 at db021da0).
+	// Peer.ts:358-360 at db91886c).
 	TCPUnsupported bool
 }
 

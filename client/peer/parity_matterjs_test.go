@@ -55,7 +55,7 @@ func TestParityTimingDefaults(t *testing.T) {
 }
 
 // TestParityTimingMerge: overrides apply field-wise, a group member leaves
-// its sibling alone, an unset field keeps the base (PeerTimingParameters.ts:153-168).
+// its sibling alone, an unset field keeps the base (PeerTimingParameters.ts:155-170).
 func TestParityTimingMerge(t *testing.T) {
 	t.Parallel()
 	base := DefaultTiming()
@@ -89,7 +89,7 @@ func TestParityTimingMerge(t *testing.T) {
 }
 
 // TestParityErrorDelays: the error-to-delay table of matter.js
-// PeerConnection.ts:696-718 at db021da0, with busyDelay as
+// PeerConnection.ts:742-765 at db91886c, with busyDelay as
 // SecureChannelMessenger.ts:44-50 reads it (general Busy, protocol Busy,
 // two bytes little-endian).
 func TestParityErrorDelays(t *testing.T) {
@@ -132,7 +132,7 @@ func TestParityErrorDelays(t *testing.T) {
 // TestParityProbeCooldownFibonacci: the address-change probe cooldown
 // grows 10, 10, 20, 30, 50 … minutes, capped at 24 h, and resets to the
 // minimum (PeerAddressMonitor.ts:269-292 with the defaults of
-// PeerTimingParameters.ts:205-208).
+// PeerTimingParameters.ts:207-210).
 func TestParityProbeCooldownFibonacci(t *testing.T) {
 	t.Parallel()
 	d := DefaultTiming()

@@ -3,7 +3,7 @@
 
 package discovery_test
 
-// Ports of matter.js at 862ad75f, by meaning, of
+// Ports of matter.js at db91886c, by meaning, of
 // packages/node/test/behavior/system/controller/discovery/:
 // DiscoveryCancelTest.ts, DiscoveryErrorTest.ts, DiscoveryTransportsTest.ts,
 // ParallelPaseRaceTest.ts and ContinuousDiscoveryTest.ts, on the helpers of
@@ -942,7 +942,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	})
 }
 
-// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at b25ed960)
+// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at db91886c)
 // — the race's winner is the attempt's result, and a race without a
 // device reports one of the discovery outcomes, ErrDiscovery's kinds
 // (DiscoveryError.ts:12-29).
@@ -969,7 +969,7 @@ func TestPASERaceParity(t *testing.T) {
 }
 
 // TestSessionDescriptions: a session names what it looks for as matter.js's
-// Discovery.toString does (Discovery.ts:117-158), and Wait gives up with
+// Discovery.toString does (Discovery.ts:120-161), and Wait gives up with
 // its own context while the discovery runs on.
 func TestSessionDescriptions(t *testing.T) {
 	t.Parallel()

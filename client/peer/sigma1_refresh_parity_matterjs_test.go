@@ -5,12 +5,12 @@ package peer
 
 // "refreshes a Sigma1 that is never acknowledged", the case matter.js
 // #4794 added to packages/node/test/node/ClientConnectivityTest.ts at
-// db021da0 (:333-409), ported by meaning onto the connection process: a
+// db91886c (:333-409), ported by meaning onto the connection process: a
 // peer whose Sigma1 messages are all lost is first sent one Sigma1 for at
 // least the MRP budget, then fresh ones — a new exchange and ephemeral key
 // each — three transmissions apiece with the backoff continued instead of
-// restarting at its base interval (attempt.fail, PeerConnection.ts:639-653
-// at b25ed960; the schedule is initial_contact.go's). matter.js loses every Sigma1 of a running
+// restarting at its base interval (attempt.fail, PeerConnection.ts:685-699
+// at db91886c; the schedule is initial_contact.go's). matter.js loses every Sigma1 of a running
 // device for 20 minutes and then lets one through; here the socket
 // answers nothing, and the 20 minutes are read the same way.
 

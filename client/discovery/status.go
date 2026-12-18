@@ -188,7 +188,7 @@ func (s *Service) maybeStartResolving() {
 			// A resolution that ended on its own (an address appeared)
 			// starts nothing here: the next one starts from Connecting or
 			// the reachable-to-unreachable change (issue #623). Mirrors
-			// matter.js IpServiceStatus.ts:177-185 at b25ed960 (the
+			// matter.js IpServiceStatus.ts:177-185 at db91886c (the
 			// resolution's .finally clears #resolveAbort and #resolving and
 			// starts nothing; starts come from connecting() :149 and the
 			// isReachable setter :88).

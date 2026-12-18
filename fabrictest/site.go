@@ -11,7 +11,6 @@ import (
 	"runtime/metrics"
 	"sync"
 	"sync/atomic"
-	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -112,7 +111,7 @@ type Options struct {
 // every host closes with the site, and the site closes when the test
 // ends. It is safe for concurrent use.
 type Site struct {
-	tb   testing.TB
+	tb   TB
 	opts Options
 	// dir holds the devices' SQLite files (Options.StoreOnDisk). It is created before Close is
 	// registered, so the test's cleanup removes it only after Close has
@@ -156,8 +155,9 @@ type Site struct {
 	closeOnce   sync.Once
 }
 
-// NewSite returns an empty site, closed when tb ends.
-func NewSite(tb testing.TB, opts Options) *Site {
+// NewSite returns an empty site, closed when tb ends: a test's cleanup or
+// [Program.Close].
+func NewSite(tb TB, opts Options) *Site {
 	tb.Helper()
 	s := &Site{tb: tb, opts: opts, clk: opts.Clock, wall: clock.Or(opts.Wall), log: opts.Logger, nextIndex: 1}
 	if s.clk == nil {

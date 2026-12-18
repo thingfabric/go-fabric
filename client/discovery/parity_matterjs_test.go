@@ -3,7 +3,7 @@
 
 package discovery
 
-// Parity with matter.js 0ceb202d: the discovery rules the controller's
+// Parity with matter.js db91886c: the discovery rules the controller's
 // browser mirrors, each case citing the lines it pins.
 
 import (
@@ -21,7 +21,7 @@ import (
 // TestParityDiscovery_RecordKeys pins the cache identity of a record:
 // A/AAAA/PTR by type and value, SRV by type and target:port, TXT by type
 // and its hex entries sorted; any other type has none.
-// matter.js packages/general/src/net/dns-sd/DnssdName.ts:352-377 (keyOf).
+// matter.js packages/general/src/net/dns-sd/DnssdName.ts:348-373 (keyOf).
 func TestParityDiscovery_RecordKeys(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -45,10 +45,10 @@ func TestParityDiscovery_RecordKeys(t *testing.T) {
 }
 
 // TestParityDiscovery_TTLRules pins the expiry arithmetic: expiresAt =
-// installedAt + round(ttl × 1.05) (DnssdName.ts:25, :156); a TTL under
+// installedAt + round(ttl × 1.05) (DnssdName.ts:25, :152); a TTL under
 // 15 s is raised to 15 s (DnssdNames.ts:195-198, defaults :549-552); a
 // TTL of 0 is a goodbye that takes effect after the 1 s eviction delay
-// (DnssdNames.ts:206-211, DnssdName.ts:202-209, :225-236).
+// (DnssdNames.ts:206-211, DnssdName.ts:198-205, :221-232).
 func TestParityDiscovery_TTLRules(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -80,7 +80,7 @@ func TestParityDiscovery_TTLRules(t *testing.T) {
 	if n.Has("A._matterc._udp.local") {
 		t.Fatal("goodbye must take effect after the eviction delay")
 	}
-	// A goodbye never extends a record's life (DnssdName.ts:228-230): at
+	// A goodbye never extends a record's life (DnssdName.ts:224-226): at
 	// at+15.2 s, B has 0.55 s left, less than the delay.
 	clk.advance(n, 14200*time.Millisecond)
 	deliver(t, n, 0, []dns.RR{txtRR("B._matterc._udp.local", 0, false, "D=2")})
@@ -93,7 +93,7 @@ func TestParityDiscovery_TTLRules(t *testing.T) {
 // §10.2 as matter.js applies it: a cache-flush record of a unique type
 // retires the records of its type that arrived before the eviction-delay
 // window, after that delay; records inside the window (one record set
-// split over packets) survive. DnssdName.ts:148-150, :216-236; DnsCodec.ts
+// split over packets) survive. DnssdName.ts:144-146, :212-232; DnsCodec.ts
 // :198-207 (unique types SRV, TXT, A, AAAA).
 func TestParityDiscovery_CacheFlushRetiresOlderUniqueRecords(t *testing.T) {
 	t.Parallel()
@@ -121,7 +121,7 @@ func TestParityDiscovery_CacheFlushRetiresOlderUniqueRecords(t *testing.T) {
 
 // TestParityDiscovery_UnavailableSRVIgnored pins that an SRV with target
 // "" or "." or port 0 designates no service and is not cached.
-// DnssdName.ts:125-135, :344-350.
+// DnssdName.ts:121-131, :340-346.
 func TestParityDiscovery_UnavailableSRVIgnored(t *testing.T) {
 	t.Parallel()
 	for _, srv := range []mdns.DNSSRV{{Target: "", Port: 5540}, {Target: ".", Port: 5540}, {Target: "h.local", Port: 0}} {
@@ -142,7 +142,9 @@ func TestParityDiscovery_UnavailableSRVIgnored(t *testing.T) {
 // TestParityDiscovery_TXTParameters pins the parameter rules: newest TXT
 // record first, an empty entry or an empty key skipped, the split at the
 // first "=", the first occurrence of a key winning, a bare key with an
-// empty value. DnssdName.ts:76-112.
+// empty value. DnssdName.ts:76-108, DnssdParameters.ts:27-34 (first-wins
+// moved into the DnssdParameters constructor, which also folds the key's
+// case).
 func TestParityDiscovery_TXTParameters(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -170,10 +172,10 @@ func TestParityDiscovery_TXTParameters(t *testing.T) {
 // TestParityDiscovery_IngressFilter pins which records enter the cache:
 // names ending in ._matter._tcp.local, ._matterc._udp.local or
 // ._matterd._udp.local (matter.js packages/protocol/src/mdns/MdnsService.ts
-// :25-27, :90-95), and the border routers' ._meshcop._udp.local and
+// :25-27, :107-112), and the border routers' ._meshcop._udp.local and
 // ._trel._udp.local (matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// db021da0), case-insensitively; the bare service-type name is not one of
+// db91886c), case-insensitively; the bare service-type name is not one of
 // them (a scanner adds its own filter for that).
 func TestParityDiscovery_IngressFilter(t *testing.T) {
 	t.Parallel()
@@ -301,9 +303,9 @@ func intervals(cfg Retries, random uint32, n int) []time.Duration {
 
 // TestParityDiscovery_RetrySchedule pins the solicitor's schedule: the
 // default is 1 s, ×2, jitter up to 20 %, capped at 1 h
-// (DnssdSolicitor.ts:94-99); the jitter is floor(0.2 × interval ×
+// (DnssdSolicitor.ts:95-100); the jitter is floor(0.2 × interval ×
 // random/2³²) ms, added before the cap (RetrySchedule.ts:42-59); the first
-// query goes out at once (DnssdSolicitor.ts:189-193); a scanner's
+// query goes out at once (DnssdSolicitor.ts:190-194); a scanner's
 // discovery caps the interval at 30 s (CommissionableMdnsScanner.ts:73).
 func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	t.Parallel()
@@ -366,9 +368,9 @@ func slicesEqual(a, b []time.Duration) bool {
 
 // TestParityDiscovery_TXTData pins the TXT parser, one row per key and
 // edge. matter.js packages/protocol/src/common/Scanner.ts: parseTxtDecimal
-// :153-159; DN/RI/PI verbatim :78-82; VP :84-94; DT :96-102; PH (0
-// illegal) :104-111; ICD :113-119; T :121-127 with
-// SupportedTransportsBitmap.ts:9-23; SII/SAI/SAT :129-140.
+// :162-168; DN/RI/PI verbatim :87-91; VP :93-103; DT :105-111; PH (0
+// illegal) :113-120; ICD :122-128; T :130-136 with
+// SupportedTransportsBitmap.ts:9-23; SII/SAI/SAT Scanner.ts:138-149.
 func TestParityDiscovery_TXTData(t *testing.T) {
 	t.Parallel()
 	str := func(p *string) string {

@@ -60,13 +60,20 @@ the test ends.
 `fabrictest/guide_test.go` (this test, as it runs), `fabrictest/site_test.go`,
 `fabrictest/clock_test.go`.*
 
-The test is also the [`fabrictest` package example](https://pkg.go.dev/thingfabric.dev/go-fabric/fabrictest#example-package)
-on pkg.go.dev. A site needs the test's `testing.TB` — it closes every
-host when the test ends and fails the test on a host that does not
-build — and an `Example` has none, so the example is compiled and not
-run; `TestPlugToggles` runs it.
+`NewSite` takes a `fabrictest.TB`, the methods of `testing.TB` the
+package calls (`Cleanup`, `Context`, `Fatal`, `Fatalf`, `Helper`, `Logf`,
+`Name`, `TempDir`); a test passes its `*testing.T`. Code without a test —
+a program, a command, an `Example` — passes a `fabrictest.Program`
+(`fabrictest.NewProgram(name)`, then `defer p.Close()`): it holds the
+site's temporary directories, cleanups and context until `Close`, logs to
+a writer of its choice (`SetOutput`, none by default) and, having no test
+to fail, closes and panics with the message where a test would fail. The
+test above runs that way as the
+[`fabrictest` package example](https://pkg.go.dev/thingfabric.dev/go-fabric/fabrictest#example-package),
+with a checked output: the plug's OnOff before and after the toggle.
 
-*Source: `fabrictest/example_test.go`, `fabrictest/site.go` (`NewSite`).*
+*Source: `fabrictest/tb.go` (`TB`, `Program`), `fabrictest/example_test.go`,
+`fabrictest/site.go` (`NewSite`).*
 
 ## What a site runs
 

@@ -1,5 +1,14 @@
 # Konzept v8: `go-fabric-server` und die Familie — Rollen, Aufteilung, Protokoll
 
+> **Abgeschlossen** (festgestellt 2026-12-18, #817): alle Bündel aus
+> Teil D sind gelaufen und released — S1 go-fabric-server#1 (`v0.1.0`),
+> S2 go-fabric-server#3 (`v0.2.0`), S3 go-fabric-server#6 (`v0.3.0`),
+> H1 go-hamapping#4 (`v0.1.0`), H2 go-ha2fabric#4 (`v0.1.0`), alle
+> gemergt 2026-10-24/25. Die owner-manuellen Beweise der Spalte „Beweis“
+> (HA-Matter-Integration gegen den Server, Gerät in Apple Home) sind in
+> keinem der Repositories festgehalten. go-ha2fabric bettet go-fabric
+> seither im Prozess ein, statt `go-fabric-server` anzusprechen.
+
 Stand 2026-10-24. Geschrieben nach dem Abschluss der Phasen 21 und 22
 (`v0.10.9`) auf den Owner-Entscheidungen desselben Tages. Quellen: die
 Lesekarte `notes/briefs/reads/read-v8-matterjs-server.md` (matterjs-server

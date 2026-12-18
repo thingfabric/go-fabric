@@ -7,7 +7,7 @@ v0.1.1), go-ha2fabric `docs/reports/H3.md` Q1 (local
 `/home/markus/Dokumente/GitHub/go-ha2fabric`, v0.2.0), go-fabric
 `notes/briefs/reports/CJ.md` §Questions (the CLI), ADR 0025 (facade
 principles), ADR 0026 P1/P12, ADR 0018 (device layer), concept v9 B.2
-(`docs/concept-v9-fabric-ui.md`). Branch `m5/facade-ui-gaps`, commits
+(`docs/history/concept-v9-fabric-ui.md`). Branch `m5/facade-ui-gaps`, commits
 `m5 CK: <step>`, one pull request, no auto-merge, no label. Version:
 **`v0.12.2`** if additions only; **`v0.13.0`** if §2 needs a store
 migration a host must know about or §4 moves a CLI-visible flag — decide

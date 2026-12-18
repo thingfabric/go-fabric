@@ -1087,7 +1087,7 @@
   {
     "file": "client/peer/connection.go",
     "line": 1772,
-    "citation": "PeerConnection.ts:674-696",
+    "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
     "nearest": 724,
@@ -1115,21 +1115,12 @@
   {
     "file": "client/peer/probe.go",
     "line": 148,
-    "citation": "InteractionMessenger.ts:1035-1048",
+    "citation": "InteractionMessenger.ts:1043-1056",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "at": "b25ed960",
+    "at": "db91886c",
     "identifier": "StatusResponse",
-    "nearest": 999,
+    "nearest": 1005,
     "occurrences": 6
-  },
-  {
-    "file": "client/peer/set.go",
-    "line": 44,
-    "citation": "session/SessionManager.ts:404-409",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "fabricFor",
-    "nearest": 499,
-    "occurrences": 2
   },
   {
     "file": "cluster/attribute_changes.go",

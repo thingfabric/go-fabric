@@ -86,8 +86,8 @@ func waitBool(t *testing.T, ch <-chan bool) bool {
 
 // TestProbeReadsTheReports: an empty, unfiltered ReadRequest; a chunk with
 // more to come is answered with StatusResponse Success, and so is a final
-// report that does not suppress the response (ClientInteraction.ts:330-344,
-// InteractionMessenger.ts:938-972).
+// report that does not suppress the response (ClientInteraction.ts:400-414,
+// InteractionMessenger.ts:1025-1062).
 func TestProbeReadsTheReports(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

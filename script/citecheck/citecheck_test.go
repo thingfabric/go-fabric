@@ -222,7 +222,9 @@ import (
 // Review wave C, charge 4 (#28 rest): the ChangeType constants of
 // cluster/core/access_control.go leave with their matter.js model
 // citation, which closes its drift row: 386.
-const citecheckDriftRatchet = 386
+// #817 point 3: the SessionManager citation of client/peer/set.go moves
+// to the pin, which closes its fabricFor drift row: 385.
+const citecheckDriftRatchet = 385
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -374,7 +376,10 @@ const citecheckDriftRatchet = 386
 // 3079 with the pairing report: controller/commissioner/attestation/check.go
 // cites DeviceAttestationValidator.ts at db91886c, the pin (Fable,
 // fact-pairing-report).
-const citecheckOffPinRatchet = 3079
+// 2927 with #817 point 3: the matter.js citations of client/peer,
+// client/discovery and controller/client/sqlstore read at the pin
+// db91886c (Fable, fable-817-pins; measured by make cite-report).
+const citecheckOffPinRatchet = 2927
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -264,7 +264,7 @@ func TestSemaphoreParity(t *testing.T) {
 // TestConnectionThrottledByTheConnectProfile: a connection process holds a
 // slot of its profile's connect sub-profile for its whole run, and its CASE
 // exchange is padded with the medium's connect margin — matter.js
-// PeerConnection.ts:112-123 at b25ed960. With the default profiles a
+// PeerConnection.ts:117-128 at db91886c. With the default profiles a
 // peer of unknown medium connects on "unknown:connect" (4 slots, 1.5 s).
 func TestConnectionThrottledByTheConnectProfile(t *testing.T) {
 	t.Parallel()
@@ -288,7 +288,7 @@ func TestConnectionThrottledByTheConnectProfile(t *testing.T) {
 
 // TestConnectionOnANamedNetwork: a connect's Network option names the profile
 // the process throttles on — "icdLit" has no connect sub-profile, so its
-// slot is the profile's own (PeerConnection.ts:110-118) — and a name no
+// slot is the profile's own (PeerConnection.ts:117-125) — and a name no
 // profile has fails the connect (NetworkProfile.ts:136-148).
 func TestConnectionOnANamedNetwork(t *testing.T) {
 	t.Parallel()

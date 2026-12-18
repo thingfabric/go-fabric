@@ -43,7 +43,7 @@ func (r ReachabilityReason) String() string {
 
 // monitor follows a peer's discovered addresses and probes the session
 // when its address leaves them — matter.js PeerAddressMonitor
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at db021da0),
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at db91886c),
 // the ICD branch (:143-172) included. Unlike matter.js, a session-suspect
 // run walks the discovered alternates too (ReasonSessionSuspect), and both
 // runs walk them with the proven host's addresses first (orderForPeer).
@@ -71,7 +71,7 @@ type monitorRun struct {
 }
 
 // addressMonitor is the peer's monitor, created on first use with the
-// set's timing (Peer.ts:603-614).
+// set's timing (Peer.ts:594-605).
 func (p *Peer) addressMonitor() *monitor {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -92,7 +92,7 @@ func (p *Peer) scheduleAddressCheck() { p.addressMonitor().schedule() }
 
 // VerifyReachability verifies the peer is reachable, driving recovery:
 // false at once without a live session; otherwise the monitor's run,
-// which concurrent callers join (Peer.ts:616-626). It reports whether the
+// which concurrent callers join (Peer.ts:607-617). It reports whether the
 // session is usable afterwards; the error is ctx's when ctx ended first —
 // the run goes on for the others.
 func (p *Peer) VerifyReachability(ctx context.Context, reason ReachabilityReason) (bool, error) {
@@ -154,7 +154,7 @@ func (m *monitor) close() {
 // session-suspect one. Runs of one reason coalesce, and an address-change
 // check joins a suspect run, which always probes. Ahead of matter.js,
 // which hands every caller the run in flight whatever its reason
-// (PeerAddressMonitor.ts:111-112, :122 at db021da0); the rule is this
+// (PeerAddressMonitor.ts:111-112, :122 at db91886c); the rule is this
 // module's (review II, R2-P6-conc-2111).
 func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, error) {
 	m.mu.Lock()
@@ -314,7 +314,7 @@ func (p *Peer) reachabilityVerified(reason ReachabilityReason, ok bool, address 
 // probeNetworkOf is the network a probe of p goes out on — the medium
 // profile's probe sub-profile, else the profile itself
 // (PeerAddressMonitor.ts:202-203) — with the medium's messaging margin
-// (PeerExchangeProvider.ts:89-91).
+// (PeerExchangeProvider.ts:87-89).
 func probeNetworkOf(p *Peer) (*NetworkProfile, time.Duration) {
 	network := p.Network()
 	margin := network.Margins.Messaging

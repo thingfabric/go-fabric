@@ -42,8 +42,8 @@ type Retries struct {
 }
 
 // DefaultRetries is the solicitor's schedule: 1 s, doubling, jitter up to
-// 20 %, at most one hour. Mirrors matter.js 0ceb202d
-// packages/general/src/net/dns-sd/DnssdSolicitor.ts:94-99
+// 20 %, at most one hour. Mirrors matter.js db91886c
+// packages/general/src/net/dns-sd/DnssdSolicitor.ts:95-100
 // (DnssdSolicitor.DefaultRetries).
 var DefaultRetries = Retries{
 	InitialInterval: time.Second,
@@ -80,7 +80,7 @@ func (r Retries) merge(o *Retries) Retries {
 }
 
 // retrySchedule yields the intervals of one schedule. Mirrors matter.js
-// 0ceb202d packages/general/src/net/RetrySchedule.ts:28-60: the jitter
+// db91886c packages/general/src/net/RetrySchedule.ts:28-60: the jitter
 // (floor of jitterFactor × interval × random/2³², in ms) is added first,
 // then the interval is cut to what is left of the timeout and clamped to
 // the maximum.
@@ -228,8 +228,8 @@ func newSolicitor(n *Names) *Solicitor {
 func (n *Names) Solicitor() *Solicitor { return n.solicitor }
 
 // Solicit sends one query for the solicitation, coalesced with the other
-// solicitations of the same loop task. Mirrors matter.js 0ceb202d
-// DnssdSolicitor.ts:131-152.
+// solicitations of the same loop task. Mirrors matter.js db91886c
+// DnssdSolicitor.ts:132-153.
 func (s *Solicitor) Solicit(sol Solicitation) {
 	so := solicitationOf(sol)
 	_ = s.names.loop.call(func() { s.solicit(so) })
@@ -240,7 +240,7 @@ func (s *Solicitor) Solicit(sol Solicitation) {
 // a name runs, a second one for the same name joins it rather than
 // querying twice, and the first caller's fields drive both. It returns nil
 // when ctx ends or the schedule runs out, [ErrClosed] when the cache
-// closes. Mirrors matter.js 0ceb202d DnssdSolicitor.ts:154-205.
+// closes. Mirrors matter.js db91886c DnssdSolicitor.ts:155-206.
 func (s *Solicitor) Discover(ctx context.Context, d Discovery) error {
 	var cancel func()
 	var finished chan struct{}
@@ -292,7 +292,7 @@ func (s *Solicitor) solicit(so *solicitation) {
 
 // discover registers one caller of a discovery and returns the function
 // that ends its participation, and the channel closed when the shared
-// discovery finishes. Mirrors matter.js 0ceb202d DnssdSolicitor.ts:154-179.
+// discovery finishes. Mirrors matter.js db91886c DnssdSolicitor.ts:155-180.
 func (s *Solicitor) discover(so *solicitation, retries *Retries) (cancel func(), finished chan struct{}) {
 	h := &discoveryHandle{}
 	active, ok := s.discovering[so.name]
@@ -316,7 +316,7 @@ func (s *Solicitor) discover(so *solicitation, retries *Retries) (cancel func(),
 
 // run sends the first query at once — RFC 6762 §5.2's 20–120 ms initial
 // delay is skipped, as matter.js skips it (:189-193) — and the rest on the
-// schedule. Mirrors matter.js 0ceb202d DnssdSolicitor.ts:181-205.
+// schedule. Mirrors matter.js db91886c DnssdSolicitor.ts:182-206.
 func (s *Solicitor) run(so *solicitation, retries *Retries, active *activeDiscovery) {
 	schedule := newRetrySchedule(DefaultRetries.merge(retries), s.names.random)
 	s.solicit(so)
@@ -361,7 +361,7 @@ func (s *Solicitor) finish(active *activeDiscovery) {
 
 // emit sends the pending solicitations as one query whose known answers
 // are the solicited and associated names' records. Mirrors matter.js
-// 0ceb202d DnssdSolicitor.ts:212-266.
+// db91886c DnssdSolicitor.ts:213-268.
 func (s *Solicitor) emit() {
 	s.scheduled = false
 	if s.closed {
@@ -423,8 +423,8 @@ func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 	return out
 }
 
-// close aborts every discovery. Mirrors matter.js 0ceb202d
-// DnssdSolicitor.ts:207-210.
+// close aborts every discovery. Mirrors matter.js db91886c
+// DnssdSolicitor.ts:208-211.
 func (s *Solicitor) close() {
 	s.closed = true
 	for name, active := range s.discovering {

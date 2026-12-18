@@ -1,5 +1,11 @@
 # Konzept v9 — go-fabric-ui: eine Oberfläche für alle Daemons der Familie
 
+> **Abgeschlossen** (festgestellt 2026-12-18, #817): alle Wellen aus
+> Teil C sind gelaufen — U1 go-fabric-ui#2 (`v0.1.0`), H3 go-hamapping#5
+> (`v0.2.0`) und go-ha2fabric#5 (`v0.2.0`), L1 openccu-loom#1007, U2
+> go-fabric-ui#12 (`v0.2.0`), CK go-fabric#271 (`v0.12.2`), alle gemergt
+> 2026-10-25 bis 2026-10-27.
+
 Stand 2026-10-25. Nachfolger von [Konzept v8](./concept-v8-fabric-server.md)
 (die Familie und ihre Rollen). Gegenstand: eine zentral gepflegte
 Web-Oberfläche für Auswahl, Kopplung, Health und Diagnose, die jeder Daemon

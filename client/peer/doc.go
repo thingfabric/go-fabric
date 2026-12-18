@@ -8,18 +8,18 @@
 // (ADR 0020, stage 1). It is the port of matter.js
 // packages/protocol/src/peer/ (PeerSet.ts, Peer.ts, PeerConnection.ts,
 // PeerAddressMonitor.ts, PeerDescriptor.ts, PeerTimingParameters.ts) at
-// 0ceb202d, composed of client/discovery (the node's operational
+// db91886c, composed of client/discovery (the node's operational
 // DNS-SD service and its status), client/exchange (the sessions and
 // exchanges) and client/handshake (the CASE client).
 //
-// The network profiles (network.go, NetworkProfile.ts at 862ad75f)
+// The network profiles (network.go, NetworkProfile.ts at db91886c)
 // throttle the peers' connections, exchanges and probes per network and
 // pad their MRP backoff with the network's margin; a peer's profile
 // follows its medium ([Peer.SetMedium]).
 //
 // A peer is reached over UDP, or over TCP when an interaction requires it
 // or the peer's transport preference asks for it and the peer serves it
-// (transport.go, Peer.ts:352-410).
+// (transport.go, Peer.ts:358-416).
 //
 // Out of scope here, by ADR 0020's stage split: group peers, the BasicInformation and LIT ICD inputs of the
 // session parameters (stage 4) and the client interaction (stage 3)
