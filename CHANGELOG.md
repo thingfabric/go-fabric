@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.43.0] — 2026-12-18
+
+After v0.42.0, a minor release: a diagnostic report's host section names the host's own report about the same operation (`diagreport.Section.Ref`), and a device model, paramset or parameter name stays readable in the public variant. No break.
+
 ### Added
 
 - `diagreport`: `Section.Ref` (`*SectionRef`: `ID`, `Path`; JSON `ref` with `id`, `path`) names the host's own report about the same operation (issue 807). The path is relative to the host's base; one that is not (`diagreport.RelativePath`) is dropped when the section is added. The public variant keeps an id shaped like a random report id (optional lower-case prefix and hyphen, then 16–64 lower-case hex digits) and hashes any other, and keeps the path's segments that are the id or carry no digit. The Markdown rendering shows the reference.
@@ -8424,7 +8428,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...HEAD
+[0.43.0]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/thingfabric/go-fabric/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/thingfabric/go-fabric/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/thingfabric/go-fabric/compare/v0.40.0...v0.41.0
