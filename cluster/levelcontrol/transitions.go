@@ -93,9 +93,9 @@ type coupling struct {
 // and MaxLevel, RemainingTime reported by hand.
 func (s *Server) initEngine(cfg Transitions, manage bool) {
 	s.onOff, s.ct = cfg.OnOff, cfg.ColorTemperature
-	s.quiet = &cluster.Quieter{Report: func() {
+	s.quiet = &cluster.Quieter{Report: func(ctx context.Context) {
 		if !s.quiescing.Load() {
-			s.changes.ReportFrom(contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
+			s.changes.ReportFrom(ctx, contract.Origin(s.levelOrigin.Load()), lvldef.AttrCurrentLevel) //nolint:gosec // only an Origin is stored
 		}
 	}, Clock: cfg.Clock}
 	s.engine = transition.New(transition.Config{
@@ -119,13 +119,13 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
 			if s.lighting {
-				s.changes.NotifyFrom(contract.OriginCommand, lvldef.AttrRemainingTime)
+				s.changes.NotifyFrom(s.stepContext(), contract.OriginCommand, lvldef.AttrRemainingTime)
 			}
 		},
 		Settled: func(string) { s.quiet.EmitNow() },
 	})
 	if s.src != nil {
-		s.level, s.levelKnown = s.src.CurrentLevel()
+		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
 	}
 }
 
@@ -142,7 +142,7 @@ func (s *Server) readLevel(string) (float64, bool) {
 	if s.src == nil {
 		return 0, false
 	}
-	level, known := s.src.CurrentLevel()
+	level, known := s.src.CurrentLevel(s.stepContext())
 	return float64(level), known
 }
 
@@ -174,7 +174,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 		}
 	}
 	s.forwarding.Add(-1)
-	s.observeLevel(nil, contract.OriginCommand)
+	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.mu.Lock()
 	c := s.coupling
 	s.mu.Unlock()
@@ -203,12 +203,15 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // tx is the host set the change is a part of (internal/changetx), nil
 // outside one: inside one the change is told when the set closes tx, and
 // the throttle runs after it.
-func (s *Server) observeLevel(tx *changetx.Tx, origin contract.Origin) {
+//
+// ctx is the change's context: the source is read and the change told
+// under it.
+func (s *Server) observeLevel(ctx context.Context, tx *changetx.Tx, origin contract.Origin) {
 	// The read and the compare-and-store are one step, so an older reading
 	// is never stored after a newer one (R2-P6-conc-1408): the host's
 	// notifier, the engine's step and a command observe concurrently.
 	s.observe.Lock()
-	level, known := s.src.CurrentLevel()
+	level, known := s.src.CurrentLevel(ctx)
 	s.mu.Lock()
 	wasNull := !s.levelKnown
 	changed := known != s.levelKnown || (known && level != s.level)
@@ -219,10 +222,10 @@ func (s *Server) observeLevel(tx *changetx.Tx, origin contract.Origin) {
 		return
 	}
 	tx = changetx.Or(tx, &s.changes)
-	tx.ChangedFrom(origin, lvldef.AttrCurrentLevel)
+	tx.ChangedFrom(ctx, origin, lvldef.AttrCurrentLevel)
 	if s.quiet != nil {
 		s.levelOrigin.Store(uint32(origin))
-		tx.After(func() { s.quiet.Changed(wasNull, !known) })
+		tx.After(func() { s.quiet.Changed(ctx, wasNull, !known) })
 	}
 }
 
@@ -243,7 +246,8 @@ func (s *Server) sourceOrigin() contract.Origin {
 // RemainingTime when matter.js's #updateRemainingTime would report it.
 // While a listener is registered the server follows the host's own change
 // notification, so a level the device changed by itself is reported too.
-func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// cb gets the change's context, its cancellation stripped.
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.listen(s.changes.OnAttributeChange(cb))
 }
 
@@ -251,8 +255,9 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 // goes on the wire — CurrentLevel under the engine by the quieter rules of
 // its "Q" quality, every other change at once. On the hand-off path
 // CurrentLevel is not reported here: the host's notifier reports it
-// ([Server.OnMatterValueChanged]).
-func (s *Server) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+// ([Server.OnMatterValueChanged]). cb gets the reported change's context,
+// its cancellation stripped.
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.listen(s.changes.OnAttributeReport(cb))
 }
 
@@ -325,9 +330,10 @@ func (*Server) MatterStart(context.Context) error { return nil }
 
 // effectiveOptions is matter.js #calculateEffectiveOptions: per bit, a set
 // OptionsMask bit takes OptionsOverride's, a clear one the Options
-// attribute's; CoupleColorTempToLevel only under Lighting.
-func (s *Server) effectiveOptions(mask, override uint8) uint8 {
-	return ((s.src.Options() &^ mask) | (override & mask)) & s.optionsMask()
+// attribute's; CoupleColorTempToLevel only under Lighting. Options is read
+// under ctx.
+func (s *Server) effectiveOptions(ctx context.Context, mask, override uint8) uint8 {
+	return ((s.src.Options(ctx) &^ mask) | (override & mask)) & s.optionsMask()
 }
 
 // executes is matter.js #optionsAllowExecution.
@@ -336,9 +342,9 @@ func (s *Server) executes(options uint8) bool {
 }
 
 // currentLevel is matter.js's currentLevel getter: a null CurrentLevel
-// cannot be operated on (Status.Failure).
-func (s *Server) currentLevel() (uint8, error) {
-	level, known := s.src.CurrentLevel()
+// cannot be operated on (Status.Failure). The level is read under ctx.
+func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
+	level, known := s.src.CurrentLevel(ctx)
 	if !known {
 		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
 	}
@@ -353,7 +359,7 @@ func (s *Server) currentLevel() (uint8, error) {
 func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
@@ -373,7 +379,7 @@ func (s *Server) runMoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
@@ -395,7 +401,7 @@ func (s *Server) runMove(ctx context.Context, req lvldef.MoveRequest, withOnOff 
 func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	options := s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))
+	options := s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))
 	if !withOnOff && !s.executes(options) {
 		return nil
 	}
@@ -403,7 +409,7 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 	if req.StepMode == lvldef.StepModeDown {
 		sign = -1
 	}
-	current, err := s.currentLevel()
+	current, err := s.currentLevel(ctx)
 	if err != nil {
 		return err
 	}
@@ -416,13 +422,15 @@ func (s *Server) runStep(ctx context.Context, req lvldef.StepRequest, withOnOff 
 
 // runStop is matter.js stop / stopWithOnOff and stopLogic: the transition
 // ends where it is and RemainingTime reports 0. Only the plain Stop is
-// gated by ExecuteIfOff.
-func (s *Server) runStop(req lvldef.StopRequest, withOnOff bool) error {
+// gated by ExecuteIfOff. The RemainingTime the cancel reports is told
+// under ctx, the command's.
+func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff bool) error {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
-	if !withOnOff && !s.executes(s.effectiveOptions(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
+	if !withOnOff && !s.executes(s.effectiveOptions(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
 	}
+	s.stepCtx.Store(&armedContext{ctx: context.WithoutCancel(ctx)})
 	s.engine.CancelAll()
 	s.invalidateScenes()
 	return nil
@@ -470,7 +478,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 		// the value the engine reads under its lock
 		// (transition.Transition.RateFrom), as matter.js reads and starts
 		// in one synchronous handler.
-		if _, err := s.currentLevel(); err != nil {
+		if _, err := s.currentLevel(ctx); err != nil {
 			return err
 		}
 	}
@@ -560,7 +568,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		if err := s.onOff.SetOnOff(ctx, true); err != nil {
 			return c, fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
-		s.observeLevel(nil, contract.OriginCommand)
+		s.observeLevel(ctx, nil, contract.OriginCommand)
 	}
 	return c, nil
 }
@@ -569,7 +577,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 // transition that turns it off has reached the minimum, and the colour
 // temperature follows the level.
 func (s *Server) commit(ctx context.Context, c coupling) error {
-	level, known := s.src.CurrentLevel()
+	level, known := s.src.CurrentLevel(ctx)
 	if !known {
 		return nil
 	}
@@ -594,7 +602,8 @@ type armedContext struct{ ctx context.Context }
 // among them (node.Config.HandlerContext, issue 810), so a step a
 // controller's command started does not reach the host context-less —
 // without its cancellation, since the steps outlive it.
-// context.Background() before any transition started.
+// context.Background() before any transition started: no request has
+// armed one.
 func (s *Server) stepContext() context.Context {
 	if a := s.stepCtx.Load(); a != nil {
 		return a.ctx

@@ -106,7 +106,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 		s.cmd.Lock()
 		defer s.cmd.Unlock()
 	}
-	if now, known := s.sourceLevel(); known && now == level {
+	if now, known := s.sourceLevel(ctx); known && now == level {
 		return nil
 	}
 	if s.engine != nil {
@@ -133,7 +133,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	if err != nil {
 		return err
 	}
-	s.observeLevel(nil, contract.OriginCommand)
+	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
 }

@@ -32,13 +32,13 @@ func TestRestoreAppliesStartUpCurrentLevelWhereNewDid(t *testing.T) {
 				Features:     lvldef.FeatureOnOff | lvldef.FeatureLighting,
 				CurrentLevel: &level, Bridged: c.bridged,
 			}))
-			if err := srv.RestoreAttributes(specbase.Values{lvldef.AttrCurrentLevel: uint8(120), lvldef.AttrStartUpCurrentLevel: startUp}); err != nil {
+			if err := srv.RestoreAttributes(context.Background(), specbase.Values{lvldef.AttrCurrentLevel: uint8(120), lvldef.AttrStartUpCurrentLevel: startUp}); err != nil {
 				t.Fatal(err)
 			}
 			if got, _ := srv.MatterRead(ctx, lvldef.AttrCurrentLevel); got != c.want {
 				t.Errorf("CurrentLevel %v, want %d", got, c.want)
 			}
-			if err := srv.RestoreAttributes(specbase.Values{lvldef.AttrCurrentLevel: "not a level"}); err == nil {
+			if err := srv.RestoreAttributes(context.Background(), specbase.Values{lvldef.AttrCurrentLevel: "not a level"}); err == nil {
 				t.Error("a value of another type was restored")
 			}
 		})

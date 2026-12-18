@@ -61,7 +61,7 @@ type report struct {
 
 func watch(srv *light.ColorControlServer, attrs ...datatype.AttributeID) *reportLog {
 	r := &reportLog{start: time.Now()}
-	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
+	srv.OnAttributeReport(func(_ context.Context, change contract.Change) { // the wire's view
 		ids := change.Attributes
 		for _, id := range ids {
 			if !slices.Contains(attrs, id) {

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -50,9 +51,15 @@ var (
 // CoupleColorTempToLevelMinMireds and the colour points are the
 // configuration's: a value other than the one they read is refused with
 // [specserver.ErrNotHeld].
-func (s *ColorControlServer) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the change listeners see the entered context. The set is not
+// abortable.
+func (s *ColorControlServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
-	checked, err := s.checkSet(values)
+	checked, err := s.checkSet(ctx, values)
 	if err != nil || len(checked) == 0 {
 		return err
 	}
@@ -86,20 +93,20 @@ func (s *ColorControlServer) SetAttributes(patch specserver.Patch) error {
 	s.mu.Unlock()
 	// One set, one commit: the colour and the plain attributes collect in
 	// tx, told once when the set closes it (F-db91886c-10).
-	tx := changetx.Begin(&s.changes)
+	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if next != prev {
-		s.report(tx, contract.OriginHostSet, prev, next)
+		s.report(ctx, tx, contract.OriginHostSet, prev, next)
 	}
 	if len(plain) > 0 {
-		tx.NotifyFrom(contract.OriginHostSet, plain...)
+		tx.NotifyFrom(ctx, contract.OriginHostSet, plain...)
 	}
 	return nil
 }
 
 // checkSet checks every value of a [ColorControlServer.SetAttributes] and
 // returns the held ones in their stored form.
-func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
+func (s *ColorControlServer) checkSet(ctx context.Context, values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.inst.CheckSet(id, values[id], specserver.LocalRead(s))
@@ -112,7 +119,7 @@ func (s *ColorControlServer) checkSet(values map[datatype.AttributeID]any) (map[
 			return nil, fmt.Errorf("%w: colorcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case isPoint, id == ccdef.AttrNumberOfPrimaries, id == ccdef.AttrColorCapabilities, id == ccdef.AttrColorTempPhysicalMinMireds,
 			id == ccdef.AttrColorTempPhysicalMaxMireds, id == ccdef.AttrCoupleColorTempToLevelMinMireds:
-			if cur, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != cur {
+			if cur, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); v != cur {
 				return nil, fmt.Errorf("%w: colorcontrol: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
@@ -173,9 +180,10 @@ func (s *ColorControlServer) Handle(cmdID datatype.CommandID, fn specserver.Comm
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ColorControl defines no event, so
-// every event is refused with [specserver.ErrNotEmitted].
-func (s *ColorControlServer) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// every event is refused with [specserver.ErrNotEmitted]. ctx is the
+// host's, entered as a host call.
+func (s *ColorControlServer) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

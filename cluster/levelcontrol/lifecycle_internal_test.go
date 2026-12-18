@@ -28,11 +28,11 @@ type lcRamp struct {
 	subs, unsubs atomic.Int32
 }
 
-func (*lcRamp) Level() (uint8, bool)                                   { return 100, true }
+func (*lcRamp) Level(context.Context) (uint8, bool)                    { return 100, true }
 func (*lcRamp) Ramp(context.Context, uint8, time.Duration, bool) error { return nil }
 func (*lcRamp) Stop(context.Context) error                             { return nil }
 
-func (d *lcRamp) OnMatterValueChanged(func()) func() {
+func (d *lcRamp) OnMatterValueChanged(func(context.Context)) func() {
 	d.subs.Add(1)
 	var once sync.Once
 	return func() { once.Do(func() { d.unsubs.Add(1) }) }
@@ -107,7 +107,7 @@ type lcLevel struct {
 	level   atomic.Uint32
 }
 
-func (l *lcLevel) CurrentLevel() (uint8, bool) {
+func (l *lcLevel) CurrentLevel(context.Context) (uint8, bool) {
 	if l.calls.Add(1) == 1 {
 		old := uint8(l.level.Load()) //nolint:gosec // a level
 		close(l.entered)
@@ -127,11 +127,15 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	s := newServer(sourceOf(src), lvldef.FeatureOnOff)
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); s.observeLevel(nil, contract.OriginHostSet) }()
+	go func() { defer wg.Done(); s.observeLevel(context.Background(), nil, contract.OriginHostSet) }()
 	<-src.entered
 	src.level.Store(20)
 	second := make(chan struct{})
-	go func() { defer wg.Done(); close(second); s.observeLevel(nil, contract.OriginHostSet) }()
+	go func() {
+		defer wg.Done()
+		close(second)
+		s.observeLevel(context.Background(), nil, contract.OriginHostSet)
+	}()
 	<-second
 	// Give the second observer the chance to read and store while the
 	// first is inside its read; serialised, it cannot get past the first.
@@ -182,9 +186,11 @@ type lcPort struct {
 	options atomic.Uint32
 }
 
-func (p *lcPort) CurrentLevel() (uint8, bool)              { return 10, true }
-func (p *lcPort) Options() lvldef.OptionsBitmap            { return lvldef.OptionsBitmap(p.options.Load()) } //nolint:gosec // a map8
-func (p *lcPort) OnLevel() (uint8, bool)                   { return 0, false }
+func (p *lcPort) CurrentLevel(context.Context) (uint8, bool) { return 10, true }
+func (p *lcPort) Options(context.Context) lvldef.OptionsBitmap {
+	return lvldef.OptionsBitmap(p.options.Load())
+}                                                          //nolint:gosec // a map8
+func (p *lcPort) OnLevel(context.Context) (uint8, bool)    { return 0, false }
 func (p *lcPort) SetOnLevel(context.Context, *uint8) error { return errors.New("port refused") }
 
 func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
@@ -199,8 +205,8 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
 	s := mustServer(New(PortConfig{Source: port}))
 	var reports atomic.Int32
-	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
-	err := s.SetAttributes(specbase.Values{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
+	s.OnAttributeChange(func(context.Context, contract.Change) { reports.Add(1) })
+	err := s.SetAttributes(context.Background(), specbase.Values{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
 	if err == nil {
 		t.Fatal("the refused set succeeded")
 	}

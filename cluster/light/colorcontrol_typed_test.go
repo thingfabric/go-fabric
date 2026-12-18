@@ -43,13 +43,13 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	})
 	defer unsubscribe()
 
-	if err := s.Set(ccdef.Patch{
+	if err := s.Set(context.Background(), ccdef.Patch{
 		CurrentHue: ptrOf(uint8(100)), ColorMode: ptrOf(ccdef.ColorModeCurrentHueAndCurrentSaturation),
 		Options: ptrOf(ccdef.OptionsExecuteIfOff),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	st := s.Get()
+	st := s.Get(context.Background())
 	if st.CurrentHue != 100 || st.ColorMode != ccdef.ColorModeCurrentHueAndCurrentSaturation || st.Options != ccdef.OptionsExecuteIfOff {
 		t.Errorf("state %+v", st)
 	}
@@ -67,20 +67,20 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// Outside the physical range: nothing of the patch is stored.
-	if err := s.Set(ccdef.Patch{CurrentHue: ptrOf(uint8(7)), ColorTemperatureMireds: ptrOf(uint16(600))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), ccdef.Patch{CurrentHue: ptrOf(uint8(7)), ColorTemperatureMireds: ptrOf(uint16(600))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a mired value outside the range: %v", err)
 	}
-	if got := s.Get(); got.CurrentHue != 100 || got.ColorTemperatureMireds != 250 {
+	if got := s.Get(context.Background()); got.CurrentHue != 100 || got.ColorTemperatureMireds != 250 {
 		t.Errorf("a refused patch stored %+v", got)
 	}
 	// Derived and configured attributes are not the server's to set.
-	if err := s.Set(ccdef.Patch{RemainingTime: ptrOf(uint16(5))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), ccdef.Patch{RemainingTime: ptrOf(uint16(5))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("RemainingTime: %v", err)
 	}
-	if err := s.Set(ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(200))}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(200))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another physical minimum: %v", err)
 	}
-	if err := s.Set(ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(153))}); err != nil {
+	if err := s.Set(context.Background(), ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(153))}); err != nil {
 		t.Errorf("the physical minimum it reads: %v", err)
 	}
 }
@@ -100,8 +100,8 @@ func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 	if _, err := s.Underlying().MatterInvoke(ctx, ccdef.CmdMoveToColorTemperature, req); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0] != req || s.Get().ColorTemperatureMireds != 250 {
-		t.Errorf("the host's handler saw %v; mireds %d", got, s.Get().ColorTemperatureMireds)
+	if len(got) != 1 || got[0] != req || s.Get(context.Background()).ColorTemperatureMireds != 250 {
+		t.Errorf("the host's handler saw %v; mireds %d", got, s.Get(context.Background()).ColorTemperatureMireds)
 	}
 	// nil hands the command back: the server's own logic runs, on the
 	// pointer form too.
@@ -111,7 +111,7 @@ func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 	if _, err := s.Underlying().MatterInvoke(ctx, ccdef.CmdMoveToColorTemperature, &req); err != nil {
 		t.Fatal(err)
 	}
-	if m := s.Get().ColorTemperatureMireds; m != 400 || len(got) != 1 {
+	if m := s.Get(context.Background()).ColorTemperatureMireds; m != 400 || len(got) != 1 {
 		t.Errorf("after nil: mireds %d, host calls %d", m, len(got))
 	}
 	// MoveToColor needs XY, which this server lacks.
@@ -127,7 +127,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	s := typedColorControl(t)
 	// ColorControl defines no event.
-	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(context.Background(), 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
 	}
 	refusal := errors.New("the lamp stays as it is")
@@ -144,8 +144,8 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); !errors.Is(err, refusal) {
 		t.Fatalf("a vetoed write: %v", err)
 	}
-	if len(seen) != 1 || seen[0] != ccdef.OptionsExecuteIfOff || s.Get().Options != 0 {
-		t.Errorf("the veto saw %v; Options %v", seen, s.Get().Options)
+	if len(seen) != 1 || seen[0] != ccdef.OptionsExecuteIfOff || s.Get(context.Background()).Options != 0 {
+		t.Errorf("the veto saw %v; Options %v", seen, s.Get(context.Background()).Options)
 	}
 	// A write of the held value (Options 0) calls no veto and changes
 	// nothing (R2-P5-apispec-02).
@@ -155,7 +155,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	if err := s.OnWrite(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get().Options != ccdef.OptionsExecuteIfOff {
-		t.Errorf("without the veto: %v, Options %v", err, s.Get().Options)
+	if _, err := s.Underlying().MatterWrite(ctx, ccdef.AttrOptions, uint64(1)); err != nil || s.Get(context.Background()).Options != ccdef.OptionsExecuteIfOff {
+		t.Errorf("without the veto: %v, Options %v", err, s.Get(context.Background()).Options)
 	}
 }

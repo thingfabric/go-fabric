@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -46,7 +47,13 @@ var (
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+//
+// ctx is the host's: the call enters it (internal/hostcall.Enter) — its
+// cancellation and deadline stripped, every module request value masked —
+// and the port's setters and the change listeners see the entered context.
+// The set is not abortable.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
+	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
@@ -63,7 +70,7 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 		case lvldef.AttrRemainingTime:
 			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case lvldef.AttrMinLevel, lvldef.AttrMaxLevel:
-			if fixed, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); v != fixed {
+			if fixed, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), id); v != fixed {
 				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 			continue
@@ -79,7 +86,7 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	// ([Server.MatterWrite]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:1476-1481 at
 	// db021da0 (#noteIfChanged notes nothing for an equal value).
-	changed, err := s.setOnPort(checked)
+	changed, err := s.setOnPort(ctx, checked)
 	if err != nil {
 		return err
 	}
@@ -104,14 +111,14 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	// tx and reach the listeners as one change when the set closes it, so
 	// the bridge advances the DataVersion once (F-db91886c-10).
 	// CurrentLevel's report still waits for its throttle.
-	tx := changetx.Begin(&s.changes)
+	tx := changetx.Begin(ctx, &s.changes)
 	defer tx.Close()
 	if len(changed) > 0 {
-		tx.NotifyFrom(contract.OriginHostSet, changed...)
+		tx.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	}
 	if level {
 		// the one place CurrentLevel is reported
-		s.observeLevel(tx, contract.OriginHostSet)
+		s.observeLevel(ctx, tx, contract.OriginHostSet)
 	}
 	return nil
 }
@@ -127,7 +134,7 @@ type attrSet struct {
 // undone when a later one is refused, so the set is all or nothing over a
 // port as well (R2-P6-api-1410). An undo the port refuses as well leaves
 // its value changed: the error says so, and the change is reported.
-func (s *Server) setOnPort(checked []attrSet) ([]datatype.AttributeID, error) {
+func (s *Server) setOnPort(ctx context.Context, checked []attrSet) ([]datatype.AttributeID, error) {
 	var changed []datatype.AttributeID
 	var undo []func() error
 	refuse := func(err error) error {
@@ -140,7 +147,7 @@ func (s *Server) setOnPort(checked []attrSet) ([]datatype.AttributeID, error) {
 		}
 		if len(kept) > 0 {
 			slices.Sort(kept)
-			s.changes.NotifyFrom(contract.OriginHostSet, kept...)
+			s.changes.NotifyFrom(ctx, contract.OriginHostSet, kept...)
 		}
 		return err
 	}
@@ -148,26 +155,26 @@ func (s *Server) setOnPort(checked []attrSet) ([]datatype.AttributeID, error) {
 		switch c.id {
 		case lvldef.AttrOptions:
 			options, _ := c.v.(uint8) // a map8 per CheckSet
-			before := s.src.Options()
-			if err := s.src.SetOptions(context.Background(), options); err != nil {
+			before := s.src.Options(ctx)
+			if err := s.src.SetOptions(ctx, options); err != nil {
 				return nil, refuse(fmt.Errorf("levelcontrol: set Options: %w", err))
 			}
-			if s.src.Options() != before {
+			if s.src.Options(ctx) != before {
 				changed = append(changed, c.id)
-				undo = append(undo, func() error { return s.src.SetOptions(context.Background(), before) })
+				undo = append(undo, func() error { return s.src.SetOptions(ctx, before) })
 			}
 		case lvldef.AttrOnLevel:
-			before, knownBefore := s.src.OnLevel()
-			if err := s.src.SetOnLevel(context.Background(), setUint8(c.v)); err != nil {
+			before, knownBefore := s.src.OnLevel(ctx)
+			if err := s.src.SetOnLevel(ctx, setUint8(c.v)); err != nil {
 				return nil, refuse(fmt.Errorf("levelcontrol: set OnLevel: %w", err))
 			}
-			if after, known := s.src.OnLevel(); known != knownBefore || (known && after != before) {
+			if after, known := s.src.OnLevel(ctx); known != knownBefore || (known && after != before) {
 				changed = append(changed, c.id)
 				var prev *uint8
 				if knownBefore {
 					prev = &before
 				}
-				undo = append(undo, func() error { return s.src.SetOnLevel(context.Background(), prev) })
+				undo = append(undo, func() error { return s.src.SetOnLevel(ctx, prev) })
 			}
 		}
 	}
@@ -194,8 +201,9 @@ func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) 
 
 // EmitEvent implements [specserver.EventEmitting]. LevelControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// ctx is the host's, entered as a host call.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(ctx, s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

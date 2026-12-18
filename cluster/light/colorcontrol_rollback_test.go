@@ -95,10 +95,10 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reports atomic.Int32
-	s.OnAttributeReport(func(contract.Change) { reports.Add(1) })
-	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
+	s.OnAttributeReport(func(context.Context, contract.Change) { reports.Add(1) })
+	s.Set(context.Background(), ccdef.Color{Mode: ColorModeHueSaturation, Hue: 10, Saturation: 10})
 	fc.Advance(100 * time.Millisecond)
-	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
+	s.Set(context.Background(), ccdef.Color{Mode: ColorModeHueSaturation, Hue: 20, Saturation: 20})
 	if fc.Pending() == 0 {
 		t.Fatal("no report is held back; the test proves nothing")
 	}
@@ -112,7 +112,7 @@ func TestColorQuiesceDropsQuieterReports(t *testing.T) {
 		t.Errorf("%d timer(s) armed after MatterClose, want 0", n)
 	}
 	// The quieters stay usable.
-	s.Set(ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
+	s.Set(context.Background(), ccdef.Color{Mode: ColorModeHueSaturation, Hue: 30, Saturation: 30})
 	fc.Advance(2 * time.Second)
 	if reports.Load() == at {
 		t.Error("no report after quiesce for a later change")
