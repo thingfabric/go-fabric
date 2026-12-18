@@ -5,7 +5,7 @@ package client
 
 // The two cases matter.js #4808 added to
 // packages/node/test/behavior/system/network/ConnectionStateTest.ts at
-// db91886c, ported by meaning: a peer with no session, no operational
+// db021da0, ported by meaning: a peer with no session, no operational
 // address and no address of its operational service reports
 // WaitingForDeviceDiscovery, because with nothing to try no establishment
 // runs and its unresponsive signal never fires (NetworkClient.ts:390-392,

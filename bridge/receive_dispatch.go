@@ -880,7 +880,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// packages/node/src/node/server/InteractionServer.ts:1109-1114 at
 	// db91886c (the `if (suppressResponse)` branch: `for await (const _chunk of
 	// results);` then return; #5011, 8addfb158, which removed the held
-	// response db91886c flushed on the first CommandDataIB). matter.js
+	// response db021da0 flushed on the first CommandDataIB). matter.js
 	// decides here over the spec reading this module followed before
 	// (§8.8.3.2.1: a generated CommandDataIB is still sent). We only send
 	// the owed MRP ack (the controller opted out of the StatusResponse

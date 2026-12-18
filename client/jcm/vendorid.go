@@ -292,7 +292,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // public key: the operational certificate checks and the signatures up to
 // the root — chip's ValidateCert with kDigitalSignature and kClientAuth
 // (VendorIdVerificationClient.cpp:28-49). mattercert's NOC check requires
-// serverAuth since the db91886c lift, as matter.js's VendorIdVerification
+// serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
 // at db91886c, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {

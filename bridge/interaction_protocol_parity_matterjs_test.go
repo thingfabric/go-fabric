@@ -246,7 +246,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	// InteractionProtocolTest.ts:2420-2434 at db91886c (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
 	// generates a CommandDataIB (ref 1) runs both and sends nothing. It
-	// replaces db91886c's two cases that held the response for the
+	// replaces db021da0's two cases that held the response for the
 	// CommandDataIB.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
 		t.Parallel()

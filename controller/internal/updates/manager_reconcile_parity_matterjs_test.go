@@ -33,7 +33,7 @@ import (
 )
 
 // The queue, consent and offer rules of matter.js's SoftwareUpdateManager
-// at db91886c (decision 292, wave P5-A) — OtaTest
+// at b25ed960 (decision 292, wave P5-A) — OtaTest
 // (packages/node/test/behaviors/ota/OtaTest.ts at db91886c), ported by
 // meaning on the manager rig, whose node seam is OtaTest's device
 // (initSiteWithoutTestImages: the test product at version 0).

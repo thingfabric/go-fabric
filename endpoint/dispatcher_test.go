@@ -560,7 +560,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 	// In matter.js's order of OnOff's members (im.CompareAttributeIDs,
 	// review II, R2-P4-imread-12): ClusterRevision, FeatureMap, the
 	// cluster's own attributes, then the global lists — the order a
-	// matter.js node at db91886c serves a wildcard read of OnOff in.
+	// matter.js node at db021da0 serves a wildcard read of OnOff in.
 	want := []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),

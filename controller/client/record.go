@@ -28,7 +28,7 @@ import (
 const (
 	recPeerAddress uint32 = 0 // :931-932
 	// recRetiredCATs held the configured CATs (:939-940) until the
-	// db91886c lift: a CASE session's CATs are the peer's NOC's since
+	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
 	// (CaseClient.ts:396-404 at db91886c), so a stored value is read and
 	// ignored, and the next save clears it.
 	recRetiredCATs               uint32 = 1
@@ -391,7 +391,7 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 			spec.Bind(1, "nodeId", true, &a.NodeID, spec.DecodeUint[datatype.NodeID](64)))
 		r.PeerAddress = &a
 	case recRetiredCATs:
-		// A record stored before the db91886c lift: the field is ignored.
+		// A record stored before the db021da0 lift: the field is ignored.
 	case recAddresses:
 		r.Addresses, err = spec.DecodeList(decodeNetworkAddress)(n)
 		if r.Addresses == nil {

@@ -259,7 +259,7 @@ func TestMessageCodecEncode(t *testing.T) {
 // (:234-239, "The CHIP SDK drops these too"), a group session without a
 // destination group id — none, or a destination node id, which is MCSP
 // (:241-243, "which the CHIP SDK does not process either") — and a group
-// session without a source node id. Until the db91886c lift a group
+// session without a source node id. Until the db021da0 lift a group
 // session with a destination node id was accepted here.
 func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Parallel()

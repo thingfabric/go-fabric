@@ -131,14 +131,14 @@ import (
 // cluster/spec/decode_value.go: a name the sentence gives for another
 // part); none is a moved citation.
 //
-// 441 at the pin lift db021da0 → db91886c: the pin moved, and every
-// citation whose sentence names no commit is now read at db91886c, where
+// 441 at the pin lift db021da0 → b25ed960: the pin moved, and every
+// citation whose sentence names no commit is now read at b25ed960, where
 // 448 drifted before the lift's re-cites (17 hard errors, the stale
 // comments of the lift's P0 list); 441 after them. The remaining rows are
 // citations into files the lift moved that their reconcile units (P1–P5)
 // re-read, not new citations. 429 after wave P2b (E, A, B, K merged);
 // 433 after its units I and F: four new rows whose sentence names the
-// construct the cited range sits in, read at db91886c — writeValue
+// construct the cited range sits in, read at b25ed960 — writeValue
 // (AttributeWriteResponse.ts:419) around :446-460, expectChunkedWrite
 // (tc-idm-3.1-support.ts:119) around :158-162, listLongOctetString beside
 // LONG_OCTET_STRING_ENTRY (unit-testing-cluster.ts:66-70), the describe
@@ -154,32 +154,32 @@ import (
 // renumbered to DeviceAttestationValidator.ts at db91886c leave six rows
 // (measured by make cite-report). 423 after P4b-C. 422 after P4b-REG:
 // script.go's scripted applyDelay re-cited to InProcessControllerAdapter.ts
-// :779-793 at db91886c leaves the list (measured by make cite-report).
+// :775-789 at b25ed960 leaves the list (measured by make cite-report).
 // 420 after P5-C: the CloseSession cites of
 // securechannel_close_parity_test.go and fabric_session_close_test.go
-// re-read at db91886c leave two rows (measured by make cite-report).
-// 415 after P5-A: controller/softwareupdate's cites re-pointed at db91886c.
-// 412 after P5-S: client/interaction/interaction.go's #network, #interactions and ClosedError cites re-read at db91886c.
+// re-read at b25ed960 leave two rows (measured by make cite-report).
+// 415 after P5-A: controller/softwareupdate's cites re-pointed at b25ed960.
+// 412 after P5-S: client/interaction/interaction.go's #network, #interactions and ClosedError cites re-read at b25ed960.
 // 413 after R3-err-3053: cluster/core/vid_verification.go's cite of
-// OperationalCredentialsServer.ts:485-488 at db91886c, confirmed by
+// OperationalCredentialsServer.ts:485-488 at b25ed960, confirmed by
 // fable-diff-g1 (statement 2), is drift only because its sentence names
 // ConstraintError and the collector finds that name nearest at :453
 // (measured by make cite-report).
 // 411 after the run-4 fix PR's REG: thermostat_server.go's two cites
-// re-read at db91886c (R4-doc-4280, verify-r4-pass3.md) leave the drift
+// re-read at b25ed960 (R4-doc-4280, verify-r4-pass3.md) leave the drift
 // rows; bridge/bridge.go's #589 announce cite of ProtocolService.ts:290-296
-// at db91886c, confirmed by fable-diff-h11 (statement 4), is drift only
+// at b25ed960, confirmed by fable-diff-h11 (statement 4), is drift only
 // because the collector finds addCluster nearest at :261 (measured by make
 // cite-report).
 // 410 after phase 8 wave 1's REG: client/peer/probe.go's InteractionMessenger
-// cite re-read at db91886c (fable-read-a6-a8 A6 (b), :1019-1054) leaves the
+// cite re-read at b25ed960 (fable-read-a6-a8 A6 (b), :1019-1054) leaves the
 // drift rows.
 // 411 after phase 8's gate repair: client/peer/probe.go's "tracked, not
-// awaited" cite re-pinned to InteractionMessenger.ts:1043-1056 at db91886c
+// awaited" cite re-pinned to InteractionMessenger.ts:1035-1048 at b25ed960
 // (fable-read-reg-w1 stale pin (b)) is drift only because its sentence
 // names StatusResponse and the collector finds that name nearest at :999
 // (measured by make cite-report).
-// 416 at the pin lift db91886c → db91886c (phase 9 P0): the changed
+// 416 at the pin lift b25ed960 → db91886c (phase 9 P0): the changed
 // upstream files move ten citations into the drift rows (client/interaction
 // write.go, the write/invoke/report parity tests, client/peer/connection.go,
 // client/handshake/case.go, controller/client/cluster.go,
@@ -247,18 +247,18 @@ const citecheckDriftRatchet = 385
 // of F3 (a sha closing a parenthesis after a comma, "pin <sha>",
 // "HEAD <sha>") counted.
 //
-// 3946 at the pin lift db021da0 → db91886c: the 3822 line citations
+// 3946 at the pin lift db021da0 → b25ed960: the 3822 line citations
 // labelled "at db021da0", checked at the pin until now, are checked at a
 // commit other than the pin from this lift on, with no text changed; the
 // other 124 are the earlier rows at older commits. Re-reading them at
-// db91886c lowers the ratchet, unit by unit.
+// b25ed960 lowers the ratchet, unit by unit.
 //
 // 2889 after the scripted relabel of the same lift, by the whole-file
-// rule: an "at db021da0" became "at db91886c" only where every citation,
+// rule: an "at db021da0" became "at b25ed960" only where every citation,
 // bound bare part and file-only mention the collector binds to that one
 // label (those whose commit moves when that label alone is rewritten)
 // names a matter.js file byte-identical between the two commits (git diff
-// --quiet) that resolves to the same path at db91886c — no range-identity
+// --quiet) that resolves to the same path at b25ed960 — no range-identity
 // shortcut, as a claim of absence reads the whole file. 1057 line
 // citations relabelled (1001 labels in 499 Go files; 238 more in the
 // registers); 2765 remain at db021da0: 2067 cite a file that changed
@@ -266,15 +266,15 @@ const citecheckDriftRatchet = 385
 // ServerSubscription and ExchangeManager sources), 693 cite an identical
 // file but share their label with a changed one or with a bare line part
 // after a citation, whose file the collector does not carry (313 labels
-// held by such a part alone), and 5 no longer resolve at db91886c. A label
+// held by such a part alone), and 5 no longer resolve at b25ed960. A label
 // binding no .ts file stays as written. The registers' 308 citations moved
 // with the same rule; their ratchet did not move. P1-B (pin lift
-// db91886c, #5012) re-read and relabelled 37 more in the request-check
+// b25ed960, #5012) re-read and relabelled 37 more in the request-check
 // files it rewrote (2728 at db021da0 remain). Wave P2b relabelled 10
-// more at db91886c in the files its units touched (E, A, B); P2b-L2 one
+// more at b25ed960 in the files its units touched (E, A, B); P2b-L2 one
 // more (client/exchange/manager.go). The P2b register commit relabelled
 // one more (controller/commissioner/fabric.go's MaxLabelLength). Wave P3
-// relabelled 15 more at db91886c in the files its units touched (A 10, C 2,
+// relabelled 15 more at b25ed960 in the files its units touched (A 10, C 2,
 // D 3). Wave P3c relabelled 27 more (units A, E, F and the register pass).
 // Wave P4-S relabelled 12 more at db91886c: bridge/conn.go's eight
 // ExchangeManager.ts citations and four in controller/attestation
@@ -284,26 +284,26 @@ const citecheckDriftRatchet = 385
 // cites, the CloseSession tests, commissioning_window.go's
 // PaseSessionCloser). Wave P5-B relabelled 3 more (controller/client
 // fabricops.go, client/interaction/interaction.go, controller/client/node.go). Wave P5-A re-pointed controller/softwareupdate's
-// cites at db91886c. Wave P5-S re-pointed images.go's and interaction.go's remaining cites at db91886c (2675; images.go's checkForUpdate cite labelled at db021da0, its selection not yet the pin's).
-// Wave P5-A2 moved checkForUpdate onto the pin's findApplicable selection and its cite to db91886c (2674).
-// Wave P6-B relabelled im/subscription/manager.go's flush cites at db91886c (2668).
-// Wave P6-C relabelled bridge cites at db91886c (2658).
+// cites at b25ed960. Wave P5-S re-pointed images.go's and interaction.go's remaining cites at b25ed960 (2675; images.go's checkForUpdate cite labelled at db021da0, its selection not yet the pin's).
+// Wave P5-A2 moved checkForUpdate onto the pin's findApplicable selection and its cite to b25ed960 (2674).
+// Wave P6-B relabelled im/subscription/manager.go's flush cites at b25ed960 (2668).
+// Wave P6-C relabelled bridge cites at b25ed960 (2658).
 // Review II run-3 fix close: node's Add/Replace/Forget Endpoint.ts cites
-// re-pinned at db91886c per fable-diff-g5c/g5d/g5e (2655).
-// Review II run-4 fix PR's REG: the cites re-read at db91886c by
+// re-pinned at b25ed960 per fable-diff-g5c/g5d/g5e (2655).
+// Review II run-4 fix PR's REG: the cites re-read at b25ed960 by
 // verify-r4-pass3.md and fable-diff-h11 note 6 (2653).
-// Review II phase 8 wave 1's REG: the wave re-cited lines at db91886c
+// Review II phase 8 wave 1's REG: the wave re-cited lines at b25ed960
 // (measured by make cite-report: 2653 → 2650; which cites moved is not
 // itemised) (2650).
 // Phase 8's gate repair: the stale pins of fable-read-reg-w1 and
-// fable-diff-a1 N7 re-cited at db91886c (measured by make cite-report:
+// fable-diff-a1 N7 re-cited at b25ed960 (measured by make cite-report:
 // 2650 → 2641) (2641).
-// 3372 at the pin lift db91886c → db91886c (phase 9 P0): the 2692
-// citations labelled "at db91886c" were checked at a commit other than the
+// 3372 at the pin lift b25ed960 → db91886c (phase 9 P0): the 2692
+// citations labelled "at b25ed960" were checked at a commit other than the
 // pin from this lift on; the scripted relabel by the same whole-file rule
-// as the lift before (the helper of pin-db91886c, re-run) rewrote 2292
-// labels "at db91886c" → "at db91886c" (1958 line citations, now at the
-// pin); 734 stay at db91886c because a bound file changed upstream or a
+// as the lift before (the helper of pin-b25ed960, re-run) rewrote 2292
+// labels "at b25ed960" → "at db91886c" (1958 line citations, now at the
+// pin); 734 stay at b25ed960 because a bound file changed upstream or a
 // bare part binds no file. binding/manager.go's ClientGroupInteraction.ts
 // range is re-cut to :33-81 (#5069 shortened the class by one line).
 // Pin lift db91886c (review II phase 9): the units P1-A…F and P1-H/I re-read
@@ -316,7 +316,7 @@ const citecheckDriftRatchet = 385
 // Issues 664-667: controller.Trust's DclCertificateService citation moves
 // from db021da0 to the pin: 3292. DefaultPairTimeout's CommissioningDiscovery.ts
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
-// citations move from db91886c to the pin: 3289.
+// citations move from b25ed960 to the pin: 3289.
 // Issue 682 removes the deprecated surface and the citations on it: 3275.
 // 3219 after the E18 integration (PR A part 2), measured by make
 // cite-report. 3216 after E8 (B2) and the follow-up that cites
@@ -324,7 +324,7 @@ const citecheckDriftRatchet = 385
 // cite-report).
 // 3215 after O6 (ec46578fb). 3218 after #131 (ef249d06f): the bridge
 // comment on the CommissioningComplete close carried its
-// NodeSession.ts/Session.ts lines with their `at db91886c` in one sentence,
+// NodeSession.ts/Session.ts lines with their `at b25ed960` in one sentence,
 // checked at that commit instead of as bare line parts; no citation was
 // new. 3208 after the review of PR A: the Fable reads moved the citations
 // whose lines hold at db91886c onto the pin (FailsafeContext.ts,

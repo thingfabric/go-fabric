@@ -24,7 +24,7 @@ import (
 // (packages/node/src/node/server/ServerSubscription.ts:425 at db91886c),
 // and #follow moves it into the newer session's set
 // (ServerSubscription.ts:820-834 at db91886c). Review II, pin lift
-// db91886c, F-b25ed960-43 (P6-B).
+// b25ed960, F-b25ed960-43 (P6-B).
 func TestFlushSessionFollowsAMovedSubscription(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

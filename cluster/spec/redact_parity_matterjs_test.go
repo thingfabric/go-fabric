@@ -371,7 +371,7 @@ func TestGeneratedSecretMarksMatchSnapshot(t *testing.T) {
 		}
 	}
 	if total != 41 {
-		t.Errorf("the snapshot carries %d isSecret marks, want the 41 of db91886c", total)
+		t.Errorf("the snapshot carries %d isSecret marks, want the 41 of b25ed960", total)
 	}
 	for name := range want {
 		if markedDefinitions[name] == nil {

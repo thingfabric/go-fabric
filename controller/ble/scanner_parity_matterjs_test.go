@@ -799,7 +799,7 @@ func TestBleScannerIgnoresNonMatterServiceData(t *testing.T) {
 	}
 }
 
-// --- the cases ported at db91886c, one test per describe group ---
+// --- the cases ported at 862ad75f, one test per describe group ---
 
 // collector gathers the addresses a continuous discovery's callback
 // receives.

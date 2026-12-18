@@ -71,7 +71,7 @@ func TestRequestCheckParityMatterJS(t *testing.T) {
 	}
 	// DoorLock, a command without configuration: the schema holds it, a
 	// SigningKey of 31 bytes against "32" is CONSTRAINT_ERROR (the
-	// cluster-wide skip of db91886c is gone at db91886c).
+	// cluster-wide skip of db021da0 is gone at db91886c).
 	if _, err := decodeRequest(t, lockdef.ClusterID, lockdef.CmdSetAliroReaderConfig, lockdef.SetAliroReaderConfigRequest{
 		SigningKey: make([]byte, 31), VerificationKey: make([]byte, 65), GroupIdentifier: make([]byte, 16),
 	}); status(err) != contract.StatusConstraintError {

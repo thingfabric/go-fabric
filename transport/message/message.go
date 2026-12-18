@@ -146,7 +146,7 @@ var (
 	// node is MCSP, which the CHIP SDK does not process either" — /
 	// "Group session must have source node id."); chip's SessionManager
 	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1262-1270
-	// at 6170af84). Until the db91886c pin lift a destination node id was
+	// at 6170af84). Until the db021da0 pin lift a destination node id was
 	// accepted here.
 	ErrGroupSessionHeader = errors.New("message: group session must have a destination group id and a source node id")
 	// ErrUnsecuredNodeIDs is returned for an unsecured unicast message

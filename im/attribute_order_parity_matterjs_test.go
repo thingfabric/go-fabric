@@ -22,7 +22,7 @@ import (
 // The snapshot carries that order per cluster (attributeOrder in
 // parity/schema.json, script/extract-from-matter-js.ts "Order layer").
 // matter.js has no test that pins an order; the cases below hold the
-// snapshot's, and the OnOff case the order a matter.js node at db91886c
+// snapshot's, and the OnOff case the order a matter.js node at db021da0
 // served for a wildcard read of OnOff on a Dimmable Light endpoint.
 
 // sortedByCluster returns ids sorted with [CompareAttributeIDs] for cluster.
@@ -37,7 +37,7 @@ func sortedByCluster(cluster datatype.ClusterID, ids []uint32) []uint32 {
 // TestCompareAttributeIDsOnOffIsMatterJSsOrder pins one cluster's order:
 // ClusterRevision, FeatureMap, the cluster's own attributes as the model
 // defines them, then AttributeList, AcceptedCommandList and
-// GeneratedCommandList — the ten paths a matter.js node at db91886c
+// GeneratedCommandList — the ten paths a matter.js node at db021da0
 // answered a wildcard read of OnOff with (EventList, conformance "D",
 // is not served there and is not here).
 func TestCompareAttributeIDsOnOffIsMatterJSsOrder(t *testing.T) {
