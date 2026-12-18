@@ -65,11 +65,11 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 
 	j := newDemoJointFabric(surface.Policies{}, logger)
 	j.attach(st)
-	eps, err := j.devices()
+	eps, err := j.devices(ctx)
 	if err != nil || len(eps) != 1 {
 		t.Fatalf("devices = %d endpoints, %v; want the administrator endpoint", len(eps), err)
 	}
-	if again, _ := j.devices(); again[0] != eps[0] {
+	if again, _ := j.devices(ctx); again[0] != eps[0] {
 		t.Fatal("a second devices call built a second endpoint")
 	}
 	first, err := j.IcacCsr(ctx)
@@ -104,7 +104,7 @@ func TestJointFabricSimKeepsItsAdministratorKey(t *testing.T) {
 		t.Fatalf("the broken setting was overwritten: %q", v)
 	}
 	volatile := newDemoJointFabric(surface.Policies{}, logger)
-	if _, err := volatile.devices(); err != nil {
+	if _, err := volatile.devices(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if csr, err := volatile.IcacCsr(ctx); err != nil || csrKey(t, csr) == nil {
@@ -121,7 +121,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 	ctx := context.Background()
 	j := newDemoJointFabric(surface.Policies{}, slog.New(slog.DiscardHandler))
 	j.attach(openTestStore(t))
-	if _, err := j.devices(); err != nil {
+	if _, err := j.devices(ctx); err != nil {
 		t.Fatal(err)
 	}
 	ds := j.dev.JointFabricDatastore().Underlying()
@@ -146,7 +146,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 	if s := invoke(jfdsdef.CmdRefreshNode, jfdsdef.RefreshNodeRequest{NodeId: 7}); s != contract.StatusSuccess {
 		t.Fatalf("RefreshNode: %v", s)
 	}
-	st := j.dev.JointFabricDatastore().Get()
+	st := j.dev.JointFabricDatastore().Get(ctx)
 	if len(st.NodeList) != 1 || len(st.NodeEndpointList) != 0 || len(st.NodeAclList) != 0 || len(st.NodeKeySetList) != 0 {
 		t.Fatalf("after RefreshNode: %d nodes, %d endpoints, %d ACLs, %d key sets; want the node and nothing else",
 			len(st.NodeList), len(st.NodeEndpointList), len(st.NodeAclList), len(st.NodeKeySetList))

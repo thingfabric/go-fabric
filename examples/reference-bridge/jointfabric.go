@@ -82,7 +82,7 @@ func (j *demoJointFabric) attach(st store.Settings) {
 }
 
 // devices builds the administrator endpoint.
-func (j *demoJointFabric) devices() ([]node.Endpoint, error) {
+func (j *demoJointFabric) devices(ctx context.Context) ([]node.Endpoint, error) {
 	if j.dev == nil {
 		o := bridged("jointfabric", "Joint Fabric Administrator")
 		o.Surface = j.surface
@@ -93,7 +93,7 @@ func (j *demoJointFabric) devices() ([]node.Endpoint, error) {
 		if st != nil {
 			decl.Store = st
 		}
-		d, err := device.NewJointFabricAdministrator(context.Background(), o, decl, jfadef.Declare{AdministratorPort: j})
+		d, err := device.NewJointFabricAdministrator(ctx, o, decl, jfadef.Declare{AdministratorPort: j})
 		if err != nil {
 			return nil, fmt.Errorf("joint fabric administrator: %w", err)
 		}

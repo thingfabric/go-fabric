@@ -79,7 +79,7 @@ func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Clust
 // MediaPlaybackState is refused.
 func TestMediaFlag(t *testing.T) {
 	plain := newFleet()
-	if err := plain.applyPipeCommand(pipeCommand{Name: "MediaPlaybackState", Operation: "Paused"}); err == nil {
+	if err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlaybackState", Operation: "Paused"}); err == nil {
 		t.Error("MediaPlaybackState accepted without --media")
 	}
 	f, player, app, br := startMediaFleet(t)
@@ -104,13 +104,13 @@ func TestMediaFlag(t *testing.T) {
 	if v := readMounted(t, player, woldef.ClusterID, woldef.AttrMacAddress).(string); len(v) != 12 {
 		t.Errorf("MACAddress %q, want 12 hex digits (WAKEONLAN-4.1 minLength 12)", v)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "MediaPlaybackState", Operation: "Buffering"}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlaybackState", Operation: "Buffering"}); err != nil {
 		t.Fatal(err)
 	}
 	if v := readMounted(t, player, mpdef.ClusterID, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStateBuffering) {
 		t.Errorf("CurrentState %v after the pipe command", v)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "MediaPlaybackState", Operation: "Rewinding"}); err == nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "MediaPlaybackState", Operation: "Rewinding"}); err == nil {
 		t.Error("an unknown playback state accepted")
 	}
 }

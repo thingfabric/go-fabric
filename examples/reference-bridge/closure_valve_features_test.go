@@ -26,17 +26,17 @@ import (
 // is the PS|VT drive.
 func TestGarageAheadFeatures(t *testing.T) {
 	t.Parallel()
-	plain, err := newDemoGarage("plain").device(device.Options{StableKey: endpoint.StringKey("p"), Name: "p"})
+	plain, err := newDemoGarage("plain").device(t.Context(), device.Options{StableKey: endpoint.StringKey("p"), Name: "p"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fm := wrapseam.Wrap[ccldef.Server](plain.Server(ccldef.ClusterID)).Get(); fm.LatchControlModes != 0 {
+	if fm := wrapseam.Wrap[ccldef.Server](plain.Server(ccldef.ClusterID)).Get(t.Context()); fm.LatchControlModes != 0 {
 		t.Errorf("plain garage serves LatchControlModes %v", fm.LatchControlModes)
 	}
 	synctest.Test(t, func(t *testing.T) {
 		g := newDemoGarage("g")
 		opts := device.Options{StableKey: endpoint.StringKey("g"), Name: "g", Surface: surface.Policies{Extensions: surface.NewExtensions(closureRow)}}
-		d, err := g.device(opts)
+		d, err := g.device(t.Context(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,12 +46,12 @@ func TestGarageAheadFeatures(t *testing.T) {
 		if _, err := d.Server(ccldef.ClusterID).MatterInvoke(ctx, ccldef.CmdMoveTo, ccldef.MoveToRequest{Latch: &latch}); err != nil {
 			t.Fatalf("MoveTo latch: %v", err)
 		}
-		if st := srv.Get(); st.MainState != ccldef.MainStateMoving {
+		if st := srv.Get(ctx); st.MainState != ccldef.MainStateMoving {
 			t.Fatalf("MainState after MoveTo latch = %v, want Moving", st.MainState)
 		}
 		time.Sleep(garageSettle)
 		synctest.Wait()
-		st := srv.Get()
+		st := srv.Get(ctx)
 		if st.MainState != ccldef.MainStateStopped || st.OverallCurrentState.Latch == nil || !st.OverallCurrentState.Latch.Value {
 			t.Fatalf("after the settle: %+v", st)
 		}
@@ -63,7 +63,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 		}
 		time.Sleep(garageTravel)
 		synctest.Wait()
-		st = srv.Get()
+		st = srv.Get(ctx)
 		if st.OverallCurrentState.Position.Value != ccldef.CurrentPositionFullyOpened || st.OverallCurrentState.Latch.Value ||
 			st.OverallCurrentState.Speed == nil || *st.OverallCurrentState.Speed != high || st.MainState != ccldef.MainStateStopped {
 			t.Fatalf("after the travel: %+v / %+v", st, st.OverallCurrentState)
@@ -71,7 +71,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 		if _, err := d.Server(ccldef.ClusterID).MatterInvoke(ctx, ccldef.CmdCalibrate, nil); err != nil {
 			t.Fatalf("Calibrate: %v", err)
 		}
-		if st := srv.Get(); st.MainState != ccldef.MainStateCalibrating {
+		if st := srv.Get(ctx); st.MainState != ccldef.MainStateCalibrating {
 			t.Fatalf("MainState after Calibrate = %v", st.MainState)
 		}
 		// Stop abandons the calibration.
@@ -86,7 +86,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 		}
 		time.Sleep(garageCalibration)
 		synctest.Wait()
-		if st := srv.Get(); st.MainState != ccldef.MainStateStopped {
+		if st := srv.Get(ctx); st.MainState != ccldef.MainStateStopped {
 			t.Fatalf("MainState after the calibration = %v, want Stopped", st.MainState)
 		}
 		if err := g.SetSpeed(ctx, ccldef.ThreeLevelAutoLow); err != nil {
@@ -94,7 +94,7 @@ func TestGarageAheadFeatures(t *testing.T) {
 		}
 		time.Sleep(garageSettle)
 		synctest.Wait()
-		if st := srv.Get(); *st.OverallCurrentState.Speed != ccldef.ThreeLevelAutoLow {
+		if st := srv.Get(ctx); *st.OverallCurrentState.Speed != ccldef.ThreeLevelAutoLow {
 			t.Fatalf("speed after SetSpeed = %v", *st.OverallCurrentState.Speed)
 		}
 	})
@@ -117,21 +117,21 @@ func TestValveLevelFeatures(t *testing.T) {
 		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
-		if l, ok := v.TargetLevel(); !ok || l != 40 {
+		if l, ok := v.TargetLevel(ctx); !ok || l != 40 {
 			t.Fatalf("TargetLevel while travelling = %v/%v", l, ok)
 		}
 		time.Sleep(valveTravel)
 		synctest.Wait()
-		if l, _ := v.CurrentLevel(); l != 40 {
+		if l, _ := v.CurrentLevel(ctx); l != 40 {
 			t.Fatalf("CurrentLevel = %d, want 40", l)
 		}
-		if _, ok := v.TargetLevel(); ok {
+		if _, ok := v.TargetLevel(ctx); ok {
 			t.Fatal("TargetLevel after arrival is not null")
 		}
 		if err := v.Open(ctx, valvedef.OpenRequest{TargetLevel: &forty}); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := v.TargetLevel(); ok {
+		if _, ok := v.TargetLevel(ctx); ok {
 			t.Fatal("re-open at the same level left a TargetLevel")
 		}
 		if err := v.Close(ctx); err != nil {
@@ -139,11 +139,11 @@ func TestValveLevelFeatures(t *testing.T) {
 		}
 		time.Sleep(valveTravel)
 		synctest.Wait()
-		if l, _ := v.CurrentLevel(); l != 0 {
+		if l, _ := v.CurrentLevel(ctx); l != 0 {
 			t.Fatalf("CurrentLevel after Close = %d", l)
 		}
-		if err := v.SetDefaultOpenLevel(ctx, 70); err != nil || v.DefaultOpenLevel() != 70 {
-			t.Fatalf("DefaultOpenLevel = %d (%v)", v.DefaultOpenLevel(), err)
+		if err := v.SetDefaultOpenLevel(ctx, 70); err != nil || v.DefaultOpenLevel(ctx) != 70 {
+			t.Fatalf("DefaultOpenLevel = %d (%v)", v.DefaultOpenLevel(ctx), err)
 		}
 	})
 }

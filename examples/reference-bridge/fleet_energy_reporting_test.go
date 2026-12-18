@@ -55,7 +55,7 @@ func newFakeReadingsRig(t *testing.T) *fakeReadingsRig {
 
 func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 	t.Helper()
-	p, e := g.r[i].target.power.Get(), g.r[i].target.energy.Get()
+	p, e := g.r[i].target.power.Get(t.Context()), g.r[i].target.energy.Get(t.Context())
 	if p.ActivePower == nil || p.Voltage == nil || p.ActiveCurrent == nil || e.CumulativeEnergyImported == nil {
 		t.Fatalf("endpoint %d: a reading is null: %+v %+v", i, p, e)
 	}
@@ -142,14 +142,14 @@ func TestEnergyReportingFakeReadings(t *testing.T) { //nolint:gocognit,cyclop,fu
 		if g.pending[0] != nil || g.pending[1] == nil {
 			t.Fatalf("endpoint 8's trigger started meter %v, sensor %v; want the sensor only", g.pending[0] != nil, g.pending[1] != nil)
 		}
-		if e := g.r[0].target.energy.Get().CumulativeEnergyImported; e != nil {
+		if e := g.r[0].target.energy.Get(t.Context()).CumulativeEnergyImported; e != nil {
 			t.Errorf("the meter's endpoint read %+v on endpoint 8's trigger", e)
 		}
 		if got := g.read(t, 1); got.power != loadPowerSteps[0] {
 			t.Errorf("endpoint 8: ActivePower %d, want %d", got.power, loadPowerSteps[0])
 		}
 		for _, other := range []uint64{triggerFakeReadingsLoadStart | 9<<32, triggerFakeReadingsStop | 0xffff<<32, triggerFakeReadingsGenStart | 1<<32} {
-			if g.f.electricalMeter.testEventTrigger(other) {
+			if g.f.electricalMeter.testEventTrigger(t.Context(), other) {
 				t.Errorf("trigger 0x%016X for another endpoint was consumed", other)
 			}
 		}
@@ -217,7 +217,7 @@ func (m *mountedReadings) at(eventTrigger uint64) uint64 {
 
 func (m *mountedReadings) power(t *testing.T) int64 {
 	t.Helper()
-	p := m.sensor.target.power.Get().ActivePower
+	p := m.sensor.target.power.Get(t.Context()).ActivePower
 	if p == nil {
 		t.Fatal("ActivePower is null")
 	}
@@ -226,7 +226,7 @@ func (m *mountedReadings) power(t *testing.T) int64 {
 
 func (m *mountedReadings) imported(t *testing.T) int64 {
 	t.Helper()
-	e := m.sensor.target.energy.Get().CumulativeEnergyImported
+	e := m.sensor.target.energy.Get(t.Context()).CumulativeEnergyImported
 	if e == nil {
 		t.Fatal("CumulativeEnergyImported is null")
 	}
@@ -253,7 +253,7 @@ func TestFakeElectricalReadingsHandler(t *testing.T) { //nolint:gocognit,cyclop 
 		if err := m.trigger(m.at(triggerFakeReadingsLoadStart)); err != nil {
 			t.Fatal(err)
 		}
-		st := m.sensor.target.power.Get()
+		st := m.sensor.target.power.Get(t.Context())
 		if *st.ActivePower != 980_000 || *st.Voltage != 229_000 || *st.ActiveCurrent != 3_848 {
 			t.Errorf("first reading %d mW, %d mV, %d mA; want 980000, 229000, 3848", *st.ActivePower, *st.Voltage, *st.ActiveCurrent)
 		}
@@ -371,7 +371,7 @@ func TestElectricalAccuracyCoversServedTypes(t *testing.T) {
 	fireMarket(t, f, triggerFakeReadingsLoadStart)
 	defer fireMarket(t, f, triggerFakeReadingsStop)
 	for i, r := range f.electricalMeter.readings {
-		st := r.target.power.Get()
+		st := r.target.power.Get(t.Context())
 		listed := map[epmdef.MeasurementTypeEnum]bool{}
 		for _, a := range st.Accuracy {
 			listed[a.MeasurementType] = true

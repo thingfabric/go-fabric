@@ -30,7 +30,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lamp := newDemoNativeDimmer("dimmer")
-		dev, err := lamp.device(part("native-dimmer"))
+		dev, err := lamp.device(t.Context(), part("native-dimmer"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if level, _ := lamp.Level(); level != 227 {
+		if level, _ := lamp.Level(ctx); level != 227 {
 			t.Errorf("after 2 s the level is %d, want 227", level)
 		}
 
@@ -75,7 +75,7 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if level, _ := lamp.Level(); level != lvldef.LightingLevelMin || lamp.OnOff() || srv.OnOff() {
+		if level, _ := lamp.Level(ctx); level != lvldef.LightingLevelMin || lamp.OnOff() || srv.OnOff() {
 			t.Errorf("after the ramp down: level %d, on %t (server %t), want 1 and off", level, lamp.OnOff(), srv.OnOff())
 		}
 
@@ -84,15 +84,15 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 			lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 50, TransitionTime: spec.NullOf[uint16]()}); err != nil {
 			t.Fatal(err)
 		}
-		if level, _ := lamp.Level(); level != lvldef.LightingLevelMin {
+		if level, _ := lamp.Level(ctx); level != lvldef.LightingLevelMin {
 			t.Errorf("a gated Step moved the level to %d", level)
 		}
 		if _, err := lvl.MatterWrite(ctx, lvldef.AttrOnLevel, uint64(100)); err != nil {
 			t.Fatal(err)
 		}
-		srv.Set(true) // the OnOff cluster switches on: OnLevel applies
+		srv.Set(ctx, true) // the OnOff cluster switches on: OnLevel applies
 		synctest.Wait()
-		if level, _ := lamp.Level(); level != 100 {
+		if level, _ := lamp.Level(ctx); level != 100 {
 			t.Errorf("switch-on with OnLevel 100: level %d", level)
 		}
 		tenths = 100
@@ -105,10 +105,10 @@ func TestNativeDimmerTakesTheHandOffPath(t *testing.T) {
 		if _, err := lvl.MatterInvoke(ctx, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
-		halted, _ := lamp.Level()
+		halted, _ := lamp.Level(ctx)
 		time.Sleep(10 * time.Second)
 		synctest.Wait()
-		if level, _ := lamp.Level(); level != halted || level < 140 || level > 160 {
+		if level, _ := lamp.Level(ctx); level != halted || level < 140 || level > 160 {
 			t.Errorf("Stop half-way: level %d, then %d, want it held about 150", halted, level)
 		}
 	})

@@ -26,7 +26,7 @@ import (
 func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
-	plain, err := newDemoThermostat("Thermostat").device(opts)
+	plain, err := newDemoThermostat("Thermostat").device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,12 +36,12 @@ func TestDemoThermostatSchedulesAreGated(t *testing.T) {
 
 	gated := newDemoThermostat("Thermostat")
 	gated.schedules = true
-	d, err := gated.device(opts)
+	d, err := gated.device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := d.Thermostat()
-	st := srv.Get()
+	st := srv.Get(t.Context())
 	if len(st.Schedules) != 1 || st.ActiveScheduleHandle == nil || !bytes.Equal(*st.ActiveScheduleHandle, weekdaysHandle) {
 		t.Fatalf("schedules %+v active %v, want the active built-in week program", st.Schedules, st.ActiveScheduleHandle)
 	}

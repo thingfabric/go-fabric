@@ -75,7 +75,7 @@ const (
 func newDemoGarage(name string) *demoGarage { return &demoGarage{name: name} }
 
 // device builds the garage: fully closed and stopped.
-func (g *demoGarage) device(opts device.Options) (*device.Closure, error) {
+func (g *demoGarage) device(ctx context.Context, opts device.Options) (*device.Closure, error) {
 	closed, stopped := ccldef.CurrentPositionFullyClosed, ccldef.MainStateStopped
 	// The Descriptor's TagList, which matter.js's Closure device enables
 	// (packages/node/src/devices/closure.ts:91 at db91886c): Closure
@@ -98,7 +98,7 @@ func (g *demoGarage) device(opts device.Options) (*device.Closure, error) {
 		decl.Initial.OverallCurrentState.Value.Latch = &spec.Nullable[bool]{Value: false}
 		decl.Initial.OverallCurrentState.Value.Speed = &auto
 	}
-	d, err := device.NewClosure(context.Background(), opts, decl)
+	d, err := device.NewClosure(ctx, opts, decl)
 	if err != nil {
 		return withheldOr(d, err)
 	}
@@ -117,12 +117,12 @@ func (g *demoGarage) server() *ccldef.Server {
 
 // report is the drive reporting its position (nil: between the stops) and,
 // when given, its main state.
-func (g *demoGarage) report(pos *ccldef.CurrentPositionEnum, state *ccldef.MainStateEnum) {
+func (g *demoGarage) report(ctx context.Context, pos *ccldef.CurrentPositionEnum, state *ccldef.MainStateEnum) {
 	current := &ccldef.OverallCurrentStateStruct{Position: &spec.Nullable[ccldef.CurrentPositionEnum]{Null: true}}
 	if pos != nil {
 		current.Position = &spec.Nullable[ccldef.CurrentPositionEnum]{Value: *pos}
 	}
-	if err := g.server().Set(ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: state}); err != nil {
+	if err := g.server().Set(ctx, ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: state}); err != nil {
 		slog.Warn("garage.report", slog.String("device", g.name), slog.Any("err", err))
 	}
 }
@@ -144,15 +144,16 @@ var arrivalOf = map[ccldef.TargetPositionEnum]ccldef.CurrentPositionEnum{
 // server keeps a report the drive made then over its own Moving
 // (cluster/closure ControlServer.recordMove) — the later report must be
 // this one (R2-C2-conc-2602).
-func (g *demoGarage) MoveTo(_ context.Context, target ccldef.TargetPositionEnum) error {
+func (g *demoGarage) MoveTo(ctx context.Context, target ccldef.TargetPositionEnum) error {
 	arrival := arrivalOf[target]
 	g.mu.Lock()
+	armed := context.WithoutCancel(ctx) // runs after the call returned: its values, not its cancellation
 	g.travel.armLocked(garageTravel, func(gen uint64) {
-		if g.finish(gen, &arrival) {
+		if g.finish(armed, gen, &arrival) {
 			slog.Info("garage.arrived", slog.String("device", g.name), slog.Int("position", int(arrival)))
 		}
 	})
-	g.reportStateLocked(ccldef.MainStateMoving)
+	g.reportStateLocked(ctx, ccldef.MainStateMoving)
 	g.mu.Unlock()
 	slog.Info("garage.move", slog.String("device", g.name), slog.Int("target", int(target)))
 	return nil
@@ -167,10 +168,10 @@ func (*demoGarage) LatchControlModes() ccldef.LatchControlModesBitmap {
 // Latch implements [ccldef.Latcher]: the bolt moves when the drive's
 // running action ends — a latch-only request after garageSettle, a latch
 // that accompanies a MoveTo on arrival.
-func (g *demoGarage) Latch(_ context.Context, latch bool) error {
+func (g *demoGarage) Latch(ctx context.Context, latch bool) error {
 	g.mu.Lock()
 	g.latchTo = &latch
-	g.settleLocked()
+	g.settleLocked(ctx)
 	g.mu.Unlock()
 	slog.Info("garage.latch", slog.String("device", g.name), slog.Bool("latch", latch))
 	return nil
@@ -178,10 +179,10 @@ func (g *demoGarage) Latch(_ context.Context, latch bool) error {
 
 // SetSpeed implements [ccldef.SpeedMover]: the drive takes the speed when
 // its running action ends, as Latch.
-func (g *demoGarage) SetSpeed(_ context.Context, speed ccldef.ThreeLevelAutoEnum) error {
+func (g *demoGarage) SetSpeed(ctx context.Context, speed ccldef.ThreeLevelAutoEnum) error {
 	g.mu.Lock()
 	g.speedTo = &speed
-	g.settleLocked()
+	g.settleLocked(ctx)
 	g.mu.Unlock()
 	slog.Info("garage.speed", slog.String("device", g.name), slog.Int("speed", int(speed)))
 	return nil
@@ -189,19 +190,20 @@ func (g *demoGarage) SetSpeed(_ context.Context, speed ccldef.ThreeLevelAutoEnum
 
 // settleLocked arms the short action of a latch or speed change unless a
 // travel runs, which carries it out on arrival. Caller holds g.mu.
-func (g *demoGarage) settleLocked() {
+func (g *demoGarage) settleLocked(ctx context.Context) {
 	if g.travel.armedLocked() {
 		return
 	}
-	g.travel.armLocked(garageSettle, func(gen uint64) { g.finish(gen, nil) })
+	armed := context.WithoutCancel(ctx) // runs after the call returned: its values, not its cancellation
+	g.travel.armLocked(garageSettle, func(gen uint64) { g.finish(armed, gen, nil) })
 }
 
 // reportStateLocked reports the drive's MainState. Caller holds g.mu.
-func (g *demoGarage) reportStateLocked(state ccldef.MainStateEnum) {
+func (g *demoGarage) reportStateLocked(ctx context.Context, state ccldef.MainStateEnum) {
 	if g.ctl == nil {
 		return
 	}
-	if err := g.ctl.Set(ccldef.Patch{MainState: &state}); err != nil {
+	if err := g.ctl.Set(ctx, ccldef.Patch{MainState: &state}); err != nil {
 		slog.Warn("garage.report", slog.String("device", g.name), slog.Any("err", err))
 	}
 }
@@ -215,7 +217,7 @@ func (g *demoGarage) reportStateLocked(state ccldef.MainStateEnum) {
 // the server takes a report from another goroutine while a MoveTo is with
 // the drive (cluster/closure's report-during-call test), so g.mu held over
 // the Set orders the two without a lock cycle.
-func (g *demoGarage) finish(gen uint64, arrival *ccldef.CurrentPositionEnum) bool {
+func (g *demoGarage) finish(ctx context.Context, gen uint64, arrival *ccldef.CurrentPositionEnum) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.travel.takeLocked(gen) {
@@ -224,7 +226,7 @@ func (g *demoGarage) finish(gen uint64, arrival *ccldef.CurrentPositionEnum) boo
 	latch, speed := g.latchTo, g.speedTo
 	g.latchTo, g.speedTo = nil, nil
 	srv := g.ctl
-	current := srv.Get().OverallCurrentState
+	current := srv.Get(ctx).OverallCurrentState
 	if current == nil {
 		current = &ccldef.OverallCurrentStateStruct{}
 	}
@@ -238,7 +240,7 @@ func (g *demoGarage) finish(gen uint64, arrival *ccldef.CurrentPositionEnum) boo
 		current.Speed = speed
 	}
 	stopped := ccldef.MainStateStopped
-	if err := srv.Set(ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: &stopped}); err != nil {
+	if err := srv.Set(ctx, ccldef.Patch{OverallCurrentState: new(spec.ValueOf(*current)), MainState: &stopped}); err != nil {
 		slog.Warn("garage.report", slog.String("device", g.name), slog.Any("err", err))
 	}
 	return true
@@ -248,8 +250,9 @@ func (g *demoGarage) finish(gen uint64, arrival *ccldef.CurrentPositionEnum) boo
 // Stopped, after garageCalibration. The drive reports Calibrating itself,
 // in the critical section that arms the run, for the reason MoveTo reports
 // Moving.
-func (g *demoGarage) Calibrate(context.Context) error {
+func (g *demoGarage) Calibrate(ctx context.Context) error {
 	g.mu.Lock()
+	armed := context.WithoutCancel(ctx) // runs after the call returned: its values, not its cancellation
 	g.calibration.armLocked(garageCalibration, func(gen uint64) {
 		// Reported in the critical section that took gen, as finish.
 		g.mu.Lock()
@@ -258,12 +261,12 @@ func (g *demoGarage) Calibrate(context.Context) error {
 			return
 		}
 		stopped := ccldef.MainStateStopped
-		if err := g.ctl.Set(ccldef.Patch{MainState: &stopped}); err != nil {
+		if err := g.ctl.Set(armed, ccldef.Patch{MainState: &stopped}); err != nil {
 			slog.Warn("garage.calibrated", slog.String("device", g.name), slog.Any("err", err))
 		}
 		slog.Info("garage.calibrated", slog.String("device", g.name))
 	})
-	g.reportStateLocked(ccldef.MainStateCalibrating)
+	g.reportStateLocked(ctx, ccldef.MainStateCalibrating)
 	g.mu.Unlock()
 	slog.Info("garage.calibrate", slog.String("device", g.name))
 	return nil
@@ -271,7 +274,7 @@ func (g *demoGarage) Calibrate(context.Context) error {
 
 // Stop implements [ccldef.Mover]: the drive halts between its stops, so
 // the position is no longer one of them; a calibration run is abandoned.
-func (g *demoGarage) Stop(context.Context) error {
+func (g *demoGarage) Stop(ctx context.Context) error {
 	g.mu.Lock()
 	moving := g.travel.armedLocked()
 	g.travel.stopLocked()
@@ -280,7 +283,7 @@ func (g *demoGarage) Stop(context.Context) error {
 	g.mu.Unlock()
 	if moving {
 		partial := ccldef.CurrentPositionPartiallyOpened
-		g.report(&partial, nil)
+		g.report(ctx, &partial, nil)
 	}
 	return nil
 }
@@ -302,7 +305,7 @@ const (
 // The CHIP harness writes the target endpoint into bits 32..47 of the
 // trigger (matter_testing.py _update_legacy_test_event_triggers); the
 // daemon has one closure, so the endpoint is masked off.
-func (g *demoGarage) testEventTrigger(trigger uint64) (handled bool) {
+func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (handled bool) {
 	if g.server() == nil {
 		// Not built — withheld by --spec-level: no such device, so not
 		// handled, as demoDem answers unbuilt (R2-P6-err-2650).
@@ -326,7 +329,7 @@ func (g *demoGarage) testEventTrigger(trigger uint64) (handled bool) {
 		// advertised.
 		return false
 	}
-	if err := g.server().Set(patch); err != nil {
+	if err := g.server().Set(ctx, patch); err != nil {
 		slog.Warn("garage.trigger", slog.String("device", g.name), slog.Any("err", err))
 	}
 	return true
@@ -375,7 +378,7 @@ var _ cdim.DimensionHandler = (*demoPanel)(nil)
 func newDemoPanel(name string) *demoPanel { return &demoPanel{name: name} }
 
 // device builds the ClosurePanel.
-func (p *demoPanel) device(opts device.Options) (*device.ClosurePanel, error) {
+func (p *demoPanel) device(ctx context.Context, opts device.Options) (*device.ClosurePanel, error) {
 	auto := cdim.ThreeLevelAutoAuto
 	resolution, step, unit := uint16(100), panelStepValue, cdim.ClosureUnitMillimeter
 	axis, overflow := cdim.RotationAxisCenteredVertical, cdim.OverflowTopInside
@@ -384,7 +387,7 @@ func (p *demoPanel) device(opts device.Options) (*device.ClosurePanel, error) {
 	// enables (packages/node/src/devices/closure-panel.ts:59 at db91886c):
 	// ClosurePanel namespace (0x45), Rotate (0x03).
 	opts.Tags = []device.SemanticTag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x03}}
-	d, err := device.NewClosurePanel(context.Background(), opts, cdim.Declare{
+	d, err := device.NewClosurePanel(ctx, opts, cdim.Declare{
 		Features: cdim.FeaturePositioning | cdim.FeatureMotionLatching | cdim.FeatureUnit |
 			cdim.FeatureLimitation | cdim.FeatureSpeed | cdim.FeatureRotation,
 		DimensionHandler: p,
@@ -420,30 +423,32 @@ func (p *demoPanel) device(opts device.Options) (*device.ClosurePanel, error) {
 // motion one tick later, as the closure-app's OnSetTargetCommand and
 // OnStepCommand start their timers. The server sets the target once they
 // return.
-func (p *demoPanel) SetTarget(_ context.Context, position *uint16, latch *bool, _ *cdim.ThreeLevelAutoEnum) error {
+func (p *demoPanel) SetTarget(ctx context.Context, position *uint16, latch *bool, _ *cdim.ThreeLevelAutoEnum) error {
 	slog.Info("panel.set_target", slog.String("device", p.name), slog.Any("position", position), slog.Any("latch", latch))
-	p.start(panelPositionStep)
+	p.start(ctx, panelPositionStep)
 	return nil
 }
 
 // Step implements [cdim.DimensionHandler].
-func (p *demoPanel) Step(_ context.Context, direction cdim.StepDirectionEnum, steps uint16, _ *cdim.ThreeLevelAutoEnum) error {
+func (p *demoPanel) Step(ctx context.Context, direction cdim.StepDirectionEnum, steps uint16, _ *cdim.ThreeLevelAutoEnum) error {
 	slog.Info("panel.step", slog.String("device", p.name), slog.Int("direction", int(direction)), slog.Int("steps", int(steps)))
-	p.start(panelStepValue)
+	p.start(ctx, panelStepValue)
 	return nil
 }
 
-// start (re)arms the motion timer.
-func (p *demoPanel) start(stepBy uint16) {
+// start (re)arms the motion timer. The ticks run under the command's
+// values, without its cancellation.
+func (p *demoPanel) start(ctx context.Context, stepBy uint16) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.stepBy = stepBy
-	p.motion.armLocked(panelTick, p.tick)
+	armed := context.WithoutCancel(ctx)
+	p.motion.armLocked(panelTick, func(gen uint64) { p.tick(armed, gen) })
 }
 
 // setCurrent records the panel's current state.
-func (p *demoPanel) setCurrent(srv *cdim.Server, cur *cdim.DimensionStateStruct) {
-	if err := srv.Set(cdim.Patch{CurrentState: new(spec.NullableOf(cur))}); err != nil {
+func (p *demoPanel) setCurrent(ctx context.Context, srv *cdim.Server, cur *cdim.DimensionStateStruct) {
+	if err := srv.Set(ctx, cdim.Patch{CurrentState: new(spec.NullableOf(cur))}); err != nil {
 		slog.Warn("panel.state", slog.String("device", p.name), slog.Any("err", err))
 	}
 }
@@ -451,8 +456,9 @@ func (p *demoPanel) setCurrent(srv *cdim.Server, cur *cdim.DimensionStateStruct)
 // tick is one motion step: unlatch when the target unlatches, move toward
 // the target position, and at the target latch when asked and take the
 // target's fields as current. A stale tick (gen not the pending arming)
-// does nothing, so one chain of ticks runs at a time.
-func (p *demoPanel) tick(gen uint64) {
+// does nothing, so one chain of ticks runs at a time. ctx is the arming
+// command's, without its cancellation.
+func (p *demoPanel) tick(ctx context.Context, gen uint64) {
 	p.mu.Lock()
 	if !p.motion.takeLocked(gen) {
 		p.mu.Unlock()
@@ -460,23 +466,23 @@ func (p *demoPanel) tick(gen uint64) {
 	}
 	stepBy, srv := p.stepBy, p.srv
 	p.mu.Unlock()
-	st := srv.Get()
+	st := srv.Get(ctx)
 	cur, tgt := st.CurrentState, st.TargetState
 	if cur == nil || tgt == nil {
 		return
 	}
 	if isTrue(cur.Latch) && isFalse(tgt.Latch) {
 		cur.Latch = &spec.Nullable[bool]{Value: false}
-		p.setCurrent(srv, cur)
+		p.setCurrent(ctx, srv, cur)
 	}
 	if next, moving := nextPosition(cur.Position, tgt.Position, stepBy); moving {
 		cur.Position = &spec.Nullable[uint16]{Value: next}
-		p.setCurrent(srv, cur)
+		p.setCurrent(ctx, srv, cur)
 		if next != tgt.Position.Value {
 			p.mu.Lock()
 			// A start since this tick armed its own chain: that one goes on.
 			if !p.motion.armedLocked() {
-				p.motion.armLocked(panelTick, p.tick)
+				p.motion.armLocked(panelTick, func(gen uint64) { p.tick(ctx, gen) })
 			}
 			p.mu.Unlock()
 			return
@@ -492,7 +498,7 @@ func (p *demoPanel) tick(gen uint64) {
 	if tgt.Speed != nil {
 		cur.Speed = tgt.Speed
 	}
-	p.setCurrent(srv, cur)
+	p.setCurrent(ctx, srv, cur)
 	slog.Info("panel.arrived", slog.String("device", p.name))
 }
 

@@ -24,7 +24,7 @@ import (
 func TestDemoThermostatServesSuggestions(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
-	d, err := newDemoThermostat("Thermostat").device(opts)
+	d, err := newDemoThermostat("Thermostat").device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 		t.Errorf("FeatureMap 0x%X does not serve TSUGGEST by default", fm)
 	}
 	srv := d.Thermostat()
-	if got := srv.Get().MaxThermostatSuggestions; got != 5 {
+	if got := srv.Get(t.Context()).MaxThermostatSuggestions; got != 5 {
 		t.Errorf("MaxThermostatSuggestions %d, want 5", got)
 	}
 	handle := []byte("UserDef")
@@ -47,7 +47,7 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 		thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30}); err != nil {
 		t.Fatal(err)
 	}
-	if st := srv.Get(); st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, handle) {
+	if st := srv.Get(t.Context()); st.ActivePresetHandle == nil || !bytes.Equal(*st.ActivePresetHandle, handle) {
 		t.Errorf("ActivePresetHandle %v, want %q", st.ActivePresetHandle, handle)
 	}
 }

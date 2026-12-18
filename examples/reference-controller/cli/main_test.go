@@ -507,7 +507,7 @@ func hideGroupcast(t *testing.T, n *node.Node) {
 	if len(kept) == len(ids) {
 		t.Fatal("the root listed no Groupcast")
 	}
-	n.Root().Descriptor.SetServerListProvider(func() []datatype.ClusterID { return kept })
+	n.Root().Descriptor.SetServerListProvider(func(context.Context) []datatype.ClusterID { return kept })
 }
 
 // staticOperational resolves every operational address to one socket —

@@ -110,7 +110,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 	g.travel.after, g.calibration.after = travel.after, calibration.after
 	opts := bridged("garage", g.name)
 	opts.Surface = surface.Policies{Extensions: surface.NewExtensions(closureRow)}
-	d, err := g.device(opts)
+	d, err := g.device(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 		g.travel.stopLocked()
 		g.calibration.stopLocked()
 		g.mu.Unlock()
-		if err := g.server().Set(ccldef.Patch{MainState: &stopped}); err != nil {
+		if err := g.server().Set(ctx, ccldef.Patch{MainState: &stopped}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 		handOff(lock, travel.fns[len(travel.fns)-1], func() {
 			invoke(ccldef.CmdMoveTo, ccldef.MoveToRequest{Position: &closed})
 		})
-		if st := g.server().Get().MainState; st != ccldef.MainStateMoving {
+		if st := g.server().Get(ctx).MainState; st != ccldef.MainStateMoving {
 			t.Fatalf("travel round %d: MainState %v while the second travel runs, want Moving", i, st)
 		}
 		rest()
@@ -150,7 +150,7 @@ func TestGarageReportsActUnderTheLockThatTookThem(t *testing.T) {
 			invoke(ccldef.CmdStop, nil)
 			invoke(ccldef.CmdCalibrate, nil)
 		})
-		if st := g.server().Get().MainState; st != ccldef.MainStateCalibrating {
+		if st := g.server().Get(ctx).MainState; st != ccldef.MainStateCalibrating {
 			t.Fatalf("calibration round %d: MainState %v while the second run calibrates, want Calibrating", i, st)
 		}
 		rest()
@@ -191,7 +191,7 @@ func TestCameraRecordingEndActsUnderTheLockThatTookIt(t *testing.T) {
 		c.mu.Unlock()
 		// beginTransport is ManuallyTriggerTransport's arming, in one
 		// critical section.
-		handOff(lock, end, func() { c.beginTransport(3, &reason, time.Second) })
+		handOff(lock, end, func() { c.beginTransport(ctx, 3, &reason, time.Second) })
 		c.mu.Lock()
 		streaming, armed := tr.streaming, tr.stop.armedLocked()
 		c.mu.Unlock()

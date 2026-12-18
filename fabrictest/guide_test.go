@@ -50,7 +50,7 @@ func TestPlugToggles(t *testing.T) {
 	reports := make(chan *client.Report, 8)
 	sub, err := fabrictest.Subscribe(ctx, pair, client.SubscribeRequest{
 		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
-		Updated:    func(r *client.Report) error { reports <- r; return nil },
+		Updated:    func(ctx context.Context, r *client.Report) error { reports <- r; return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestPlugToggles(t *testing.T) {
 			return false
 		}
 	}
-	if err := pair.Device.Act(func(*node.Node) error { return plug.OnOff().Set(onoffdef.Patch{OnOff: new(false)}) }); err != nil {
+	if err := pair.Device.Act(func(*node.Node) error { return plug.OnOff().Set(ctx, onoffdef.Patch{OnOff: new(false)}) }); err != nil {
 		t.Fatal(err)
 	}
 	if err := site.Eventually(ctx, "the report", reported); err != nil {

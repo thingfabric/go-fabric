@@ -4,6 +4,7 @@
 package fabrictest_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -47,13 +48,13 @@ func TestLeaveFlushIssue473(t *testing.T) {
 				}},
 				MinIntervalFloor:   interaction.Interval(time.Hour),
 				MaxIntervalCeiling: interaction.Interval(2 * time.Hour),
-				Updated:            func(r *interaction.Report) error { reports <- r; return nil },
+				Updated:            func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 			})
 			if err != nil {
 				t.Fatalf("Subscribe: %v", err)
 			}
 			defer sub.Close()
-			if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
+			if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(ctx, true); return nil }); err != nil {
 				t.Fatal(err)
 			}
 			if err := site.Settle(ctx); err != nil {

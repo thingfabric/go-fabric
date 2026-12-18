@@ -56,7 +56,7 @@ func TestICDLITFlag(t *testing.T) {
 		trigger uint64
 		by      uint32
 	}{{triggerICDInvalidateHalfCounterVals, 0x7fffffff}, {triggerICDInvalidateAllCounterVals, 0xffffffff}} {
-		handled, err := f.icd.testEventTrigger(c.trigger)
+		handled, err := f.icd.testEventTrigger(ctx, c.trigger)
 		if !handled || err != nil {
 			t.Fatalf("trigger 0x%016x: handled %v, %v", c.trigger, handled, err)
 		}
@@ -66,18 +66,18 @@ func TestICDLITFlag(t *testing.T) {
 		before = counter.Value()
 	}
 	for _, trig := range []uint64{triggerICDAddActiveMode, triggerICDRemoveActiveMode, triggerICDDSLSForceSIT, triggerICDDSLSWithdrawSIT} {
-		if handled, err := f.icd.testEventTrigger(trig); !handled || err != nil {
+		if handled, err := f.icd.testEventTrigger(ctx, trig); !handled || err != nil {
 			t.Errorf("trigger 0x%016x: handled %v, %v", trig, handled, err)
 		}
 	}
-	if handled, _ := f.icd.testEventTrigger(0x0046000000000005); handled {
+	if handled, _ := f.icd.testEventTrigger(ctx, 0x0046000000000005); handled {
 		t.Error("the back-off trigger is handled, matter.js leaves it out (:71-73)")
 	}
 	if err := f.testEventTrigger(ctx, triggerICDRemoveActiveMode); err != nil {
 		t.Errorf("the fleet's dispatch: %v", err)
 	}
 	var none *demoICD
-	if handled, _ := none.testEventTrigger(triggerICDAddActiveMode); handled {
+	if handled, _ := none.testEventTrigger(ctx, triggerICDAddActiveMode); handled {
 		t.Error("an ICD trigger handled without --icd-lit")
 	}
 	none.stop()

@@ -93,7 +93,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			attributeID:   valveconfigurationandcontrol.AttrCurrentState,
 			before:        uint8(valveconfigurationandcontrol.ValveStateClosed),
 			after:         uint8(valveconfigurationandcontrol.ValveStateOpen),
-			change:        func(*testing.T) { f.valve.reportFromDevice(valveconfigurationandcontrol.ValveStateOpen) },
+			change:        func(*testing.T) { f.valve.reportFromDevice(t.Context(), valveconfigurationandcontrol.ValveStateOpen) },
 		},
 		{
 			name:          "selector reports the knob a person turned",
@@ -104,7 +104,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			after:         brewStrong,
 			change: func(t *testing.T) {
 				t.Helper()
-				if err := f.selector.reportFromDevice(brewStrong); err != nil {
+				if err := f.selector.reportFromDevice(t.Context(), brewStrong); err != nil {
 					t.Fatalf("selector.reportFromDevice: %v", err)
 				}
 			},
@@ -116,7 +116,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			attributeID:   levelcontroldef.AttrCurrentLevel,
 			before:        uint8(120),
 			after:         uint8(200),
-			change:        func(*testing.T) { f.speaker.reportFromDevice(200) },
+			change:        func(*testing.T) { f.speaker.reportFromDevice(t.Context(), 200) },
 		},
 		{
 			name:          "contact sensor reports the window it saw open",
@@ -149,7 +149,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			change: func(t *testing.T) {
 				t.Helper()
 				visual := bcdef.AlarmModeVisual
-				if err := f.contact.config.Set(bcdef.Patch{AlarmsActive: &visual}); err != nil {
+				if err := f.contact.config.Set(t.Context(), bcdef.Patch{AlarmsActive: &visual}); err != nil {
 					t.Fatalf("SetAlarmsActive: %v", err)
 				}
 			},
@@ -248,7 +248,7 @@ func startFleetNodeWith(t *testing.T, beforeStart func(*node.Node)) (*fleet, *no
 		t.Fatalf("node.Start: %v", err)
 	}
 	// As main does once the node has numbered the parts.
-	if err := f.numberPowerSources(); err != nil {
+	if err := f.numberPowerSources(ctx); err != nil {
 		t.Fatalf("numberPowerSources: %v", err)
 	}
 	return f, n
@@ -430,7 +430,7 @@ func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 func TestButtonPressWiringThroughTheDeviceLayer(t *testing.T) {
 	f, br := startFleetBridge(t)
 	mountedEndpoint(t, br, "demo:button:1")
-	if err := f.button.simulateMultiPress(1, 1, 0, 0); err != nil {
+	if err := f.button.simulateMultiPress(t.Context(), 1, 1, 0, 0); err != nil {
 		t.Fatalf("the button has no Switch position input wired: a press reaches no controller (%v)", err)
 	}
 }

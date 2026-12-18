@@ -239,7 +239,7 @@ func simStreams(t *testing.T, c *demoCamera) (video, audio uint16) {
 // video and audio stream.
 func simRefCounts(t *testing.T, c *demoCamera) (video, audio uint8) {
 	t.Helper()
-	st := c.camera.CameraAvStreamManagement().Get()
+	st := c.camera.CameraAvStreamManagement().Get(t.Context())
 	if len(st.AllocatedVideoStreams) != 1 || len(st.AllocatedAudioStreams) != 1 {
 		t.Fatalf("allocated streams %d video, %d audio; want 1 and 1", len(st.AllocatedVideoStreams), len(st.AllocatedAudioStreams))
 	}

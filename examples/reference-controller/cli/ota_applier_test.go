@@ -65,7 +65,7 @@ func (*inPlaceOTAApplier) RequestUserConsent(context.Context, uint32, string) (b
 	return true, nil
 }
 
-func (a *inPlaceOTAApplier) ApplyUpdate(_ context.Context, version uint32, file string) error {
+func (a *inPlaceOTAApplier) ApplyUpdate(ctx context.Context, version uint32, file string) error {
 	defer func() { _ = os.Remove(file) }()
 	n := a.node.Load()
 	if n == nil {
@@ -83,7 +83,7 @@ func (a *inPlaceOTAApplier) ApplyUpdate(_ context.Context, version uint32, file 
 	if h.SoftwareVersion != version {
 		return fmt.Errorf("ota test applier: image is version %d, announced %d", h.SoftwareVersion, version)
 	}
-	if err := n.Root().BasicInformation.SetSoftwareVersion(version, h.SoftwareVersionString); err != nil {
+	if err := n.Root().BasicInformation.SetSoftwareVersion(ctx, version, h.SoftwareVersionString); err != nil {
 		return err
 	}
 	a.work.Go(func() { a.restartedWhenIdle(n) })

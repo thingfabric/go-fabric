@@ -60,7 +60,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = site.Run(context.Background(), c.Close) })
-	t.Cleanup(c.SoftwareUpdates().Observe(func(ev softwareupdate.UpdateEvent) {
+	t.Cleanup(c.SoftwareUpdates().Observe(func(ctx context.Context, ev softwareupdate.UpdateEvent) {
 		if ev.Kind != softwareupdate.UpdateDone {
 			return
 		}

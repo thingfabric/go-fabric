@@ -32,7 +32,7 @@ func TestPowerSourceEndpointList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := own.PowerSource().Get().EndpointList; len(got) != 0 {
+	if got := own.PowerSource().Get(t.Context()).EndpointList; len(got) != 0 {
 		t.Errorf("before assembly: EndpointList %v, want empty", got)
 	}
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{own, declared}}})

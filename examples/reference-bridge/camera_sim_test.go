@@ -43,7 +43,7 @@ type simEvent struct {
 // simEvents records the events of the servers it is the emitter of.
 type simEvents struct{ ch chan simEvent }
 
-func (r *simEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+func (r *simEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.ch <- simEvent{cluster, event, data}
 }
 
@@ -86,7 +86,7 @@ func simCamera(t *testing.T, opts cameraOptions, edit ...func(*demoCamera)) (*de
 	for _, e := range edit {
 		e(c)
 	}
-	if _, err := c.devices(); err != nil {
+	if _, err := c.devices(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	rec := &simEvents{ch: make(chan simEvent, 64)}
@@ -149,7 +149,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	if got := c.videos[0].viewport; got != (avdef.ViewportStruct{X2: camMaxWidth, Y2: camMaxHeight}) {
 		t.Fatalf("the new stream's viewport = %+v, want the camera's", got)
 	}
-	if dptz := c.camera.CameraAvSettingsUserLevelManagement().Get().DptzStreams; len(dptz) != 1 || dptz[0].VideoStreamId != 1 {
+	if dptz := c.camera.CameraAvSettingsUserLevelManagement().Get(ctx).DptzStreams; len(dptz) != 1 || dptz[0].VideoStreamId != 1 {
 		t.Fatalf("DptzStreams after the allocation = %+v, want stream 1", dptz)
 	}
 
@@ -186,7 +186,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	if c.videos[0].allocated {
 		t.Fatal("stream 1 is still allocated")
 	}
-	if dptz := c.camera.CameraAvSettingsUserLevelManagement().Get().DptzStreams; len(dptz) != 0 {
+	if dptz := c.camera.CameraAvSettingsUserLevelManagement().Get(ctx).DptzStreams; len(dptz) != 0 {
 		t.Fatalf("DptzStreams after the deallocation = %+v, want none", dptz)
 	}
 	wantStatus(t, "a second deallocation", camVideoPort{c}.VideoStreamDeallocate(ctx, 1), contract.StatusNotFound)
@@ -491,7 +491,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // does before it serves the camera.
 func simRestore(t *testing.T, srv contract.ClusterServer, kept specserver.Patch) {
 	t.Helper()
-	if err := srv.(specserver.Restorer).RestoreAttributes(kept); err != nil {
+	if err := srv.(specserver.Restorer).RestoreAttributes(t.Context(), kept); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -589,24 +589,24 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantPush(t, rec, padef.EventPushTransportBegin, 1, 2)
-	if n, ok := port.CMAFSessionNumber(1); !ok || n != 2 {
+	if n, ok := port.CMAFSessionNumber(ctx, 1); !ok || n != 2 {
 		t.Fatalf("CMAFSessionNumber(1) = %d, %v; want 2", n, ok)
 	}
-	if _, ok := port.CMAFSessionNumber(9); ok {
+	if _, ok := port.CMAFSessionNumber(ctx, 9); ok {
 		t.Fatal("an unknown connection has a CMAF session")
 	}
 
 	// Mirrors chip examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp:255-272 at 6170af84:
 	// no Active while a privacy mode is on (INVALID_IN_STATE).
 	f := &fleet{camera: c}
-	if err := f.applyCameraPipeCommand(`{"Name":"SetHardPrivacyModeOn","Value":true}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"SetHardPrivacyModeOn","Value":true}`); err != nil {
 		t.Fatal(err)
 	}
-	if !c.camera.CameraAvStreamManagement().Get().HardPrivacyModeOn {
+	if !c.camera.CameraAvStreamManagement().Get(ctx).HardPrivacyModeOn {
 		t.Fatal("HardPrivacyModeOn is off after the app-pipe command")
 	}
 	wantStatus(t, "Active under hard privacy", port.SetTransportStatus(ctx, []uint16{3}, padef.TransportStatusActive), contract.StatusInvalidInState)
-	if err := f.applyCameraPipeCommand(`{"Name":"SetHardPrivacyModeOn","Value":false}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"SetHardPrivacyModeOn","Value":false}`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -635,7 +635,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	wantStatus(t, "ManuallyTriggerTransport of an unknown connection", port.ManuallyTriggerTransport(ctx, 9, userInitiated, nil), contract.StatusNotFound)
 
 	// The rest of the port: nothing uploads, nothing is limited.
-	if port.TransportBusy(1) {
+	if port.TransportBusy(ctx, 1) {
 		t.Fatal("a transport is busy")
 	}
 	if err := port.ValidateBandwidthLimit(ctx, padef.StreamUsageRecording, nil, nil); err != nil {
@@ -659,7 +659,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	if err := port.DeallocatePushTransport(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := port.CMAFSessionNumber(4); ok {
+	if _, ok := port.CMAFSessionNumber(ctx, 4); ok {
 		t.Fatal("a deallocated transport keeps its CMAF session")
 	}
 }
@@ -679,7 +679,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:616-641 at 6170af84:
 	// a motion before the transport went Active starts its recording for
 	// the rest of the detected duration.
-	c.motionTriggered()
+	c.motionTriggered(ctx)
 	rec.none(t)
 	fake.Advance(time.Second)
 	if err := port.SetTransportStatus(ctx, []uint16{2}, padef.TransportStatusActive); err != nil {
@@ -696,7 +696,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:330-354 at 6170af84:
 	// a motion in the blind period after the recording is ignored.
 	fake.Advance(time.Second / 2)
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":[]}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":[]}`); err != nil {
 		t.Fatal(err)
 	}
 	rec.none(t)
@@ -706,10 +706,10 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	// one within it augments the recording, bounded by the maximum clip
 	// duration (4 s + 4 s, at most 7 s).
 	fake.Advance(3 * time.Second)
-	c.motionTriggered()
+	c.motionTriggered(ctx)
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 2)
 	fake.Advance(time.Second)
-	c.motionTriggered()
+	c.motionTriggered(ctx)
 	fake.Advance(5 * time.Second)
 	rec.none(t)
 	fake.Advance(time.Second)
@@ -754,32 +754,32 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	// motions at 0 s, 1 s and 2 s — the second augments (not augmented
 	// yet, :375), the third does not (2 s < the previous 4 s): the
 	// recording ends at 4 s + 2 s.
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 1)
 	fake.Advance(time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	fake.Advance(time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	endsAfter(4*time.Second, 1)
 
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:330-342 at 6170af84:
 	// a motion at the recording's end instant is inside the blind period
 	// (elapsedSeconds >= 0, :341) and begins nothing.
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	rec.none(t)
 	// The period ends BlindDuration later, exclusive: a motion then begins
 	// a new recording.
 	fake.Advance(3 * time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 2)
 
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:375 at 6170af84:
 	// motions at 0 s, 1 s and 4 s — the third comes at the previous
 	// detected duration (>=) and augments again: 4 s + 2 s + 2 s.
 	fake.Advance(time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	fake.Advance(3 * time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	endsAfter(4*time.Second, 2)
 
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:339-341 at 6170af84:
@@ -787,10 +787,10 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	// before the end of a new recording is blind too — it neither
 	// augments nor begins, and the recording ends at its 4 s.
 	fake.Advance(3 * time.Second)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 3)
 	fake.Advance(4*time.Second - 500*time.Millisecond)
-	c.motionTriggered()
+	c.motionTriggered(t.Context())
 	rec.none(t)
 	endsAfter(500*time.Millisecond, 3)
 }
@@ -810,15 +810,15 @@ func TestCameraSimMechanicalPTZ(t *testing.T) {
 	if _, status := simInvoke(avsum.Underlying(), avdef.CmdMptzSetPosition, avdef.MptzSetPositionRequest{Pan: &pan, Tilt: &tilt, Zoom: &zoom}); status != contract.StatusSuccess {
 		t.Fatalf("MPTZSetPosition: %v", status)
 	}
-	if got := avsum.Get().MovementState; got != avdef.PhysicalMovementMoving {
+	if got := avsum.Get(ctx).MovementState; got != avdef.PhysicalMovementMoving {
 		t.Fatalf("MovementState after MPTZSetPosition = %v, want Moving", got)
 	}
 	fake.Advance(camMoveDuration - time.Millisecond)
-	if got := avsum.Get().MovementState; got != avdef.PhysicalMovementMoving {
+	if got := avsum.Get(ctx).MovementState; got != avdef.PhysicalMovementMoving {
 		t.Fatalf("MovementState before two seconds = %v, want Moving", got)
 	}
 	fake.Advance(time.Millisecond)
-	st := avsum.Get()
+	st := avsum.Get(ctx)
 	if st.MovementState != avdef.PhysicalMovementIdle || st.MptzPosition.Pan == nil || *st.MptzPosition.Pan != pan ||
 		*st.MptzPosition.Tilt != tilt || *st.MptzPosition.Zoom != zoom {
 		t.Fatalf("after two seconds: MovementState %v, MPTZPosition %+v", st.MovementState, st.MptzPosition)
@@ -988,12 +988,12 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	// a zone's first trigger is its ZoneTriggered event; a second one
 	// advances the detected duration by the augmentation (:268-282) and
 	// emits nothing.
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":[1,2]}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":[1,2]}`); err != nil {
 		t.Fatal(err)
 	}
 	wantZone(t, rec, zmdef.EventZoneTriggered, 1, motion)
 	wantZone(t, rec, zmdef.EventZoneTriggered, 2, motion)
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":1}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":1}`); err != nil {
 		t.Fatal(err)
 	}
 	rec.none(t)
@@ -1008,7 +1008,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	wantZone(t, rec, zmdef.EventZoneStopped, 2, actionStopped)
 	// Mirrors chip examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp:264-266 at 6170af84:
 	// a trigger in the blind duration is ignored.
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":2}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":2}`); err != nil {
 		t.Fatal(err)
 	}
 	rec.none(t)
@@ -1030,7 +1030,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	if contexts != 0 || timer != nil || fake.Pending() != 0 {
 		t.Fatalf("after the blind durations: %d contexts, timer %v, %d pending", contexts, timer, fake.Pending())
 	}
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":[2]}`); err != nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":[2]}`); err != nil {
 		t.Fatal(err)
 	}
 	wantZone(t, rec, zmdef.EventZoneTriggered, 2, motion)
@@ -1046,7 +1046,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	if contexts != 0 {
 		t.Fatalf("%d trigger contexts after RemoveTrigger, want none", contexts)
 	}
-	if err := f.applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":2}`); err == nil {
+	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":2}`); err == nil {
 		t.Fatal("a zone without a trigger was triggered")
 	}
 	rec.none(t)
@@ -1068,7 +1068,7 @@ func TestCameraSimChime(t *testing.T) {
 	// (ChimeCluster.cpp:263-266) and never reaches the manager, whose own
 	// check answers FAILURE.
 	off := false
-	if err := chime.Set(chimedef.Patch{Enabled: &off}); err != nil {
+	if err := chime.Set(t.Context(), chimedef.Patch{Enabled: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if _, status := simInvoke(chime.Underlying(), chimedef.CmdPlayChimeSound, chimedef.PlayChimeSoundRequest{}); status != contract.StatusSuccess {
@@ -1076,7 +1076,7 @@ func TestCameraSimChime(t *testing.T) {
 	}
 	wantStatus(t, "the manager's PlayChimeSound while disabled", camChimePort{c}.PlayChimeSound(context.Background(), 0), contract.StatusFailure)
 	// Mirrors chip examples/camera-app/linux/include/clusters/chime/chime-manager.h:41-45 at 6170af84.
-	if got := chime.Get().InstalledChimeSounds; len(got) != 3 || got[2].Name != "Star Wars Door Chime" {
+	if got := chime.Get(t.Context()).InstalledChimeSounds; len(got) != 3 || got[2].Name != "Star Wars Door Chime" {
 		t.Fatalf("InstalledChimeSounds = %+v", got)
 	}
 }
@@ -1085,7 +1085,7 @@ func TestCameraSimChime(t *testing.T) {
 // or drops.
 func TestCameraSimAppPipeRefusals(t *testing.T) {
 	t.Parallel()
-	if err := (&fleet{}).applyCameraPipeCommand(`{"Name":"ZoneTriggered","ZoneId":1}`); err == nil {
+	if err := (&fleet{}).applyCameraPipeCommand(t.Context(), `{"Name":"ZoneTriggered","ZoneId":1}`); err == nil {
 		t.Fatal("a camera command without --camera-sim was applied")
 	}
 	c, _, _ := simCamera(t, cameraOptions{})
@@ -1095,7 +1095,7 @@ func TestCameraSimAppPipeRefusals(t *testing.T) {
 		`{"Name":"ZoneTriggered","ZoneId":"one"}`,
 		`{"Name":"ZoneTriggered"`,
 	} {
-		if err := f.applyCameraPipeCommand(line); err == nil {
+		if err := f.applyCameraPipeCommand(t.Context(), line); err == nil {
 			t.Fatalf("%s was applied", line)
 		}
 	}
@@ -1105,7 +1105,7 @@ func TestCameraSimAppPipeRefusals(t *testing.T) {
 		if !isCameraPipeCommand(name) {
 			t.Fatalf("%s is not a camera command", name)
 		}
-		if err := f.applyCameraPipeCommand(`{"Name":"` + name + `"}`); err != nil {
+		if err := f.applyCameraPipeCommand(t.Context(), `{"Name":"`+name+`"}`); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}

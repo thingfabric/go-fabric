@@ -38,18 +38,19 @@ import (
 // convenience.
 type notifier struct {
 	cbMu sync.Mutex
-	cbs  map[uint64]func()
+	cbs  map[uint64]func(context.Context)
 	next uint64
 }
 
-// OnMatterValueChanged implements [contract.ChangeNotifier].
-func (n *notifier) OnMatterValueChanged(cb func()) (unsubscribe func()) { //nolint:unparam // the contract's signature; the bridge keeps the closure
+// OnMatterValueChanged implements [contract.ChangeNotifier]: cb gets the
+// context the device's change was made under.
+func (n *notifier) OnMatterValueChanged(cb func(context.Context)) (unsubscribe func()) { //nolint:unparam // the contract's signature; the bridge keeps the closure
 	if cb == nil {
 		return func() {}
 	}
 	n.cbMu.Lock()
 	if n.cbs == nil {
-		n.cbs = make(map[uint64]func())
+		n.cbs = make(map[uint64]func(context.Context))
 	}
 	id := n.next
 	n.next++
@@ -65,15 +66,16 @@ func (n *notifier) OnMatterValueChanged(cb func()) (unsubscribe func()) { //noli
 // notify fans the change out. The callbacks run outside the lock, and every
 // caller below releases its own device lock first: a callback re-enters the
 // bridge, which reads the endpoint's attributes back out of the same device.
-func (n *notifier) notify() {
+// ctx is the change's: the command's, the pipe's or the timer's arming.
+func (n *notifier) notify(ctx context.Context) {
 	n.cbMu.Lock()
-	cbs := make([]func(), 0, len(n.cbs))
+	cbs := make([]func(context.Context), 0, len(n.cbs))
 	for _, cb := range n.cbs {
 		cbs = append(cbs, cb)
 	}
 	n.cbMu.Unlock()
 	for _, cb := range cbs {
-		cb()
+		cb(ctx)
 	}
 }
 
@@ -107,9 +109,9 @@ func newDemoLight(name string) *demoLight { return &demoLight{name: name} }
 // endpoint, so the light declares it as it declares OnOff.
 //
 //nolint:contextcheck // the demo fleet builds its devices before any request: no caller's context applies
-func (d *demoLight) device(opts device.Options) (*device.OnOffLight, error) {
+func (d *demoLight) device(ctx context.Context, opts device.Options) (*device.OnOffLight, error) {
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "demo"}}
-	dev, err := device.NewOnOffLight(context.Background(), opts,
+	dev, err := device.NewOnOffLight(ctx, opts,
 		onoffdef.Declare{Initial: onoffdef.Patch{GlobalSceneControl: new(true)}},
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}})
 	if err != nil {
@@ -135,16 +137,16 @@ func (d *demoLight) server() *onoffdef.Server {
 // setOn is the light switched at the device, not by a controller (the demo
 // actions): the state is stored and reported, as a matter.js host sets
 // behavior state.
-func (d *demoLight) setOn(on bool) {
+func (d *demoLight) setOn(ctx context.Context, on bool) {
 	if srv := d.server(); srv != nil {
-		_ = srv.Set(onoffdef.Patch{OnOff: new(on)})
+		_ = srv.Set(ctx, onoffdef.Patch{OnOff: new(on)})
 	}
 }
 
 // isOn reads the light's OnOff state.
-func (d *demoLight) isOn() bool {
+func (d *demoLight) isOn(ctx context.Context) bool {
 	srv := d.server()
-	return srv != nil && srv.Get().OnOff
+	return srv != nil && srv.Get(ctx).OnOff
 }
 
 // followOnOff calls changed with the new value whenever the OnOff
@@ -154,9 +156,9 @@ func (d *demoLight) isOn() bool {
 // operation lock: changed may read any server of the endpoint, but must
 // not invoke or Set the OnOff server itself.
 func followOnOff(dev *device.Device, srv *onoffdef.Server, changed func(on bool)) {
-	dev.OnChanged(onoffdef.ClusterID, func(c contract.Change) {
+	dev.OnChanged(onoffdef.ClusterID, func(ctx context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, onoffdef.AttrOnOff) {
-			changed(srv.Get().OnOff)
+			changed(srv.Get(ctx).OnOff)
 		}
 	})
 }
@@ -231,7 +233,7 @@ const valveLevelStep uint8 = 10
 const valveTravel = 200 * time.Millisecond
 
 // travelLocked starts the head towards to. Caller holds v.mu.
-func (v *demoValve) travelLocked(to valvedef.ValveStateEnum) {
+func (v *demoValve) travelLocked(ctx context.Context, to valvedef.ValveStateEnum) {
 	if v.target == nil && v.state == to && (v.levelTarget == nil || *v.levelTarget == v.level) {
 		// Already there: the head does not move, and nothing reads
 		// Transitioning (TC-VALCC-3.1 closes a closed valve first).
@@ -240,12 +242,13 @@ func (v *demoValve) travelLocked(to valvedef.ValveStateEnum) {
 	}
 	v.target = &to
 	v.state = valvedef.ValveStateTransitioning
-	v.arrive.armLocked(valveTravel, v.arrived)
+	armed := context.WithoutCancel(ctx) // the arrival runs after the command returned
+	v.arrive.armLocked(valveTravel, func(gen uint64) { v.arrived(armed, gen) })
 }
 
 // arrived completes the head's travel armed as gen; an earlier travel's
 // arrival that fired before the re-arm stopped it does nothing.
-func (v *demoValve) arrived(gen uint64) {
+func (v *demoValve) arrived(ctx context.Context, gen uint64) {
 	v.mu.Lock()
 	if !v.arrive.takeLocked(gen) || v.target == nil {
 		v.mu.Unlock()
@@ -258,7 +261,7 @@ func (v *demoValve) arrived(gen uint64) {
 		v.levelTarget = nil
 	}
 	v.mu.Unlock()
-	v.notify()
+	v.notify(ctx)
 }
 
 // openingLocked reports whether the valve is open or travelling to open:
@@ -308,7 +311,7 @@ func (v *demoValve) declaration(level bool) device.Declaration {
 }
 
 // CurrentLevel implements [valvedef.LevelSource].
-func (v *demoValve) CurrentLevel() (uint8, bool) {
+func (v *demoValve) CurrentLevel(_ context.Context) (uint8, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.expireLocked(time.Now())
@@ -317,7 +320,7 @@ func (v *demoValve) CurrentLevel() (uint8, bool) {
 
 // TargetLevel implements [valvedef.LevelSource]: the level the head
 // travels to, null once it has arrived.
-func (v *demoValve) TargetLevel() (uint8, bool) {
+func (v *demoValve) TargetLevel(_ context.Context) (uint8, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.levelTarget == nil {
@@ -327,7 +330,7 @@ func (v *demoValve) TargetLevel() (uint8, bool) {
 }
 
 // DefaultOpenLevel implements [valvedef.DefaultOpenLevelSource].
-func (v *demoValve) DefaultOpenLevel() uint8 {
+func (v *demoValve) DefaultOpenLevel(_ context.Context) uint8 {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.defaultLevel
@@ -355,7 +358,7 @@ func (v *demoValve) expireLocked(now time.Time) {
 
 // CurrentState implements [valvedef.StateSource]. Transitioning while the head
 // travels.
-func (v *demoValve) CurrentState() (valvedef.ValveStateEnum, bool) {
+func (v *demoValve) CurrentState(_ context.Context) (valvedef.ValveStateEnum, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.expireLocked(time.Now())
@@ -364,7 +367,7 @@ func (v *demoValve) CurrentState() (valvedef.ValveStateEnum, bool) {
 
 // TargetState implements [valvedef.StateSource]: the position the head is
 // travelling to, null once it has arrived.
-func (v *demoValve) TargetState() (valvedef.ValveStateEnum, bool) {
+func (v *demoValve) TargetState(_ context.Context) (valvedef.ValveStateEnum, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.target == nil {
@@ -376,7 +379,7 @@ func (v *demoValve) TargetState() (valvedef.ValveStateEnum, bool) {
 // OpenDuration implements [valvedef.StateSource]. Null while the valve is
 // closed, and null for an indefinite opening — the spec's own meaning for
 // the attribute rather than an unknown value.
-func (v *demoValve) OpenDuration() (uint32, bool) {
+func (v *demoValve) OpenDuration(_ context.Context) (uint32, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.expireLocked(time.Now())
@@ -388,7 +391,7 @@ func (v *demoValve) OpenDuration() (uint32, bool) {
 
 // RemainingDuration implements [valvedef.StateSource]. Null unless a timed
 // opening is running.
-func (v *demoValve) RemainingDuration() (uint32, bool) {
+func (v *demoValve) RemainingDuration(_ context.Context) (uint32, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	now := time.Now()
@@ -400,7 +403,7 @@ func (v *demoValve) RemainingDuration() (uint32, bool) {
 }
 
 // DefaultOpenDuration implements [valvedef.StateSource].
-func (v *demoValve) DefaultOpenDuration() (uint32, bool) {
+func (v *demoValve) DefaultOpenDuration(_ context.Context) (uint32, bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.defaultOpen == nil {
@@ -424,7 +427,7 @@ func (v *demoValve) SetDefaultOpenDuration(_ context.Context, seconds *uint32) e
 // Open implements [valvedef.StateSource]. An absent OpenDuration field means
 // "use DefaultOpenDuration"; a present null means "stay open until something
 // closes me", which is why the two are kept apart rather than folded.
-func (v *demoValve) Open(_ context.Context, req valvedef.OpenRequest) error {
+func (v *demoValve) Open(ctx context.Context, req valvedef.OpenRequest) error {
 	v.mu.Lock()
 	duration := v.defaultOpen
 	if d := req.OpenDuration; d != nil {
@@ -437,25 +440,26 @@ func (v *demoValve) Open(_ context.Context, req valvedef.OpenRequest) error {
 		// The level the server resolved (Level feature only).
 		v.levelTarget = new(*req.TargetLevel)
 	}
-	v.travelLocked(valvedef.ValveStateOpen)
+	v.travelLocked(ctx, valvedef.ValveStateOpen)
 	v.openFor = copyUint32(duration)
 	v.closer.stopLocked()
 	if duration != nil {
 		d := time.Duration(*duration) * time.Second
 		v.closesAt = time.Now().Add(d)
-		v.closer.armLocked(d, v.timedClose)
+		armed := context.WithoutCancel(ctx) // the close runs after the command returned
+		v.closer.armLocked(d, func(gen uint64) { v.timedClose(armed, gen) })
 	} else {
 		v.closesAt = time.Time{}
 	}
 	v.mu.Unlock()
 	slog.Info("valve.open", slog.String("device", v.name), slog.Any("seconds", duration))
-	v.notify()
+	v.notify(ctx)
 	return nil
 }
 
 // timedClose is the valve's own timer ending a timed opening armed as
 // gen; a stale one does nothing.
-func (v *demoValve) timedClose(gen uint64) {
+func (v *demoValve) timedClose(ctx context.Context, gen uint64) {
 	v.mu.Lock()
 	if !v.closer.takeLocked(gen) {
 		v.mu.Unlock()
@@ -464,22 +468,22 @@ func (v *demoValve) timedClose(gen uint64) {
 	v.expireLocked(time.Now())
 	v.mu.Unlock()
 	slog.Info("valve.timed_close", slog.String("device", v.name))
-	v.notify()
+	v.notify(ctx)
 }
 
 // Close implements [valvedef.StateSource].
-func (v *demoValve) Close(context.Context) error {
+func (v *demoValve) Close(ctx context.Context) error {
 	v.mu.Lock()
 	v.closer.stopLocked()
 	if v.levelTarget != nil || v.level != 0 {
 		v.levelTarget = new(uint8(0))
 	}
-	v.travelLocked(valvedef.ValveStateClosed)
+	v.travelLocked(ctx, valvedef.ValveStateClosed)
 	v.openFor = nil
 	v.closesAt = time.Time{}
 	v.mu.Unlock()
 	slog.Info("valve.close", slog.String("device", v.name))
-	v.notify()
+	v.notify(ctx)
 	return nil
 }
 
@@ -490,7 +494,7 @@ func (v *demoValve) Close(context.Context) error {
 // the app pipe's SetValveState command (control.go) and the fleet's own
 // test, where it stands for a change that starts at the device rather than
 // at a controller.
-func (v *demoValve) reportFromDevice(state valvedef.ValveStateEnum) {
+func (v *demoValve) reportFromDevice(ctx context.Context, state valvedef.ValveStateEnum) {
 	v.mu.Lock()
 	v.stopTravelLocked()
 	v.state = state
@@ -500,7 +504,7 @@ func (v *demoValve) reportFromDevice(state valvedef.ValveStateEnum) {
 	}
 	v.mu.Unlock()
 	slog.Info("valve.reported", slog.String("device", v.name), slog.Int("state", int(state)))
-	v.notify()
+	v.notify(ctx)
 }
 
 // secondsUntil renders a remaining duration as whole seconds, rounding up so
@@ -591,18 +595,20 @@ func (s *demoSelector) declaration() device.Declaration {
 }
 
 // ModeDescription implements [modeselectdef.ModeSource].
-func (s *demoSelector) ModeDescription() string { return s.description }
+func (s *demoSelector) ModeDescription(_ context.Context) string { return s.description }
 
 // ModeNamespace implements [modeselectdef.ModeSource]. No standard namespace
 // describes brew strength, so StandardNamespace reads null.
-func (s *demoSelector) ModeNamespace() (uint8, bool) { return 0, false }
+func (s *demoSelector) ModeNamespace(_ context.Context) (uint8, bool) { return 0, false }
 
 // SupportedModes implements [modeselectdef.ModeSource]. The server deep-copies
 // what it is given, so handing out the fixed slice cannot leak host state.
-func (s *demoSelector) SupportedModes() []modeselectdef.ModeOptionStruct { return s.modes }
+func (s *demoSelector) SupportedModes(_ context.Context) []modeselectdef.ModeOptionStruct {
+	return s.modes
+}
 
 // CurrentMode implements [modeselectdef.ModeSource].
-func (s *demoSelector) CurrentMode() uint8 {
+func (s *demoSelector) CurrentMode(_ context.Context) uint8 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.current
@@ -611,12 +617,12 @@ func (s *demoSelector) CurrentMode() uint8 {
 // ChangeToMode implements [modeselectdef.ModeSource]. The server has already
 // refused any mode outside SupportedModes, so what arrives here turns the
 // knob.
-func (s *demoSelector) ChangeToMode(_ context.Context, newMode uint8) error {
+func (s *demoSelector) ChangeToMode(ctx context.Context, newMode uint8) error {
 	s.mu.Lock()
 	s.current = newMode
 	s.mu.Unlock()
 	slog.Info("selector.set", slog.String("device", s.name), slog.Int("mode", int(newMode)))
-	s.notify()
+	s.notify(ctx)
 	return nil
 }
 
@@ -626,7 +632,7 @@ func (s *demoSelector) ChangeToMode(_ context.Context, newMode uint8) error {
 // (control.go) and the fleet's test are its callers. An unknown
 // mode is refused rather than stored: the device cannot be in a position its
 // own mode list does not have.
-func (s *demoSelector) reportFromDevice(mode uint8) error {
+func (s *demoSelector) reportFromDevice(ctx context.Context, mode uint8) error {
 	if !s.supports(mode) {
 		return fmt.Errorf("selector %s: mode %d is not one of its positions", s.name, mode)
 	}
@@ -634,7 +640,7 @@ func (s *demoSelector) reportFromDevice(mode uint8) error {
 	s.current = mode
 	s.mu.Unlock()
 	slog.Info("selector.reported", slog.String("device", s.name), slog.Int("mode", int(mode)))
-	s.notify()
+	s.notify(ctx)
 	return nil
 }
 
@@ -751,7 +757,7 @@ func (s *dimmer) declarations() []device.Declaration {
 // wrong one: it requires the LT (Lighting) feature on both OnOff and
 // LevelControl (dimmable-light.element.ts:19-33), a surface the speaker's
 // server does not serve.
-func (s *dimmer) device(opts device.Options) (*device.Device, error) {
+func (s *dimmer) device(ctx context.Context, opts device.Options) (*device.Device, error) {
 	with := append(s.declarations(), device.WithChangeNotifier(s))
 	if s.lighting != nil {
 		with = append(with, onoffdef.Declare{Initial: onoffdef.Patch{GlobalSceneControl: new(true)}})
@@ -759,19 +765,19 @@ func (s *dimmer) device(opts device.Options) (*device.Device, error) {
 	var d *device.Device
 	switch {
 	case s.lighting != nil && s.lighting.extended:
-		l, err := device.NewExtendedColorLight(context.Background(), opts, with...)
+		l, err := device.NewExtendedColorLight(ctx, opts, with...)
 		if err != nil {
 			return nil, err
 		}
 		d = l.Device
 	case s.lighting != nil:
-		l, err := device.NewColorTemperatureLight(context.Background(), opts, with...)
+		l, err := device.NewColorTemperatureLight(ctx, opts, with...)
 		if err != nil {
 			return nil, err
 		}
 		d = l.Device
 	default:
-		sp, err := device.NewSpeaker(context.Background(), opts, with...)
+		sp, err := device.NewSpeaker(ctx, opts, with...)
 		if err != nil {
 			return nil, err
 		}
@@ -788,7 +794,7 @@ func (s *dimmer) device(opts device.Options) (*device.Device, error) {
 		if s.isOn() == on {
 			return // the dimmer switched itself (publishOnOff)
 		}
-		s.setOn(on)
+		s.setOn(ctx, on)
 		slog.Info(s.kind+".set", slog.String("device", s.name), slog.Bool("on", on))
 	})
 	return d, nil
@@ -796,12 +802,12 @@ func (s *dimmer) device(opts device.Options) (*device.Device, error) {
 
 // publishOnOff stores an on/off change the dimmer made itself — a "with
 // On/Off" level command — in its OnOff server, which reports it.
-func (s *dimmer) publishOnOff(on bool) {
+func (s *dimmer) publishOnOff(ctx context.Context, on bool) {
 	s.mu.Lock()
 	srv := s.onOff
 	s.mu.Unlock()
-	if srv != nil && srv.Get().OnOff != on {
-		_ = srv.Set(onoffdef.Patch{OnOff: new(on)})
+	if srv != nil && srv.Get(ctx).OnOff != on {
+		_ = srv.Set(ctx, onoffdef.Patch{OnOff: new(on)})
 	}
 }
 
@@ -815,34 +821,34 @@ func (s *dimmer) isOn() bool {
 // setOn switches the dimmer. Turning the speaker on restores OnLevel
 // when one is configured — the coupling the LevelControl attribute
 // describes, applied where the two clusters actually meet.
-func (s *dimmer) setOn(on bool) {
+func (s *dimmer) setOn(ctx context.Context, on bool) {
 	s.mu.Lock()
 	s.on = on
 	if on && s.onLevel != nil {
 		s.level = *s.onLevel
 	}
 	s.mu.Unlock()
-	s.notify()
+	s.notify(ctx)
 }
 
 // CurrentLevel implements [levelcontroldef.LevelSource]. The level is always
 // known: this device answers for itself rather than caching a reading taken
 // somewhere else.
-func (s *dimmer) CurrentLevel() (uint8, bool) {
+func (s *dimmer) CurrentLevel(_ context.Context) (uint8, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.level, true
 }
 
 // Options implements [levelcontroldef.LevelSource].
-func (s *dimmer) Options() levelcontroldef.OptionsBitmap {
+func (s *dimmer) Options(_ context.Context) levelcontroldef.OptionsBitmap {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return levelcontroldef.OptionsBitmap(s.options)
 }
 
 // OnLevel implements [levelcontroldef.LevelSource].
-func (s *dimmer) OnLevel() (uint8, bool) {
+func (s *dimmer) OnLevel(_ context.Context) (uint8, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.onLevel == nil {
@@ -877,48 +883,48 @@ func (s *dimmer) SetOnLevel(_ context.Context, level *uint8) error {
 }
 
 // MoveToLevel implements [levelcontroldef.LevelSource].
-func (s *dimmer) MoveToLevel(_ context.Context, req levelcontroldef.MoveToLevelRequest) error {
-	if !s.executes(uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
+func (s *dimmer) MoveToLevel(ctx context.Context, req levelcontroldef.MoveToLevelRequest) error {
+	if !s.executes(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
 		return nil
 	}
-	s.applyLevel(req.Level, false)
+	s.applyLevel(ctx, req.Level, false)
 	return nil
 }
 
 // MoveToLevelWithOnOff implements [levelcontroldef.LevelSource].
-func (s *dimmer) MoveToLevelWithOnOff(_ context.Context, req levelcontroldef.MoveToLevelWithOnOffRequest) error {
-	s.applyLevel(req.Level, true)
+func (s *dimmer) MoveToLevelWithOnOff(ctx context.Context, req levelcontroldef.MoveToLevelWithOnOffRequest) error {
+	s.applyLevel(ctx, req.Level, true)
 	return nil
 }
 
 // Move implements [levelcontroldef.LevelSource]. With no travel time the move
 // arrives at the end of its direction inside the command.
-func (s *dimmer) Move(_ context.Context, req levelcontroldef.MoveRequest) error {
-	if !s.executes(uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
+func (s *dimmer) Move(ctx context.Context, req levelcontroldef.MoveRequest) error {
+	if !s.executes(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
 		return nil
 	}
-	s.applyLevel(s.moveTarget(uint8(req.MoveMode)), false)
+	s.applyLevel(ctx, s.moveTarget(uint8(req.MoveMode)), false)
 	return nil
 }
 
 // MoveWithOnOff implements [levelcontroldef.LevelSource].
-func (s *dimmer) MoveWithOnOff(_ context.Context, req levelcontroldef.MoveWithOnOffRequest) error {
-	s.applyLevel(s.moveTarget(uint8(req.MoveMode)), true)
+func (s *dimmer) MoveWithOnOff(ctx context.Context, req levelcontroldef.MoveWithOnOffRequest) error {
+	s.applyLevel(ctx, s.moveTarget(uint8(req.MoveMode)), true)
 	return nil
 }
 
 // Step implements [levelcontroldef.LevelSource].
-func (s *dimmer) Step(_ context.Context, req levelcontroldef.StepRequest) error {
-	if !s.executes(uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
+func (s *dimmer) Step(ctx context.Context, req levelcontroldef.StepRequest) error {
+	if !s.executes(ctx, uint8(req.OptionsMask), uint8(req.OptionsOverride)) {
 		return nil
 	}
-	s.applyLevel(s.steppedLevel(req), false)
+	s.applyLevel(ctx, s.steppedLevel(req), false)
 	return nil
 }
 
 // StepWithOnOff implements [levelcontroldef.LevelSource].
-func (s *dimmer) StepWithOnOff(_ context.Context, req levelcontroldef.StepWithOnOffRequest) error {
-	s.applyLevel(s.steppedLevel(levelcontroldef.StepRequest(req)), true)
+func (s *dimmer) StepWithOnOff(ctx context.Context, req levelcontroldef.StepWithOnOffRequest) error {
+	s.applyLevel(ctx, s.steppedLevel(levelcontroldef.StepRequest(req)), true)
 	return nil
 }
 
@@ -934,12 +940,12 @@ func (s *dimmer) StopWithOnOff(context.Context, levelcontroldef.StopWithOnOffReq
 // reportFromDevice applies a volume the speaker moved to by itself — its own
 // front-panel dial. Like the same method on the other two devices it stands
 // in for a southbound event, and the fleet's test is its caller.
-func (s *dimmer) reportFromDevice(level uint8) {
+func (s *dimmer) reportFromDevice(ctx context.Context, level uint8) {
 	s.mu.Lock()
 	s.level = level
 	s.mu.Unlock()
 	slog.Info(s.kind+".reported", slog.String("device", s.name), slog.Int("level", int(level)))
-	s.notify()
+	s.notify(ctx)
 }
 
 // executes applies the ExecuteIfOff gate the plain commands carry. It lives
@@ -948,17 +954,17 @@ func (s *dimmer) reportFromDevice(level uint8) {
 // server cannot see (matter.js LevelControlServer.ts:729-736
 // #optionsAllowExecution). The bitmap arithmetic is the cluster's, so it
 // is the cluster's ([effectiveOptions]).
-func (s *dimmer) executes(mask, override uint8) bool {
+func (s *dimmer) executes(ctx context.Context, mask, override uint8) bool {
 	if s.isOn() {
 		return true
 	}
-	return effectiveOptions(uint8(s.Options()), mask, override)&uint8(levelcontroldef.OptionsExecuteIfOff) != 0
+	return effectiveOptions(uint8(s.Options(ctx)), mask, override)&uint8(levelcontroldef.OptionsExecuteIfOff) != 0
 }
 
 // applyLevel moves the speaker to level. withOnOff drives the on/off state
 // along with it: the minimum level turns the speaker off, anything above it
 // turns it on.
-func (s *dimmer) applyLevel(level uint8, withOnOff bool) {
+func (s *dimmer) applyLevel(ctx context.Context, level uint8, withOnOff bool) {
 	level = max(level, s.minLevel)
 	s.mu.Lock()
 	s.level = level
@@ -974,9 +980,9 @@ func (s *dimmer) applyLevel(level uint8, withOnOff bool) {
 	} else {
 		slog.Info(s.kind+".level", attrs...)
 	}
-	s.notify()
+	s.notify(ctx)
 	if withOnOff {
-		s.publishOnOff(on)
+		s.publishOnOff(ctx, on)
 	}
 }
 
@@ -1195,12 +1201,12 @@ func partOf(parent device.Options, key string, conditions ...string) device.Opti
 // PowerSource device-type component, a part of its own carrying the
 // battery, as matter.js composes it (examples/device-smoke-co-alarm,
 // parts: [PowerSourceEndpoint]).
-func (f *fleet) smokeDevice() (*device.SmokeCoAlarm, error) {
-	smoke, err := device.NewSmokeCoAlarm(context.Background(), f.bridged("smoke", f.smoke.name), f.smoke.declaration())
+func (f *fleet) smokeDevice(ctx context.Context) (*device.SmokeCoAlarm, error) {
+	smoke, err := device.NewSmokeCoAlarm(ctx, f.bridged("smoke", f.smoke.name), f.smoke.declaration())
 	if err != nil {
 		return nil, err
 	}
-	battery, err := device.NewPowerSource(context.Background(), f.part("demo:smoke:battery"), batteryDeclaration(f.smoke.battery))
+	battery, err := device.NewPowerSource(ctx, f.part("demo:smoke:battery"), batteryDeclaration(f.smoke.battery))
 	if err != nil {
 		return nil, err
 	}
@@ -1214,8 +1220,8 @@ func (f *fleet) smokeDevice() (*device.SmokeCoAlarm, error) {
 
 // vacuumDevice is the robot with its ServiceArea on the same endpoint
 // (fleet_servicearea.go).
-func (f *fleet) vacuumDevice() (*device.RoboticVacuumCleaner, error) {
-	d, err := device.NewRoboticVacuumCleaner(context.Background(), f.bridged("vacuum", f.vacuum.name),
+func (f *fleet) vacuumDevice(ctx context.Context) (*device.RoboticVacuumCleaner, error) {
+	d, err := device.NewRoboticVacuumCleaner(ctx, f.bridged("vacuum", f.vacuum.name),
 		append(f.vacuum.declarations(), f.vacuumArea.declaration())...)
 	if err != nil {
 		return nil, err
@@ -1227,16 +1233,16 @@ func (f *fleet) vacuumDevice() (*device.RoboticVacuumCleaner, error) {
 
 // numberPowerSources sets each PowerSource part's EndpointList to its own
 // endpoint, once the node has numbered the parts.
-func (f *fleet) numberPowerSources() error {
+func (f *fleet) numberPowerSources(ctx context.Context) error {
 	sources := f.powerSources
 	if f.evse.power != nil {
 		sources = append(sources, f.evse.power)
 	}
 	errs := make([]error, 0, len(sources))
 	for _, ps := range sources {
-		errs = append(errs, powerSourceEndpointList(ps))
+		errs = append(errs, powerSourceEndpointList(ctx, ps))
 	}
-	errs = append(errs, f.bridgeSim.numberPowerSource())
+	errs = append(errs, f.bridgeSim.numberPowerSource(ctx))
 	return errors.Join(errs...)
 }
 
@@ -1246,7 +1252,7 @@ func (f *fleet) numberPowerSources() error {
 // five keep their numbers on a database written by an earlier release of
 // this example. A part follows its device. Call it once: each device
 // holds the servers it is built with.
-func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fleet's literal list, one device per line
+func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //nolint:funlen // the fleet's literal list, one device per line
 	var (
 		out  []node.Endpoint
 		errs []error
@@ -1271,54 +1277,54 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 		}
 		out = append(out, ep)
 	}
-	add(f.light.device(f.bridged("light", f.light.name)))
-	add(device.NewTemperatureSensor(context.Background(), f.bridged("thermometer", "Study Thermometer"), temperatureDeclaration(thermometerCelsius)))
+	add(f.light.device(ctx, f.bridged("light", f.light.name)))
+	add(device.NewTemperatureSensor(ctx, f.bridged("thermometer", "Study Thermometer"), temperatureDeclaration(thermometerCelsius)))
 	valveOpts := f.bridged("valve", f.valve.name)
-	add(device.NewWaterValve(context.Background(), valveOpts, f.valve.declaration(valveOpts.Surface.Extensions.Has(valveRow))))
-	add(device.NewModeSelect(context.Background(), f.bridged("selector", f.selector.name), f.selector.declaration()))
-	add(f.speaker.device(f.bridged("speaker", f.speaker.name)))
+	add(device.NewWaterValve(ctx, valveOpts, f.valve.declaration(valveOpts.Surface.Extensions.Has(valveRow))))
+	add(device.NewModeSelect(ctx, f.bridged("selector", f.selector.name), f.selector.declaration()))
+	add(f.speaker.device(ctx, f.bridged("speaker", f.speaker.name)))
 
-	add(f.ceiling.device(f.bridged("ceiling", f.ceiling.name)))
-	add(device.NewFan(context.Background(), f.bridged("fan", f.fan.name), f.fan.declaration()))
-	add(f.smokeDevice())
-	add(f.pump.device(f.bridged("pump", f.pump.name)))
-	add(f.flow.flowSensor(f.bridged("flow", f.flow.name)))
-	add(f.washer.device(f.bridged("washer", f.washer.name)))
-	add(f.vacuumDevice())
-	add(f.thermostat.device(f.bridged("thermostat", f.thermostat.name)))
-	add(f.blind.device(f.bridged("blind", f.blind.name)))
-	add(device.NewDoorLock(context.Background(), f.bridged("lock", f.lock.name), f.lock.declaration()))
-	add(f.humidity.humiditySensor(f.bridged("humidity", f.humidity.name)))
-	add(f.occupancy.occupancySensor(f.bridged("occupancy", f.occupancy.name)))
-	add(f.contact.device(f.bridged("contact", f.contact.name)))
-	add(f.button.device(f.bridged("button", f.button.name)))
-	add(device.NewAirPurifier(context.Background(), f.bridged("purifier", f.purifier.name), f.purifier.declarations()...))
-	add(f.garage.device(f.bridged("garage", f.garage.name)))
-	add(f.colorLight.device(f.bridged("colorlight", f.colorLight.name)))
+	add(f.ceiling.device(ctx, f.bridged("ceiling", f.ceiling.name)))
+	add(device.NewFan(ctx, f.bridged("fan", f.fan.name), f.fan.declaration()))
+	add(f.smokeDevice(ctx))
+	add(f.pump.device(ctx, f.bridged("pump", f.pump.name)))
+	add(f.flow.flowSensor(ctx, f.bridged("flow", f.flow.name)))
+	add(f.washer.device(ctx, f.bridged("washer", f.washer.name)))
+	add(f.vacuumDevice(ctx))
+	add(f.thermostat.device(ctx, f.bridged("thermostat", f.thermostat.name)))
+	add(f.blind.device(ctx, f.bridged("blind", f.blind.name)))
+	add(device.NewDoorLock(ctx, f.bridged("lock", f.lock.name), f.lock.declaration()))
+	add(f.humidity.humiditySensor(ctx, f.bridged("humidity", f.humidity.name)))
+	add(f.occupancy.occupancySensor(ctx, f.bridged("occupancy", f.occupancy.name)))
+	add(f.contact.device(ctx, f.bridged("contact", f.contact.name)))
+	add(f.button.device(ctx, f.bridged("button", f.button.name)))
+	add(device.NewAirPurifier(ctx, f.bridged("purifier", f.purifier.name), f.purifier.declarations()...))
+	add(f.garage.device(ctx, f.bridged("garage", f.garage.name)))
+	add(f.colorLight.device(ctx, f.bridged("colorlight", f.colorLight.name)))
 	// Refrigerator requires a TemperatureControlledCabinet part: the
 	// compartment is a part of the fridge's endpoint.
-	add(f.fridge.device(f.bridged("fridge", f.fridge.name)))
-	add(f.airQuality.device(f.bridged("airquality", f.airQuality.name)))
-	add(f.heater.device(f.bridged("waterheater", f.heater.name)))
-	add(f.meter.device(f.bridged("meter", f.meter.name)))
-	add(f.dishwasher.device(f.bridged("dishwasher", f.dishwasher.name)))
+	add(f.fridge.device(ctx, f.bridged("fridge", f.fridge.name)))
+	add(f.airQuality.device(ctx, f.bridged("airquality", f.airQuality.name)))
+	add(f.heater.device(ctx, f.bridged("waterheater", f.heater.name)))
+	add(f.meter.device(ctx, f.bridged("meter", f.meter.name)))
+	add(f.dishwasher.device(ctx, f.bridged("dishwasher", f.dishwasher.name)))
 	// Oven requires a TemperatureControlledCabinet part with the Heater
 	// condition: the cavity is a part of the oven's endpoint.
-	add(f.oven.device(f.bridged("oven", f.oven.name)))
-	add(f.microwave.device(f.bridged("microwave", f.microwave.name)))
-	add(f.dryer.device(f.bridged("dryer", f.dryer.name)))
+	add(f.oven.device(ctx, f.bridged("oven", f.oven.name)))
+	add(f.microwave.device(ctx, f.bridged("microwave", f.microwave.name)))
+	add(f.dryer.device(ctx, f.bridged("dryer", f.dryer.name)))
 	// EnergyEvse requires PowerSource, DeviceEnergyManagement and
 	// ElectricalSensor device types: the charger's parts (fleet_evse.go).
-	add(f.evse.device(f.bridged("evse", f.evse.name)))
-	add(f.panel.device(f.bridged("panel", f.panel.name)))
-	add(f.soil.device(f.bridged("soil", f.soil.name)))
-	add(f.energyTariff.device(f.bridged("tariff", f.energyTariff.name)))
-	add(f.electricalMeter.device(f.bridged("electricalmeter", f.electricalMeter.name)))
-	add(f.esa.device(f.bridged("esa", f.esa.name)))
+	add(f.evse.device(ctx, f.bridged("evse", f.evse.name)))
+	add(f.panel.device(ctx, f.bridged("panel", f.panel.name)))
+	add(f.soil.device(ctx, f.bridged("soil", f.soil.name)))
+	add(f.energyTariff.device(ctx, f.bridged("tariff", f.energyTariff.name)))
+	add(f.electricalMeter.device(ctx, f.bridged("electricalmeter", f.electricalMeter.name)))
+	add(f.esa.device(ctx, f.bridged("esa", f.esa.name)))
 	// The media pair (--media, TESTING ONLY) comes last, so every device
 	// above keeps its number with or without it.
 	if f.media != nil {
-		pair, err := f.media.devices()
+		pair, err := f.media.devices(ctx)
 		if err != nil {
 			errs = append(errs, err)
 		}
@@ -1338,7 +1344,7 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 	}
 	// The Joint Fabric administrator (--jointfabric-sim, TESTING ONLY).
 	if f.jointFabric != nil {
-		eps, err := f.jointFabric.devices()
+		eps, err := f.jointFabric.devices(ctx)
 		if err != nil {
 			errs = append(errs, err)
 		}
@@ -1346,7 +1352,7 @@ func (f *fleet) endpoints() ([]node.Endpoint, error) { //nolint:funlen // the fl
 	}
 	// The camera and the chime (--camera-sim, TESTING ONLY) come last.
 	if f.camera != nil {
-		pair, err := f.camera.devices()
+		pair, err := f.camera.devices(ctx)
 		if err != nil {
 			errs = append(errs, err)
 		}

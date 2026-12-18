@@ -40,7 +40,7 @@ func openTestStore(t *testing.T) *store.Store {
 func TestCameraVideoStreamCompatibility(t *testing.T) {
 	t.Parallel()
 	c := newDemoCamera(surface.Policies{}, cameraOptions{}, slog.Default())
-	if _, err := c.devices(); err != nil {
+	if _, err := c.devices(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	port := camVideoPort{c}

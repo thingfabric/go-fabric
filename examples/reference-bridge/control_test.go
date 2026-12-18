@@ -56,7 +56,7 @@ func TestAppPipeCommandsReachTheDevices(t *testing.T) {
 		`not json`,
 	}
 	var logs bytes.Buffer
-	readPipe(f, strings.NewReader(strings.Join(lines, "\n")), slog.New(slog.NewTextHandler(&logs, nil)))
+	readPipe(t.Context(), f, strings.NewReader(strings.Join(lines, "\n")), slog.New(slog.NewTextHandler(&logs, nil)))
 	out := logs.String()
 	if got := strings.Count(out, "apppipe.applied"); got != len(lines)-2 {
 		t.Errorf("%d commands applied, want %d\n%s", got, len(lines)-2, out)
@@ -70,16 +70,16 @@ func TestAppPipeCommandsReachTheDevices(t *testing.T) {
 	if f.contact.state() {
 		t.Error("contact still closed")
 	}
-	if st := f.smoke.SmokeCOState(); !st.Unmounted || st.ExpressedState != smokedef.ExpressedStateInoperative || !st.TestInProgress {
+	if st := f.smoke.SmokeCOState(t.Context()); !st.Unmounted || st.ExpressedState != smokedef.ExpressedStateInoperative || !st.TestInProgress {
 		t.Errorf("smoke alarm after SetUnmounted and LongPress = %+v, want unmounted, inoperative and testing", st)
 	}
-	if !f.lock.IsJammed() {
+	if !f.lock.IsJammed(t.Context()) {
 		t.Error("lock not jammed")
 	}
-	if lvl, _ := f.speaker.CurrentLevel(); lvl != 42 {
+	if lvl, _ := f.speaker.CurrentLevel(t.Context()); lvl != 42 {
 		t.Errorf("speaker level = %d", lvl)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "Bogus"}); !errors.Is(err, errUnknownPipeCommand) {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "Bogus"}); !errors.Is(err, errUnknownPipeCommand) {
 		t.Errorf("unknown command error = %v", err)
 	}
 }
@@ -116,8 +116,8 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 			t.Errorf("trigger 0x%016X: %v", tc.trigger, err)
 			continue
 		}
-		if !tc.check(f.smoke.SmokeCOState()) {
-			t.Errorf("trigger 0x%016X left %+v", tc.trigger, f.smoke.SmokeCOState())
+		if !tc.check(f.smoke.SmokeCOState(t.Context())) {
+			t.Errorf("trigger 0x%016X left %+v", tc.trigger, f.smoke.SmokeCOState(t.Context()))
 		}
 	}
 	for _, generic := range []uint64{triggerGeneric, triggerGenericAlias} {
@@ -128,7 +128,7 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 	if err := f.testEventTrigger(context.Background(), 0x1234); err == nil {
 		t.Error("an unknown trigger was accepted")
 	}
-	if err := f.washer.reportError(opdef.ErrorStateUnableToStartOrResume); err != nil {
+	if err := f.washer.reportError(t.Context(), opdef.ErrorStateUnableToStartOrResume); err != nil {
 		t.Errorf("washer error: %v", err)
 	}
 }
@@ -140,14 +140,14 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 func TestWasherFaultBlocksStart(t *testing.T) {
 	f, _ := startFleetBridge(t)
 	one, zero := uint8(2), uint8(0)
-	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &one}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &one}); err != nil {
 		t.Fatalf("OnFault 2: %v", err)
 	}
 	got, err := f.washer.Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("Start after a fault = %+v, %v; want UnableToStartOrResume", got, err)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &zero}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Generic", Operation: "OnFault", Param: &zero}); err != nil {
 		t.Fatalf("OnFault 0: %v", err)
 	}
 	got, err = f.washer.Start(context.Background())
@@ -165,12 +165,12 @@ func TestSmokeSelfTestEndsOnItsOwn(t *testing.T) {
 		if err := a.SelfTest(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if !a.SmokeCOState().TestInProgress {
+		if !a.SmokeCOState(t.Context()).TestInProgress {
 			t.Fatal("self-test did not start")
 		}
 		time.Sleep(smokeSelfTestDuration)
 		synctest.Wait()
-		if a.SmokeCOState().TestInProgress {
+		if a.SmokeCOState(t.Context()).TestInProgress {
 			t.Fatal("self-test still in progress after its duration")
 		}
 	})
@@ -182,7 +182,7 @@ func TestSmokeSelfTestEndsOnItsOwn(t *testing.T) {
 func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newDemoWasher("cycle")
-		if _, err := w.device(bridged("washer", w.name)); err != nil {
+		if _, err := w.device(t.Context(), bridged("washer", w.name)); err != nil {
 			t.Fatal(err)
 		}
 		events := &eventCapture{}
@@ -194,7 +194,7 @@ func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 		}
 		time.Sleep(washCycleSeconds*time.Second + time.Second)
 		synctest.Wait()
-		if v := w.ops.Get().OperationalState; v != opdef.OperationalStateRunning {
+		if v := w.ops.Get(ctx).OperationalState; v != opdef.OperationalStateRunning {
 			t.Errorf("OperationalState after the countdown = %v, want still Running", v)
 		}
 		// A pause of 10 s counts into the total and into PausedTime.
@@ -208,7 +208,7 @@ func TestWasherStopReportsTheCycleTimes(t *testing.T) {
 		if got, err := w.Stop(ctx); err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 			t.Fatalf("Stop = %+v, %v", got, err)
 		}
-		if v := w.ops.Get().OperationalState; v != opdef.OperationalStateStopped {
+		if v := w.ops.Get(ctx).OperationalState; v != opdef.OperationalStateStopped {
 			t.Errorf("OperationalState after Stop = %v, want Stopped", v)
 		}
 		var done *opdef.OperationCompletionEvent
@@ -232,7 +232,7 @@ type eventCapture struct {
 	data []any
 }
 
-func (c *eventCapture) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (c *eventCapture) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	c.mu.Lock()
 	c.data = append(c.data, data)
 	c.mu.Unlock()
@@ -254,11 +254,11 @@ func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.bind(d)
-	a.update(func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateWarning })
+	a.update(t.Context(), func(s *smokedef.State) { s.SmokeState = smokedef.AlarmStateWarning })
 	if err := a.pressTestButton(context.Background()); err != nil {
 		t.Fatalf("press while alarming: %v", err)
 	}
-	if a.SmokeCOState().TestInProgress {
+	if a.SmokeCOState(t.Context()).TestInProgress {
 		t.Fatal("a self-test started while the alarm sounds")
 	}
 }
@@ -272,7 +272,7 @@ func TestSmokeTestButtonIsIgnoredWhileAlarming(t *testing.T) {
 func TestOvenPipeDrivesTheCavity(t *testing.T) {
 	f, _ := startFleetBridge(t)
 	cavity := f.oven.cavity
-	state := func() opdef.OperationalStateEnum { return cavity.server().Get().OperationalState }
+	state := func() opdef.OperationalStateEnum { return cavity.server().Get(t.Context()).OperationalState }
 	for _, step := range []struct {
 		op   string
 		want opdef.OperationalStateEnum
@@ -282,7 +282,7 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 		{"Resume", opdef.OperationalStateRunning},
 		{"Stop", opdef.OperationalStateStopped},
 	} {
-		if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: step.op}); err != nil {
+		if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: step.op}); err != nil {
 			t.Fatalf("%s: %v", step.op, err)
 		}
 		if got := state(); got != step.want {
@@ -290,31 +290,31 @@ func TestOvenPipeDrivesTheCavity(t *testing.T) {
 		}
 	}
 	fault := uint8(opdef.ErrorStateUnableToStartOrResume)
-	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &fault}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &fault}); err != nil {
 		t.Fatalf("OnFault: %v", err)
 	}
 	if got := state(); got != opdef.OperationalStateError {
 		t.Fatalf("after OnFault: OperationalState = %d, want Error", got)
 	}
-	if e := cavity.server().Get().OperationalError; e.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
+	if e := cavity.server().Get(t.Context()).OperationalError; e.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("OperationalError = %#v, want UnableToStartOrResume", e)
 	}
 	// Start while the fault stands is UnableToStartOrResume, as CHIP's oven
 	// delegate answers (HandleStartStateCallback :139-146; TC-OVENOPSTATE-2.2
 	// step 17); clearing it with OnFault 0 lets Start through.
-	got, err := cavity.cycle().Start(context.Background())
+	got, err := cavity.cycle(t.Context()).Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateUnableToStartOrResume {
 		t.Fatalf("Start under a fault = %+v, %v; want UnableToStartOrResume", got, err)
 	}
 	zero := uint8(opdef.ErrorStateNoError)
-	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &zero}); err != nil {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "OnFault", Param: &zero}); err != nil {
 		t.Fatalf("OnFault 0: %v", err)
 	}
-	got, err = cavity.cycle().Start(context.Background())
+	got, err = cavity.cycle(t.Context()).Start(context.Background())
 	if err != nil || got.ErrorStateId != opdef.ErrorStateNoError {
 		t.Fatalf("Start after the fault cleared = %+v, %v; want NoError", got, err)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "Bake"}); !errors.Is(err, errUnknownPipeCommand) {
+	if err := f.applyPipeCommand(t.Context(), pipeCommand{Name: "OperationalStateChange", Device: "Oven", Operation: "Bake"}); !errors.Is(err, errUnknownPipeCommand) {
 		t.Fatalf("unknown operation: %v, want errUnknownPipeCommand", err)
 	}
 }
@@ -328,7 +328,7 @@ func TestAppPipeSkipsAnOverlongLine(t *testing.T) {
 	long := `{"Name":"SetSensorValue","Device":"humidity","Pad":"` + strings.Repeat("x", 70<<10) + `"}`
 	in := long + "\n" + `{"Name":"SetSensorValue","Device":"humidity","Value":61.5}` + "\n"
 	var logs bytes.Buffer
-	readPipe(f, strings.NewReader(in), slog.New(slog.NewTextHandler(&logs, nil)))
+	readPipe(t.Context(), f, strings.NewReader(in), slog.New(slog.NewTextHandler(&logs, nil)))
 	out := logs.String()
 	if strings.Count(out, "apppipe.error") != 1 || !strings.Contains(out, "longer than") || strings.Count(out, "apppipe.applied") != 1 {
 		t.Fatalf("log:\n%s", out)
@@ -337,7 +337,7 @@ func TestAppPipeSkipsAnOverlongLine(t *testing.T) {
 		t.Errorf("humidity = %v after the overlong line", v)
 	}
 	logs.Reset()
-	readPipe(f, io.MultiReader(strings.NewReader(`{"Name":"Set`), iotest.ErrReader(errors.New("pipe broke"))), slog.New(slog.NewTextHandler(&logs, nil)))
+	readPipe(t.Context(), f, io.MultiReader(strings.NewReader(`{"Name":"Set`), iotest.ErrReader(errors.New("pipe broke"))), slog.New(slog.NewTextHandler(&logs, nil)))
 	if !strings.Contains(logs.String(), "pipe broke") {
 		t.Errorf("the read error was not logged:\n%s", logs.String())
 	}

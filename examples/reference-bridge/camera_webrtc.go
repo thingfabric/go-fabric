@@ -97,8 +97,8 @@ func (c *demoCamera) sessionSignal(id uint16) *camSessionSignal {
 // sessionEnded is the camera-app's CleanupSession (:1021-1050) for the
 // simulation: the session's streams are released and its pending Answer
 // stopped.
-func (c *demoCamera) sessionEnded(id uint16) {
-	c.releaseStreams(id)
+func (c *demoCamera) sessionEnded(ctx context.Context, id uint16) {
+	c.releaseStreams(ctx, id)
 	c.mu.Lock()
 	sig, ok := c.signals[id]
 	delete(c.signals, id)
@@ -133,21 +133,21 @@ func (c *demoCamera) provider() (*wpdef.Server, wpdef.Host, bool) {
 // each of the session's streams is counted up; one the stream management
 // refuses is logged and not counted. What was counted is kept for the
 // release.
-func (c *demoCamera) acquireStreams(id uint16, videos, audios *[]uint16) {
+func (c *demoCamera) acquireStreams(ctx context.Context, id uint16, videos, audios *[]uint16) {
 	host := c.camera.CameraAvStreamManagement().Host()
 	if host == nil {
 		return
 	}
 	var got camSessionStreams
 	for _, a := range deref(audios) {
-		if err := host.UpdateAudioStreamRefCount(a, true); err != nil {
+		if err := host.UpdateAudioStreamRefCount(ctx, a, true); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 			continue
 		}
 		got.audios = append(got.audios, a)
 	}
 	for _, v := range deref(videos) {
-		if err := host.UpdateVideoStreamRefCount(v, true); err != nil {
+		if err := host.UpdateVideoStreamRefCount(ctx, v, true); err != nil {
 			c.logger.Info("camerasim.acquire", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 			continue
 		}
@@ -164,7 +164,7 @@ func (c *demoCamera) acquireStreams(id uint16, videos, audios *[]uint16) {
 // releaseStreams is ReleaseAudioVideoStreams (:1346-1359 →
 // OnTransportReleaseAudioVideoStreams, camera-av-stream-manager.cpp:
 // 1027-1086): the streams the session counted are counted down, once.
-func (c *demoCamera) releaseStreams(id uint16) {
+func (c *demoCamera) releaseStreams(ctx context.Context, id uint16) {
 	c.mu.Lock()
 	got, ok := c.sessionStreams[id]
 	delete(c.sessionStreams, id)
@@ -174,12 +174,12 @@ func (c *demoCamera) releaseStreams(id uint16) {
 		return
 	}
 	for _, a := range got.audios {
-		if err := host.UpdateAudioStreamRefCount(a, false); err != nil {
+		if err := host.UpdateAudioStreamRefCount(ctx, a, false); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("audio", uint64(a)), slog.Any("err", err))
 		}
 	}
 	for _, v := range got.videos {
-		if err := host.UpdateVideoStreamRefCount(v, false); err != nil {
+		if err := host.UpdateVideoStreamRefCount(ctx, v, false); err != nil {
 			c.logger.Info("camerasim.release", slog.Uint64("session", uint64(id)), slog.Uint64("video", uint64(v)), slog.Any("err", err))
 		}
 	}
@@ -228,7 +228,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.lifeContext(), cancel) //nolint:contextcheck // the daemon's life ends the send, not the request's
 	changed := make(chan struct{}, 1)
-	unsubscribe := specserver.Changes(srv.Underlying(), func(contract.Change) {
+	unsubscribe := specserver.Changes(srv.Underlying(), func(context.Context, contract.Change) {
 		select {
 		case changed <- struct{}{}:
 		default:
@@ -296,14 +296,14 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 // asynchronously and releases at once; here the release comes first, so
 // a requestor that reads the counts after End sees them released either
 // way. [camera.Provider.End] takes the session out of CurrentSessions.
-func (c *demoCamera) livestreamPrivacyOn() {
+func (c *demoCamera) livestreamPrivacyOn(ctx context.Context) {
 	_, provider, ok := c.provider()
 	if !ok {
 		return
 	}
 	for _, s := range provider.Sessions() {
-		c.sessionEnded(s.Id)
-		if err := provider.End(c.lifeContext(), s.Id, wpdef.WebRTCEndReasonPrivacyMode); err != nil {
+		c.sessionEnded(ctx, s.Id)
+		if err := provider.End(c.lifeContext(), s.Id, wpdef.WebRTCEndReasonPrivacyMode); err != nil { //nolint:contextcheck // the daemon's life ends the session's end, not the privacy change that asked for it
 			c.logger.Info("camerasim.privacyend", slog.Uint64("session", uint64(s.Id)), slog.Any("err", err))
 		}
 	}

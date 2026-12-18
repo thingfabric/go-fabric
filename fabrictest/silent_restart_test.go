@@ -201,7 +201,7 @@ func subscribedPair(t *testing.T) subscribed {
 	reports := make(chan *interaction.Report, 64)
 	sub, err := fabrictest.Subscribe(ctx, p, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOffPath(ep)}, MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),
-		Updated: func(r *interaction.Report) error { reports <- r; return nil },
+		Updated: func(ctx context.Context, r *interaction.Report) error { reports <- r; return nil },
 		Sustain: true,
 	})
 	if err != nil {
@@ -231,7 +231,7 @@ func waitPersistedSubscription(ctx context.Context, t *testing.T, site *fabricte
 // waitOnReported sets the plug on and waits until a report carried it.
 func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, pl *plug, ep datatype.EndpointNumber, reports chan *interaction.Report) {
 	t.Helper()
-	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
+	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(ctx, true); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	var on bool

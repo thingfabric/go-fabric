@@ -19,7 +19,7 @@ import (
 // wifiEventLog records the WiFiNetworkDiagnostics events.
 type wifiEventLog struct{ events []any }
 
-func (l *wifiEventLog) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
+func (l *wifiEventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID == wifidiagdef.ClusterID {
 		l.events = append(l.events, data)
 	}
@@ -38,7 +38,7 @@ func TestWiFiFlag(t *testing.T) {
 	if n.Root().WiFiNetworkDiagnostics != nil {
 		t.Fatal("WiFiNetworkDiagnostics mounted without --wifi")
 	}
-	if err := plain.applyPipeCommand(pipeCommand{Name: "WiFiDiagnostics", Action: "StepCounters"}); !errors.Is(err, errNoWiFi) {
+	if err := plain.applyPipeCommand(ctx, pipeCommand{Name: "WiFiDiagnostics", Action: "StepCounters"}); !errors.Is(err, errNoWiFi) {
 		t.Errorf("WiFiDiagnostics without --wifi: %v", err)
 	}
 	if err := plain.testEventTrigger(ctx, triggerWiFiDisconnection); err == nil {
@@ -65,7 +65,7 @@ func TestWiFiFlag(t *testing.T) {
 		return v.(uint32)
 	}
 	before := rx()
-	if err := f.applyPipeCommand(pipeCommand{Name: "WiFiDiagnostics", Action: "StepCounters"}); err != nil {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "WiFiDiagnostics", Action: "StepCounters"}); err != nil {
 		t.Fatal(err)
 	}
 	if rx() <= before {
@@ -95,7 +95,7 @@ func TestWiFiFlag(t *testing.T) {
 		{Name: "WiFiDiagnostics", Action: "AssociationFailure", AssociationFailureCause: &cause, Status: &status},
 		{Name: "WiFiDiagnostics", Action: "ConnectionStatus", ConnectionStatus: &conn},
 	} {
-		if err := f.applyPipeCommand(cmd); err != nil {
+		if err := f.applyPipeCommand(ctx, cmd); err != nil {
 			t.Fatalf("%s: %v", cmd.Action, err)
 		}
 	}
@@ -119,7 +119,7 @@ func TestWiFiFlag(t *testing.T) {
 	if !slices.Equal(log.events, want) {
 		t.Errorf("events %+v, want %+v", log.events, want)
 	}
-	if err := f.applyPipeCommand(pipeCommand{Name: "WiFiDiagnostics", Action: "Roam"}); !errors.Is(err, errUnknownPipeCommand) {
+	if err := f.applyPipeCommand(ctx, pipeCommand{Name: "WiFiDiagnostics", Action: "Roam"}); !errors.Is(err, errUnknownPipeCommand) {
 		t.Errorf("unknown action: %v", err)
 	}
 }

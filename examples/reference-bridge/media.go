@@ -244,13 +244,13 @@ func (m *demoMedia) newApp(ctx context.Context) (*device.ContentApp, error) {
 }
 
 // devices is the two media endpoints, built with the pair.
-func (m *demoMedia) devices() ([]node.Endpoint, error) { //nolint:unparam // the fleet's builder (fleet.go endpoints) takes the error
+func (m *demoMedia) devices(ctx context.Context) ([]node.Endpoint, error) { //nolint:unparam // the fleet's builder (fleet.go endpoints) takes the error
 	return []node.Endpoint{m.player, m.app}, nil
 }
 
 // appStatus moves the content app's ApplicationBasic.Status.
-func (m *demoMedia) appStatus(s basicdef.ApplicationStatusEnum) error {
-	return m.app.ApplicationBasic().Set(basicdef.Patch{Status: &s})
+func (m *demoMedia) appStatus(ctx context.Context, s basicdef.ApplicationStatusEnum) error {
+	return m.app.ApplicationBasic().Set(ctx, basicdef.Patch{Status: &s})
 }
 
 // currentApp is the platform's CurrentApp for the test app: its
@@ -265,7 +265,7 @@ func (m *demoMedia) currentApp() *launcherdef.ApplicationEPStruct {
 }
 
 // setPlaybackState is the app pipe's MediaPlaybackState.
-func (m *demoMedia) setPlaybackState(state string) error {
+func (m *demoMedia) setPlaybackState(ctx context.Context, state string) error {
 	states := map[string]mpdef.PlaybackStateEnum{
 		"Playing": mpdef.PlaybackStatePlaying, "Paused": mpdef.PlaybackStatePaused,
 		"NotPlaying": mpdef.PlaybackStateNotPlaying, "Buffering": mpdef.PlaybackStateBuffering,
@@ -274,7 +274,7 @@ func (m *demoMedia) setPlaybackState(state string) error {
 	if !ok {
 		return fmt.Errorf("MediaPlaybackState %q: want Playing, Paused, NotPlaying or Buffering", state)
 	}
-	return m.player.MediaPlayback().Set(mpdef.Patch{CurrentState: &s})
+	return m.player.MediaPlayback().Set(ctx, mpdef.Patch{CurrentState: &s})
 }
 
 // --- the tv-app managers -------------------------------------------------
@@ -539,27 +539,27 @@ func launched() launcherdef.LauncherResponse {
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess, Data: ptr([]byte("data"))}
 }
 
-func (p *tvPlatform) LaunchApp(_ context.Context, st *launcherdef.State, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *tvPlatform) LaunchApp(ctx context.Context, st *launcherdef.State, req launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
 	st.CurrentApp = p.media.currentApp()
-	return launched(), p.media.appStatus(basicdef.ApplicationStatusActiveVisibleFocus)
+	return launched(), p.media.appStatus(ctx, basicdef.ApplicationStatusActiveVisibleFocus)
 }
 
-func (p *tvPlatform) StopApp(_ context.Context, st *launcherdef.State, req launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *tvPlatform) StopApp(ctx context.Context, st *launcherdef.State, req launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
 	st.CurrentApp = nil
-	return launched(), p.media.appStatus(basicdef.ApplicationStatusStopped)
+	return launched(), p.media.appStatus(ctx, basicdef.ApplicationStatusStopped)
 }
 
-func (p *tvPlatform) HideApp(_ context.Context, _ *launcherdef.State, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
+func (p *tvPlatform) HideApp(ctx context.Context, _ *launcherdef.State, req launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
-	return launched(), p.media.appStatus(basicdef.ApplicationStatusActiveHidden)
+	return launched(), p.media.appStatus(ctx, basicdef.ApplicationStatusActiveHidden)
 }
 
 // tvApp is the content app's own ApplicationLauncher: without the platform
@@ -568,16 +568,16 @@ func (p *tvPlatform) HideApp(_ context.Context, _ *launcherdef.State, req launch
 // Success with "data".
 type tvApp struct{ media *demoMedia }
 
-func (a *tvApp) LaunchApp(context.Context, *launcherdef.State, launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
-	return launched(), a.media.appStatus(basicdef.ApplicationStatusActiveVisibleFocus)
+func (a *tvApp) LaunchApp(ctx context.Context, _ *launcherdef.State, _ launcherdef.LaunchAppRequest) (launcherdef.LauncherResponse, error) {
+	return launched(), a.media.appStatus(ctx, basicdef.ApplicationStatusActiveVisibleFocus)
 }
 
-func (a *tvApp) StopApp(context.Context, *launcherdef.State, launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
-	return launched(), a.media.appStatus(basicdef.ApplicationStatusStopped)
+func (a *tvApp) StopApp(ctx context.Context, _ *launcherdef.State, _ launcherdef.StopAppRequest) (launcherdef.LauncherResponse, error) {
+	return launched(), a.media.appStatus(ctx, basicdef.ApplicationStatusStopped)
 }
 
-func (a *tvApp) HideApp(context.Context, *launcherdef.State, launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
-	return launched(), a.media.appStatus(basicdef.ApplicationStatusActiveHidden)
+func (a *tvApp) HideApp(ctx context.Context, _ *launcherdef.State, _ launcherdef.HideAppRequest) (launcherdef.LauncherResponse, error) {
+	return launched(), a.media.appStatus(ctx, basicdef.ApplicationStatusActiveHidden)
 }
 
 // tvInputs is MediaInputManager.cpp: select and rename a listed input

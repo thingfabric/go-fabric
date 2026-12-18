@@ -48,10 +48,10 @@ func TestSubscriptionsActiveGauge(t *testing.T) {
 func TestMetricsRecords(t *testing.T) {
 	t.Parallel()
 	m := fabrictest.NewMetrics()
-	m.Counter(node.MetricIMSent, 2)
-	m.Counter(node.MetricIMSent, 1)
-	m.Gauge(node.MetricSessionsOpen, 3)
-	m.Gauge(node.MetricSessionsOpen, 1)
+	m.Counter(t.Context(), node.MetricIMSent, 2)
+	m.Counter(t.Context(), node.MetricIMSent, 1)
+	m.Gauge(t.Context(), node.MetricSessionsOpen, 3)
+	m.Gauge(t.Context(), node.MetricSessionsOpen, 1)
 	if got := m.Count(node.MetricIMSent); got != 3 {
 		t.Errorf("im.sent = %d, want 3", got)
 	}
