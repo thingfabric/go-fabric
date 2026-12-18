@@ -113,7 +113,9 @@ type CertificateManagement struct {
 	// pub serialises publish: its snapshot under mu and its store are one
 	// step, so a later list is never overwritten by an earlier one (review
 	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu.
+	// before mu. The store goes through a [specserver.Tx] committed after
+	// pub is released (reentry), so a change listener may call the server
+	// back — a command or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
@@ -299,11 +301,13 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 
 // publish stores both lists under ctx, the change's.
 func (c *CertificateManagement) publish(ctx context.Context) {
+	tx := c.srv.Begin(ctx)
+	defer tx.Commit() // after pub's release: see pub
 	c.pub.Lock()
 	defer c.pub.Unlock()
 	var values map[datatype.AttributeID]any
 	c.locked(func() { values = c.listValues() })
-	_ = c.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values(values))
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values))
 }
 
 func cloneRecord(r certificateRecord) certificateRecord {

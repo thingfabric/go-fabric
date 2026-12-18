@@ -112,7 +112,9 @@ type ClientManagement struct {
 	// pub serialises publish: its snapshot under mu and its store are one
 	// step, so a later list is never overwritten by an earlier one (review
 	// finding #12; the form of camera.Provider.change). Lock order: pub
-	// before mu.
+	// before mu. The store goes through a [specserver.Tx] committed after
+	// pub is released (reentry), so a change listener may call the server
+	// back — a command or a host method that publishes takes pub again.
 	pub sync.Mutex
 }
 
@@ -217,11 +219,13 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 
 // publish stores the list under ctx, the change's.
 func (m *ClientManagement) publish(ctx context.Context) {
+	tx := m.srv.Begin(ctx)
+	defer tx.Commit() // after pub's release: see pub
 	m.pub.Lock()
 	defer m.pub.Unlock()
 	var v spec.List[tcldef.TLSEndpointStruct]
 	m.locked(func() { v = m.listValue() })
-	_ = m.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
+	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values{tcldef.AttrProvisionedEndpoints: v})
 }
 
 func cloneEndpoints(r endpointRecord) endpointRecord {
