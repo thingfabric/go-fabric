@@ -137,11 +137,18 @@ func-Parameter in `server_gen.go` außerhalb einer Allow-Liste.
 implizit an Behaviour-Methoden (`Behavior.ts:103-106`) — Parität, hier
 explizit statt per Konvention „letztes Argument“ (`Reactors.ts:305`).
 Voraus: der `$Changed`-Kontext ist in matter.js optional
-(`ActionContext | undefined`, `ClusterEvents.ts:62`), hier nie nil und
-trägt immer die HandlerContext-Werte, auch für Timer- und Host-Änderungen;
+(`ActionContext | undefined`, `ClusterEvents.ts:62`), hier nie nil; an
+den Hooks von Bridge, Node und Controller trägt er die HandlerContext-Werte
+auch für Timer-Änderungen und für Änderungen ohne Request
+(`hostcall.NoRequest`, #811-Review MEDIUM-1), eine Host-Änderung trägt den
+Kontext des Hosts, und ein direkt am Server registrierter Beobachter
+bekommt für eine Änderung ohne Request keine Laufwerte (ein Server hat
+keine);
 ein Reactor dort tritt still der Autorität des Auslösers bei, hier kann er
-es per Konstruktion nicht (K1); matter.js hat kein Abbruchmodell
-(`ActionContext.ts:21-29`), hier gibt es eine Richtung, benannt und getestet.
+es per Konstruktion nicht (K1); matter.js nennt in seinem ActionContext
+kein Abbruchmodell (`ActionContext.ts:21-29` zählt auf, was ein Kontext
+enthält — Autorisierung, Transaktion, Agenten, Nachricht —, ein Abbruch ist
+nicht darunter), hier gibt es eine Richtung, benannt und getestet.
 Nicht voraus: keine gemeinsame Transaktion für Reaktionen (bewusst, K1).
 matterjs-server und die chip-Apps sind für diese Frage nicht verglichen.
 

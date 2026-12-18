@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -371,7 +372,16 @@ func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 // reports NodeList only (MarkNodeListChanged,
 // joint-fabric-datastore-server.cpp:287-291); here every attribute a
 // change touches advances the data version and is reported.
+//
+// ctx is entered (internal/hostcall.Enter) like every host setter's: the
+// save and the change's listeners see it without its cancellation and
+// without a module request value — a context a host hands back from a
+// request's observer takes no share in that request. A command handler
+// that calls an operation stores the same way, as a specserver-backed
+// server's command does (SetAttributesFrom enters). The pushes [Datastore.mutate]
+// returns keep the caller's own context.
 func (d *Datastore) update(ctx context.Context, fn func() error) error {
+	ctx = hostcall.Enter(ctx)
 	d.mu.Lock()
 	err := fn()
 	ids := d.takeDirtyLocked()

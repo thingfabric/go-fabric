@@ -394,10 +394,15 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 // reading stays as it is (chip keeps mTimerStartedTimestamp on a re-arm,
 // OccupancySensingCluster.cpp:253-256). The expiry runs under ctx without
 // its cancellation: the context of the change that armed it.
+//
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
 func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
 	o.gen++
 	if o.timer != nil {
 		o.timer.Stop()
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	gen, armed := o.gen, context.WithoutCancel(ctx)
 	o.timer = o.clock.AfterFunc(d, func() { o.timerFired(armed, gen) })

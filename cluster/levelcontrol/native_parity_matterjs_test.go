@@ -120,12 +120,21 @@ type rampDevice struct {
 	instant bool // every ramp arrives at once
 	src     *levelcontrol.NativeSource
 	notify  []func()
+	// raw holds the registered callbacks, for a test that notifies under
+	// a ctx of its own.
+	raw     []func(context.Context)
 	arrival *time.Timer
+	// honourCtx makes Level answer unknown under an ended ctx, as a
+	// per-read provider may.
+	honourCtx bool
 }
 
-func (d *rampDevice) Level(context.Context) (uint8, bool) {
+func (d *rampDevice) Level(ctx context.Context) (uint8, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.honourCtx && ctx.Err() != nil {
+		return 0, false
+	}
 	return d.level, d.known
 }
 
@@ -191,6 +200,7 @@ func (d *rampDevice) OnMatterValueChanged(ctxCB func(context.Context)) func() {
 	cb := func() { ctxCB(context.Background()) }
 	d.mu.Lock()
 	d.notify = append(d.notify, cb)
+	d.raw = append(d.raw, ctxCB)
 	d.mu.Unlock()
 	return func() {}
 }

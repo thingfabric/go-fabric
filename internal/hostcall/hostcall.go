@@ -54,7 +54,11 @@ type RequestKey interface {
 // emitter, a Sink, a timer the call arms.
 //
 // A nil ctx is treated as [context.Background]. Entering a context that
-// was entered already returns it unchanged. Work under the returned
+// was entered already returns it unchanged, and so does entering
+// [NoRequest] itself (or it detached by [context.WithoutCancel]): the
+// module's deferral of a change no request caused — a Quieter's report —
+// still says so. A context a host derived from [NoRequest] is entered
+// like any other, the mark masked. Work under the returned
 // context may put module values on it again ([context.WithValue]); those
 // are answered as usual, only the ones below the entry are masked.
 func Enter(ctx context.Context) context.Context {
@@ -62,6 +66,9 @@ func Enter(ctx context.Context) context.Context {
 		return context.Background()
 	}
 	if _, ok := ctx.(entered); ok {
+		return ctx
+	}
+	if isBareNoRequest(ctx) {
 		return ctx
 	}
 	return entered{context.WithoutCancel(ctx)}

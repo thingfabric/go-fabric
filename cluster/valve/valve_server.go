@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // maxLevel is the full level, 100 %: the level of an Open without
@@ -556,7 +557,7 @@ func (s *Server) MatterTimeChanged() {
 	if !s.timeSync || s.src == nil {
 		return
 	}
-	ctx := context.Background() // no request: a change of the node's time
+	ctx := hostcall.NoRequest() // no request: a change of the node's time
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
 	matterTime := s.matterTime.Load()

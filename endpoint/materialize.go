@@ -20,6 +20,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -184,8 +185,9 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	if bridged != nil {
 		if ep.Availability != nil {
 			// No request: the probe is read at assembly, and a change is
-			// the host's statement ([Endpoint.SetReachable]).
-			bridged.SetReachable(context.Background(), ep.Availability())
+			// the host's statement ([Endpoint.SetReachable]); the bridge's
+			// hook gives the host the run's values for it.
+			bridged.SetReachable(hostcall.NoRequest(), ep.Availability())
 		}
 		// The endpoint id addresses the ReachableChanged event to the
 		// right (endpoint, cluster, event) triple.

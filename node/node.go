@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	obs "thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/serialqueue"
@@ -2091,8 +2092,15 @@ func (n *Node) Subscriptions() *SubscriptionManager { return n.sec.subs }
 // reaches it the same way from the host, Fabric.leave() (Fabric.ts:423-433),
 // the call the command itself makes (OperationalCredentialsServer.ts:425).
 // An unknown index is [ErrFabricNotFound].
+//
+// It is a host call (concept v15 K1): ctx is entered
+// (internal/hostcall.Enter), so a ctx the host got from a request's
+// observer neither cancels the removal nor gives it a share in that
+// request — its invoking session is not spared, the session close does
+// not wait for its response, and its session turn is not released. The
+// RemoveFabric command takes the command's own path.
 func (n *Node) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
-	return n.root.OperationalCredentials.RemoveFabric(ctx, fabricIndex)
+	return n.root.OperationalCredentials.RemoveFabric(hostcall.Enter(ctx), fabricIndex)
 }
 
 // SetCommissioningBlocked refuses every new commissioning while err is

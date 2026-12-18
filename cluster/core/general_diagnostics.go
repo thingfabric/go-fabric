@@ -1454,9 +1454,9 @@ func enums[E ~uint8](in []uint8) []E {
 // GeneralDiagnosticsServer.ts:469-525 at db021da0).
 func (g *GeneralDiagnostics) interfacesChanged([]string) {
 	g.dataVersion.Bump()
-	// No request: the interface watcher's own poll, and the server has no
-	// run context.
-	g.changes.Notify(context.Background(), gendiagAttrNetworkInterfaces)
+	// No request: the interface watcher's own poll; the bridge's hook
+	// gives the host the run's values for it (hostcall.NoRequest).
+	g.changes.Notify(hostcall.NoRequest(), gendiagAttrNetworkInterfaces)
 }
 
 // logger is the GeneralDiagnostics's logger, slog.Default() until SetLogger gives it one.

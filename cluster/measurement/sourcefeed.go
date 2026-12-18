@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // sourceFeed carries a host's reading into the server that holds the
@@ -79,7 +80,11 @@ func (f *sourceFeed) subscribe(n contract.ChangeNotifier, gen uint64) {
 		}
 		f.mu.Unlock()
 	}()
-	unsub := n.OnMatterValueChanged(func(ctx context.Context) { f.refresh(ctx, gen) })
+	// The notification is a host call: its ctx is entered, so neither the
+	// host's cancellation nor a request value it carries reaches the store
+	// (concept v15 invariant I) — the coalesced store may run after the
+	// host's call has returned.
+	unsub := n.OnMatterValueChanged(func(ctx context.Context) { f.refresh(hostcall.Enter(ctx), gen) })
 	registered = true
 	f.mu.Lock()
 	if f.started && f.gen == gen {
