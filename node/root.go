@@ -246,7 +246,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	opcredsCfg.Store = d.st
 	opcredsCfg.Keystore = cfg.OperationalKeystore
 	opcredsCfg.Context = ctx
-	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg)
+	r.OperationalCredentials, err = mattercore.NewOperationalCredentials(opcredsCfg) //nolint:contextcheck // New's ctx reaches the constructor as opcredsCfg.Context
 	if err != nil {
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
