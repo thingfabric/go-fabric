@@ -58,14 +58,16 @@ type RequestKey interface {
 // [NoRequest] itself (or it detached by [context.WithoutCancel]): the
 // module's deferral of a change no request caused — a Quieter's report —
 // still says so. A context a host derived from [NoRequest] is entered
-// like any other, the mark masked. Work under the returned
+// like any other, the mark masked. A host's values over the module's
+// context ([WithHostValues], a tracer's span) do not count for either
+// test: an entered context with a span is entered. Work under the returned
 // context may put module values on it again ([context.WithValue]); those
 // are answered as usual, only the ones below the entry are masked.
 func Enter(ctx context.Context) context.Context {
 	if ctx == nil {
 		return context.Background()
 	}
-	if _, ok := ctx.(entered); ok {
+	if _, ok := moduleContext(ctx).(entered); ok {
 		return ctx
 	}
 	if isBareNoRequest(ctx) {

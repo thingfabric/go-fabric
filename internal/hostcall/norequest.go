@@ -25,6 +25,8 @@ var (
 	noRequestPtr = reflect.ValueOf(noRequest).Pointer()
 	// withoutCancelType is the type [context.WithoutCancel] returns.
 	withoutCancelType = reflect.TypeOf(context.WithoutCancel(context.Background()))
+	// hostValuesType is the type [WithHostValues] returns.
+	hostValuesType = reflect.TypeOf(hostValues{})
 )
 
 // NoRequest is the context of a change no request caused: an interface
@@ -61,10 +63,20 @@ func IsNoRequest(ctx context.Context) bool {
 // Value with its parent's, so a chain of them ending in noRequest carries
 // the mark and nothing else — a host value or cancellation on the way is
 // another type, and the chain is not bare.
+//
+// A host's values over the module's context ([WithHostValues]: a tracer's
+// span) are peeled the same way, by the module's context they wrap: they
+// are observation, not the host's call (concept v16 rule T3).
 func isBareNoRequest(ctx context.Context) bool {
 	v := reflect.ValueOf(ctx)
-	for v.Type() == withoutCancelType && v.Kind() == reflect.Struct && v.NumField() == 1 && v.Field(0).Kind() == reflect.Interface {
-		v = v.Field(0).Elem() // never nil: WithoutCancel refuses a nil parent
+	for {
+		switch {
+		case v.Type() == withoutCancelType && v.Kind() == reflect.Struct && v.NumField() == 1 && v.Field(0).Kind() == reflect.Interface:
+			v = v.Field(0).Elem() // never nil: WithoutCancel refuses a nil parent
+		case v.Type() == hostValuesType:
+			v = v.Field(0).Elem() // the module's context; WithHostValues never wraps a nil one
+		default:
+			return v.Kind() == reflect.Pointer && v.Pointer() == noRequestPtr
+		}
 	}
-	return v.Kind() == reflect.Pointer && v.Pointer() == noRequestPtr
 }

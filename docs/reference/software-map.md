@@ -102,12 +102,12 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (60)"]
+  L8["support (61)"]
   L7["facade (2)"]
   L6["roles (23)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (165)"]
+  L3["model-and-protocol (166)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
   L0["foundation (27)"]
@@ -115,7 +115,7 @@ flowchart TD
   L8 -->|32| L6
   L8 -->|10| L5
   L8 -->|9| L4
-  L8 -->|169| L3
+  L8 -->|170| L3
   L8 -->|12| L2
   L8 -->|17| L1
   L8 -->|34| L0
@@ -141,7 +141,7 @@ flowchart TD
   L4 -->|118| L0
   L3 -->|22| L2
   L3 -->|12| L1
-  L3 -->|457| L0
+  L3 -->|458| L0
   L2 -->|7| L1
   L2 -->|34| L0
   L1 -->|11| L0
@@ -149,7 +149,7 @@ flowchart TD
 
 ### support
 
-60 packages.
+61 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -178,6 +178,7 @@ flowchart TD
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |
 | `internal/failsafetest` | Package failsafetest is test support for the fail-safe role of the root's GeneralCommissioning server (\[core.FailSafeContext\]): a role whose hooks a test sets, and the servers built with it. |
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
+| `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure (concept v16 rules T6, D). |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, brief CN, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9, concept v6 A.4): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
 | `script/archcheck` | Package archcheck holds the module's layering as a test. |
@@ -309,7 +310,7 @@ flowchart TD
 
 ### model-and-protocol
 
-165 packages.
+166 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -473,6 +474,7 @@ flowchart TD
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
+| `internal/tracing` | Package tracing is the module's side of the tracing port (\[contract.Tracer\], concept v16): a \[Port\] each component holds, which costs a nil check and nothing else when no tracer is attached (rule T5), and the context rule of every span it begins (rule T2): of the context the tracer hands back only the values count, and a module request value is always the module's (\[hostcall.WithHostValues\]). |
 | `internal/valuejson` | Package valuejson renders a decoded TLV value as JSON in matterjs-server's forms — the decode half of controller/client's JSON codec (client.DecodeJSON), shared with the node facade (node.AttributeValue.JSON, node.Event.JSON) so a node and a controller render one value alike. |
 | `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the operands of a conformance node, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
 | `internal/wrapseam` | Package wrapseam carries the one-way seam through which a typed server — the generated &lt;cluster&gt;def.Server — is bound to the cluster server it types: by the device's typed accessors (device.ServerOf and the accessor of each declared cluster), by a generated declaration's hooks, and by this module's tests. |

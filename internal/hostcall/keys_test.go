@@ -56,7 +56,7 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 	}
 
 	var bad, valueImpls []string
-	seen := map[string]bool{}
+	seen, seenHost := map[string]bool{}, map[string]bool{}
 	keys := 0
 	for _, dir := range slices.Sorted(maps.Keys(pkgs)) {
 		for _, use := range pkgs[dir].uses {
@@ -66,6 +66,14 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 			if use.typeName == "" {
 				bad = append(bad, where+": the key is no composite literal of a named type; the guard cannot resolve it")
 				continue
+			}
+			if use.importPath == "" {
+				relDir, _ := filepath.Rel(root, dir)
+				name := filepath.ToSlash(relDir) + "." + use.typeName
+				if _, ok := hostSideKeys[name]; ok {
+					seenHost[name] = true
+					continue
+				}
 			}
 			owner := pkgs[dir]
 			if use.importPath != "" {
@@ -114,6 +122,21 @@ func TestEveryModuleContextKeyIsMarked(t *testing.T) {
 			t.Errorf("contextTypes lists %s, which declares no Value(any) any any more: drop the entry", name)
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(hostSideKeys)) {
+		if !seenHost[name] {
+			t.Errorf("hostSideKeys lists %s, which no context.WithValue of its package uses any more: drop the entry", name)
+		}
+	}
+}
+
+// hostSideKeys are the key types of the module's host-side packages — a
+// tracing adapter, a test's tracer — and why each is a host value: the
+// span a tracer puts on the context it hands back (concept v16 rule T3).
+// It carries no authority, so Enter lets it through; masking it would cut
+// every host callback off its span. A key here is used only in its own
+// package.
+var hostSideKeys = map[string]string{
+	"internal/tracing/tracetest.spanKey": "a test's tracer: the recorded span",
 }
 
 // TestKeyGuardReadsTheShapes holds the guard's reading to the shapes it
@@ -184,6 +207,9 @@ var contextTypes = map[string]string{
 	// The entry itself: masks every RequestKey, answers the rest from its
 	// parent.
 	"internal/hostcall.entered": "masks every module request key",
+	// A host's values over the module's context (WithHostValues):
+	// answers every module request key from the module's context.
+	"internal/hostcall.hostValues": "answers every module request key from the module's context",
 	// Answers no value at all (bridge/bridge_assembly.go announceNewEndpoints):
 	// stricter than Enter.
 	"bridge.withoutValues": "answers nil for every key",
