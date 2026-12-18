@@ -32,9 +32,10 @@ func (latchingMover) Calibrate(context.Context) error                           
 // levelValve is a StateSource with a level and a default open level.
 type levelValve struct{ fakeValve }
 
-func (levelValve) CurrentLevel() (uint8, bool)                      { return 50, true }
-func (levelValve) TargetLevel() (uint8, bool)                       { return 0, false }
-func (levelValve) DefaultOpenLevel() uint8                          { return 100 }
+func (levelValve) CurrentLevel(context.Context) (uint8, bool) { return 50, true }
+
+func (levelValve) TargetLevel(context.Context) (uint8, bool)        { return 0, false }
+func (levelValve) DefaultOpenLevel(context.Context) uint8           { return 100 }
 func (levelValve) SetDefaultOpenLevel(context.Context, uint8) error { return nil }
 
 // TestDeclaredClosureAndValveAheadFeatures: the kit builds the

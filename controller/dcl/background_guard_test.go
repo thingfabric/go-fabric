@@ -26,6 +26,7 @@ func TestBackgroundContextsAreNamed(t *testing.T) {
 		"dcl/certstore.go Close":                    "Close waits for an update in flight after it cancelled the periodic one",
 		"ledger/vendorinfo.go NewVendorInfoService": "the root of the periodic context Close cancels",
 		"updates/manager.go New":                    "the root of the manager's life Close cancels",
+		"updates/observe.go Observe":                "a manager built without a context has no values; context.Background stands in for them (#811)",
 	}
 	seen := map[string]bool{}
 	fset := token.NewFileSet()

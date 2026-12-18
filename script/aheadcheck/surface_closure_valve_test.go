@@ -63,8 +63,9 @@ func (measureValveSource) DefaultOpenDuration(context.Context) (uint32, bool)   
 func (measureValveSource) SetDefaultOpenDuration(context.Context, *uint32) error { return nil }
 func (measureValveSource) Open(context.Context, valvedef.OpenRequest) error      { return nil }
 func (measureValveSource) Close(context.Context) error                           { return nil }
-func (measureValveSource) CurrentLevel() (uint8, bool)                           { return 0, false }
-func (measureValveSource) TargetLevel() (uint8, bool)                            { return 0, false }
+func (measureValveSource) CurrentLevel(context.Context) (uint8, bool) { return 0, false }
+
+func (measureValveSource) TargetLevel(context.Context) (uint8, bool) { return 0, false }
 
 // measureValve builds a WaterValve's ValveConfigurationAndControl through
 // the device layer with the row enabled, with or without Level and

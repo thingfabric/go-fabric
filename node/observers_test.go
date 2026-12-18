@@ -326,6 +326,10 @@ func TestObserversContext(t *testing.T) {
 	if _, err := c.Commission(t.Context()); err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
+	// Stop returns once every queued call ran.
+	if err := n.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	for _, event := range []string{"fabric_added", "commissioning_complete", "session_opened", "window_transition"} {
@@ -344,7 +348,7 @@ func TestObserversContext(t *testing.T) {
 		if surfaceOf(ctx) != "matter" || ctx.Done() != nil {
 			t.Errorf("queued fabric_added: surface %q, cancellable %t; want %q, not cancellable", surfaceOf(ctx), ctx.Done() != nil, "matter")
 		}
-	case <-time.After(10 * time.Second):
+	default:
 		t.Error("queued fabric_added: no call")
 	}
 }

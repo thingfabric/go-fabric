@@ -156,6 +156,7 @@ internal/deepcopy/
 internal/deviceseam/
 internal/exchangeseam/
 internal/facadeseam/
+internal/hostcall/
 internal/idvalue/
 internal/inflight/
 internal/nodeseam/

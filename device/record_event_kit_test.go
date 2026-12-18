@@ -49,13 +49,13 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 			}
 			checked++
 			emitter, ok := srv.(interface {
-				EmitEvent(eventID datatype.EventID, data any) error
+				EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error
 			})
 			if !ok {
 				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterDescribe().ID)
 				continue
 			}
-			if err := emitter.EmitEvent(srv.MatterDescribe().Events[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
+			if err := emitter.EmitEvent(context.Background(), srv.MatterDescribe().Events[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
 				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterDescribe().ID, err)
 			}
 		}

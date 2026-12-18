@@ -200,7 +200,9 @@ func commissionOverBLE(t *testing.T, site *fabrictest.Site, dev *fabrictest.Devi
 		o.Addresses, o.Channel = nil, ch
 		o.WiFiNetwork = &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"}
 		o.OnAttestationFailure = attestation.Accept()
-		o.Progress = func(_ context.Context, s commissioner.Step) { progress(s) }
+		if progress != nil {
+			o.Progress = func(_ context.Context, s commissioner.Step) { progress(s) }
+		}
 	}})
 	return err
 }

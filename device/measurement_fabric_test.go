@@ -48,17 +48,17 @@ type boolReading struct {
 	value bool
 }
 
-func (r boolReading) MatterMeasurementClass() contract.MeasurementClass { return r.class }
-func (r boolReading) MatterBoolValue() (value, observed bool)           { return r.value, true }
+func (r boolReading) MatterMeasurementClass() contract.MeasurementClass      { return r.class }
+func (r boolReading) MatterBoolValue(context.Context) (value, observed bool) { return r.value, true }
 
 type electricalReading struct{ floatReading }
 
-func (electricalReading) ActivePower() (float64, bool) { return 42.5, true }
-func (electricalReading) Voltage() (float64, bool)     { return 230, true }
-func (electricalReading) Current() (float64, bool)     { return 0.2, true }
-func (electricalReading) Frequency() (float64, bool)   { return 50, true }
-func (electricalReading) Energy() (float64, bool)      { return 1.5, true }
-func (electricalReading) HasEnergy() bool              { return true }
+func (electricalReading) ActivePower(context.Context) (float64, bool) { return 42.5, true }
+func (electricalReading) Voltage(context.Context) (float64, bool)     { return 230, true }
+func (electricalReading) Current(context.Context) (float64, bool)     { return 0.2, true }
+func (electricalReading) Frequency(context.Context) (float64, bool)   { return 50, true }
+func (electricalReading) Energy(context.Context) (float64, bool)      { return 1.5, true }
+func (electricalReading) HasEnergy() bool                             { return true }
 
 type soilReading struct{ floatReading }
 

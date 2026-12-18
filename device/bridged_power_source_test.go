@@ -143,7 +143,7 @@ func (b *notifyingBattery) MatterMeasurementClass() contract.MeasurementClass {
 	return contract.MeasurementBattery
 }
 
-func (b *notifyingBattery) MatterFloatValue() (float64, bool) {
+func (b *notifyingBattery) MatterFloatValue(context.Context) (float64, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.level, true
