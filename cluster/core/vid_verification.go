@@ -198,6 +198,10 @@ func vidVerificationTBS(clientChallenge, attChallenge []byte, fabricIndex dataty
 // AttestationChallenge into command handlers.
 type invokeAttestationChallengeKey struct{}
 
+// ModuleRequestKey marks invokeAttestationChallengeKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (invokeAttestationChallengeKey) ModuleRequestKey() {}
+
 // WithInvokeAttestationChallenge returns ctx carrying the attestation
 // challenge of the session the invoke arrived on (Matter §4.13.2.6,
 // matter.js session.attestationChallengeKey); the bridge stamps it when its

@@ -26,6 +26,10 @@ type AfterResponse struct {
 
 type afterResponseKey struct{}
 
+// ModuleRequestKey marks afterResponseKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (afterResponseKey) ModuleRequestKey() {}
+
 // WithAfterResponse attaches a to ctx.
 func WithAfterResponse(ctx context.Context, a *AfterResponse) context.Context {
 	return context.WithValue(ctx, afterResponseKey{}, a)

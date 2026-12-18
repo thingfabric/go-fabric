@@ -286,6 +286,10 @@ func (o *OperationalCredentials) OnAdminEntryInstalled(fn func(entry contract.AC
 // at db021da0.
 type invokeSessionCtxKey struct{}
 
+// ModuleRequestKey marks invokeSessionCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (invokeSessionCtxKey) ModuleRequestKey() {}
+
 // WithInvokeSessionID returns a derived context carrying the operational
 // session ID of the current invoke request. The bridge stamps this before
 // dispatching commands to the IM layer; cluster handlers read it via
@@ -304,6 +308,10 @@ func InvokeSessionIDFromContext(ctx context.Context) datatype.SessionID {
 
 // invokeSessionKeyCtxKey is the context key of [WithInvokeSession].
 type invokeSessionKeyCtxKey struct{}
+
+// ModuleRequestKey marks invokeSessionKeyCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (invokeSessionKeyCtxKey) ModuleRequestKey() {}
 
 // WithInvokeSession returns a derived context carrying an opaque identity of
 // the session the invoke arrived on: a comparable value unique to that

@@ -34,6 +34,10 @@ type CommissioningSession interface {
 // commissioningSessionKey is the context key of [WithCommissioningSession].
 type commissioningSessionKey struct{}
 
+// ModuleRequestKey marks commissioningSessionKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (commissioningSessionKey) ModuleRequestKey() {}
+
 // WithCommissioningSession returns ctx carrying s for the command it
 // serves. The dispatcher stamps it for a command of OperationalCredentials
 // on endpoint 0; a host stamps it only to call its own server as such a

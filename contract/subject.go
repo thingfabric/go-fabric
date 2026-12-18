@@ -140,6 +140,10 @@ func (s Subject) FabricView() (fabric datatype.FabricIndex, filtered, request bo
 // subjectKey is the context key of [WithSubject].
 type subjectKey struct{}
 
+// ModuleRequestKey marks subjectKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (subjectKey) ModuleRequestKey() {}
+
 // WithSubject returns ctx carrying s for the cluster server that serves the
 // request. The endpoint dispatcher stamps it before it calls a server; a
 // host stamps it only to call its own server as a request would — or, with

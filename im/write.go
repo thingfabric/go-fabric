@@ -1006,6 +1006,10 @@ func (tx *WriteTransaction) Release() { tx.releaseHolds(nil) }
 
 type writeTransactionKey struct{}
 
+// ModuleRequestKey marks writeTransactionKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (writeTransactionKey) ModuleRequestKey() {}
+
 // WithWriteTransaction attaches tx to ctx for [HandleWrite].
 func WithWriteTransaction(ctx context.Context, tx *WriteTransaction) context.Context {
 	return context.WithValue(ctx, writeTransactionKey{}, tx)

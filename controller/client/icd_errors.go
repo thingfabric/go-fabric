@@ -89,6 +89,10 @@ var (
 
 type icdAwaitKey struct{}
 
+// ModuleRequestKey marks icdAwaitKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (icdAwaitKey) ModuleRequestKey() {}
+
 // icdAwait is the hold of one interaction: skip, or a timeout override.
 type icdAwait struct {
 	skip    bool

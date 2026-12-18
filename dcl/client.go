@@ -202,6 +202,10 @@ type destinationGuard struct {
 // proxyDialKey is the request context's key of its proxyDial.
 type proxyDialKey struct{}
 
+// ModuleRequestKey marks proxyDialKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (proxyDialKey) ModuleRequestKey() {}
+
 // proxyDial is the dial address of the proxy one request was handed
 // (proxyFor records it); the dial to exactly that address, under that
 // request's context, is the one the guard does not check.

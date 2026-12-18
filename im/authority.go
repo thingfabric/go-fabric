@@ -17,6 +17,10 @@ type AuthorityFunc func(endpoint datatype.EndpointNumber, clusterID datatype.Clu
 
 type authorityCtxKey struct{}
 
+// ModuleRequestKey marks authorityCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (authorityCtxKey) ModuleRequestKey() {}
+
 // WithAuthority stamps the access check of the request ctx belongs to.
 // [HandleInvokeRequest] stamps it before a command runs; a test of a
 // cluster server stamps its own.
@@ -56,6 +60,10 @@ func LookupAuthority(ctx context.Context) (AuthorityFunc, bool) {
 }
 
 type commandPathCtxKey struct{}
+
+// ModuleRequestKey marks commandPathCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (commandPathCtxKey) ModuleRequestKey() {}
 
 // WithCommandPath stamps the concrete path of the command ctx belongs to:
 // the endpoint dispatcher stamps it before a cluster server's MatterInvoke

@@ -23,6 +23,10 @@ import (
 
 type key struct{}
 
+// ModuleRequestKey marks key as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (key) ModuleRequestKey() {}
+
 // With returns a copy of ctx that carries release, the hand-over of the
 // turn of the session whose message the handler under ctx serves. release
 // runs at most once, however often the turn is left; a nil release

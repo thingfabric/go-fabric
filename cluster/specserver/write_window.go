@@ -17,6 +17,10 @@ import (
 // one it was opened inside (writeCommit.parent).
 type commitKey struct{}
 
+// ModuleRequestKey marks commitKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (commitKey) ModuleRequestKey() {}
+
 // writeCommit is one controller write's commit window on a server and
 // its change list: the attributes a Set changed while the write's veto and
 // Sink ran, and the notifications of every store inside the window, told
