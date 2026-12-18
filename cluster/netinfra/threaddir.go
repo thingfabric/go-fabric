@@ -237,6 +237,7 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 			tdir.CmdRemoveNetwork:         s.removeNetwork,
 			tdir.CmdGetOperationalDataset: s.getOperationalDataset,
 		},
+		AroundStore: s.aroundStore,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("netinfra: %w", err)
@@ -673,29 +674,61 @@ func (s *ThreadDirectoryServer) MatterRead(ctx context.Context, attrID datatype.
 // under chip's rule (:139-151), saved through the store as chip writes
 // attribute storage (:150) — a store's error answers FAILURE — then the
 // definition's checks and the host's veto, whose refusal puts the store
-// back; every other attribute is read-only (:97-106).
+// back; every other attribute is read-only (:97-106). The rule and the
+// save run in [ThreadDirectoryServer.aroundStore]; a zero-length value is
+// null (:145-146) before it reaches it.
 //
 // It names the attributes the generated server's write changed on the value it stores.
 func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	if attrID != tdir.AttrPreferredExtendedPanId {
-		return s.srv.MatterWrite(ctx, attrID, value)
+	if b, ok := value.([]byte); ok && attrID == tdir.AttrPreferredExtendedPanId && len(b) == 0 {
+		value = nil
+	}
+	return s.srv.MatterWrite(ctx, attrID, value)
+}
+
+// aroundStore is the server's [specserver.AroundStore]: a controller's
+// write of PreferredExtendedPanID is checked against the table and saved
+// through the store under mu, and mu is held until the value is stored —
+// released in the store's keep step — so no host set or reload stores or
+// saves between the save and the store, and the attribute and the store
+// agree. mu is not held while the write's listeners are told: they are
+// told after keep, once the write left its commit window, so a listener
+// may call the server back (reentry). A write that stores nothing
+// (refused, or the held value) leaves keep unrun; mu is released, and a
+// refusal puts the store back. The host's veto still runs under mu: a
+// veto must not call this server. Every other store passes through.
+func (s *ThreadDirectoryServer) aroundStore(ctx context.Context, call specserver.StoreCall, store func(keep func(stored specserver.Siblings)) error) error {
+	value, ok := call.Values[tdir.AttrPreferredExtendedPanId]
+	if call.Path != specserver.StoreWrite || !ok {
+		return store(nil)
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	held := true
+	defer func() {
+		if held {
+			s.mu.Unlock()
+		}
+	}()
 	stored, err := s.checkPreferredLocked(value)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	undo, err := s.savePreferredLocked(ctx, stored)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	changed, err := s.srv.MatterWrite(ctx, attrID, stored)
+	err = store(func(specserver.Siblings) {
+		held = false
+		s.mu.Unlock()
+	})
 	if err != nil {
+		if !held {
+			s.mu.Lock()
+			held = true
+		}
 		undo()
-		return nil, err
 	}
-	return changed, nil
+	return err
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler

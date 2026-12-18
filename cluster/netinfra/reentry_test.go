@@ -131,3 +131,60 @@ func TestWiFiCredentialObserverChangesThem(t *testing.T) {
 		t.Fatalf("SSID %q, want the observer's", s.SSID())
 	}
 }
+
+// TestThreadDirectoryWriteObserverCallsBack: an observer of a controller's
+// PreferredExtendedPanID write — checked and saved under the server's
+// mutex — calls a host setter that takes the mutex, from inside the change.
+func TestThreadDirectoryWriteObserverCallsBack(t *testing.T) {
+	t.Parallel()
+	s, store := newDirectory(t, 0)
+	ctx := context.Background()
+	mustT(t, store.SaveNetwork(ctx, exPanID1, dataset1))
+	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
+	mustT(t, s.ReloadNetworks(ctx))
+	r := observe(s)
+	r.run(t, "MatterWrite", func(ctx context.Context) error {
+		return s.SetPreferredExtendedPanID(ctx, exPanID2)
+	}, func() error {
+		_, err := s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
+		return err
+	})
+	v, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), tdir.AttrPreferredExtendedPanId)
+	saved, _, err := store.LoadPreferred(ctx)
+	mustT(t, err)
+	if !bytes.Equal(asBytes(v), exPanID2) || !bytes.Equal(saved, exPanID2) {
+		t.Fatalf("PreferredExtendedPanID %X, saved %X, want the observer's %X", v, saved, exPanID2)
+	}
+}
+
+// TestThreadDirectoryWriteAndSetAgree: concurrent controller writes and
+// host sets of PreferredExtendedPanID leave the attribute and the store's
+// saved network the same — the save and the store of each are one step.
+func TestThreadDirectoryWriteAndSetAgree(t *testing.T) {
+	t.Parallel()
+	s, store := newDirectory(t, 0)
+	ctx := context.Background()
+	mustT(t, store.SaveNetwork(ctx, exPanID1, dataset1))
+	mustT(t, store.SaveNetwork(ctx, exPanID2, dataset2))
+	mustT(t, s.ReloadNetworks(ctx))
+	for round := range 200 {
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, _ = s.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1)
+		}()
+		go func() {
+			defer wg.Done()
+			_ = s.SetPreferredExtendedPanID(ctx, exPanID2)
+		}()
+		wg.Wait()
+		v, _ := s.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), tdir.AttrPreferredExtendedPanId)
+		saved, _, err := store.LoadPreferred(ctx)
+		mustT(t, err)
+		if !bytes.Equal(asBytes(v), saved) {
+			t.Fatalf("round %d: PreferredExtendedPanID %X, saved %X", round, v, saved)
+		}
+		mustT(t, s.SetPreferredExtendedPanID(ctx, nil))
+	}
+}
