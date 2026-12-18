@@ -787,14 +787,34 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 			slog.Int("opcode", int(proto.Opcode)))
 		return nil
 	}
+	// A request served is a server span (concept v16 §E), begun before
+	// the decode; without a tracer this is a nil check.
+	if b.tracer.Load() != nil {
+		if name, ok := imServerSpanName(proto.Opcode); ok {
+			return b.serveIMTraced(ctx, name, src, requestHdr, proto, payload, dispatcher)
+		}
+	}
+	return b.serveIMRequest(ctx, src, requestHdr, proto, payload, dispatcher)
+}
 
+// serveIMRequest decodes an IM request that passed handleIMOpcode's gates
+// and dispatches it to its arm against dispatcher.
+func (b *Bridge) serveIMRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
+	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(payload)
 	switch proto.Opcode {
 	case im.OpcodeReadRequest:
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.read_decode", slog.Any("err", err))
+			t.noteDecodeError(err)
 			return b.replyDecodeError(src, requestHdr, proto, "read", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.AttributeRequests)),
+				slog.Int(contract.TraceEventPaths, len(req.EventRequests)),
+				slog.Bool(contract.TraceFabricFiltered, req.FabricFiltered))
 		}
 		return b.dispatchReadRequest(ctx, src, requestHdr, proto, dispatcher, req)
 	case im.OpcodeWriteRequest:
@@ -802,10 +822,18 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
+				t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 				b.suppressStatus(src, requestHdr, proto, "write_decode", contract.StatusInvalidAction)
 				return err
 			}
+			t.noteDecodeError(err)
 			return b.replyDecodeError(src, requestHdr, proto, "write", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Writes)),
+				slog.Bool(contract.TraceTimed, req.TimedRequest),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
 		return b.dispatchWriteRequest(ctx, src, requestHdr, proto, dispatcher, req)
 	case im.OpcodeInvokeRequest:
@@ -813,17 +841,32 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
+				t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 				b.suppressStatus(src, requestHdr, proto, "invoke_decode", contract.StatusInvalidAction)
 				return err
 			}
+			t.noteDecodeError(err)
 			return b.replyDecodeError(src, requestHdr, proto, "invoke", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Invokes)),
+				slog.Bool(contract.TraceTimed, req.TimedRequest),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
 		return b.dispatchInvokeRequest(ctx, src, requestHdr, proto, dispatcher, req)
 	case im.OpcodeSubscribeRequest:
 		req, err := im.UnmarshalSubscribeRequestTLV(dec)
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.subscribe_decode", slog.Any("err", err))
+			t.noteDecodeError(err)
 			return b.replyDecodeError(src, requestHdr, proto, "subscribe", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.AttributeRequests)),
+				slog.Int(contract.TraceEventPaths, len(req.EventRequests)),
+				slog.Bool(contract.TraceFabricFiltered, req.FabricFiltered))
 		}
 		return b.handleSubscribeRequest(ctx, src, requestHdr, proto, req)
 	case im.OpcodeTimedRequest:
@@ -983,7 +1026,10 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 // suppressed Write or Invoke — timed mismatch or timeout, a chunked or
 // batch InvalidAction, a decode failure — is suppressed, as the CHIP SDK
 // 1.6.1 does. Read, Subscribe and Timed requests have no such field.
-func (b *Bridge) replyStatusUnlessSuppressed(suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+//
+// The status is the request's outcome on its span (concept v16 §E).
+func (b *Bridge) replyStatusUnlessSuppressed(ctx context.Context, suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+	b.imTraceOf(ctx).noteStatus(status)
 	if suppress {
 		b.suppressStatus(src, requestHdr, proto, stage, status)
 		return nil
@@ -1250,11 +1296,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // handling of a request throws. Found by the CHIP harness (TC-ACL-2.3 waited
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, op string, decodeErr error) error {
-	status := contract.StatusFailure
-	var sce im.StatusCodeError
-	if errors.As(decodeErr, &sce) {
-		status = sce.MatterStatusCode()
-	}
+	status := decodeErrorStatus(decodeErr)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		return err
@@ -1265,6 +1307,15 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 	}
 	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
 	return decodeErr
+}
+
+// decodeErrorStatus is the status a request that does not decode is
+// answered with ([Bridge.replyDecodeError]).
+func decodeErrorStatus(decodeErr error) contract.Status {
+	if sce, ok := errors.AsType[im.StatusCodeError](decodeErr); ok {
+		return sce.MatterStatusCode()
+	}
+	return contract.StatusFailure
 }
 
 // refuseUnacknowledging applies the two receive rules of an exchange that

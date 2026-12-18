@@ -751,7 +751,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 				// The peer's answer carried no status: the interaction
 				// ends with FAILURE on its own exchange (owner decision
 				// 176; [errChunkAnswerUndecodable]).
-				_ = b.rejectSubscribeStatus(src, requestHdr, proto, "priming_answer_undecodable", contract.StatusFailure)
+				_ = b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "priming_answer_undecodable", contract.StatusFailure)
 			}
 			return err
 		}
@@ -805,6 +805,7 @@ func (b *Bridge) sendSubscribeResponse(
 			maxInt = sub.MaxIntervalCeiling
 		}
 	}
+	b.imTraceOf(ctx).noteSubscription(subID, req.MinIntervalFloor, maxInt)
 	respBody, err := EncodeSubscribeResponse(im.SubscribeResponse{
 		SubscriptionID: subID,
 		MaxInterval:    maxInt,

@@ -448,15 +448,36 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	if advance && change.Origin != contract.OriginControllerWrite {
 		ep.BumpDataVersionOf(clusterID)
 	}
-	for _, attr := range attrIDs {
-		mgr.OnAttributeChanged(im.ConcreteAttributePath{
-			Endpoint: ep.ID, Cluster: clusterID, Attribute: attr,
-			HasEndpoint: true, HasCluster: true, HasAttribute: true,
-		})
+	if b.tracer.Load() != nil {
+		b.markChangedLinked(ctx, mgr, ep.ID, clusterID, attrIDs)
+	} else {
+		for _, attr := range attrIDs {
+			mgr.OnAttributeChanged(im.ConcreteAttributePath{
+				Endpoint: ep.ID, Cluster: clusterID, Attribute: attr,
+				HasEndpoint: true, HasCluster: true, HasAttribute: true,
+			})
+		}
 	}
 	if hook := b.onAttributeChange.Load(); hook != nil {
 		(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
 	}
+}
+
+// markChangedLinked marks the paths of one change dirty, as
+// reportServerChange does without a tracer, and hands the manager ctx —
+// the change's — for the next report of each subscription it marks to
+// link to (concept v16 §E, [subscription.Report.Links]). Only the
+// changes told through a server's notify seam carry a context; the
+// marks a write's or an invoke's commit settles link nothing.
+func (b *Bridge) markChangedLinked(ctx context.Context, mgr *subscription.Manager, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrIDs []datatype.AttributeID) {
+	paths := make([]im.ConcreteAttributePath, len(attrIDs))
+	for i, attr := range attrIDs {
+		paths[i] = im.ConcreteAttributePath{
+			Endpoint: endpoint, Cluster: cluster, Attribute: attr,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		}
+	}
+	mgr.OnAttributesChangedLinked(ctx, paths)
 }
 
 // holdWritten holds a change of attrs of cluster on ep while a

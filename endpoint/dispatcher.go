@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -90,6 +91,9 @@ type TopologyDispatcher struct {
 	// respWriter puts a response on the wire as the bridge does
 	// ([TopologyDispatcher.SetResponseWriter]); nil for none.
 	respWriter atomic.Pointer[im.CommandFieldsWriter]
+	// tracer is the tracing port of the cluster spans
+	// ([TopologyDispatcher.SetTracer]); nil for none.
+	tracer atomic.Pointer[tracing.Port]
 	// timedWrite reports an attribute with the timed access quality; nil
 	// is [schema.IsTimedWrite]. A test sets it: no attribute of the
 	// snapshot at the pin carries the quality. A pointer keeps the
@@ -925,7 +929,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, srv, path, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.trace(), srv, path, fields, d.responseWriter())
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -1072,7 +1076,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 	for _, t := range d.commandTargets(path, authorize) {
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, t.srv, ePath, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.trace(), t.srv, ePath, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)
@@ -1494,27 +1498,28 @@ func attributeListed(srv contract.ClusterServer, attrID datatype.AttributeID) bo
 // sees the value, a write the server refuses puts the store back. The
 // result is [writeOne]'s.
 func (d *TopologyDispatcher) writeStored(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue) im.WriteResult {
+	tr := d.trace()
 	p := d.topology.Persister
 	if p == nil {
-		return writeOne(ctx, srv, path, value)
+		return writeOne(ctx, tr, srv, path, value)
 	}
 	done, err := p.PersistWrite(ctx, ep, srv, path.Attribute, value)
 	if err != nil {
 		return refusedWrite(ctx, path, contract.StatusFailure, pairsignal.OriginServer)
 	}
-	return persistedWrite(ctx, srv, path, value, done)
+	return persistedWrite(ctx, tr, srv, path, value, done)
 }
 
 // persistedWrite is [writeOne] followed by done, the [WritePersister]'s
 // settlement, with whether srv applied the write — also when srv panics,
 // so the persister is never left waiting. A nil done is writeOne alone.
-func persistedWrite(ctx context.Context, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue, done func(applied bool)) im.WriteResult {
+func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue, done func(applied bool)) im.WriteResult {
 	if done == nil {
-		return writeOne(ctx, srv, path, value)
+		return writeOne(ctx, tr, srv, path, value)
 	}
 	applied := false
 	defer func() { done(applied) }()
-	res := writeOne(ctx, srv, path, value)
+	res := writeOne(ctx, tr, srv, path, value)
 	applied = res.Status == contract.StatusSuccess
 	return res
 }
@@ -1531,15 +1536,16 @@ func persistedWrite(ctx context.Context, srv contract.ClusterServer, path im.Con
 // side's command report ([pairsignal.MarkOrigin]): the request check is
 // the validation, the server's error its own or the host's
 // ([markHandlerError]), the response check the server's; the server's
-// run is timed ([pairsignal.BeginHandler]).
-func invokeHeld(ctx context.Context, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
+// run is timed ([pairsignal.BeginHandler]) and, with a tracer on tr, a
+// span of its own ([matterInvokeTraced]).
+func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
 	cmdID := at.Command
 	if err := requestHeld(ctx, srv, cmdID, fields); err != nil {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginValidation)
 		return nil, err
 	}
 	done := pairsignal.BeginHandler(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID))
-	resp, err := srv.MatterInvoke(ctx, cmdID, fields)
+	resp, err := matterInvokeTraced(ctx, tr, srv, at.Endpoint, at.Cluster, cmdID, fields)
 	done()
 	if err != nil {
 		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
@@ -1634,15 +1640,17 @@ func writtenHeld(srv contract.ClusterServer, attrID datatype.AttributeID, value 
 // its verdict in Commit, the server's own — decided inside the write, so a
 // change another writer makes around it never stands in for it: the
 // attributes [contract.ClusterServer.MatterWrite] names, sorted, each
-// once. A refused write carries none, whatever the server named.
-func writeOne(ctx context.Context, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue) im.WriteResult {
+// once. A refused write carries none, whatever the server named. With a
+// tracer on tr the server's write is a span of its own
+// ([matterWriteTraced]).
+func writeOne(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, path im.ConcreteAttributePath, value im.AttributeValue) im.WriteResult {
 	v := value.Value
 	if value.IsNull {
 		v = nil
 	}
 	ctx = contract.WithOrigin(ctx, contract.OriginControllerWrite)
 	done := pairsignal.BeginHandler(ctx, uint16(path.Endpoint), uint32(path.Cluster), uint32(path.Attribute))
-	changed, err := srv.MatterWrite(ctx, path.Attribute, v)
+	changed, err := matterWriteTraced(ctx, tr, srv, path.Endpoint, path.Cluster, path.Attribute, v)
 	done()
 	if err != nil {
 		markHandlerError(ctx, path.Endpoint, path.Cluster, uint32(path.Attribute), err)

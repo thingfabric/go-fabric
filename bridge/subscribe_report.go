@@ -72,6 +72,10 @@ type subTarget struct {
 	// ack but is not handed to the outbound reliable tracker
 	// ([Bridge.sendUnsolicitedIM]).
 	flush bool
+	// trace is the span of the report being sent, nil when none
+	// ([Bridge.sendSubscriptionReport]): the copy a reporter sends with
+	// notes its chunks there. Never stored in the routing table.
+	trace *imTrace
 	// abort, when it closes, ends the wait for the peer's answer to a
 	// chunk of the report being sent ([errChunkWaitAborted]). The ongoing
 	// reporters set it to their context's Done on the copy they send
@@ -139,7 +143,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// db91886c (the keep-alive's `suppressResponse: false`, "Requested so
 	// the peer's INVALID_SUBSCRIPTION answer (Core § 8.5) is read on every
 	// transport") and :976-988 (an error status ends it).
-	freshExch, sent := b.deliverOngoingReport(sub, target, report, &owedReport{paths: paths, generated: generated}, "report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated}, "report")
 	if !sent {
 		return
 	}
@@ -515,12 +519,18 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		return
 	}
 	target.flush = true
+	trace := b.imTraceOf(ctx)
+	trace.noteReports(len(report.Reports), len(report.EventReports))
+	target.trace = trace
 	// ctx ends every chunk's wait, not only the last one's
 	// (awaitFlushedReport): Stop's stopSessionCloseBudget and a fabric
 	// removal's ctx bound the whole flush however many chunks it takes
 	// (review II, R2-P2-dr-req-01).
 	target.abort = ctx.Done()
 	_, freshExch, wait, err := b.sendInitiatedReportArmed(target, report, true)
+	if err != nil && !errors.Is(err, errChunkWaitAborted) {
+		trace.noteFail(err)
+	}
 	if err != nil {
 		if errors.Is(err, errChunkRejected) {
 			b.closeRefusedFlush(sub.ID, 0, err)
@@ -554,6 +564,7 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	// counter→subscription entry is owed: nothing retransmits them, and
 	// their acks find no entry (outboundReliableTracker.Ack is a no-op).
 	b.noteUpdateDelivered(sub.ID, partsListEndpoints(paths), generated)
+	trace.noteExchange(target.sessionID, freshExch)
 	b.rememberReportExchange(sub.ID, target.sessionID, freshExch)
 	b.releaseReportOfClosed(sub)
 	b.logger.DebugContext(ctx, "matter.tx.subscribe.flush",
@@ -562,6 +573,16 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 		slog.Int("reports", len(report.Reports)),
 		slog.Int("exchange_id", int(freshExch)))
 	answer, answered := b.awaitFlushedReport(ctx, "subscribe.flush", target.sessionID, freshExch, wait)
+	switch {
+	case !answered && ctx.Err() == nil: // ctx's end is no verdict on the peer
+		trace.noteFail(fmt.Errorf("%w: exchange %d", errChunkUnanswered, freshExch))
+	case !answered:
+	case answer.undecodable:
+		trace.noteFail(fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, freshExch))
+	case !answer.status.IsSuccess():
+		trace.noteStatus(answer.status)
+		trace.noteFail(fmt.Errorf("%w: %s", errChunkRejected, answer.status))
+	}
 	if answered && !answer.undecodable && !answer.status.IsSuccess() {
 		b.closeRefusedFlush(sub.ID, freshExch, fmt.Errorf("%w: %s", errChunkRejected, answer.status))
 	}
@@ -785,10 +806,19 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // SessionClosed ran before the manager's CloseSession. The subscription
 // closes with its session either way; the count reaches nothing on the
 // wire (review II, DR5b-c1-06).
-func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target subTarget, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
+func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Subscription, target subTarget, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
 	owed.subID = sub.ID
+	// The report's span (concept v16 §E): what it carries, the exchange it
+	// went out on, and — failing it — a send that failed or an update the
+	// peer did not acknowledge.
+	trace := b.imTraceOf(ctx)
+	trace.noteReports(len(report.Reports), len(report.EventReports))
+	target.trace = trace
 	counters, exch, wait, err := b.sendInitiatedReportArmed(target, report, true)
 	if err != nil {
+		if !errors.Is(err, errChunkWaitAborted) {
+			trace.noteFail(err)
+		}
 		switch {
 		case errors.Is(err, errChunkWaitAborted):
 			owed.requeueAborted(sub) // the engine stopped; the peer did nothing wrong
@@ -807,6 +837,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 		return 0, false
 	}
 	owed.exchangeID = exch
+	trace.noteExchange(target.sessionID, exch)
 	b.rememberReportExchange(sub.ID, target.sessionID, exch)
 	key := b.recordOngoingReport(target.sessionID, counters, owed)
 	answer, answered, aborted := b.awaitReportAnswer(target, exch, wait, op)
@@ -817,6 +848,7 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 	if !owed.settled.CompareAndSwap(false, true) {
 		// The ACK pump settled it: the last message ran out of
 		// retransmissions.
+		trace.noteFail(fmt.Errorf("%w: exchange %d", errChunkUnanswered, exch))
 		b.releaseReportOfClosed(sub)
 		return exch, false
 	}
@@ -824,20 +856,29 @@ func (b *Bridge) deliverOngoingReport(sub *subscription.Subscription, target sub
 	case aborted:
 		owed.requeueAborted(sub)
 	case (!answered || answer.undecodable) && b.leftSession(sub.ID, target.sessionID):
-		b.requeueLeftSession(sub, owed, op, fmt.Errorf("%w: exchange %d", errChunkUnanswered, exch))
+		err := fmt.Errorf("%w: exchange %d", errChunkUnanswered, exch)
+		trace.noteFail(err)
+		b.requeueLeftSession(sub, owed, op, err)
 	case answered && answer.undecodable:
 		// No status of the peer's, so no refusal: a failed update, its
 		// data owed again (owner decision 176; [errChunkAnswerUndecodable]).
-		b.noteSubscriptionSendError(sub.ID, op, fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, exch))
+		err := fmt.Errorf("%w: exchange %d", errChunkAnswerUndecodable, exch)
+		trace.noteFail(err)
+		b.noteSubscriptionSendError(sub.ID, op, err)
 		owed.requeue(sub)
 	case answered && status.IsSuccess():
 		b.noteUpdateDelivered(sub.ID, partsListEndpoints(owed.paths), owed.generated)
 		b.releaseReportOfClosed(sub)
 		return exch, true
 	case answered:
-		b.closeRefusedSubscription(sub.ID, exch, fmt.Errorf("%w: %s", errChunkRejected, status))
+		err := fmt.Errorf("%w: %s", errChunkRejected, status)
+		trace.noteStatus(status)
+		trace.noteFail(err)
+		b.closeRefusedSubscription(sub.ID, exch, err)
 	default:
-		b.noteSubscriptionSendError(sub.ID, op, fmt.Errorf("%w: exchange %d", errChunkUnanswered, exch))
+		err := fmt.Errorf("%w: exchange %d", errChunkUnanswered, exch)
+		trace.noteFail(err)
+		b.noteSubscriptionSendError(sub.ID, op, err)
 		owed.requeue(sub)
 	}
 	b.releaseReportOfClosed(sub)
@@ -1149,6 +1190,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 		debugReplyError(b.logger, "chunk_ongoing_report", target.src, err)
 		return nil, nil, err
 	}
+	target.trace.noteChunks(len(chunks))
 	counters = make([]datatype.MessageCounter, 0, len(chunks))
 	ourRole := !target.peerInitiator
 	op := "subscribe.ongoing"

@@ -26,10 +26,11 @@ func (b *Bridge) AttachTracer(t contract.Tracer) {
 	}
 	if t == nil {
 		b.tracer.Store(nil)
-		return
+	} else {
+		p := tracing.New(t)
+		b.tracer.Store(&p)
 	}
-	p := tracing.New(t)
-	b.tracer.Store(&p)
+	b.propagateTracer(t)
 }
 
 // trace returns the attached tracer's port, the zero port when none is.

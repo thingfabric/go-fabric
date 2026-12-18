@@ -225,13 +225,33 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		Group:       contract.GroupSubject{GroupID: msg.GroupID, HasValidMapping: msg.HasValidMapping, Endpoints: msg.Endpoints},
 		LocalNodeID: msg.LocalNodeID,
 	}
+	// A group request served is a server span as a unicast one is
+	// (concept v16 §E), begun before the decode and ended with the
+	// request; without a tracer this is a nil check.
+	if b.tracer.Load() != nil {
+		return b.serveGroupTraced(ctx, msg, proto, bodyOffset, srcIP, src, port, dispatcher, subject)
+	}
+	return b.serveGroupRequest(ctx, msg, proto, bodyOffset, srcIP, src, port, dispatcher, subject)
+}
+
+// serveGroupRequest decodes a group Invoke or Write that passed
+// dispatchGroupMessage's gates and runs it against dispatcher as subject.
+func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
 	var status contract.Status
 	switch proto.Opcode {
 	case im.OpcodeInvokeRequest:
 		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
 		if err != nil {
+			t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 			return fmt.Errorf("group invoke: %w", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Invokes)),
+				slog.Bool(contract.TraceTimed, req.TimedRequest),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
 		report := b.handleGroupInvoke(contract.WithSubject(ctx, subject), dispatcher, subject, req)
 		status = report.Status
@@ -241,7 +261,14 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	case im.OpcodeWriteRequest:
 		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
 		if err != nil {
+			t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 			return fmt.Errorf("group write: %w", err)
+		}
+		if t.recording() {
+			t.span.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Writes)),
+				slog.Bool(contract.TraceTimed, req.TimedRequest),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse))
 		}
 		subject.FabricFiltered = true
 		gctx := im.WithWriteTransaction(contract.WithSubject(ctx, subject), im.NewWriteTransaction(&b.routing.writeHolds))
@@ -262,6 +289,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	default:
 		return nil
 	}
+	t.noteStatus(status)
 	b.logger.DebugContext(ctx, "matter.rx.group",
 		slog.String("src", srcString(src)), slog.Int("fabric_index", int(msg.FabricIndex)),
 		slog.Int("group_id", int(msg.GroupID)), slog.Int("opcode", int(proto.Opcode)),

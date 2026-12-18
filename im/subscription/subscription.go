@@ -5,6 +5,7 @@ package subscription
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -94,6 +95,11 @@ type Subscription struct {
 	// held.
 	deferredUntil time.Time
 	pendingDirty  map[im.ConcreteAttributePath]struct{}
+	// pendingLinks are the contexts of the changes that marked
+	// pendingDirty, at most [maxReportLinks], in the order they came
+	// ([Manager.OnAttributesChangedLinked]); they leave with the dirty
+	// paths, as the links of the report that carries them.
+	pendingLinks []context.Context
 	// owedPaths are the attribute paths of a failed update
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
 	// they do not ask for (review II, F-db021da0-3).
@@ -174,6 +180,32 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 		s.pendingDirty = make(map[im.ConcreteAttributePath]struct{})
 	}
 	s.pendingDirty[path] = struct{}{}
+}
+
+// maxReportLinks bounds the links one report keeps
+// ([Subscription.markDirtyLinked]): the first changes since the last
+// report, so a burst of changes costs a bounded span, not one link each
+// (concept v16 §E).
+const maxReportLinks = 8
+
+// markDirtyLinked is [Subscription.markDirty] for every path of one
+// change, made under link: link is kept for the next report's span while
+// fewer than [maxReportLinks] are. A nil link is kept by none.
+func (s *Subscription) markDirtyLinked(link context.Context, paths []im.ConcreteAttributePath) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	if s.pendingDirty == nil {
+		s.pendingDirty = make(map[im.ConcreteAttributePath]struct{}, len(paths))
+	}
+	for _, p := range paths {
+		s.pendingDirty[p] = struct{}{}
+	}
+	if link != nil && len(s.pendingLinks) < maxReportLinks {
+		s.pendingLinks = append(s.pendingLinks, link)
+	}
 }
 
 // sendIntervalLocked computes the publisher-side heartbeat cadence.
@@ -282,6 +314,7 @@ func (s *Subscription) close() {
 	s.mu.Lock()
 	s.closed = true
 	s.pendingDirty = nil
+	s.pendingLinks = nil
 	s.owedPaths = nil
 	s.wakeReportWaitersLocked()
 	s.mu.Unlock()
@@ -408,6 +441,9 @@ type dueWork struct {
 	// order; paths the changed attribute paths.
 	events []im.EventReport
 	paths  []im.ConcreteAttributePath
+	// links are the contexts of the changes that marked paths
+	// ([Report.Links]).
+	links []context.Context
 	// keepAlive: the send interval has elapsed since the last report, so
 	// a report goes out even when it carries nothing.
 	keepAlive bool
@@ -486,6 +522,7 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 		}
 		s.owedPaths = nil
 		work.paths = s.takeDirtyLocked()
+		work.links, s.pendingLinks = s.pendingLinks, nil
 	}
 	if len(work.events) == 0 && len(work.paths) == 0 && !work.keepAlive {
 		return dueWork{}, false

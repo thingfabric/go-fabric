@@ -197,7 +197,7 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 
 // sendDue sends the report of one pass, work, through send.
 func sendDue(ctx context.Context, sub *Subscription, work dueWork, send ReportSender) {
-	report := Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive}
+	report := Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links}
 	if send(ctx, sub, report) != NothingForSubscriber {
 		return
 	}
