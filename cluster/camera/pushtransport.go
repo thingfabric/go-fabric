@@ -113,6 +113,8 @@ type PushTransport struct {
 	// from their checks through the port to their commit ([serial]); pub
 	// serialises each change of the connection table with its
 	// publication; mu guards the state below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	op       sync.Mutex
 	pub      sync.Mutex
 	mu       sync.Mutex
@@ -205,9 +207,11 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 		return fmt.Errorf("%w: camera: CurrentConnections %T", specserver.ErrInvalidValue, checked)
 	}
 	values[padef.AttrCurrentConnections] = spec.List[padef.TransportConfigurationStruct](nonNil(conns))
+	tx, tell := begin(ctx, p.srv)
+	defer tell() // after pub's release, or op's: see begin
 	p.pub.Lock()
 	defer p.pub.Unlock()
-	if err := p.srv.SetAttributes(ctx, specbase.Values(values)); err != nil {
+	if err := tx.SetAttributes(contract.OriginHostSet, specbase.Values(values)); err != nil {
 		return err
 	}
 	p.mu.Lock()
@@ -284,13 +288,15 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 // table the schema refuses is neither published nor kept (review II,
 // R2-P6-err-1611). The table is published under ctx.
 func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
+	tx, tell := begin(ctx, p.srv)
+	defer tell() // after pub's release, or op's: see begin
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Connections())
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
+	if err := tx.SetAttributes(contract.OriginCommand, specbase.Values{padef.AttrCurrentConnections: spec.List[padef.TransportConfigurationStruct](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()
@@ -812,13 +818,16 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 		// follow-on).
 		return
 	}
-	e.timer = p.clock.AfterFunc(after, func() { p.expire(id, e) })
+	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
 }
 
 // expire is chip's PushAVStreamTransportDeallocateCallback (:262-292):
 // the port deallocates, and on success the connection leaves. An expiry
-// a quiesce, a removal or a later schedule replaced does nothing.
-func (p *PushTransport) expire(id uint16, e *expiry) {
+// a quiesce, a removal or a later schedule replaced does nothing. ctx is
+// the one the expiry was armed under (expiry.ctx).
+func (p *PushTransport) expire(ctx context.Context, id uint16, e *expiry) {
+	ctx, tell := holdOp(ctx)
+	defer tell() // after op's release: see holdOp
 	p.op.Lock()
 	defer p.op.Unlock()
 	p.mu.Lock()
@@ -827,10 +836,10 @@ func (p *PushTransport) expire(id uint16, e *expiry) {
 	if !current {
 		return
 	}
-	if err := p.port.DeallocatePushTransport(e.ctx, id); err != nil {
+	if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
 		return
 	}
-	_ = p.remove(e.ctx, id) // a shorter table the store held before cannot be refused
+	_ = p.remove(ctx, id) // a shorter table the store held before cannot be refused
 }
 
 // remove drops a connection and its expiry under ctx; the caller holds op.

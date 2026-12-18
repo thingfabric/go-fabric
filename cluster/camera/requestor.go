@@ -90,7 +90,9 @@ type Requestor struct {
 	deliver sync.RWMutex
 	// pub serialises the changes of the session table with their
 	// publication; mu guards sessions, the table CurrentSessions reports,
-	// the holds, the waiters and recheck.
+	// the holds, the waiters and recheck. Nothing is told under deliver or
+	// pub (reentry): each change is told after both are released
+	// ([begin], [holdOp]).
 	pub      sync.Mutex
 	mu       sync.Mutex
 	sessions []wrdef.WebRTCSessionStruct
@@ -107,6 +109,11 @@ type Requestor struct {
 	// ended: a committed change of the table, a released hold, a quiesce
 	// (matter.js internal.recheck, :418-422).
 	recheck chan struct{}
+
+	// heldForTests, nil in production, runs under pub once a change is
+	// stored: a test that blocks in it holds the table as a transaction
+	// holds matter.js's lock.
+	heldForTests func()
 }
 
 // signalWaiter is one held signal: the key it waits for, and whether a
@@ -329,6 +336,8 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540). The table is published under ctx.
 func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
+	tx, tell := begin(ctx, r.srv)
+	defer tell() // after pub's release, or op's: see begin
 	r.pub.Lock()
 	defer r.pub.Unlock()
 	next, changed := edit(r.Sessions())
@@ -352,8 +361,11 @@ func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit fun
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := r.srv.SetAttributesKept(ctx, origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := tx.SetAttributesKept(origin, wrdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
+	}
+	if r.heldForTests != nil {
+		r.heldForTests()
 	}
 	return nil
 }
@@ -561,6 +573,9 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 	}
 	var session wrdef.WebRTCSessionStruct
 	found := false
+	// The removal is told after deliver is released (see holdOp), so a
+	// listener may deliver a signal.
+	ctx, tell := holdOp(ctx)
 	r.deliver.Lock()
 	err = r.change(ctx, contract.OriginCommand, func(sessions []wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool) {
 		idx := slices.IndexFunc(sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == key })
@@ -571,6 +586,7 @@ func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
 		return slices.Delete(sessions, idx, idx+1), true
 	})
 	r.deliver.Unlock()
+	tell()
 	if err != nil {
 		return nil, err
 	}

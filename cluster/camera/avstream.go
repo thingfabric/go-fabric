@@ -115,6 +115,8 @@ type AvStream struct {
 	// their commit ([serial]); pub serialises each change of the streams
 	// or the priorities with its publication ([AvStream.change]); mu
 	// guards the streams and the priorities.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	op  sync.Mutex
 	pub sync.Mutex
 	mu  sync.Mutex
@@ -418,6 +420,8 @@ func (a *AvStream) restoreLocked(st avStreamState) {
 // returned (review II, R2-P6-err-1611). The values are published under
 // ctx.
 func (a *AvStream) change(ctx context.Context, origin contract.Origin, edit func() []datatype.AttributeID) error {
+	tx, tell := begin(ctx, a.srv)
+	defer tell() // after pub's release, or op's: see begin
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -439,7 +443,7 @@ func (a *AvStream) change(ctx context.Context, origin contract.Origin, edit func
 			return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 		}
 	}
-	if err := a.srv.SetAttributesFrom(ctx, origin, specbase.Values(a.served(values))); err != nil {
+	if err := tx.SetAttributes(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvStreamManagement: %w", err)
 	}
 	a.mu.Lock()
@@ -577,9 +581,11 @@ func (a *AvStream) SetAttributes(ctx context.Context, patch specserver.Patch) er
 	if setPriorities {
 		rest[csdef.AttrStreamUsagePriorities] = nonNil(priorities)
 	}
+	tx, tell := begin(ctx, a.srv)
+	defer tell() // after pub's release, or op's: see begin
 	a.pub.Lock()
 	defer a.pub.Unlock()
-	if err := a.srv.SetAttributes(ctx, specbase.Values(rest)); err != nil {
+	if err := tx.SetAttributes(contract.OriginHostSet, specbase.Values(rest)); err != nil {
 		return err
 	}
 	if setPriorities {
@@ -640,6 +646,8 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 	if len(streams) == 0 {
 		return nil
 	}
+	tx, tell := begin(ctx, a.srv)
+	defer tell() // after pub's release, or op's: see begin
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -668,7 +676,7 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 	for _, id := range streams {
 		set[id] = held[id]
 	}
-	return a.srv.SetAttributes(ctx, specbase.Values(a.served(set)))
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(a.served(set)))
 }
 
 // checkViewportWith is checkViewport against the sensor and the minimum

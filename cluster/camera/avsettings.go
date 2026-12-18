@@ -110,6 +110,8 @@ type AvSettings struct {
 	// their commit ([serial]); pub serialises each change of the state
 	// with its publication ([AvSettings.change]); mu guards the state
 	// below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	op                     sync.Mutex
 	pub                    sync.Mutex
 	mu                     sync.Mutex
@@ -298,6 +300,8 @@ func (a *AvSettings) restoreLocked(st avSettingsState) {
 // returned, so the server never holds what its attributes do not (review
 // II, R2-P6-err-1611, R2-P6-store-1608).
 func (a *AvSettings) change(ctx context.Context, origin contract.Origin, edit func() []datatype.AttributeID) error {
+	tx, tell := begin(ctx, a.srv)
+	defer tell() // after pub's release, or op's: see begin
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -314,7 +318,7 @@ func (a *AvSettings) change(ctx context.Context, origin contract.Origin, edit fu
 	for _, id := range ids {
 		values[id] = all[id]
 	}
-	if err := a.srv.SetAttributesFrom(ctx, origin, specbase.Values(a.served(values))); err != nil {
+	if err := tx.SetAttributes(origin, specbase.Values(a.served(values))); err != nil {
 		return fmt.Errorf("camera: CameraAvSettingsUserLevelManagement: %w", err)
 	}
 	a.mu.Lock()
