@@ -124,12 +124,14 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 // R2-P6-conc-1621). Every tick runs under ctx, the context the sync was
 // armed under, without its cancellation.
 func (s *CommodityTariffServer) syncTick(ctx context.Context) {
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.syncTimer == nil {
 		return
 	}
-	_ = s.syncTimeLocked(ctx) // chip logs what it returns; there is no caller to answer
+	_ = s.syncTimeLocked(ctx, tx) // chip logs what it returns; there is no caller to answer
 	if s.syncTimer != nil {
 		s.syncTimer.Reset(s.syncEvery)
 	}
@@ -163,12 +165,14 @@ func (*CommodityTariffServer) MatterStart(context.Context) error { return nil }
 // re-arms its deadline (review II, R2-P6-fsm-1607).
 func (s *CommodityTariffServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.SelfHeld.SetEndpoint(endpoint) // stamped first, before the sync acts (appinfra round 3)
+	ctx := context.Background()      // no request: the bridge's reassembly carries no context
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.quiesced {
 		s.quiesced = false
-		ctx := context.Background() // no request: the bridge's reassembly carries no context
-		_ = s.syncTimeLocked(ctx)   // as a tick: there is no caller to answer
+		_ = s.syncTimeLocked(ctx, tx) // as a tick: there is no caller to answer
 		s.startSyncLocked(ctx)
 	}
 }

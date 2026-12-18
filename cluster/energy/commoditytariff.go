@@ -199,6 +199,9 @@ type CommodityTariffServer struct {
 	declared bool
 
 	// mu guards active, assigned, pending, syncTimer and quiesced.
+	// Nothing is told under it, so an observer may call the server back
+	// (specserver.AroundStore's rule, server.go): every store under mu
+	// goes through a [specserver.Tx] committed once mu is released.
 	mu        sync.Mutex
 	syncTimer clock.Timer
 	// quiesced is set by a MatterClose that stopped the sync;
@@ -330,6 +333,10 @@ func (s *CommodityTariffServer) UpdateTariff(ctx context.Context, t Tariff) erro
 // updateTariff is [CommodityTariffServer.UpdateTariff] as a part of the
 // host set tx collects; nil outside one.
 func (s *CommodityTariffServer) updateTariff(ctx context.Context, tx *specserver.Tx, t Tariff) error {
+	if tx == nil { // one of the call's own, told once mu is released (see mu)
+		tx = s.srv.Begin(ctx)
+		defer tx.Commit()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.startSyncLocked(ctx)
@@ -431,6 +438,10 @@ func (s *CommodityTariffServer) ClearTariff(ctx context.Context) error {
 // clearTariff is [CommodityTariffServer.ClearTariff] as a part of the host
 // set tx collects; nil outside one.
 func (s *CommodityTariffServer) clearTariff(ctx context.Context, tx *specserver.Tx) error {
+	if tx == nil { // one of the call's own, told once mu is released (see mu)
+		tx = s.srv.Begin(ctx)
+		defer tx.Commit()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pending = nil
@@ -462,14 +473,16 @@ func (s *CommodityTariffServer) clearTariff(ctx context.Context, tx *specserver.
 // observers see it, and the call is not abortable.
 func (s *CommodityTariffServer) SyncTime(ctx context.Context) error {
 	ctx = hostcall.Enter(ctx)
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu: see mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.syncTimeLocked(ctx)
+	return s.syncTimeLocked(ctx, tx)
 }
 
-// syncTimeLocked is [CommodityTariffServer.SyncTime] under ctx; the caller
-// holds mu.
-func (s *CommodityTariffServer) syncTimeLocked(ctx context.Context) error {
+// syncTimeLocked is [CommodityTariffServer.SyncTime] under ctx, its stores
+// a part of tx; the caller holds mu and commits tx once it released mu.
+func (s *CommodityTariffServer) syncTimeLocked(ctx context.Context, tx *specserver.Tx) error {
 	now, ok := s.nowEpoch()
 	if !ok { // UpdateCurrentAttrs, :928-934
 		return ErrNoTime
@@ -479,7 +492,7 @@ func (s *CommodityTariffServer) syncTimeLocked(ctx context.Context) error {
 		if now >= start {
 			values, assigned := *s.pending, s.assigned
 			s.pending = nil
-			if err := s.finishLocked(ctx, nil, values, assigned); err != nil {
+			if err := s.finishLocked(ctx, tx, values, assigned); err != nil {
 				return err
 			}
 		}
@@ -487,7 +500,7 @@ func (s *CommodityTariffServer) syncTimeLocked(ctx context.Context) error {
 	if !s.active { // UpdateCurrentAttrs answers NOT_FOUND, which :919 ignores
 		return nil
 	}
-	return s.updateCurrentLocked(ctx, nil, now)
+	return s.updateCurrentLocked(ctx, tx, now)
 }
 
 // validateTariff is the per-attribute ValidateNewValue in chip's order
