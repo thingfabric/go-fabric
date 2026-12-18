@@ -92,10 +92,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		DataModelRevision:     new(uint16),
 		VendorName:            new(string),
@@ -173,11 +173,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 24 {
 		t.Errorf("a patch of every field sets %d values, want 24", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -185,24 +185,24 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleKeepActive: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordStartUp(StartUpEvent{})                                  // not in the empty definition's EventList: refused
-	if err := bare.RecordStartUp(StartUpEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordStartUp(t.Context(), StartUpEvent{})                     // not in the empty definition's EventList: refused
+	if err := bare.RecordStartUp(t.Context(), StartUpEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordStartUp on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordShutDown(ShutDownEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordShutDown(ShutDownEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordShutDown(t.Context(), ShutDownEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordShutDown(t.Context(), ShutDownEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordShutDown on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLeave(LeaveEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLeave(LeaveEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLeave(t.Context(), LeaveEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLeave(t.Context(), LeaveEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLeave on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordReachableChanged(ReachableChangedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordReachableChanged(ReachableChangedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordReachableChanged(t.Context(), ReachableChangedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordReachableChanged(t.Context(), ReachableChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordReachableChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordActiveChanged(ActiveChangedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordActiveChanged(ActiveChangedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordActiveChanged(t.Context(), ActiveChangedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordActiveChanged(t.Context(), ActiveChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordActiveChanged on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

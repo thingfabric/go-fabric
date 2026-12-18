@@ -406,6 +406,10 @@ type pinnedACL struct {
 
 type pinnedACLKey struct{}
 
+// ModuleRequestKey marks pinnedACLKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (pinnedACLKey) ModuleRequestKey() {}
+
 // withPinnedACL has every access check made under ctx judge fabricIndex
 // against entries instead of reading the ACL source again.
 func withPinnedACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []contract.ACLEntry) context.Context {

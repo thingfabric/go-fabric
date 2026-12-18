@@ -41,7 +41,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 
 	// A coherent new state the stored range would refuse.
 	s := newSrv(t)
-	if err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
+	if err := s.SetAttributes(context.Background(), specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(150)}); err != nil {
 		t.Errorf("SetAttributes{min 100, max 200, measured 150} over {0, 50, 20}: %v, want nil", err)
 	}
 	if v, _ := s.Value(tm.AttrMeasuredValue); v != int16(150) {
@@ -51,7 +51,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 	// An incoherent new state the stored range would admit: judged as
 	// New judges it, against the patch's own siblings.
 	s = newSrv(t)
-	err := s.SetAttributes(specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
+	err := s.SetAttributes(context.Background(), specbase.Values{tm.AttrMinMeasuredValue: int16(100), tm.AttrMaxMeasuredValue: int16(200), tm.AttrMeasuredValue: int16(20)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes{min 100, max 200, measured 20}: %v, want ErrInvalidValue", err)
 	}
@@ -66,7 +66,7 @@ func TestSetAttributesJudgesBoundsAgainstItsOwnPatch(t *testing.T) {
 
 	// A single Set is still judged against the stored siblings.
 	s = newSrv(t)
-	if err := s.Set(tm.AttrMeasuredValue, int16(51)); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), tm.AttrMeasuredValue, int16(51)); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Set(MeasuredValue 51) in {0, 50}: %v, want ErrInvalidValue", err)
 	}
 }
@@ -94,7 +94,7 @@ func TestIntegerBoundsCompareExactly(t *testing.T) {
 		{1<<62 + 513, false},
 		{-1, false},
 	} {
-		err := s.Set(eem.AttrCumulativeEnergyImported, eem.EnergyMeasurementStruct{Energy: c.energy})
+		err := s.Set(context.Background(), eem.AttrCumulativeEnergyImported, eem.EnergyMeasurementStruct{Energy: c.energy})
 		if (err == nil) != c.ok {
 			t.Errorf("Energy %d against \"0 to 2^62\": %v, want accepted %v", c.energy, err, c.ok)
 		}
@@ -146,10 +146,10 @@ func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 2, disallowed); !errors.Is(err, specserver.ErrConformance) {
 		t.Errorf("controller write of C{A:1, B:2} with LT off: %v, want ErrConformance", err)
 	}
-	if err := s.Set(2, disallowed); !errors.Is(err, specserver.ErrConformance) || !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), 2, disallowed); !errors.Is(err, specserver.ErrConformance) || !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("host Set of C{A:1, B:2} with LT off: %v, want ErrInvalidValue and ErrConformance", err)
 	}
-	if err := s.Set(2, allowed); err != nil {
+	if err := s.Set(context.Background(), 2, allowed); err != nil {
 		t.Errorf("host Set of C{A:1} with LT off: %v, want nil", err)
 	}
 	if _, err := specserver.New(conformanceProbeDefinition(), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{2: disallowed}}); !errors.Is(err, specserver.ErrConformance) {
@@ -161,10 +161,10 @@ func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Initial C{A:1, B:2} with LT on: %v", err)
 	}
-	if err := s.Set(2, allowed); !errors.Is(err, specserver.ErrConformance) {
+	if err := s.Set(context.Background(), 2, allowed); !errors.Is(err, specserver.ErrConformance) {
 		t.Errorf("host Set of C{A:1} with LT on: %v, want ErrConformance (B is mandatory)", err)
 	}
-	if err := s.Set(2, disallowed); err != nil {
+	if err := s.Set(context.Background(), 2, disallowed); err != nil {
 		t.Errorf("host Set of C{A:1, B:2} with LT on: %v, want nil", err)
 	}
 }

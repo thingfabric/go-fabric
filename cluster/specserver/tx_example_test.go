@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -29,7 +30,7 @@ func (f filterMonitor) setChangedAt(tx *specserver.Tx, at uint32) error {
 // Replaced is the host's one set: the filter was replaced at at — both
 // setters' stores committed as one change and one data-version advance.
 func (f filterMonitor) Replaced(at uint32) error {
-	tx := f.srv.Begin()
+	tx := f.srv.Begin(context.Background())
 	defer tx.Commit()
 	if err := f.setCondition(tx, 100); err != nil {
 		return err
@@ -49,7 +50,7 @@ func ExampleServer_Begin() {
 		return
 	}
 	v0 := srv.MatterDataVersion()
-	defer srv.OnAttributeChange(func(c contract.Change) {
+	defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		fmt.Printf("told %v, data version +%d\n", c.Attributes, srv.MatterDataVersion()-v0)
 	})()
 	if err := (filterMonitor{srv}).Replaced(1000); err != nil {

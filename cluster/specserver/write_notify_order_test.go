@@ -27,7 +27,7 @@ type windowSetSink struct {
 }
 
 func (k *windowSetSink) MatterWriteAttribute(context.Context, datatype.AttributeID, any) error {
-	go func() { k.setDone <- k.srv.Set(hepa.AttrCondition, uint8(41)) }()
+	go func() { k.setDone <- k.srv.Set(context.Background(), hepa.AttrCondition, uint8(41)) }()
 	<-k.stored
 	return errors.New("refused")
 }
@@ -62,7 +62,7 @@ func TestSetInAWriteWindowIsToldAfterTheAdvance(t *testing.T) {
 		mu   sync.Mutex
 		seen []datatype.DataVersion
 	)
-	srv.OnAttributeChange(func(ch contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, ch contract.Change) {
 		if slices.Contains(ch.Attributes, hepa.AttrCondition) {
 			mu.Lock()
 			seen = append(seen, srv.MatterDataVersion())

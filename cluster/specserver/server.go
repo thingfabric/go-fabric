@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -51,8 +52,18 @@ var (
 
 // Source is the optional read port for attributes the device owns: a
 // value it answers takes precedence over the server's stored one.
+//
+// MatterAttribute is a provider the host may answer with I/O, so it takes
+// the context of the read, first, with its cancellation (concept v15 §D):
+// an IM read's request context — the accessing subject and the host's
+// HandlerContext values — ends when the request does, or the bridge
+// stops; a read with no request behind it (a typed server's Get, a
+// change's State, a constraint naming a sibling, the comparison with the
+// held value) has the caller's context with the internal subject. A
+// cancelled read is the Source's to answer: a value it cannot read is no
+// answer (false), and the stored value is served.
 type Source interface {
-	MatterAttribute(attrID datatype.AttributeID) (any, bool)
+	MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool)
 }
 
 // Sink is the optional write port: told about every controller write that
@@ -140,7 +151,9 @@ type Config struct {
 // call names the store: its path ([StorePath]) — which the reaction
 // reads instead of inferring it from the origin, as a host may set with
 // any origin, [contract.OriginControllerWrite] included —, its origin and
-// its values. ctx is the write's, [context.Background] for a Set.
+// its values. ctx is the write's — the controller request's — and for a
+// Set the host's, as the module's host-call entry left it: cancel-free,
+// with no module request value (internal/hostcall.Enter).
 //
 // store carries the call out — the checks, the store, the notification,
 // in a [Tx] the collection for its Commit — and returns its error; the
@@ -418,14 +431,14 @@ func (s *Server) bump() { s.tracker().Bump() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
-func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
 
 // OnAttributeReport implements [contract.AttributeReportNotifier]: cb
 // sees the changes that go on the wire — a quieter attribute's by its
 // throttle.
-func (s *Server) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnAttributeReport(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeReport(cb)
 }
 
@@ -445,7 +458,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 		return nil, false
 	}
 	if s.source != nil {
-		if v, ok := s.source.MatterAttribute(attrID); ok {
+		if v, ok := s.source.MatterAttribute(ctx, attrID); ok {
 			return v, true
 		}
 	}
@@ -456,9 +469,9 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 // left them: they are copied under s.mu in one step, as a store writes
 // them ([Server.storeWith]). FeatureMap, ClusterRevision and the served
 // set are fixed at construction; the [Source] answers at the read, ahead
-// of the copy, as MatterRead asks it. The copy is shallow: a stored value is
-// replaced by a store, never changed in place.
-func (s *Server) snapshotRead() func(datatype.AttributeID) (any, bool) {
+// of the copy, as MatterRead asks it, under ctx. The copy is shallow: a
+// stored value is replaced by a store, never changed in place.
+func (s *Server) snapshotRead(ctx context.Context) func(datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	vals := maps.Clone(s.values)
 	s.mu.Unlock()
@@ -470,7 +483,7 @@ func (s *Server) snapshotRead() func(datatype.AttributeID) (any, bool) {
 			return nil, false
 		}
 		if s.source != nil {
-			if v, ok := s.source.MatterAttribute(attrID); ok {
+			if v, ok := s.source.MatterAttribute(ctx, attrID); ok {
 				return v, true
 			}
 		}
@@ -506,11 +519,21 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 	s.mu.Unlock()
 }
 
-// peers resolves a sibling attribute a constraint names.
+// peers resolves a sibling attribute a constraint names at construction,
+// where no call stands behind the read.
 //
-//nolint:contextcheck // a local read: no request's fabric may filter what a constraint resolves against
+//nolint:contextcheck // a local read at construction: no request's fabric may filter what a constraint resolves against
 func (s *Server) peers(attrID datatype.AttributeID) (any, bool) {
 	return s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrID)
+}
+
+// peersIn resolves a sibling attribute a constraint names for a call under
+// ctx — a Set's, a controller write's: a [Source] that answers the sibling
+// reads it under ctx, with the internal subject, as a local read with no
+// accessing fabric to filter what a constraint resolves against.
+func (s *Server) peersIn(ctx context.Context) Siblings {
+	ctx = contract.WithSubject(ctx, contract.InternalSubject())
+	return func(attrID datatype.AttributeID) (any, bool) { return s.MatterRead(ctx, attrID) }
 }
 
 // MatterWrite implements [contract.ClusterServer]: [Elements.ValidateWrite]
@@ -615,7 +638,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 // ([Server.storeWith]); a write that stores nothing runs it not at all.
 func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value any, own *writeCommit, keep func()) (changed []datatype.AttributeID, wrote bool, err error) {
 	at := s.stateGen()
-	v, err := s.judgeWrite(attrID, value)
+	v, err := s.judgeWrite(ctx, attrID, value)
 	if err != nil {
 		return nil, false, err
 	}
@@ -639,7 +662,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 	// one: this check skips only when every answer the server gives equals
 	// the value, so a write it lets through at worst stores an equal value
 	// and answers unchanged.
-	if s.holds(attrID, v) {
+	if s.holds(ctx, attrID, v) {
 		return []datatype.AttributeID{}, false, nil
 	}
 	if err := s.runWriteHooks(ctx, attrID, v); err != nil {
@@ -659,7 +682,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		// A joined write's store: while the commit it joined is open,
 		// its notification joins that commit's ([Server.storeWith]).
 		for {
-			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, nil, &at, keep)
+			all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, nil, &at, keep)
 			if !stale {
 				if notify != nil {
 					notify()
@@ -667,7 +690,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 				return all, true, nil
 			}
 			at = s.stateGen()
-			if _, err := s.judgeWrite(attrID, value); err != nil {
+			if _, err := s.judgeWrite(ctx, attrID, value); err != nil {
 				return nil, false, err
 			}
 		}
@@ -677,7 +700,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		s.commit = nil
 		earlier := own.changed
 		s.mu.Unlock()
-		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, keep)
+		all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, keep)
 		if !stale {
 			if notify != nil {
 				own.notifies = append(own.notifies, notify)
@@ -685,7 +708,7 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 			return all, true, nil
 		}
 		at = s.stateGen()
-		if _, err := s.judgeWrite(attrID, value); err != nil {
+		if _, err := s.judgeWrite(ctx, attrID, value); err != nil {
 			return nil, false, err
 		}
 	}
@@ -693,16 +716,18 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 
 // judgeWrite holds a controller's write of attrID to the definition
 // against the state as it reads now: [Elements.ValidateWrite] and the
-// conformance of a struct's fields; v is the value in its stored form.
-func (s *Server) judgeWrite(attrID datatype.AttributeID, value any) (any, error) {
-	v, err := s.ValidateWrite(attrID, value, s.peers)
+// conformance of a struct's fields; v is the value in its stored form. A
+// sibling a constraint names is read under ctx, the write's.
+func (s *Server) judgeWrite(ctx context.Context, attrID datatype.AttributeID, value any) (any, error) {
+	peers := s.peersIn(ctx)
+	v, err := s.ValidateWrite(attrID, value, peers)
 	if err != nil {
 		return nil, err
 	}
 	// A struct's fields are held to their conformance as well (matter.js
 	// validates the written state,
 	// packages/node/src/behavior/state/validation/ValueValidator.ts:392-467).
-	if err := s.CheckConformance(attrID, value, s.peers); err != nil {
+	if err := s.CheckConformance(attrID, value, peers); err != nil {
 		return nil, err
 	}
 	return stored(s.def.Attribute(attrID).Type, v), nil
@@ -727,8 +752,9 @@ func (s *Server) runWriteHooks(ctx context.Context, attrID datatype.AttributeID,
 
 // holds reports whether the server holds v for attrID: its stored value
 // is v (the comparison [Server.storeWith] makes) and, when a Source answers
-// the attribute, the Source's answer is v too.
-func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
+// the attribute, the Source's answer — read under ctx, the write's — is v
+// too.
+func (s *Server) holds(ctx context.Context, attrID datatype.AttributeID, v any) bool {
 	s.mu.Lock()
 	old, ok := s.values[attrID]
 	s.mu.Unlock()
@@ -736,7 +762,7 @@ func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
 		return false
 	}
 	if s.source != nil {
-		if answer, ok := s.source.MatterAttribute(attrID); ok && !reflect.DeepEqual(answer, v) {
+		if answer, ok := s.source.MatterAttribute(contract.WithSubject(ctx, contract.InternalSubject()), attrID); ok && !reflect.DeepEqual(answer, v) {
 			return false
 		}
 	}
@@ -749,9 +775,16 @@ func (s *Server) holds(attrID datatype.AttributeID, v any) bool {
 // data version and is notified; an equal value changes nothing. For an
 // attribute the [Source] answers, the Source wins on read: Set stores and
 // reports a value no read shows — report such an attribute with
-// [Server.MarkChanged] instead.
-func (s *Server) Set(attrID datatype.AttributeID, value any) error {
-	return s.setAttributesKept(nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
+// [Server.MarkChanged] instead.//
+// ctx is the host's: the call enters it as every host call that changes
+// module state does (internal/hostcall.Enter) — its cancellation and
+// deadline stripped, every module request value masked, so a context a
+// listener or a handler received and handed back makes the call no
+// controller's (owner decision K1). The call is not abortable: a
+// cancelled ctx changes nothing. Its listeners, its reaction
+// ([AroundStore]) and its event emitter see the entered context.
+func (s *Server) Set(ctx context.Context, attrID datatype.AttributeID, value any) error {
+	return s.setAttributesKept(hostcall.Enter(ctx), nil, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: value}, nil)
 }
 
 // SetAttributes is [Server.Set] for several attributes at once: every
@@ -759,9 +792,9 @@ func (s *Server) Set(attrID datatype.AttributeID, value any) error {
 // with one data-version bump and one notification, in id order, as the
 // host's ([contract.OriginHostSet]). The attributes are the ones patch
 // sets ([Patch.AttributeValues]): a cluster's generated Patch, as a
-// [Tx] takes it.
-func (s *Server) SetAttributes(patch Patch) error {
-	return s.SetAttributesFrom(contract.OriginHostSet, patch)
+// [Tx] takes it. ctx is the host's, entered as [Server.Set] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch Patch) error {
+	return s.SetAttributesFrom(ctx, contract.OriginHostSet, patch)
 }
 
 // SetAttributesFrom is [Server.SetAttributes] with the change's origin: a
@@ -783,8 +816,13 @@ func (s *Server) SetAttributes(patch Patch) error {
 // sibling stored meanwhile can refuse the patch (review II,
 // R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
 // answers it; a change of it is the host's and not tracked here.
-func (s *Server) SetAttributesFrom(origin contract.Origin, patch Patch) error {
-	return s.setAttributesKept(nil, origin, patch.AttributeValues(), nil)
+//
+// ctx is the caller's, entered as [Server.Set] enters it: a self-held
+// server that stores a command's result passes the command's context,
+// whose values its listeners then see without the request's own (the
+// origin says it was a command).
+func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, patch Patch) error {
+	return s.setAttributesKept(hostcall.Enter(ctx), nil, origin, patch.AttributeValues(), nil)
 }
 
 // SetAttributesKept is [Server.SetAttributesFrom] for a server that keeps
@@ -816,8 +854,10 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, patch Patch) error {
 // commit's values never become canonical (rollback, :1539-1540). The
 // keep step itself is this module's: a matter.js behavior reads its
 // state from the Datasource and keeps no copy beside it.
-func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep func()) error {
-	return s.setAttributesKept(nil, origin, patch.AttributeValues(), keep)
+//
+// ctx is the caller's, entered as [Server.Set] enters it.
+func (s *Server) SetAttributesKept(ctx context.Context, origin contract.Origin, patch Patch, keep func()) error {
+	return s.setAttributesKept(hostcall.Enter(ctx), nil, origin, patch.AttributeValues(), keep)
 }
 
 // setAttributesKept is [Server.SetAttributesKept] with the values as a
@@ -829,14 +869,15 @@ func (s *Server) SetAttributesKept(origin contract.Origin, patch Patch, keep fun
 // belongs to: the change is stored now and told — and the data version
 // advanced — when the set commits tx ([Server.storeWith]).
 //
-//nolint:contextcheck // a Set carries no request: its reaction gets the background context ([AroundStore])
-func (s *Server) setAttributesKept(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
+// ctx is the entered context of the host call (internal/hostcall.Enter):
+// the reaction, the siblings' reads and the listeners see it.
+func (s *Server) setAttributesKept(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
 	path := StoreSet
 	if tx != nil {
 		path = StoreTx
 	}
-	return s.around(context.Background(), path, origin, values, func(reaction func()) error {
-		return s.storeSet(tx, origin, values, keepBoth(keep, reaction))
+	return s.around(ctx, path, origin, values, func(reaction func()) error {
+		return s.storeSet(ctx, tx, origin, values, keepBoth(keep, reaction))
 	})
 }
 
@@ -909,8 +950,8 @@ func (s *Server) heldLocked(attrID datatype.AttributeID) (any, bool) {
 
 // storeSet is [Server.setAttributesKept] inside the server's
 // [Config.AroundStore]: the checks, the judgement against the state, the
-// store.
-func (s *Server) storeSet(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
+// store, under ctx.
+func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
@@ -921,11 +962,12 @@ func (s *Server) storeSet(tx *changetx.Tx, origin contract.Origin, values map[da
 	}
 	// The siblings a bound, an "in" constraint or a field's conformance
 	// reads are the state with this change applied.
+	read := s.peersIn(ctx)
 	pending := func(attrID datatype.AttributeID) (any, bool) {
 		if v, ok := checked[attrID]; ok {
 			return v, true
 		}
-		return s.peers(attrID)
+		return read(attrID)
 	}
 	for {
 		at := s.stateGen()
@@ -937,7 +979,7 @@ func (s *Server) storeSet(tx *changetx.Tx, origin contract.Origin, values map[da
 		if s.judgedForTests != nil {
 			s.judgedForTests()
 		}
-		if s.storeAt(tx, origin, checked, at, keep) {
+		if s.storeAt(ctx, tx, origin, checked, at, keep) {
 			return nil
 		}
 	}
@@ -1063,8 +1105,8 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 // without an earlier list); false, with nothing stored, when a change was
 // stored since. keep, when not nil, runs between the store and the
 // notification, under the server's lock ([Server.SetAttributesKept]).
-func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func()) bool {
-	_, notify, stale := s.storeWith(tx, origin, values, nil, &at, keep)
+func (s *Server) storeAt(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func()) bool {
+	_, notify, stale := s.storeWith(ctx, tx, origin, values, nil, &at, keep)
 	if stale {
 		return false
 	}
@@ -1122,7 +1164,12 @@ func (s *Server) told(notify func()) {
 // quieter throttles run after tx told its listeners, and the version
 // advances once when tx closes, before any listener is told — one host
 // set, one advance (F-db91886c-10).
-func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, keep func()) (all []datatype.AttributeID, notify func(), stale bool) {
+//
+// ctx is the change's — the controller write's, or the host call's as
+// entered — and the listeners are told under it, wherever notify runs (an
+// open commit tells it from the write's goroutine); a quieter attribute's
+// deferred report goes out under it too.
+func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, keep func()) (all []datatype.AttributeID, notify func(), stale bool) {
 	type quietChange struct {
 		qa              *quietAttr
 		wasNull, isNull bool
@@ -1166,16 +1213,16 @@ func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[d
 		}
 		notify = func() {
 			if len(plain) == len(changed) {
-				sink.NotifyFrom(origin, changed...)
+				sink.NotifyFrom(ctx, origin, changed...)
 				return
 			}
-			sink.ChangedFrom(origin, changed...)
+			sink.ChangedFrom(ctx, origin, changed...)
 			if len(plain) > 0 {
-				sink.ReportFrom(origin, plain...)
+				sink.ReportFrom(ctx, origin, plain...)
 			}
 			for _, id := range changed {
 				if c, ok := quiets[id]; ok {
-					after(func() { c.qa.q.Changed(c.wasNull, c.isNull) })
+					after(func() { c.qa.q.Changed(ctx, c.wasNull, c.isNull) })
 				}
 			}
 		}
@@ -1365,8 +1412,15 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // ([Server.SetEndpoint]) — it is never emitted on endpoint 0 in its place
 // — and while it has no emitter: before mounting, or after the bridge
 // withdrew it from a server that left the topology
-// (SetMatterEventEmitter(nil)).
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
+// (SetMatterEventEmitter(nil)).//
+// ctx is the host's: the call enters it as every host call that changes
+// module state does (internal/hostcall.Enter) — its cancellation and
+// deadline stripped, every module request value masked, so a context a
+// listener or a handler received and handed back makes the call no
+// controller's (owner decision K1). The call is not abortable: a
+// cancelled ctx changes nothing. The event emitter — the event log
+// and every event observer behind it — sees the entered context.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
 	}
@@ -1376,15 +1430,15 @@ func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotMounted, s.def.Name, eventID)
 	}
-	emitter.MatterEmitEvent(endpoint, s.def.ID, eventID, data, s.EventPriority(eventID))
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, s.def.ID, eventID, data, s.EventPriority(eventID))
 	return nil
 }
 
 // emitOn emits eventID on endpoint with the priority the definition gives
 // it. An event outside EventList is an error ([ErrNotEmitted]); without
 // an emitter the event is dropped. It is [SelfHeld.Emit]'s
-// ([EventEmitting]).
-func (s *Server) emitOn(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
+// ([EventEmitting]); ctx is the emitting work's, handed to the emitter.
+func (s *Server) emitOn(ctx context.Context, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
 	}
@@ -1392,7 +1446,7 @@ func (s *Server) emitOn(endpoint datatype.EndpointNumber, eventID datatype.Event
 	emitter := s.emitter
 	s.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, s.def.ID, eventID, data, s.EventPriority(eventID))
+		emitter.MatterEmitEvent(ctx, endpoint, s.def.ID, eventID, data, s.EventPriority(eventID))
 	}
 	return nil
 }

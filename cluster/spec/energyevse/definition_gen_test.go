@@ -111,10 +111,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		State:                    new(spec.Nullable[StateEnum]),
 		SupplyState:              new(SupplyStateEnum),
@@ -228,11 +228,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 23 {
 		t.Errorf("a patch of every field sets %d values, want 23", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -258,28 +258,28 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleClearTargets: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordEvConnected(EvConnectedEvent{})                          // not in the empty definition's EventList: refused
-	if err := bare.RecordEvConnected(EvConnectedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEvConnected(t.Context(), EvConnectedEvent{})             // not in the empty definition's EventList: refused
+	if err := bare.RecordEvConnected(t.Context(), EvConnectedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEvConnected on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordEvNotDetected(EvNotDetectedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEvNotDetected(EvNotDetectedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEvNotDetected(t.Context(), EvNotDetectedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordEvNotDetected(t.Context(), EvNotDetectedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEvNotDetected on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordEnergyTransferStarted(EnergyTransferStartedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEnergyTransferStarted(EnergyTransferStartedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEnergyTransferStarted(t.Context(), EnergyTransferStartedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordEnergyTransferStarted(t.Context(), EnergyTransferStartedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEnergyTransferStarted on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordEnergyTransferStopped(EnergyTransferStoppedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEnergyTransferStopped(EnergyTransferStoppedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordEnergyTransferStopped(t.Context(), EnergyTransferStoppedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordEnergyTransferStopped(t.Context(), EnergyTransferStoppedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEnergyTransferStopped on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordFault(FaultEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordFault(FaultEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordFault(t.Context(), FaultEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordFault(t.Context(), FaultEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordFault on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordRfid(RfidEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRfid(RfidEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordRfid(t.Context(), RfidEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordRfid(t.Context(), RfidEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRfid on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

@@ -91,10 +91,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		PhaseList:            new(spec.Nullable[[]string]),
 		CurrentPhase:         new(spec.Nullable[uint8]),
@@ -153,11 +153,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrOperationalStateList].(spec.List[operationalstate.OperationalStateStruct]); !ok {
 		t.Errorf("OperationalStateList is stored as %T, want its spec.List", values[AttrOperationalStateList])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -182,12 +182,12 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleResume: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordOperationalError(OperationalErrorEvent{})                // not in the empty definition's EventList: refused
-	if err := bare.RecordOperationalError(OperationalErrorEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordOperationalError(t.Context(), OperationalErrorEvent{})   // not in the empty definition's EventList: refused
+	if err := bare.RecordOperationalError(t.Context(), OperationalErrorEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordOperationalError on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordOperationCompletion(OperationCompletionEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordOperationCompletion(OperationCompletionEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordOperationCompletion(t.Context(), OperationCompletionEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordOperationCompletion(t.Context(), OperationCompletionEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordOperationCompletion on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.

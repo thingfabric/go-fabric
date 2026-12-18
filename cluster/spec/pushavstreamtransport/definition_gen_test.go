@@ -125,10 +125,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		SupportedFormats:   new([]SupportedFormatStruct),
 		CurrentConnections: new([]TransportConfigurationStruct),
@@ -168,11 +168,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrCurrentConnections].(spec.List[TransportConfigurationStruct]); !ok {
 		t.Errorf("CurrentConnections is stored as %T, want its spec.List", values[AttrCurrentConnections])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -198,13 +198,13 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandleFindTransport: a command the server does not accept was registered")
 	}
-	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordPushTransportBegin(PushTransportBeginEvent{})            // not in the empty definition's EventList: refused
-	if err := bare.RecordPushTransportBegin(PushTransportBeginEvent{}); err != specserver.ErrNoEvents {
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordPushTransportBegin(t.Context(), PushTransportBeginEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPushTransportBegin(t.Context(), PushTransportBeginEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPushTransportBegin on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPushTransportEnd(PushTransportEndEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPushTransportEnd(PushTransportEndEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPushTransportEnd(t.Context(), PushTransportEndEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPushTransportEnd(t.Context(), PushTransportEndEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPushTransportEnd on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

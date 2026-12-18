@@ -561,18 +561,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -581,17 +596,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -809,70 +826,86 @@ func (s *Server) HandleClearAliroReaderConfig(fn func(ctx context.Context, req C
 // RecordDoorLockAlarm records the DoorLockAlarm event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordDoorLockAlarm(data DoorLockAlarmEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordDoorLockAlarm(ctx context.Context, data DoorLockAlarmEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventDoorLockAlarm, data)
+	return em.EmitEvent(ctx, EventDoorLockAlarm, data)
 }
 
 // RecordDoorStateChange records the DoorStateChange event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordDoorStateChange(data DoorStateChangeEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordDoorStateChange(ctx context.Context, data DoorStateChangeEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventDoorStateChange, data)
+	return em.EmitEvent(ctx, EventDoorStateChange, data)
 }
 
 // RecordLockOperation records the LockOperation event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLockOperation(data LockOperationEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLockOperation(ctx context.Context, data LockOperationEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventLockOperation, data)
+	return em.EmitEvent(ctx, EventLockOperation, data)
 }
 
 // RecordLockOperationError records the LockOperationError event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLockOperationError(data LockOperationErrorEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLockOperationError(ctx context.Context, data LockOperationErrorEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventLockOperationError, data)
+	return em.EmitEvent(ctx, EventLockOperationError, data)
 }
 
 // RecordLockUserChange records the LockUserChange event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLockUserChange(data LockUserChangeEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLockUserChange(ctx context.Context, data LockUserChangeEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventLockUserChange, data)
+	return em.EmitEvent(ctx, EventLockUserChange, data)
 }
 
 // Host is the DoorLock kit server's host methods: the ones Set, Get and
 // the typed handlers do not reach (cluster/lock DoorLockServer).
+//
+// A method that changes the server's state takes the host's ctx first
+// and enters it as Set does — its cancellation and deadline stripped,
+// every module request value masked — so the change's observers and
+// events see the entered context; it is not abortable. An accessor, a
+// configuration setter and Close take none.
 type Host interface {
 	// SetDoorState records the door's state (DPS) and emits
 	// DoorStateChange; DoorOpen and DoorClosed count in DoorOpenEvents
 	// and DoorClosedEvents when they are served.
-	SetDoorState(state DoorStateEnum) error
+	SetDoorState(ctx context.Context, state DoorStateEnum) error
 	// Users returns a copy of the user database.
 	Users() []store.DoorLockUser
 }
@@ -907,9 +940,14 @@ func (s *Server) Host() Host {
 // performs: the cluster contract carries no priority, so a host
 // whose command queue ranks by urgency names the value it wants
 // inside the operation.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type StateSource interface {
-	IsJammed() bool
-	IsLocked() (locked, observed bool)
+	IsJammed(ctx context.Context) bool
+	IsLocked(ctx context.Context) (locked, observed bool)
 	// LockDoor performs the LockDoor command.
 	LockDoor(ctx context.Context) error
 	// UnlockDoor performs the UnlockDoor command.
@@ -924,6 +962,11 @@ type StateSource interface {
 // (cluster/lock AuthStore). CreateSetting creates the credential
 // key atomically (store.Settings), so locks that start together on
 // one store end on one key.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type AuthStore interface {
 	GetSetting(ctx context.Context, key store.SettingKey) (value string, ok bool, err error)
 	CreateSetting(ctx context.Context, key store.SettingKey, value string) (stored string, created bool, err error)

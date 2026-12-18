@@ -44,17 +44,17 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	s := typedServer(t)
 	var changes [][]datatype.AttributeID
 	var states []levelcontroldef.State
-	unsubscribe := s.OnChanged(func(st levelcontroldef.State, change contract.Change) {
+	unsubscribe := s.OnChanged(func(_ context.Context, st levelcontroldef.State, change contract.Change) {
 		changed := change.Attributes
 		states = append(states, st)
 		changes = append(changes, changed)
 	})
 	defer unsubscribe()
 
-	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(128))), OnLevel: ptr(spec.ValueOf(uint8(100)))}); err != nil {
+	if err := s.Set(context.Background(), levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(128))), OnLevel: ptr(spec.ValueOf(uint8(100)))}); err != nil {
 		t.Fatal(err)
 	}
-	st := s.Get()
+	st := s.Get(context.Background())
 	if st.CurrentLevel == nil || *st.CurrentLevel != 128 || st.OnLevel == nil || *st.OnLevel != 100 || st.MinLevel != 10 || st.MaxLevel != 200 {
 		t.Errorf("state %+v", st)
 	}
@@ -66,17 +66,17 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// OnLevel outside "minLevel to maxLevel": neither value is stored.
-	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(50))), OnLevel: ptr(spec.ValueOf(uint8(250)))}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := s.Set(context.Background(), levelcontroldef.Patch{CurrentLevel: ptr(spec.ValueOf(uint8(50))), OnLevel: ptr(spec.ValueOf(uint8(250)))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a patch outside the constraint: %v", err)
 	}
-	if got := s.Get(); *got.CurrentLevel != 128 || *got.OnLevel != 100 || len(changes) != 1 {
+	if got := s.Get(context.Background()); *got.CurrentLevel != 128 || *got.OnLevel != 100 || len(changes) != 1 {
 		t.Errorf("a refused patch stored %+v (%d changes)", got, len(changes))
 	}
 
-	if err := s.Set(levelcontroldef.Patch{OnLevel: new(spec.NullOf[uint8]())}); err != nil {
+	if err := s.Set(context.Background(), levelcontroldef.Patch{OnLevel: new(spec.NullOf[uint8]())}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get(); got.OnLevel != nil {
+	if got := s.Get(context.Background()); got.OnLevel != nil {
 		t.Errorf("OnLevel after the null patch: %d", *got.OnLevel)
 	}
 }
@@ -160,13 +160,13 @@ func TestTypedOnWrite(t *testing.T) {
 	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(160)); errors.As(err, &sce) {
 		t.Errorf("a plain veto carries status %v", sce.MatterStatusCode())
 	}
-	if got := s.Get(); got.OnLevel != nil {
+	if got := s.Get(context.Background()); got.OnLevel != nil {
 		t.Errorf("a vetoed write stored %d", *got.OnLevel)
 	}
 	if _, err := s.Underlying().MatterWrite(ctx, levelcontroldef.AttrOnLevel, uint64(120)); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get(); got.OnLevel == nil || *got.OnLevel != 120 {
+	if got := s.Get(context.Background()); got.OnLevel == nil || *got.OnLevel != 120 {
 		t.Errorf("an accepted write: %+v", got)
 	}
 	if len(next) != 3 || *next[2].OnLevel != 120 {
@@ -187,10 +187,10 @@ func TestTypedOverTheSelfHeldServer(t *testing.T) {
 	t.Parallel()
 	inner := typedServer(t).Underlying()
 	s := wrapseam.Wrap[levelcontroldef.Server](struct{ contract.ClusterServer }{inner})
-	if got := s.Get(); got.MinLevel != 10 || got.MaxLevel != 200 {
+	if got := s.Get(context.Background()); got.MinLevel != 10 || got.MaxLevel != 200 {
 		t.Errorf("Get through MatterRead: %+v", got)
 	}
-	if err := s.Set(levelcontroldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(20)))}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := s.Set(context.Background(), levelcontroldef.Patch{OnLevel: ptr(spec.ValueOf(uint8(20)))}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("Set: %v", err)
 	}
 	if err := s.HandleMoveToLevel(nil); !errors.Is(err, specserver.ErrNoHandlers) {

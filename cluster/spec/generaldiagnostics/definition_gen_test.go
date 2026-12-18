@@ -104,10 +104,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		NetworkInterfaces:        new([]NetworkInterface),
 		RebootCount:              new(uint16),
@@ -160,11 +160,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrNetworkInterfaces].(spec.List[NetworkInterface]); !ok {
 		t.Errorf("NetworkInterfaces is stored as %T, want its spec.List", values[AttrNetworkInterfaces])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -181,21 +181,21 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandlePayloadTestRequest: a command the server does not accept was registered")
 	}
-	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordHardwareFaultChange(HardwareFaultChangeEvent{})          // not in the empty definition's EventList: refused
-	if err := bare.RecordHardwareFaultChange(HardwareFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})     // no EmitEvent
+	_ = s.RecordHardwareFaultChange(t.Context(), HardwareFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordHardwareFaultChange(t.Context(), HardwareFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordHardwareFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordRadioFaultChange(RadioFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRadioFaultChange(RadioFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordRadioFaultChange(t.Context(), RadioFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordRadioFaultChange(t.Context(), RadioFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRadioFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordNetworkFaultChange(NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordNetworkFaultChange(NetworkFaultChangeEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordNetworkFaultChange(t.Context(), NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordNetworkFaultChange(t.Context(), NetworkFaultChangeEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordNetworkFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordBootReason(BootReasonEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordBootReason(BootReasonEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordBootReason(t.Context(), BootReasonEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordBootReason(t.Context(), BootReasonEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordBootReason on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

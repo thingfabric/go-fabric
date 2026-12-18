@@ -29,10 +29,10 @@ func TestSetAttributesKeptInsideAnOpenWindow(t *testing.T) {
 	t.Parallel()
 	forms := map[string]func(srv *specserver.Server, keep func()) error{
 		"Server": func(srv *specserver.Server, keep func()) error {
-			return srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, keep)
+			return srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, keep)
 		},
 		"Tx": func(srv *specserver.Server, keep func()) error {
-			tx := srv.Begin()
+			tx := srv.Begin(context.Background())
 			defer tx.Commit()
 			if err := tx.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, func() {
 				t.Error("a refused Set ran keep")
@@ -55,7 +55,7 @@ func TestSetAttributesKeptInsideAnOpenWindow(t *testing.T) {
 			}
 			var keptDone atomic.Bool
 			told := make(chan bool, 4) // keptDone when the Set's change is told
-			srv.OnAttributeChange(func(c contract.Change) {
+			srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 				if slices.Contains(c.Attributes, hepa.AttrCondition) {
 					told <- keptDone.Load()
 				}

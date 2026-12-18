@@ -67,15 +67,15 @@ func TestEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ev specserver.Events
-	if err := ev.Emit(inst, 1, smokecoalarm.EventLowBattery, nil); err != nil {
+	if err := ev.Emit(context.Background(), inst, 1, smokecoalarm.EventLowBattery, nil); err != nil {
 		t.Errorf("no emitter: %v", err)
 	}
 	em := &emitter{}
 	ev.SetEmitter(em)
-	if err := ev.Emit(inst, 3, smokecoalarm.EventSmokeAlarm, "data"); err != nil {
+	if err := ev.Emit(context.Background(), inst, 3, smokecoalarm.EventSmokeAlarm, "data"); err != nil {
 		t.Fatal(err)
 	}
-	if err := ev.Emit(inst, 3, smokecoalarm.EventCoAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := ev.Emit(context.Background(), inst, 3, smokecoalarm.EventCoAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event without its feature: %v", err)
 	}
 	if len(em.events) != 1 || em.events[0].endpoint != 3 || em.events[0].cluster != smokecoalarm.ClusterID ||
@@ -124,7 +124,7 @@ func newHeldServer(t *testing.T) *heldServer {
 	s := &heldServer{}
 	s.srv = hepaServer(t, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		hepa.CmdResetCondition: func(context.Context, any) (any, error) {
-			return nil, s.srv.Set(hepa.AttrCondition, uint8(100))
+			return nil, s.srv.Set(context.Background(), hepa.AttrCondition, uint8(100))
 		},
 	}})
 	s.SelfHeld = specserver.NewSelfHeld(s.srv)
@@ -145,7 +145,7 @@ func TestSelfHeld(t *testing.T) {
 	var _ specserver.BeforeWriteSetter = &s.SelfHeld
 	var _ contract.EventReceiver = &s.SelfHeld
 
-	if err := s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)}); err != nil {
+	if err := s.SetAttributes(context.Background(), specbase.Values{hepa.AttrCondition: uint8(10)}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(10) {
@@ -159,7 +159,7 @@ func TestSelfHeld(t *testing.T) {
 	if v, _ := s.srv.Value(hepa.AttrCondition); v != uint8(100) {
 		t.Errorf("Condition %v after the server's ResetCondition", v)
 	}
-	_ = s.SetAttributes(specbase.Values{hepa.AttrCondition: uint8(10)})
+	_ = s.SetAttributes(context.Background(), specbase.Values{hepa.AttrCondition: uint8(10)})
 	called := false
 	if err := s.Handle(hepa.CmdResetCondition, func(context.Context, any) (any, error) { called = true; return nil, nil }); err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestSelfHeld(t *testing.T) {
 
 	// Hepa defines no event: Emit refuses through the store.
 	s.SetMatterEventEmitter(&emitter{})
-	if err := s.Emit(1, 0x00, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := s.Emit(context.Background(), 1, 0x00, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit: %v", err)
 	}
 
@@ -268,7 +268,7 @@ func TestCheckSet(t *testing.T) {
 func TestSetPatchRefusesAServerWithoutSetter(t *testing.T) {
 	t.Parallel()
 	srv := struct{ contract.ClusterServer }{hepaServer(t, specserver.Config{})}
-	if err := specserver.SetPatch(srv, hepa.Patch{}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := specserver.SetPatch(context.Background(), srv, hepa.Patch{}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("SetPatch: %v", err)
 	}
 }

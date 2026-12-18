@@ -537,6 +537,10 @@ func (s *Server) scenesPort() Scenes {
 // waiting for the lock the command holds.
 type inCommandKey struct{}
 
+// ModuleRequestKey marks inCommandKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (inCommandKey) ModuleRequestKey() {}
+
 type inCommand struct {
 	srv *Server
 	st  *state

@@ -31,7 +31,7 @@ type fakeSetter struct {
 	fail    error
 	still   bool
 	mu      sync.Mutex
-	listens []func(contract.Change)
+	listens []func(context.Context, contract.Change)
 }
 
 func (f *fakeSetter) MatterRead(ctx context.Context, id datatype.AttributeID) (any, bool) {
@@ -39,7 +39,7 @@ func (f *fakeSetter) MatterRead(ctx context.Context, id datatype.AttributeID) (a
 	return v, ok
 }
 
-func (f *fakeSetter) SetAttributes(patch specserver.Patch) error {
+func (f *fakeSetter) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	if f.fail != nil {
 		return f.fail
@@ -56,10 +56,10 @@ func (f *fakeSetter) SetAttributes(patch specserver.Patch) error {
 	}
 	for range f.fires {
 		f.mu.Lock()
-		ls := append([]func(contract.Change){}, f.listens...)
+		ls := append([]func(context.Context, contract.Change){}, f.listens...)
 		f.mu.Unlock()
 		for _, l := range ls {
-			l(contract.Change{Attributes: ids})
+			l(ctx, contract.Change{Attributes: ids})
 		}
 	}
 	return nil
@@ -71,7 +71,7 @@ func (f *fakeSetter) MatterDescribe() contract.ClusterDescription {
 	return contract.ClusterDescription{}
 }
 
-func (f *fakeSetter) OnAttributeChange(cb func(contract.Change)) func() {
+func (f *fakeSetter) OnAttributeChange(cb func(context.Context, contract.Change)) func() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.listens = append(f.listens, cb)
@@ -166,7 +166,7 @@ type reportSetter struct {
 	bumps   uint32
 	version uint32
 	rmu     sync.Mutex
-	rls     []func(contract.Change)
+	rls     []func(context.Context, contract.Change)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
@@ -180,35 +180,35 @@ func (r *reportSetter) MatterDataVersion() datatype.DataVersion {
 	return datatype.DataVersion(r.version)
 }
 
-func (r *reportSetter) OnAttributeReport(cb func(contract.Change)) func() {
+func (r *reportSetter) OnAttributeReport(cb func(context.Context, contract.Change)) func() {
 	r.rmu.Lock()
 	defer r.rmu.Unlock()
 	r.rls = append(r.rls, cb)
 	return func() {}
 }
 
-func (r *reportSetter) report() {
+func (r *reportSetter) report(ctx context.Context) {
 	r.rmu.Lock()
 	ls := slices.Clone(r.rls)
 	r.rmu.Unlock()
 	for _, ids := range r.reports {
 		for _, l := range ls {
-			l(contract.Change{Attributes: ids})
+			l(ctx, contract.Change{Attributes: ids})
 		}
 	}
 }
 
-func (r *reportSetter) SetAttributes(patch specserver.Patch) error {
+func (r *reportSetter) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	r.version += r.bumps
 	if r.early {
-		r.report()
+		r.report(ctx)
 	}
-	if err := r.fakeSetter.SetAttributes(specbase.Values(values)); err != nil {
+	if err := r.fakeSetter.SetAttributes(ctx, specbase.Values(values)); err != nil {
 		return err
 	}
 	if !r.early {
-		r.report()
+		r.report(ctx)
 	}
 	return nil
 }

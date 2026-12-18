@@ -57,6 +57,10 @@ type ElementQualities interface {
 
 type elementQualitiesCtxKey struct{}
 
+// ModuleRequestKey marks elementQualitiesCtxKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (elementQualitiesCtxKey) ModuleRequestKey() {}
+
 // WithElementQualities attaches q to ctx for [ApplyWildcardPathFlags]. A
 // context without one skips no Diagnostics cluster and, of the Fixed
 // attributes, only the five global ones.

@@ -175,6 +175,10 @@ type applyOverride struct {
 
 type applyOverrideKey struct{}
 
+// ModuleRequestKey marks applyOverrideKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (applyOverrideKey) ModuleRequestKey() {}
+
 func applyOverrideFrom(ctx context.Context) (applyOverride, bool) {
 	o, ok := ctx.Value(applyOverrideKey{}).(applyOverride)
 	return o, ok

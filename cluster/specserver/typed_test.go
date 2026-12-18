@@ -81,7 +81,7 @@ func ptr[T any](v T) *T { return &v }
 func TestTypedStateAndPatch(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
-	st := specserver.StateOf[hepaState](srv)
+	st := specserver.StateOf[hepaState](context.Background(), srv)
 	if st.Condition != 40 || st.ChangeIndication != hepa.ChangeIndicationCritical || st.InPlaceIndicator || st.LastChangedTime != nil ||
 		!reflect.DeepEqual(st.ReplacementProductList, []hepa.ReplacementProductStruct(products)) {
 		t.Errorf("state %+v", st)
@@ -91,25 +91,25 @@ func TestTypedStateAndPatch(t *testing.T) {
 	if got := p.AttributeValues(); !reflect.DeepEqual(got, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(50), hepa.AttrLastChangedTime: uint32(1000)}) {
 		t.Errorf("patch values %#v", got)
 	}
-	if err := specserver.SetPatch(srv, p); err != nil {
+	if err := specserver.SetPatch(context.Background(), srv, p); err != nil {
 		t.Fatal(err)
 	}
-	st = specserver.StateOf[hepaState](srv)
+	st = specserver.StateOf[hepaState](context.Background(), srv)
 	if st.Condition != 50 || st.LastChangedTime == nil || *st.LastChangedTime != 1000 {
 		t.Errorf("after the patch: %+v", st)
 	}
-	if err := specserver.SetPatch(srv, hepaPatch{Null: []datatype.AttributeID{hepa.AttrLastChangedTime}}); err != nil {
+	if err := specserver.SetPatch(context.Background(), srv, hepaPatch{Null: []datatype.AttributeID{hepa.AttrLastChangedTime}}); err != nil {
 		t.Fatal(err)
 	}
-	if st = specserver.StateOf[hepaState](srv); st.LastChangedTime != nil {
+	if st = specserver.StateOf[hepaState](context.Background(), srv); st.LastChangedTime != nil {
 		t.Errorf("null patch: %v", *st.LastChangedTime)
 	}
 	// All or nothing: one value outside its constraint stores none.
 	bad := hepaPatch{Condition: ptr(uint8(60)), ChangeIndication: ptr(hepa.ChangeIndicationEnum(9))}
-	if err := specserver.SetPatch(srv, bad); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := specserver.SetPatch(context.Background(), srv, bad); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("bad patch: %v", err)
 	}
-	if st = specserver.StateOf[hepaState](srv); st.Condition != 50 {
+	if st = specserver.StateOf[hepaState](context.Background(), srv); st.Condition != 50 {
 		t.Errorf("a refused patch stored %d", st.Condition)
 	}
 }
@@ -119,19 +119,19 @@ func TestTypedOnChanged(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	var states []hepaState
 	var ids [][]datatype.AttributeID
-	unsubscribe := specserver.OnChanged(srv, func(s hepaState, change contract.Change) {
+	unsubscribe := specserver.OnChanged(srv, func(_ context.Context, s hepaState, change contract.Change) {
 		changed := change.Attributes
 		states = append(states, s)
 		ids = append(ids, changed)
 	})
-	if err := specserver.SetPatch(srv, hepaPatch{Condition: ptr(uint8(7)), LastChangedTime: ptr(uint32(3))}); err != nil {
+	if err := specserver.SetPatch(context.Background(), srv, hepaPatch{Condition: ptr(uint8(7)), LastChangedTime: ptr(uint32(3))}); err != nil {
 		t.Fatal(err)
 	}
 	if len(states) != 1 || states[0].Condition != 7 || !slices.Equal(ids[0], []datatype.AttributeID{hepa.AttrCondition, hepa.AttrLastChangedTime}) {
 		t.Errorf("notified %+v %v", states, ids)
 	}
 	unsubscribe()
-	if err := srv.Set(hepa.AttrCondition, uint8(8)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(8)); err != nil {
 		t.Fatal(err)
 	}
 	if len(states) != 1 {
@@ -273,10 +273,10 @@ func (b bare) MatterDescribe() contract.ClusterDescription {
 // valueNotifier reports its changes through contract.ChangeNotifier only.
 type valueNotifier struct {
 	bare
-	cb func()
+	cb func(context.Context)
 }
 
-func (n *valueNotifier) OnMatterValueChanged(cb func()) func() {
+func (n *valueNotifier) OnMatterValueChanged(cb func(context.Context)) func() {
 	n.cb = cb
 	return func() { n.cb = nil }
 }
@@ -310,7 +310,7 @@ func TestWrapper(t *testing.T) {
 func TestTypedOverAServerWithoutInterfaces(t *testing.T) {
 	t.Parallel()
 	vn := &valueNotifier{bare: bare{values: map[datatype.AttributeID]any{hepa.AttrCondition: uint64(30), hepa.AttrChangeIndication: uint8(2)}}}
-	if err := specserver.SetPatch(vn, hepaPatch{Condition: ptr(uint8(1))}); !errors.Is(err, specserver.ErrNotSettable) {
+	if err := specserver.SetPatch(context.Background(), vn, hepaPatch{Condition: ptr(uint8(1))}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("SetPatch: %v", err)
 	}
 	if err := specserver.Handle(vn, 0, func(context.Context, hepa.ResetConditionRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNoHandlers) {
@@ -322,17 +322,20 @@ func TestTypedOverAServerWithoutInterfaces(t *testing.T) {
 	if err := specserver.OnWrite[hepaState](vn, nil); !errors.Is(err, specserver.ErrNoWriteVeto) {
 		t.Errorf("OnWriteOf: %v", err)
 	}
-	if st := specserver.StateOf[hepaState](vn); st.Condition != 30 || st.ChangeIndication != hepa.ChangeIndicationCritical {
+	if st := specserver.StateOf[hepaState](context.Background(), vn); st.Condition != 30 || st.ChangeIndication != hepa.ChangeIndicationCritical {
 		t.Errorf("StateOf over MatterRead: %+v", st)
 	}
 	var got [][]datatype.AttributeID
-	unsubscribe := specserver.OnChanged(vn, func(st hepaState, change contract.Change) { changed := change.Attributes; got = append(got, changed) })
-	vn.cb()
+	unsubscribe := specserver.OnChanged(vn, func(_ context.Context, st hepaState, change contract.Change) {
+		changed := change.Attributes
+		got = append(got, changed)
+	})
+	vn.cb(context.Background())
 	unsubscribe()
 	if len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{0, 2}) {
 		t.Errorf("OnChangedOf over the ChangeNotifier: %v", got)
 	}
-	specserver.OnChanged(bare{}, func(hepaState, contract.Change) { t.Error("a silent server reported") })()
+	specserver.OnChanged(bare{}, func(context.Context, hepaState, contract.Change) { t.Error("a silent server reported") })()
 }
 
 func TestTypedEmitAndHandleOn(t *testing.T) {
@@ -345,7 +348,7 @@ func TestTypedEmitAndHandleOn(t *testing.T) {
 		t.Errorf("HandleOn: %v %v", resp, err)
 	}
 	var em specserver.EventEmitting = srv
-	if err := em.EmitEvent(0x7F, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := em.EmitEvent(context.Background(), 0x7F, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent of an event outside EventList: %v", err)
 	}
 }

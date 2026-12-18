@@ -42,9 +42,9 @@ func TestSetJudgedAgainstTheStateItEnters(t *testing.T) {
 		}
 	})
 	done := make(chan error, 1)
-	go func() { done <- s.Set(tm.AttrMaxMeasuredValue, int16(40)) }()
+	go func() { done <- s.Set(context.Background(), tm.AttrMaxMeasuredValue, int16(40)) }()
 	<-judged
-	if err := s.Set(tm.AttrMinMeasuredValue, int16(50)); err != nil {
+	if err := s.Set(context.Background(), tm.AttrMinMeasuredValue, int16(50)); err != nil {
 		t.Fatalf("Set(MinMeasuredValue 50): %v", err)
 	}
 	close(release)
@@ -88,7 +88,7 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 		}()
 	}()
 	<-entered
-	if err := s.Set(bsc.AttrSupportedSensitivityLevels, uint8(3)); err != nil {
+	if err := s.Set(context.Background(), bsc.AttrSupportedSensitivityLevels, uint8(3)); err != nil {
 		t.Fatalf("Set(SupportedSensitivityLevels 3): %v", err)
 	}
 	close(release)

@@ -119,10 +119,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		EsaType:                   new(ESATypeEnum),
 		EsaCanGenerate:            new(bool),
@@ -180,11 +180,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 8 {
 		t.Errorf("a patch of every field sets %d values, want 8", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -213,20 +213,20 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleCancelRequest: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordPowerAdjustStart(PowerAdjustStartEvent{})                // not in the empty definition's EventList: refused
-	if err := bare.RecordPowerAdjustStart(PowerAdjustStartEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPowerAdjustStart(t.Context(), PowerAdjustStartEvent{})   // not in the empty definition's EventList: refused
+	if err := bare.RecordPowerAdjustStart(t.Context(), PowerAdjustStartEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPowerAdjustStart on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPowerAdjustEnd(PowerAdjustEndEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPowerAdjustEnd(PowerAdjustEndEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPowerAdjustEnd(t.Context(), PowerAdjustEndEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPowerAdjustEnd(t.Context(), PowerAdjustEndEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPowerAdjustEnd on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPaused(PausedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPaused(PausedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPaused(t.Context(), PausedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPaused(t.Context(), PausedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPaused on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordResumed(ResumedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordResumed(ResumedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordResumed(t.Context(), ResumedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordResumed(t.Context(), ResumedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordResumed on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

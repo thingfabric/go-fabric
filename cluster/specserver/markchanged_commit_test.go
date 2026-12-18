@@ -34,13 +34,13 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		mu   sync.Mutex
 		told []datatype.AttributeID
 	)
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		told = append(told, c.Attributes...)
 		mu.Unlock()
 	})
 	sink.fn = func(context.Context, datatype.AttributeID, any) error {
-		if err := srv.MarkChanged(hepa.AttrCondition); err != nil {
+		if err := srv.MarkChanged(context.Background(), hepa.AttrCondition); err != nil {
 			t.Errorf("MarkChanged inside the Sink: %v", err)
 		}
 		mu.Lock()
@@ -69,7 +69,7 @@ func TestMarkChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 
 	// Outside a write MarkChanged still advances and tells at once.
 	v1 := srv.MatterDataVersion()
-	if err := srv.MarkChanged(hepa.AttrCondition); err != nil {
+	if err := srv.MarkChanged(context.Background(), hepa.AttrCondition); err != nil {
 		t.Fatal(err)
 	}
 	if d := srv.MatterDataVersion() - v1; d != 1 {
@@ -101,13 +101,13 @@ func TestMarkQuietChangedInsideAWriteJoinsItsCommit(t *testing.T) {
 		mu   sync.Mutex
 		told []datatype.AttributeID
 	)
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		mu.Lock()
 		told = append(told, c.Attributes...)
 		mu.Unlock()
 	})
 	sink.fn = func(context.Context, datatype.AttributeID, any) error {
-		if err := srv.MarkQuietChanged(1); err != nil {
+		if err := srv.MarkQuietChanged(context.Background(), 1); err != nil {
 			t.Errorf("MarkQuietChanged inside the Sink: %v", err)
 		}
 		mu.Lock()

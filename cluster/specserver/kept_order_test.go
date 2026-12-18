@@ -4,6 +4,7 @@
 package specserver_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestSetAttributesKeptRunsBetweenStoreAndNotification(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	var order []string
-	srv.OnAttributeChange(func(contract.Change) { order = append(order, "told") })
+	srv.OnAttributeChange(func(context.Context, contract.Change) { order = append(order, "told") })
 	keep := func() {
 		if !specserver.ServerLockedForTests(srv) {
 			t.Error("keep ran outside the server's lock")
@@ -35,20 +36,20 @@ func TestSetAttributesKeptRunsBetweenStoreAndNotification(t *testing.T) {
 		}
 		order = append(order, "kept")
 	}
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, keep); err != nil {
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, keep); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(order, []string{"kept", "told"}) {
 		t.Fatalf("order %v, want [kept told]", order)
 	}
 	order = nil
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, keep); err == nil {
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, keep); err == nil {
 		t.Fatal("Condition 101 accepted, want the bound's refusal")
 	}
 	if len(order) != 0 {
 		t.Fatalf("a refused Set ran %v, want nothing", order)
 	}
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(42))}, nil); err != nil {
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(42))}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.Value(hepa.AttrCondition); v != uint8(42) || !slices.Equal(order, []string{"told"}) {
@@ -63,14 +64,14 @@ func TestTxSetAttributesKeptRunsBeforeCommit(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	var order []string
-	srv.OnAttributeChange(func(contract.Change) { order = append(order, "told") })
+	srv.OnAttributeChange(func(context.Context, contract.Change) { order = append(order, "told") })
 	keep := func() {
 		if !specserver.ServerLockedForTests(srv) {
 			t.Error("keep ran outside the server's lock")
 		}
 		order = append(order, "kept")
 	}
-	tx := srv.Begin()
+	tx := srv.Begin(context.Background())
 	if err := tx.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, keep); err == nil {
 		t.Fatal("Condition 101 accepted, want the bound's refusal")
 	}
@@ -101,12 +102,12 @@ func TestSetAttributesKeptRunsOnceWhenJudgedAgain(t *testing.T) {
 		}
 		interposed = true
 		// A change stored after the judgement makes the Set's store stale.
-		if err := srv.Set(hepa.AttrChangeIndication, hepa.ChangeIndicationOk); err != nil {
+		if err := srv.Set(context.Background(), hepa.AttrChangeIndication, hepa.ChangeIndicationOk); err != nil {
 			t.Error(err)
 		}
 	})
 	kept := 0
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() { kept++ }); err != nil {
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() { kept++ }); err != nil {
 		t.Fatal(err)
 	}
 	// Three judgements: the Set's, the interposed Set's, the Set's again.

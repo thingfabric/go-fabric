@@ -445,6 +445,10 @@ func (d *Datastore) mutate(ctx context.Context, fn func(pushes *[]pushFn) error)
 // the tables it started on ([Datastore.commit]).
 type genKey struct{}
 
+// ModuleRequestKey marks genKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (genKey) ModuleRequestKey() {}
+
 // errWiped is a commit whose tables were wiped since its operation began.
 var errWiped = fmt.Errorf("%w: the datastore was wiped", ErrNotFound)
 

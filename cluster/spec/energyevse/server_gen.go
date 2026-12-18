@@ -428,18 +428,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -448,17 +463,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -541,106 +558,124 @@ func (s *Server) HandleClearTargets(fn func(ctx context.Context, req ClearTarget
 // RecordEvConnected records the EvConnected event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordEvConnected(data EvConnectedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordEvConnected(ctx context.Context, data EvConnectedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventEvConnected, data)
+	return em.EmitEvent(ctx, EventEvConnected, data)
 }
 
 // RecordEvNotDetected records the EvNotDetected event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordEvNotDetected(data EvNotDetectedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordEvNotDetected(ctx context.Context, data EvNotDetectedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventEvNotDetected, data)
+	return em.EmitEvent(ctx, EventEvNotDetected, data)
 }
 
 // RecordEnergyTransferStarted records the EnergyTransferStarted event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordEnergyTransferStarted(data EnergyTransferStartedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordEnergyTransferStarted(ctx context.Context, data EnergyTransferStartedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventEnergyTransferStarted, data)
+	return em.EmitEvent(ctx, EventEnergyTransferStarted, data)
 }
 
 // RecordEnergyTransferStopped records the EnergyTransferStopped event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordEnergyTransferStopped(data EnergyTransferStoppedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordEnergyTransferStopped(ctx context.Context, data EnergyTransferStoppedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventEnergyTransferStopped, data)
+	return em.EmitEvent(ctx, EventEnergyTransferStopped, data)
 }
 
 // RecordFault records the Fault event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordFault(data FaultEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordFault(ctx context.Context, data FaultEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventFault, data)
+	return em.EmitEvent(ctx, EventFault, data)
 }
 
 // RecordRfid records the Rfid event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordRfid(data RfidEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordRfid(ctx context.Context, data RfidEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventRfid, data)
+	return em.EmitEvent(ctx, EventRfid, data)
 }
 
 // Host is the EnergyEvse kit server's host methods: the ones Set, Get and
 // the typed handlers do not reach (cluster/energy EvseServer).
 // The charger is a state machine the hardware's inputs drive; the
 // attributes it computes from them are refused by Set.
+//
+// A method that changes the server's state takes the host's ctx first
+// and enters it as Set does — its cancellation and deadline stripped,
+// every module request value masked — so the change's observers and
+// events see the entered context; it is not abortable. An accessor, a
+// configuration setter and Close take none.
 type Host interface {
 	// SetHardwareState is the hardware's plug and demand state
 	// (chip's HwSetState): NotPluggedIn, PluggedInNoDemand and
 	// PluggedInDemand drive the state machine, any other is FAILURE.
-	SetHardwareState(next StateEnum) error
+	SetHardwareState(ctx context.Context, next StateEnum) error
 	// SetFault records a fault (chip's HwSetFault): Fault is emitted,
 	// FaultState changes, the state machine enters or leaves Fault;
 	// the same fault again is FAILURE.
-	SetFault(fault FaultStateEnum) error
+	SetFault(ctx context.Context, fault FaultStateEnum) error
 	// SetMaxHardwareChargeCurrent is the hardware's charge limit in mA
 	// (chip's HwSetMaxHardwareChargeCurrentLimit).
-	SetMaxHardwareChargeCurrent(mA int64) error
+	SetMaxHardwareChargeCurrent(ctx context.Context, mA int64) error
 	// SetMaxHardwareDischargeCurrent is the hardware's discharge limit
 	// in mA (chip's HwSetMaxHardwareDischargeCurrentLimit).
-	SetMaxHardwareDischargeCurrent(mA int64) error
+	SetMaxHardwareDischargeCurrent(ctx context.Context, mA int64) error
 	// SetCableAssemblyLimit is the cable's limit in mA (chip's
 	// HwSetCableAssemblyLimit).
-	SetCableAssemblyLimit(mA int64) error
+	SetCableAssemblyLimit(ctx context.Context, mA int64) error
 	// SetNominalMainsVoltage is the mains voltage in mV (chip's
 	// HwSetNominalMainsVoltage); below 100 V is CONSTRAINT_ERROR.
-	SetNominalMainsVoltage(mV int64) error
+	SetNominalMainsVoltage(ctx context.Context, mV int64) error
 	// ReportRFID emits the Rfid event (chip's HwSetRFID).
-	ReportRFID(uid []byte) error
+	ReportRFID(ctx context.Context, uid []byte) error
 	// DiagnosticsComplete returns from DisabledDiagnostics to Disabled
 	// (chip's HwDiagnosticsComplete); in any other SupplyState it is
 	// FAILURE.
-	DiagnosticsComplete() error
+	DiagnosticsComplete(ctx context.Context) error
 	// HardwareState returns the state the hardware last reported.
 	HardwareState() StateEnum
 	// MaxHardwareChargeCurrent returns the hardware charge limit in mA.

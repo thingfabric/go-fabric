@@ -39,12 +39,12 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changes, reports int
-	srv.OnAttributeChange(func(contract.Change) { changes++ })
-	srv.OnAttributeReport(func(contract.Change) { reports++ })
+	srv.OnAttributeChange(func(context.Context, contract.Change) { changes++ })
+	srv.OnAttributeReport(func(context.Context, contract.Change) { reports++ })
 	v0 := srv.MatterDataVersion()
 	set := func(p uint8) {
 		t.Helper()
-		if err := srv.Set(powersource.AttrBatPercentRemaining, p); err != nil {
+		if err := srv.Set(context.Background(), powersource.AttrBatPercentRemaining, p); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,11 +63,11 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	if reports != 2 || srv.MatterDataVersion() != v0+4 {
 		t.Fatalf("after the interval: %d reports, version +%d; want 2, +4 (the emit adds none)", reports, srv.MatterDataVersion()-v0)
 	}
-	if err := srv.MarkChanged(powersource.AttrBatPercentRemaining); !errors.Is(err, specserver.ErrNotReportable) {
+	if err := srv.MarkChanged(context.Background(), powersource.AttrBatPercentRemaining); !errors.Is(err, specserver.ErrNotReportable) {
 		t.Errorf("MarkChanged of a quieter attribute: %v", err)
 	}
 	clk.Advance(time.Second)
-	if err := srv.MarkQuietChanged(powersource.AttrBatPercentRemaining); err != nil {
+	if err := srv.MarkQuietChanged(context.Background(), powersource.AttrBatPercentRemaining); err != nil {
 		t.Fatal(err)
 	}
 	if changes != 5 || reports != 2 || srv.MatterDataVersion() != v0+4 {
@@ -84,7 +84,7 @@ func TestQuieterAttributeReportsThroughItsThrottleParityMatterJS(t *testing.T) {
 	if reports != 3 || srv.MatterDataVersion() != v0+6 {
 		t.Errorf("after MatterClose: %d reports, version +%d; want the held report dropped, the change's advance kept", reports, srv.MatterDataVersion()-v0)
 	}
-	if err := srv.MarkQuietChanged(powersource.AttrBatChargeLevel); !errors.Is(err, specserver.ErrNotReportable) {
+	if err := srv.MarkQuietChanged(context.Background(), powersource.AttrBatChargeLevel); !errors.Is(err, specserver.ErrNotReportable) {
 		t.Errorf("MarkQuietChanged of an attribute without Q: %v", err)
 	}
 }

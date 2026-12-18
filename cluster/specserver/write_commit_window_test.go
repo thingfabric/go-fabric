@@ -67,7 +67,7 @@ func TestOverlappingWritesLeaveNoCommitOpen(t *testing.T) {
 		}
 		v1 := srv.MatterDataVersion()
 		for i := range 3 {
-			if err := srv.Set(hepa.AttrCondition, uint8(10+i)); err != nil {
+			if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(10+i)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -133,7 +133,7 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 		})
 		wg.Go(func() {
 			for j := range 20 {
-				_ = srv.Set(hepa.AttrCondition, uint8(j))
+				_ = srv.Set(context.Background(), hepa.AttrCondition, uint8(j))
 			}
 		})
 	}
@@ -141,7 +141,7 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 	v := srv.MatterDataVersion()
 	c, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	n, _ := c.(uint8)
-	if err := srv.Set(hepa.AttrCondition, (n+1)%100); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, (n+1)%100); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == v {
@@ -181,7 +181,7 @@ func TestListenerWritingTheServerCompletes(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	var wrote bool
 	var inner error
-	srv.OnAttributeChange(func(contract.Change) {
+	srv.OnAttributeChange(func(context.Context, contract.Change) {
 		if wrote {
 			return
 		}

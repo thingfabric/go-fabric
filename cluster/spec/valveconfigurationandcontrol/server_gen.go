@@ -255,18 +255,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -275,17 +290,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -323,25 +340,29 @@ func (s *Server) HandleClose(fn func(ctx context.Context, req CloseRequest) (str
 // RecordValveStateChanged records the ValveStateChanged event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordValveStateChanged(data ValveStateChangedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordValveStateChanged(ctx context.Context, data ValveStateChangedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventValveStateChanged, data)
+	return em.EmitEvent(ctx, EventValveStateChanged, data)
 }
 
 // RecordValveFault records the ValveFault event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordValveFault(data ValveFaultEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordValveFault(ctx context.Context, data ValveFaultEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventValveFault, data)
+	return em.EmitEvent(ctx, EventValveFault, data)
 }
 
 // StateSource is the valve: the readers report its state, known
@@ -358,17 +379,22 @@ func (s *Server) RecordValveFault(data ValveFaultEvent) error {
 // ValveConfigurationAndControlCluster.cpp HandleOpenCommand :312-341 at
 // 6170af84; the delegate's HandleOpenValve(level),
 // valve-configuration-and-control-delegate.h:40).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type StateSource interface {
 	// CurrentState reports the valve's observed state.
-	CurrentState() (state ValveStateEnum, known bool)
+	CurrentState(ctx context.Context) (state ValveStateEnum, known bool)
 	// TargetState reports the state the valve is moving towards.
-	TargetState() (state ValveStateEnum, known bool)
+	TargetState(ctx context.Context) (state ValveStateEnum, known bool)
 	// OpenDuration reports the duration of the current opening, in seconds.
-	OpenDuration() (seconds uint32, known bool)
+	OpenDuration(ctx context.Context) (seconds uint32, known bool)
 	// RemainingDuration reports the time left before the valve closes.
-	RemainingDuration() (seconds uint32, known bool)
+	RemainingDuration(ctx context.Context) (seconds uint32, known bool)
 	// DefaultOpenDuration reports the configured default open duration.
-	DefaultOpenDuration() (seconds uint32, known bool)
+	DefaultOpenDuration(ctx context.Context) (seconds uint32, known bool)
 	// SetDefaultOpenDuration persists a new default; nil for a null
 	// write, which clears it.
 	SetDefaultOpenDuration(ctx context.Context, seconds *uint32) error
@@ -384,11 +410,16 @@ type StateSource interface {
 // for null (quality X). A valve reports CurrentLevel as it moves and
 // TargetLevel while a level is outstanding — the level an Open resolved,
 // 0 after a Close (chip :253-256) — and null once it is reached.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type LevelSource interface {
 	// CurrentLevel reports the valve's observed level.
-	CurrentLevel() (percent uint8, known bool)
+	CurrentLevel(ctx context.Context) (percent uint8, known bool)
 	// TargetLevel reports the level the valve is moving towards.
-	TargetLevel() (percent uint8, known bool)
+	TargetLevel(ctx context.Context) (percent uint8, known bool)
 }
 
 // DefaultOpenLevelSource is an optional interface of a [StateSource] for
@@ -396,9 +427,14 @@ type LevelSource interface {
 // quality N): the level an Open without TargetLevel opens to, 1 to 100,
 // persisted by the host. The server checks a write against the range
 // and LevelStep before SetDefaultOpenLevel (chip :175-192).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type DefaultOpenLevelSource interface {
 	// DefaultOpenLevel reports the configured default open level.
-	DefaultOpenLevel() (percent uint8)
+	DefaultOpenLevel(ctx context.Context) (percent uint8)
 	// SetDefaultOpenLevel persists a new default open level.
 	SetDefaultOpenLevel(ctx context.Context, percent uint8) error
 }

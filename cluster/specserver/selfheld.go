@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // The parts a self-held server — a hand-written cluster server with its
@@ -105,7 +106,9 @@ func (e *Events) SetEndpoint(endpoint datatype.EndpointNumber) {
 // on at the priority inst's definition gives it, as [Server.EmitEvent]: an
 // event outside inst's EventList is [ErrNotEmitted], one while the server
 // is not in the topology — no endpoint or no emitter — [ErrNotMounted].
-func (e *Events) EmitEvent(inst *Elements, eventID datatype.EventID, data any) error {
+// It is a host's Record<Event>: ctx is the host's, entered as
+// [Server.EmitEvent] enters it, and the emitter gets the entered context.
+func (e *Events) EmitEvent(ctx context.Context, inst *Elements, eventID datatype.EventID, data any) error {
 	if !inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
 	}
@@ -115,7 +118,7 @@ func (e *Events) EmitEvent(inst *Elements, eventID datatype.EventID, data any) e
 	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotMounted, inst.def.Name, eventID)
 	}
-	emitter.MatterEmitEvent(endpoint, inst.def.ID, eventID, data, inst.EventPriority(eventID))
+	emitter.MatterEmitEvent(hostcall.Enter(ctx), endpoint, inst.def.ID, eventID, data, inst.EventPriority(eventID))
 	return nil
 }
 
@@ -129,8 +132,9 @@ func (e *Events) SetEmitter(emitter contract.EventEmitter) {
 // Emit emits eventID with data on endpoint at the priority inst's
 // definition gives it. An event outside inst's EventList is an error
 // ([ErrNotEmitted]); without an emitter the event is dropped, as
-// [SelfHeld.Emit] drops it.
-func (e *Events) Emit(inst *Elements, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
+// [SelfHeld.Emit] drops it. ctx is the emitting work's — a command's, a
+// timer's — and the emitter gets it as given.
+func (e *Events) Emit(ctx context.Context, inst *Elements, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
 	}
@@ -138,7 +142,7 @@ func (e *Events) Emit(inst *Elements, endpoint datatype.EndpointNumber, eventID 
 	emitter := e.emitter
 	e.mu.Unlock()
 	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, inst.def.ID, eventID, data, inst.EventPriority(eventID))
+		emitter.MatterEmitEvent(ctx, endpoint, inst.def.ID, eventID, data, inst.EventPriority(eventID))
 	}
 	return nil
 }
@@ -198,9 +202,9 @@ func NewSelfHeld(srv *Server) SelfHeld { return SelfHeld{srv: srv} }
 
 // SetAttributes implements [AttributeSetter]: the host's own change,
 // checked against the attribute's type and constraint, stored and
-// reported, all or nothing ([Server.SetAttributes]).
-func (h *SelfHeld) SetAttributes(patch Patch) error {
-	return h.srv.SetAttributes(patch)
+// reported, all or nothing ([Server.SetAttributes]); ctx is the host's.
+func (h *SelfHeld) SetAttributes(ctx context.Context, patch Patch) error {
+	return h.srv.SetAttributes(ctx, patch)
 }
 
 // Handle implements [CommandRegistrar] ([HostHandlers]).
@@ -210,15 +214,16 @@ func (h *SelfHeld) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 
 // Emit emits eventID on endpoint with the priority the definition gives
 // it; an event outside EventList is an error ([ErrNotEmitted]), and
-// without an emitter the event is dropped.
-func (h *SelfHeld) Emit(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
-	return h.srv.emitOn(endpoint, eventID, data)
+// without an emitter the event is dropped. ctx is the emitting work's,
+// handed to the emitter as given.
+func (h *SelfHeld) Emit(ctx context.Context, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
+	return h.srv.emitOn(ctx, endpoint, eventID, data)
 }
 
 // EmitEvent implements [EventEmitting]: eventID with data on the endpoint
-// the store is mounted on ([Server.EmitEvent]).
-func (h *SelfHeld) EmitEvent(eventID datatype.EventID, data any) error {
-	return h.srv.EmitEvent(eventID, data)
+// the store is mounted on ([Server.EmitEvent]); ctx is the host's.
+func (h *SelfHeld) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return h.srv.EmitEvent(ctx, eventID, data)
 }
 
 // SetEndpoint implements [contract.EndpointReceiver] by handing the

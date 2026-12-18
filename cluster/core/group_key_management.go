@@ -561,6 +561,10 @@ func (g *GroupKeyManagement) stopRetryLocked() {
 // started in (reloadGroups arms no next retry once the epoch moved).
 type retryEpochKey struct{}
 
+// ModuleRequestKey marks retryEpochKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (retryEpochKey) ModuleRequestKey() {}
+
 // retryStale is the retry seq on the clock: it reloads every stale fabric
 // and, while one stays stale, the failed reload arms the next retry with
 // the doubled wait. A callback that is not the armed retry — stopped,

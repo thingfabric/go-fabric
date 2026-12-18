@@ -53,7 +53,7 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 	refuse := errors.New("host refuses")
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { vetoCalls++; return refuse })
 	notified := 0
-	defer srv.OnAttributeChange(func(contract.Change) { notified++ })()
+	defer srv.OnAttributeChange(func(context.Context, contract.Change) { notified++ })()
 	before := srv.MatterDataVersion()
 
 	changedIDs, err := srv.MatterWrite(ctx, identify.AttrIdentifyTime, uint64(5))

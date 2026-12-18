@@ -30,6 +30,10 @@ import (
 // made from inside the rollback does not wait for itself.
 type expiryRollbackKey struct{}
 
+// ModuleRequestKey marks expiryRollbackKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (expiryRollbackKey) ModuleRequestKey() {}
+
 // trackRollbackLocked records hook as a rollback in flight and returns it
 // wrapped: it runs with a marked context and ends the record when it
 // returns, counting what it ended — the PASE sessions when the session

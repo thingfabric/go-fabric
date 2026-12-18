@@ -108,10 +108,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		MaxUserDefinedZones: new(uint8),
 		MaxZones:            new(uint8),
@@ -161,11 +161,11 @@ func TestTypedServer(t *testing.T) {
 	if _, ok := values[AttrTriggers].(spec.List[ZoneTriggerControlStruct]); !ok {
 		t.Errorf("Triggers is stored as %T, want its spec.List", values[AttrTriggers])
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -187,12 +187,12 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleRemoveTrigger: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordZoneTriggered(ZoneTriggeredEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordZoneTriggered(ZoneTriggeredEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordZoneTriggered(t.Context(), ZoneTriggeredEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordZoneTriggered(t.Context(), ZoneTriggeredEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordZoneTriggered on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordZoneStopped(ZoneStoppedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordZoneStopped(ZoneStoppedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordZoneStopped(t.Context(), ZoneStoppedEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordZoneStopped(t.Context(), ZoneStoppedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordZoneStopped on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

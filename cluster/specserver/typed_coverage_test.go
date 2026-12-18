@@ -32,7 +32,7 @@ func (q *inlineQueue) drain() {
 // emitted is an EventEmitter that counts its events.
 type countingEmitter struct{ events []datatype.EventID }
 
-func (c *countingEmitter) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
+func (c *countingEmitter) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	c.events = append(c.events, event)
 }
 
@@ -66,11 +66,11 @@ func TestSelfHeldPartsOverAnInstance(t *testing.T) {
 
 	// The instance has no event: the emit is refused, with or without an
 	// emitter.
-	if err := ev.Emit(inst, 1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := ev.Emit(context.Background(), inst, 1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit = %v, want ErrNotEmitted", err)
 	}
 	ev.SetEmitter(&countingEmitter{})
-	if err := ev.Emit(inst, 1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := ev.Emit(context.Background(), inst, 1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit with an emitter = %v, want ErrNotEmitted", err)
 	}
 
@@ -116,7 +116,7 @@ func TestWrapperOnAQueueRunsTheAsynchronousCallbacks(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	var states []hepaState
 
-	specserver.OnChangedAsync(wrapseam.Wrap[hepa.Server](srv).Wrapper, func(hepaState, contract.Change) { t.Error("delivered without a queue") })()
+	specserver.OnChangedAsync(wrapseam.Wrap[hepa.Server](srv).Wrapper, func(context.Context, hepaState, contract.Change) { t.Error("delivered without a queue") })()
 	q := &inlineQueue{}
 	typed, err := wrapseam.Of[hepa.Server](srv, q)
 	if err != nil {
@@ -132,8 +132,8 @@ func TestWrapperOnAQueueRunsTheAsynchronousCallbacks(t *testing.T) {
 	}
 	unsub()
 
-	unsub = specserver.OnChangedAsync(w, func(s hepaState, _ contract.Change) { states = append(states, s) })
-	if err := srv.Set(hepa.AttrCondition, uint8(9)); err != nil {
+	unsub = specserver.OnChangedAsync(w, func(_ context.Context, s hepaState, _ contract.Change) { states = append(states, s) })
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(9)); err != nil {
 		t.Fatal(err)
 	}
 	if len(states) != 0 || len(q.jobs) != 1 {
@@ -144,7 +144,7 @@ func TestWrapperOnAQueueRunsTheAsynchronousCallbacks(t *testing.T) {
 		t.Errorf("states %+v, want one with Condition 9", states)
 	}
 	unsub()
-	if err := srv.Set(hepa.AttrCondition, uint8(10)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(10)); err != nil {
 		t.Fatal(err)
 	}
 	if len(q.jobs) != 0 {
@@ -157,10 +157,10 @@ func TestSetPatchOnAServerWithASetter(t *testing.T) {
 	t.Parallel()
 
 	srv := hepaServer(t, specserver.Config{})
-	if err := specserver.SetPatch(srv, hepaPatch{Condition: ptr(uint8(12))}); err != nil {
+	if err := specserver.SetPatch(context.Background(), srv, hepaPatch{Condition: ptr(uint8(12))}); err != nil {
 		t.Fatalf("SetPatch: %v", err)
 	}
-	if got := specserver.StateOf[hepaState](srv).Condition; got != 12 {
+	if got := specserver.StateOf[hepaState](context.Background(), srv).Condition; got != 12 {
 		t.Errorf("Condition %d, want 12", got)
 	}
 }

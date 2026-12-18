@@ -353,7 +353,7 @@ func TestPatchBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Set(1, []stray{{}}); err == nil {
+	if err := srv.Set(context.Background(), 1, []stray{{}}); err == nil {
 		t.Error("Set accepted a stray entry field")
 	}
 	_ = context.Background

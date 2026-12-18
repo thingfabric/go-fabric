@@ -179,6 +179,10 @@ type Attempt[W any] func(ctx context.Context, c Candidate, win func() bool) (W, 
 // attemptKey is the context key of a race attempt's [attemptMark].
 type attemptKey struct{}
 
+// ModuleRequestKey marks attemptKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (attemptKey) ModuleRequestKey() {}
+
 // attemptMark is what [AttemptAnswered] finds in an attempt's context.
 type attemptMark struct{ answered func() }
 

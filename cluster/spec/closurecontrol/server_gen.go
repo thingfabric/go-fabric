@@ -168,18 +168,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -188,17 +203,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -245,49 +262,57 @@ func (s *Server) HandleCalibrate(fn func(ctx context.Context, req CalibrateReque
 // RecordOperationalError records the OperationalError event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordOperationalError(data OperationalErrorEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordOperationalError(ctx context.Context, data OperationalErrorEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventOperationalError, data)
+	return em.EmitEvent(ctx, EventOperationalError, data)
 }
 
 // RecordMovementCompleted records the MovementCompleted event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordMovementCompleted(data MovementCompletedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordMovementCompleted(ctx context.Context, data MovementCompletedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventMovementCompleted, data)
+	return em.EmitEvent(ctx, EventMovementCompleted, data)
 }
 
 // RecordEngageStateChanged records the EngageStateChanged event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordEngageStateChanged(data EngageStateChangedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordEngageStateChanged(ctx context.Context, data EngageStateChangedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventEngageStateChanged, data)
+	return em.EmitEvent(ctx, EventEngageStateChanged, data)
 }
 
 // RecordSecureStateChanged records the SecureStateChanged event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSecureStateChanged(data SecureStateChangedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSecureStateChanged(ctx context.Context, data SecureStateChangedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSecureStateChanged, data)
+	return em.EmitEvent(ctx, EventSecureStateChanged, data)
 }
 
 // Mover drives the closure after the kit's checks: MoveTo to a
@@ -304,6 +329,11 @@ func (s *Server) RecordSecureStateChanged(data SecureStateChangedEvent) error {
 // Those interfaces are the kit server's capability ports
 // (connectedhomeip ClosureControlClusterDelegate.h HandleMoveToCommand's
 // latch and speed, HandleCalibrateCommand, at 6170af84).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type Mover interface {
 	MoveTo(ctx context.Context, position TargetPositionEnum) error
 	Stop(ctx context.Context) error
@@ -318,6 +348,11 @@ type Mover interface {
 // matter.js has no counterpart:
 // its ClosureControlServer has no Stop logic. Without one the idle
 // Stop is a SUCCESS no-op (cluster/closure).
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type StopObserver interface {
 	StopIgnored(ctx context.Context) error
 }
@@ -331,6 +366,11 @@ type StopObserver interface {
 // connectedhomeip's closure-app orders a panel's actions. An error
 // answers its status, FAILURE without one, and leaves the target
 // state.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type Latcher interface {
 	LatchControlModes() LatchControlModesBitmap
 	Latch(ctx context.Context, latch bool) error
@@ -340,6 +380,11 @@ type Latcher interface {
 // SetSpeed applies the speed of a MoveTo after the server's checks,
 // before the motion it accompanies. An error answers its status,
 // FAILURE without one, and leaves the target state.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type SpeedMover interface {
 	SetSpeed(ctx context.Context, speed ThreeLevelAutoEnum) error
 }
@@ -350,6 +395,11 @@ type SpeedMover interface {
 // MainState meanwhile (that report stands), and the drive reports
 // Stopped when it is done. An error answers its status, FAILURE
 // without one, and leaves MainState.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type Calibrator interface {
 	Calibrate(ctx context.Context) error
 }

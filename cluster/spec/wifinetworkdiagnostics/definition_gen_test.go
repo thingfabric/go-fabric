@@ -87,10 +87,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		Bssid:                  new(spec.Nullable[[]byte]),
 		SecurityType:           new(spec.Nullable[SecurityTypeEnum]),
@@ -180,11 +180,11 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 13 {
 		t.Errorf("a patch of every field sets %d values, want 13", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
@@ -192,16 +192,16 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleResetCounts: a command the server does not accept was registered")
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordDisconnection(DisconnectionEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordDisconnection(DisconnectionEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordDisconnection(t.Context(), DisconnectionEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordDisconnection(t.Context(), DisconnectionEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDisconnection on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordAssociationFailure(AssociationFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordAssociationFailure(AssociationFailureEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordAssociationFailure(t.Context(), AssociationFailureEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordAssociationFailure(t.Context(), AssociationFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordAssociationFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordConnectionStatus(ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordConnectionStatus(ConnectionStatusEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordConnectionStatus(t.Context(), ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordConnectionStatus(t.Context(), ConnectionStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordConnectionStatus on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

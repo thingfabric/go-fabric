@@ -469,18 +469,33 @@ func (*Server) ClusterID() datatype.ClusterID { return ClusterID }
 
 // Set applies p through the server's SetAttributes: every value is
 // checked, and all of them are stored or none; specserver.ErrNotSettable for
-// a server without one.
-func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
+// a server without one. ctx is the host's: the server enters it as every
+// host call that changes module state does — its cancellation and
+// deadline stripped, every module request value masked — so a context
+// an observer or a handler received makes the Set no controller's. The
+// change's observers see the entered context. A Set is not abortable:
+// a cancelled ctx changes nothing.
+func (s *Server) Set(ctx context.Context, p Patch) error {
+	return specserver.SetPatch(ctx, s.Underlying(), p)
+}
 
-// Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
+// Get returns the state, each attribute as the server reads it. A
+// specserver.Source the server reads is asked under ctx, with its
+// cancellation and the internal subject.
+func (s *Server) Get(ctx context.Context) State {
+	return specserver.StateOf[State](ctx, s.Underlying())
+}
 
-// OnChanged calls fn with the state and the change — the attributes
-// that changed and its origin (contract.Origin) — after each change the
-// server reports, inline: on the goroutine that made the change, before
-// the write, command or Set that made it returns. It returns the
+// OnChanged calls fn with the context of the change, the state and the
+// change — the attributes that changed and its origin (contract.Origin)
+// — after each change the server reports, inline: on the goroutine that
+// made the change, before the write, command or Set that made it
+// returns. ctx is a controller request's without its cancellation for a
+// change a request made, the host's as entered for a Set, and the
+// arming request's values or the run's for a timer's change
+// (contract.AttributeChangeNotifier); it is never nil. It returns the
 // unsubscribe function.
-func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChanged(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChanged(s.Underlying(), fn)
 }
 
@@ -489,17 +504,19 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
-	return specserver.MarkChanged(s.Underlying(), attrIDs...)
+// ctx is the host's, entered as Set enters it.
+func (s *Server) MarkChanged(ctx context.Context, attrIDs ...datatype.AttributeID) error {
+	return specserver.MarkChanged(ctx, s.Underlying(), attrIDs...)
 }
 
-// OnChangedAsync is OnChanged with fn queued: the state and the change
-// are taken when the server reports it, and fn runs later on the
+// OnChangedAsync is OnChanged with fn queued: the context, the state and
+// the change are taken when the server reports it — the context without
+// its cancellation — and fn runs later on the
 // device's goroutine, one call after the other. A typed server outside
 // a device's accessors — a declaration's hook — has no queue and
 // delivers nothing, as a device not added delivers nothing. It returns
 // the unsubscribe function.
-func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
+func (s *Server) OnChangedAsync(fn func(ctx context.Context, state State, change contract.Change)) (unsubscribe func()) {
 	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
@@ -519,205 +536,239 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatyp
 // RecordSupplyVoltageLow records the SupplyVoltageLow event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSupplyVoltageLow(data SupplyVoltageLowEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSupplyVoltageLow(ctx context.Context, data SupplyVoltageLowEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSupplyVoltageLow, data)
+	return em.EmitEvent(ctx, EventSupplyVoltageLow, data)
 }
 
 // RecordSupplyVoltageHigh records the SupplyVoltageHigh event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSupplyVoltageHigh(data SupplyVoltageHighEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSupplyVoltageHigh(ctx context.Context, data SupplyVoltageHighEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSupplyVoltageHigh, data)
+	return em.EmitEvent(ctx, EventSupplyVoltageHigh, data)
 }
 
 // RecordPowerMissingPhase records the PowerMissingPhase event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordPowerMissingPhase(data PowerMissingPhaseEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordPowerMissingPhase(ctx context.Context, data PowerMissingPhaseEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventPowerMissingPhase, data)
+	return em.EmitEvent(ctx, EventPowerMissingPhase, data)
 }
 
 // RecordSystemPressureLow records the SystemPressureLow event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSystemPressureLow(data SystemPressureLowEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSystemPressureLow(ctx context.Context, data SystemPressureLowEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSystemPressureLow, data)
+	return em.EmitEvent(ctx, EventSystemPressureLow, data)
 }
 
 // RecordSystemPressureHigh records the SystemPressureHigh event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSystemPressureHigh(data SystemPressureHighEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSystemPressureHigh(ctx context.Context, data SystemPressureHighEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSystemPressureHigh, data)
+	return em.EmitEvent(ctx, EventSystemPressureHigh, data)
 }
 
 // RecordDryRunning records the DryRunning event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordDryRunning(data DryRunningEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordDryRunning(ctx context.Context, data DryRunningEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventDryRunning, data)
+	return em.EmitEvent(ctx, EventDryRunning, data)
 }
 
 // RecordMotorTemperatureHigh records the MotorTemperatureHigh event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordMotorTemperatureHigh(data MotorTemperatureHighEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordMotorTemperatureHigh(ctx context.Context, data MotorTemperatureHighEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventMotorTemperatureHigh, data)
+	return em.EmitEvent(ctx, EventMotorTemperatureHigh, data)
 }
 
 // RecordPumpMotorFatalFailure records the PumpMotorFatalFailure event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordPumpMotorFatalFailure(data PumpMotorFatalFailureEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordPumpMotorFatalFailure(ctx context.Context, data PumpMotorFatalFailureEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventPumpMotorFatalFailure, data)
+	return em.EmitEvent(ctx, EventPumpMotorFatalFailure, data)
 }
 
 // RecordElectronicTemperatureHigh records the ElectronicTemperatureHigh event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordElectronicTemperatureHigh(data ElectronicTemperatureHighEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordElectronicTemperatureHigh(ctx context.Context, data ElectronicTemperatureHighEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventElectronicTemperatureHigh, data)
+	return em.EmitEvent(ctx, EventElectronicTemperatureHigh, data)
 }
 
 // RecordPumpBlocked records the PumpBlocked event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordPumpBlocked(data PumpBlockedEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordPumpBlocked(ctx context.Context, data PumpBlockedEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventPumpBlocked, data)
+	return em.EmitEvent(ctx, EventPumpBlocked, data)
 }
 
 // RecordSensorFailure records the SensorFailure event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordSensorFailure(data SensorFailureEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordSensorFailure(ctx context.Context, data SensorFailureEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventSensorFailure, data)
+	return em.EmitEvent(ctx, EventSensorFailure, data)
 }
 
 // RecordElectronicNonFatalFailure records the ElectronicNonFatalFailure event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordElectronicNonFatalFailure(data ElectronicNonFatalFailureEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordElectronicNonFatalFailure(ctx context.Context, data ElectronicNonFatalFailureEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventElectronicNonFatalFailure, data)
+	return em.EmitEvent(ctx, EventElectronicNonFatalFailure, data)
 }
 
 // RecordElectronicFatalFailure records the ElectronicFatalFailure event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordElectronicFatalFailure(data ElectronicFatalFailureEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordElectronicFatalFailure(ctx context.Context, data ElectronicFatalFailureEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventElectronicFatalFailure, data)
+	return em.EmitEvent(ctx, EventElectronicFatalFailure, data)
 }
 
 // RecordGeneralFault records the GeneralFault event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordGeneralFault(data GeneralFaultEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordGeneralFault(ctx context.Context, data GeneralFaultEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventGeneralFault, data)
+	return em.EmitEvent(ctx, EventGeneralFault, data)
 }
 
 // RecordLeakage records the Leakage event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordLeakage(data LeakageEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordLeakage(ctx context.Context, data LeakageEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventLeakage, data)
+	return em.EmitEvent(ctx, EventLeakage, data)
 }
 
 // RecordAirDetection records the AirDetection event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordAirDetection(data AirDetectionEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordAirDetection(ctx context.Context, data AirDetectionEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventAirDetection, data)
+	return em.EmitEvent(ctx, EventAirDetection, data)
 }
 
 // RecordTurbineOperation records the TurbineOperation event on the endpoint the server is mounted
 // on, through its EmitEvent (specserver.EventEmitting):
 // specserver.ErrNotMounted before the server knows its endpoint,
-// specserver.ErrNoEvents for a server without EmitEvent.
-func (s *Server) RecordTurbineOperation(data TurbineOperationEvent) error {
+// specserver.ErrNoEvents for a server without EmitEvent. ctx is the
+// host's, entered as Set enters it; the event log and the event's
+// observers see the entered context.
+func (s *Server) RecordTurbineOperation(ctx context.Context, data TurbineOperationEvent) error {
 	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
 		return specserver.ErrNoEvents
 	}
-	return em.EmitEvent(EventTurbineOperation, data)
+	return em.EmitEvent(ctx, EventTurbineOperation, data)
 }
 
 // ControlModeSetter is a StateSource that takes a controller's
@@ -747,8 +798,13 @@ type EnergyConsumedSetter interface {
 // the written value differs from the one PumpState reads; the held
 // value reaches no setter. A write that reaches one counts as a
 // change whether or not PumpState shows it when the setter returns.
+//
+// Every method takes the context of the server's work that calls it,
+// first: a read's or a command's with its cancellation, which ends
+// with the request or the bridge's stop; a timer's with the values of
+// the request that armed it, else the server's run values.
 type StateSource interface {
-	PumpState() State
+	PumpState(ctx context.Context) State
 	SetOperationMode(ctx context.Context, mode OperationModeEnum) error
 }
 

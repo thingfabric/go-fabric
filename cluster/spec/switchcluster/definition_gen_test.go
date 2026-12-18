@@ -89,10 +89,10 @@ func TestTypedServer(t *testing.T) {
 	if s.Host() != nil {
 		t.Error("the generated server has the kit server's host methods")
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		NumberOfPositions: new(uint8),
 		CurrentPosition:   new(uint8),
@@ -128,41 +128,41 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 3 {
 		t.Errorf("a patch of every field sets %d values, want 3", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.RecordSwitchLatched(SwitchLatchedEvent{})                      // not in the empty definition's EventList: refused
-	if err := bare.RecordSwitchLatched(SwitchLatchedEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordSwitchLatched(t.Context(), SwitchLatchedEvent{})         // not in the empty definition's EventList: refused
+	if err := bare.RecordSwitchLatched(t.Context(), SwitchLatchedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSwitchLatched on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordInitialPress(InitialPressEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordInitialPress(InitialPressEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordInitialPress(t.Context(), InitialPressEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordInitialPress(t.Context(), InitialPressEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordInitialPress on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLongPress(LongPressEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLongPress(LongPressEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLongPress(t.Context(), LongPressEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLongPress(t.Context(), LongPressEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLongPress on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordShortRelease(ShortReleaseEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordShortRelease(ShortReleaseEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordShortRelease(t.Context(), ShortReleaseEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordShortRelease(t.Context(), ShortReleaseEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordShortRelease on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordLongRelease(LongReleaseEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLongRelease(LongReleaseEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordLongRelease(t.Context(), LongReleaseEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordLongRelease(t.Context(), LongReleaseEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLongRelease on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMultiPressOngoing(MultiPressOngoingEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMultiPressOngoing(MultiPressOngoingEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMultiPressOngoing(t.Context(), MultiPressOngoingEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMultiPressOngoing(t.Context(), MultiPressOngoingEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMultiPressOngoing on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordMultiPressComplete(MultiPressCompleteEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMultiPressComplete(MultiPressCompleteEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordMultiPressComplete(t.Context(), MultiPressCompleteEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordMultiPressComplete(t.Context(), MultiPressCompleteEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMultiPressComplete on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

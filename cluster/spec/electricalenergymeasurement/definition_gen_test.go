@@ -98,10 +98,10 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](other, nil); s != nil || !errors.Is(err, specserver.ErrWrongCluster) {
 		t.Errorf("a server of another cluster typed: %v, %v", s, err)
 	}
-	if err := s.Set(Patch{}); err != nil {
+	if err := s.Set(t.Context(), Patch{}); err != nil {
 		t.Error(err)
 	}
-	_ = s.Get()
+	_ = s.Get(t.Context())
 	full := Patch{
 		Accuracy:                 new(MeasurementAccuracyStruct),
 		CumulativeEnergyImported: new(spec.Nullable[EnergyMeasurementStruct]),
@@ -161,21 +161,21 @@ func TestTypedServer(t *testing.T) {
 	if len(values) != 6 {
 		t.Errorf("a patch of every field sets %d values, want 6", len(values))
 	}
-	s.OnChanged(func(State, contract.Change) {})()
-	if s.MarkChanged() == nil {
+	s.OnChanged(func(context.Context, State, contract.Change) {})()
+	if s.MarkChanged(t.Context()) == nil {
 		t.Error("MarkChanged without an attribute reported")
 	}
-	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
+	s.OnChangedAsync(func(context.Context, State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
 	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})  // no EmitEvent
-	_ = s.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}); err != specserver.ErrNoEvents {
+	bare := wrapseam.Wrap[Server](struct{ contract.ClusterServer }{srv})               // no EmitEvent
+	_ = s.RecordCumulativeEnergyMeasured(t.Context(), CumulativeEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordCumulativeEnergyMeasured(t.Context(), CumulativeEnergyMeasuredEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordCumulativeEnergyMeasured on a server without EmitEvent: %v", err)
 	}
-	_ = s.RecordPeriodicEnergyMeasured(PeriodicEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPeriodicEnergyMeasured(PeriodicEnergyMeasuredEvent{}); err != specserver.ErrNoEvents {
+	_ = s.RecordPeriodicEnergyMeasured(t.Context(), PeriodicEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
+	if err := bare.RecordPeriodicEnergyMeasured(t.Context(), PeriodicEnergyMeasuredEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPeriodicEnergyMeasured on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

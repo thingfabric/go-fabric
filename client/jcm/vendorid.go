@@ -100,6 +100,10 @@ func SelfAnchored(ctx context.Context, _ datatype.VendorID, _ []byte) ([]byte, e
 // adminRCACKey carries the administrator's RCAC to [SelfAnchored].
 type adminRCACKey struct{}
 
+// ModuleRequestKey marks adminRCACKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it.
+func (adminRCACKey) ModuleRequestKey() {}
+
 // VerifyVendorID runs the Vendor ID Verification procedure on info's
 // administrator fabric: a random 32-byte client challenge, the peer's
 // SignVIDVerificationResponse, then [Verify]. random nil is crypto/rand.
