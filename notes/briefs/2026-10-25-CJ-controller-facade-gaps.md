@@ -3,7 +3,7 @@
 Date 2026-10-25. Source: go-fabric-server's reports `docs/reports/S1.md` and `docs/reports/S2.md`
 §Questions (repository `SukramJ/go-fabric-server`, tag `v0.1.0`; local
 clone `/home/markus/Dokumente/GitHub/go-fabric-server`), concept v8
-(`docs/concept-v8-fabric-server.md` E.2: a gap in the controller facade is a
+(`docs/history/concept-v8-fabric-server.md` E.2: a gap in the controller facade is a
 facade fix in go-fabric, never a workaround in the server), ADR 0020 (the
 controller role), ADR 0025 (facade design principles), ADR 0026 P1/P12.
 go-fabric `main` after CH (M5 23+24) has merged and `v0.12.0` is tagged.
