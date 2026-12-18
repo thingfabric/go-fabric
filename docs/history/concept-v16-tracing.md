@@ -369,3 +369,16 @@ als die Welle — B9). Release und Merge bleiben wie immer Sache des Owners.
 | B18 | Referenzadapter | keiner · `node/tracing/logtrace` (stdlib) | `logtrace` | wie `expvar` für Metrics: der Port ist ohne Abhängigkeit benutzbar und in Tests bewiesen | Paket entfernen (Bruch) |
 | B19 | Zeitquelle der Spans | `clock.Clock` des Moduls im Port · die des Adapters | Adapter | Zeitstempel gehören dem Trace-Format; Tests messen Struktur, nicht Dauer | additives Feld in `SpanStart` |
 | B20 | Kein Trace-Kontext auf dem Draht | Vendor-TLV · nichts | nichts | T7; alles andere ändert Wire-Bytes | — |
+| B21 | Wo der T2-Wrapper lebt | `internal/tracing` · `internal/hostcall` | `hostcall.WithHostValues` | `hostcall` besitzt die Masken-Semantik und muss den Wrapper in `Enter`/`isBareNoRequest` durchschauen; kein Importzyklus. Host-ctx wird `WithoutCancel` gewickelt, damit `context.Cause` des Moduls gilt (Fable F1 zu U0) | intern |
+| B22 | Ereignisnamen | frei · feste Menge | `contract.SpanEventNames` | T6 wie Namen und Schlüssel; der Recorder prüft sie | additiv |
+| B23 | Spans in Host-Adaptern des Moduls (`tracetest`, `logtrace`) | Modul-Schlüssel · Host-Schlüssel mit Ausnahme im Key-Guard | Host-Schlüssel, `hostSideKeys` im Guard, Marker verboten | der Span ist Host-Wert (T3); maskiert verlöre jeder Callback seinen Span | Guard-Liste |
+| B24 | Bridge-Felder | Ratchet anheben · Komponente | `observationPorts` (metrics, sessionCount, tracer); Ratchet 77 → 76 | ADR 0005: Zustand in Komponenten statt Feldern | intern |
+| B25 | U1 | eine Einheit · U1a (IM) + U1b (Handshakes) | geteilt | disjunkte Dateien, parallel | — |
+| B26 | Panik im Tracer | durchreichen (wie Metrics) · in `internal/tracing` auffangen | auffangen, Span verwerfen | T1: ein Handshake-Span hält eine Sperre, eine Panik hätte Stop und den Empfangspfad blockiert (Fable F1 zu U1); ein `defer` nur mit Tracer | intern |
+| B27 | Adressen im Fehlertext von `Fail` | Fehler unverändert · Text redigiert, Wert entpackbar | redigiert (`<addr>`), `Unwrap` auf den Modulfehler | T6; `transport/udp/listener.go:409` nennt das Ziel (Fable F3) | intern |
+| B28 | Handshake-Spans ohne Tracer | Gate auf „Tracer angehängt" · Router-Zugriff je Schritt | Router-Zugriff je Handshake-Schritt (einmal `r.mu`, keine Allokation) | ein Gate ließe beim Abhängen mitten im Handshake Spans offen (Fable F4 zu U1); kein Verhaltensunterschied | intern |
+| B29 | Cluster-Span-Fehler | Server-Regel (Failure/Busy/ResourceExhausted) · nur `FAILURE` und Panik | nur `FAILURE` und Panik | §E-Zeile; Busy ist IM-Ebene | Semantik für Hosts |
+| B30 | Report-Links | an jeder Dirty-Markierung · nur am Host-Notify-Pfad | `Manager.OnAttributesChangedLinked` nur aus `reportServerChange` | Commit-Markierungen von Invoke/Write tragen keinen ctx; nichts erfinden | additiv |
+| B31 | Bediente Requests des Client-Stacks | nur `matter.im.invoke` · je Opcode | je Opcode (read/write/invoke) | dieselbe Namensmenge wie die Geräteseite | — |
+| B32 | `matter.session_type` im Client-Stack | ableiten · weglassen | weglassen | die Client-Session trägt kein Typfeld; Ableiten wäre Raten | additiv |
+

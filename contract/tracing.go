@@ -39,6 +39,11 @@ import (
 // never from the host's. A Tracer that returns [context.Background], a
 // cancelled context or nil changes nothing.
 //
+// A panic in an implementation is recovered by the module and drops the
+// span it concerns; an error passed to [Span.Fail] has every network
+// address in its text replaced by "<addr>", and unwraps to the module's
+// error.
+//
 // Calls arrive on the goroutine doing the work — the receive path, a
 // controller request, a commissioning — so an implementation must be safe
 // for concurrent use and must not block. A nil Tracer traces nothing at

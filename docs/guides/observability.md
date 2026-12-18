@@ -218,7 +218,12 @@ What the module guarantees:
   `Recording` reports true.
 - **No secrets, no payload, no addresses.** Attributes are scalars from a
   fixed key set (`contract.TraceAttrKeys`): never a passcode, a key, an
-  attribute value, a command field or a peer's address.
+  attribute value, a command field or a peer's address. The error a span
+  fails with has every network address in its text replaced by `<addr>`
+  (a transport's send error names its destination); it still unwraps to
+  the module's error for `errors.Is` and `errors.As`.
+- **A faulty tracer is contained.** A panic in any call into the tracer
+  is recovered; the span it concerns is dropped and the work goes on.
 - **Nothing on the wire.** Matter has no field for trace context. A
   controller's span and the device's span of one interaction share
   `matter.session_id` and `matter.exchange_id`, which a backend joins on.
