@@ -5,6 +5,8 @@ package node_test
 
 import (
 	"context"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
@@ -22,6 +24,35 @@ type lifetimeStore struct {
 	mu       sync.Mutex
 	ceilings []string
 	records  []string
+	fabrics  []string
+}
+
+// ListFabrics records the surface of the reads the operational-credentials
+// server's construction makes, and only those: other constructors of the
+// root read the table too, without a context yet (#811).
+func (s *lifetimeStore) ListFabrics(ctx context.Context) ([]store.FabricRecord, error) {
+	if calledFrom("core.NewOperationalCredentials") {
+		s.mu.Lock()
+		s.fabrics = append(s.fabrics, surfaceOf(ctx))
+		s.mu.Unlock()
+	}
+	return s.Port.ListFabrics(ctx)
+}
+
+// calledFrom reports whether a function whose name ends in fn is on the
+// caller's stack.
+func calledFrom(fn string) bool {
+	pc := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, fn) {
+			return true
+		}
+		if !more {
+			return false
+		}
+	}
 }
 
 func (s *lifetimeStore) SetMetadataCounter(ctx context.Context, key string, value uint64) error {
@@ -43,7 +74,7 @@ func (s *lifetimeStore) take() (ceilings, records []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ceilings, records = s.ceilings, s.records
-	s.ceilings, s.records = nil, nil
+	s.ceilings, s.records, s.fabrics = nil, nil, nil
 	return ceilings, records
 }
 
@@ -73,6 +104,21 @@ func TestNodeLifetimePortsCarryNewValues(t *testing.T) {
 	// event writes the ceiling, and a read opens a new CASE session.
 	if err := p.Device.Start(context.WithValue(ctx, surfaceKey{}, "daemon")); err != nil {
 		t.Fatal(err)
+	}
+	// The operational-credentials server's construction reads the fabric
+	// table under node.New's context (OpcredsConfig.Context).
+	st.mu.Lock()
+	startFabrics := st.fabrics
+	st.fabrics = nil
+	st.mu.Unlock()
+	if len(startFabrics) == 0 {
+		t.Fatal("the operational-credentials construction read no fabric table during Start")
+	}
+	for _, s := range startFabrics {
+		if s != "daemon" {
+			t.Errorf("the operational-credentials construction's fabric-table reads surface %q, want node.New's %q", startFabrics, "daemon")
+			break
+		}
 	}
 	if _, err := fabrictest.Read(ctx, p, client.AttributePath{Endpoint: 0, Cluster: basicdef.ClusterID, Attribute: basicdef.AttrVendorName}); err != nil {
 		t.Fatal(err)
