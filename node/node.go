@@ -633,7 +633,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	// A refused ceiling stays unwritten in the log too, which writes it
 	// again at the next event (im.EventLog.SetCeilingPersistence).
-	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error {
+	n.br.EventLog().SetCeilingPersistence(func(ceiling datatype.EventNumber) error { //nolint:contextcheck // runs per event-number ceiling, for the node's lifetime: under n.life's values, not New's call
 		// The node's values, not its cancellation: a ceiling an event
 		// during Stop raises is still written.
 		life := context.WithoutCancel(n.life)
