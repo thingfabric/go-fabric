@@ -24,7 +24,7 @@ import (
 // after which the process would wait and retry: it may replace the delay
 // (replace true) or end the connection process with a fatal error (a
 // non-nil fatal). It is matter.js PeerConnection.Context.handleError
-// (PeerConnection.ts:836-847), whose "return a Duration / return nothing /
+// (PeerConnection.ts:837-848), whose "return a Duration / return nothing /
 // throw" becomes the three results.
 type ErrorHandler func(err error) (delay time.Duration, replace bool, fatal error)
 

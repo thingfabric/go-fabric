@@ -160,7 +160,7 @@ type Device struct {
 
 // Identity is d's [CommissionedIdentity]; ok is false without a VP —
 // matter.js derives one only from both D and VP
-// (ControllerCommissioner.ts:346-349).
+// (ControllerCommissioner.ts:348-351).
 func (d Device) Identity() (id CommissionedIdentity, ok bool) {
 	if d.VP == nil {
 		return CommissionedIdentity{}, false

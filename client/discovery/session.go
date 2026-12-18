@@ -8,8 +8,8 @@ package discovery
 // kinds of packages/node/src/behavior/system/controller/discovery/ at
 // db91886c — Discovery.ts (the engine, :38-486), InstanceDiscovery.ts
 // (:18-46), ContinuousDiscovery.ts (:18-44), ParallelPaseDiscovery.ts
-// (:46-239, the race) with its two subclasses PaseDiscovery.ts (:28-71)
-// and CommissioningDiscovery.ts (:24-92), and DiscoveryError.ts (:12-31).
+// (:46-240, the race) with its two subclasses PaseDiscovery.ts (:28-71)
+// and CommissioningDiscovery.ts (:24-92), and DiscoveryError.ts (:13-30).
 // matter.js's ActiveDiscoveries.ts (the node's registry of running
 // discoveries, closed with the node) and index.ts have no counterpart: a
 // Session ends with the context it was started under.
@@ -79,7 +79,7 @@ func CapabilitiesOf(bitmap uint8) Capabilities {
 // SelectTransports is the transports of available a discovery with caps
 // runs on — ScannerSet.select (Discovery.ts:275-276): every one for nil
 // caps, else the IP network regardless of its bit and BLE only where caps
-// name it (Discovery.Options.discoveryCapabilities, :499-508).
+// name it (Discovery.Options.discoveryCapabilities, :497-505).
 func SelectTransports(available []Transport, caps *Capabilities) []Transport {
 	if caps == nil {
 		return available

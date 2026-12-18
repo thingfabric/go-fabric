@@ -370,7 +370,7 @@ func slicesEqual(a, b []time.Duration) bool {
 // edge. matter.js packages/protocol/src/common/Scanner.ts: parseTxtDecimal
 // :162-168; DN/RI/PI verbatim :87-91; VP :93-103; DT :105-111; PH (0
 // illegal) :113-120; ICD :122-128; T :130-136 with
-// SupportedTransportsBitmap.ts:9-23; SII/SAI/SAT :138-149.
+// SupportedTransportsBitmap.ts:9-23; SII/SAI/SAT Scanner.ts:138-149.
 func TestParityDiscovery_TXTData(t *testing.T) {
 	t.Parallel()
 	str := func(p *string) string {
