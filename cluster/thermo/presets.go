@@ -540,7 +540,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 		}
 		s.unlockPersist()
 		if err != nil {
-			s.logger().Warn("matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
+			s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 		}
 		return false
 	}
@@ -558,7 +558,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, t
 	}
 	s.unlockPersist()
 	if err != nil {
-		s.logger().Warn("matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
+		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 	}
 	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	// The cleared handle is a change of ActivePresetHandle: its event.
@@ -628,7 +628,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	if handle != nil && preset == nil {
 		return spec.Errorf(contract.StatusInvalidCommand, "Requested PresetHandle not found")
 	}
-	s.logger().Info("matter.thermostat.active_preset", slog.String("preset_handle", handleKey(handle)))
+	s.logger().InfoContext(ctx, "matter.thermostat.active_preset", slog.String("preset_handle", handleKey(handle)))
 
 	if preset != nil {
 		next := st
@@ -738,7 +738,7 @@ func (s *ThermostatServer) seedPresets(cfg ThermostatConfig) error {
 	if active != nil && !slices.ContainsFunc(presets, func(p tdef.PresetStruct) bool {
 		return !p.PresetHandle.Null && bytes.Equal(p.PresetHandle.Value, active)
 	}) {
-		s.logger().Warn("matter.thermostat.active_preset_cleared",
+		s.logger().WarnContext(ctx, "matter.thermostat.active_preset_cleared",
 			slog.String("active_preset_handle", handleKey(active)), slog.String("reason", "matches no preset, reporting no active preset"))
 		// The clear is a change of the handle at the start: its event goes
 		// out with the start's (ThermostatEventsTest.ts:485-505 at b25ed960).

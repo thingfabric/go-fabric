@@ -304,7 +304,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
-		c.log.Warn("matter.commissioner_control.approval_not_case",
+		c.log.WarnContext(ctx, "matter.commissioner_control.approval_not_case",
 			slog.String("message", "Commissioning approval request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: RequestCommissioningApproval needs a CASE session")
 	}
@@ -321,7 +321,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.step, c.request = ccApproving, request
 	c.wg.Add(1)
 	c.mu.Unlock()
-	c.log.Info("matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
+	c.log.InfoContext(ctx, "matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
 		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
 		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
 	actx, release := c.detach(ctx)
@@ -375,7 +375,7 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	if status != contract.StatusTimeout {
 		switch {
 		case d.err != nil:
-			c.log.Warn("matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
+			c.log.WarnContext(ctx, "matter.commissioner_control.approval_failed", slog.Uint64("request_id", request.RequestID), slog.Any("err", d.err))
 		case d.approved:
 			status = contract.StatusSuccess
 		}
@@ -387,11 +387,11 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 		c.step, c.request = ccIdle, CommissioningApprovalRequest{}
 	}
 	c.mu.Unlock()
-	c.log.Info("matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
+	c.log.InfoContext(ctx, "matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
 	if err := c.EmitEvent(commctrldef.EventCommissioningRequestResult, commctrldef.CommissioningRequestResultEvent{
 		RequestId: request.RequestID, ClientNodeId: request.ClientNodeID, StatusCode: status, FabricIndex: request.FabricIndex,
 	}); err != nil && !errors.Is(err, specserver.ErrNotMounted) { // not in the topology: no event log
-		c.log.Warn("matter.commissioner_control.event_failed", slog.Any("err", err))
+		c.log.WarnContext(ctx, "matter.commissioner_control.event_failed", slog.Any("err", err))
 	}
 }
 
@@ -415,7 +415,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 	}
 	clientNodeID := caseSubject(ctx)
 	if clientNodeID == 0 {
-		c.log.Warn("matter.commissioner_control.commission_not_case",
+		c.log.WarnContext(ctx, "matter.commissioner_control.commission_not_case",
 			slog.String("message", "Commission node request not executed via CASE session, failing with UNSUPPORTED_ACCESS"))
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "CommissionerControl: CommissionNode needs a CASE session")
 	}
@@ -525,9 +525,9 @@ func (c *CommissionerControl) commission(ctx context.Context, release context.Ca
 	ctx, cancel := context.WithTimeout(ctx, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
-		c.log.Warn("matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
+		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),
 			slog.String("message", "Failed to reverse commission the fabric bridge"))
 		return
 	}
-	c.log.Info("matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))
+	c.log.InfoContext(ctx, "matter.commissioner_control.commissioned", slog.Uint64("request_id", rc.Request.RequestID))
 }

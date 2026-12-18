@@ -379,7 +379,7 @@ func (a *AccessControl) loadExtensions(ctx context.Context) {
 		}
 	}
 	if failed > 0 {
-		a.logger().Warn("matter.access_control.extension_load_failed",
+		a.logger().WarnContext(ctx, "matter.access_control.extension_load_failed",
 			slog.Int("count", failed), slog.Int("fabric_index", firstIndex), slog.Any("err", firstErr))
 	}
 }

@@ -260,16 +260,16 @@ func (p *Provider) evict(ctx context.Context, victim wpdef.WebRTCSessionStruct) 
 		slog.Uint64("node_id", uint64(victim.PeerNodeId)),
 	}
 	if perr := p.port.EndSession(ctx, victim.Id, wpdef.WebRTCEndReasonOutOfResources); perr != nil {
-		log.Warn("camera.provider.evict.port_failed", append(attrs, slog.Any("err", perr))...)
+		log.WarnContext(ctx, "camera.provider.evict.port_failed", append(attrs, slog.Any("err", perr))...)
 	}
 	p.mu.Lock()
 	peers := p.peers
 	p.mu.Unlock()
 	if peers == nil || !p.ends.reserve(victim.FabricIndex, p.endQueueBound()) {
-		log.Debug("camera.provider.evict.no_end", attrs...)
+		log.DebugContext(ctx, "camera.provider.evict.no_end", attrs...)
 		return true, nil
 	}
-	log.Debug("camera.provider.evicted", attrs...)
+	log.DebugContext(ctx, "camera.provider.evicted", attrs...)
 	p.ends.deliver(ctx, pendingEnd{
 		peers: peers, fabric: victim.FabricIndex, node: victim.PeerNodeId, endpoint: victim.PeerEndpointId, id: victim.Id,
 	})

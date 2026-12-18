@@ -564,13 +564,13 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 	}
 	session, ts, err := c.StartLogCollection(tctx, intent) // :65
 	if err != nil {
-		logger.Info("diaglogs.bdx.start_failed", slog.Any("err", err))
+		logger.InfoContext(ctx, "diaglogs.bdx.start_failed", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
 	ex, err := opener.OpenSessionExchange(tctx, sessionID) // :67-70
 	if err != nil {
 		session.EndLogCollection(err)
-		logger.Info("diaglogs.bdx.exchange_failed", slog.Any("err", err))
+		logger.InfoContext(ctx, "diaglogs.bdx.exchange_failed", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
 	m := bdx.NewMessenger(ex, logTransferTimeout)
@@ -583,7 +583,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 	if err != nil {
 		_ = ex.Close()
 		session.EndLogCollection(err)
-		logger.Info("diaglogs.bdx.not_accepted", slog.Any("err", err))
+		logger.InfoContext(ctx, "diaglogs.bdx.not_accepted", slog.Any("err", err))
 		return RetrieveLogsResponse{}, false
 	}
 	// The transfer's goroutine ends in done, which MatterClose waits
@@ -594,7 +594,7 @@ func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, c LogColl
 			_ = ex.Close() // :271-278, Reset
 			session.EndLogCollection(err)
 			if err != nil {
-				logger.Info("diaglogs.bdx.transfer_failed", slog.Any("err", err))
+				logger.InfoContext(ctx, "diaglogs.bdx.transfer_failed", slog.Any("err", err))
 			}
 			d.done()
 		}()

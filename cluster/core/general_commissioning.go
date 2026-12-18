@@ -540,7 +540,7 @@ func (g *GeneralCommissioning) OnAttributeChange(cb func(change contract.Change)
 // MatterInvoke implements [contract.ClusterServer].
 func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := gencommCmdName(cmdID)
-	g.logger().Info("matter.gencomm.cmd",
+	g.logger().InfoContext(ctx, "matter.gencomm.cmd",
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
 	var (
@@ -554,11 +554,11 @@ func (g *GeneralCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.
 		resp, err = g.dispatchCmd(ctx, cmdID, fields)
 	}
 	if err != nil {
-		g.logger().Warn("matter.gencomm.cmd_err",
+		g.logger().WarnContext(ctx, "matter.gencomm.cmd_err",
 			slog.String("command_name", cmdName),
 			slog.Any("err", err))
 	} else {
-		g.logger().Info("matter.gencomm.cmd_ok",
+		g.logger().InfoContext(ctx, "matter.gencomm.cmd_ok",
 			slog.String("command_name", cmdName),
 			slog.String("response_type", fmt.Sprintf("%T", resp)))
 	}
@@ -1234,7 +1234,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		if err := commit(ctx); err != nil {
 			if termsWritten {
 				if werr := g.persistTermsLocked(context.WithoutCancel(ctx), g.tcCommitted); werr != nil {
-					g.logger().Error("matter.gencomm.terms.write_back_failed", slog.Any("err", werr))
+					g.logger().ErrorContext(ctx, "matter.gencomm.terms.write_back_failed", slog.Any("err", werr))
 				}
 			}
 			g.mu.Unlock()

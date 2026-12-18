@@ -130,7 +130,7 @@ func (r *OTASoftwareUpdateRequestor) performUpdateQuery(ctx context.Context) {
 	r.mu.Lock()
 	if r.queryRunning {
 		r.mu.Unlock()
-		r.logger.Info("matter.ota.query_still_running")
+		r.logger.InfoContext(ctx, "matter.ota.query_still_running")
 		return
 	}
 	r.queryRunning = true
@@ -158,7 +158,7 @@ func (r *OTASoftwareUpdateRequestor) runUpdateQuery(ctx context.Context) (pendin
 		// matter.js's wait for its transaction (MatterInvoke).
 		for _, a := range announced {
 			if err := r.announceOtaProvider(a.ctx, a.fabric, a.req); err != nil {
-				r.logger.Info("matter.ota.announcement_failed", slog.Any("err", err))
+				r.logger.InfoContext(a.ctx, "matter.ota.announcement_failed", slog.Any("err", err))
 			}
 		}
 	}()
@@ -181,7 +181,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	applying := r.state == otadef.UpdateStateApplying
 	r.mu.Unlock()
 	if applying {
-		r.logger.Info("matter.ota.query_skipped_applying")
+		r.logger.InfoContext(ctx, "matter.ota.query_skipped_applying")
 		return
 	}
 
@@ -190,10 +190,10 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	if _, err := os.Stat(path); err == nil {
 		header, verr := r.validateUpdateFile(nil)
 		if verr != nil {
-			r.logger.Info("matter.ota.file_invalid", slog.Any("err", verr))
+			r.logger.InfoContext(ctx, "matter.ota.file_invalid", slog.Any("err", verr))
 			_ = os.Remove(path)
 		} else {
-			r.logger.Info("matter.ota.file_ready", slog.Uint64("version", uint64(header.SoftwareVersion)))
+			r.logger.InfoContext(ctx, "matter.ota.file_ready", slog.Uint64("version", uint64(header.SoftwareVersion)))
 			r.prepareApplyUpdate(ctx, header.SoftwareVersion, path, nil, nil)
 			return
 		}
@@ -206,7 +206,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 
 	provider := r.chooseUpdateProvider()
 	if provider == nil {
-		r.logger.Info("matter.ota.no_provider")
+		r.logger.InfoContext(ctx, "matter.ota.no_provider")
 		r.mu.Lock()
 		r.stopTimerLocked()
 		r.timer = nil
@@ -223,7 +223,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	}
 	if err != nil {
 		// :632-637: handled as no update available.
-		r.logger.Warn("matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
+		r.logger.WarnContext(ctx, "matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
 		r.signal(pairsignal.Event{
 			Kind: pairsignal.OTARequestorQuery, FabricIndex: uint8(provider.FabricIndex), PeerNodeID: uint64(provider.ProviderNodeId),
 			Cause: "provider-unreachable", Version: r.cfg.NodeInformation().SoftwareVersion, DebugText: err.Error(),
@@ -302,7 +302,7 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 	case provdef.StatusUpdateAvailable:
 	case provdef.StatusDownloadProtocolNotSupported:
 		// :691-698: no need to query this one again.
-		r.logger.Info("matter.ota.provider_removed_no_protocol", slog.Uint64("provider", uint64(loc.ProviderNodeId)))
+		r.logger.InfoContext(ctx, "matter.ota.provider_removed_no_protocol", slog.Uint64("provider", uint64(loc.ProviderNodeId)))
 		r.signalCause("protocol-not-supported", 0, "")
 		r.removeOtaProvider(ctx, loc)
 		r.resetStateToIdle(otadef.ChangeReasonSuccess)
@@ -317,7 +317,7 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp provdef.QueryImageResponse, delayed uint32, query provdef.QueryImageRequest, loc otadef.ProviderLocation) (*updateDetails, queryOutcome, error) {
 	// :701-711: the mandatory fields of an UpdateAvailable answer.
 	if resp.ImageUri == nil || resp.SoftwareVersion == nil || resp.SoftwareVersionString == nil || resp.UpdateToken == nil {
-		r.logger.Info("matter.ota.response_incomplete")
+		r.logger.InfoContext(ctx, "matter.ota.response_incomplete")
 		r.signalCause("response-incomplete", 0, "")
 		r.markActiveOtaProviderNoUpdate(ctx, loc)
 		r.resetStateToIdle(otadef.ChangeReasonFailure)
@@ -331,7 +331,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 			return nil, outcomeFinished, err
 		}
 		if source != loc.ProviderNodeId {
-			r.logger.Info("matter.ota.uri_node_mismatch", slog.Uint64("uri_node", uint64(source)), slog.Uint64("provider", uint64(loc.ProviderNodeId)))
+			r.logger.InfoContext(ctx, "matter.ota.uri_node_mismatch", slog.Uint64("uri_node", uint64(source)), slog.Uint64("provider", uint64(loc.ProviderNodeId)))
 			r.signalCause("uri-node-mismatch", 0, "")
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(otadef.ChangeReasonFailure)
@@ -340,7 +340,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 	}
 	// :728-736: only a newer version.
 	if *resp.SoftwareVersion <= query.SoftwareVersion {
-		r.logger.Info("matter.ota.version_not_newer", slog.Uint64("offered", uint64(*resp.SoftwareVersion)), slog.Uint64("current", uint64(query.SoftwareVersion)))
+		r.logger.InfoContext(ctx, "matter.ota.version_not_newer", slog.Uint64("offered", uint64(*resp.SoftwareVersion)), slog.Uint64("current", uint64(query.SoftwareVersion)))
 		r.signalCause("version-not-newer", *resp.SoftwareVersion, "")
 		r.markActiveOtaProviderNoUpdate(ctx, loc)
 		r.resetStateToIdle(otadef.ChangeReasonSuccess)
@@ -350,14 +350,14 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 	if consent {
 		// :738-752.
 		if !r.cfg.CanConsent {
-			r.logger.Info("matter.ota.consent_impossible")
+			r.logger.InfoContext(ctx, "matter.ota.consent_impossible")
 			r.signalCause("consent-impossible", *resp.SoftwareVersion, "")
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(otadef.ChangeReasonSuccess)
 			return nil, outcomeFinished, nil
 		}
 		if r.cfg.NodeInformation().LocalConfigDisabled {
-			r.logger.Info("matter.ota.consent_local_config_disabled")
+			r.logger.InfoContext(ctx, "matter.ota.consent_local_config_disabled")
 			r.signalCause("consent-impossible", *resp.SoftwareVersion, "local configuration disabled")
 			r.resetStateToIdle(otadef.ChangeReasonFailure)
 			return nil, outcomeFinished, nil
@@ -409,7 +409,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 	}
 	r.signal(applied)
 	if err != nil {
-		r.logger.Info("matter.ota.apply_request_failed", slog.Any("err", err))
+		r.logger.InfoContext(ctx, "matter.ota.apply_request_failed", slog.Any("err", err))
 		r.resetStateToIdle(otadef.ChangeReasonFailure)
 		return false
 	}
@@ -417,7 +417,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 	switch resp.Action {
 	case provdef.ApplyUpdateActionDiscontinue:
 		if err := os.Remove(r.downloadPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-			r.logger.Warn("matter.ota.file_delete_failed", slog.Any("err", err))
+			r.logger.WarnContext(ctx, "matter.ota.file_delete_failed", slog.Any("err", err))
 		}
 		r.resetStateToIdle(otadef.ChangeReasonSuccess)
 		return false
@@ -430,7 +430,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		return r.validateApplyUpdate(ctx, req, sess, loc)
 	case provdef.ApplyUpdateActionProceed:
 	default:
-		r.logger.Info("matter.ota.apply_action_unknown", slog.Int("action", int(resp.Action)))
+		r.logger.InfoContext(ctx, "matter.ota.apply_action_unknown", slog.Int("action", int(resp.Action)))
 		r.resetStateToIdle(otadef.ChangeReasonFailure)
 		return false
 	}
@@ -470,7 +470,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		r.updateState(otadef.UpdateStateDelayedOnUserConsent, otadef.ChangeReasonSuccess, nil)
 		ok, err := r.requestUserConsent(ctx, details.softwareVersion, details.softwareVersionString)
 		if err != nil {
-			r.logger.Warn("matter.ota.consent_failed", slog.Any("err", err))
+			r.logger.WarnContext(ctx, "matter.ota.consent_failed", slog.Any("err", err))
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(otadef.ChangeReasonFailure)
 			return outcomeFinished, nil
@@ -503,14 +503,14 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		return outcomeFinished, err
 	}
 	if err != nil {
-		r.logger.Info("matter.ota.download_failed", slog.Any("err", err))
+		r.logger.InfoContext(ctx, "matter.ota.download_failed", slog.Any("err", err))
 		var de *otaDownloadError
 		if errors.As(err, &de) {
 			r.emitDownloadErrorEvent(details.softwareVersion, de.bytesTransferred, de.code)
 		}
 		r.resetStateToIdle(otadef.ChangeReasonFailure)
 		if err := os.Remove(r.downloadPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-			r.logger.Warn("matter.ota.partial_delete_failed", slog.Any("err", err))
+			r.logger.WarnContext(ctx, "matter.ota.partial_delete_failed", slog.Any("err", err))
 		}
 		return outcomeFinished, nil
 	}
@@ -719,7 +719,7 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 	if err != nil {
 		return &otaDownloadError{code: status, msg: err.Error(), bytesTransferred: w.n, cause: err}
 	}
-	r.logger.Info("matter.ota.https_download_finished", slog.Uint64("bytes", w.n))
+	r.logger.InfoContext(ctx, "matter.ota.https_download_finished", slog.Uint64("bytes", w.n))
 	return nil
 }
 
@@ -767,7 +767,7 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "finished"})
 			return nil
 		}
-		r.logger.Info("matter.ota.bdx_attempt_failed", slog.Int("attempt", attempt), slog.Any("err", err))
+		r.logger.InfoContext(ctx, "matter.ota.bdx_attempt_failed", slog.Int("attempt", attempt), slog.Any("err", err))
 		r.signalDownload(attempt, err)
 		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || errors.Is(err, errOtaBdxTooLarge) {
 			code := int64(otadef.UpdateStateUnknown)
@@ -1018,7 +1018,7 @@ func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, ve
 	prepared := r.state == otadef.UpdateStateApplying && r.inProgress != nil && r.inProgress.NewSoftwareVersion == version
 	r.mu.Unlock()
 	if !prepared {
-		r.logger.Info("matter.ota.apply_not_prepared", slog.Uint64("version", uint64(version)))
+		r.logger.InfoContext(ctx, "matter.ota.apply_not_prepared", slog.Uint64("version", uint64(version)))
 		r.scheduleUpdateQuery(nil, reasonNewQuery, nil)
 		return
 	}
@@ -1029,7 +1029,7 @@ func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, ve
 		err = r.cfg.Applier.ApplyUpdate(ctx, version, file)
 	}
 	if err != nil {
-		r.logger.Error("matter.ota.apply_failed", slog.Uint64("version", uint64(version)), slog.Any("err", err))
+		r.logger.ErrorContext(ctx, "matter.ota.apply_failed", slog.Uint64("version", uint64(version)), slog.Any("err", err))
 		r.mu.Lock()
 		r.inProgress = nil
 		r.mu.Unlock()
@@ -1048,7 +1048,7 @@ func (r *OTASoftwareUpdateRequestor) applyPreparedUpdate(ctx context.Context, ve
 func (r *OTASoftwareUpdateRequestor) handlePreviousUpdateOnStart(ctx context.Context, d updateInProgress) {
 	info := r.cfg.NodeInformation()
 	if d.NewSoftwareVersion != info.SoftwareVersion {
-		r.logger.Warn("matter.ota.update_not_running", slog.Uint64("expected", uint64(d.NewSoftwareVersion)), slog.Uint64("running", uint64(info.SoftwareVersion)))
+		r.logger.WarnContext(ctx, "matter.ota.update_not_running", slog.Uint64("expected", uint64(d.NewSoftwareVersion)), slog.Uint64("running", uint64(info.SoftwareVersion)))
 		r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "apply-failed-startup", Version: info.SoftwareVersion, TargetVersion: d.NewSoftwareVersion})
 		r.emit(otadef.EventStateTransition, otadef.StateTransitionEvent{
 			PreviousState: otadef.UpdateStateApplying, NewState: otadef.UpdateStateIdle,
@@ -1074,8 +1074,8 @@ func (r *OTASoftwareUpdateRequestor) handlePreviousUpdateOnStart(ctx context.Con
 	}
 	if err != nil {
 		// :308-312: the call is not mandatory.
-		r.logger.Info("matter.ota.notify_applied_failed", slog.Any("err", err))
+		r.logger.InfoContext(ctx, "matter.ota.notify_applied_failed", slog.Any("err", err))
 		return
 	}
-	r.logger.Info("matter.ota.notified_applied", slog.Uint64("version", uint64(d.NewSoftwareVersion)))
+	r.logger.InfoContext(ctx, "matter.ota.notified_applied", slog.Uint64("version", uint64(d.NewSoftwareVersion)))
 }

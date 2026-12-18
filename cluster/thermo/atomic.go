@@ -590,7 +590,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr datatype.Attri
 		}
 	}
 	if err != nil {
-		s.logger().Warn("matter.thermostat.atomic_revert_failed",
+		s.logger().WarnContext(ctx, "matter.thermostat.atomic_revert_failed",
 			slog.String("attribute", atomicAttributeName(attr)), slog.String("reason", err.Error()))
 	}
 }

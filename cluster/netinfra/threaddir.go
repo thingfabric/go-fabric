@@ -255,7 +255,7 @@ func (s *ThreadDirectoryServer) loadPreferred(ctx context.Context, fallback []by
 		return nil, nil
 	}
 	if _, held := s.entries[string(saved)]; !held {
-		s.logger.Warn("netinfra.thread_directory.preferred.cleared", slog.String("reason", "the saved preferred network names no stored network"))
+		s.logger.WarnContext(ctx, "netinfra.thread_directory.preferred.cleared", slog.String("reason", "the saved preferred network names no stored network"))
 		if err := s.store.SavePreferred(ctx, nil); err != nil {
 			return nil, fmt.Errorf("%w: the preferred network: %w", ErrInvalidThreadNetworks, err)
 		}
@@ -274,12 +274,12 @@ func (s *ThreadDirectoryServer) savePreferredLocked(ctx context.Context, next an
 		return func() {}, nil
 	}
 	if err := s.store.SavePreferred(ctx, nb); err != nil {
-		s.logger.Error("netinfra.thread_directory.preferred.store", slog.Any("err", err))
+		s.logger.ErrorContext(ctx, "netinfra.thread_directory.preferred.store", slog.Any("err", err))
 		return nil, spec.Errorf(contract.StatusFailure, "netinfra: PreferredExtendedPanID: %w", err)
 	}
 	return func() {
 		if err := s.store.SavePreferred(ctx, cur); err != nil {
-			s.logger.Error("netinfra.thread_directory.preferred.store", slog.Any("err", err))
+			s.logger.ErrorContext(ctx, "netinfra.thread_directory.preferred.store", slog.Any("err", err))
 		}
 	}, nil
 }
@@ -456,7 +456,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	}
 	e, err := parseDataset(req.OperationalDataset)
 	if err != nil {
-		s.logger.Info("netinfra.thread_directory.add_network.refused", slog.String("reason", err.Error()))
+		s.logger.InfoContext(ctx, "netinfra.thread_directory.add_network.refused", slog.String("reason", err.Error()))
 		return nil, spec.Errorf(contract.StatusConstraintError, "%w", err)
 	}
 	s.mu.Lock()
@@ -467,11 +467,11 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 		return nil, spec.Errorf(contract.StatusInvalidInState, "netinfra: AddNetwork: the Active Timestamp is not newer than the stored network's")
 	}
 	if !exists && len(s.order) >= int(s.store.Capacity()) {
-		s.logger.Info("netinfra.thread_directory.add_network.refused", slog.String("reason", "table full"))
+		s.logger.InfoContext(ctx, "netinfra.thread_directory.add_network.refused", slog.String("reason", "table full"))
 		return nil, spec.Errorf(contract.StatusResourceExhausted, "netinfra: AddNetwork: the Thread network table is full")
 	}
 	if err := s.store.SaveNetwork(ctx, e.network.ExtendedPanId, e.dataset); err != nil {
-		s.logger.Error("netinfra.thread_directory.add_network.store", slog.Any("err", err))
+		s.logger.ErrorContext(ctx, "netinfra.thread_directory.add_network.store", slog.Any("err", err))
 		if errors.Is(err, ErrStoreFull) {
 			return nil, spec.Errorf(contract.StatusResourceExhausted, "netinfra: AddNetwork: %w", err)
 		}
@@ -499,7 +499,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if p, ok := s.preferredLocked(); ok && bytes.Equal(p, req.ExtendedPanId) {
-		s.logger.Info("netinfra.thread_directory.remove_network.refused", slog.String("reason", "preferred network"))
+		s.logger.InfoContext(ctx, "netinfra.thread_directory.remove_network.refused", slog.String("reason", "preferred network"))
 		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: RemoveNetwork: the preferred network cannot be removed")
 	}
 	id := string(req.ExtendedPanId)
@@ -507,7 +507,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 		return nil, spec.Errorf(contract.StatusNotFound, "netinfra: RemoveNetwork: no network of Extended PAN ID %X", req.ExtendedPanId)
 	}
 	if err := s.store.RemoveNetwork(ctx, req.ExtendedPanId); err != nil {
-		s.logger.Error("netinfra.thread_directory.remove_network.store", slog.Any("err", err))
+		s.logger.ErrorContext(ctx, "netinfra.thread_directory.remove_network.store", slog.Any("err", err))
 		return nil, spec.Errorf(contract.StatusFailure, "netinfra: RemoveNetwork: %w", err)
 	}
 	delete(s.entries, id)

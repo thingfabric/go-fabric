@@ -412,13 +412,13 @@ func (g *GroupKeyManagement) MatterHeldFabrics() []datatype.FabricIndex {
 func (g *GroupKeyManagement) dropMappingsToKeySet0(ctx context.Context) {
 	fabrics, err := g.readFabrics(ctx)
 	if err != nil {
-		g.logger.Warn("matter.group_key_management.keyset0_mapping_scan_failed", slog.Any("err", err))
+		g.logger.WarnContext(ctx, "matter.group_key_management.keyset0_mapping_scan_failed", slog.Any("err", err))
 		return
 	}
 	for _, fabric := range fabrics {
 		mappings, err := g.store.ListGroupKeyMappings(ctx, fabric)
 		if err != nil {
-			g.logger.Warn("matter.group_key_management.keyset0_mapping_scan_failed", slog.Int("fabric_index", int(fabric)), slog.Any("err", err))
+			g.logger.WarnContext(ctx, "matter.group_key_management.keyset0_mapping_scan_failed", slog.Int("fabric_index", int(fabric)), slog.Any("err", err))
 			continue
 		}
 		dropped := false
@@ -427,12 +427,12 @@ func (g *GroupKeyManagement) dropMappingsToKeySet0(ctx context.Context) {
 				continue
 			}
 			if err := g.store.RemoveGroupKeyMapping(ctx, fabric, m.GroupID); err != nil {
-				g.logger.Warn("matter.group_key_management.keyset0_mapping_drop_failed",
+				g.logger.WarnContext(ctx, "matter.group_key_management.keyset0_mapping_drop_failed",
 					slog.Int("fabric_index", int(fabric)), slog.Int("group_id", int(m.GroupID)), slog.Any("err", err))
 				continue
 			}
 			dropped = true
-			g.logger.Warn("matter.group_key_management.keyset0_mapping_dropped",
+			g.logger.WarnContext(ctx, "matter.group_key_management.keyset0_mapping_dropped",
 				slog.Int("fabric_index", int(fabric)), slog.Int("group_id", int(m.GroupID)),
 				slog.String("hint", "a GroupKeyMap entry mapped the group to key set 0, the IPK; the group has no key set mapped now"))
 		}
@@ -499,7 +499,7 @@ func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.F
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		if lerr != nil {
-			g.logger.Warn("matter.group_key_management.group_state_reannounce_failed",
+			g.logger.WarnContext(ctx, "matter.group_key_management.group_state_reannounce_failed",
 				slog.Int("fabric_index", int(fabric)), slog.Any("err", lerr))
 			g.markStaleLocked(ctx, fabric)
 			return
@@ -516,7 +516,7 @@ func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.F
 	}
 	g.markStaleLocked(ctx, fabric)
 	g.mu.Unlock()
-	g.logger.Warn("matter.group_key_management.group_state_stale",
+	g.logger.WarnContext(ctx, "matter.group_key_management.group_state_stale",
 		slog.Int("fabric_index", int(fabric)), slog.Any("err", err))
 	g.groups.ForgetFabric(fabric) //nolint:contextcheck // ForgetFabric takes no context; it drops in-memory state only
 }

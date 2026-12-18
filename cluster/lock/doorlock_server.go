@@ -1432,7 +1432,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 			if !own {
 				// Only the pending records were not saved: fn's outcome
 				// stands, as commitMoved's does.
-				s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
+				s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 				return err
 			}
 			return spec.Errorf(contract.StatusFailure, "lock: save records: %w", perr)
@@ -1470,7 +1470,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	var err error
 	if dirty && s.auth != nil {
 		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
-			s.logger().Warn("matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
+			s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a
 			// restart before it would bring back what the store refused.

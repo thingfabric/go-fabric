@@ -264,7 +264,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 		ep = path.Endpoint
 	}
 	if err := s.events.Emit(s.inst, ep, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
-		s.logger().Warn("matter.thermostat.event_failed", slog.String("reason", err.Error()))
+		s.logger().WarnContext(ctx, "matter.thermostat.event_failed", slog.String("reason", err.Error()))
 	}
 }
 

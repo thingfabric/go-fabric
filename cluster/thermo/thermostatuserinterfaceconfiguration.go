@@ -236,7 +236,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 			return err
 		}
 		if serr := s.settleKeypad(ctx); serr != nil {
-			s.logger().Warn("matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
+			s.logger().WarnContext(ctx, "matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
 		}
 		return nil
 	}
@@ -257,7 +257,7 @@ func (s *ThermostatUIServer) aroundStore(ctx context.Context, call specserver.St
 		return err
 	}
 	if serr := s.settleKeypad(ctx); serr != nil {
-		s.logger().Warn("matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
+		s.logger().WarnContext(ctx, "matter.thermostat_ui.keypad_lockout_not_saved", slog.String("reason", serr.Error()))
 	}
 	return nil
 }

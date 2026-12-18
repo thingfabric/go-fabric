@@ -254,7 +254,7 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 	}
 	raw, ok, err := w.store.GetSetting(ctx, wifiNetworksKey)
 	if err != nil {
-		w.log().Error("netcomm.wifi.load_failed", slog.Any("err", err))
+		w.log().ErrorContext(ctx, "netcomm.wifi.load_failed", slog.Any("err", err))
 		return nil, fmt.Errorf("core: WiFiNetworkCommissioning: read the stored networks: %w", err)
 	}
 	if !ok {
@@ -262,7 +262,7 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 	}
 	var stored []storedWiFiNetwork
 	if err := json.Unmarshal([]byte(raw), &stored); err != nil {
-		w.log().Warn("netcomm.wifi.load_failed", slog.Any("err", err))
+		w.log().WarnContext(ctx, "netcomm.wifi.load_failed", slog.Any("err", err))
 		return nil, nil
 	}
 	var list []wifiNetwork
@@ -279,7 +279,7 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 // :135-167); w.mu is held. A failure is logged.
 func (w *WiFiNetworkCommissioning) saveCommittedLocked(ctx context.Context) {
 	if err := w.saveLocked(ctx, w.committed); err != nil {
-		w.log().Warn("netcomm.wifi.save_failed", slog.Any("err", err))
+		w.log().WarnContext(ctx, "netcomm.wifi.save_failed", slog.Any("err", err))
 	}
 }
 
@@ -507,7 +507,7 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 	ctx, cancel := context.WithTimeout(life, time.Duration(w.connectMax)*time.Second)
 	defer cancel()
 	if err := d.DisconnectNetwork(ctx); err != nil {
-		w.log().Warn("matter.wifi.disconnect", slog.Any("err", err))
+		w.log().WarnContext(ctx, "matter.wifi.disconnect", slog.Any("err", err))
 		return
 	}
 	w.mu.Lock()

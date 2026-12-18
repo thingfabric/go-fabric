@@ -330,7 +330,7 @@ func WithInvokeSession(ctx context.Context, key any) context.Context {
 		return ctx
 	}
 	if reflect.TypeOf(key).Kind() != reflect.Pointer {
-		slog.Default().Warn("matter.invoke_session.key_dropped", //nolint:forbidigo // a context helper without a component logger
+		slog.Default().WarnContext(ctx, "matter.invoke_session.key_dropped", //nolint:forbidigo // a context helper without a component logger
 			slog.String("type", reflect.TypeOf(key).String()), slog.String("reason", "the session identity must be a pointer"))
 		return ctx
 	}
@@ -646,7 +646,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		// A fabric whose key does not load has none and signs nothing; the
 		// node's CASE identity load reports it as well.
 		if err := o.storeKeys.load(ctx, s); err != nil {
-			o.logger().Warn("matter.opcreds.keystore.load_failed", slog.Any("err", err))
+			o.logger().WarnContext(ctx, "matter.opcreds.keystore.load_failed", slog.Any("err", err))
 		}
 	}
 	// The control starts, commits and rolls back this server's pending
@@ -688,10 +688,10 @@ func (o *OperationalCredentials) rollbackPendingAtStart(ctx context.Context) err
 		case store.FabricPendingAdd:
 			o.rolledBack = append(o.rolledBack, *f)
 			o.removeKey(ctx, f.FabricIndex)
-			o.logger().Warn("matter.opcreds.pending_fabric.add_rolled_back", slog.Int("fabric_index", int(f.FabricIndex)))
+			o.logger().WarnContext(ctx, "matter.opcreds.pending_fabric.add_rolled_back", slog.Int("fabric_index", int(f.FabricIndex)))
 		case store.FabricPendingUpdate:
 			o.rolledBackUpdates = append(o.rolledBackUpdates, *f)
-			o.logger().Warn("matter.opcreds.pending_fabric.update_rolled_back", slog.Int("fabric_index", int(f.FabricIndex)))
+			o.logger().WarnContext(ctx, "matter.opcreds.pending_fabric.update_rolled_back", slog.Int("fabric_index", int(f.FabricIndex)))
 		case store.FabricCommitted:
 			// Gone or committed meanwhile: nothing was rolled back.
 		}
@@ -832,7 +832,7 @@ func (o *OperationalCredentials) revertPendingKey(ctx context.Context) {
 // fabric the keystore holds no key for is no error.
 func (o *OperationalCredentials) removeKey(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if err := o.keystore.Remove(context.WithoutCancel(ctx), fabricIndex); err != nil && !errors.Is(err, contract.ErrKeystoreFabric) {
-		o.logger().Error("matter.opcreds.keystore.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		o.logger().ErrorContext(ctx, "matter.opcreds.keystore.remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -851,14 +851,14 @@ func (o *OperationalCredentials) commitKey(ctx context.Context, pendingFabric, f
 	ctx = context.WithoutCancel(ctx)
 	if fabricIndex == pendingFabric && o.keystore.HasPending() {
 		if err := o.keystore.Commit(ctx, fabricIndex); err != nil {
-			o.logger().Error("matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			o.logger().ErrorContext(ctx, "matter.opcreds.keystore.commit_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 			return false
 		}
 		return true
 	}
 	if o.storeKeys != nil {
 		if err := o.storeKeys.reload(ctx, o.store, fabricIndex); err != nil {
-			o.logger().Error("matter.opcreds.keystore.reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			o.logger().ErrorContext(ctx, "matter.opcreds.keystore.reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		}
 	}
 	return true
@@ -950,7 +950,7 @@ func (o *OperationalCredentials) commitFailSafe(ctx context.Context, complete fu
 // that keyless row.
 func (o *OperationalCredentials) deleteKeylessFabric(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if err := o.RemoveFabric(context.WithoutCancel(ctx), fabricIndex); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
-		o.logger().Error("matter.opcreds.keystore.keyless_fabric_remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		o.logger().ErrorContext(ctx, "matter.opcreds.keystore.keyless_fabric_remove_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 }
 
@@ -1082,7 +1082,7 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 func (o *OperationalCredentials) owedFabricEventIDs(ctx context.Context, kind store.FabricPending, fabricIndex datatype.FabricIndex) []uint64 {
 	owed, err := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	if err != nil {
-		o.logger().Warn("matter.opcreds.owed_fabric_event.list_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		o.logger().WarnContext(ctx, "matter.opcreds.owed_fabric_event.list_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		return nil
 	}
 	var ids []uint64
@@ -1102,7 +1102,7 @@ func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabr
 	ctx = context.WithoutCancel(ctx)
 	for _, id := range ids {
 		if err := o.store.AckOwedFabricEvent(ctx, id); err != nil {
-			o.logger().Warn("matter.opcreds.owed_fabric_event.ack_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+			o.logger().WarnContext(ctx, "matter.opcreds.owed_fabric_event.ack_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		}
 	}
 }
@@ -1118,7 +1118,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 	ctx = context.WithoutCancel(ctx)
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
-		o.logger().Error("matter.opcreds.pending_fabric.list_failed", slog.Any("err", err))
+		o.logger().ErrorContext(ctx, "matter.opcreds.pending_fabric.list_failed", slog.Any("err", err))
 		return nil, nil, nil
 	}
 	o.mu.RLock()
@@ -1132,7 +1132,7 @@ func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (add
 		was, err := o.store.RollbackFabric(ctx, f.FabricIndex)
 		if err != nil {
 			if !errors.Is(err, store.ErrFabricNotFound) {
-				o.logger().Error("matter.opcreds.pending_fabric.rollback_failed", slog.Int("fabric_index", int(f.FabricIndex)), slog.Any("err", err))
+				o.logger().ErrorContext(ctx, "matter.opcreds.pending_fabric.rollback_failed", slog.Int("fabric_index", int(f.FabricIndex)), slog.Any("err", err))
 				unsettled = append(unsettled, f.FabricIndex)
 			}
 			continue
@@ -1687,16 +1687,16 @@ type SignVidVerificationResponse struct {
 // MatterInvoke implements [contract.ClusterServer].
 func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := opcredsCmdName(cmdID)
-	o.logger().Info("matter.opcreds.cmd",
+	o.logger().InfoContext(ctx, "matter.opcreds.cmd",
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
 	resp, err := o.dispatchCmd(ctx, cmdID, fields)
 	if err != nil {
-		o.logger().Warn("matter.opcreds.cmd_err",
+		o.logger().WarnContext(ctx, "matter.opcreds.cmd_err",
 			slog.String("command_name", cmdName),
 			slog.Any("err", err))
 	} else {
-		o.logger().Info("matter.opcreds.cmd_ok",
+		o.logger().InfoContext(ctx, "matter.opcreds.cmd_ok",
 			slog.String("command_name", cmdName),
 			slog.String("response_type", fmt.Sprintf("%T", resp)))
 	}
@@ -2540,7 +2540,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		// TC-OPCREDS-3.7 reads exactly that after commissioning.
 		Label: o.initialFabricLabel,
 	}
-	o.logger().Debug("matter.opcreds.addnoc.params",
+	o.logger().DebugContext(ctx, "matter.opcreds.addnoc.params",
 		slog.String("noc_subject_fabric_id", fmt.Sprintf("0x%016X", noc.Subject.MatterFabricID)),
 		slog.String("noc_subject_node_id", fmt.Sprintf("0x%016X", noc.Subject.MatterNodeID)),
 		slog.String("admin_vendor_id", fmt.Sprintf("0x%04X", req.AdminVendorID)),
@@ -2609,7 +2609,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		// The pending row goes with everything it owns, and the answer is
 		// the NOCResponse the store failures around this step give (review
 		// II, R2-P6-err-1004).
-		o.logger().Warn("matter.opcreds.addnoc.ipk_gkm_write_failed",
+		o.logger().WarnContext(ctx, "matter.opcreds.addnoc.ipk_gkm_write_failed",
 			slog.Int("fabric_index", int(idx)),
 			slog.Any("err", err))
 		o.rollbackFailedNOC(ctx, idx, store.FabricPendingAdd)
@@ -2703,7 +2703,7 @@ func (o *OperationalCredentials) notifyAddNOC(ctx context.Context, s addNOCStage
 	// for a PASE session, chip calls SecureSession::AdoptFabricIndex.
 	if sess := contract.CommissioningSessionFromContext(ctx); sess != nil {
 		if err := sess.AdoptFabric(idx); err != nil {
-			o.logger().Warn("matter.opcreds.addnoc.adopt_refused",
+			o.logger().WarnContext(ctx, "matter.opcreds.addnoc.adopt_refused",
 				slog.Int("fabric_index", int(idx)), slog.Any("err", err))
 		}
 	}
@@ -3040,7 +3040,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 	// UnsupportedAccess: no server-wide fabric stands in for it (review II,
 	// R2-P6-sec-1006).
 	idx, _ := contract.SubjectOf(ctx).AccessingFabric()
-	o.logger().Debug("matter.opcreds.update_fabric_label",
+	o.logger().DebugContext(ctx, "matter.opcreds.update_fabric_label",
 		slog.Int("fabric_index", int(idx)),
 		slog.String("label", req.Label))
 	if idx == 0 {
@@ -3174,7 +3174,7 @@ func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex d
 			// ACL stay. That cannot be taken back; it is said, and the caller
 			// (the host, or the controller through the command's answer) may
 			// retry (review II, R2-P1-core-11).
-			o.logger().Error("matter.opcreds.remove_fabric.store_failed",
+			o.logger().ErrorContext(ctx, "matter.opcreds.remove_fabric.store_failed",
 				slog.Int("fabric_index", int(fabricIndex)),
 				slog.Any("err", err))
 		}
@@ -3415,14 +3415,14 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 	before, listErr := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	was, err := o.store.RollbackFabric(context.WithoutCancel(ctx), fabricIndex)
 	if err != nil && !errors.Is(err, store.ErrFabricNotFound) {
-		o.logger().Error("matter.opcreds.noc.rollback_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+		o.logger().ErrorContext(ctx, "matter.opcreds.noc.rollback_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 		return
 	}
 	if was != kind {
 		return
 	}
 	if listErr != nil {
-		o.logger().Warn("matter.opcreds.owed_fabric_event.list_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", listErr))
+		o.logger().WarnContext(ctx, "matter.opcreds.owed_fabric_event.list_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", listErr))
 		return
 	}
 	ids := slices.DeleteFunc(o.owedFabricEventIDs(ctx, kind, fabricIndex), func(id uint64) bool {
