@@ -91,6 +91,8 @@ type Zones struct {
 	// op serialises the commands from their checks through the port to
 	// their commit ([serial]); pub serialises each change of Zones or
 	// Triggers with its publication; mu guards the state below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	op          sync.Mutex
 	pub         sync.Mutex
 	mu          sync.Mutex
@@ -380,6 +382,8 @@ type zoneTables struct {
 // command answers FAILURE (review II, R2-P6-err-1611). The store runs
 // under the command's ctx.
 func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit func(*zoneTables)) error {
+	tx, tell := begin(ctx, z.srv)
+	defer tell() // after pub's release, or op's: see begin
 	z.pub.Lock()
 	defer z.pub.Unlock()
 	z.mu.Lock()
@@ -395,7 +399,7 @@ func (z *Zones) change(ctx context.Context, attrID datatype.AttributeID, edit fu
 	if attrID == zmdef.AttrTriggers {
 		v = spec.List[zmdef.ZoneTriggerControlStruct](nonNil(t.triggers))
 	}
-	if err := z.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
+	if err := tx.SetAttributes(contract.OriginCommand, specbase.Values{attrID: v}); err != nil {
 		return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
 	}
 	z.mu.Lock()

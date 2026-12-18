@@ -174,6 +174,8 @@ type Provider struct {
 	// publication, so no change is lost to a concurrent one and the table
 	// and CurrentSessions agree (R2-P6-conc-1601); mu guards the state
 	// below.
+	// Nothing is told under op or pub (reentry): each change is told
+	// after both are released ([begin], [holdOp]).
 	pub      sync.Mutex
 	mu       sync.Mutex
 	sessions []wpdef.WebRTCSessionStruct
@@ -332,6 +334,8 @@ func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Orig
 // and a refused commit's values never become canonical (rollback,
 // :1539-1540). The table is published under ctx.
 func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func([]wpdef.WebRTCSessionStruct) ([]wpdef.WebRTCSessionStruct, bool)) error {
+	tx, tell := begin(ctx, p.srv)
+	defer tell() // after pub's release, or op's: see begin
 	p.pub.Lock()
 	defer p.pub.Unlock()
 	next, changed := edit(p.Sessions())
@@ -356,7 +360,7 @@ func (p *Provider) change(ctx context.Context, origin contract.Origin, edit func
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := p.srv.SetAttributesKept(ctx, origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
+	if err := tx.SetAttributesKept(origin, wpdef.Patch{CurrentSessions: &next}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil

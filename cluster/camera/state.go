@@ -16,13 +16,70 @@ import (
 // chip's handlers do on its single-threaded stack — so no two of them
 // pass a bound or a state check that only one of them may (review II,
 // R2-P6-conc-1609). The host's methods never take op: a port may call
-// them while a command waits on it.
+// them while a command waits on it. The command's changes are told once
+// op is released ([holdOp]).
 func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
+		ctx, tell := holdOp(ctx)
+		defer tell()
 		op.Lock()
 		defer op.Unlock()
 		return fn(ctx, fields)
 	}
+}
+
+// afterOp collects the [specserver.Tx] of every change made while a
+// holder of op holds it, committed once op is released (reentry): a
+// change listener may call the server back — a host setter, which takes
+// pub, or a command, which takes op — on the goroutine that tells it
+// (specserver.AroundStore's rule, server.go). Each change stores under
+// pub as it is made, so the stores keep op's and pub's order; only the
+// telling waits, and a [contract.Change] names attributes, not values.
+type afterOp struct {
+	mu  sync.Mutex
+	txs []*specserver.Tx
+}
+
+// afterOpKey carries a holder of op's [afterOp] in its ctx.
+type afterOpKey struct{}
+
+// ModuleRequestKey marks afterOpKey as a module-owned context key
+// (internal/hostcall.RequestKey): a host call's entry masks it, so a
+// host setter a port calls with the command's ctx tells its own change.
+func (afterOpKey) ModuleRequestKey() {}
+
+// holdOp returns ctx carrying an [afterOp] for a holder of op to make its
+// changes under, and tell, which commits them; the holder defers tell
+// before it takes op, so it runs after op is released. A [Requestor]'s
+// removal under deliver holds deliver as op.
+func holdOp(ctx context.Context) (held context.Context, tell func()) {
+	a := &afterOp{}
+	return context.WithValue(ctx, afterOpKey{}, a), a.commit
+}
+
+func (a *afterOp) commit() {
+	a.mu.Lock()
+	txs := a.txs
+	a.txs = nil
+	a.mu.Unlock()
+	for _, tx := range txs {
+		tx.Commit()
+	}
+}
+
+// begin opens a change's [specserver.Tx] on srv under ctx, and tell, which
+// the change defers before it takes pub: inside a holder of op ([holdOp])
+// the Tx joins the holder's and tell does nothing, so it is told after op
+// is released; outside one tell commits it, after pub is released.
+func begin(ctx context.Context, srv *specserver.Server) (tx *specserver.Tx, tell func()) {
+	tx = srv.Begin(ctx)
+	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok {
+		a.mu.Lock()
+		a.txs = append(a.txs, tx)
+		a.mu.Unlock()
+		return tx, func() {}
+	}
+	return tx, tx.Commit
 }
 
 // opLock is a command serialisation that a caller may also take with a

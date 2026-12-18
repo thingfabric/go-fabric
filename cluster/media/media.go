@@ -306,7 +306,12 @@ type stateful[S any] struct {
 	// state through its commit, across the port call, so commands run one
 	// at a time; the host never takes it. The port runs without any lock
 	// of the server's, so it may call SetAttributes (ADR 0026 P6, by_design
-	// BD-Matter-HostPort-OutsideTheSetterLock).
+	// BD-Matter-HostPort-OutsideTheSetterLock). The commit is stored under
+	// op through a [specserver.Tx] and told when the Tx commits, after op
+	// is released (reentry): an observer may call the server back from
+	// the change — a host setter, or a command that takes op again. The
+	// store stays in op's order; only the telling may not be, and a
+	// [contract.Change] names attributes, not values.
 	op sync.Mutex
 }
 
@@ -348,6 +353,8 @@ func (s *stateful[S]) State(ctx context.Context) S {
 // (the command wins the overlap). ctx is the command's: the read and the
 // commit run under it.
 func (s *stateful[S]) transact(ctx context.Context, fn func(st *S) (any, error)) (any, error) {
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after op's release: see op
 	s.op.Lock()
 	defer s.op.Unlock()
 	next := s.State(ctx)
@@ -357,7 +364,7 @@ func (s *stateful[S]) transact(ctx context.Context, fn func(st *S) (any, error))
 	}
 	vals, err := served(s.srv, s.values(next))
 	if err == nil {
-		err = s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values(vals))
+		err = tx.SetAttributes(contract.OriginCommand, specbase.Values(vals))
 	}
 	if err != nil {
 		return nil, spec.Errorf(contract.StatusFailure, "media: command answered %s: %w", contract.StatusFailure, err)

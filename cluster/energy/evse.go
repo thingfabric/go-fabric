@@ -142,7 +142,18 @@ type EvseServer struct {
 
 	// mu serialises the state machine, as chip's single-threaded stack
 	// does. pending holds the changes to report once it is released.
+	//
+	// reentry: nothing the server tells — an attribute change, an event,
+	// the host's EvseChanged — is told under mu, so an observer may call
+	// the server back from it (specserver.AroundStore's rule, server.go).
+	// tx is the operation's [specserver.Tx], opened by lock: every store
+	// the state machine makes under mu goes through it, so the stores keep
+	// mu's order and are told once unlock released mu; events holds the
+	// events the operations raise, emitted after the Tx committed, in the
+	// order they were raised ([eventQueue]).
 	mu       sync.Mutex
+	tx       *specserver.Tx
+	events   eventQueue
 	pending  []EvseChange
 	endpoint datatype.EndpointNumber
 
@@ -248,15 +259,23 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	return s, nil
 }
 
-// lock takes the state lock; unlock releases it and then reports the
-// changes the operation made to the host, under the operation's ctx.
-func (s *EvseServer) lock() { s.mu.Lock() }
+// lock takes the state lock and opens the operation's Tx under ctx (see
+// mu); unlock releases the lock and then tells what the operation did:
+// the Tx's changes, its events, and its changes to the host, under the
+// operation's ctx.
+func (s *EvseServer) lock(ctx context.Context) {
+	tx := s.srv.Begin(ctx)
+	s.mu.Lock()
+	s.tx = tx
+}
 
 func (s *EvseServer) unlock(ctx context.Context) {
-	pending := s.pending
-	s.pending = nil
+	tx, pending := s.tx, s.pending
+	s.tx, s.pending = nil, nil
 	host := s.host
 	s.mu.Unlock()
+	tx.Commit()
+	s.events.emit(s.srv)
 	if host == nil {
 		return
 	}
@@ -315,16 +334,16 @@ func (s *EvseServer) nullU8(attrID datatype.AttributeID) *uint8 {
 // on an EVSE without it — is skipped, as chip keeps the member but never
 // serves it.
 func (s *EvseServer) setLocked(ctx context.Context, attrID datatype.AttributeID, v any) error {
-	return s.setLockedFrom(ctx, nil, contract.OriginHostSet, attrID, v)
+	return s.setLockedFrom(ctx, contract.OriginHostSet, attrID, v)
 }
 
 // setLockedFrom is setLocked with the change's origin, as a part of the
-// host set tx collects (nil outside one).
-func (s *EvseServer) setLockedFrom(ctx context.Context, tx *specserver.Tx, origin contract.Origin, attrID datatype.AttributeID, v any) error {
+// operation's Tx (see mu).
+func (s *EvseServer) setLockedFrom(ctx context.Context, origin contract.Origin, attrID datatype.AttributeID, v any) error {
 	if !s.Serves(attrID) {
 		return nil
 	}
-	if err := setIn(ctx, s.srv, tx, origin, attrs(map[datatype.AttributeID]any{attrID: v})); err != nil {
+	if err := setIn(ctx, s.srv, s.tx, origin, attrs(map[datatype.AttributeID]any{attrID: v})); err != nil {
 		return fmt.Errorf("energy: EnergyEvse: %w", err)
 	}
 	return nil
@@ -338,7 +357,7 @@ func (s *EvseServer) forceLocked(ctx context.Context, attrID datatype.AttributeI
 		return
 	}
 	old, _ := s.srv.Value(attrID)
-	_ = s.srv.Set(ctx, attrID, v)
+	_ = setIn(ctx, s.srv, s.tx, contract.OriginHostSet, attrs{attrID: v})
 	if now, _ := s.srv.Value(attrID); now == old {
 		s.markUnchanged(ctx, attrID)
 	}
@@ -350,6 +369,12 @@ func (s *EvseServer) forceLocked(ctx context.Context, attrID datatype.AttributeI
 // other at once ([specserver.Server.MarkChanged]); each advances the data
 // version.
 func (s *EvseServer) markUnchanged(ctx context.Context, attrID datatype.AttributeID) {
+	if s.tx != nil {
+		if err := s.tx.MarkQuietChanged(attrID); errors.Is(err, specserver.ErrNotReportable) {
+			_ = s.tx.MarkChanged(attrID)
+		}
+		return
+	}
 	if err := s.srv.MarkQuietChanged(ctx, attrID); errors.Is(err, specserver.ErrNotReportable) {
 		_ = s.srv.MarkChanged(ctx, attrID)
 	}
@@ -496,13 +521,13 @@ func (s *EvseServer) setMinimumChargeCurrentLocked(ctx context.Context, mA int64
 // is not abortable.
 func (s *EvseServer) SetMaxHardwareChargeCurrent(ctx context.Context, mA int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < evseMinimumChargeCurrentLimit {
 		return demConstraint("hardware charge limit %d mA", mA)
 	}
 	s.maxHwCharge = mA
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 	return nil
 }
 
@@ -514,7 +539,7 @@ func (s *EvseServer) SetMaxHardwareChargeCurrent(ctx context.Context, mA int64) 
 // is not abortable.
 func (s *EvseServer) SetMaxHardwareDischargeCurrent(ctx context.Context, mA int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < evseMinimumChargeCurrentLimit {
 		return demConstraint("hardware discharge limit %d mA", mA)
@@ -532,7 +557,7 @@ func (s *EvseServer) SetMaxHardwareDischargeCurrent(ctx context.Context, mA int6
 // is not abortable.
 func (s *EvseServer) SetNominalMainsVoltage(ctx context.Context, mV int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mV < evseMinimumMainsVoltage {
 		return demConstraint("mains voltage %d mV", mV)
@@ -548,13 +573,13 @@ func (s *EvseServer) SetNominalMainsVoltage(ctx context.Context, mV int64) error
 // is not abortable.
 func (s *EvseServer) SetCircuitCapacity(ctx context.Context, mA int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < evseMinimumChargeCurrentLimit {
 		return demConstraint("circuit capacity %d mA", mA)
 	}
 	_ = s.setLocked(ctx, evse.AttrCircuitCapacity, mA)
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 	return nil
 }
 
@@ -566,13 +591,13 @@ func (s *EvseServer) SetCircuitCapacity(ctx context.Context, mA int64) error {
 // is not abortable.
 func (s *EvseServer) SetCableAssemblyLimit(ctx context.Context, mA int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < evseMinimumChargeCurrentLimit {
 		return demConstraint("cable limit %d mA", mA)
 	}
 	s.cableLimit = mA
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 	return nil
 }
 
@@ -586,7 +611,7 @@ func (s *EvseServer) SetCableAssemblyLimit(ctx context.Context, mA int64) error 
 // is not abortable.
 func (s *EvseServer) SetUserMaximumChargeCurrent(ctx context.Context, mA int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < 0 {
 		return demConstraint("user maximum charge current %d mA", mA)
@@ -596,7 +621,7 @@ func (s *EvseServer) SetUserMaximumChargeCurrent(ctx context.Context, mA int64) 
 	}
 	s.userMaxCharge = mA
 	_ = s.setLocked(ctx, evse.AttrUserMaximumChargeCurrent, mA)
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 	return nil
 }
 
@@ -608,7 +633,7 @@ func (s *EvseServer) SetUserMaximumChargeCurrent(ctx context.Context, mA int64) 
 // is not abortable.
 func (s *EvseServer) SetStateOfCharge(ctx context.Context, percent *uint8) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	return s.setLocked(ctx, evse.AttrStateOfCharge, ptrValue(percent))
 }
@@ -621,7 +646,7 @@ func (s *EvseServer) SetStateOfCharge(ctx context.Context, percent *uint8) error
 // is not abortable.
 func (s *EvseServer) SetBatteryCapacity(ctx context.Context, mWh *int64) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	return s.setLocked(ctx, evse.AttrBatteryCapacity, ptrValue(mWh))
 }
@@ -643,7 +668,7 @@ type ChargeSchedule struct {
 // is not abortable.
 func (s *EvseServer) SetChargeSchedule(ctx context.Context, c ChargeSchedule) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	for _, v := range []struct {
 		id  datatype.AttributeID
@@ -671,7 +696,7 @@ func (s *EvseServer) SetChargeSchedule(ctx context.Context, c ChargeSchedule) er
 // is not abortable.
 func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	old := s.hwState
 	switch next {
@@ -724,7 +749,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 // is not abortable.
 func (s *EvseServer) SetFault(ctx context.Context, fault evse.FaultStateEnum) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if s.FaultState() == fault { // :696-700
 		return demFailure("FaultState is already %d", fault)
@@ -747,7 +772,7 @@ func (s *EvseServer) SetFault(ctx context.Context, fault evse.FaultStateEnum) er
 // is not abortable.
 func (s *EvseServer) ReportRFID(ctx context.Context, uid []byte) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	return s.emitLocked(ctx, evse.EventRfid, evse.RfidEvent{Uid: uid})
 }
@@ -761,7 +786,7 @@ func (s *EvseServer) ReportRFID(ctx context.Context, uid []byte) error {
 // is not abortable.
 func (s *EvseServer) SetVehicleID(ctx context.Context, id string) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if (s.vehicleID != nil && *s.vehicleID == id) || (s.vehicleID == nil && id == "") { // :759-764
 		return nil
@@ -786,7 +811,7 @@ func (s *EvseServer) SetVehicleID(ctx context.Context, id string) error {
 // is not abortable.
 func (s *EvseServer) DiagnosticsComplete(ctx context.Context) error {
 	ctx = hostcall.Enter(ctx)
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if s.SupplyState() != evse.SupplyStateDisabledDiagnostics {
 		return demFailure("SupplyState %d, not DisabledDiagnostics", s.SupplyState())
@@ -841,7 +866,7 @@ func (s *EvseServer) evNoDemandLocked(ctx context.Context) {
 func (s *EvseServer) evDemandLocked(ctx context.Context) {
 	switch s.SupplyState() {
 	case evse.SupplyStateChargingEnabled:
-		s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+		s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 		s.setStateLocked(ctx, evse.StatePluggedInCharging)
 		s.energyTransferStartedLocked(ctx)
 	case evse.SupplyStateDischargingEnabled:
@@ -849,7 +874,7 @@ func (s *EvseServer) evDemandLocked(ctx context.Context) {
 		s.setStateLocked(ctx, evse.StatePluggedInDischarging)
 		s.energyTransferStartedLocked(ctx)
 	case evse.SupplyStateEnabled:
-		s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+		s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 		s.computeDischargeLimitLocked(ctx)
 		s.setStateLocked(ctx, evse.StatePluggedInCharging)
 		s.energyTransferStartedLocked(ctx)
@@ -882,7 +907,7 @@ func (s *EvseServer) chargingEnabledLocked(ctx context.Context) error {
 	default: // ChargingEnabled, Enabled, DisabledError, DisabledDiagnostics stay (:1028-1040)
 	}
 	if s.State() == evse.StatePluggedInDemand {
-		s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+		s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 		s.setStateLocked(ctx, evse.StatePluggedInCharging)
 		s.energyTransferStartedLocked(ctx)
 	}
@@ -958,13 +983,12 @@ func (s *EvseServer) faultClearedLocked(ctx context.Context) error {
 // computeChargeLimitLocked is ComputeMaxChargeCurrentLimit (:1227-1247):
 // the least of the hardware, circuit, cable, command and user limits;
 // MaximumChargeCurrent changes, and is reported from origin, only when it
-// moved; tx is the host set the change is a part of,
-// nil outside one.
-func (s *EvseServer) computeChargeLimitLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin) {
+// moved, as a part of the operation's Tx (see mu).
+func (s *EvseServer) computeChargeLimitLocked(ctx context.Context, origin contract.Origin) {
 	old := s.actualCharge
 	s.actualCharge = min(s.maxHwCharge, s.CircuitCapacity(), s.cableLimit, s.chargeFromCommand, s.userMaxCharge)
 	if old != s.actualCharge {
-		_ = s.setLockedFrom(ctx, tx, origin, evse.AttrMaximumChargeCurrent, s.actualCharge)
+		_ = s.setLockedFrom(ctx, origin, evse.AttrMaximumChargeCurrent, s.actualCharge)
 		s.notifyLocked(EvseChargeCurrentChanged)
 	}
 }
@@ -1033,13 +1057,11 @@ func (s *EvseServer) emitFaultLocked(ctx context.Context, fault evse.FaultStateE
 	_ = s.emitLocked(ctx, evse.EventFault, ev)
 }
 
+// emitLocked raises eventID: an event outside EventList is refused now
+// ([specserver.ErrNotEmitted]); any other is emitted once the state lock is
+// released (see mu), under ctx.
 func (s *EvseServer) emitLocked(ctx context.Context, eventID datatype.EventID, data any) error {
-	// A server not in the topology (specserver.ErrNotMounted) has no event log
-	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(ctx, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
-		return fmt.Errorf("energy: %w", err)
-	}
-	return nil
+	return s.events.raise(ctx, s.srv, eventID, data)
 }
 
 // startSessionLocked is EvseSession::StartSession (:1747-1783), which the
@@ -1155,7 +1177,7 @@ func (s *EvseServer) enabledStateExpirationLocked(ctx context.Context, now uint3
 		_ = s.setLocked(ctx, evse.AttrChargingEnabledUntil, zero)
 		s.setMinimumChargeCurrentLocked(ctx, 0)
 		s.chargeFromCommand = 0
-		s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+		s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 		if !discharging {
 			s.setSupplyStateLocked(ctx, evse.SupplyStateDischargingEnabled)
 		} else {
@@ -1177,7 +1199,7 @@ func (s *EvseServer) enabledStateExpirationLocked(ctx context.Context, now uint3
 // enabledTimerExpired runs under ctx, the context the timer was armed
 // under, without its cancellation.
 func (s *EvseServer) enabledTimerExpired(ctx context.Context) {
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if s.enabledTimer == nil {
 		// Stopped after it fired, before it got the lock (MatterClose,
@@ -1200,7 +1222,7 @@ func (s *EvseServer) stopEnabledTimerLocked() {
 // disable is HandleDisable (EvseCluster.cpp:466-470) over Disable
 // (EvseDelegate.cpp:41-63).
 func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	return nil, s.disableLocked(ctx)
 }
@@ -1211,7 +1233,7 @@ func (s *EvseServer) disableLocked(ctx context.Context) error {
 	_ = s.setLocked(ctx, evse.AttrDischargingEnabledUntil, zero) // :50
 	s.setMinimumChargeCurrentLocked(ctx, 0)                      // :53
 	s.chargeFromCommand = 0                                      // :55
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet)
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)
 	s.dischargeFromCmd = 0 // :59
 	s.computeDischargeLimitLocked(ctx)
 	return s.disabledLocked(ctx) // :62
@@ -1235,7 +1257,7 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 	case r.MinimumChargeCurrent > r.MaximumChargeCurrent:
 		return nil, demConstraint("MinimumChargeCurrent %d above MaximumChargeCurrent %d", r.MinimumChargeCurrent, r.MaximumChargeCurrent)
 	}
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	var until any // :107
 	if !r.ChargingEnabledUntil.Null {
@@ -1244,7 +1266,7 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 	_ = s.setLocked(ctx, evse.AttrChargingEnabledUntil, until)
 	s.chargeFromCommand = r.MaximumChargeCurrent                 // :110
 	s.setMinimumChargeCurrentLocked(ctx, r.MinimumChargeCurrent) // :111
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginHostSet) // :114
+	s.computeChargeLimitLocked(ctx, contract.OriginHostSet)      // :114
 	return nil, s.chargingEnabledLocked(ctx)                     // :116
 }
 
@@ -1258,7 +1280,7 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 	if r.MaximumDischargeCurrent < evseMinimumChargeCurrentLimit { // EvseCluster.cpp:498
 		return nil, demConstraint("negative discharge current")
 	}
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	var until any // :148
 	if !r.DischargingEnabledUntil.Null {
@@ -1273,7 +1295,7 @@ func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, er
 // startDiagnostics is HandleStartDiagnostics (EvseCluster.cpp:503-507)
 // over StartDiagnostics (EvseDelegate.cpp:356-373): only from Disabled.
 func (s *EvseServer) startDiagnostics(ctx context.Context, _ any) (any, error) {
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if s.SupplyState() != evse.SupplyStateDisabled {
 		return nil, demFailure("SupplyState %d, not Disabled", s.SupplyState())
@@ -1334,7 +1356,7 @@ func (s *EvseServer) setTargets(ctx context.Context, fields any) (any, error) {
 	if err := s.validateTargets(r.ChargingTargetSchedules); err != nil {
 		return nil, err
 	}
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	merged, err := mergeTargets(s.targets, r.ChargingTargetSchedules)
 	if err != nil {
@@ -1393,7 +1415,7 @@ func (s *EvseServer) getTargets(_ context.Context, _ any) (any, error) {
 // clearTargets is HandleClearTargets (EvseCluster.cpp:600-604) over
 // ClearTargets (EvseDelegate.cpp:429-454).
 func (s *EvseServer) clearTargets(ctx context.Context, _ any) (any, error) {
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	s.targets = nil
 	s.notifyLocked(EvseChargingPreferencesChanged)
@@ -1413,7 +1435,7 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidDataType, "energy: UserMaximumChargeCurrent %T", value)
 	}
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	if mA < 0 {
 		return demConstraint("UserMaximumChargeCurrent %d", mA)
@@ -1424,7 +1446,7 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 	s.userMaxCharge = mA
 	// The charge limit the write moves is the write's consequence: one
 	// change, from the controller's write.
-	s.computeChargeLimitLocked(ctx, nil, contract.OriginControllerWrite)
+	s.computeChargeLimitLocked(ctx, contract.OriginControllerWrite)
 	return nil
 }
 
@@ -1439,7 +1461,7 @@ func (s *EvseServer) MatterWriteAttribute(ctx context.Context, attrID datatype.A
 // R2-P1-dr-rest-03).
 func (s *EvseServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	ctx := context.Background() // no request: the bridge's reassembly carries no context
-	s.lock()
+	s.lock(ctx)
 	defer s.unlock(ctx)
 	s.endpoint = endpoint
 	// The store is stamped before the check, which may disable at once

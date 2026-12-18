@@ -68,8 +68,13 @@ type CommodityPriceServer struct {
 
 	// mu guards the full prices — the attributes are served without
 	// their descriptions and components, the detailed requests with them
-	// (CommodityPriceCluster.cpp:296, :301, :344, :367).
+	// (CommodityPriceCluster.cpp:296, :301, :344, :367). Nothing is told
+	// under it, so an observer or an event hook may call the server back:
+	// a price is stored under mu through a [specserver.Tx] committed after
+	// mu is released, and its PriceChange raised into events, emitted
+	// after mu is released in the order raised.
 	mu       sync.Mutex
+	events   eventQueue
 	endpoint datatype.EndpointNumber
 	current  *cp.CommodityPriceStruct
 	forecast []cp.CommodityPriceStruct
@@ -225,6 +230,20 @@ func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserv
 			return err
 		}
 	}
+	// Nothing is told under mu (reentry): the stores go through tx — the
+	// caller's, or one of the call's own, committed after mu is released —
+	// and the event is emitted after mu is released, in the order raised
+	// ([eventQueue]).
+	commit := tx == nil
+	if commit {
+		tx = s.srv.Begin(ctx)
+	}
+	defer func() {
+		if commit {
+			tx.Commit()
+		}
+		s.events.emit(s.srv)
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var stored any
@@ -243,12 +262,7 @@ func (s *CommodityPriceServer) setCurrentPrice(ctx context.Context, tx *specserv
 		return err
 	}
 	s.current = current
-	// A server not in the topology (specserver.ErrNotMounted) has no event log
-	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(ctx, cp.EventPriceChange, event); !errors.Is(err, specserver.ErrNotMounted) {
-		return err
-	}
-	return nil
+	return s.events.raise(ctx, s.srv, cp.EventPriceChange, event)
 }
 
 // SetForecast records the PriceForecast: FORE only, at most 56 entries,
@@ -276,6 +290,12 @@ func (s *CommodityPriceServer) setForecast(ctx context.Context, tx *specserver.T
 		if err := validatePrice(p); err != nil {
 			return err
 		}
+	}
+	// Nothing is told under mu (reentry): the store goes through tx — the
+	// caller's, or one of the call's own, committed after mu is released.
+	if tx == nil {
+		tx = s.srv.Begin(ctx)
+		defer tx.Commit()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

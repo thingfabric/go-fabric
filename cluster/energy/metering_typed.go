@@ -48,6 +48,8 @@ func (s *CommodityMeteringServer) SetAttributes(ctx context.Context, patch specs
 	if err != nil {
 		return err
 	}
+	tx := s.Begin(ctx)
+	defer tx.Commit() // after mu's release: see CommodityMeteringServer.mu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	maximum, hasMaximum := s.Value(commtr.AttrMaximumMeteredQuantities)
@@ -83,5 +85,5 @@ func (s *CommodityMeteringServer) SetAttributes(ctx context.Context, patch specs
 			}
 		}
 	}
-	return s.Server.SetAttributes(ctx, specbase.Values(checked))
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(checked))
 }

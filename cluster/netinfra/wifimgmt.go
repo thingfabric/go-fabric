@@ -62,11 +62,14 @@ type WiFiManagementServer struct {
 	clock clock.Clock
 
 	// change serialises SetNetworkCredentials and ClearNetworkCredentials:
-	// each takes the new credentials under mu and publishes them after
-	// mu is released (the values are checked first, so the publish refuses
-	// none), since the generated server runs a change callback
-	// inline and a callback may read the credentials back (R2-P6-conc-1118).
-	// A callback must not change the credentials.
+	// each takes the new credentials under mu and stores them into a
+	// [specserver.Tx] after mu is released (the values are checked first,
+	// so the store refuses none), since the generated server runs a change
+	// callback inline and a callback may read the credentials back
+	// (R2-P6-conc-1118). The Tx commits — tells the callbacks — after
+	// change is released too, so a callback may change the credentials
+	// again (reentry): the store under change keeps the attributes in
+	// change's order, and a [contract.Change] names attributes, not values.
 	change sync.Mutex
 	// mu guards ssid, passphrase and surrogate.
 	mu         sync.Mutex
@@ -141,6 +144,8 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ctx context.Context, ssid, 
 		// The length only: the passphrase itself never reaches an error.
 		return fmt.Errorf("%w: passphrase of %d bytes is no WPA personal credential", ErrInvalidCredentials, len(passphrase))
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after change's release: see change
 	s.change.Lock()
 	defer s.change.Unlock()
 	s.mu.Lock()
@@ -171,7 +176,7 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ctx context.Context, ssid, 
 	}
 	// The values are inside the definition's constraints (checked above),
 	// which is all SetAttributes checks: it refuses none of them.
-	return s.srv.SetAttributes(ctx, specbase.Values(changes))
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(changes))
 }
 
 // ClearNetworkCredentials drops the credentials (:62-72): Ssid and
@@ -180,7 +185,8 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ctx context.Context, ssid, 
 // still advances it. ctx is the host's, entered as
 // [WiFiManagementServer.SetNetworkCredentials] enters it.
 func (s *WiFiManagementServer) ClearNetworkCredentials(ctx context.Context) error {
-	ctx = hostcall.Enter(ctx)
+	tx := s.srv.Begin(hostcall.Enter(ctx))
+	defer tx.Commit() // after change's release: see change
 	s.change.Lock()
 	defer s.change.Unlock()
 	s.mu.Lock()
@@ -193,7 +199,7 @@ func (s *WiFiManagementServer) ClearNetworkCredentials(ctx context.Context) erro
 	s.mu.Unlock()
 	// Null is inside the definition of both attributes, which is all
 	// SetAttributes checks.
-	return s.srv.SetAttributes(ctx, specbase.Values{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
 }
 
 // HasNetworkCredentials reports whether credentials are set

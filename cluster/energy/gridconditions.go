@@ -39,8 +39,13 @@ type GridConditionsServer struct {
 
 	srv *specserver.Server
 
-	// mu guards endpoint.
+	// mu guards endpoint and orders CurrentConditions' stores and their
+	// events. Nothing is told under it, so an observer or an event hook may
+	// call the server back: the store goes through a [specserver.Tx]
+	// committed after mu is released, and CurrentConditionsChanged is
+	// raised into events, emitted after mu is released in the order raised.
 	mu       sync.Mutex
+	events   eventQueue
 	endpoint datatype.EndpointNumber
 }
 
@@ -132,17 +137,26 @@ func (s *GridConditionsServer) setCurrentConditions(ctx context.Context, tx *spe
 		stored = *c
 		event.CurrentConditions = spec.ValueOf(*c)
 	}
+	// Nothing is told under mu (reentry): the stores go through tx — the
+	// caller's, or one of the call's own, committed after mu is released —
+	// and the event is emitted after mu is released, in the order raised
+	// ([eventQueue]).
+	commit := tx == nil
+	if commit {
+		tx = s.srv.Begin(ctx)
+	}
+	defer func() {
+		if commit {
+			tx.Commit()
+		}
+		s.events.emit(s.srv)
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.set(ctx, tx, egc.AttrCurrentConditions, stored); err != nil {
 		return err
 	}
-	// A server not in the topology (specserver.ErrNotMounted) has no event log
-	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(ctx, egc.EventCurrentConditionsChanged, event); !errors.Is(err, specserver.ErrNotMounted) {
-		return err
-	}
-	return nil
+	return s.events.raise(ctx, s.srv, egc.EventCurrentConditionsChanged, event)
 }
 
 // SetForecastConditions records ForecastConditions, FORE only
