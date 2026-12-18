@@ -181,6 +181,15 @@ type ThreadDirectoryServer struct {
 
 	// mu guards order and entries and serialises the commands, the
 	// preferred network's writes and the store's calls.
+	//
+	// reentry: a change made under mu is stored under it through a
+	// [specserver.Tx] and told when the Tx commits, after mu is released
+	// (deferred before mu's Unlock, so it runs after it): an observer that
+	// calls the server back from its change callback — a Set, a reload —
+	// takes mu itself (specserver.AroundStore's rule, server.go). The
+	// store under mu keeps the stored value in mu's order, so two calls
+	// cannot store out of order; only the telling may be, and a
+	// [contract.Change] names attributes, not values.
 	mu      sync.Mutex
 	order   []string
 	entries map[string]directoryEntry
@@ -325,6 +334,10 @@ func (s *ThreadDirectoryServer) load(ctx context.Context) error {
 // call is not abortable.
 func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	ctx = hostcall.Enter(ctx)
+	// The change is stored under mu and told once mu is released
+	// (reentry), so an observer may call the server back.
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prevOrder, prevEntries := s.order, s.entries
@@ -347,7 +360,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.srv.SetAttributes(ctx, specbase.Values(changes))
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values(changes))
 }
 
 // sameNetworks compares a stored ThreadNetworks value with a new list.
@@ -465,6 +478,8 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 		s.logger.InfoContext(ctx, "netinfra.thread_directory.add_network.refused", slog.String("reason", err.Error()))
 		return nil, spec.Errorf(contract.StatusConstraintError, "%w", err)
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu's release: see reentry
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := string(e.network.ExtendedPanId)
@@ -487,7 +502,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -502,6 +517,8 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	if len(req.ExtendedPanId) != ExtendedPanIDLen {
 		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: RemoveNetwork: Extended PAN ID of %d bytes", len(req.ExtendedPanId))
 	}
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu's release: see reentry
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if p, ok := s.preferredLocked(); ok && bytes.Equal(p, req.ExtendedPanId) {
@@ -518,7 +535,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(ctx, contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -588,6 +605,8 @@ func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(ctx context.Context, e
 func (s *ThreadDirectoryServer) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()
+	tx := s.srv.Begin(ctx)
+	defer tx.Commit() // after mu's release: see reentry
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	set := map[datatype.AttributeID]any{}
@@ -625,7 +644,7 @@ func (s *ThreadDirectoryServer) SetAttributes(ctx context.Context, patch specser
 	if len(set) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(ctx, specbase.Values(set)); err != nil {
+	if err := tx.SetAttributes(contract.OriginHostSet, specbase.Values(set)); err != nil {
 		undo()
 		return err
 	}
