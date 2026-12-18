@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.44.0] — 2026-12-18
+
+After v0.43.0, a minor release with a break. Host callbacks and host entry points take a `context.Context` (issue 811). The node and the controller carry the host's values on it through `Config.HandlerContext` (issues 810, 814). A tracing port, `contract.Tracer`, adds spans across the Interaction Model, the handshakes, MRP and commissioning, with a standard-library adapter (issue 812). `fabrictest` takes a `fabrictest.TB` (issue 817). The migration of each break is under Changed.
+
 ### Added
 
 - **Tracing** (issue 812, [concept v16](docs/history/concept-v16-tracing.md)): `contract.Tracer`, a span port in `contract` that imports the standard library only — `Tracer.StartSpan(ctx, name, SpanStart) (context.Context, Span)`, `Span` (`Recording`, `SetAttributes(...slog.Attr)`, `AddEvent`, `Fail`, `End`), `SpanKind`, and the named sets `SpanNames`, `SpanEventNames`, `TraceAttrKeys`. Wired by `node.Config.Tracer` (`node.Tracer`, an alias), `controller.Config.Tracer`, `Bridge.AttachTracer` and `client/exchange.Config.Tracer`. Spans: the Interaction Model requests served and sent, the cluster call under an invoke or a write, subscription reports (linked to the host changes that caused them), PASE and CASE of both roles, the client stack's reliable sends, `Controller.Pair`, a commissioning and each of its steps. Observation only: with a tracer and without, the module sends the same bytes and keeps the same state; of the context a tracer returns only the values count, and a module request value (the accessing subject) is always the module's. The span is the host's value, so every host callback of the work receives it and every module log record is correlated. Without a tracer a span site costs a nil check. `docs/guides/observability.md` §Tracing has the span table, the failure rule and an OpenTelemetry adapter sketch.
@@ -8589,7 +8593,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.44.0...HEAD
+[0.44.0]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/thingfabric/go-fabric/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/thingfabric/go-fabric/compare/v0.41.0...v0.41.1
