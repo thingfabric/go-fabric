@@ -24,7 +24,7 @@ type laterPump struct {
 	calls int
 }
 
-func (l *laterPump) PumpState() pumpdef.State {
+func (l *laterPump) PumpState(context.Context) pumpdef.State {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.st

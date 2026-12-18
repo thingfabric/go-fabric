@@ -30,7 +30,7 @@ func TestPumpOrigins(t *testing.T) {
 	srv := newFull(t, d)
 
 	mode := pumpdef.OperationModeMaximum
-	if err := wrapseam.Wrap[pumpdef.Server](srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := wrapseam.Wrap[pumpdef.Server](srv).Set(context.Background(), pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterWrite(ctx, pumpdef.AttrOperationMode, uint64(pumpdef.OperationModeMaximum)); err != nil || d.st.OperationMode != pumpdef.OperationModeMaximum {

@@ -30,27 +30,27 @@ func TestTypedPumpServer(t *testing.T) {
 	srv.SetEndpoint(3)
 	s := wrapseam.Wrap[pumpdef.Server](srv)
 
-	if st := s.Get(); st.MaxPressure == nil || *st.MaxPressure != 1000 || st.OperationMode != pumpdef.OperationModeNormal {
+	if st := s.Get(context.Background()); st.MaxPressure == nil || *st.MaxPressure != 1000 || st.OperationMode != pumpdef.OperationModeNormal {
 		t.Errorf("state %+v", st)
 	}
 	mode := pumpdef.OperationModeMaximum
-	if err := s.Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.Set(context.Background(), pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set OperationMode: %v, want ErrNotHeld", err)
 	}
-	if err := s.Set(pumpdef.Patch{}); err != nil {
+	if err := s.Set(context.Background(), pumpdef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
 
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if err := s.RecordDryRunning(pumpdef.DryRunningEvent{}); err != nil {
+	if err := s.RecordDryRunning(context.Background(), pumpdef.DryRunningEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.events) != 1 || rec.events[0].endpoint != 3 || rec.events[0].event != pumpdef.EventDryRunning ||
 		rec.events[0].data != (pumpdef.DryRunningEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
 		t.Errorf("emitted %+v", rec.events)
 	}
-	if err := s.RecordPumpBlocked(pumpdef.PumpBlockedEvent{}); !errors.Is(err, specserver.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {
+	if err := s.RecordPumpBlocked(context.Background(), pumpdef.PumpBlockedEvent{}); !errors.Is(err, specserver.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {
 		t.Errorf("an undeclared event: %v", err)
 	}
 
