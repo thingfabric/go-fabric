@@ -1178,14 +1178,14 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 
 // groupZeroInGroupMessage refuses a scene command that arrived as a group
 // message with a GroupID of 0. Mirrors matter.js
-// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:229-234
-// at db021da0 (#assertSceneCommandParameter, which every scene command
-// calls, CopyScene for both of its groups, :491-499): `if (isGroupSession
+// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
+// at db91886c (#assertSceneCommandParameter, which every scene command
+// calls, CopyScene for both of its groups, :497-505): `if (isGroupSession
 // && groupIdToValidate === 0) throw new StatusResponse.InvalidCommandError`.
 // The check runs before the command's own, on the request of any of the
 // eight commands (a payload of another shape is left to the command's
 // decoding); matter.js runs some of those
-// first (AddScene's and RecallScene's range checks, :283-285, :435-440),
+// first (AddScene's and RecallScene's range checks, :292-294, :444-449),
 // which a group message, answered by no response, cannot tell apart —
 // either way nothing changes.
 func groupZeroInGroupMessage(ctx context.Context, fields any) error {

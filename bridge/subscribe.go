@@ -55,21 +55,21 @@ const (
 // one ReportData chunk before abandoning the interaction — the ongoing
 // report and the read and initial-report chunks. Takes matter.js's bound
 // for this wait — MRP.maxPeerResponseTimeOf for a UDP/MRP session
-// (MRP.ts:100-108 at db021da0): this node's own retransmission schedule on
+// (MRP.ts:100-108 at db91886c): this node's own retransmission schedule on
 // its own session intervals, active at first and idle once the wait passes
 // its active threshold, with its sender-side pad (maxResponseTimeOf,
 // :198-224), plus the default expected processing time and the response
 // buffer — and adds the formula's peer term, the peer's retransmission
 // schedule, which matter.js leaves at 0 for this wait
-// (packages/protocol/src/protocol/MessageExchange.ts:878-885 passes
-// undefined for includeMaximumSendingTime, :882; MessageChannel.ts:239-240
+// (packages/protocol/src/protocol/MessageExchange.ts:900-907 passes
+// undefined for includeMaximumSendingTime, :904; MessageChannel.ts:239-240
 // then hands no peerSessionParameters; MRP.ts:102 makes the term 0 — review
 // II, R2-P6-par-0707): the module's one timer runs from the send, not
 // from the report's acknowledgement (notes/parity/by_design.md,
 // BD-Matter-Subscription-ReportWaitBound; review II, R2-P1-req2-12).
 //
 // The peer's schedule is summed with matter.js's formula for a peer
-// (MRP.ts:101-102, :198-224 at db021da0): on the peer's idle interval,
+// (MRP.ts:101-102, :198-224 at db91886c): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
 // ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
@@ -81,7 +81,7 @@ const (
 // Over a reliable connection (TCP, BLE) no retransmission runs: the bound
 // is max(30 s, the expected processing time) plus the response buffer,
 // 35 s, as matter.js's maxPeerResponseTimeOf for such a channel (MRP.ts:90-92,
-// :111-113 at db021da0). route is where the wait's message went (nil: a
+// :111-113 at db91886c). route is where the wait's message went (nil: a
 // UDP peer).
 //
 // A test may pin the bound through reporter.chunkTimeoutOverride;

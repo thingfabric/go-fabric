@@ -24,10 +24,10 @@ import (
 // controller no longer answering, it returns once the clock has moved
 // 500 ms, never the MRP-derived bound of a report (issue 473, the S9 log
 // of go-fabric-server #54). Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:447-457 at db021da0) → one
-// #flush per subscription (ServerSubscription.ts:753-763), its DataReport
-// sent with waitForAck false (:934) and answered within Millis(500)
-// (InteractionMessenger.ts:844).
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at db91886c) → one
+// #flush per subscription (ServerSubscription.ts:773-783), its DataReport
+// sent with waitForAck false (:972) and answered within Millis(500)
+// (InteractionMessenger.ts:845).
 func TestLeaveFlushIssue473(t *testing.T) {
 	t.Parallel()
 	for _, answered := range []bool{true, false} {

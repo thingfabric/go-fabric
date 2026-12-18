@@ -1267,10 +1267,10 @@ func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData
 // whole. matter.js's flushing subscription is already closed
 // (ServerSubscription.ts:796-808 #close: :837-846 #markClosed sets
 // #isClosed, then :853-873 #cancel flushes), so its DataReport goes out
-// with `waitForAck: !this.#isClosed` = false (:957, :972 at b25ed960),
+// with `waitForAck: !this.#isClosed` = false (:957, :972 at db91886c),
 // and sendDataReportMessage then waits `Millis(500)` for the Success
-// instead of the MRP-derived bound (InteractionMessenger.ts:799-846, the
-// timeout at :844 at b25ed960). The bound does not depend on the transport, as
+// instead of the MRP-derived bound (InteractionMessenger.ts:800-847, the
+// timeout at :845 at db91886c). The bound does not depend on the transport, as
 // matter.js's does not.
 const flushStatusResponseTimeout = 500 * time.Millisecond
 

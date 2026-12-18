@@ -19,10 +19,10 @@ import (
 // in — not at all when that attribute data changed the cluster itself, as
 // the dispatcher advanced it then, and once more when only another
 // attribute data of the message did. matter.js commits each attribute
-// data on its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:426-435,
-// :444-450 at db021da0) and a commit advances the version once if it
-// changed anything (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
-// :1476-1481).
+// data on its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445,
+// :454-461 at db91886c) and a commit advances the version once if it
+// changed anything (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
+// :1692-1697).
 func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

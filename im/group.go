@@ -203,10 +203,10 @@ type GroupWriteOutcome struct {
 // follow its attribute is in the unicast loop only, :364-371). matter.js
 // does not write it: its ADD rule accepts an ADD only after a concrete
 // path to the same attribute
-// (packages/node/src/node/server/InteractionServer.ts:511-531 at
-// db021da0, the marker set for concrete paths only, :536-537), a group
+// (packages/node/src/node/server/InteractionServer.ts:516-536 at
+// db91886c, the marker set for concrete paths only, :541-542), a group
 // path is never concrete, so a group ADD is answered Busy, which a group
-// session never sends (:550-553), and nothing is written. This follows
+// session never sends (:555-558), and nothing is written. This follows
 // connectedhomeip (owner decision 63): a list a controller chunks into a
 // REPLACE and ADDs, as matter.js's own client does by default, would
 // otherwise be left empty.
@@ -214,8 +214,8 @@ type GroupWriteOutcome struct {
 // The outcome carries the dispatcher's results with the status: a group
 // write's changes are reported to subscribers as a unicast write's are ([HandleWrite]) —
 // matter.js writes a group path through the same commit as any other
-// (AttributeWriteResponse.ts:75-78, :125-149, :278-296, :326-361 →
-// :433-435 at db021da0).
+// (AttributeWriteResponse.ts:82-85, :132-156, :285-303, :333-368 →
+// :443-445 at db91886c).
 func HandleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest) GroupWriteOutcome {
 	var out GroupWriteOutcome
 	out.Status = handleGroupWrite(ctx, d, subject, req, func(rs []WriteResult) { out.Results = append(out.Results, rs...) })

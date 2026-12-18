@@ -552,7 +552,7 @@ var (
 // a Mode outside "max 15" — the four ModeBitmap bits — CONSTRAINT_ERROR.
 //
 // A Mode that passes is synced as matter.js #handleModeChanging does
-// (WindowCoveringServer.ts:162-200 at db021da0): MaintenanceMode takes
+// (WindowCoveringServer.ts:162-200 at db91886c): MaintenanceMode takes
 // priority over CalibrationMode, which is cleared beside it; a
 // CalibrationMode left set is CONSTRAINT_ERROR, as matter.js answers
 // without supportsCalibration (its default, :73, :620) — the server has no
@@ -563,8 +563,8 @@ var (
 // It names the attributes it changed — Mode
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
-// value differs (packages/node/src/behavior/state/managed/Datasource.ts:1476-1481,
-// the list handed on at :1319, at db021da0; F-db021da0-57).
+// value differs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
+// the list handed on at :1527, at db91886c; F-db021da0-57).
 func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {

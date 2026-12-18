@@ -682,9 +682,9 @@ func (c *Channel) ClosedCause() error { return ErrChannelClosed }
 
 // Close closes the exchange manager and the BTP session, which
 // unsubscribes C2 and disconnects — matter.js close
-// (NobleBleChannel.ts:1004-1021 at b25ed960). A renegotiation in flight
+// (NobleBleChannel.ts:1006-1023 at db91886c). A renegotiation in flight
 // is abandoned, its parked sends released, the C2 handler detached so
-// data that still arrives is dropped (:1010 #detachDataHandler), and the
+// data that still arrives is dropped (:1012 #detachDataHandler), and the
 // connection a suspended session no longer owns is dropped here.
 //
 // Close returns once the channel's goroutines have, or when ctx ends:

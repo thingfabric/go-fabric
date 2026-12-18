@@ -41,13 +41,13 @@ func (l *progressLog) lines() []string {
 
 // TestPairProgress: a paired device reports each step started, then
 // succeeded or skipped, in execution order under matter.js's step names
-// (ControllerCommissioningFlow.ts:536-656 at db021da0) — the discovery
+// (ControllerCommissioningFlow.ts:565-685 at db91886c) — the discovery
 // and PASE first, the module's own 2.1 and 2.2. An IP device has no
-// network steps (:596-626); this device's regulatory configuration is
-// skipped (:1185-1188), time synchronisation always is (:1200-1211), and
-// so is the ACL step, whose standard entry is enough (:1516-1522). The
+// network steps (:624-654); this device's regulatory configuration is
+// skipped (:1291-1294), time synchronisation always is (:1306-1317), and
+// so is the ACL step, whose standard entry is enough (:1629-1635). The
 // node's start — the initial read and the default subscription
-// (CommissioningClient.ts:343-361) — ends it, the module's own 21.1.
+// (CommissioningClient.ts:357-375) — ends it, the module's own 21.1.
 func TestPairProgress(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)

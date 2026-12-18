@@ -914,10 +914,13 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 // a self-held server may call it where it takes a struct.
 //
 // Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:392-467
-// (createStructValidator) over conformance.ts:19-55
-// (createConformanceValidator) and conformance-compiler.ts:87-220
-// (astToFunction), :763-868 (addEnumMemberValidation) at db021da0.
+// packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
+// (createStructValidator) over conformance.ts:20-58
+// (createConformanceValidator) and conformance-compiler.ts:86-219
+// (astToFunction), :762-862 (addEnumMemberValidation, the conformance of
+// an enum's defined values); a value the enum does not define is refused
+// by createEnumValidator (state/validation/ValueValidator.ts:162-185) at
+// db91886c.
 func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {

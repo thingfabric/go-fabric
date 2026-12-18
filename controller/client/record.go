@@ -606,14 +606,14 @@ func (r Record) device() *Device {
 }
 
 // applyDevice refreshes the record from a commissionable device the
-// scanner found — RemoteDescriptor.toLongForm (RemoteDescriptor.ts:167-245)
-// over the device: discovered now (:191-193); the TTL unknown, so it is
-// [DefaultTTL] at expiry (Peers.ts:998-1005) — as in matter.js, whose
+// scanner found — RemoteDescriptor.toLongForm (RemoteDescriptor.ts:183-261)
+// over the device: discovered now (:207-209); the TTL unknown, so it is
+// [DefaultTTL] at expiry (Peers.ts:1014-1021) — as in matter.js, whose
 // scanner states no TTL on a commissionable device or its addresses
-// (CommissionableMdnsScanner.ts:470-496, IpService.ts:316 at db021da0); the
-// addresses only when there are any (:199-201), each discovered now; the
-// instance id (:203-205), the host (:210-212), the TXT keys (applyTXT),
-// the discriminator and commissioning mode (:236-242).
+// (CommissionableMdnsScanner.ts:470-496, IpService.ts:316 at db91886c); the
+// addresses only when there are any (:215-217), each discovered now; the
+// instance id (:219-221), the host (:226-228), the TXT keys (applyTXT),
+// the discriminator and commissioning mode (:252-258).
 func (r *Record) applyDevice(d *Device, now time.Time) {
 	r.DiscoveredAt = now
 	r.TTL = 0

@@ -335,8 +335,8 @@ type WriteOutcome struct {
 // returns the assembled WriteResponse in a [WriteOutcome].
 //
 // DataVersion mismatch check: mirrors matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:254-257 at
-// db021da0 (the DataVersion check before the value is written), and chip
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
+// db91886c (the DataVersion check before the value is written), and chip
 // src/app/WriteHandler.cpp
 // AttributeAccessInterface DataVersion verification. When the caller
 // supplies a DataVersion in an AttributeDataIB (0 included) and d implements
@@ -344,9 +344,9 @@ type WriteOutcome struct {
 // returns StatusDataVersionMismatch (0x92) instead of dispatching the write.
 //
 // ACL gate: mirrors matter.js's access passes of a write,
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:215-218 (the
-// View pass before existence) and :236-241 (the write privilege) at
-// db021da0, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225 (the
+// View pass before existence) and :243-248 (the write privilege) at
+// db91886c, and chip src/app/WriteHandler.cpp:770 at 6170af84 "Execute the
 // ACL Access Granting Algorithm before existence checks". When
 // d implements [ACLChecker], the requesting fabric's privilege is verified
 // before each write path is dispatched, at the location the path resolves

@@ -267,11 +267,11 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 }
 
 // validateTransitions is matter.js #validateScheduleTransitions
-// (ThermostatServer.ts:2825-3002 at b25ed960), every refusal
+// (ThermostatServer.ts:2817-2994 at db91886c), every refusal
 // CONSTRAINT_ERROR. Where two rules hit one transition the order is
 // ours (decision C-7, D11: no wire difference, every one answers
 // CONSTRAINT_ERROR). The feature a transition's SystemMode needs is
-// matter.js's SystemModeEnum value conformance (:2919-2923), here a rule
+// matter.js's SystemModeEnum value conformance (:2911-2915), here a rule
 // of its own with the same status; the empty list and a TransitionTime
 // beyond 1439 are the schema's (thermostat-cluster.element.ts:639-645,
 // :653), held here as well for the host's SetSchedules.

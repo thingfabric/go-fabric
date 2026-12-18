@@ -334,7 +334,7 @@
     "line": 58,
     "citation": "MRP.ts:100-108",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "maxPeerResponseTimeOf",
     "nearest": 79,
     "occurrences": 1
@@ -715,11 +715,11 @@
   {
     "file": "client/handshake/server_test.go",
     "line": 490,
-    "citation": "SessionManager.ts:205",
+    "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "CloseSession",
-    "nearest": 721,
+    "nearest": 806,
     "occurrences": 1
   },
   {
@@ -788,15 +788,15 @@
   {
     "file": "client/interaction/invoke.go",
     "line": 157,
-    "citation": "InteractionMessenger.ts:1227-1250",
+    "citation": "InteractionMessenger.ts:1284-1307",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 1005,
+    "nearest": 1504,
     "occurrences": 6
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 397,
+    "line": 399,
     "citation": "InteractionMessenger.ts:1440-1452",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "sendTimedRequest",
@@ -1020,15 +1020,6 @@
     "identifier": "TimedRequest",
     "nearest": 440,
     "occurrences": 0
-  },
-  {
-    "file": "client/interaction/write.go",
-    "line": 143,
-    "citation": "InteractionMessenger.ts:1454-1478",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "StatusResponse",
-    "nearest": 1504,
-    "occurrences": 6
   },
   {
     "file": "client/interaction/write.go",
@@ -1733,16 +1724,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1567,
-    "citation": "thermostat-cluster.element.ts:510-514",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLowerModeEnum",
-    "nearest": 531,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/thermostat_server.go",
-    "line": 1713,
+    "line": 1714,
     "citation": "ThermostatServer.ts:440-441",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db91886c",
@@ -2601,11 +2583,11 @@
   {
     "file": "groups/decode.go",
     "line": 168,
-    "citation": "GroupSession.ts:371-374",
+    "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "GroupKeyMap",
-    "nearest": 334,
+    "nearest": 335,
     "occurrences": 2
   },
   {
@@ -2623,9 +2605,9 @@
     "line": 170,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db021da0",
+    "at": "db91886c",
     "identifier": "GroupKeyMap",
-    "nearest": 334,
+    "nearest": 335,
     "occurrences": 2
   },
   {
@@ -2906,15 +2888,6 @@
     "occurrences": 2
   },
   {
-    "file": "mdns/records.go",
-    "line": 96,
-    "citation": "packages/protocol/test/mdns/MdnsTest.ts:1001-1024",
-    "resolved": "packages/protocol/test/mdns/MdnsTest.ts",
-    "identifier": "expectMessage",
-    "nearest": 1047,
-    "occurrences": 6
-  },
-  {
     "file": "mdns/responder_helpers_test.go",
     "line": 318,
     "citation": "MdnsTest.ts:1001-1024",
@@ -3048,22 +3021,13 @@
   },
   {
     "file": "node/security.go",
-    "line": 1354,
+    "line": 1355,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "db91886c",
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
-  },
-  {
-    "file": "script/clustergen/hull.go",
-    "line": 25,
-    "citation": "packages/node/src/behavior/state/managed/Datasource.ts:202",
-    "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
-    "identifier": "$Changed",
-    "nearest": 302,
-    "occurrences": 4
   },
   {
     "file": "script/clustergen/relaxed.go",
@@ -3214,7 +3178,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1425,
+    "line": 1426,
     "citation": "packages/protocol/src/session/NodeSession.ts:82",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "attestationKey",
@@ -3223,7 +3187,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1639,
+    "line": 1640,
     "citation": "packages/protocol/src/session/SessionManager.ts:490-508",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -3232,7 +3196,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1698,
+    "line": 1699,
     "citation": "packages/protocol/src/session/SessionManager.ts:513",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getSession",
@@ -3241,7 +3205,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 1763,
+    "line": 1764,
     "citation": "NodeSession.ts:305-309",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -3250,7 +3214,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2259,
+    "line": 2260,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",

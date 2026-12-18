@@ -419,8 +419,8 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 // initiator message, on an exchange this node did not open, is not served
 // — matter.js opens an exchange for a protocol handler only for an
 // initiator message and otherwise acknowledges and ignores it
-// (packages/protocol/src/protocol/ExchangeManager.ts:462-467, :496-507 at
-// db021da0; the standalone acknowledgement at :502, sent at once). The
+// (packages/protocol/src/protocol/ExchangeManager.ts:456-461, :490-500 at
+// db91886c; the standalone acknowledgement at :497, sent at once). The
 // acknowledgement is the one message the bridge sends for it, and it goes
 // out when the request is ignored, not after the pump's grace window.
 func TestNonInitiatorRequestIgnoredParity(t *testing.T) {

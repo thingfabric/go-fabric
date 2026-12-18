@@ -353,10 +353,11 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // end it (review II, R2-P2-sess-05, R2-P2-fabric-09). Ahead of matter.js
 // (BD-Matter-CASE-RemovedFabricRefusedAtCompletion): its CaseServer
 // resolves the fabric while it answers Sigma1
-// (packages/protocol/src/session/case/CaseServer.ts:239 at db021da0),
+// (packages/protocol/src/session/case/CaseServer.ts:237 at db91886c),
 // where a fabric that is being deleted is refused
-// (packages/protocol/src/fabric/FabricManager.ts:331-333), and creates
-// the session with that fabric once Sigma3 is verified (:316-328);
+// (packages/protocol/src/fabric/FabricManager.ts:360-362), and creates
+// the session with that fabric once Sigma3 is verified
+// (CaseServer.ts:314-327);
 // CaseServer.ts itself does not look at the fabric's state again in
 // between.
 //

@@ -308,9 +308,9 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 // TestFailsafeExpiryAwaitsTheRearmInFlight: a periodic re-arm already sent
 // when a step fails is awaited — answered — before the expiry goes out, so
 // it cannot arm the fail-safe again behind it. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1107 at
-// b25ed960 (#expireFailsafe: `await this.#periodicArm`, the promise kept
-// at :922-928).
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163 at
+// db91886c (#expireFailsafe: `await this.#periodicArm`, the promise kept
+// at :971-981).
 func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
 	// In a synctest bubble: synctest.Wait finds the flow durably blocked —
@@ -367,9 +367,9 @@ func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 // TestFailsafeExpirySkipCancelsTheRearmInFlight: when the expiry is not
 // sent — the device stopped responding — a re-arm in flight is cancelled,
 // not awaited, and the failure returns at once. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1098-1107 at
-// b25ed960 (#expireFailsafe: the timer stopped, the returns of :1101 and
-// :1102-1105 before `await this.#periodicArm`).
+// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1163 at
+// db91886c (#expireFailsafe: the timer stopped, the returns of :1157 and
+// :1158-1161 before `await this.#periodicArm`).
 func TestFailsafeExpirySkipCancelsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

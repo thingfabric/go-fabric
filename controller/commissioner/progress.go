@@ -43,34 +43,35 @@ func (p StepPhase) String() string {
 // Step is one report of commissioning progress ([Options].Progress).
 //
 // Number, Sub and Name are matter.js's CommissioningStep stepNumber,
-// subStepNumber and name verbatim (ControllerCommissioningFlow.ts:185-200,
-// the list :536-656 at db021da0) — "GetInitialData" 0.1,
+// subStepNumber and name verbatim (ControllerCommissioningFlow.ts:200-215,
+// the list :565-685 at db91886c) — "GetInitialData" 0.1,
 // "GeneralCommissioning.ArmFailsafe" 7.1, …, "Reconnect" 18.1 (which
-// includes the operational CASE connection, step 19, :628),
+// includes the operational CASE connection, step 19, :657),
 // "GeneralCommissioning.Complete" 20.1,
 // "OperationalCredentials.UpdateFabricLabel" 98.1 — the steps
-// executeCommissioning runs and logs one by one (:384). matter.js names no
+// executeCommissioning runs and logs one by one (:411). matter.js names no
 // step for what runs before the flow; the two reports of it are this
 // module's own: [StepDiscovery] 2.1 (the controller's search for the
 // device over DNS-SD or BLE) and [StepPASE] 2.2 (the PASE session over
-// the commissioning channel), numbered after the "step 2 (device
-// discovery and commissioning channel establishment)" executeCommissioning
-// names (:444-445). Reports arrive in execution order, so 2.x precedes 0.1.
+// the commissioning channel), numbered after the "initial phase step 2"
+// matter.js's #expireFailsafe names (:1138-1140) — device discovery and
+// commissioning channel establishment in the specification's
+// commissioning flow. Reports arrive in execution order, so 2.x precedes 0.1.
 // matter.js names no step for what runs after the flow either; the
 // module reports the node's start as [StepSubscribe] 21.1, its own
 // number after the flow's 20.1 (the initial read and the default
 // subscription, packages/node/src/behavior/system/commissioning/
-// CommissioningClient.ts:343-361 at db021da0), reported after the
+// CommissioningClient.ts:357-375 at db91886c), reported after the
 // flow's last step — 98.1 here, as this port does not run matter.js's
 // 99.1 AdditionalLogic.AddDefaultOtaProvider. It has no Skipped case:
 // every successful commissioning starts the node, and a failed step is
-// the last report (:437-462).
+// the last report (:468-491).
 //
 // Err is the error of a Failed step: the step's own, or that of the
-// failsafe bookkeeping after it (:398-424). A recoverable failure
-// (RecoverableCommissioningError, :431-436) is reported Failed and the
+// failsafe bookkeeping after it (:429-455). A recoverable failure
+// (RecoverableCommissioningError, :459-464) is reported Failed and the
 // flow goes on; a step whose result is Failure without an error — 98.1
-// without a fabric index (:1497-1503) — is Failed with a nil Err.
+// without a fabric index (:1593-1599) — is Failed with a nil Err.
 type Step struct {
 	Number uint8
 	Sub    uint8

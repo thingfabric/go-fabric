@@ -195,18 +195,18 @@ var defaultCASEConnectionTiming = Timing{
 }
 
 // Commission commissions the node — ClientNode.commission
-// (node/ClientNode.ts:162-166) over CommissioningClient.commission
-// (CommissioningClient.ts:170-330), as the node's fabric operation: a node
-// with a peer address is [ErrAlreadyCommissioned] (:173-175); the fabric
-// is the option's, else the first (:197-218), one of ours (:214-218); a
-// node without an address is [ErrNotLocated] (:220-223); the commissioner
+// (node/ClientNode.ts:186-190 at db91886c) over CommissioningClient.commission
+// (CommissioningClient.ts:218-378), as the node's fabric operation: a node
+// with a peer address is [ErrAlreadyCommissioned] (:221-223); the fabric
+// is the option's, else the first (:245-266), one of ours (:262-266); a
+// node without an address is [ErrNotLocated] (:268-271); the commissioner
 // commissions it over the addresses and the record's discovery data
-// (:252-269, :290); the record takes the peer address, the commissioning
-// time and our fabric index on the peer (:291-293) and the peer's
-// descriptor (:296); the node is bound to its peer; the settings take the
-// default subscription and AutoSubscribe (:308-314) and the node is marked
-// newly commissioned (:314); record and settings are saved (:316) and the
-// node started (:327) — an error of its initial read is returned and the
+// (:300-317, :338); the record takes the peer address, the commissioning
+// time and our fabric index on the peer (:339-341) and the peer's
+// descriptor (:344); the node is bound to its peer; the settings take the
+// default subscription and AutoSubscribe (:356-362) and the node is marked
+// newly commissioned (:362); record and settings are saved (:364) and the
+// node started (:375) — an error of its initial read is returned and the
 // node stays commissioned. A commissioner error leaves the node as it was.
 //
 // The node's start is reported through o.Progress as the step
@@ -214,7 +214,7 @@ var defaultCASEConnectionTiming = Timing{
 // the start's error. It is never skipped: every commission that succeeds
 // starts the node, and one that fails earlier reports nothing after its
 // failed step, as matter.js reports nothing after a failure
-// (ControllerCommissioningFlow.ts:437-465 at db021da0).
+// (ControllerCommissioningFlow.ts:468-493 at db91886c).
 func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions) error {
 	return r.runFabricOperation(n, opCommission, func() error { return r.commission(ctx, n, o) })
 }

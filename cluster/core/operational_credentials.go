@@ -2482,12 +2482,12 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	// public key compared with the fail-safe's key pair before the chain
 	// is verified: a NOC for another key is InvalidPublicKey whatever its
 	// chain, unless its CATs already make it InvalidNOC. Mirrors matter.js
-	// db021da0 packages/protocol/src/fabric/Fabric.ts:614-616
+	// db91886c packages/protocol/src/fabric/Fabric.ts:623-625
 	// (#verifyOperationalCert, `Bytes.areEqual(ellipticCurvePublicKey,
-	// this.#keyPair.publicKey)` → PublicKeyError) before :618-624 (the
-	// chain), after Noc.fromTlv (:602-605) — a NOC that does not decode is
-	// InvalidNOC — and CaseAuthenticatedTag.validateNocTagList (:610-612, a
-	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:184-192).
+	// this.#keyPair.publicKey)` → PublicKeyError) before :627-633 (the
+	// chain), after Noc.fromTlv (:611-614) — a NOC that does not decode is
+	// InvalidNOC — and CaseAuthenticatedTag.validateNocTagList (:619-621, a
+	// ValidationError → InvalidNOC, OperationalCredentialsServer.ts:185-193).
 	noc, err := mattercert.Decode(req.NOCValue)
 	if err != nil {
 		return addNOCValidated{}, &NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNoc, DebugText: err.Error()}, nil //nolint:nilerr // cluster-command failure encoded in NOCResponse.StatusCode, not via the IM-error channel
@@ -3451,12 +3451,12 @@ func (o *OperationalCredentials) rollbackFailedNOC(ctx context.Context, fabricIn
 // nocVerificationFailure maps a failed NOC chain verification to its
 // NOCResponse: a matter-node-id outside the operational range is
 // InvalidNodeOpId, every other certificate failure InvalidNOC. Mirrors
-// matter.js 0ceb202d packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:179-183 (#mapNocErrors:
+// matter.js db91886c packages/node/src/behaviors/operational-credentials/
+// OperationalCredentialsServer.ts:180-184 (#mapNocErrors:
 // OperationalNodeIdError → InvalidNodeOpId, checked before the
-// CertificateError → InvalidNoc branch at :184-193), applied to addNoc
-// (:271-273) and updateNoc (:379-386) alike; the error is thrown by
-// packages/protocol/src/certificate/kinds/Noc.ts:83-85.
+// CertificateError → InvalidNoc branch at :185-194), applied to addNoc
+// (:272-274) and updateNoc (:380-387) alike; the error is thrown by
+// packages/protocol/src/certificate/kinds/Noc.ts:86-88.
 func nocVerificationFailure(err error) NOCResponse {
 	if errors.Is(err, mattercert.ErrNonOperationalNodeID) {
 		return NOCResponse{StatusCode: opcredsdef.NodeOperationalCertStatusInvalidNodeOpId, DebugText: "NOC node id is not an operational node id: " + err.Error()}

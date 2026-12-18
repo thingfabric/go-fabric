@@ -604,16 +604,16 @@ func atomicAttributeName(attr datatype.AttributeID) string {
 }
 
 // precommitAtomic is an attribute's $AtomicChanging and store at commit
-// (AtomicWriteHandler.ts:298-312 at b25ed960): Presets validated as
+// (AtomicWriteHandler.ts:298-312 at db91886c): Presets validated as
 // staged against the stored presets (presets$AtomicChanging,
-// ThermostatServer.ts:1760-1762) and, on a normalised copy, refused when
+// ThermostatServer.ts:1752-1754) and, on a normalised copy, refused when
 // it removes a built-in or the active preset (#validatePresetCommit
-// :2032-2080, which matter.js runs in presets$AtomicChanged, :1983-1985);
+// :2024-2072, which matter.js runs in presets$AtomicChanged, :1975-1977);
 // Schedules held to the attribute's schema and validated again against
 // the stored schedules and the peer's pending Presets (schedules$AtomicChanging,
-// :2581-2591; the presets getter, :3196-3222), which are the Presets staged
+// :2573-2583; the presets getter, :3188-3214), which are the Presets staged
 // in st: a peer holds at most one atomic write on the cluster
-// (AtomicWriteHandler.ts:178-185 at b25ed960, in beginWrite),
+// (AtomicWriteHandler.ts:178-185 at db91886c, in beginWrite),
 // so the pending value matter.js's getter finds for it
 // (pendingValueForAttributeAndPeer, :433-458) is this unit's. unit is the
 // commit's snapshot of the state's staged values.
@@ -648,13 +648,13 @@ func (s *ThermostatServer) precommitAtomic(unit atomicStaged, attr datatype.Attr
 
 // atomicChanged is an attribute's $AtomicChanged at commit, after every
 // staged attribute of the unit was staged (AtomicWriteHandler.ts:314-320
-// at b25ed960): with MSCH, Presets refused when it drops a preset a
+// at db91886c): with MSCH, Presets refused when it drops a preset a
 // schedule of the unit's transaction names (#validatePresetCommit,
-// ThermostatServer.ts:2032-2080; its schedules half :2048-2065) —
+// ThermostatServer.ts:2024-2072; its schedules half :2040-2057) —
 // schedules the unit's Schedules when they staged, nil for the stored
 // ones; Schedules refused when it drops a built-in or the active schedule
-// (schedules$AtomicChanged, :3009-3014, #validateScheduleCommit
-// :3056-3086).
+// (schedules$AtomicChanged, :3001-3006, #validateScheduleCommit
+// :3048-3078).
 func (s *ThermostatServer) atomicChanged(attr datatype.AttributeID, v any, schedules []tdef.ScheduleStruct) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

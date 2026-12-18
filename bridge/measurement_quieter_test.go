@@ -112,12 +112,12 @@ func (r *quietMeterRig) step(t *testing.T, when string, v0, advance uint32, repo
 // TestProjectedQuieterAttributeIsThrottled: a measurement-projected
 // attribute of quality Q — ElectricalPowerMeasurement.ActivePower
 // (packages/model/src/standard/elements/electrical-power-measurement.element.ts:70-71
-// at db021da0) — is reported as matter.js reports it: each change advances
+// at db91886c) — is reported as matter.js reports it: each change advances
 // the cluster's DataVersion at once, as the commit that changed the value
-// does (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
-// #noteIfChanged :1476-1493, no exception for a quieter property), and
+// does (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
+// #noteIfChanged :1692-1709, no exception for a quieter property), and
 // the attribute is reported only when its QuietEvent emits
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:224-263):
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:229-268):
 // at once when the last report is older than a second, else once with the
 // latest value when the second is up (packages/general/src/util/Observable.ts:1238-1253,
 // the default interval :1383-1387). A change from or to null is reported

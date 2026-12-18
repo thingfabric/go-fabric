@@ -471,8 +471,8 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 // TestFlushFabricOneReportPerSubscription: the flush hands each
 // subscription's events and dirty attributes to one flush reporter call —
 // one report, as matter.js's #flush triggers one #sendUpdate carrying the
-// attribute filter and the events together (ServerSubscription.ts:753-763,
-// :534-556 at db021da0) — and the ongoing reporters see nothing.
+// attribute filter and the events together (ServerSubscription.ts:773-783,
+// :538-561 at db91886c) — and the ongoing reporters see nothing.
 func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	t.Parallel()
 	events := make(chan eventReporterCall, 8)

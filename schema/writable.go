@@ -65,8 +65,8 @@ const (
 // !writable.
 //
 // Mirrors matter.js limits.writable
-// (packages/protocol/src/action/server/AccessControl.ts:523 at db021da0) as
-// AttributeWriteResponse.ts:231 (concrete write) and :331 (wildcard write)
+// (packages/protocol/src/action/server/AccessControl.ts:523 at db91886c) as
+// AttributeWriteResponse.ts:238 (concrete write) and :338 (wildcard write)
 // consume it.
 func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
 	if attrID >= globalAttributeFirst && attrID <= globalAttributeLast {

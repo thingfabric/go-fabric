@@ -107,23 +107,23 @@ type connection struct {
 
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
-// packages/protocol/src/peer/CommissioningConnection.ts:60-250 at
-// db021da0:
+// packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
+// db91886c:
 //
-//   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:63);
-//   - the candidates are the devices' addresses in order (:86); one
-//     scheduler (:93-117) launches the next while there is no winner and
+//   - one Abort holds the budget (cfg.timeout) and the caller's ctx (:64);
+//   - the candidates are the devices' addresses in order (:87); one
+//     scheduler (:94-118) launches the next while there is no winner and
 //     the abort has not fired, waiting until the latest unsettled attempt
-//     is delay old (:106-113);
-//   - an attempt (:119-201) that receives the PBKDFParamResponse holds the
-//     responder (:127-133); its session wins unless a winner exists or the
-//     abort fired — then the session is force-closed (:137-157) — and the
-//     winner aborts every other attempt (:158-161);
-//   - errors of an attempt that was not cancelled (:163-190): a wrong
+//     is delay old (:107-114);
+//   - an attempt (:120-205) that receives the PBKDFParamResponse holds the
+//     responder (:128-134); its session wins unless a winner exists or the
+//     abort fired — then the session is force-closed (:138-159) — and the
+//     winner aborts every other attempt (:160-163);
+//   - errors of an attempt that was not cancelled (:165-194): a wrong
 //     passcode or other unexpected data is the non-retryable error, a
 //     transient or network error the retryable last error, anything else
 //     aborts the run;
-//   - the result (:205-249): the winner without waiting for the losers;
+//   - the result (:209-254): the winner without waiting for the losers;
 //     else, every attempt settled, the non-retryable error, else on an
 //     abort without a retryable error the external cause as is or, for
 //     the budget, a PairRetransmissionLimitReachedError, else that error
@@ -136,12 +136,12 @@ type connection struct {
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp
 // :959-967 at 6170af84). matter.js drops every address of the device
-// (CommissioningConnection.ts:167-170 at db021da0), so a responder at any
+// (CommissioningConnection.ts:169-172 at db91886c), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next
 // address starts while the holding attempt runs on (matter.js holds
-// without a bound, :97; the bound is the module's own rule).
+// without a bound, :98; the bound is the module's own rule).
 func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, error) {
 	delay := DelayBeforeNextAddress
 	if cfg.delay != nil {

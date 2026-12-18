@@ -505,10 +505,10 @@ func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
 // pulled back only where the other would leave its absolute limits. New
 // logs matter.thermostat.initial_setpoints_adjusted with the violation and
 // every adjustment, and refuses with [ErrSetpoints] only when a violation
-// remains. Mirrors matter.js db021da0 packages/node/src/behaviors/
-// thermostat/ThermostatServer.ts:1015-1042 (#reconcileInitialSetpoints,
-// run from #setupValidations at :582-583, after the deadband is captured
-// at :154-164); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
+// remains. Mirrors matter.js db91886c packages/node/src/behaviors/
+// thermostat/ThermostatServer.ts:1482-1509 (#reconcileInitialSetpoints,
+// run from #setupValidations at :1064-1065, after the deadband is captured
+// at :273-283); here the deadband is [ThermostatConfig.MinSetpointDeadBand]
 // (the default without it), set before the reconcile.
 func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 	features, err := resolveFeatures(cfg.Features)
@@ -1557,21 +1557,22 @@ func absInt(x int) int {
 }
 
 // handleSetpointRaiseLower implements the SetpointRaiseLower command per
-// matter.js ThermostatServer.ts:setpointRaiseLower (lines 186-274).
+// matter.js ThermostatServer.ts:setpointRaiseLower (lines 409-495 at
+// db91886c).
 // mode=Heat without HEAT feature → InvalidCommand; mode=Cool without COOL
 // feature → InvalidCommand; otherwise apply amount*10 delta, clamped to
 // limits; Heat or Cool on an AUTO thermostat moves the other setpoint to
-// keep the deadband, InvalidCommand when it cannot (:229-269).
+// keep the deadband, InvalidCommand when it cannot (:450-490).
 //
 // Mode values are SetpointRaiseLowerModeEnum
-// (thermostat-cluster.element.ts:510-514): Heat 0x0, Cool 0x1, Both 0x2 —
+// (thermostat-cluster.element.ts:531-534 at db91886c): Heat 0x0, Cool 0x1, Both 0x2 —
 // the [tdef.SetpointRaiseLowerModeHeat] family, never bare literals.
 //
 // The new setpoints are computed first; with a [Sink] what moves goes to
 // it in one call before anything is stored (cooling primary, heating its
 // companion, for Both on a HEAT+COOL thermostat — matter.js's assignment
-// order, ThermostatServer.ts:219-220 at db021da0); in matter.js those
-// assignments pass occupied*Setpoint$Changing (:594-601), where a host
+// order, ThermostatServer.ts:440-441 at db91886c); in matter.js those
+// assignments pass occupied*Setpoint$Changing (:1076-1083), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
 //
 // An invalid SetpointRaiseLower request answers INVALID_COMMAND.

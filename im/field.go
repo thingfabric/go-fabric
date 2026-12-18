@@ -72,15 +72,15 @@ func boolField(el tlv.Element) (bool, error) {
 // requestBoolField returns el's value when el is a boolean. A request
 // field of another TLV type fails the decode with a plain error, which
 // carries no status, so the bridge answers it FAILURE
-// (bridge.replyDecodeError). Mirrors matter.js at db021da0:
+// (bridge.replyDecodeError). Mirrors matter.js at db91886c:
 // packages/types/src/tlv/TlvBoolean.ts:22-24 throws UnexpectedDataError for
 // any element that is not a boolean, TlvObject.ts:222 decodes every known
 // field through it, and InteractionMessenger.handleRequest
-// (packages/protocol/src/interaction/InteractionMessenger.ts:344) answers
-// an error that carries no status with Status.Failure (:425-460). The
+// (packages/protocol/src/interaction/InteractionMessenger.ts:345) answers
+// an error that carries no status with Status.Failure (:426-461). The
 // thrown error is a plain MatterError (packages/general/src/MatterError.ts:188).
 // The fields:
-// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at db021da0),
+// TlvReadRequest.ts:30, TlvSubscribeRequest.ts:21, :39 (at db91886c),
 // TlvInvokeRequest.ts:23, :30 and TlvWriteRequest.ts:22, :29, :33 (at
 // db91886c; under packages/types/src/protocol/messages/),
 // TlvAttributePath.ts:21 and

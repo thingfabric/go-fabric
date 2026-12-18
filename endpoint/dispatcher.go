@@ -714,28 +714,28 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// is schema.AttributeWritable's, generated from the effective
 	// access of every attribute of every snapshot cluster. A
 	// concrete path is answered with UNSUPPORTED_WRITE (mirrors
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:231-234
-	// at db021da0, `if (!limits.writable) … return
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:238-241
+	// at db91886c, `if (!limits.writable) … return
 	// this.#asStatus(path, Status.UnsupportedWrite)`; chip
 	// src/app/WriteHandler.cpp:790-791 at 6170af84); a wildcard
 	// path silently skips the attribute (mirrors
-	// AttributeWriteResponse.ts:331-333 at db021da0,
+	// AttributeWriteResponse.ts:338-340 at db91886c,
 	// `if (!attribute.limits.writable) return;`). An attribute
 	// without a read-only record — a writable one, one of a
 	// cluster the snapshot does not have (known == false) — falls
 	// through unchanged.
 	// An attribute the cluster does not implement answers
 	// UNSUPPORTED_ATTRIBUTE before its writability is
-	// considered — matter.js AttributeWriteResponse.ts:227-229
+	// considered — matter.js AttributeWriteResponse.ts:234-236
 	// (`if (!attribute) … Status.UnsupportedAttribute`), ahead of
-	// the UnsupportedWrite check at :231-234. Found by the CHIP
+	// the UnsupportedWrite check at :238-241. Found by the CHIP
 	// Python harness (TC-IDM-3.2 step 3 writes a spec attribute
 	// the DUT does not list).
 	// The global attributes (GeneratedCommandList … ClusterRevision)
 	// exist on every cluster and are never writable: UNSUPPORTED_WRITE
 	// on a concrete path, skipped on a wildcard one — matter.js
 	// models them read-only like any other attribute
-	// (AttributeWriteResponse.ts:231-234). They used to reach the
+	// (AttributeWriteResponse.ts:238-241). They used to reach the
 	// cluster server, which answered Failure or
 	// UNSUPPORTED_ATTRIBUTE (TC-ACE-2.2).
 	if isGlobalAttribute(attrID) {

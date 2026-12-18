@@ -2,11 +2,11 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db021da0: the `it` cases directly in describe("DoorLockServer")
-// (:311-816) — SetCredential's statuses, the next credential index, the
+// at db91886c: the `it` cases directly in describe("DoorLockServer")
+// (:340-845) — SetCredential's statuses, the next credential index, the
 // use cases of § 5.2.10.20 and the programming PIN — on createLock
-// (DoorLockServerTest.ts:92-96). matter.js invokes on the lock's local
-// agent of MockServerNode.online (:362-363); the port invokes over the
+// (DoorLockServerTest.ts:96-100). matter.js invokes on the lock's local
+// agent of MockServerNode.online (:391-392); the port invokes over the
 // wire of a commissioned pair (doorlockserver_harness_test.go).
 
 package lock_test

@@ -15,9 +15,9 @@ import (
 // attributeReports and the eventReports array only when it has an entry
 // for it — a keep-alive, an event-only report and an empty read response
 // carry no attributeReports field at all. Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:490-491 at
-// db021da0 (`attributeReports: undefined, eventReports: undefined`), :764-767
-// and :782-785 (each array is created with its first entry) and :512-513
+// packages/protocol/src/interaction/InteractionMessenger.ts:491-492 at
+// db91886c (`attributeReports: undefined, eventReports: undefined`), :765-768
+// and :783-786 (each array is created with its first entry) and :513-514
 // (both deleted after a chunk went out); both fields are optional
 // (packages/types/src/protocol/messages/TlvDataReportForSend.ts:20, :23).
 // chip's ReadClient reads either array as absent or present

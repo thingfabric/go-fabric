@@ -150,9 +150,9 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the
 // StatusReport's case. matter.js sends the report as a reliable message and
 // waits for its acknowledgement
-// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:209-232,
-// packages/protocol/src/protocol/MessageExchange.ts:692, :785-790 and
-// :821-828 at db021da0). Before review II an entry stayed until its retries
+// (packages/protocol/src/securechannel/SecureChannelMessenger.ts:218-245,
+// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and
+// :843-850 at db91886c). Before review II an entry stayed until its retries
 // were spent — with the intervals of parkedPeer, for months
 // (R2-P0-bound-A06); then the failure report went out without the R flag
 // and the success report after Sigma3 was dropped right after it was

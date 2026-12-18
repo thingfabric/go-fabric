@@ -39,11 +39,11 @@ func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Serve
 
 // TestWriteRuleAndVetoOrderParityMatterJS: the author's rule judges every
 // write, the held value included (matter.js validates the assigned value
-// with no comparison, StructManager.ts:273, :279-298 at db021da0); the
+// with no comparison, StructManager.ts:272, :278-298 at db91886c); the
 // host's veto is behind the held-value comparison — a write of the held
 // value calls no veto, reaches no Sink, advances no data version and
-// notifies nothing (Datasource.ts:1209-1212, :1406-1408, :1456-1457,
-// :1476-1481) — and a host veto, set or removed, never removes the rule
+// notifies nothing (Datasource.ts:1405-1408, :1615-1617, :1672-1673,
+// :1692-1697) — and a host veto, set or removed, never removes the rule
 // (R2-P5-apispec-01, -02).
 func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

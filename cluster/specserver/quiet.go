@@ -52,13 +52,13 @@ func (s *Server) initQuiet(clk clock.Clock) {
 // learn of the change, and for a Source-computed change
 // ([Server.MarkQuietChanged]) the data version advances now; a stored
 // change advanced it when it was stored ([Server.storeWith]). Mirrors matter.js
-// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:230-262 at
-// db021da0: a quieter property's change is not broadcast at the commit
-// (:163-168, :242) but on the quiet event's emit (:258-261), where
-// advanceVersionFor (:259) advances the version for a dynamic property
-// only (behavior/state/managed/Datasource.ts:679-688, :705-713); a stored
+// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:235-267 at
+// db91886c: a quieter property's change is not broadcast at the commit
+// (:168-173, :247) but on the quiet event's emit (:263-266), where
+// advanceVersionFor (:264) advances the version for a dynamic property
+// only (behavior/state/managed/Datasource.ts:845-854, :871-879); a stored
 // property's change advanced it at the commit, whatever its quality
-// (Datasource.ts:1446-1457).
+// (Datasource.ts:1662-1673).
 func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, qa *quietAttr) {
 	s.mu.Lock()
 	origin, computed := qa.origin, qa.computed

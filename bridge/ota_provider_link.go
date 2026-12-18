@@ -51,9 +51,9 @@ const peerConnectTimeout = 90 * time.Second
 // exchangeMaxPayloadSize is what one message on a UDP session carries:
 // matter.js MAX_UDP_MESSAGE_SIZE (packages/general/src/net/udp/
 // UdpSocket.ts:12, 1280 - 48) minus MATTER_MESSAGE_OVERHEAD
-// (packages/protocol/src/protocol/MessageExchange.ts:182, 26 + 12 + the
-// 16-byte MIC), as MessageExchange.maxPayloadSize computes it (:465-469),
-// at db021da0.
+// (packages/protocol/src/protocol/MessageExchange.ts:189, 26 + 12 + the
+// 16-byte MIC), as MessageExchange.maxPayloadSize computes it (:478-482),
+// at db91886c.
 const exchangeMaxPayloadSize = (1280 - 48) - matterMessageOverhead
 
 // matterMessageOverhead is matter.js MATTER_MESSAGE_OVERHEAD

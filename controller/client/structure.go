@@ -916,10 +916,10 @@ func (s *structure) install(ep *Endpoint) {
 // applyPendingChanges decides which endpoints are on the node and the owner
 // of every part whose owner is now known, then applies each queued change
 // in order: erase, else rebuild and install. Mirrors matter.js
-// ClientStructure.ts:1370-1396 at b25ed960 (#applyPendingChanges): the
-// endpoints on the node found again (:1371-1373), the root's list checked
-// (:1374), the endpoints that left the node erased (:1375-1377), the parts
-// placed (:1378), then the queued changes (:1380-1395).
+// ClientStructure.ts:1374-1400 at db91886c (#applyPendingChanges): the
+// endpoints on the node found again (:1375-1377), the root's list checked
+// (:1378), the endpoints that left the node erased (:1379-1381), the parts
+// placed (:1382), then the queued changes (:1384-1399).
 func (s *structure) applyPendingChanges() {
 	previous := s.onTheNode
 	current := s.findEndpointsOnTheNode()

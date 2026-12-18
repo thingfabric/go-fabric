@@ -1766,13 +1766,13 @@ func (m *Manager) acceptAs(s *Session, msg *Message, countHandshake bool) *Excha
 // handleSecureChannel is the Secure Channel handler of a controller for an
 // exchange the peer opened on a secure session. Mirrors matter.js
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:30-88
-// (StatusReportOnlySecureChannelProtocol) at db021da0: an initial
+// (StatusReportOnlySecureChannelProtocol) at db91886c: an initial
 // StatusReport Success / CloseSession means the peer closed the session —
-// NodeSession.handlePeerClose (NodeSession.ts:335-339), the session lost
+// NodeSession.handlePeerClose (NodeSession.ts:406-410), the session lost
 // with a [PeerInitiatedCloseError] — and the exchange that carried it
 // closes, acknowledging it; any other initial StatusReport is ignored
 // (:69-77); a standalone ack ends there, unacknowledged as every
-// standalone ack (:43-45, MessageExchange.ts:549-552);
+// standalone ack (:43-45, MessageExchange.ts:562-565);
 // any other message is refused as unexpected (:46-49). Every branch closes
 // the exchange, so an ack the message asked for goes out.
 func (m *Manager) handleSecureChannel(x *Exchange, msg *Message) {

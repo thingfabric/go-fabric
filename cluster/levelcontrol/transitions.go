@@ -188,12 +188,12 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // host's notifier, and on the hand-off path what the host's port moved.
 // The change listeners see it at once, from origin, as every observer of
 // matter.js's currentLevel$Changed does (#noteIfChanged queues it for a
-// state write that changed the value, Datasource.ts:1486-1492, and
-// postCommit emits it, :1302-1317, at db021da0; Events.ts:269-296
+// state write that changed the value, Datasource.ts:1702-1708, and
+// postCommit emits it, :1510-1525, at db91886c; Events.ts:269-296
 // QuietEvent is an
 // OnlineEvent whose own observers are not throttled). Under the engine
 // the wire report follows the quieter rules of the "Q" quality (matter.js
-// QuietEvent's QuietObservable, ServerBehaviorBacking.ts:253-261): at
+// QuietEvent's QuietObservable, ServerBehaviorBacking.ts:258-266): at
 // once from or to null and otherwise at most once a second, the end of a
 // transition flushing the last value — a report the quieter defers
 // carries the origin of the last change before it. On the hand-off path

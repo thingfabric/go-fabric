@@ -6147,7 +6147,7 @@
       "identifier": "TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_pairing_in_progress_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "bridge",
@@ -27798,7 +27798,7 @@
       "identifier": "TestManagerAppliedUpdateNodeGoneParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
-      "line": 300
+      "line": 301
     },
     {
       "package": "controller/internal/updates",
@@ -27924,7 +27924,7 @@
       "identifier": "TestManagerFailedApplyKeepsArmedParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_bdx_parity_matterjs_test.go",
-      "line": 273
+      "line": 274
     },
     {
       "package": "controller/internal/updates",
@@ -33951,7 +33951,7 @@
       "identifier": "TestGroupsCurrentKeyForID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/groups_parity_matterjs_test.go",
-      "line": 210
+      "line": 211
     },
     {
       "package": "groups",

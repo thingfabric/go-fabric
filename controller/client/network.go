@@ -512,7 +512,7 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 // updated iterates the whole mutate — its drained queue, the structural
 // announcements, the delayed events — before it emits subscriptionAlive
 // (packages/node/src/behavior/system/network/NetworkClient.ts:179-190,
-// packages/node/src/node/client/ClientStructure.ts:482-497 at db021da0),
+// packages/node/src/node/client/ClientStructure.ts:496-511 at db91886c),
 // so a consumer's batch end follows every change and event of the batch.
 // Called inline, it ran before the report's EndpointInstalled and Event
 // hooks, and the camera service's sweep missed an endpoint the batch added
@@ -520,8 +520,8 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, owne
 //
 // matter.js gates a report's alive on the subscription id
 // (NetworkClient.ts:179-191 at db91886c), and the id is assigned only after
-// the priming report's updated returned (ClientInteraction.ts:1083 before
-// :1086, SustainedSubscription.ts:224 before :226 at db021da0): the
+// the priming report's updated returned (ClientInteraction.ts:1098 before
+// :1101, SustainedSubscription.ts:224 before :226 at db91886c): the
 // priming report emits no alive, and a subscription going live emits
 // exactly one, the going-live one. Here the report's hooks drain later, on
 // the job queue, by when the SubscribeResponse has usually set the id, so

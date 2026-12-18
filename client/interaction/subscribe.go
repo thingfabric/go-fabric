@@ -162,32 +162,32 @@ func Interval(d time.Duration) *time.Duration { return &d }
 
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
-// (packages/protocol/src/action/client/ClientInteraction.ts:1011-1170 at
-// db021da0; review II, R2-P6-doc-2906):
+// (packages/protocol/src/action/client/ClientInteraction.ts:1020-1194 at
+// db91886c; review II, R2-P6-doc-2906):
 //
 //   - a request without paths is refused, more paths than the provider's
-//     subscribePathsSupported only logged (:1014-1022);
-//   - the peer must have a peer address (:1024-1027);
+//     subscribePathsSupported only logged (:1023-1036);
+//   - the peer must have a peer address (:1038-1041);
 //   - ReplaceSubscriptions closes our subscriptions with the peer first
-//     (:1029-1041);
+//     (:1043-1055);
 //   - the intervals default to 1 s and 60 min, the ceiling may not be below
-//     the floor (:1043-1054), and each is at most 65535 s (Subscribe.ts:46-60
-//     at 0ceb202d);
-//   - the attempt (:1056-1125): the request with the intervals in seconds
-//     (:1074-1081), encoded to fit one message (InteractionMessenger.ts:1052-1055
-//     at 0ceb202d); the priming report's chunks read and acknowledged
-//     (:1083, InteractionMessenger.ts:938-972 at 0ceb202d) and handed to
-//     Updated; the SubscribeResponse (:1086); an attempt that fails abandons
+//     the floor (:1057-1068), and each is at most 65535 s
+//     (Subscribe.ts:46-60);
+//   - the attempt (:1070-1145): the request with the intervals in seconds
+//     (:1089-1096), encoded to fit one message
+//     (InteractionMessenger.ts:1249-1256); the priming report's chunks read
+//     and acknowledged (:1098, InteractionMessenger.ts:1025-1062) and handed to
+//     Updated; the SubscribeResponse (:1101); an attempt that fails abandons
 //     the subscription, waiting for the peer's report unless the peer or
-//     the session ended the interaction (:1087-1098); the subscription
+//     the session ended the interaction (:1102-1113); the subscription
 //     registered by (peer, id), with the maximum peer response time for the
-//     subscription processing time (:1101-1110) — its liveness timeout the
-//     maximum interval plus twice that time, as at 0ceb202d (:1054-1063
-//     there).
+//     subscription processing time (:1116-1129) — its liveness timeout the
+//     maximum interval plus twice that time
+//     (action/client/subscription/PeerSubscription.ts:43-45).
 //
 // ctx bounds the establishment of a plain subscription. A sustained one
 // (Sustain) is returned at once and establishes itself on its own until
-// closed (:1139-1162).
+// closed (:1159-1185).
 func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (*Subscription, error) {
 	paths := len(req.Attributes) + len(req.Events)
 	if paths == 0 {

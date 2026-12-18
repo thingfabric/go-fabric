@@ -487,8 +487,8 @@ func TestCASEServerClose(t *testing.T) {
 // TestCASEServerHoldsAtMostFiveSessionsPerPeer: the sessions one peer
 // establishes with the responder are capped at five, the least recently
 // used closed without a CloseSession on the wire — matter.js
-// SessionManager.ts:205 MAX_SESSIONS_PER_PEER and :697-725
-// #evictExcessSessionsFor at db021da0. The newest session survives.
+// SessionManager.ts:206 MAX_SESSIONS_PER_PEER and :779-810
+// #evictExcessSessionsFor at db91886c. The newest session survives.
 func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)

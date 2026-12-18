@@ -486,10 +486,10 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // reports whether it did. It skips the re-arm once the commissioning
 // session is closed — for example after the device left BLE for its
 // operational network, the Reconnect step then continuing over CASE.
-// Mirrors matter.js ControllerCommissioningFlow.ts:835-849
+// Mirrors matter.js ControllerCommissioningFlow.ts:868-882
 // (#reArmFailsafeBetweenSteps), called before a step with reArmFailsafe
-// (:385-393) and after a step that left less than half the failsafe
-// (:409-423) at db021da0.
+// (:412-421) and after a step that left less than half the failsafe
+// (:440-454) at db91886c.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
 		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
@@ -534,7 +534,7 @@ func (f *flow) failsafeMayBeArmed() bool {
 
 // failsafeEnded records that the device confirmed the fail-safe's end,
 // by CommissioningComplete or by a zero expiry. matter.js then holds no
-// end time (ControllerCommissioningFlow.ts:2093 and :1104 at db021da0),
+// end time (ControllerCommissioningFlow.ts:2192 and :1191 at db91886c),
 // and a failure or a cancel owes no expiry.
 func (f *flow) failsafeEnded() {
 	f.mu.Lock()

@@ -228,10 +228,10 @@ func (m *Manager) SetOnSubscriptionTerminated(fn func(subID uint32, fabricIndex 
 // session's set of subscriptions changed — a subscription added on it, or
 // one closed on it by any close path — with the session's id, outside the
 // manager's lock. matter.js's SessionManager raises subscriptionsChanged
-// for both (packages/protocol/src/session/SessionManager.ts:321-331 at
-// db021da0), which SessionsBehavior observes
-// (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:54,
-// :75-93). Pass nil to detach.
+// for both (packages/protocol/src/session/SessionManager.ts:315-325 at
+// db91886c), which SessionsBehavior observes
+// (packages/node/src/behavior/system/sessions/SessionsBehavior.ts:55,
+// :76-95). Pass nil to detach.
 func (m *Manager) SetOnSessionSubscriptionsChanged(fn func(sessionID datatype.SessionID)) {
 	m.mu.Lock()
 	m.onSessionChanged = fn
@@ -542,10 +542,10 @@ func (m *Manager) Close(id uint32) error {
 // SubscribeResponse did not go out, a re-establishment attempt unwound —
 // whose end has nothing persisted to forget and nothing to re-announce.
 // The terminated hook stays silent. A subscription the peer refused or
-// the transport gave up on is terminated ([Manager.Close]): at db021da0
+// the transport gave up on is terminated ([Manager.Close]): at db91886c
 // matter.js marks every refused report terminated
-// (packages/node/src/node/server/ServerSubscription.ts:938-950) and so
-// the third failed update (#closeFromUpdate, :602, :791-793) — review
+// (packages/node/src/node/server/ServerSubscription.ts:976-988) and so
+// the third failed update (#closeFromUpdate, :603, :811-813) — review
 // II, R2-P6-doc-0514, R2-P6-sec-0509.
 func (m *Manager) Release(id uint32) error {
 	return m.closeOne(id, false)

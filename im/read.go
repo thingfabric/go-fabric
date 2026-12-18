@@ -437,10 +437,10 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// Each report array is written only when it has an entry: a
 	// keep-alive, an event-only report and an empty read response carry no
 	// attributeReports field. Mirrors matter.js
-	// packages/protocol/src/interaction/InteractionMessenger.ts:490-491 at
-	// db021da0 (`attributeReports: undefined, eventReports: undefined`),
-	// :764-767 and :782-785 (an array is created with its first entry) and
-	// :512-513 (both deleted once a chunk went out) — for every message
+	// packages/protocol/src/interaction/InteractionMessenger.ts:491-492 at
+	// db91886c (`attributeReports: undefined, eventReports: undefined`),
+	// :765-768 and :783-786 (an array is created with its first entry) and
+	// :513-514 (both deleted once a chunk went out) — for every message
 	// sendDataReport sends, the read response, the priming report and the
 	// subscription's reports alike. A receiver takes an absent array and
 	// an empty one alike ([UnmarshalReportDataTLV]; chip

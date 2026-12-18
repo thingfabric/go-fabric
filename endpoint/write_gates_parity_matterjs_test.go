@@ -128,8 +128,8 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 
 // TestWriteOtherNodeParity: a write path naming a node other than this one
 // is not written. A concrete path answers UNSUPPORTED_NODE before any other
-// check (AttributeWriteResponse.ts:171-173 at db021da0); a wildcard or group
-// path is dropped without a status (:121-123). The node is this node's id
+// check (AttributeWriteResponse.ts:178-180 at db91886c); a wildcard or group
+// path is dropped without a status (:128-130). The node is this node's id
 // on the session's fabric (packages/protocol/src/action/server/DataResponse.ts:54-63).
 func TestWriteOtherNodeParity(t *testing.T) {
 	t.Parallel()

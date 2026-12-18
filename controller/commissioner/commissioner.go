@@ -494,27 +494,28 @@ func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Ch
 }
 
 // establishOverChannel is PASE over a commissioning channel
-// (ControllerCommissioner.ts:442-492 for a BLE address): the unsecured
+// (ControllerCommissioner.ts:460-526 at db91886c, for a BLE address): the
+// unsecured
 // session on the channel's manager, PASE with the passcode within
 // timeout, peer loss suppressed. The device's PBKDFParamResponse marks a
 // discovery race's attempt that runs with ctx as answered
 // (discovery.AttemptAnswered, owner decision 55).
 //
 // The channel's loss ends the PASE session for its whole lifetime.
-// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioner.ts:426-558
-// at b25ed960 (#establishEphemeralNodeSession, #closeOnBleLoss; #4908, #4922):
+// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioner.ts:431-563
+// at db91886c (#establishEphemeralNodeSession, #closeOnBleLoss; #4908, #4922):
 //   - while PASE runs, a lost channel ends the handshake at once rather
-//     than after its response timeout (:482-483): here the channel's
+//     than after its response timeout (:487-488): here the channel's
 //     manager is closed, which ends every exchange on it — handshake.PASE
 //     keeps its unsecured session to itself, and nothing else runs over a
 //     lost channel — and the attempt fails with the channel's close as its
 //     cause;
 //   - a channel that closed before PASE returned — also while the session
 //     was created — fails the attempt with that cause instead of handing
-//     on a session on a dead channel (:514-520), the session force-closed;
+//     on a session on a dead channel (:519-525), the session force-closed;
 //   - afterwards the session is force-closed with the channel's
 //     ClosedCause when the channel goes (Ble.ts:17-22), until it closes
-//     (:523-558), so its exchanges end at once.
+//     (:528-563), so its exchanges end at once.
 //
 // matter.js's other half — a BLE close as an address-local failure among
 // a device's candidates (CommissioningConnection.ts) — has no counterpart:

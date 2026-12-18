@@ -249,9 +249,9 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		// endpoints it reaches are held with it, and the attributes its
 		// commits name are reported to subscribers as a unicast write's
 		// are — matter.js writes a group path through the same commit
-		// (AttributeWriteResponse.ts:278-296, :326-361 → :433-435 at
-		// db021da0; Datasource.ts:1456-1457, :1319 →
-		// BehaviorBacking.ts:434-437 → ProtocolService.ts:120-130).
+		// (AttributeWriteResponse.ts:285-303, :333-368 → :443-445 at
+		// db91886c; Datasource.ts:1672-1673, :1527 →
+		// BehaviorBacking.ts:439-442 → ProtocolService.ts:129-139).
 		var outcome im.GroupWriteOutcome
 		b.holdWrite(gctx, writeScopeOf(req), func() []im.WriteResult {
 			outcome = im.HandleGroupWrite(gctx, dispatcher, subject, req)

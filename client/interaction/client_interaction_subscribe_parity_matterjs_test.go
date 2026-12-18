@@ -19,9 +19,9 @@ import (
 
 // The ClientInteraction.close and abandoned-subscribe cases of matter.js's
 // ClientInteractionSubscribeTest (packages/protocol/test/action/client/ClientInteractionSubscribeTest.ts
-// at db021da0) on the scripted peer: Close (ClientInteraction.ts:264-297),
+// at db91886c) on the scripted peer: Close (ClientInteraction.ts:286-315),
 // the in-flight set it drains, and the abandoned establishment
-// (:1084-1097, InteractionMessenger.ts:1116-1137).
+// (:1099-1112, InteractionMessenger.ts:1158-1179).
 
 // protoOn is a reliable message of the peer on to's exchange.
 func protoOn(to msg, opcode uint8) message.ProtocolHeader {

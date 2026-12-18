@@ -142,28 +142,30 @@ type Result struct {
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
 // is [ErrNoCommands].
 // Mirrors matter.js ClientInteraction.#invokeSingle
-// (ClientInteraction.ts:487-527) with InteractionClientMessenger
-// .sendInvokeCommand (interaction/InteractionMessenger.ts:1206-1253) at
-// db021da0:
+// (ClientInteraction.ts:505-545) with InteractionClientMessenger
+// .sendInvokeCommand (interaction/InteractionMessenger.ts:1262-1310) at
+// db91886c:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
-//     StatusResponse (:491-493, InteractionMessenger.ts:1440-1452);
-//   - the single command goes without a commandRef (:510-517);
+//     StatusResponse (:509-511, InteractionMessenger.ts:1500-1512);
+//   - the single command goes without a commandRef (:528-535);
 //   - the processing time is ExpectedProcessingTime, else 30 s with the
-//     extended failsafe timeout, else the exchange's default (:519-527),
+//     extended failsafe timeout, else the exchange's default (:537-545),
 //     for the send's final wait and the wait for the response;
 //   - a chunked InvokeResponse is acknowledged with a StatusResponse
 //     Success after every chunk with more to come and its entries are
-//     accumulated (InteractionMessenger.ts:1227-1250);
+//     accumulated (InteractionMessenger.ts:1284-1307);
 //   - the first entry is the answer, as the flow's #invokeCommand reads it
-//     (ControllerCommissioningFlow.ts:506-530): a CommandStatusIB other
-//     than Success is a *StatusError.
+//     through InvokeResult.responseOfSingleCommand
+//     (ControllerCommissioningFlow.ts:541-547, AdministratorCommands.ts:27-36,
+//     action/response/InvokeResult.ts:56-72): a CommandStatusIB other than
+//     Success is a *StatusError.
 //
 // A single command for an endpoint other than 0 without per-request
 // options joins the batch of its network when the peer's MaxPathsPerInvoke
 // is above 1: the commands invoked within [InvokeOptions.BatchDuration]
 // go as one InvokeRequest (see invokeBatched). The order on the wire can
-// then differ from the call order (ClientInteraction.ts:703-714).
+// then differ from the call order (ClientInteraction.ts:712-723).
 //
 // Errors of the exchange layer pass through unchanged.
 func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {

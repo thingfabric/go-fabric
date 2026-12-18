@@ -298,9 +298,9 @@ func equalOverride(a, b *uint8) bool {
 //
 // The first call after a start that restored stored suggestions or an
 // override re-evaluates them, as matter.js does when the node comes online
-// (#nodeOnline, ThermostatServer.ts:401-411 at b25ed960): expired entries
+// (#nodeOnline, ThermostatServer.ts:393-403 at db91886c): expired entries
 // leave, the current one is followed or stays overridden. matter.js
-// re-evaluates there unconditionally (:407-410); Go skips the evaluation
+// re-evaluates there unconditionally (:399-402); Go skips the evaluation
 // of an empty list without an override, which changes nothing.
 func (s *ThermostatServer) AttachMatterTime(matterTime clock.MatterTime) {
 	if matterTime == nil {
@@ -582,22 +582,22 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 }
 
 // reevaluateSuggestions re-evaluates the current suggestion. Mirrors
-// matter.js ThermostatServer.ts:2368-2477 at b25ed960
+// matter.js ThermostatServer.ts:2360-2469 at db91886c
 // (#reevaluateSuggestions, #determineCurrentSuggestion,
 // #setCurrentSuggestion): without a synchronised Matter time
 // CurrentThermostatSuggestion and the reason are null, the override stays
-// and the timer stops (:2421-2426, :2499-2503); otherwise the expired
+// and the timer stops (:2413-2418, :2491-2495); otherwise the expired
 // entries go, the current suggestion is the one with the earliest
 // EffectiveTime at or before now, the first in the list on a tie
-// (:727-733), and the thermostat follows it — activates its preset as
-// SetActivePresetRequest does and moves the setpoints (:2460) — unless a
+// (:719-725), and the thermostat follows it — activates its preset as
+// SetActivePresetRequest does and moves the setpoints (:2452) — unless a
 // reason applies: the host's own reasons or OngoingHold while a hold is
-// on (suggestionNotFollowingReason, :750-757), else the empty reason for
-// an overridden entry (:2449-2450), which also starts with a setpoint the
-// same SetAttributes wrote while the preset is not active (:2451-2454). A
+// on (suggestionNotFollowingReason, :742-749), else the empty reason for
+// an overridden entry (:2441-2442), which also starts with a setpoint the
+// same SetAttributes wrote while the preset is not active (:2443-2446). A
 // reason keeps the active preset. Another entry or none becoming current
-// ends the override (:2467-2477). The timer is armed for the earliest
-// EffectiveTime or ExpirationTime of all entries still ahead (:2505-2510).
+// ends the override (:2459-2469). The timer is armed for the earliest
+// EffectiveTime or ExpirationTime of all entries still ahead (:2497-2502).
 // The caller holds s.op.
 func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *changetx.Tx) {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {

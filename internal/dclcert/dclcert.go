@@ -7,7 +7,7 @@
 // internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and
 // Certificate.parseAsn1Certificate (packages/protocol/src/certificate/
 // kinds/AttestationCertificates.ts:83-89, :207-214
-// (parseAttestationCertificate :51-63), Certificate.ts at db021da0) read
+// (parseAttestationCertificate :51-63), Certificate.ts at db91886c) read
 // of a trust-store, CRL signer or CD signer certificate, on crypto/x509,
 // and Pem.asDer for the PEM the ledger returns. The subject's ids, the
 // P-256 key and the signature check are controller/attestation's

@@ -1643,8 +1643,8 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // the new PASE session sessionID: a fresh fail-safe when none is armed,
 // and one armed over PASE before is re-armed to 60 s from now, as
 // matter.js's GeneralCommissioningServer does on every new PASE session
-// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:55-66,
-// #armFailSafe → failsafeContext.extend when armed, :89-94, at db021da0).
+// (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-67,
+// #armFailSafe → failsafeContext.extend when armed, :90-95, at db91886c).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
 // refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
 // The check and the arm are one step (armFailSafeFor). Opening a

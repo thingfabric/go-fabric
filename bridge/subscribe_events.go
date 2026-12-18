@@ -108,10 +108,10 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// attribute path does: one rule, both references' (owner decision 169,
 	// which replaced decision 145; review II, F-db021da0-8). matter.js
 	// sends the DataReport empty here
-	// (packages/node/src/node/server/ServerSubscription.ts:921-936 at
-	// db021da0, `suppressEmptyReport: onlyWithData`, false for the pass a
-	// change or the send interval starts, :198-200; the messenger omits it
-	// only with that flag set, InteractionMessenger.ts:794-796), and so
+	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
+	// db91886c, `suppressEmptyReport: onlyWithData`, false for the pass a
+	// change or the send interval starts, :197-199; the messenger omits it
+	// only with that flag set, InteractionMessenger.ts:795-797), and so
 	// does connectedhomeip for a dirtied subscription whose pass encodes
 	// nothing, restarting both the min and the max interval
 	// (src/app/reporting/Engine.cpp:818-853, src/app/ReadHandler.cpp:352-362,

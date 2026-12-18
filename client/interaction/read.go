@@ -54,10 +54,10 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 
 // Read reads attributes and events on a fresh exchange and returns the
 // report, its chunks merged. Mirrors matter.js ClientInteraction.read
-// (ClientInteraction.ts:314-350) at db021da0: more paths than the
-// provider's readPathsSupported is only logged (:315-320); the request is
-// encoded to fit one message (InteractionMessenger.ts:1139-1195); the
-// reports are read as readDataReports does (:1012-1053) and each chunk
+// (ClientInteraction.ts:332-368) at db91886c: more paths than the
+// provider's readPathsSupported is only logged (:333-338); the request is
+// encoded to fit one message (InteractionMessenger.ts:1181-1243); the
+// reports are read as readDataReports does (:1025-1062) and each chunk
 // goes through InputChunk (action/client/InputChunk.ts) — a list continued
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
 // the exchange layer pass through unchanged.

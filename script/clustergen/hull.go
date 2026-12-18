@@ -15,17 +15,18 @@ import (
 // cluster/specserver/typed.go and cluster/specserver/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
-// matter.js packages/node/src/endpoint/Endpoint.ts:256-262 (`set`, a
+// matter.js packages/node/src/endpoint/Endpoint.ts:260-266 at db91886c
+// (`set`, a
 // patch of the behaviors' state applied in one transaction, an error
 // leaving no change): specserver.Server.SetAttributes checks every value before
 // it stores any.
 //
 // Server.OnChanged reports a change with the state and the change (the
 // changed attribute ids and the origin). Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:202 (Events, the
+// packages/node/src/behavior/state/managed/Datasource.ts:302 (Events, the
 // per-attribute `$Changed` observables emitted after a change commits) and
-// :1473-1476 (each emitted with the new value, the old one and the session
-// that made the change), delivered through the server's
+// :1702-1708 (each emitted with the new value, the old one and the session
+// that made the change) at db91886c, delivered through the server's
 // contract.AttributeChangeNotifier or contract.ChangeNotifier.
 // Server.OnChangedAsync queues the same call on the device's goroutine.
 //
@@ -33,10 +34,10 @@ import (
 // definition's checks, the server's own rule and the comparison with the
 // held value, and before the store, an error refusing the write; a write
 // of the held value never reaches it.
-// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1185-1222
+// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1381-1418
 // (preCommit, which emits `$Changing` with the new and old value before a
-// change commits; only for a returned change, :1209-1212, and a deep-equal
-// value is none, :1406-1408, at db021da0) and
+// change commits; only for a returned change, :1405-1408, and a deep-equal
+// value is none, :1615-1617, at db91886c) and
 // packages/general/src/transaction/Participant.ts:16-23
 // (a preCommit failure rolls the transaction back). matter.js fires
 // `$Changing` for every change in the transaction; the hull vetoes the
@@ -44,7 +45,8 @@ import (
 // host's decision.
 //
 // Server.Handle<Command> registers a typed handler for a request command.
-// Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100
+// Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100 at
+// db91886c
 // (OnOffServer and the other requirement behaviors a device type names,
 // which an application extends to override a command method with the
 // command's typed request and response).

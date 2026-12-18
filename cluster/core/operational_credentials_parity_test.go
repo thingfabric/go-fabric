@@ -565,12 +565,12 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 // the operational range 0x0000_0000_0000_0001..0xFFFF_FFEF_FFFF_FFFF with
 // NOCResponse InvalidNodeOpId, and that AddNOC stores no fabric.
 //
-// Mirrors matter.js 0ceb202d packages/protocol/src/certificate/kinds/
-// Noc.ts:83-85 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
+// Mirrors matter.js db91886c packages/protocol/src/certificate/kinds/
+// Noc.ts:86-88 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
 // OperationalNodeIdError(…)`), mapped by packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:179-183
-// (#mapNocErrors → InvalidNodeOpId) for addNoc (:271-273) and updateNoc
-// (:379-386).
+// operational-credentials/OperationalCredentialsServer.ts:180-184
+// (#mapNocErrors → InvalidNodeOpId) for addNoc (:272-274) and updateNoc
+// (:380-387).
 func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 	t.Parallel()
 	for _, nodeID := range []uint64{0, 0xFFFF_FFF0_0000_0000, 0xFFFF_FFFD_0001_0001, 0xFFFF_FFFF_FFFF_FFFF} {
@@ -840,13 +840,13 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 // (InvalidAdminSubject), the NOC's CASE Authenticated Tags (InvalidNOC),
 // the NOC's public key (InvalidPublicKey), the chain (InvalidNOC).
 //
-// Mirrors matter.js db021da0 packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:233-260 (addNoc),
-// packages/protocol/src/common/FailsafeContext.ts:236-240 (buildFabric's
+// Mirrors matter.js db91886c packages/node/src/behaviors/
+// operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),
+// packages/protocol/src/common/FailsafeContext.ts:240-244 (buildFabric's
 // CaseAdminSubject check before setOperationalCert) and
-// packages/protocol/src/fabric/Fabric.ts:602-624 (#verifyOperationalCert
-// judges the CATs at the decode and with validateNocTagList, :610-612,
-// then compares the public key, :614-616, before it verifies the chain).
+// packages/protocol/src/fabric/Fabric.ts:611-633 (#verifyOperationalCert
+// judges the CATs at the decode and with validateNocTagList, :619-621,
+// then compares the public key, :623-625, before it verifies the chain).
 func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})

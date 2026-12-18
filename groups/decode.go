@@ -159,24 +159,24 @@ type candidate struct {
 // is evaluated under.
 //
 // Mirrors matter.js GroupSession.decodeWithCandidateKeys and
-// SessionManager.groupSessionFromPacket at db021da0
-// (packages/protocol/src/session/GroupSession.ts:330-462,
-// SessionManager.ts:806-820): the candidates are the epoch keys, across
+// SessionManager.groupSessionFromPacket at db91886c
+// (packages/protocol/src/session/GroupSession.ts:331-463,
+// SessionManager.ts:898-912): the candidates are the epoch keys, across
 // every fabric, whose group session id equals the message's session id;
 // only key sets that GroupKeyMap maps a group to participate ("As in the
 // CHIP SDK, a key set that no group maps to is never tried",
-// GroupSession.ts:371-374); each candidate is tried in turn —
+// GroupSession.ts:372-375); each candidate is tried in turn —
 // privacy-deobfuscating the header with its privacy key when the P flag
 // is set, then opening the AEAD with the nonce built from the Security
 // Flags, the message counter and the source node id. A candidate that
 // opens the message still fails when GroupKeyMap does not map the
-// message's group to a key set holding its key (:425-433), or when its
-// payload's protocol header does not parse (:435-442), and the next one
+// message's group to a key set holding its key (:426-434), or when its
+// payload's protocol header does not parse (:436-443), and the next one
 // is tried; the first that passes wins. Only then does the message
 // counter pass the per-key, per-sender reception window (matter.js
 // MessagingState.receptionStateFor, an encrypted-with-rollover window).
 // When none passes, the error is a [*DecodeError] with the candidate
-// fabrics and the group the message names (:454-461).
+// fabrics and the group the message names (:455-462).
 //
 // The input is not modified.
 func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error) {

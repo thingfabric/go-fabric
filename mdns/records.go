@@ -77,12 +77,12 @@ func namesOf(svc Service, host string) serviceNames {
 // recordSet is the full record set of one published service on one
 // interface — what an announcement carries and what a query is answered
 // from. Mirrors matter.js
-// packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:154-184
-// (#recordsFor) at db021da0: the PTR records, the SRV record (priority 0,
+// packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:155-185
+// (#recordsFor) at db91886c: the PTR records, the SRV record (priority 0,
 // weight 0, the port, the host as target), the TXT record and one A or
 // AAAA record per address of the interface, IPv6 before IPv4 and then in
-// selection-preference order (:166-177). The unique types — SRV, TXT, A,
-// AAAA — carry the cache-flush bit, the shared PTRs do not (:181-183,
+// selection-preference order (:167-178). The unique types — SRV, TXT, A,
+// AAAA — carry the cache-flush bit, the shared PTRs do not (:182-184,
 // DnsCodec.ts:198-207 isUnique). Every record carries [recordTTL].
 //
 // The PTR records follow OperationalMdnsAdvertisement.ts:33-41,
@@ -93,7 +93,7 @@ func namesOf(svc Service, host string) serviceNames {
 // builders derived (the fabric subtype, `_L`, `_S`, `_CM`, `_T`, `_V`), so
 // one generic list covers the three advertisement kinds; matter.js's order
 // differs per kind and its tests compare the set, not the order
-// (packages/protocol/test/mdns/MdnsTest.ts:1001-1024 expectMessage).
+// (packages/protocol/test/mdns/MdnsTest.ts:1047-1070 expectMessage).
 //
 // addrs nil leaves the address records out: the host name belongs to the
 // OS responder ([Responder.HostName], the macOS host name), which

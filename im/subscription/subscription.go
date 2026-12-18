@@ -180,7 +180,7 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Caller must hold s.mu.
 //
 // Mirrors matter.js's `#determineSendingIntervals` formula in
-// `packages/node/src/node/server/ServerSubscription.ts:270-292` at db021da0
+// `packages/node/src/node/server/ServerSubscription.ts:273-295` at db91886c
 //
 //	sendInterval = maxInterval / 2           // ideally half
 //	if sendInterval < 60 s:
@@ -201,8 +201,8 @@ func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
 // Randomisation window (by-design):
 // matter.js adds `subscriptionRandomizationWindow * Math.random()` to
 // the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:326-343` at
-// db021da0, the term at :338; the send interval at :278) to
+// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
+// db91886c, the term at :341; the send interval at :281) to
 // distribute heartbeat traffic across a fleet of subscriptions that
 // share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
 // does NOT apply any randomisation — it uses the negotiated

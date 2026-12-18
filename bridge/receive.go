@@ -842,10 +842,10 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 // exchange this node did not open ([Bridge.deliverInitiatedSecure] claims
 // the others): it is acknowledged at once — the ack owed since receipt
 // ([Bridge.ackUnansweredRequest]) — and not served. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:462-467 at db021da0 (an
+// packages/protocol/src/protocol/ExchangeManager.ts:456-461 at db91886c (an
 // exchange for a protocol handler only for
-// `message.payloadHeader.isInitiatorMessage`) and :496-507 (an unsolicited
-// message that requires an ack is acknowledged and ignored; :502 sends the
+// `message.payloadHeader.isInitiatorMessage`) and :490-500 (an unsolicited
+// message that requires an ack is acknowledged and ignored; :497 sends the
 // standalone acknowledgement before the exchange closes, not after a
 // piggyback window).
 func (b *Bridge) unsolicitedRequest(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) bool {
@@ -1279,14 +1279,14 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 //     with [errIncorrectAck], unless it is a standalone acknowledgement,
 //     which passes on and clears nothing ([outboundReliableTracker.AckOnExchange]).
 //
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:521-534
-// at db021da0 (onMessageReceived: with #sentMessageToAck set, no
-// ackedMessageId throws "Previous message ack is missing", :523-525;
-// another ackedMessageId throws "Incorrect ack received", :526-533, except
-// for a standalone ack, :528-529). The rules sit after the duplicate check
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:534-547
+// at db91886c (onMessageReceived: with #sentMessageToAck set, no
+// ackedMessageId throws "Previous message ack is missing", :536-538;
+// another ackedMessageId throws "Incorrect ack received", :539-546, except
+// for a standalone ack, :541-542). The rules sit after the duplicate check
 // and before the acknowledgement is registered and the message delivered
-// (:553-562); the throw is caught and logged by ExchangeManager.ts:435-437
-// and :538-549, so a refused message is not acknowledged, not processed,
+// (:566-575); the throw is caught and logged by ExchangeManager.ts:429-431
+// and :547-558, so a refused message is not acknowledged, not processed,
 // and its exchange and the outstanding message stay — the peer's
 // retransmissions of it are duplicates, acknowledged and never processed.
 // Called before [Bridge.owedInboundAck] and before the acknowledgement is

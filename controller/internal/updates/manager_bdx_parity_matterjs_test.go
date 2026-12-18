@@ -132,16 +132,17 @@ func (h *messageRecorder) has(msg string) bool {
 	return slices.Contains(h.msgs, msg)
 }
 
-// TestManagerBDXLivenessParity ports OtaTest.ts:1902-2286 (the manager's
+// TestManagerBDXLivenessParity ports OtaTest.ts:2378-2753 (the manager's
 // half): a running transfer is the update's progress
 // (#triggerQueuedUpdate, #isTransferring, queuedUpdates;
-// SoftwareUpdateManager.ts:293-336, :931-1025 at db021da0).
+// SoftwareUpdateManager.ts:392-447, :1302-1444 at db91886c).
 func TestManagerBDXLivenessParity(t *testing.T) {
 	t.Parallel()
 	length := uint64(6_000_000)
 
-	// :1902-1978
-	t.Run("triggerUpdateOnNode skips announcement when BDX session is active", func(t *testing.T) {
+	// :2378-2419 at db91886c; the skip is #startAnnouncement's
+	// (SoftwareUpdateManager.ts:1384).
+	t.Run("skips the announcement while a BDX session for the node is active", func(t *testing.T) {
 		t.Parallel()
 		rec := &messageRecorder{}
 		r := newManagerRig(t, func(c *Config) { c.Logger = slog.New(rec) })
