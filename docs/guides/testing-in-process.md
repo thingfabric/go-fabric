@@ -55,6 +55,21 @@ CASE session, and its wire helpers speak over it; `Pair.Node` is the
 controller's client node of the device. The site closes every host when
 the test ends.
 
+`NewSite` takes a `fabrictest.TB`, the methods of `testing.TB` the
+package calls (`Cleanup`, `Context`, `Fatal`, `Fatalf`, `Helper`, `Logf`,
+`Name`, `TempDir`); a test passes its `*testing.T`. Code without a test —
+a program, a command, an `Example` — passes a `fabrictest.Program`
+(`fabrictest.NewProgram(name)`, then `defer p.Close()`): it holds the
+site's temporary directories, cleanups and context until `Close`, logs to
+a writer of its choice (`SetOutput`, none by default) and, having no test
+to fail, closes and panics with the message where a test would fail. The
+test above runs that way as the
+[`fabrictest` package example](https://pkg.go.dev/thingfabric.dev/go-fabric/fabrictest#example-package),
+with a checked output: the plug's OnOff before and after the toggle.
+
+*Source: `fabrictest/tb.go` (`TB`, `Program`), `fabrictest/example_test.go`,
+`fabrictest/site.go` (`NewSite`).*
+
 *Source: `fabrictest/controller.go` (`AddController`, `Commission`,
 `CommissionedPair`), `fabrictest/device.go` (`AddDevice`, `Topology`),
 `fabrictest/guide_test.go` (this test, as it runs), `fabrictest/site_test.go`,

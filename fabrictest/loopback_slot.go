@@ -6,7 +6,6 @@ package fabrictest
 import (
 	"strings"
 	"sync"
-	"testing"
 )
 
 // loopbackSlot runs the process's loopback sites on a fake clock one test
@@ -25,7 +24,7 @@ import (
 var loopbackSlot = struct {
 	mu     sync.Mutex
 	free   *sync.Cond
-	holder string
+	holder string // the holder's slotKey; "" while the slot is free
 }{}
 
 func init() { loopbackSlot.free = sync.NewCond(&loopbackSlot.mu) }
@@ -34,9 +33,9 @@ func init() { loopbackSlot.free = sync.NewCond(&loopbackSlot.mu) }
 // outside tb's tree holds it; a test inside the holder's tree goes ahead.
 // The caller registers its site's Close after this, so the slot is
 // released only once the site closed (cleanups run last-registered first).
-func holdLoopbackSlot(tb testing.TB) {
+func holdLoopbackSlot(tb TB) {
 	tb.Helper()
-	name := tb.Name()
+	name := slotKey(tb)
 	inTree := func() bool {
 		h := loopbackSlot.holder
 		return name == h || strings.HasPrefix(name, h+"/")
@@ -44,7 +43,7 @@ func holdLoopbackSlot(tb testing.TB) {
 	loopbackSlot.mu.Lock()
 	defer loopbackSlot.mu.Unlock()
 	if loopbackSlot.holder != "" && !inTree() {
-		tb.Logf("fabrictest: this loopback site waits for %s's: a loopback site on a fake clock runs alone among the process's loopback sites", loopbackSlot.holder)
+		tb.Logf("fabrictest: this loopback site waits for %s's: a loopback site on a fake clock runs alone among the process's loopback sites", strings.TrimPrefix(loopbackSlot.holder, "\x00"))
 	}
 	for loopbackSlot.holder != "" && !inTree() {
 		loopbackSlot.free.Wait()
@@ -59,4 +58,16 @@ func holdLoopbackSlot(tb testing.TB) {
 		loopbackSlot.mu.Unlock()
 		loopbackSlot.free.Broadcast()
 	})
+}
+
+// slotKey is tb's owner key in the slot. A test's is its name, whose
+// subtests' names extend it with "/" (the tree inTree reads). A
+// [Program]'s is a key of its own, unique in the process and starting
+// with a NUL byte, which no test name does: a program's name says nothing
+// about a tree, and two programs of one name are two owners.
+func slotKey(tb TB) string {
+	if p, ok := tb.(*Program); ok {
+		return p.slot
+	}
+	return tb.Name()
 }

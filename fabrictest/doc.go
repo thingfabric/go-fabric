@@ -28,6 +28,14 @@
 //	// thingfabric.dev/go-fabric/controller/client
 //	res, err := fabrictest.Invoke(ctx, pair, ep, onoffdef.ToggleRequest{})
 //
+// A site takes a [TB], the part of [testing.TB] the package calls: a
+// test passes its *testing.T, and the site closes when the test ends. Code
+// that runs outside a test — a program, a command, an Example — passes a
+// [Program] instead, which holds the site's temporary directory, cleanups,
+// log and context until [Program.Close], and panics on what would fail a
+// test ([Program.Fatalf]). The package example runs that way, with a
+// checked output.
+//
 // What runs:
 //
 //   - A device is a node.Node ([Site.AddDevice]) with its own in-memory

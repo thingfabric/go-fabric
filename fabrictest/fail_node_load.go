@@ -6,7 +6,6 @@ package fabrictest
 import (
 	"context"
 	"slices"
-	"testing"
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
@@ -40,7 +39,7 @@ const (
 // configuration the controller ran on, built by [Site.ControllerConfig] or
 // by the host; a cfg with a Sealer opens the store sealed, as
 // controller.New does.
-func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
+func FailNodeLoad(tb TB, cfg controller.Config, nodeID string) {
 	tb.Helper()
 	if cfg.DB == nil {
 		tb.Fatal("fabrictest: FailNodeLoad: the configuration has no DB")
