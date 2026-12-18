@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11856,
+  "entry_points": 11886,
   "initializers": 406,
   "entry_packages": [
     ".",
@@ -325,9 +325,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29142,
-    "reachable": 22510,
-    "whitelisted": 6613,
+    "total_exported": 29149,
+    "reachable": 22512,
+    "whitelisted": 6618,
     "unreachable": 19
   },
   "by_package": [
@@ -439,21 +439,21 @@
       "package": "cluster/jointfabric",
       "identifier": "Datastore.FriendlyName",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 658,
+      "line": 668,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.SetAnchorVendorID",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 759,
+      "line": 769,
       "kind": "method"
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "Datastore.Status",
       "file": "cluster/jointfabric/datastore.go",
-      "line": 665,
+      "line": 675,
       "kind": "method"
     },
     {
@@ -13175,14 +13175,14 @@
       "identifier": "EndsHeld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
-      "line": 38
+      "line": 45
     },
     {
       "package": "cluster/camera",
       "identifier": "LockDeliver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
-      "line": 31
+      "line": 38
     },
     {
       "package": "cluster/camera",
@@ -13190,6 +13190,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/camera/export_test.go",
       "line": 13
+    },
+    {
+      "package": "cluster/camera",
+      "identifier": "SetChangeHeldHook",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/camera/export_test.go",
+      "line": 32
     },
     {
       "package": "cluster/camera",
@@ -15202,6 +15209,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestThreadRefreshEntersTheHostsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_thread_hostcall_test.go",
+      "line": 25
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestThreadSecondConnectIsBusy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_thread_p6_test.go",
@@ -15388,6 +15402,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_c5a_test.go",
       "line": 31
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "HeldTimerContexts",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/export_test.go",
+      "line": 10
     },
     {
       "package": "cluster/energy",
@@ -15703,6 +15724,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_rules_test.go",
       "line": 483
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestDatastoreSetterEntersTheHostsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/datastore_hostcall_test.go",
+      "line": 33
     },
     {
       "package": "cluster/jointfabric",
@@ -24915,6 +24943,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/addresses_internal_test.go",
       "line": 28
+    },
+    {
+      "package": "controller/client",
+      "identifier": "TestFireAnswersANilContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/fire_nil_ctx_internal_test.go",
+      "line": 14
     },
     {
       "package": "controller/client",
