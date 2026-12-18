@@ -4,6 +4,7 @@
 package switchserver
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -26,8 +27,9 @@ var (
 // ([Server.SetCurrentPosition] — matter.js's write of
 // state.currentPosition, which the press logic and its events follow,
 // SwitchServer.ts:177-190); NumberOfPositions and MultiPressMax are the
-// configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(patch specserver.Patch) error {
+// configuration's ([specserver.ErrNotHeld]). ctx is the host's, entered as
+// [Server.SetRawPosition] enters it.
+func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	var position uint8
 	set := false
@@ -45,5 +47,5 @@ func (s *Server) SetAttributes(patch specserver.Patch) error {
 	if !set {
 		return nil
 	}
-	return s.SetCurrentPosition(position)
+	return s.SetCurrentPosition(ctx, position)
 }
