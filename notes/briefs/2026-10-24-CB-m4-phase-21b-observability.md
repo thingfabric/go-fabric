@@ -1,6 +1,6 @@
 # Brief CB — M4 phase 21b: metrics port, diagnostic ring and slog convention on the facade; the Base device type's optional clusters
 
-Date 2026-10-24. Concept v7 (`docs/concept-v7-operation-and-packaging.md`
+Date 2026-10-24. Concept v7 (`docs/history/concept-v7-operation-and-packaging.md`
 A.3, decisions 0.2 and 0.7), the read map
 `notes/briefs/reads/read-m4-phase-21-22.md` §1 (observability today:
 every logger field, key, fallback, the ring, the counters, with

@@ -114,7 +114,7 @@ cfg.Network.GATT = radio
 | `Node.Stop` | off the radio |
 
 The QR code of `Node.SetupPayload` names BLE discovery beside the IP
-network only with `Network.GATT` (or `Network.BLE`) set; the manual code carries no discovery
+network only with `Network.GATT` set; the manual code carries no discovery
 bits. BTP is reliable, so MRP does not run over it; a lost BLE connection
 closes the sessions it carried. Whether a window is open or not, a
 central that has neither a secure session nor a PASE handshake in flight

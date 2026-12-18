@@ -36,7 +36,7 @@ var registerPathsLeft = map[string]int{
 
 // TestRegisterPathsExist: a path into this repository that a parity
 // register (notes/parity/*.md) writes in backticks names a file that
-// exists. The registers are cited as fact (CLAUDE.md, Workflow), and an
+// exists. The registers are cited as fact (AGENTS.md, Workflow), and an
 // entry whose proof is a file that is not there cannot be checked by its
 // reader. Lines are not judged here: TestCitationsResolve's rule would,
 // and a register describes the tree at the time of its entry. matter.js

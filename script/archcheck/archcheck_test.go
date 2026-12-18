@@ -6,6 +6,7 @@ package archcheck
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"golang.org/x/tools/go/packages"
@@ -303,29 +305,64 @@ func loadRules(t *testing.T) rules {
 	return r
 }
 
-// moduleGraph loads every package of the module and of each nested module
+// modulePkg is one package of the repository as the loader sees it.
+type modulePkg struct {
+	// Imports are its non-test imports inside the repository,
+	// repository-relative and sorted.
+	Imports []string
+	// Dir is its directory, GoFiles its non-test files for GOOS=linux
+	// (absolute paths).
+	Dir     string
+	GoFiles []string
+	// Module is the repository-relative directory of the module it belongs
+	// to: "." for the root module, "ble/bluez" for a nested one.
+	Module string
+	// Errors are the load errors packages.Load reported for it.
+	Errors []string
+}
+
+var (
+	repoOnce sync.Once
+	repoPkgs map[string]modulePkg
+	repoErr  error
+)
+
+// repoPackages loads every package of the module and of each nested module
 // (every go.mod below the root: ble/bluez, ble/esphome, wifi/wpasupplicant,
-// examples/ble-wifi-light), and returns their non-test imports inside the
-// repository, repository-relative. A nested module is released on its own
-// (R2-P6-test-2808): the root's ./... does not reach it, so it is loaded from
-// its own directory. Every load is for GOOS=linux, the platform CI runs on and
-// the one ble/bluez and wifi/wpasupplicant implement (elsewhere a stub).
-func moduleGraph(t *testing.T) map[string][]string {
+// examples/ble-wifi-light), keyed by repository-relative path. A nested
+// module is released on its own (R2-P6-test-2808): the root's ./... does not
+// reach it, so it is loaded from its own directory. Every load is for
+// GOOS=linux, the platform CI runs on and the one ble/bluez and
+// wifi/wpasupplicant implement (elsewhere a stub). The load runs once per
+// test binary; [TestLayering] and [TestSoftwareMap] read the same result.
+func repoPackages(t *testing.T) map[string]modulePkg {
 	t.Helper()
+	repoOnce.Do(func() { repoPkgs, repoErr = loadRepoPackages() })
+	if repoErr != nil {
+		t.Fatal(repoErr)
+	}
+	return repoPkgs
+}
+
+func loadRepoPackages() (map[string]modulePkg, error) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	nested, err := nestedModules(root)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	if len(nested) == 0 {
-		t.Fatal("no nested module found; the walk is broken")
+		return nil, errors.New("no nested module found; the walk is broken")
 	}
 	dirs := append([]string{root}, nested...)
-	graph := map[string][]string{}
+	out := map[string]modulePkg{}
 	for _, dir := range dirs {
+		module, err := filepath.Rel(root, dir)
+		if err != nil {
+			return nil, err
+		}
 		cfg := &packages.Config{
 			Mode: packages.NeedName | packages.NeedImports | packages.NeedFiles,
 			Dir:  dir,
@@ -333,28 +370,51 @@ func moduleGraph(t *testing.T) map[string][]string {
 		}
 		pkgs, err := packages.Load(cfg, "./...")
 		if err != nil {
-			t.Fatalf("packages.Load in %s: %v", dir, err)
+			return nil, fmt.Errorf("packages.Load in %s: %w", dir, err)
 		}
 		for _, p := range pkgs {
-			for _, e := range p.Errors {
-				t.Errorf("load %s: %v", p.PkgPath, e)
-			}
 			from, ok := relPath(p.PkgPath)
 			if !ok {
 				continue
 			}
-			deps := []string{}
+			mp := modulePkg{Imports: []string{}, GoFiles: p.GoFiles, Module: filepath.ToSlash(module)}
+			for _, e := range p.Errors {
+				mp.Errors = append(mp.Errors, e.Error())
+			}
 			for ip := range p.Imports {
 				if to, ok := relPath(ip); ok {
-					deps = append(deps, to)
+					mp.Imports = append(mp.Imports, to)
 				}
 			}
-			sort.Strings(deps)
-			graph[from] = deps
+			sort.Strings(mp.Imports)
+			// A package with test files only has no GoFiles to take the
+			// directory from; its path below the repository root is its
+			// directory, nested modules included (their module paths extend
+			// the root's by their directory).
+			mp.Dir = filepath.Join(root, filepath.FromSlash(from))
+			if len(p.GoFiles) > 0 && filepath.Dir(p.GoFiles[0]) != mp.Dir {
+				return nil, fmt.Errorf("%s: files in %s, not in %s; the path-to-directory rule does not hold", from, filepath.Dir(p.GoFiles[0]), mp.Dir)
+			}
+			out[from] = mp
 		}
 	}
-	if len(graph) == 0 {
-		t.Fatal("no packages loaded")
+	if len(out) == 0 {
+		return nil, errors.New("no packages loaded")
+	}
+	return out, nil
+}
+
+// moduleGraph returns the non-test imports inside the repository of every
+// package [repoPackages] loads, repository-relative, and reports each load
+// error.
+func moduleGraph(t *testing.T) map[string][]string {
+	t.Helper()
+	graph := map[string][]string{}
+	for from, p := range repoPackages(t) {
+		for _, e := range p.Errors {
+			t.Errorf("load %s: %v", from, e)
+		}
+		graph[from] = p.Imports
 	}
 	return graph
 }

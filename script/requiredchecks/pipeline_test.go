@@ -131,7 +131,7 @@ var makeCall = regexp.MustCompile(`\bmake ([a-z0-9][a-z0-9-]*)`)
 // TestMakeCIRunsWhatCIRuns: every make target ci.yml runs is a
 // prerequisite of `make ci` (the offline guards) or `make ci-net` (the two
 // that read a pinned clone), or is listed in [ciNotInMakeCI] with its
-// reason. The Makefile and CLAUDE.md call `make ci` what the pipeline
+// reason. The Makefile and AGENTS.md call `make ci` what the pipeline
 // runs; it had left out race, reachability-check, bench-smoke,
 // testparity-check, cite-check and chipdm-check (review II, R2-P5-sup-09).
 func TestMakeCIRunsWhatCIRuns(t *testing.T) {

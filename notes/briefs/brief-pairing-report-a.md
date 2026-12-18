@@ -6,7 +6,7 @@ Branch `feat/pairing-report`, worktree `../go-fabric-pairreport`, base v0.39.0 (
 
 ## Read first (only these)
 
-- `docs/concept-v14-pairing-report.md` — §C, §D.1–D.4 are the spec of this PR (controller rows of §D.2).
+- `docs/history/concept-v14-pairing-report.md` — §C, §D.1–D.4 are the spec of this PR (controller rows of §D.2).
 - `notes/reads/2026-12-14-fact-pairing-report.md` — §2.1 (signals), §3 (secrets). Every `// Mirrors …` or reference statement you write takes its lines from this note; do not invent reference facts.
 - `controller/diagnostics.go` (pairTrace, traceSteps, recordPairFailed), `controller/controller.go:1190-1480` (PairOptions, Pair, PairDiscovered, runPairing), `controller/commissioner/progress.go`, `controller/commissioner/errors.go`, `diagevent/ring.go`, `logring/logring.go`.
 - Where the wire signals live (PASE initiator StatusReport/Pake2 confirm, ArmFailSafe/NOCResponse/NetworkConfigResponse codes, attestation verdicts, operational discovery, CASE StatusReport): find the call sites with `grep`; do not survey the tree.

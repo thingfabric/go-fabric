@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-//go:build chiptool
-
 // Package chiptool is this module's real-controller guard: it drives the
 // CSA reference commissioner (chip-tool) and the CSA certification test
 // harness (the YAML runner and the Python TC_* cases) against the reference
@@ -84,7 +82,7 @@
 // harness image. A green run there is a local loop, not the guard: CI is.
 //
 // `make chiptool-setup` makes a sparse connectedhomeip checkout at
-// ../connectedhomeip — the source CLAUDE.md sends you to when chip-tool or a
+// ../connectedhomeip — the source AGENTS.md sends you to when chip-tool or a
 // CHIP test case behaves unexpectedly.
 //
 // # The families and their PICS

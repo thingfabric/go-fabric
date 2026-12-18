@@ -32,9 +32,8 @@ keep it honest, so that a change which merely *looks* right but drifts from
 the reference cannot land unnoticed.
 
 It complements the
-[`matter.js is the gold standard`](../CLAUDE.md) section of this repository's
-`CLAUDE.md`: that one tells you matter.js HEAD is the gold standard and how to
-regenerate the schema; this one tells you what *parity* means, why
+[`matter.js is the gold standard`](../AGENTS.md) section of this repository's
+`AGENTS.md`: that one tells you matter.js HEAD is the gold standard; this one tells you what *parity* means, why
 **behaviour** parity (not just schema parity) is the bar, and which standing
 guards enforce it. What the ecosystems themselves do with the result is
 collected in
@@ -154,6 +153,46 @@ them with every change:
 When a parity sweep is genuinely warranted, prefer extending these guards over
 producing a throw-away report: a guard catches the *next* regression, a report
 catches only today's.
+
+### Regenerating the schema
+
+The extractor (`script/extract-from-matter-js.ts`), its snapshot
+(`parity/schema.json`) and the generators live in this repository:
+`script/generate_matter_schema.go` writes `schema/` (`clusters.go`,
+`devicetypes.go`, the `SchemaSnapshotSHA256` provenance constant and the
+other `*_gen.go` tables), `script/clustergen` the cluster definitions under
+`cluster/spec/` ([ADR 0013](adr/0013-generated-cluster-definitions.md);
+which clusters: `script/clustergen/clusters.go`), `script/devicegen` the
+device types under `device/` ([ADR 0018](adr/0018-device-layer-and-node-facade.md);
+which: `script/devicegen/devicetypes.go`, every other snapshot device type in
+its `excluded` list).
+
+`make generate-matter-schema` does both halves. It builds `packages/model`
+at the checkout's HEAD, copies the extractor into the matter.js tree (so its
+bare `@matter/model` import resolves), runs it — transpiled by the
+checkout's esbuild when node cannot strip TypeScript types — and removes the
+copy even on failure; the snapshot is moved into place only on success. Then
+it runs the three generators and gofumpt on `schema/`. `MATTERJS_DIR=…`
+overrides the checkout at `../matter.js`.
+
+Afterwards, `go test ./schema/... ./node/...`:
+`TestMatterSchemaSnapshotHashMatchesEmbedded` fails when the generation half
+was skipped, and node's `TestServedClusterRevisionAndFeatureMap` flags every
+constructed server whose ClusterRevision or FeatureMap no longer matches the
+new snapshot — update the hand-stated revision constant to match.
+`go test ./script/clustergen/...` fails when a committed cluster definition
+is stale, and generates and compiles every cluster of the new snapshot;
+`go test ./script/devicegen/...` fails when a committed device file is stale
+or a new snapshot device type is in neither of its lists.
+
+`make chipdm-check` ([ADR 0015](adr/0015-chip-data-model-read-at-run-time.md))
+compares the whole snapshot with connectedhomeip's `data_model/<version>`
+XML — the model the CSA's Python cases judge a device by — read at test time
+from the `make chiptool-setup` checkout (CI fetches its own). It fails on a
+difference `internal/chipdm/acknowledged.go` does not classify and on an
+entry that no longer applies. A new Matter revision also moves
+`CHIP_DATA_MODEL_VERSION` in the Makefile; `make chipdm-report` rewrites
+[`chip-datamodel-crosscheck.md`](chip-datamodel-crosscheck.md).
 
 ### Sweeping a pin bump
 

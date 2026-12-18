@@ -167,19 +167,12 @@ records the decision.
 
 ## Package map
 
-| Area | Packages |
-| --- | --- |
-| Facade and composition | `node`, `bridge`, `device`, `endpoint`, `contract`, `surface` (the served surface and its policies) |
-| Clusters | `cluster/core` (the system set), `cluster/spec` (the model vocabulary and the generated definitions), `cluster/specserver` (the server runtime the generated servers are built on, [ADR 0033](adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md)), `cluster/media`, `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/measurement`, … |
-| Interaction Model | `im`, `im/subscription` |
-| Security | `secure/...` (PASE, CASE, channel, attestation, setup codes, operational sessions), `commissioning` |
-| Transport | `transport/udp`, `transport/tcp`, `transport/mrp`, `transport/message`, `mdns` |
-| Controller | `controller/...` (above) |
-| Group and data | `groups`, `binding`, `bdx`, `bdx/otaimage` |
-| Persistence | `store`, `endpoint/sqlitestore`, `controller/client/sqlstore` |
-| Codec and model | `tlv`, `schema`, `parity` |
-| Time | `clock` (the time port every package reads), `clock/clocktest` (the test clock) |
-| Test support (public API) | `bridge/bridgetest`, `endpoint/endpointtest`, `surface/surfacetest`, `clock/clocktest`, `fabrictest` (in-process devices and controllers on an in-memory network) |
+The [software map](reference/software-map.md) lists every package, by its
+layer, with the synopsis of its package doc and the imports between the
+layers — generated and held to the tree by `script/archcheck` — and
+answers "where is X" by subject: PASE, CASE, MRP, subscriptions, ACL, the
+fail-safe, OTA, BLE, groups, DNS-SD, persistence, diagnostics and the
+roles, each with the package and the symbol to start reading at.
 
 Everything outside `internal/` is public API
 ([README §API stability](https://github.com/thingfabric/go-fabric/blob/main/README.md#api-stability)).
@@ -206,7 +199,7 @@ The layers and their allowed direction are held by `script/archcheck`
 | Out | Why | Record |
 | --- | --- | --- |
 | Thread radio | needs hardware and a border router; a commissioner can still hand a device a Thread dataset; an existing OpenThread Border Router is managed over its REST API instead (`thread/otbr`, `cluster/threadbr`) | concept v3, [ADR 0027](adr/0027-thread-border-router-over-otbr-rest.md) |
-| Bluetooth on a commissioned node | the device side serves BLE only while the node has no fabric: an uncommissioned node is commissioned over BLE through a `contract.BLEPeripheral` (`node.Config.Network.BLE`), and a node with a fabric never touches the radio; the commissioner's BLE is decided | [ADR 0031](adr/0031-ble-and-wifi-provisioning-on-the-device-side.md), [ADR 0024](adr/0024-ble-commissioning-in-the-controller.md) |
+| Bluetooth on a commissioned node | the device side serves BLE only while the node has no fabric: an uncommissioned node is commissioned over BLE through a `contract.GATTPeripheral` (`node.Config.Network.GATT`), and a node with a fabric never touches the radio; the commissioner's BLE is decided | [ADR 0031](adr/0031-ble-and-wifi-provisioning-on-the-device-side.md), [ADR 0024](adr/0024-ble-commissioning-in-the-controller.md) |
 | The camera's media path | the module serves the camera and WebRTC clusters (milestone 6); capturing, encoding and streaming the media are the host's, behind `camera.*Port` ([camera guide](guides/camera.md)) | [matter.js comparison](matterjs-comparison.md) |
 | CSA certification | not pursued; certifiability is the goal | [ADR 0011](adr/0011-certifiability-is-a-goal.md) |
 

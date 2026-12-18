@@ -242,6 +242,15 @@ value of which opens the cache on the network.
 
 *Source: `examples/quickstart-controller/main_test.go`.*
 
+The stack, the pairing and the toggle are also the
+[`controller` package example](https://pkg.go.dev/thingfabric.dev/go-fabric/controller#example-package) on
+pkg.go.dev; it needs a device on the network, so it is compiled and not
+run. The [`ParsePairingCode` example](https://pkg.go.dev/thingfabric.dev/go-fabric/controller#example-ParsePairingCode)
+runs and decodes the QR and manual code of the device page's program. The
+same flow runs in process with the [`fabrictest` example](https://pkg.go.dev/thingfabric.dev/go-fabric/fabrictest#example-package).
+
+*Source: `controller/example_test.go`, `fabrictest/example_test.go`.*
+
 ## The fabric
 
 `ca.New` with a store keeps the root key and the certificate counter. The

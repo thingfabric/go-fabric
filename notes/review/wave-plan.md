@@ -686,7 +686,7 @@ Ergänzte Entscheidungen U-OTA-1 (Koordinator, nach dem Bericht der Umsetzung):
 
 ## Kopplungsbericht (Konzept v14, Owner 2026-12-14) → v0.40.0
 
-Konzept `docs/concept-v14-pairing-report.md`, Fakten `notes/reads/2026-12-14-fact-pairing-report.md`, Brief `notes/briefs/brief-pairing-report-a.md`. Owner-Entscheidungen: beide Rollen (Controller zuerst), zwei Fassungen (voll/öffentlich), sofort, Release v0.40.0, Konsumenten-Migration v0.37.0 entfällt.
+Konzept `docs/history/concept-v14-pairing-report.md`, Fakten `notes/reads/2026-12-14-fact-pairing-report.md`, Brief `notes/briefs/brief-pairing-report-a.md`. Owner-Entscheidungen: beide Rollen (Controller zuerst), zwei Fassungen (voll/öffentlich), sofort, Release v0.40.0, Konsumenten-Migration v0.37.0 entfällt.
 
 ### Angenommene Entscheidungen
 

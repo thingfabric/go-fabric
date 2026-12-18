@@ -29,7 +29,7 @@ import (
 // BDX transfer this node initiates on the requesting session.
 //
 // matter.js answers nothing here — its DiagnosticLogsServer is an empty
-// class — so chip is the behaviour reference, as CLAUDE.md provides for
+// class — so chip is the behaviour reference, as AGENTS.md provides for
 // what matter.js does not model (ADR 0021): the server mirrors
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
