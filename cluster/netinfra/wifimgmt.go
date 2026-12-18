@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -128,7 +129,11 @@ func isHexDigit(c byte) bool {
 // reports nothing. A changed SSID reports Ssid; a changed passphrase
 // advances PassphraseSurrogate — one past the last, or the real time in
 // milliseconds when that is later (:94-99) — and reports it.
-func (s *WiFiManagementServer) SetNetworkCredentials(ssid, passphrase []byte) error {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the change's
+// observers see it, and the call is not abortable.
+func (s *WiFiManagementServer) SetNetworkCredentials(ctx context.Context, ssid, passphrase []byte) error {
+	ctx = hostcall.Enter(ctx)
 	if len(ssid) < 1 || len(ssid) > maxSSIDLen {
 		return fmt.Errorf("%w: SSID length %d outside 1 to %d", ErrInvalidCredentials, len(ssid), maxSSIDLen)
 	}
@@ -166,14 +171,16 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ssid, passphrase []byte) er
 	}
 	// The values are inside the definition's constraints (checked above),
 	// which is all SetAttributes checks: it refuses none of them.
-	return s.srv.SetAttributes(specbase.Values(changes))
+	return s.srv.SetAttributes(ctx, specbase.Values(changes))
 }
 
 // ClearNetworkCredentials drops the credentials (:62-72): Ssid and
 // PassphraseSurrogate read null and are reported; without credentials it
 // reports nothing. The surrogate's count survives, so the next passphrase
-// still advances it.
-func (s *WiFiManagementServer) ClearNetworkCredentials() error {
+// still advances it. ctx is the host's, entered as
+// [WiFiManagementServer.SetNetworkCredentials] enters it.
+func (s *WiFiManagementServer) ClearNetworkCredentials(ctx context.Context) error {
+	ctx = hostcall.Enter(ctx)
 	s.change.Lock()
 	defer s.change.Unlock()
 	s.mu.Lock()
@@ -186,7 +193,7 @@ func (s *WiFiManagementServer) ClearNetworkCredentials() error {
 	s.mu.Unlock()
 	// Null is inside the definition of both attributes, which is all
 	// SetAttributes checks.
-	return s.srv.SetAttributes(specbase.Values{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
+	return s.srv.SetAttributes(ctx, specbase.Values{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
 }
 
 // HasNetworkCredentials reports whether credentials are set
@@ -236,7 +243,7 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // PassphraseSurrogate are the credentials' ([specserver.ErrNotHeld] for a value
 // other than the one served), set through
 // [WiFiManagementServer.SetNetworkCredentials].
-func (s *WiFiManagementServer) SetAttributes(patch specserver.Patch) error {
+func (s *WiFiManagementServer) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
@@ -267,8 +274,9 @@ func (s *WiFiManagementServer) MatterDataVersion() datatype.DataVersion {
 	return s.srv.MatterDataVersion()
 }
 
-// OnAttributeChange implements [contract.AttributeChangeNotifier].
-func (s *WiFiManagementServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb gets
+// the change's context without its cancellation.
+func (s *WiFiManagementServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.srv.OnAttributeChange(cb)
 }
 

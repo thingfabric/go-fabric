@@ -52,7 +52,7 @@ type dirtyList struct {
 
 func watch(srv contract.AttributeChangeNotifier) *dirtyList {
 	d := &dirtyList{}
-	srv.OnAttributeChange(func(c contract.Change) {
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		d.mu.Lock()
 		d.ids = append(d.ids, c.Attributes...)
 		d.mu.Unlock()
