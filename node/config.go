@@ -309,6 +309,22 @@ type Config struct {
 	// servers, OTA, the store's persist loop and the reopen poll. A test
 	// passes a [thingfabric.dev/go-fabric/clock/clocktest.Fake].
 	Clock Clock
+	// HandlerContext, when set, derives the context the node's handlers
+	// run under from the base the node would use without it
+	// (context.Background()) — net/http's Server.BaseContext for Matter.
+	// Every Invoke and Write a controller sends reaches its cluster
+	// server, and through it the host's sink, under a context that
+	// carries the values the hook added; so does a sink call a cluster
+	// timer makes for a command (an OnWithTimedOff expiry, a scene's
+	// delayed apply), which runs under the arming request's values. A
+	// host stamps request-scoped values here (which surface a write came
+	// from, a logger, a trace root) instead of in every handler it
+	// registers. It is called once per [Node.Start]. Only its values
+	// count: the node derives its own cancellation and deadlines from
+	// context.WithoutCancel of the result, so a hook cannot end serving.
+	// nil keeps context.Background(); a hook that returns nil fails
+	// [Node.Start]. See [thingfabric.dev/go-fabric/bridge.Config].HandlerContext.
+	HandlerContext func(context.Context) context.Context
 }
 
 // Network is matter.js `network` for the keys the daemon uses

@@ -105,6 +105,13 @@ type suggestions struct {
 	// timer re-evaluates the suggestions when the current one expires or
 	// a later one takes effect; nil when nothing is due.
 	timer clock.Timer
+	// timerCtx is the context the timer re-evaluates under: the values of
+	// the re-evaluation that armed it, without its cancellation — a
+	// controller's suggestion command's, the host's handler context among
+	// them (node.Config.HandlerContext, issue 810), so a suggestion that
+	// takes effect later does not reach the Sink context-less; nil (no
+	// request behind it) for one a host's setter or a time change scheduled.
+	timerCtx context.Context
 	// pending marks a re-evaluation scheduled (scheduleSuggestionReevaluation)
 	// that has not started: a re-evaluation already running read the Matter
 	// time before it was scheduled, so it leaves the scheduled timer armed
@@ -607,7 +614,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 		s.suggest.has = false
 		reasonChanged := s.suggest.reason != nil
 		s.suggest.reason = nil
-		s.armSuggestionTimerLocked(0, 0)
+		s.armSuggestionTimerLocked(ctx, 0, 0)
 		s.mu.Unlock()
 		s.notifySuggestionChanges(ctx, tx, false, hadBefore, reasonChanged)
 		return
@@ -617,7 +624,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *change
 	currentChanged := hadBefore != s.suggest.has || (s.suggest.has && before != s.suggest.current)
 	reasonChanged := !equalReason(s.suggest.reason, reason)
 	s.suggest.reason = reason
-	s.armSuggestionTimerLocked(now, wake)
+	s.armSuggestionTimerLocked(ctx, now, wake)
 	s.mu.Unlock()
 
 	s.notifySuggestionChanges(ctx, tx, removed, currentChanged, reasonChanged)
@@ -793,7 +800,7 @@ func equalReason(a, b *uint16) bool {
 // armSuggestionTimerLocked replaces the suggestion timer with one that
 // fires at the Matter epoch second wake (0: none), measured from now on the
 // server's clock. The caller holds s.mu.
-func (s *ThermostatServer) armSuggestionTimerLocked(now, wake uint32) {
+func (s *ThermostatServer) armSuggestionTimerLocked(ctx context.Context, now, wake uint32) {
 	if s.suggest.pending {
 		// A re-evaluation was scheduled after this one read the time (a
 		// moved Matter time, a hold, a reason): its timer stays, and it
@@ -807,6 +814,7 @@ func (s *ThermostatServer) armSuggestionTimerLocked(now, wake uint32) {
 	if wake == 0 || wake <= now {
 		return
 	}
+	s.suggest.timerCtx = context.WithoutCancel(ctx)
 	s.suggest.timer = s.clk.AfterFunc(time.Duration(wake-now)*time.Second, s.suggestionTimerFired)
 }
 
@@ -819,13 +827,17 @@ func (s *ThermostatServer) suggestionTimerFired() {
 	defer s.op.Unlock()
 	s.mu.Lock()
 	stopped := s.suggest.timer == nil && !s.suggest.pending
+	ctx := s.suggest.timerCtx
 	s.mu.Unlock()
 	if stopped {
 		// Stopped after it fired, before it got the queue: MatterClose, or
 		// a re-evaluation that found nothing due.
 		return
 	}
-	s.reevaluateSuggestions(contract.WithOrigin(context.Background(), contract.OriginCommand), nil)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	s.reevaluateSuggestions(contract.WithOrigin(ctx, contract.OriginCommand), nil)
 }
 
 // scheduleSuggestionReevaluation re-evaluates the suggestions on the
@@ -842,5 +854,6 @@ func (s *ThermostatServer) scheduleSuggestionReevaluation() {
 		s.suggest.timer.Stop()
 	}
 	s.suggest.pending = true
+	s.suggest.timerCtx = nil
 	s.suggest.timer = s.clk.AfterFunc(0, s.suggestionTimerFired)
 }

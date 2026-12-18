@@ -336,12 +336,13 @@ func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 	return u
 }
 
-// commit stores st and starts or stops the timers to match it; the
-// caller holds s.op, commit takes s.mu for the store.
-func (s *Server) commit(st state) {
+// commit stores st and starts or stops the timers to match it; a timer
+// it starts runs under ctx's values ([timerContext]). The caller holds
+// s.op, commit takes s.mu for the store.
+func (s *Server) commit(ctx context.Context, st state) {
 	s.store(st)
-	s.setTimer(&s.timedOn, st.timedOnRunning, s.timedOnTick)
-	s.setTimer(&s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
+	s.setTimer(ctx, &s.timedOn, st.timedOnRunning, s.timedOnTick)
+	s.setTimer(ctx, &s.delayedOff, st.delayedOffRunning, s.delayedOffTick)
 }
 
 // store is commit's attribute half, under s.mu.
@@ -376,7 +377,7 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 		if err := fn(ctx, &st, fields); err != nil {
 			return nil, err
 		}
-		s.commit(st)
+		s.commit(ctx, st)
 		return nil, nil
 	}
 }
@@ -541,6 +542,17 @@ type inCommand struct {
 	st  *state
 }
 
+// timerContext is the context a timer armed under ctx runs its sink calls
+// under: ctx's values — the host's handler context among them
+// (node.Config.HandlerContext, issue 810), so an action a controller's
+// command started does not reach the sink context-less because a timer
+// finished it — without ctx's cancellation and deadline, since the run
+// comes after the request returned, and without the in-command mark,
+// whose state the command has committed by then.
+func timerContext(ctx context.Context) context.Context {
+	return context.WithValue(context.WithoutCancel(ctx), inCommandKey{}, (*inCommand)(nil))
+}
+
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
 // matter.js #applySceneValues (OnOffServer.ts:267-289 at db021da0), registered with
 // ScenesManagementServer.implementScenes (:60-63). A pending delayed apply
@@ -551,7 +563,7 @@ type inCommand struct {
 // drops the pending value (:62, :291-295). An immediate On or Off that
 // fails is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
-	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic.srv == s {
+	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic != nil && ic.srv == s {
 		_, err := s.applySceneValues(ctx, ic.st, values, transitionMs)
 		return err
 	}
@@ -560,7 +572,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	st := s.load()
 	changed, err := s.applySceneValues(ctx, &st, values, transitionMs)
 	if changed {
-		s.commit(st)
+		s.commit(ctx, st)
 	}
 	return err
 }
@@ -591,10 +603,11 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	s.sceneApply.gen++
 	gen := s.sceneApply.gen
 	// The timer's run outlives the call that started it, as matter.js
-	// runs #applyDelayedSceneOnOffValue as its own callback (:284-288).
-	//nolint:contextcheck // the run comes after the call that armed it returned
+	// runs #applyDelayedSceneOnOffValue as its own callback (:284-288);
+	// it keeps the arming call's values ([timerContext]).
+	armed := timerContext(ctx)
 	s.sceneApply.stop = s.clock.AfterFunc(time.Duration(transitionMs)*time.Millisecond, func() {
-		s.applyDelayedSceneOnOffValue(gen)
+		s.applyDelayedSceneOnOffValue(armed, gen)
 	})
 	return false, nil
 }
@@ -614,8 +627,9 @@ func (s *Server) clearSceneApply() {
 }
 
 // applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue (:297-308 at db021da0):
-// the pending value, if still pending, turns the server on or off.
-func (s *Server) applyDelayedSceneOnOffValue(gen uint64) {
+// the pending value, if still pending, turns the server on or off, under
+// the values of the call that armed it (ctx, [timerContext]).
+func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
 	s.op.Lock()
 	defer s.op.Unlock()
 	s.mu.Lock()
@@ -629,12 +643,12 @@ func (s *Server) applyDelayedSceneOnOffValue(gen uint64) {
 	st := s.load()
 	var err error
 	if on {
-		err = s.on(context.Background(), &st)
+		err = s.on(ctx, &st)
 	} else {
-		err = s.off(context.Background(), &st)
+		err = s.off(ctx, &st)
 	}
 	if err == nil {
-		s.commit(st)
+		s.commit(ctx, st)
 	}
 }
 
@@ -682,12 +696,13 @@ func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) erro
 
 // timedOnTick is OnOffServer.ts:239-253: 0xFFFF holds (the timer stops);
 // otherwise OnTime counts down, and at 0 the timer stops, OffWaitTime is
-// cleared and the server turns off. The caller holds s.op.
-func (s *Server) timedOnTick() {
+// cleared and the server turns off, under ctx — the values of the
+// command that started the timer ([timerContext]). The caller holds s.op.
+func (s *Server) timedOnTick(ctx context.Context) {
 	st := s.load()
 	if st.onTime == hold {
 		st.timedOnRunning = false
-		s.commit(st)
+		s.commit(ctx, st)
 		return
 	}
 	t := int(st.onTime) - 1
@@ -695,25 +710,25 @@ func (s *Server) timedOnTick() {
 		t = 0
 		st.timedOnRunning = false
 		st.offWaitTime = 0
-		if err := s.off(context.Background(), &st); err != nil {
+		if err := s.off(ctx, &st); err != nil {
 			// The sink refused: the timer has stopped (matter.js stops it
 			// before off(), :248), the state stays as it was.
-			s.setTimer(&s.timedOn, false, nil)
+			s.setTimer(ctx, &s.timedOn, false, nil)
 			return
 		}
 	}
 	st.onTime = uint16(t) //nolint:gosec // 0 ≤ t < 0xFFFF
-	s.commit(st)
+	s.commit(ctx, st)
 }
 
 // delayedOffTick is OnOffServer.ts:310-322: 0xFFFF holds (the timer
 // stops); otherwise OffWaitTime counts down and the timer stops at 0.
 // The caller holds s.op.
-func (s *Server) delayedOffTick() {
+func (s *Server) delayedOffTick(ctx context.Context) {
 	st := s.load()
 	if st.offWaitTime == hold {
 		st.delayedOffRunning = false
-		s.commit(st)
+		s.commit(ctx, st)
 		return
 	}
 	t := int(st.offWaitTime) - 1
@@ -722,7 +737,7 @@ func (s *Server) delayedOffTick() {
 		st.delayedOffRunning = false
 	}
 	st.offWaitTime = uint16(t) //nolint:gosec // 0 ≤ t < 0xFFFF
-	s.commit(st)
+	s.commit(ctx, st)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
@@ -752,20 +767,20 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, err
 	}
 	if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
-		s.stopHeldTimer()
+		s.stopHeldTimer(ctx)
 	}
 	return changed, nil
 }
 
 // stopHeldTimer is OnOffServer.ts:71-84; the caller holds s.op.
-func (s *Server) stopHeldTimer() {
+func (s *Server) stopHeldTimer(ctx context.Context) {
 	st := s.load()
 	if st.onOff {
 		if s.timedOn.running && (st.onTime == 0 || st.onTime == hold) {
-			s.setTimer(&s.timedOn, false, nil)
+			s.setTimer(ctx, &s.timedOn, false, nil)
 		}
 	} else if s.delayedOff.running && (st.offWaitTime == 0 || st.offWaitTime == hold) {
-		s.setTimer(&s.delayedOff, false, nil)
+		s.setTimer(ctx, &s.delayedOff, false, nil)
 	}
 }
 
@@ -816,8 +831,8 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.op.Lock()
 	defer s.op.Unlock()
-	s.setTimer(&s.timedOn, false, nil)
-	s.setTimer(&s.delayedOff, false, nil)
+	s.setTimer(ctx, &s.timedOn, false, nil)
+	s.setTimer(ctx, &s.delayedOff, false, nil)
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
@@ -885,20 +900,24 @@ func (s *Server) OnOff() bool {
 // ticker is a periodic timer built on timerClock.AfterFunc: one pending
 // run at a time, re-armed after each tick while running. gen tells a
 // stale run (one that was already due when the timer stopped) to do
-// nothing.
+// nothing. ctx is the context its ticks run under: the values of the
+// operation that started it ([timerContext]).
 type ticker struct {
 	running bool
 	gen     uint64
 	stop    func() bool
+	ctx     context.Context
 }
 
 // setTimer starts or stops t; a start of a running timer and a stop of a
-// stopped one change nothing. The caller holds s.op, not s.mu.
-func (s *Server) setTimer(t *ticker, run bool, tick func()) {
+// stopped one change nothing. A start runs t's ticks under ctx's values
+// ([timerContext]). The caller holds s.op, not s.mu.
+func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(context.Context)) {
 	switch {
 	case run && !t.running:
 		t.running = true
 		t.gen++
+		t.ctx = timerContext(ctx)
 		s.arm(t, t.gen, tick)
 	case !run && t.running:
 		t.running = false
@@ -907,17 +926,18 @@ func (s *Server) setTimer(t *ticker, run bool, tick func()) {
 			t.stop()
 			t.stop = nil
 		}
+		t.ctx = nil
 	}
 }
 
-func (s *Server) arm(t *ticker, gen uint64, tick func()) {
+func (s *Server) arm(t *ticker, gen uint64, tick func(context.Context)) {
 	t.stop = s.clock.AfterFunc(tickPeriod, func() {
 		s.op.Lock()
 		defer s.op.Unlock()
 		if !t.running || t.gen != gen {
 			return
 		}
-		tick()
+		tick(t.ctx)
 		if t.running && t.gen == gen {
 			s.arm(t, gen, tick)
 		}

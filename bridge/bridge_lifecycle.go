@@ -21,6 +21,20 @@ import (
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
+// prepareStart is Start's work before it binds: the serve context's parent
+// ([Bridge.handlerBase]) first — a hook that returns nil refuses the run
+// with nothing to undo — then the required ports and the initial assembly.
+func (b *Bridge) prepareStart(ctx context.Context) (context.Context, error) {
+	base, err := b.handlerBase()
+	if err != nil {
+		return nil, err
+	}
+	if err := b.assembleWithRequiredPorts(ctx); err != nil {
+		return nil, err
+	}
+	return base, nil
+}
+
 // assembleWithRequiredPorts is the part of [Bridge.Start] before any
 // socket is bound: the required-port check and the initial topology
 // assembly, which refuses a Groups server without group messaging
@@ -212,9 +226,10 @@ func (b *Bridge) Start(ctx context.Context) error {
 		}
 	}()
 
-	// The required ports and the initial assembly, before anything is
-	// bound.
-	if err := b.assembleWithRequiredPorts(ctx); err != nil {
+	// The host's handler base, the required ports and the initial
+	// assembly, before anything is bound.
+	base, err := b.prepareStart(ctx)
+	if err != nil {
 		return err
 	}
 
@@ -238,7 +253,7 @@ func (b *Bridge) Start(ctx context.Context) error {
 	// installing the InteractionServer.
 	b.beginSubscriptionRun()
 
-	serveCtx, cancel := context.WithCancel(context.Background())
+	serveCtx, cancel := context.WithCancel(base)
 	// Before the serve goroutines start: the first datagram they hand to
 	// a handler runs under the serve context, not under the fallback
 	// that never ends (review II, W2-conc-09).
@@ -836,6 +851,22 @@ func (b *Bridge) waitPumpStopped(pumpDone chan struct{}) error {
 		b.logger.Warn("matter.bridge.stop.pump_timeout", slog.Duration("grace", pumpStopGrace))
 		return fmt.Errorf("bridge: ACK pump not stopped within %v: %w", pumpStopGrace, pumpStopCtx.Err())
 	}
+}
+
+// handlerBase is the parent of the serve context: context.Background(),
+// or what [Config].HandlerContext derives from it with its cancellation
+// and deadline stripped (context.WithoutCancel), so the host's values
+// reach every handler and only [Bridge.Stop] ends the run.
+func (b *Bridge) handlerBase() (context.Context, error) {
+	base := context.Background()
+	if b.cfg.HandlerContext == nil {
+		return base, nil
+	}
+	derived := b.cfg.HandlerContext(base)
+	if derived == nil {
+		return nil, errors.New("bridge: Config.HandlerContext returned a nil context")
+	}
+	return context.WithoutCancel(derived), nil
 }
 
 // handlerContext returns the context every IM/SC handler call runs

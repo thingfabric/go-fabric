@@ -10,6 +10,16 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `node`: `Config.HandlerContext func(context.Context) context.Context`, and `bridge`: `Config.HandlerContext`, the `net/http` `Server.BaseContext` of Matter (issue 810). The hook derives, once per `Start`, the context every handler runs under from `context.Background()`; every Invoke and Write reaches its cluster server and the host's sink with the values it added. Only its values count: the module derives its serve context from `context.WithoutCancel` of the result, so a hook cannot cancel serving or set a deadline. A hook that returns nil fails `Start`. nil keeps today's behaviour.
+
+### Changed
+
+- `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/core` (Identify), `cluster/lock`, `cluster/thermo`: a host sink call a timer makes for a command runs under the values of the request that armed the timer, without its cancellation, instead of `context.Background()` (issue 810): the OnWithTimedOff expiry and a scene's delayed OnOff, a level or colour transition's steps, Identify's stop at zero, the door lock's auto-relock and a user's expiry, and a thermostat suggestion's re-evaluation a command armed. A timer a host's own call or a restore armed keeps the context that call had.
+- `node`: the command report's automatic cut on a host failure and the OTA reports run their host section sources under the node's lifetime (`node.New`'s context, without its cancellation), as the pair, reachability and startup reports do, instead of `context.Background()` (issue 810).
+- `diagreport`: the public variant keeps a `SectionRef.Path` segment that names an API version (`v` and one to three digits, such as `api/v1/…`); it was hashed as a segment with a digit (issue 810).
+
 ## [0.43.0] — 2026-12-18
 
 After v0.42.0, a minor release: a diagnostic report's host section names the host's own report about the same operation (`diagreport.Section.Ref`), and a device model, paramset or parameter name stays readable in the public variant. No break.

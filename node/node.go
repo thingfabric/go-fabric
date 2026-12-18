@@ -470,6 +470,8 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
 		SessionIntervals: resolvedSessions(cfg.Sessions),
+		// The host's values on every handler's context (issue 810).
+		HandlerContext: cfg.HandlerContext,
 	}, n.logger)
 	if err != nil {
 		return nil, fmt.Errorf("node: bridge: %w", err)

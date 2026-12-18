@@ -154,14 +154,14 @@ func (s *ColorControlServer) moveToHue(ctx context.Context, fields any) error {
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	return s.moveToHueLogic(float64(r.Hue), r.Direction, float64(r.TransitionTime), false)
+	return s.moveToHueLogic(ctx, float64(r.Hue), r.Direction, float64(r.TransitionTime), false)
 }
 
 // moveToHueLogic is matter.js moveToHueLogic: the rate from the distance
 // the direction implies (HueDistance) over TransitionTime, the distance
 // rule carried into the cyclic transition.
-func (s *ColorControlServer) moveToHueLogic(target float64, direction ccdef.DirectionEnum, transitionTime float64, enhanced bool) error {
-	return s.startTransition(s.hueTransition(target, direction, transitionTime, enhanced))
+func (s *ColorControlServer) moveToHueLogic(ctx context.Context, target float64, direction ccdef.DirectionEnum, transitionTime float64, enhanced bool) error {
+	return s.startTransition(ctx, s.hueTransition(target, direction, transitionTime, enhanced))
 }
 
 // hueTransition is the transition moveToHueLogic starts.
@@ -215,7 +215,7 @@ func (s *ColorControlServer) moveHueCommand(ctx context.Context, mode ccdef.Move
 		s.stopHueAndSaturationMovement()
 		return nil
 	}
-	return s.moveHueLogic(mode, rate, enhanced)
+	return s.moveHueLogic(ctx, mode, rate, enhanced)
 }
 
 // setModeFor switches to the hue and saturation mode, enhanced or not.
@@ -227,12 +227,12 @@ func (s *ColorControlServer) setModeFor(ctx context.Context, enhanced bool) erro
 }
 
 // moveHueLogic is matter.js moveHueLogic.
-func (s *ColorControlServer) moveHueLogic(mode ccdef.MoveModeEnum, rate float64, enhanced bool) error {
+func (s *ColorControlServer) moveHueLogic(ctx context.Context, mode ccdef.MoveModeEnum, rate float64, enhanced bool) error {
 	name := propHue
 	if enhanced {
 		name = propEnhancedHue
 	}
-	return s.startTransition(transition.Transition{Name: name, Rate: rate * moveSign(mode, ccdef.MoveModeUp), NoTarget: true})
+	return s.startTransition(ctx, transition.Transition{Name: name, Rate: rate * moveSign(mode, ccdef.MoveModeUp), NoTarget: true})
 }
 
 func (s *ColorControlServer) stepHue(ctx context.Context, fields any) error {
@@ -258,12 +258,12 @@ func (s *ColorControlServer) stepHueCommand(ctx context.Context, mode ccdef.Step
 	if err := s.setModeFor(ctx, enhanced); err != nil {
 		return err
 	}
-	return s.stepHueLogic(mode, step, transitionTime, enhanced)
+	return s.stepHueLogic(ctx, mode, step, transitionTime, enhanced)
 }
 
 // stepHueLogic is matter.js stepHueLogic: StepSize round the wheel from
 // the current hue (addValueWithOverflow), over TransitionTime.
-func (s *ColorControlServer) stepHueLogic(mode ccdef.StepModeEnum, step, transitionTime float64, enhanced bool) error {
+func (s *ColorControlServer) stepHueLogic(ctx context.Context, mode ccdef.StepModeEnum, step, transitionTime float64, enhanced bool) error {
 	name, maxHue := propHue, float64(maxHueValue)
 	if enhanced {
 		name, maxHue = propEnhancedHue, maxEnhancedHueValue
@@ -280,7 +280,7 @@ func (s *ColorControlServer) stepHueLogic(mode ccdef.StepModeEnum, step, transit
 		return transition.AddWithOverflow(current, step*sign, minHueValue, maxHue)
 	}
 	current, _ := s.state().property(name)
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name:       name,
 		Rate:       step / transitionTime * 10 * sign,
 		Target:     target(current),
@@ -303,12 +303,12 @@ func (s *ColorControlServer) moveToSaturation(ctx context.Context, fields any) e
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	return s.moveToSaturationLogic(float64(r.Saturation), float64(r.TransitionTime))
+	return s.moveToSaturationLogic(ctx, float64(r.Saturation), float64(r.TransitionTime))
 }
 
 // moveToSaturationLogic is matter.js moveToSaturationLogic.
-func (s *ColorControlServer) moveToSaturationLogic(target, transitionTime float64) error {
-	return s.startTransition(saturationTransition(target, transitionTime))
+func (s *ColorControlServer) moveToSaturationLogic(ctx context.Context, target, transitionTime float64) error {
+	return s.startTransition(ctx, saturationTransition(target, transitionTime))
 }
 
 // saturationTransition is the transition moveToSaturationLogic starts.
@@ -341,7 +341,7 @@ func (s *ColorControlServer) moveSaturation(ctx context.Context, fields any) err
 		return nil
 	}
 	// matter.js moveSaturationLogic: to the bound in the direction of travel.
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name: propSaturation, Rate: float64(r.Rate) * moveSign(r.MoveMode, ccdef.MoveModeUp), NoTarget: true,
 	})
 }
@@ -366,7 +366,7 @@ func (s *ColorControlServer) stepSaturation(ctx context.Context, fields any) err
 	step := float64(r.StepSize)
 	// The target from the engine's own read (TargetFrom, decision 164).
 	target := func(current float64) float64 { return current + step*sign }
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name: propSaturation, Rate: step / float64(r.TransitionTime) * 10 * sign,
 		Target: target(float64(s.state().saturation)), TargetFrom: target,
 	})
@@ -384,16 +384,16 @@ func (s *ColorControlServer) moveToHueAndSaturation(ctx context.Context, fields 
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	return s.moveToHueAndSaturationLogic(float64(r.Hue), float64(r.Saturation), float64(r.TransitionTime), false)
+	return s.moveToHueAndSaturationLogic(ctx, float64(r.Hue), float64(r.Saturation), float64(r.TransitionTime), false)
 }
 
 // moveToHueAndSaturationLogic is matter.js moveToHueAndSaturationLogic and
 // moveToEnhancedHueAndSaturationLogic: the shortest way round to the hue,
 // then the saturation, over the same TransitionTime.
-func (s *ColorControlServer) moveToHueAndSaturationLogic(hue, saturation, transitionTime float64, enhanced bool) error {
+func (s *ColorControlServer) moveToHueAndSaturationLogic(ctx context.Context, hue, saturation, transitionTime float64, enhanced bool) error {
 	// Both as one command's transitions (matter.js moveToHueAndSaturationLogic
 	// starts them in one transaction): one update, one write.
-	return s.startTransitions(
+	return s.startTransitions(ctx,
 		s.hueTransition(hue, ccdef.DirectionShortest, transitionTime, enhanced),
 		saturationTransition(saturation, transitionTime),
 	)
@@ -410,7 +410,7 @@ func (s *ColorControlServer) enhancedMoveToHue(ctx context.Context, fields any) 
 	if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
 		return err
 	}
-	return s.moveToHueLogic(float64(r.EnhancedHue), r.Direction, float64(r.TransitionTime), true)
+	return s.moveToHueLogic(ctx, float64(r.EnhancedHue), r.Direction, float64(r.TransitionTime), true)
 }
 
 func (s *ColorControlServer) enhancedMoveHue(ctx context.Context, fields any) error {
@@ -441,7 +441,7 @@ func (s *ColorControlServer) enhancedMoveToHueAndSaturation(ctx context.Context,
 	if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
 		return err
 	}
-	return s.moveToHueAndSaturationLogic(float64(r.EnhancedHue), float64(r.Saturation), float64(r.TransitionTime), true)
+	return s.moveToHueAndSaturationLogic(ctx, float64(r.EnhancedHue), float64(r.Saturation), float64(r.TransitionTime), true)
 }
 
 // --- xy (XY) ------------------------------------------------------------------
@@ -458,7 +458,7 @@ func (s *ColorControlServer) moveToColor(ctx context.Context, fields any) error 
 	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
 		return err
 	}
-	return s.moveToColorLogic(float64(r.ColorX), float64(r.ColorY), float64(r.TransitionTime))
+	return s.moveToColorLogic(ctx, float64(r.ColorX), float64(r.ColorY), float64(r.TransitionTime))
 }
 
 // moveToColorLogic is matter.js moveToColorLogic (ColorControlServer.ts:
@@ -466,14 +466,14 @@ func (s *ColorControlServer) moveToColor(ctx context.Context, fields any) error 
 // in TransitionTime, started as one command's transitions so that an
 // immediate move applies both in one update — one write to the
 // ColorWriter with both targets (#84).
-func (s *ColorControlServer) moveToColorLogic(x, y, transitionTime float64) error {
+func (s *ColorControlServer) moveToColorLogic(ctx context.Context, x, y, transitionTime float64) error {
 	// The rates from the engine's own read of x and y (RateFrom), as
 	// hueTransition (R2-P6-conc-1407).
 	toward := func(target float64) func(float64) float64 {
 		return func(current float64) float64 { return (target - current) / transitionTime * 10 }
 	}
 	st := s.state()
-	return s.startTransitions(
+	return s.startTransitions(ctx,
 		transition.Transition{Name: propX, Rate: toward(x)(float64(st.x)), RateFrom: toward(x), Target: x},
 		transition.Transition{Name: propY, Rate: toward(y)(float64(st.y)), RateFrom: toward(y), Target: y},
 	)
@@ -506,7 +506,7 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 	if r.RateY != 0 {
 		ts = append(ts, transition.Transition{Name: propY, Rate: float64(r.RateY), NoTarget: true})
 	}
-	return s.startTransitions(ts...)
+	return s.startTransitions(ctx, ts...)
 }
 
 // stepColor is matter.js stepColor and stepColorLogic: StepX / StepY from
@@ -541,7 +541,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 		step := float64(r.StepY)
 		ts = append(ts, transition.Transition{Name: propY, Rate: step / tt * 10, Target: float64(st.y) + step, TargetFrom: by(step)})
 	}
-	return s.startTransitions(ts...)
+	return s.startTransitions(ctx, ts...)
 }
 
 // --- colour temperature (CT) --------------------------------------------------
@@ -560,14 +560,14 @@ func (s *ColorControlServer) moveToColorTemperature(ctx context.Context, fields 
 	if err := s.setColorMode(ctx, ColorModeColorTemperature); err != nil {
 		return err
 	}
-	return s.moveToColorTemperatureLogic(float64(r.ColorTemperatureMireds), float64(r.TransitionTime))
+	return s.moveToColorTemperatureLogic(ctx, float64(r.ColorTemperatureMireds), float64(r.TransitionTime))
 }
 
 // moveToColorTemperatureLogic is matter.js moveToColorTemperatureLogic.
-func (s *ColorControlServer) moveToColorTemperatureLogic(target, transitionTime float64) error {
+func (s *ColorControlServer) moveToColorTemperatureLogic(ctx context.Context, target, transitionTime float64) error {
 	// Rate from the engine's own read of the current value, see
 	// moveToSaturationLogic.
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name: propColorTemperature, Target: target,
 		RateFrom: func(current float64) float64 { return (target - current) / transitionTime * 10 },
 	})
@@ -610,7 +610,7 @@ func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields an
 	if r.MoveMode != ccdef.MoveModeUp {
 		target = lower
 	}
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name: propColorTemperature, Rate: float64(r.Rate) * moveSign(r.MoveMode, ccdef.MoveModeUp), Target: target,
 	})
 }
@@ -638,7 +638,7 @@ func (s *ColorControlServer) stepColorTemperature(ctx context.Context, fields an
 	sign := moveSign(r.StepMode, ccdef.StepModeUp)
 	// The target from the engine's own read (TargetFrom, decision 164).
 	target := func(current float64) float64 { return cropValue(current+step*sign, lower, upper) }
-	return s.startTransition(transition.Transition{
+	return s.startTransition(ctx, transition.Transition{
 		Name: propColorTemperature, Rate: step / float64(r.TransitionTime) * 10 * sign,
 		Target: target(float64(s.state().mireds)), TargetFrom: target,
 	})
@@ -748,7 +748,7 @@ func (s *ColorControlServer) startColorLoopLogic(ctx context.Context, startHue u
 	if st.loopDirection == uint8(ccdef.ColorLoopDirectionDecrement) {
 		mode = ccdef.MoveModeDown
 	}
-	return s.moveHueLogic(mode, math.Floor(maxEnhancedHueValue/float64(max(st.loopTime, 1))), true)
+	return s.moveHueLogic(ctx, mode, math.Floor(maxEnhancedHueValue/float64(max(st.loopTime, 1))), true)
 }
 
 // stopMoveStep is matter.js stopMoveStep and stopMoveStepLogic: every

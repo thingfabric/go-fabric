@@ -97,11 +97,11 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 			return err
 		}
 		if hasEHue {
-			if err := s.moveToHueLogic(float64(min(ehue>>8, maxHueValue)), ccdef.DirectionShortest, tenths, false); err != nil {
+			if err := s.moveToHueLogic(ctx, float64(min(ehue>>8, maxHueValue)), ccdef.DirectionShortest, tenths, false); err != nil {
 				return err
 			}
 		}
-		return s.moveToSaturationLogic(float64(sat), tenths)
+		return s.moveToSaturationLogic(ctx, float64(sat), tenths)
 	case ColorModeXY:
 		x, okX := values[ccdef.AttrCurrentX]
 		y, okY := values[ccdef.AttrCurrentY]
@@ -111,7 +111,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		if err := s.setEnhancedColorMode(ctx, ColorModeXY); err != nil {
 			return err
 		}
-		return s.moveToColorLogic(float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
+		return s.moveToColorLogic(ctx, float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
 	case ColorModeColorTemperature:
 		ct, ok := values[ccdef.AttrColorTemperatureMireds]
 		if !ok {
@@ -120,7 +120,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		if err := s.setEnhancedColorMode(ctx, ColorModeColorTemperature); err != nil {
 			return err
 		}
-		return s.moveToColorTemperatureLogic(float64(min(ct, uint64(maxTemperatureMireds))), tenths)
+		return s.moveToColorTemperatureLogic(ctx, float64(min(ct, uint64(maxTemperatureMireds))), tenths)
 	case ColorModeEnhancedHueSaturation:
 		if !hasEHue || !hasSat {
 			return nil
@@ -128,7 +128,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
 			return err
 		}
-		return s.moveToHueAndSaturationLogic(float64(ehue), float64(sat), tenths, true)
+		return s.moveToHueAndSaturationLogic(ctx, float64(ehue), float64(sat), tenths, true)
 	}
 	return nil
 }

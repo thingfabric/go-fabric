@@ -133,6 +133,12 @@ type Identify struct {
 type identifyRun struct {
 	stop   chan struct{}
 	exited chan struct{}
+	// ctx is the context the countdown's stop reaches the host under: the
+	// values of the call that started it, without its cancellation —
+	// the host's handler context among them (node.Config.HandlerContext,
+	// issue 810), so a stop a controller's Identify started does not reach
+	// the host context-less.
+	ctx context.Context
 }
 
 // Cluster ID, revision, attribute and command ids: the generated
@@ -436,7 +442,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 	if err != nil {
 		return false, err
 	}
-	i.maybeStartCountdown() //nolint:contextcheck // the countdown outlives the request; its stop call has no request behind it
+	i.maybeStartCountdown(ctx)
 	// A changed IdentifyTime advances DataVersion so DataVersionFilter
 	// evaluation detects the cluster changed.
 	if changed {
@@ -509,7 +515,7 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		if err != nil {
 			return nil, err
 		}
-		i.maybeStartCountdown() //nolint:contextcheck // the countdown outlives the request; its stop call has no request behind it
+		i.maybeStartCountdown(ctx)
 		// DataVersion advances when IdentifyTime moved — one rule with
 		// the attribute write (review II, R2-P6-err-1213).
 		if changed {
@@ -555,14 +561,15 @@ func (i *Identify) MatterDescribe() contract.ClusterDescription {
 // already running. Concurrent callers are serialised by timerMu so
 // only one goroutine is ever active at a time; the goroutine returns
 // when the countdown reaches zero or [Identify.Close] or
-// [Identify.MatterClose] ends it.
-func (i *Identify) maybeStartCountdown() {
+// [Identify.MatterClose] ends it. The stop at zero reaches the host under
+// ctx's values ([identifyRun].ctx).
+func (i *Identify) maybeStartCountdown(ctx context.Context) {
 	i.timerMu.Lock()
 	if i.closed || i.run != nil || i.identifyTime.Load() == 0 {
 		i.timerMu.Unlock()
 		return
 	}
-	r := &identifyRun{stop: make(chan struct{}), exited: make(chan struct{})}
+	r := &identifyRun{stop: make(chan struct{}), exited: make(chan struct{}), ctx: context.WithoutCancel(ctx)}
 	i.run = r
 	i.timerMu.Unlock()
 
@@ -660,7 +667,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// goroutine ends when the host's handler returns.
 	go func() {
 		defer func() { <-op }()
-		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the countdown ended
+		_ = h.MatterIdentify(r.ctx, 0) //nolint:errcheck // nothing to refuse: the countdown ended
 	}()
 	return false, true
 }

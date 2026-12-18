@@ -49,8 +49,8 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	}
 	s.op.Lock()
 	s.timedOn.running, s.delayedOff.running = true, true
-	s.timedOnTick()
-	s.delayedOffTick()
+	s.timedOnTick(context.Background())
+	s.delayedOffTick(context.Background())
 	running := s.timedOn.running || s.delayedOff.running
 	st := s.load()
 	s.op.Unlock()

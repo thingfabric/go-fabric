@@ -36,11 +36,14 @@ type otaRecorder struct {
 func newOTARecorder(n *Node, keep *diagrecord.Keeper) *otaRecorder {
 	rec := &otaRecorder{n: n, keep: keep, queue: newRecorderQueue()}
 	now := n.Clock().Now
+	// The reports run under the node's lifetime, as the pair, reachability
+	// and startup reports do: a host's section source sees node.New's
+	// values on every trigger (issue 810).
 	rec.req = diagrecord.NewOTABook(diagreport.OTASideRequestor, now, func(k diagrecord.OTAKey) {
-		rec.queue.run(func() { _, _ = rec.report(context.Background(), rec.req, k, diagreport.TriggerUpdateEnded) })
+		rec.queue.run(func() { _, _ = rec.report(context.WithoutCancel(n.life), rec.req, k, diagreport.TriggerUpdateEnded) })
 	})
 	rec.prov = diagrecord.NewOTABook(diagreport.OTASideProvider, now, func(k diagrecord.OTAKey) {
-		rec.queue.run(func() { _, _ = rec.report(context.Background(), rec.prov, k, diagreport.TriggerUpdateEnded) })
+		rec.queue.run(func() { _, _ = rec.report(context.WithoutCancel(n.life), rec.prov, k, diagreport.TriggerUpdateEnded) })
 	})
 	return rec
 }
