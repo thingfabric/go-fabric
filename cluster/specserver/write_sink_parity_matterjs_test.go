@@ -109,7 +109,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 	}
 	v, _ := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition)
 	c, _ := v.(uint8)
-	return k.srv.Set(hepa.AttrCondition, c+1)
+	return k.srv.Set(context.Background(), hepa.AttrCondition, c+1)
 }
 
 // TestWriteCommitNamesTheSiblingItsSinkMoves (review II, Fable read
@@ -142,7 +142,7 @@ func (k *panickingSiblingSink) MatterWriteAttribute(_ context.Context, attrID da
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
-	if err := k.srv.Set(hepa.AttrCondition, uint8(7)); err != nil {
+	if err := k.srv.Set(context.Background(), hepa.AttrCondition, uint8(7)); err != nil {
 		return err
 	}
 	panic("sink fails after it moved a sibling")
@@ -158,7 +158,7 @@ func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	sk.srv = srv
 	var told []datatype.AttributeID
-	srv.OnAttributeChange(func(ch contract.Change) { told = append(told, ch.Attributes...) })
+	srv.OnAttributeChange(func(_ context.Context, ch contract.Change) { told = append(told, ch.Attributes...) })
 	v0 := srv.MatterDataVersion()
 	func() {
 		defer func() { _ = recover() }()
@@ -172,7 +172,7 @@ func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	}
 	// The window is open again: a Set outside any write advances.
 	v1 := srv.MatterDataVersion()
-	if err := srv.Set(hepa.AttrCondition, uint8(9)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(9)); err != nil {
 		t.Fatal(err)
 	}
 	if srv.MatterDataVersion() == v1 {

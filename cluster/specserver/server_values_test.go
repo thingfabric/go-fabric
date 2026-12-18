@@ -62,11 +62,11 @@ func TestServerListAndStructConstraints(t *testing.T) {
 		{"not a list", "x"},
 		{"entries not structs", []int{1}},
 	} {
-		if err := srv.Set(hepa.AttrReplacementProductList, c.value); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := srv.Set(context.Background(), hepa.AttrReplacementProductList, c.value); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	if err := srv.Set(hepa.AttrReplacementProductList, slices.Repeat(products, 5)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrReplacementProductList, slices.Repeat(products, 5)); err != nil {
 		t.Errorf("five entries: %v", err)
 	}
 	if _, err := srv.CheckValue(0x30, nil, nil); statusOf(err) != contract.StatusUnsupportedAttribute {

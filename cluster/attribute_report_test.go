@@ -4,6 +4,7 @@
 package cluster_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -24,19 +25,19 @@ func TestAttributeChangesTwoViews(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
 	var got []string
-	record := func(name string) func(contract.Change) {
-		return func(ch contract.Change) { got = append(got, name+ch.Origin.String()) }
+	record := func(name string) func(context.Context, contract.Change) {
+		return func(_ context.Context, ch contract.Change) { got = append(got, name+ch.Origin.String()) }
 	}
 	unChange := c.OnAttributeChange(record("change:"))
 	unReport := c.OnAttributeReport(record("report:"))
-	c.NotifyFrom(contract.OriginHostSet, 1)
-	c.ChangedFrom(contract.OriginCommand, 1)
-	c.ReportFrom(contract.OriginControllerWrite, 1)
-	c.ChangedFrom(contract.OriginCommand) // an empty list tells nobody
+	c.NotifyFrom(t.Context(), contract.OriginHostSet, 1)
+	c.ChangedFrom(t.Context(), contract.OriginCommand, 1)
+	c.ReportFrom(t.Context(), contract.OriginControllerWrite, 1)
+	c.ChangedFrom(t.Context(), contract.OriginCommand) // an empty list tells nobody
 	unChange()
 	unReport()
 	unReport()
-	c.NotifyFrom(contract.OriginHostSet, 2)
+	c.NotifyFrom(t.Context(), contract.OriginHostSet, 2)
 	want := []string{"change:host set", "report:host set", "change:command", "report:controller write"}
 	if !slices.Equal(got, want) {
 		t.Errorf("calls %v, want %v", got, want)

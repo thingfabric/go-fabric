@@ -3,6 +3,8 @@
 
 package contract
 
+import "context"
+
 // Metrics is the port a host implements to receive the module's
 // operational counters and gauges: a Prometheus or OpenTelemetry adapter,
 // the stdlib expvar one the module ships
@@ -19,11 +21,18 @@ package contract
 // concurrent use and must not block: a slow Counter delays the datagram
 // that triggered it. A nil Metrics records nothing at the cost of a nil
 // check.
+//
+// ctx is the context of the work that observed the event: a controller
+// request's for what a request counts, without its cancellation and
+// deadline ([context.WithoutCancel]), and otherwise the run's (the
+// session table, a subscription's run, the MRP pump) — the values a
+// host's HandlerContext hook put on it, which an exemplar or a trace link
+// reads. An implementation reads values from it and never waits on it.
 type Metrics interface {
 	// Counter adds delta (at least one) to the monotonic counter name.
-	Counter(name string, delta int64)
+	Counter(ctx context.Context, name string, delta int64)
 	// Gauge sets the gauge name to value, the current level.
-	Gauge(name string, value int64)
+	Gauge(ctx context.Context, name string, value int64)
 }
 
 // The named metric set. The names are spec-near — the Matter terms for

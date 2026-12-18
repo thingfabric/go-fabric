@@ -34,7 +34,7 @@ var setIsOneCommitNotPerformable = map[string]string{
 	"*valve.Server":                  "SetAttributes refuses every attribute: the state is the StateSource's (cluster/valve/typed.go)",
 }
 
-// setters is every SetAttributes(specserver.Patch) error method declared
+// setters is every SetAttributes(context.Context, specserver.Patch) error method declared
 // in a non-test file under root, as "*pkg.Type" (the receiver's type, as
 // %T prints a pointer to it) → its directory. The scan reads the syntax
 // tree — the method's name and signature — so a parameter's name or the
@@ -75,17 +75,17 @@ func isPatch(e ast.Expr) bool {
 }
 
 // setterRecv is the receiver type name of decl when it is a method
-// SetAttributes(specserver.Patch) error.
+// SetAttributes(context.Context, specserver.Patch) error.
 func setterRecv(decl ast.Decl) (string, bool) {
 	fn, ok := decl.(*ast.FuncDecl)
 	if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 || fn.Name.Name != "SetAttributes" {
 		return "", false
 	}
 	params, results := fn.Type.Params.List, fn.Type.Results
-	if len(params) != 1 || len(params[0].Names) > 1 || results == nil || len(results.List) != 1 || len(results.List[0].Names) > 1 {
+	if len(params) != 2 || len(params[0].Names) > 1 || len(params[1].Names) > 1 || results == nil || len(results.List) != 1 || len(results.List[0].Names) > 1 {
 		return "", false
 	}
-	if !isPatch(params[0].Type) || !isIdent(results.List[0].Type, "error") {
+	if !isContext(params[0].Type) || !isPatch(params[1].Type) || !isIdent(results.List[0].Type, "error") {
 		return "", false
 	}
 	recv := fn.Recv.List[0].Type
@@ -100,6 +100,12 @@ func setterRecv(decl ast.Decl) (string, bool) {
 		return "", false
 	}
 	return id.Name, true
+}
+
+// isContext reports whether e is context.Context.
+func isContext(e ast.Expr) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	return ok && isIdent(sel.X, "context") && sel.Sel.Name == "Context"
 }
 
 func isIdent(e ast.Expr, name string) bool {
@@ -207,14 +213,15 @@ func TestEverySetterIsHeldToOneCommit(t *testing.T) {
 func TestSetterScanReadsTheSignature(t *testing.T) {
 	t.Parallel()
 	src := `package p
-func (s *A) SetAttributes(p specserver.Patch) error { return nil }
-func (B) SetAttributes(Patch) error { return nil }
-func (s *G[T]) SetAttributes(x specserver.Patch) error { return nil }
-func (s *C) SetAttributes(p specserver.Patch) {}
-func (s *D) SetAttributes(v map[datatype.AttributeID]any) error { return nil }
+func (s *A) SetAttributes(ctx context.Context, p specserver.Patch) error { return nil }
+func (B) SetAttributes(context.Context, Patch) error { return nil }
+func (s *G[T]) SetAttributes(_ context.Context, x specserver.Patch) error { return nil }
+func (s *C) SetAttributes(ctx context.Context, p specserver.Patch) {}
+func (s *D) SetAttributes(ctx context.Context, v map[datatype.AttributeID]any) error { return nil }
 func (s *E) SetAttributes(ctx int, p specserver.Patch) error { return nil }
-func (s *F) Set(p specserver.Patch) error { return nil }
-func SetAttributes(p specserver.Patch) error { return nil }
+func (s *H) SetAttributes(p specserver.Patch) error { return nil }
+func (s *F) Set(ctx context.Context, p specserver.Patch) error { return nil }
+func SetAttributes(ctx context.Context, p specserver.Patch) error { return nil }
 `
 	f, err := parser.ParseFile(token.NewFileSet(), "p.go", src, 0)
 	if err != nil {

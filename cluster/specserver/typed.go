@@ -30,12 +30,18 @@ import (
 
 // The optional interfaces a typed server reaches the server's own methods
 // through. [*Server] implements all four.
+//
+// SetAttributes, RestoreAttributes and EmitEvent are host calls that
+// change module state (concept v15 class A): ctx is the host's, first,
+// and an implementation enters it as every such call does
+// (internal/hostcall.Enter) — cancel-free, every module request value
+// masked — before any of its work sees it. None of them is abortable.
 type (
 	// AttributeSetter is a server the host sets attributes of, all or
 	// nothing ([Server.SetAttributes]): the attributes a [Patch] — the
 	// cluster's generated Patch — sets, the form a [Tx] takes too.
 	AttributeSetter interface {
-		SetAttributes(patch Patch) error
+		SetAttributes(ctx context.Context, patch Patch) error
 	}
 	// Restorer is a server that takes back the values a store kept of
 	// its nonvolatile attributes across a restart, once, after its
@@ -45,7 +51,7 @@ type (
 	// streams — or where its construction applied a start-up rule to
 	// values the restore replaces (OnOff's StartUpOnOff). All or nothing.
 	Restorer interface {
-		RestoreAttributes(patch Patch) error
+		RestoreAttributes(ctx context.Context, patch Patch) error
 	}
 	// CommandRegistrar is a server that takes command handlers. The
 	// host's handler is the whole command method: once registered, the
@@ -64,7 +70,7 @@ type (
 	// endpoint it is mounted on ([Server.EmitEvent]): the call the
 	// generated typed server's Record<Event> makes.
 	EventEmitting interface {
-		EmitEvent(eventID datatype.EventID, data any) error
+		EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error
 	}
 	// BeforeWriteSetter is a server that takes the host's write veto
 	// ([Server.SetBeforeWrite]): consulted behind the server's own rules
@@ -102,13 +108,13 @@ type Patch interface {
 // SetPatch sets the attributes a generated Patch sets
 // ([Patch.AttributeValues]) on srv, all or nothing as its
 // SetAttributes sets them; [ErrNotSettable] for a server that is no
-// [AttributeSetter].
-func SetPatch(srv contract.ClusterServer, patch Patch) error {
+// [AttributeSetter]. ctx is the host's ([AttributeSetter]).
+func SetPatch(ctx context.Context, srv contract.ClusterServer, patch Patch) error {
 	setter, ok := srv.(AttributeSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
 	}
-	return setter.SetAttributes(patch)
+	return setter.SetAttributes(ctx, patch)
 }
 
 // StateOf returns the generated State S of srv: each field the value srv
@@ -123,12 +129,17 @@ func SetPatch(srv contract.ClusterServer, patch Patch) error {
 // a SetAttributes that sets two attributes is seen whole or not at all,
 // never one of them beside the other's value from the store before. A
 // [Source] answers at the read, as MatterRead asks it.
+//
+// The read reaches the [Source] — a provider the host may answer with I/O
+// — so it takes the caller's ctx, first, with its cancellation (concept
+// v15 §E, decision A12): the Source reads under it, with the internal
+// subject in place of any accessing one.
 func StateOf[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer) S {
+}](ctx context.Context, srv contract.ClusterServer) S {
 	var st S
-	P(&st).FromAttributeValues(localRead(srv))
+	P(&st).FromAttributeValues(localRead(ctx, srv))
 	return st
 }
 
@@ -136,9 +147,9 @@ func StateOf[S any, P interface {
 func stateWith[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
+}](ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID, value any) S {
 	var st S
-	read := localRead(srv)
+	read := localRead(ctx, srv)
 	P(&st).FromAttributeValues(func(id datatype.AttributeID) (any, bool) {
 		if id == attrID {
 			return value, true
@@ -148,15 +159,15 @@ func stateWith[S any, P interface {
 	return st
 }
 
-// localRead is the read of a State over srv: a *[Server]'s
-// [Server.snapshotRead], any other server's MatterRead per attribute.
-//
-//nolint:contextcheck // a local read with no request behind it: no accessing fabric may filter what it sees
-func localRead(srv contract.ClusterServer) func(datatype.AttributeID) (any, bool) {
+// localRead is the read of a State over srv under ctx: a *[Server]'s
+// [Server.snapshotRead], any other server's MatterRead per attribute. It
+// reads as a local actor does, with the internal subject in place of any
+// accessing one: no accessing fabric may filter what it sees.
+func localRead(ctx context.Context, srv contract.ClusterServer) func(datatype.AttributeID) (any, bool) {
+	ctx = contract.WithSubject(ctx, contract.InternalSubject())
 	if s, ok := srv.(*Server); ok {
-		return s.snapshotRead()
+		return s.snapshotRead(ctx)
 	}
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	return func(id datatype.AttributeID) (any, bool) { return srv.MatterRead(ctx, id) }
 }
 
@@ -167,14 +178,22 @@ func localRead(srv contract.ClusterServer) func(datatype.AttributeID) (any, bool
 // [contract.ChangeNotifier] with every attribute it reports and
 // [contract.OriginUnknown] — the switch of device.Device.OnChanged. It returns the unsubscribe function; a server
 // that notifies nothing never calls fn.
+//
+// fn takes the context of the change, first, as [Changes] hands it on —
+// matter.js hands every `$Changed` observer the change's context
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at db91886c)
+// and emits it after the commit (state/managed/Datasource.ts:1512-1533).
+// The state is read under that context. Which context it is, is stated
+// on [contract.AttributeChangeNotifier]: a request's without its
+// cancellation, a host's as entered, a timer's arming values.
 func OnChanged[S any, P interface {
 	*S
 	spec.StateReader
-}](srv contract.ClusterServer, fn func(state S, change contract.Change)) (unsubscribe func()) {
+}](srv contract.ClusterServer, fn func(ctx context.Context, state S, change contract.Change)) (unsubscribe func()) {
 	if fn == nil {
 		return func() {}
 	}
-	return Changes(srv, func(c contract.Change) { fn(StateOf[S, P](srv), c) })
+	return Changes(srv, func(ctx context.Context, c contract.Change) { fn(ctx, StateOf[S, P](ctx, srv), c) })
 }
 
 // Changes calls fn with every change srv reports, inline: through its
@@ -182,13 +201,23 @@ func OnChanged[S any, P interface {
 // [contract.ChangeNotifier] with every attribute it reports and
 // [contract.OriginUnknown]. It returns the unsubscribe
 // function; a server that notifies nothing never calls fn.
-func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe func()) {
+//
+// fn takes the change's context, first: the one the server's notifier
+// hands its listeners, without its cancellation and deadline — stripped
+// by the server's notify seam for an [contract.AttributeChangeNotifier],
+// here for a host's [contract.ChangeNotifier], whose context the host
+// gives (invariant I: a host's context never ends the module's work).
+func Changes(srv contract.ClusterServer, fn func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	switch n := srv.(type) {
 	case contract.AttributeChangeNotifier:
 		return n.OnAttributeChange(fn)
 	case contract.ChangeNotifier:
-		return n.OnMatterValueChanged(func() {
-			fn(contract.Change{Attributes: srv.MatterDescribe().Reportable, Origin: contract.OriginUnknown})
+		//nolint:contextcheck // a host notifier's nil context is the background one; any other is inherited
+		return n.OnMatterValueChanged(func(ctx context.Context) {
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			fn(context.WithoutCancel(ctx), contract.Change{Attributes: srv.MatterDescribe().Reportable, Origin: contract.OriginUnknown})
 		})
 	default:
 		return func() {}
@@ -202,16 +231,23 @@ func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe 
 // not added delivers nothing (by_design
 // BD-Matter-AsyncCallbacks-OnlyWhileAdded). It returns the unsubscribe
 // function.
+//
+// fn takes the context captured when the server reported the change,
+// first — without its cancellation, queued with the state and the change
+// (concept v15 §D): the queue owns the delivery, so nothing of the
+// request ends it, and fn sees the values of the request that made the
+// change however much later it runs.
 func OnChangedAsync[S any, P interface {
 	*S
 	spec.StateReader
-}](w Wrapper, fn func(state S, change contract.Change)) (unsubscribe func()) {
+}](w Wrapper, fn func(ctx context.Context, state S, change contract.Change)) (unsubscribe func()) {
 	if w.queue == nil || fn == nil {
 		return func() {}
 	}
 	q := w.queue
-	return OnChanged[S, P](w.srv, func(state S, change contract.Change) {
-		q.Enqueue(func() { fn(state, change) })
+	return OnChanged[S, P](w.srv, func(ctx context.Context, state S, change contract.Change) {
+		ctx = context.WithoutCancel(ctx)
+		q.Enqueue(func() { fn(ctx, state, change) })
 	})
 }
 
@@ -233,7 +269,7 @@ func OnWrite[S any, P interface {
 		return nil
 	}
 	setter.SetBeforeWrite(func(ctx context.Context, attrID datatype.AttributeID, value any) error {
-		return fn(ctx, stateWith[S, P](srv, attrID, value), attrID)
+		return fn(ctx, stateWith[S, P](ctx, srv, attrID, value), attrID)
 	})
 	return nil
 }

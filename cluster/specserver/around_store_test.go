@@ -36,28 +36,28 @@ var aroundStorePaths = map[string]struct {
 	store  func(srv *specserver.Server) error
 }{
 	"Server.Set": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
-		return srv.Set(hepa.AttrCondition, uint8(41))
+		return srv.Set(context.Background(), hepa.AttrCondition, uint8(41))
 	}},
 	"Server.SetAttributes": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
-		return srv.SetAttributes(hepa.Patch{Condition: new(uint8(41))})
+		return srv.SetAttributes(context.Background(), hepa.Patch{Condition: new(uint8(41))})
 	}},
 	"Server.SetAttributesFrom": {specserver.StoreSet, contract.OriginCommand, hepa.AttrCondition, func(srv *specserver.Server) error {
-		return srv.SetAttributesFrom(contract.OriginCommand, hepa.Patch{Condition: new(uint8(41))})
+		return srv.SetAttributesFrom(context.Background(), contract.OriginCommand, hepa.Patch{Condition: new(uint8(41))})
 	}},
 	"Server.SetAttributesKept": {specserver.StoreSet, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
-		return srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() {})
+		return srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() {})
 	}},
 	"Server.MatterWrite": {specserver.StoreWrite, contract.OriginControllerWrite, hepa.AttrLastChangedTime, func(srv *specserver.Server) error {
 		_, err := srv.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrLastChangedTime, uint32(1000))
 		return err
 	}},
 	"Tx.SetAttributes": {specserver.StoreTx, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributes(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))})
 	}},
 	"Tx.SetAttributesKept": {specserver.StoreTx, contract.OriginHostSet, hepa.AttrCondition, func(srv *specserver.Server) error {
-		tx := srv.Begin()
+		tx := srv.Begin(context.Background())
 		defer tx.Commit()
 		return tx.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() {})
 	}},
@@ -147,14 +147,14 @@ func TestAroundStoreRefuses(t *testing.T) {
 		return nil
 	}})
 	told := 0
-	srv.OnAttributeChange(func(contract.Change) { told++ })
-	if err := srv.Set(hepa.AttrCondition, uint8(42)); !errors.Is(err, refused) {
+	srv.OnAttributeChange(func(context.Context, contract.Change) { told++ })
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(42)); !errors.Is(err, refused) {
 		t.Fatalf("Set = %v, want the reaction's refusal", err)
 	}
 	if v, _ := srv.Value(hepa.AttrCondition); v != uint8(40) || told != 0 {
 		t.Fatalf("after a refusal: Condition %v, told %d; want 40 and none", v, told)
 	}
-	if err := srv.Set(hepa.AttrCondition, uint8(41)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(41)); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.Value(hepa.AttrCondition); v != uint8(41) || told != 1 {
@@ -174,7 +174,7 @@ func TestAroundStoreCannotReportUnstored(t *testing.T) {
 		srv := hepaServer(t, specserver.Config{AroundStore: func(context.Context, specserver.StoreCall, func(func(specserver.Siblings)) error) error {
 			return nil
 		}})
-		if err := srv.Set(hepa.AttrCondition, uint8(41)); !errors.Is(err, specserver.ErrNotStored) {
+		if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(41)); !errors.Is(err, specserver.ErrNotStored) {
 			t.Errorf("Set = %v although the reaction did not store, want ErrNotStored", err)
 		}
 		if changed, err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(1000)); !errors.Is(err, specserver.ErrNotStored) {
@@ -190,7 +190,7 @@ func TestAroundStoreCannotReportUnstored(t *testing.T) {
 			_ = store(nil)
 			return nil
 		}})
-		if err := srv.Set(hepa.AttrCondition, uint8(101)); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := srv.Set(context.Background(), hepa.AttrCondition, uint8(101)); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("Set of an out-of-range value = %v, want store's ErrInvalidValue", err)
 		}
 		if v, _ := srv.Value(hepa.AttrCondition); v != uint8(40) {
@@ -204,7 +204,7 @@ func TestAroundStoreCannotReportUnstored(t *testing.T) {
 			_ = store(nil)
 			return own
 		}})
-		err := srv.Set(hepa.AttrCondition, uint8(101))
+		err := srv.Set(context.Background(), hepa.AttrCondition, uint8(101))
 		if !errors.Is(err, own) || !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("Set = %v, want the reaction's error and store's", err)
 		}
@@ -220,15 +220,15 @@ func TestAroundStoreKeepOrder(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{AroundStore: func(_ context.Context, _ specserver.StoreCall, store func(func(specserver.Siblings)) error) error {
 		return store(func(specserver.Siblings) { order = append(order, "reaction") })
 	}})
-	srv.OnAttributeChange(func(contract.Change) { order = append(order, "told") })
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() { order = append(order, "keep") }); err != nil {
+	srv.OnAttributeChange(func(context.Context, contract.Change) { order = append(order, "told") })
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(41))}, func() { order = append(order, "keep") }); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"keep", "reaction", "told"}; !slices.Equal(order, want) {
 		t.Fatalf("order %v, want %v", order, want)
 	}
 	order = nil
-	if err := srv.SetAttributesKept(contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, func() { order = append(order, "keep") }); err == nil {
+	if err := srv.SetAttributesKept(context.Background(), contract.OriginHostSet, hepa.Patch{Condition: new(uint8(101))}, func() { order = append(order, "keep") }); err == nil {
 		t.Fatal("an out-of-range Set succeeded")
 	}
 	if len(order) != 0 {

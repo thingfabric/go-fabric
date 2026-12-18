@@ -38,10 +38,18 @@ func TestChangesOmittedIsNotReported(t *testing.T) {
 	}
 	var mu sync.Mutex
 	var changed, reported []datatype.AttributeID
-	srv.OnAttributeChange(func(c contract.Change) { mu.Lock(); changed = append(changed, c.Attributes...); mu.Unlock() })
-	srv.OnAttributeReport(func(c contract.Change) { mu.Lock(); reported = append(reported, c.Attributes...); mu.Unlock() })
+	srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+		mu.Lock()
+		changed = append(changed, c.Attributes...)
+		mu.Unlock()
+	})
+	srv.OnAttributeReport(func(_ context.Context, c contract.Change) {
+		mu.Lock()
+		reported = append(reported, c.Attributes...)
+		mu.Unlock()
+	})
 	v0 := srv.MatterDataVersion()
-	if err := srv.SetAttributes(specbase.Values{eth.AttrPacketRxCount: uint64(5), eth.AttrPhyRate: eth.PHYRateRate1G}); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values{eth.AttrPacketRxCount: uint64(5), eth.AttrPhyRate: eth.PHYRateRate1G}); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()

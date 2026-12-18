@@ -20,6 +20,7 @@
 package specserver_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -178,7 +179,7 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.Set(0, []strayWidget{{Id: one}}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := srv.Set(context.Background(), 0, []strayWidget{{Id: one}}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("Set = %v, want ErrInvalidValue", err)
 		}
 	})

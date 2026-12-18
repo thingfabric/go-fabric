@@ -30,7 +30,7 @@ func TestValidateWriteUnwrapsANamedScalar(t *testing.T) {
 	if v, _ := srv.Value(hepa.AttrLastChangedTime); v != uint32(1000) {
 		t.Errorf("stored LastChangedTime = %#v, want uint32(1000)", v)
 	}
-	if err := srv.Set(hepa.AttrLastChangedTime, namedEpoch(2000)); err != nil {
+	if err := srv.Set(context.Background(), hepa.AttrLastChangedTime, namedEpoch(2000)); err != nil {
 		t.Errorf("Set(LastChangedTime, namedEpoch(2000)) = %v, want nil", err)
 	}
 }

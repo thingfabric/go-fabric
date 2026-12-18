@@ -27,6 +27,7 @@
 package changetx
 
 import (
+	"context"
 	"slices"
 	"sync"
 
@@ -37,19 +38,22 @@ import (
 // Notifier is the listener set a [Tx] tells: the server's
 // cluster.AttributeChanges.
 type Notifier interface {
-	NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
-	ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
-	ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID)
+	NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
+	ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
+	ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 }
 
 // Tx is the collector of one host set, bound to the [Notifier] of the
-// server whose set it is. [Begin] makes one that collects; [Now] one that
+// server whose set it is, and to the context of that set. [Begin] makes one that collects; [Now] one that
 // tells every notification at once, the form a setter is handed outside a
 // host set. A Tx is used by the call that made it; it is safe for
 // concurrent use only so that a setter that wrongly kept it past the close
 // cannot lose a notification: once closed, a Tx tells at once.
 type Tx struct {
 	n Notifier
+	// ctx is the host set's, which [Tx.Close] tells what it collected
+	// under; nil for a [Now] Tx.
+	ctx context.Context
 
 	// mu guards open, groups, before, keys and after.
 	mu     sync.Mutex
@@ -67,8 +71,11 @@ type group struct {
 	changed, reported []datatype.AttributeID
 }
 
-// Begin is a Tx that collects what it is told until [Tx.Close].
-func Begin(n Notifier) *Tx { return &Tx{n: n, open: true} }
+// Begin is a Tx that collects what it is told until [Tx.Close], for the
+// host set whose context is ctx: [Tx.Close] tells the listeners under it,
+// whatever context a setter handed the collected notification. One host
+// set is one call with one context, so every setter's is the set's.
+func Begin(ctx context.Context, n Notifier) *Tx { return &Tx{n: n, ctx: ctx, open: true} }
 
 // Now is a Tx that collects nothing: every notification is told to n at
 // once, an [Tx.After] function runs at once, and [Tx.Close] does nothing.
@@ -95,25 +102,26 @@ func (t *Tx) Collects(n Notifier) bool {
 }
 
 // NotifyFrom tells the change and the report listeners that attrIDs
-// changed, from origin: collected while t is open, at once otherwise.
-func (t *Tx) NotifyFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
+// changed, from origin: collected while t is open — told under the set's
+// context at [Tx.Close] —, at once under ctx otherwise.
+func (t *Tx) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, true, true) {
-		t.n.NotifyFrom(origin, attrIDs...)
+		t.n.NotifyFrom(ctx, origin, attrIDs...)
 	}
 }
 
 // ChangedFrom tells the change listeners alone that attrIDs changed — a
 // quieter attribute's change, whose report waits for its throttle.
-func (t *Tx) ChangedFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
+func (t *Tx) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, true, false) {
-		t.n.ChangedFrom(origin, attrIDs...)
+		t.n.ChangedFrom(ctx, origin, attrIDs...)
 	}
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed.
-func (t *Tx) ReportFrom(origin contract.Origin, attrIDs ...datatype.AttributeID) {
+func (t *Tx) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
 	if !t.collect(origin, attrIDs, false, true) {
-		t.n.ReportFrom(origin, attrIDs...)
+		t.n.ReportFrom(ctx, origin, attrIDs...)
 	}
 }
 
@@ -176,7 +184,8 @@ func (t *Tx) After(fn func()) {
 	t.mu.Unlock()
 }
 
-// Close tells what t collected, once: the [Tx.Before] functions, then
+// Close tells what t collected, once, under the context of the set
+// ([Begin]): the [Tx.Before] functions, then
 // every origin's change listeners one [contract.Change] of the ids
 // collected for them — ascending, each once — in the order the origins
 // first came, then every origin's report listeners one of theirs, then
@@ -201,12 +210,12 @@ func (t *Tx) Close() {
 	steps := slices.Clone(before)
 	for _, g := range groups {
 		if ids := sorted(g.changed); len(ids) > 0 {
-			steps = append(steps, func() { t.n.ChangedFrom(g.origin, ids...) })
+			steps = append(steps, func() { t.n.ChangedFrom(t.ctx, g.origin, ids...) })
 		}
 	}
 	for _, g := range groups {
 		if ids := sorted(g.reported); len(ids) > 0 {
-			steps = append(steps, func() { t.n.ReportFrom(g.origin, ids...) })
+			steps = append(steps, func() { t.n.ReportFrom(t.ctx, g.origin, ids...) })
 		}
 	}
 	steps = append(steps, after...)

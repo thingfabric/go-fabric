@@ -4,6 +4,7 @@
 package cluster_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -19,22 +20,60 @@ func TestAttributeChangesNotifiesInOrderAndUnsubscribes(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
 	var got []string
-	unA := c.OnAttributeChange(func(change contract.Change) {
+	unA := c.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		got = append(got, "a"+string(rune('0'+ids[0])))
 	})
-	c.OnAttributeChange(func(change contract.Change) {
+	c.OnAttributeChange(func(_ context.Context, change contract.Change) {
 		ids := change.Attributes
 		ids[0] = 9 // a listener's slice is its own
 		got = append(got, "b")
 	})
-	c.Notify()
-	c.Notify(1)
+	c.Notify(t.Context())
+	c.Notify(t.Context(), 1)
 	unA()
 	unA()
-	c.Notify(2)
+	c.Notify(t.Context(), 2)
 	if want := []string{"a1", "b", "b"}; !slices.Equal(got, want) {
 		t.Errorf("calls %v, want %v", got, want)
+	}
+}
+
+// ctxKey is a host value the change's context carries.
+type ctxKey struct{}
+
+// TestAttributeChangesStripsCancellationOnce: every listener gets the
+// change's context with its values and without its cancellation and
+// deadline — stripped at the notify seam, so a cancelled request never
+// keeps a committed change from its listeners (concept v15 §D) — and a
+// nil context arrives as a background one.
+func TestAttributeChangesStripsCancellationOnce(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	var got []context.Context
+	c.OnAttributeChange(func(ctx context.Context, _ contract.Change) { got = append(got, ctx) })
+	c.OnAttributeReport(func(ctx context.Context, _ contract.Change) { got = append(got, ctx) })
+	ctx, cancel := context.WithTimeout(context.WithValue(t.Context(), ctxKey{}, "surface"), time.Hour)
+	cancel()
+	c.NotifyFrom(ctx, contract.OriginCommand, 1)
+	//nolint:staticcheck // a nil context is what the guard is for
+	c.ReportFrom(nil, contract.OriginCommand, 1)
+	if len(got) != 3 {
+		t.Fatalf("%d calls, want 3", len(got))
+	}
+	for i, ctx := range got[:2] {
+		if ctx.Err() != nil || ctx.Done() != nil {
+			t.Errorf("listener %d: the context carries the cancellation", i)
+		}
+		if _, ok := ctx.Deadline(); ok {
+			t.Errorf("listener %d: the context carries the deadline", i)
+		}
+		if ctx.Value(ctxKey{}) != "surface" {
+			t.Errorf("listener %d: the context lost the host's value", i)
+		}
+	}
+	if got[2] == nil {
+		t.Error("a nil context reached a listener")
 	}
 }
 
