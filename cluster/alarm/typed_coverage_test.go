@@ -22,17 +22,17 @@ import (
 // notifyingDevice is a host alarm whose source pushes its changes.
 type notifyingDevice struct {
 	*device
-	cbs []func()
+	cbs []func(context.Context)
 }
 
-func (n *notifyingDevice) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+func (n *notifyingDevice) OnMatterValueChanged(cb func(context.Context)) (unsubscribe func()) {
 	n.cbs = append(n.cbs, cb)
 	return func() { n.cbs = nil }
 }
 
 func (n *notifyingDevice) fire() {
 	for _, cb := range slices.Clone(n.cbs) {
-		cb()
+		cb(context.Background())
 	}
 }
 
@@ -41,10 +41,10 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	t.Parallel()
 
 	srv := newFull(t, &device{})
-	if err := srv.SetAttributes(specbase.Values(nil)); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(nil)); err != nil {
 		t.Errorf("SetAttributes(specbase.Values(nil)) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(specbase.Values{smokedef.AttrDeviceMuted: uint8(1)})
+	err := srv.SetAttributes(context.Background(), specbase.Values{smokedef.AttrDeviceMuted: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -101,13 +101,13 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 	}
 	// Without an emitter a served event is not emitted: the server is not
 	// in the topology.
-	if err := srv.EmitEvent(smokedef.EventLowBattery, nil); !errors.Is(err, specserver.ErrNotMounted) {
+	if err := srv.EmitEvent(context.Background(), smokedef.EventLowBattery, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(3)
-	if err := srv.EmitEvent(smokedef.EventLowBattery, "data"); err != nil {
+	if err := srv.EmitEvent(context.Background(), smokedef.EventLowBattery, "data"); err != nil {
 		t.Fatalf("Emit(LowBattery) = %v", err)
 	}
 	got := rec.take()
@@ -115,7 +115,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 		t.Errorf("emitted %+v, want one LowBattery on endpoint 3", got)
 	}
 	// SmokeAlarm needs the SMOKE feature, which this server lacks.
-	if err := srv.EmitEvent(smokedef.EventSmokeAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
+	if err := srv.EmitEvent(context.Background(), smokedef.EventSmokeAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(SmokeAlarm) = %v, want ErrNotEmitted", err)
 	}
 	if got := rec.take(); len(got) != 0 {
@@ -176,7 +176,7 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 
 	var atCallback []datatype.EventID
 	notified := 0
-	unsub := srv.OnMatterValueChanged(func() {
+	unsub := srv.OnMatterValueChanged(func(_ context.Context) {
 		notified++
 		atCallback = ids(rec.take())
 	})
@@ -202,7 +202,7 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	// A source that pushes nothing never calls back.
 	plain := newFull(t, &device{})
 	called := false
-	plain.OnMatterValueChanged(func() { called = true })()
+	plain.OnMatterValueChanged(func(_ context.Context) { called = true })()
 	if called {
 		t.Error("callback ran for a source without a notifier")
 	}

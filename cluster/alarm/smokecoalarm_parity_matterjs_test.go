@@ -192,9 +192,9 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 			InterconnectSmokeAlarm: sdef.AlarmStateWarning, InterconnectCoAlarm: sdef.AlarmStateWarning, TestInProgress: true,
 		}
 	})
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	d.set(func(s *sdef.State) { *s = sdef.State{} })
-	srv.Refresh()
+	srv.Refresh(context.Background())
 	seen := map[uint32]bool{}
 	for _, e := range rec.take() {
 		seen[uint32(e.event)] = true

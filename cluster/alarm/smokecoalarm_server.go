@@ -53,6 +53,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // DeviceTypeSmokeCoAlarm is the device type the cluster is mandatory on
@@ -324,7 +325,7 @@ func New(cfg Config) (*Server, error) {
 // SetAttributes implements specserver.AttributeSetter: every attribute is the
 // StateSource's — the host changes the alarm there and notifies through
 // the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(patch specserver.Patch) error {
+func (*Server) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
 	for id := range values {
 		return fmt.Errorf("%w: alarm: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
@@ -411,13 +412,13 @@ func (s *Server) canExpress(e sdef.ExpressedStateEnum) bool {
 	}
 }
 
-// state reads the host snapshot, or the matter.js initial state without
-// a source.
-func (s *Server) state() snapshot {
+// state reads the host snapshot under ctx, or the matter.js initial state
+// without a source.
+func (s *Server) state(ctx context.Context) snapshot {
 	if s.src == nil {
 		return snapshot{SmokeSensitivityLevel: sdef.SensitivityStandard}
 	}
-	return snapshotOf(s.src.SmokeCOState())
+	return snapshotOf(s.src.SmokeCOState(ctx))
 }
 
 // snapshotOf is the server's reading of the source's generated State.
@@ -433,15 +434,16 @@ func snapshotOf(st sdef.State) snapshot {
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
 // source's: the server refreshes — emits the events of the change — and
-// then cb runs. A source that notifies nothing never calls cb.
-func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
+// then cb runs. A source that notifies nothing never calls cb. The refresh
+// and cb run under the source's notification context.
+func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || cb == nil {
 		return func() {}
 	}
-	return n.OnMatterValueChanged(func() {
-		s.Refresh()
-		cb()
+	return n.OnMatterValueChanged(func(ctx context.Context) {
+		s.Refresh(ctx)
+		cb(ctx)
 	})
 }
 
@@ -507,7 +509,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 	if !s.inst.Serves(attrID) {
 		return nil, false
 	}
-	st := s.state()
+	st := s.state(ctx)
 	switch attrID {
 	case sdef.AttrExpressedState:
 		return uint8(s.expressedOf(st)), true
@@ -588,7 +590,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	}
 	n, _ := v.(uint64)               // an enum8 per ValidateWrite
 	level := sdef.SensitivityEnum(n) //nolint:gosec // an enum8 per ValidateWrite
-	if s.state().SmokeSensitivityLevel == level {
+	if s.state(ctx).SmokeSensitivityLevel == level {
 		return nil, nil
 	}
 	// The host's veto hears a change only ([specserver.WriteVeto.Check]).
@@ -629,14 +631,14 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	tester, _ := s.src.(sdef.SelfTester) // MatterInvoke admitted only a SelfTester's
-	if slices.Contains(selfTestBusy, s.expressedOf(s.state())) {
+	if slices.Contains(selfTestBusy, s.expressedOf(s.state(ctx))) {
 		return nil, spec.Errorf(contract.StatusBusy, "alarm: SelfTestRequest while alarming or testing")
 	}
 	if err := tester.SelfTest(ctx); err != nil {
 		return nil, fmt.Errorf("alarm: SelfTestRequest: %w", err)
 	}
 	s.tracker().Bump()
-	s.Refresh()
+	s.refreshUnder(ctx)
 	return nil, nil
 }
 
@@ -668,8 +670,9 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
-	return s.events.EmitEvent(s.inst, eventID, data)
+// ctx is the host's, entered as [Server.Refresh] enters it.
+func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
+	return s.events.EmitEvent(hostcall.Enter(ctx), s.inst, eventID, data)
 }
 
 // pendingEvent is one event a Refresh decided to emit.
@@ -704,10 +707,21 @@ type pendingEvent struct {
 //
 // Without an emitter the baseline still advances: a change nobody could
 // be told about is not replayed later as if it had just happened.
-func (s *Server) Refresh() {
+//
+// ctx is the host's: entered (internal/hostcall.Enter), the source is
+// read and the events are emitted under it, and the call is not
+// abortable.
+func (s *Server) Refresh(ctx context.Context) {
+	s.refreshUnder(hostcall.Enter(ctx))
+}
+
+// refreshUnder is [Server.Refresh] under ctx as it is: a command's, whose
+// source read may end with it; the events are emitted under it without
+// its cancellation.
+func (s *Server) refreshUnder(ctx context.Context) {
 	s.refresh <- struct{}{}
 	defer func() { <-s.refresh }()
-	st := s.state()
+	st := s.state(ctx)
 	expr := s.expressedOf(st)
 
 	s.mu.Lock()
@@ -720,8 +734,9 @@ func (s *Server) Refresh() {
 	if emitter == nil {
 		return
 	}
+	ctx = context.WithoutCancel(ctx)
 	for _, ev := range events {
-		emitter.MatterEmitEvent(endpoint, sdef.ClusterID, ev.id, ev.data, ev.priority)
+		emitter.MatterEmitEvent(ctx, endpoint, sdef.ClusterID, ev.id, ev.data, ev.priority)
 	}
 }
 
