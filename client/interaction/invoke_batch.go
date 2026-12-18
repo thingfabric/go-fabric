@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // ErrNoCommands is an [Interaction.InvokeBatch] of no command — matter.js
@@ -63,7 +64,22 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // (:637-667). The batching of single commands across one batch window
 // (#invokeWithBatching) is [Interaction.Invoke]'s, no part of it: the
 // caller's batch is the batch.
-func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, maxPaths int, opts InvokeOptions) ([]Result, error) {
+//
+// With a tracer the call is one matter.im.invoke client span over every
+// batch; the exchange's attributes only when the commands go as one batch
+// (concept v16 §E).
+func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, maxPaths int, opts InvokeOptions) (_ []Result, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMInvoke, contract.SpanClient)
+	defer func() { endClient(sp, err) }()
+	if sp.Recording() {
+		sp.SetAttributes(
+			slog.Int(contract.TracePaths, len(cmds)),
+			slog.Bool(contract.TraceSuppressResponse, opts.SuppressResponse),
+		)
+		if len(cmds) == 1 {
+			traceCommandPath(sp, cmds[0].Path())
+		}
+	}
 	if len(cmds) == 0 {
 		return nil, ErrNoCommands
 	}
@@ -80,6 +96,12 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		paths[i] = cmd.Path()
 	}
 	opts = opts.inferLargeMessage(paths...)
+	// One batch is one exchange, whose attributes the span takes; several
+	// run in parallel and leave them off.
+	batchSpan := sp
+	if len(cmds) > maxPaths {
+		batchSpan = tracing.Span{}
+	}
 	results := make([]Result, len(cmds))
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -92,7 +114,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 				refs[i] = uint16(start + i) //nolint:gosec // a batch holds at most MaxPathsPerInvoke commands
 			}
 			answered := make([]bool, end-start)
-			err := c.invokeBatch(ctx, cmds[start:end], refs, results[start:end], answered, opts)
+			err := c.invokeBatch(ctx, batchSpan, cmds[start:end], refs, results[start:end], answered, opts)
 			for i, ok := range answered {
 				switch {
 				case ok || opts.SuppressResponse:
@@ -123,7 +145,9 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 // several — and fills out with the Result of every command the peer
 // answered, marking it in answered; a batch of one goes without its
 // CommandRef and takes the answer by position (ClientInteraction.ts:510-517).
-func (c *Interaction) invokeBatch(ctx context.Context, cmds []CommandRequest, refs []uint16, out []Result, answered []bool, opts InvokeOptions) error {
+//
+// sp is the span the batch's exchange attributes go on ([Interaction.exchangeInvoke]).
+func (c *Interaction) invokeBatch(ctx context.Context, sp tracing.Span, cmds []CommandRequest, refs []uint16, out []Result, answered []bool, opts InvokeOptions) error {
 	multiple := len(cmds) > 1
 	invokes := make([]im.CommandInvocation, len(cmds))
 	index := make(map[uint16]int, len(cmds))
@@ -134,7 +158,7 @@ func (c *Interaction) invokeBatch(ctx context.Context, cmds []CommandRequest, re
 			index[refs[i]] = i
 		}
 	}
-	entries, err := c.exchangeInvoke(ctx, invokes, opts)
+	entries, err := c.exchangeInvoke(ctx, sp, invokes, opts)
 	if err != nil || opts.SuppressResponse {
 		return err
 	}

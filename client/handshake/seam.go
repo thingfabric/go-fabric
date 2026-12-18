@@ -4,8 +4,12 @@
 package handshake
 
 import (
+	"log/slog"
+
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // The establishing CASE session's hooks of client/exchange
@@ -17,4 +21,17 @@ var (
 	newEstablishingSecureSession       = exchangeseam.NewEstablishingSecureSession.(func(*exchange.Manager, exchange.SecureSessionConfig) (*exchange.Session, error))
 	activateSecureSession              = exchangeseam.ActivateSecureSession.(func(*exchange.Session))
 	completeSecureSessionEstablishment = exchangeseam.CompleteSecureSessionEstablishment.(func(*exchange.Session, func()) bool)
+	// managerTracer is the manager's tracer port (concept v16 §D).
+	managerTracer = exchangeseam.ManagerTracer.(func(*exchange.Manager) tracing.Port)
 )
+
+// endHandshake ends a client handshake's span: the established session's
+// id on success, a failure for every handshake that established none
+// (concept v16 §E, the handshake rule).
+func endHandshake(sp tracing.Span, s *exchange.Session, err error) {
+	if s != nil && sp.Recording() {
+		sp.SetAttributes(slog.Int(contract.TraceSessionID, int(s.ID())))
+	}
+	sp.Fail(err)
+	sp.End()
+}

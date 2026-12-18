@@ -10,6 +10,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -61,7 +62,20 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 // goes through InputChunk (action/client/InputChunk.ts) — a list continued
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
 // the exchange layer pass through unchanged.
-func (c *Interaction) Read(ctx context.Context, r ReadRequest) (*Report, error) {
+//
+// With a tracer the read is a matter.im.read client span (concept v16 §E).
+func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err error) {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMRead, contract.SpanClient)
+	defer func() { endClient(sp, err) }()
+	if sp.Recording() {
+		sp.SetAttributes(
+			slog.Int(contract.TracePaths, len(r.Attributes)+len(r.Events)),
+			slog.Bool(contract.TraceFabricFiltered, !r.NoFabricFilter),
+		)
+		if len(r.Attributes) == 1 && len(r.Events) == 0 {
+			traceAttributePath(sp, r.Attributes[0])
+		}
+	}
 	if n := len(r.Attributes) + len(r.Events); n > c.provider.ReadPathsSupported() {
 		c.log.InfoContext(ctx, "matter.controller.interaction.read_paths", slog.Int("paths", n), slog.Int("supported", c.provider.ReadPathsSupported()))
 	}
@@ -70,6 +84,7 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (*Report, error) 
 		return nil, err
 	}
 	defer m.close()
+	traceExchange(sp, m.x)
 	// Fitted to the exchange's session, after the exchange chose it
 	// (InteractionMessenger.ts:1145-1165, W4-ctlim-11).
 	req, err := encodeFitting(readRequest(im.ReadRequest{
@@ -90,6 +105,7 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (*Report, error) 
 	}); err != nil {
 		return nil, err
 	}
+	traceReport(sp, a.report, a.chunks)
 	return a.report, nil
 }
 

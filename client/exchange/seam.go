@@ -5,11 +5,13 @@ package exchange
 
 import (
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // The one-way seam for a test outside this package that stands in for
-// traffic it did not send, for the CASE handshake's establishing session
-// and for a transport's release of its manager before the wait; see the
+// traffic it did not send, for the CASE handshake's establishing session,
+// for a transport's release of its manager before the wait and for the
+// manager's tracer port; see the
 // exchangeseam package doc for why they are not methods on Session or
 // Manager.
 func init() {
@@ -19,6 +21,26 @@ func init() {
 	exchangeseam.CompleteSecureSessionEstablishment = (*Session).completeEstablishmentWith
 	exchangeseam.ReleaseManager = (*Manager).closeAll
 	exchangeseam.ObserveMessages = (*Manager).observeMessages
+	exchangeseam.ManagerTracer = managerTracer
+	exchangeseam.ExchangeTracer = exchangeTracer
+}
+
+// managerTracer is m's tracer port, the zero port for a nil m
+// (exchangeseam.ManagerTracer).
+func managerTracer(m *Manager) tracing.Port {
+	if m == nil {
+		return tracing.Port{}
+	}
+	return m.trace
+}
+
+// exchangeTracer is the tracer port of x's manager
+// (exchangeseam.ExchangeTracer).
+func exchangeTracer(x *Exchange) tracing.Port {
+	if x == nil {
+		return tracing.Port{}
+	}
+	return x.m.trace
 }
 
 // newEstablishingSecureSession registers the secure session cfg describes

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
 // Register installs the registry's handler of the reports peers push on
@@ -98,14 +99,28 @@ func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status con
 // interruption after a chunk (chunk-unacknowledged, chunk-missing), which
 // ends the report, is no failure of it, whatever the error. Mirrors
 // matter.js ClientSubscriptionHandler.ts:106 and :141-158 at db91886c.
+//
+// With a tracer the report is a matter.im.report server span
+// ([endReportSpan]; concept v16 §E).
 func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *exchange.Message) (err error) {
+	ctx, sp := exchangeTracer(m.x).Start(ctx, contract.SpanIMReport, contract.SpanServer)
+	// raw is the error before an interruption after a chunk is forgiven
+	// below; the span judges it (registered first, the span ends last).
+	var raw error
+	var a *assembler
+	defer func() { endReportSpan(sp, a, raw, err) }()
+	traceExchange(sp, m.x)
 	initial, err := decodeReport(first.Payload)
 	if err != nil {
 		return err
 	}
+	if sp.Recording() && initial.HasSubscription {
+		sp.SetAttributes(slog.Uint64(contract.TraceSubscriptionID, uint64(initial.SubscriptionID)))
+	}
 	if !initial.HasSubscription {
 		r.log.DebugContext(ctx, "matter.controller.interaction.report_without_subscription")
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
+		traceStatus(sp, contract.StatusInvalidSubscription)
 		return nil
 	}
 	session := m.x.Session()
@@ -114,6 +129,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	if sub == nil {
 		r.log.InfoContext(ctx, "matter.controller.interaction.report_for_unknown_subscription", slog.Uint64("subscription_id", uint64(initial.SubscriptionID)))
 		r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
+		traceStatus(sp, contract.StatusInvalidSubscription)
 		return nil
 	}
 	reportNumber := sub.nextReportNumber()
@@ -121,6 +137,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 	sub.isReading = true
 	sub.mu.Unlock()
 	defer func() {
+		raw = err
 		if err != nil && (m.reportInterruption == reportChunkUnacknowledged || m.reportInterruption == reportChunkMissing) {
 			err = nil
 		}
@@ -152,12 +169,13 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			return nil
 		})
 	}
-	a := newAssembler(r.log)
+	a = newAssembler(r.log)
 	a.report.Session = session
 	return readDataReports(ctx, r.log, m, initial, first.Payload, func(rd *im.ReportData) error {
 		if rd != initial && (!rd.HasSubscription || rd.SubscriptionID != initial.SubscriptionID) {
 			r.log.DebugContext(ctx, "matter.controller.interaction.report_for_another_subscription", slog.Uint64("subscription_id", uint64(rd.SubscriptionID)))
 			r.sendStatus(ctx, m, contract.StatusInvalidSubscription)
+			traceStatus(sp, contract.StatusInvalidSubscription)
 			return errStopReports
 		}
 		a.add(rd)
@@ -170,6 +188,36 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 		}
 		return nil
 	})
+}
+
+// endReportSpan ends a received report's server span: the counts of the
+// report read (a keepalive's are none), and a failure when this node could
+// not serve it — any error but one in the peer's own message (a report or
+// a status it sent that did not decode, a StatusResponse in place of a
+// chunk), a chunk interruption included, which the handler forgives as no
+// failure of the report but which is the peer not answering (concept v16
+// §E, the server rule). raw is the error before that forgiveness, err the
+// one handleReport returns.
+func endReportSpan(sp tracing.Span, a *assembler, raw, err error) {
+	cause := raw
+	if cause == nil {
+		cause = err
+	}
+	if a != nil {
+		traceReport(sp, a.report, a.chunks)
+	}
+	var se *StatusError
+	if cause != nil && !errors.Is(cause, ErrUnexpectedMessage) && !errors.As(cause, &se) {
+		sp.Fail(cause)
+	}
+	sp.End()
+}
+
+// traceStatus sets the status a server span's request was answered with.
+func traceStatus(sp tracing.Span, status contract.Status) {
+	if sp.Recording() {
+		sp.SetAttributes(slog.String(contract.TraceStatus, status.String()))
+	}
 }
 
 // announceReport runs ReportStarted; a panic in it is logged and

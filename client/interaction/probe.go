@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -51,29 +52,46 @@ type ProbeOptions struct {
 // The reports are read by this package's readDataReports, the reader of
 // every other read: client/peer's own probe (the address monitor's) sits
 // below this package and cannot share it.
+//
+// The probe does not run through [Interaction.Read], so with a tracer it
+// is a matter.im.read client span of its own: no paths, not
+// fabric-filtered, failed with the error behind every false (concept v16
+// §E).
 func (c *Interaction) Probe(ctx context.Context, opts ProbeOptions) bool {
-	if ctx.Err() != nil {
+	ctx, sp := c.trace().Start(ctx, contract.SpanIMRead, contract.SpanClient)
+	var failure error
+	defer func() { endClient(sp, failure) }()
+	if sp.Recording() {
+		sp.SetAttributes(slog.Int(contract.TracePaths, 0), slog.Bool(contract.TraceFabricFiltered, false))
+	}
+	if err := ctx.Err(); err != nil {
+		failure = err
 		return false
 	}
 	m, ictx, err := c.begin(ctx, ExchangeOptions{
 		RequireExistingSession: true, AddressOverride: opts.AddressOverride, Network: opts.Network,
 	})
 	if err != nil {
+		failure = err
 		return false
 	}
 	defer m.close()
+	traceExchange(sp, m.x)
 	req, err := encodeReadingRequest(im.ReadRequest{FabricFiltered: false})
 	if err != nil {
+		failure = err
 		return false
 	}
 	if err := m.x.Send(ictx, im.OpcodeReadRequest, req, exchange.SendOptions{
 		SuppressPeerLoss: opts.SuppressPeerLoss, MaxRetransmissions: opts.MaxRetransmissions,
 	}); err != nil {
 		c.probeFailed(ictx, err)
+		failure = err
 		return false
 	}
 	if err := readDataReports(ictx, c.log, m, nil, nil, func(*im.ReportData) error { return nil }); err != nil {
 		c.probeFailed(ictx, err)
+		failure = err
 		return false
 	}
 	c.log.InfoContext(ictx, "matter.controller.interaction.probe", slog.String("result", "success"))

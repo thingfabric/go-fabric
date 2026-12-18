@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -76,7 +77,12 @@ type PASEOptions struct {
 // retransmission-limit one — a StatusReport InvalidParam goes out even
 // when ctx was cancelled, so the device does not stay locked for 60 s;
 // a failure to send it is ignored (:94-115).
-func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode uint32, opts PASEOptions) (*exchange.Session, error) {
+//
+// With a tracer on mgr the handshake is a matter.pase span, failed when
+// no session results (concept v16 §E).
+func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode uint32, opts PASEOptions) (s *exchange.Session, err error) {
+	ctx, sp := managerTracer(mgr).Start(ctx, contract.SpanPASE, contract.SpanClient)
+	defer func() { endHandshake(sp, s, err) }()
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
@@ -90,7 +96,7 @@ func PASE(ctx context.Context, mgr *exchange.Manager, r route.Route, passcode ui
 	if err != nil {
 		return nil, err
 	}
-	s, err := pairPASE(ctx, mgr, us, x, passcode, opts)
+	s, err = pairPASE(ctx, mgr, us, x, passcode, opts)
 	if err != nil && reportsFailureToPeer(x, err) {
 		if serr := sendStatus(context.WithoutCancel(ctx), x, mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam); serr != nil {
 			log.DebugContext(ctx, "matter.controller.pase.invalid_param_failed", slog.Any("err", serr))

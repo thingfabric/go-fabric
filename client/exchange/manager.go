@@ -20,8 +20,10 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -112,6 +114,12 @@ type Config struct {
 	// SessionManager.localFixedMrpBackoff (SessionManager.ts:238-242), an
 	// ICD sender's fast-polling grace; 0 for a controller.
 	LocalFixedMrpBackoff time.Duration
+	// Tracer receives the spans of the client stack the manager carries
+	// (concept v16): every reliable send's matter.mrp.send, and — reached
+	// through the manager — the handshakes' and the interactions' spans
+	// that run on it. It is the stack's one wiring point; nil traces
+	// nothing.
+	Tracer contract.Tracer
 }
 
 // Manager is the controller's exchange manager: one socket, the session
@@ -126,6 +134,8 @@ type Manager struct {
 	peerLost func(s *Session, cause error)
 	// retransmitted is [Config.Retransmitted].
 	retransmitted func()
+	// trace is [Config.Tracer]'s port.
+	trace tracing.Port
 	// localAdditional and localFixed are [Config].LocalAdditionalMrpDelay
 	// and LocalFixedMrpBackoff.
 	localAdditional time.Duration
@@ -220,6 +230,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		local:           DefaultLocalParameters(),
 		peerLost:        cfg.PeerLost,
 		retransmitted:   cfg.Retransmitted,
+		trace:           tracing.New(cfg.Tracer),
 		counter:         counter,
 		localAdditional: cfg.LocalAdditionalMrpDelay,
 		localFixed:      cfg.LocalFixedMrpBackoff,

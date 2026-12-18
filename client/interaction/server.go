@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -188,48 +189,121 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // not decode, :334-343, :154-163); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
 // (bridge.replyDecodeError); review II, R2-P6-par-0701.
+//
+// With a tracer the served Read, Write or Invoke is a server span
+// ([served]); a TimedRequest's is the span of the Write or Invoke it
+// announces.
 func (s *Server) handle(ctx context.Context, x *exchange.Exchange, first *exchange.Message) {
 	defer x.Close()
-	status := s.serve(ctx, x, first, false)
+	tr := served{ctx: ctx}
+	status := s.serve(ctx, x, first, false, &tr)
 	if status != contract.StatusSuccess {
-		s.sendStatus(ctx, x, status)
+		s.sendStatus(tr.ctx, x, status, &tr) //nolint:contextcheck // ctx with the request span's values over it (concept v16 T2)
 	}
+	tr.end(status)
+}
+
+// served is the span of one request the server serves — matter.im.read,
+// .write or .invoke, a server span (concept v16 §E) — begun once the
+// request's opcode is known, and the context the request runs under.
+type served struct {
+	ctx context.Context
+	sp  tracing.Span
+	// sendErr is the first send of the answer that failed: the node could
+	// not serve.
+	sendErr error
+}
+
+// begin begins the span name of the request on x and returns the
+// context the request runs under.
+func (t *served) begin(ctx context.Context, x *exchange.Exchange, name string) context.Context {
+	t.ctx, t.sp = exchangeTracer(x).Start(ctx, name, contract.SpanServer)
+	traceExchange(t.sp, x)
+	return t.ctx
+}
+
+// sendFailed records a failed send of the answer.
+func (t *served) sendFailed(err error) {
+	if t != nil && t.sendErr == nil {
+		t.sendErr = err
+	}
+}
+
+// end ends the span with the status the request was answered with: a
+// failure when the answer could not be sent or the status is one by
+// which the node could not serve; any other status is the requester's
+// (concept v16 §E, the server rule).
+func (t *served) end(status contract.Status) {
+	if !t.sp.Active() {
+		return
+	}
+	traceStatus(t.sp, status)
+	switch {
+	case t.sendErr != nil:
+		t.sp.Fail(t.sendErr)
+	case failsServer(status):
+		t.sp.Fail(contract.StatusError{Status: status})
+	}
+	t.sp.End()
 }
 
 // serve dispatches one request message. timed says the message arrived
 // inside a timed interaction this exchange opened. A non-Success result is
-// the StatusResponse the caller sends.
-func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.Message, timed bool) contract.Status {
+// the StatusResponse the caller sends. tr takes the request's span.
+func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.Message, timed bool, tr *served) contract.Status {
 	dec := tlv.NewDecoder(msg.Payload)
 	switch msg.Opcode {
 	case im.OpcodeReadRequest:
+		ctx = tr.begin(ctx, x, contract.SpanIMRead)
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.read_decode", slog.Any("err", err))
 			return decodeFailure(err)
 		}
-		return s.read(ctx, x, req)
+		if tr.sp.Recording() {
+			tr.sp.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.AttributeRequests)+len(req.EventRequests)),
+				slog.Bool(contract.TraceFabricFiltered, req.FabricFiltered),
+			)
+		}
+		return s.read(ctx, x, req, tr)
 	case im.OpcodeWriteRequest:
+		ctx = tr.begin(ctx, x, contract.SpanIMWrite)
 		req, err := im.UnmarshalWriteRequestTLV(dec, s.cfg.ValueReader)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.write_decode", slog.Any("err", err))
 			return decodeFailureOf(msg.Payload, err)
 		}
-		return s.write(ctx, x, req, timed)
+		if tr.sp.Recording() {
+			tr.sp.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Writes)),
+				slog.Bool(contract.TraceTimed, timed),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse),
+			)
+		}
+		return s.write(ctx, x, req, timed, tr)
 	case im.OpcodeInvokeRequest:
+		ctx = tr.begin(ctx, x, contract.SpanIMInvoke)
 		req, err := im.UnmarshalInvokeRequestTLV(dec, s.cfg.FieldsReader)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.invoke_decode", slog.Any("err", err))
 			return decodeFailureOf(msg.Payload, err)
 		}
-		return s.invoke(ctx, x, req, timed)
+		if tr.sp.Recording() {
+			tr.sp.SetAttributes(
+				slog.Int(contract.TracePaths, len(req.Invokes)),
+				slog.Bool(contract.TraceTimed, timed),
+				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse),
+			)
+		}
+		return s.invoke(ctx, x, req, timed, tr)
 	case im.OpcodeTimedRequest:
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.timed_decode", slog.Any("err", err))
 			return decodeFailure(err)
 		}
-		return s.timedInteraction(ctx, x, req)
+		return s.timedInteraction(ctx, x, req, tr)
 	}
 	return contract.StatusInvalidAction
 }
@@ -314,7 +388,7 @@ func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // [im.NewReadReports] through the chunker the device side uses
 // ([reportchunk.Chunker]; review II, decision 44, R2-P5-write-08). The
 // served endpoints log no events, so an event request reports none.
-func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequest) contract.Status {
+func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequest, tr *served) contract.Status {
 	if status := im.ValidateReadPaths(req.AttributeRequests, req.EventRequests); status != contract.StatusSuccess {
 		return status
 	}
@@ -342,6 +416,7 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 		last := !chunk.MoreChunkedMessages
 		if err := x.Send(ctx, im.OpcodeReportData, body, exchange.SendOptions{ExpectAckOnly: last}); err != nil {
 			s.log.DebugContext(rctx, "matter.controller.interaction.server.report_send", slog.Any("err", err))
+			tr.sendFailed(err)
 			return contract.StatusSuccess
 		}
 		if last || !s.awaitChunkStatus(ctx, x) {
@@ -382,7 +457,7 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // leave the list at its first chunk. It fails closed until ADR 0032's
 // single session layer serves these sessions with the bridge's server
 // (review II, F-db021da0-51).
-func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool) contract.Status {
+func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
 	}
@@ -409,6 +484,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	}
 	if err := x.Send(ctx, im.OpcodeWriteResponse, body, exchange.SendOptions{ExpectAckOnly: true}); err != nil {
 		s.log.DebugContext(wctx, "matter.controller.interaction.server.write_send", slog.Any("err", err))
+		tr.sendFailed(err)
 	}
 	return contract.StatusSuccess
 }
@@ -419,7 +495,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 // maxPathsPerInvoke (InvalidAction, :1017-1021), the invokes run, each
 // response names its own command, and the response goes back in chunks of
 // the session's payload size unless suppressed.
-func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool) contract.Status {
+func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.InvokeRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
 	}
@@ -458,6 +534,7 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 		}
 		if err := x.Send(ctx, im.OpcodeInvokeResponse, body, exchange.SendOptions{ExpectAckOnly: last}); err != nil {
 			s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_send", slog.Any("err", err))
+			tr.sendFailed(err)
 			return contract.StatusSuccess
 		}
 		if !last && !s.awaitChunkStatus(ctx, x) {
@@ -509,8 +586,8 @@ func (s *Server) chunkInvokeResponse(resp im.InvokeResponse, budget int, write i
 // arrive before the timeout — a message after it is answered Timeout, as
 // an expired timed interaction is (InteractionServer.ts:994-997) — and
 // must carry the timed flag (:999-1003, checked by invoke and write).
-func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest) contract.Status {
-	s.sendStatus(ctx, x, contract.StatusSuccess)
+func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest, tr *served) contract.Status {
+	s.sendStatus(ctx, x, contract.StatusSuccess, nil)
 	window := time.Duration(req.TimeoutMs) * time.Millisecond
 	deadline := s.clk.Now().Add(window)
 	msg, err := x.Next(ctx, exchange.ReceiveOptions{Timeout: window})
@@ -525,12 +602,14 @@ func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req
 	}
 	switch msg.Opcode {
 	case im.OpcodeWriteRequest, im.OpcodeInvokeRequest:
-		return s.serve(ctx, x, msg, true)
+		return s.serve(ctx, x, msg, true, tr)
 	}
 	return contract.StatusInvalidAction
 }
 
-func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status contract.Status) {
+// sendStatus sends a StatusResponse; a failed send is recorded on tr, nil
+// for one that answers no traced request.
+func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status contract.Status, tr *served) {
 	enc := tlv.NewEncoder()
 	im.StatusResponse{Status: status}.MarshalTLV(enc)
 	body, err := enc.Bytes()
@@ -539,6 +618,7 @@ func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status co
 	}
 	if err := x.Send(ctx, im.OpcodeStatusResponse, body, exchange.SendOptions{ExpectAckOnly: true}); err != nil {
 		s.log.DebugContext(ctx, "matter.controller.interaction.server.status_send", slog.Any("err", err))
+		tr.sendFailed(err)
 	}
 }
 
