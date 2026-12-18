@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -73,7 +74,10 @@ func (n *Node) FactoryReset(ctx context.Context) error {
 		}
 		for i := range recs {
 			idx := recs[i].FabricIndex
-			if err := n.root.OperationalCredentials.RemoveFabric(ctx, idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
+			// A host call (concept v15 K1): the removal runs entered, so
+			// a request's values on ctx take no share in it; the wait
+			// above keeps the caller's cancellation.
+			if err := n.root.OperationalCredentials.RemoveFabric(hostcall.Enter(ctx), idx); err != nil && !errors.Is(err, store.ErrFabricNotFound) {
 				errs = append(errs, fmt.Errorf("node: factory reset: remove fabric %d: %w", idx, err))
 			}
 		}
