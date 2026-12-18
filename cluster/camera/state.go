@@ -35,9 +35,14 @@ func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHand
 // (specserver.AroundStore's rule, server.go). Each change stores under
 // pub as it is made, so the stores keep op's and pub's order; only the
 // telling waits, and a [contract.Change] names attributes, not values.
+//
+// commit closes it: a ctx carrying it that outlives the holder — kept past
+// its tell — has no holder left to commit, so a change made under it is
+// told at once, as outside a holder (begin).
 type afterOp struct {
-	mu  sync.Mutex
-	txs []*specserver.Tx
+	mu   sync.Mutex
+	txs  []*specserver.Tx
+	done bool
 }
 
 // afterOpKey carries a holder of op's [afterOp] in its ctx.
@@ -60,7 +65,7 @@ func holdOp(ctx context.Context) (held context.Context, tell func()) {
 func (a *afterOp) commit() {
 	a.mu.Lock()
 	txs := a.txs
-	a.txs = nil
+	a.txs, a.done = nil, true
 	a.mu.Unlock()
 	for _, tx := range txs {
 		tx.Commit()
@@ -70,14 +75,17 @@ func (a *afterOp) commit() {
 // begin opens a change's [specserver.Tx] on srv under ctx, and tell, which
 // the change defers before it takes pub: inside a holder of op ([holdOp])
 // the Tx joins the holder's and tell does nothing, so it is told after op
-// is released; outside one tell commits it, after pub is released.
+// is released; outside one — or under a holder that told already — tell
+// commits it, after pub is released.
 func begin(ctx context.Context, srv *specserver.Server) (tx *specserver.Tx, tell func()) {
 	tx = srv.Begin(ctx)
 	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok {
 		a.mu.Lock()
-		a.txs = append(a.txs, tx)
-		a.mu.Unlock()
-		return tx, func() {}
+		defer a.mu.Unlock()
+		if !a.done {
+			a.txs = append(a.txs, tx)
+			return tx, func() {}
+		}
 	}
 	return tx, tx.Commit
 }
