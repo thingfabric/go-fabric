@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
@@ -215,4 +216,58 @@ func TestGridConditionsObserverCallsBack(t *testing.T) {
 	if v := read(t, srv, egc.AttrCurrentConditions); v == nil {
 		t.Fatal("CurrentConditions null, want the hook's")
 	}
+}
+
+// TestDEMObserverCallsBack: an observer of a host setter's store, and a
+// hook of PowerAdjustStart, call a DeviceEnergyManagement setter that
+// takes the state lock (review #811, F1).
+func TestDEMObserverCallsBack(t *testing.T) {
+	t.Parallel()
+	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Features: dem.FeaturePowerAdjustment, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
+		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: energy.NopDemManager{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(srv.Close)
+	hook := hooked(srv)
+	r := observe(srv)
+	ctx := context.Background()
+	if err := srv.SetPowerAdjustmentCapability(ctx, triggerCapability()); err != nil {
+		t.Fatal(err)
+	}
+	r.run(t, "SetEsaState, attribute", func(ctx context.Context) error {
+		return srv.SetAbsMinPower(ctx, 1300000)
+	}, func() error { return srv.SetEsaState(ctx, dem.ESAStateOffline) })
+	if got := srv.AbsMinPower(); got != 1300000 {
+		t.Fatalf("AbsMinPower %d, want the observer's 1300000", got)
+	}
+	r.run(t, "SetEsaState back, attribute", func(ctx context.Context) error {
+		return srv.SetPowerAdjustmentCapability(ctx, triggerCapability())
+	}, func() error { return srv.SetEsaState(ctx, dem.ESAStateOnline) })
+	hook.run(t, "PowerAdjustRequest, event", func(ctx context.Context) error {
+		return srv.SetAbsMaxPower(ctx, 7700000)
+	}, func() error {
+		return demInvoke(srv, dem.CmdPowerAdjustRequest, dem.PowerAdjustRequestRequest{Power: 10000000, Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization})
+	})
+	if got := srv.AbsMaxPower(); got != 7700000 {
+		t.Fatalf("AbsMaxPower %d, want the hook's 7700000", got)
+	}
+}
+
+// TestCommodityTariffObserverCallsBack: an observer of UpdateTariff's and
+// SyncTime's stores calls ClearTariff and SyncTime, which take the
+// server's mutex (review #811, F1: commoditytariff's nil-Tx stores).
+func TestCommodityTariffObserverCallsBack(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTariff(t)
+	r := observe(srv)
+	ctx := context.Background()
+	r.run(t, "UpdateTariff, attribute", func(ctx context.Context) error {
+		return srv.SyncTime(ctx)
+	}, func() error { return srv.UpdateTariff(ctx, sample2()) })
+	r.run(t, "SyncTime, attribute", func(ctx context.Context) error {
+		return srv.SyncTime(ctx)
+	}, func() error { return srv.ClearTariff(ctx) })
 }

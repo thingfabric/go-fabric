@@ -144,7 +144,7 @@ type Messages struct {
 // messagesTakeDown is one removal's take-down at the presenter: the
 // flights that hold its ids until each cancel returned.
 type messagesTakeDown struct {
-	ctx     context.Context
+	ctx     context.Context // the removing call's, entered (hostcall.Enter, concept v15 A15)
 	fabric  datatype.FabricIndex
 	flights []*messagesInFlight
 }
@@ -885,7 +885,7 @@ func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.Fabric
 		return slices.ContainsFunc(gone, func(g []byte) bool { return bytes.Equal(g, id) })
 	})
 	m.changedLocked(messagesdef.AttrMessages, messagesdef.AttrActiveMessageIds)
-	td := messagesTakeDown{ctx: context.WithoutCancel(ctx), fabric: fabricIndex, flights: make([]*messagesInFlight, len(gone))}
+	td := messagesTakeDown{ctx: hostcall.Enter(ctx), fabric: fabricIndex, flights: make([]*messagesInFlight, len(gone))}
 	for i, id := range gone {
 		td.flights[i] = m.beginFlightLocked(id, fabricIndex)
 		td.flights[i].takingDown = make(chan struct{})

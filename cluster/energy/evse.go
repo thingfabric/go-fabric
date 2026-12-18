@@ -275,7 +275,9 @@ func (s *EvseServer) unlock(ctx context.Context) {
 	host := s.host
 	s.mu.Unlock()
 	tx.Commit()
-	s.events.emit(s.srv)
+	// An emit error is logged (eventQueue.emit): the state machine's
+	// events never were an operation's error (every emitLocked is `_ =`).
+	_ = s.events.emit(ctx, s.srv)
 	if host == nil {
 		return
 	}
@@ -1110,9 +1112,10 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 // scheduleEnabledCheckLocked is ScheduleCheckOnEnabledTimeout
 // (:265-335): a timer to the earliest enabled-until time of the supply
 // state; one already passed disables at once. The timer runs under ctx
-// without its cancellation: the context of the change that armed it.
+// entered (hostcall.Enter, concept v15 A15): the arming change's host
+// values, none of its request's.
 func (s *EvseServer) scheduleEnabledCheckLocked(ctx context.Context) {
-	armed := context.WithoutCancel(ctx)
+	armed := hostcall.Enter(ctx)
 	var until *uint32
 	switch s.SupplyState() {
 	case evse.SupplyStateChargingEnabled:

@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // Identify implements the Matter Identify cluster (0x0003) per Matter
@@ -134,7 +135,8 @@ type identifyRun struct {
 	stop   chan struct{}
 	exited chan struct{}
 	// ctx is the context the countdown's stop reaches the host under: the
-	// values of the call that started it, without its cancellation —
+	// host values of the call that started it, none of its request's
+	// (hostcall.Enter, concept v15 A15) —
 	// the host's handler context among them (node.Config.HandlerContext,
 	// issue 810), so a stop a controller's Identify started does not reach
 	// the host context-less.
@@ -329,9 +331,10 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 	op := i.opQueue()
 	// Not waited for: MatterClose does not wait for the host. A request
 	// that took the queue first and set a new IdentifyTime has told the
-	// host that time, and it stands. The call carries ctx's values, not
-	// its end: it runs after MatterClose returned.
-	hctx := context.WithoutCancel(ctx)
+	// host that time, and it stands. The call carries ctx's host values,
+	// entered (hostcall.Enter, concept v15 A15), not its end: it runs after
+	// MatterClose returned.
+	hctx := hostcall.Enter(ctx)
 	go func() {
 		op <- struct{}{}
 		defer func() { <-op }()
@@ -571,7 +574,7 @@ func (i *Identify) maybeStartCountdown(ctx context.Context) {
 		i.timerMu.Unlock()
 		return
 	}
-	r := &identifyRun{stop: make(chan struct{}), exited: make(chan struct{}), ctx: context.WithoutCancel(ctx)}
+	r := &identifyRun{stop: make(chan struct{}), exited: make(chan struct{}), ctx: hostcall.Enter(ctx)}
 	i.run = r
 	i.timerMu.Unlock()
 

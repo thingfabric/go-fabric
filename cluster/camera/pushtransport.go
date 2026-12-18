@@ -249,7 +249,7 @@ func (p *PushTransport) AttachTLS(endpoints padef.TLSEndpoints, certificates pad
 type expiry struct {
 	timer clock.Timer
 	at    time.Time
-	ctx   context.Context //nolint:containedctx // the allocating command's values, without its cancel, for the port call
+	ctx   context.Context //nolint:containedctx // the allocating call entered (hostcall.Enter): its host values, for the port call
 }
 
 // Close stops the expiry timers (chip's Shutdown, :105-112) as
@@ -805,12 +805,15 @@ func (p *PushTransport) generateID() (uint16, bool) {
 
 // scheduleLocked arms the expiry of a connection. chip's
 // ScheduleTransportDeallocate (:357-385) takes ExpiryTime as the seconds
-// until the deallocation (:1216); the timer runs on the server's clock.
+// until the deallocation (:1216); the timer runs on the server's clock,
+// under ctx as a host call enters it (concept v15 A15): the arming call's
+// host values, none of its request's — the expiry decides nothing by the
+// subject, and the command's afterOp is no longer its to join.
 func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after time.Duration) {
 	if e, ok := p.timers[id]; ok && e.timer != nil {
 		e.timer.Stop()
 	}
-	e := &expiry{at: p.clock.Now().Add(after), ctx: context.WithoutCancel(ctx)}
+	e := &expiry{at: p.clock.Now().Add(after), ctx: hostcall.Enter(ctx)}
 	p.timers[id] = e
 	if p.quiesced {
 		// A command in flight across MatterClose: the deadline is kept,

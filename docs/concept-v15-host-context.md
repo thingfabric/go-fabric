@@ -69,7 +69,7 @@ Feld, unter welchem ctx eine asynchrone Zustellung läuft); keine
 | Familie | ctx | Durchsetzung |
 | --- | --- | --- |
 | Observer einer Request-Änderung | `context.WithoutCancel(request ctx)` | einmal an der Notify-Seam (`AttributeChanges`, Emitter, node-Fan-out) gestrippt; der Zustand ist vor dem Observer committed, wie `$Changed` post-commit (`Datasource.ts:1512-1533`) |
-| Observer einer Änderung ohne Request (Timer) | die Werte des armierenden Requests über `Life.Detach` (#810), sonst die Laufwerte (`bridge.runValues()`) | schon abgelöst |
+| Observer einer Änderung ohne Request (Timer) | `hostcall.Enter` des armierenden ctx (A15): Host-Werte bleiben, Modul-Werte des Requests nicht; wo Observer die Origin lesen (light, thermo), wird sie wieder gesetzt; Ausnahmen mit Begründung am Code: doorlock (Ereignis-Quelle aus dem Subject), Fail-safe-Ablauf, Diagnostic-Logs-Transfer, Commissioner-Control-Freigabe; ohne Request die Laufwerte (`bridge.runValues()`), vor dem ersten `Start` die von `context.Background()` | schon abgelöst |
 | `OnChangedAsync`, `node.On*Async`, der zurückgehaltene Report eines `Quieter` | `hostcall.Enter` des beim Melden eingefangenen ctx: Host-Werte bleiben, Modul-Werte des beendeten Requests (Subject, Write-Transaktion, Commit-Graph) nicht; die Origin trägt `Change.Origin` | die Queue besitzt die Zustellung; ein Timer hält nichts vom Request fest (Fable-Befund 5, A15) |
 | Report-Fan-out der Bridge | der ctx der Änderung für Versions-Bump und Dirty-Markierung; der Report selbst unter dem Lauf-ctx der Subscription | ein Trace-Link ist Sache von #812 |
 | Lebenszyklus-Observer ohne Request | `runValues()`; wo ein Request die Ursache ist (RemoveFabric schließt Sessions), dessen `WithoutCancel` | dieselbe Seam |

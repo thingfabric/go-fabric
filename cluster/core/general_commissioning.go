@@ -920,7 +920,9 @@ type failSafeWatch struct {
 // its exchange (:90-95), which reArm uses only to expire at once on
 // expiry 0 (FailsafeTimer.ts:61-65) — the timer it restarts (:70) is not
 // bound to it. Handing the arm's values to the expiry hook has no
-// matter.js counterpart.
+// matter.js counterpart. It keeps the request's values rather than
+// entering (concept v15 A15): the expiry's rollback is a security path
+// whose reads of them #811 does not change.
 // Caller holds g.mu.
 func (g *GeneralCommissioning) startFailSafeWatchLocked(ctx context.Context, fabricIndex datatype.FabricIndex, expiresAt time.Time) {
 	g.stopFailSafeWatchLocked()

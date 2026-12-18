@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // NativeConfig carries the construction parameters of [NewNativeSource].
@@ -69,7 +70,7 @@ type NativeSource struct {
 // pendingOff is a switch-off owed by one ramp: armed until the level
 // reaches the minimum or a later command replaces the ramp.
 type pendingOff struct {
-	ctx context.Context
+	ctx context.Context // the ramp's call's, entered (hostcall.Enter, concept v15 A15)
 	// deadline pays the switch-off when the ramp is due to end, for a
 	// device that does not notify or report the level it reached.
 	deadline clock.Timer
@@ -461,7 +462,7 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 		return nil
 	}
 	n.subscribe()
-	p := &pendingOff{ctx: context.WithoutCancel(ctx)}
+	p := &pendingOff{ctx: hostcall.Enter(ctx)}
 	n.mu.Lock()
 	n.off = p
 	if d > 0 {

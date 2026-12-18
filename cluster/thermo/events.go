@@ -408,8 +408,8 @@ type localTempEvent struct {
 	// its decision was taken over.
 	timer clock.Timer
 	gen   uint64
-	// ctx is the context the timer's report goes out under: the values of
-	// the change that armed it, without its cancellation.
+	// ctx is the context the timer's report goes out under: the change
+	// that armed it, entered with its origin kept (deferredContext).
 	ctx context.Context
 	// started is set by the first SetEndpoint.
 	started bool
@@ -506,8 +506,8 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 // the last report (or there was none), else a timer waits for the rest of
 // the window. Mirrors matter.js
 // ThermostatServer.ts:2215-2237 at b25ed960 (#handleLocalTemperatureChange).
-// A deferred report goes out under ctx's values without its cancellation:
-// it outlives the change.
+// A deferred report goes out under ctx entered, its origin kept
+// (deferredContext): it outlives the change.
 func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *int16) bool {
 	lt := &s.ltEvent
 	if lt.timer != nil {
@@ -532,7 +532,7 @@ func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *
 		return true
 	}
 	gen := lt.gen
-	lt.ctx = context.WithoutCancel(ctx)
+	lt.ctx = deferredContext(ctx)
 	lt.timer = s.clk.AfterFunc(localTemperatureChangeInterval-elapsed, func() { s.localTemperatureTimerFired(gen) })
 	return false
 }

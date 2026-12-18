@@ -332,7 +332,11 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 // detach is the context of work a command starts that outlives it: the
 // request's values — the host's handler context among them (#814) —
 // without its cancellation, ended by the server's own context (Close).
-// The work calls the returned cancel when it ends.
+// The work calls the returned cancel when it ends. It keeps the request's
+// module values rather than entering (concept v15 A15): the approval and
+// the commissioning act for the requesting controller, and whether the
+// host's Approver and the result event may lose its subject is a
+// commissioning-path question #811 does not settle.
 func (c *CommissionerControl) detach(req context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(req))
 	stop := context.AfterFunc(c.ctx, cancel)

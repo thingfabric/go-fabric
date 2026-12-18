@@ -857,10 +857,11 @@ func (s *Server) release() {
 
 // startTimer arms slot to run fn under s.mu after d, unless it is stopped
 // or re-armed first; the caller holds s.mu. fn decides under ctx — the
-// context of the input that armed the timer — without its cancellation.
+// context of the input that armed the timer — entered (hostcall.Enter,
+// concept v15 A15): its host values, none of its request's.
 func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duration, fn func(ctx context.Context)) {
 	slot.stop()
-	gen, armed := slot.gen, context.WithoutCancel(ctx)
+	gen, armed := slot.gen, hostcall.Enter(ctx)
 	slot.t = s.clock.AfterFunc(d, func() {
 		s.mu.Lock()
 		if slot.gen != gen {

@@ -715,7 +715,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	// answer for as long as a query runs.
 	r.mu.Lock()
 	if r.queryRunning {
-		r.deferAnnouncementLocked(otaAnnouncement{ctx: context.WithoutCancel(ctx), fabric: fabric, req: req})
+		r.deferAnnouncementLocked(otaAnnouncement{ctx: hostcall.Enter(ctx), fabric: fabric, req: req})
 		r.mu.Unlock()
 		r.logger.InfoContext(ctx, "matter.ota.announcement_after_query", slog.Uint64("provider", uint64(req.ProviderNodeId)))
 		return nil, nil
@@ -739,7 +739,7 @@ const otaActiveProvidersPerFabric = 4
 // otaAnnouncement is an AnnounceOTAProvider handled after the running
 // query.
 type otaAnnouncement struct {
-	ctx    context.Context
+	ctx    context.Context // the announcing call's, entered (hostcall.Enter, concept v15 A15)
 	fabric datatype.FabricIndex
 	req    otadef.AnnounceOtaProviderRequest
 }

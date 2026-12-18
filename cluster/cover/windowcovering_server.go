@@ -1021,7 +1021,7 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 		inc = int(math.Ceil(diff / moveSteps))
 	}
 	m := &movement{increment: inc, target: target}
-	armed := context.WithoutCancel(ctx)
+	armed := hostcall.Enter(ctx) // the ticks: the command's host values, none of its request's (concept v15 A15)
 	m.timer = s.clock.AfterFunc(s.moveStep, func() { s.tick(armed, a, m) })
 	a.move = m
 }

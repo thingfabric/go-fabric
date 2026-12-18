@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/caseauth"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
 
@@ -626,11 +627,12 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 	p.scoped[peer] = struct{}{}
 	p.scopeMu.Unlock()
 	defer p.settleScope(peer, attempt)
-	// The transfer's statuses are reported under the values of the query
-	// that enabled its scope, without its cancellation (concept v15 §D) —
+	// The transfer's statuses are reported under the host values of the
+	// query that enabled its scope, none of its request's (hostcall.Enter,
+	// concept v15 A15) —
 	// the attempt's operation, not the BDX exchange's whose context the
 	// session's observers are handed.
-	armed := context.WithoutCancel(ctx)
+	armed := hostcall.Enter(ctx)
 	off := responder.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, scope string) {
 		sp := s.Peer()
 		if scope != otaScope || sp.FabricIndex != peer.FabricIndex || sp.NodeID != peer.NodeID {

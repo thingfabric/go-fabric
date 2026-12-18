@@ -225,10 +225,10 @@ func (s *WaterHeaterManagementServer) BoostState() whm.BoostStateEnum {
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and the event see it, and the call is not abortable.
-func (s *WaterHeaterManagementServer) EndBoost(ctx context.Context) error {
+func (s *WaterHeaterManagementServer) EndBoost(ctx context.Context) (err error) {
 	ctx = hostcall.Enter(ctx)
 	tx := s.srv.Begin(ctx)
-	defer s.tell(tx) // after mu: see mu
+	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after mu: see mu
 	return s.endBoost(ctx, tx, contract.OriginHostSet)
 }
 
@@ -254,11 +254,13 @@ func (s *WaterHeaterManagementServer) transitionLocked(ctx context.Context, tx *
 }
 
 // tell commits tx and emits the raised events, with no lock of the
-// server's held (see mu). Every operation that opens a Tx defers it before
-// it takes op or mu, so it runs after both are released.
-func (s *WaterHeaterManagementServer) tell(tx *specserver.Tx) {
+// server's held (see mu), and returns an emit error, the operation's
+// (eventQueue.emit). Every operation that opens a Tx defers it before it
+// takes op or mu, so it runs after both are released; ctx is the
+// operation's.
+func (s *WaterHeaterManagementServer) tell(ctx context.Context, tx *specserver.Tx) error {
 	tx.Commit()
-	s.events.emit(s.srv)
+	return s.events.emit(ctx, s.srv)
 }
 
 // boost carries out Boost. The field rules are chip's
@@ -269,7 +271,7 @@ func (s *WaterHeaterManagementServer) tell(tx *specserver.Tx) {
 // success BoostState is Active and BoostStarted carries the request's
 // BoostInfo — also when a boost was already running, which the new one
 // replaces (WaterHeaterDelegateImpl.cpp:175-193, :212-213).
-func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (any, error) {
+func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (_ any, err error) {
 	var info whm.WaterHeaterBoostInfoStruct
 	switch r := fields.(type) {
 	case whm.BoostRequest:
@@ -286,7 +288,7 @@ func (s *WaterHeaterManagementServer) boost(ctx context.Context, fields any) (an
 		return nil, err
 	}
 	tx := s.srv.Begin(ctx)
-	defer s.tell(tx) // after op and mu: see mu
+	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if err := s.booster.Boost(ctx, info); err != nil {
@@ -330,9 +332,9 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // "status SUCCESS(0x00) and no event sent"). With one, the host cancels
 // it; on success BoostState is Inactive and BoostEnded is emitted
 // (:272, :287).
-func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (any, error) {
+func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (_ any, err error) {
 	tx := s.srv.Begin(ctx)
-	defer s.tell(tx) // after op and mu: see mu
+	defer func() { err = errors.Join(err, s.tell(ctx, tx)) }() // after op and mu: see mu
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	if s.BoostState() != whm.BoostStateActive {

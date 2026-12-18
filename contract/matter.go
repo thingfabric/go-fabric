@@ -897,11 +897,15 @@ type ChangeNotifier interface {
 //   - a host's change (a typed server's Set, MarkChanged, a kit server's
 //     host method): the context the host passed, as the module's host-call
 //     entry left it — cancel-free, with no module request value;
-//   - a change no request made (a timer, a transition's step): the values
-//     of the request that armed it, cancel-free; a change with no request
+//   - a change no request made (a timer, a transition's step): the arming
+//     call's host values, cancel-free, as the module's host-call entry
+//     leaves them — no accessing subject; a server whose observers read
+//     the origin keeps the arming request's — a change with no request
 //     at all (an interface watcher's poll, an assembly-time stamp) carries
 //     no values at the server, and the bridge's hook — so the node's and
-//     the controller's observers — gets the run's values for it.
+//     the controller's observers — gets the run's values for it; before
+//     the node's or controller's first Start those run values are the
+//     background context's.
 //
 // The cancellation is stripped once, where the module tells its
 // listeners, before any listener runs. Unlike matter.js's, the context
@@ -1038,7 +1042,7 @@ const (
 // core servers), the request's as the module's host-call entry left it
 // (host values, no accessing subject) for one a command raises through
 // specserver's EmitEvent, the host's as that entry left it for one the
-// host records, the arming request's values for one a timer raises; an
+// host records, the arming call's host values for one a timer raises; an
 // event with no request at all carries no values at the server, and the
 // bridge's hook — so the node's observers — gets the run's values for
 // it. The emitter strips its cancellation and deadline

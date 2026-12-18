@@ -392,10 +392,11 @@ func (o *Occupancy) setHoldTime(ctx context.Context, tx *specserver.Tx, h uint16
 
 // armLocked (re)starts the hold timer to fire after d; the timer started
 // reading stays as it is (chip keeps mTimerStartedTimestamp on a re-arm,
-// OccupancySensingCluster.cpp:253-256). The expiry runs under ctx without
-// its cancellation: the context of the change that armed it.
+// OccupancySensingCluster.cpp:253-256). The expiry runs under ctx entered
+// (hostcall.Enter, concept v15 A15): the arming change's host values,
+// none of its request's.
 //
-//nolint:contextcheck // a nil ctx is the background one; any other is inherited, its cancellation stripped
+//nolint:contextcheck // a nil ctx is the background one; any other is inherited, entered
 func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
 	o.gen++
 	if o.timer != nil {
@@ -404,7 +405,7 @@ func (o *Occupancy) armLocked(ctx context.Context, d time.Duration) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	gen, armed := o.gen, context.WithoutCancel(ctx)
+	gen, armed := o.gen, hostcall.Enter(ctx)
 	o.timer = o.clock.AfterFunc(d, func() { o.timerFired(armed, gen) })
 }
 
