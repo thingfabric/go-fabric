@@ -130,10 +130,14 @@ func TestHostSetEmitsAfterItsCommit(t *testing.T) {
 	s.SetEndpoint(2)
 	cond := egc.ElectricalGridConditionsStruct{PeriodStart: 100, GridCarbonLevel: egc.ThreeLevelMedium, LocalCarbonLevel: egc.ThreeLevelLow}
 	cond.PeriodEnd.Null = true
-	for name, set := range map[string]func() error{
-		"setter":        func() error { return s.SetCurrentConditions(context.Background(), &cond) },
-		"SetAttributes": func() error { return s.SetAttributes(context.Background(), attrs{egc.AttrCurrentConditions: nil}) },
+	for _, tc := range []struct { // in order: each changes the value
+		name string
+		set  func() error
+	}{
+		{"setter", func() error { return s.SetCurrentConditions(context.Background(), &cond) }},
+		{"SetAttributes", func() error { return s.SetAttributes(context.Background(), attrs{egc.AttrCurrentConditions: nil}) }},
 	} {
+		name, set := tc.name, tc.set
 		mu.Lock()
 		order = nil
 		mu.Unlock()
