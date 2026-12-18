@@ -355,8 +355,8 @@ SC BLE cases run.
 
 **Status 2026-11-12.** Phase 28 in three waves for `v0.22.0` (ADR 0031,
 owner decisions 2026-11-11). Wave 28a (pull request 498): the peripheral
-port `contract.BLEPeripheral`, BTP's peripheral side `btp.Accept`, the
-advertisement on matter.js's schedule, `node.Network.BLE` and `ble/bluez`'s
+port `contract.GATTPeripheral`, BTP's peripheral side `btp.Accept`, the
+advertisement on matter.js's schedule, `node.Network.GATT` and `ble/bluez`'s
 GATT peripheral. Wave 28b (pull request 499): `node.Network.WiFi.Driver`,
 the nested module `wifi/wpasupplicant` and `examples/ble-wifi-light`. Wave
 28c: the second direction of the weekly btvirt job (the example on real
