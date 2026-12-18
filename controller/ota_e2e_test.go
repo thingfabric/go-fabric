@@ -230,7 +230,7 @@ func (r *otaRig) updateDone() bool {
 }
 
 // TestOTAPushFromTheController: the controller serves an image
-// the controller pushes to a device — consent, announcement, QueryImage,
+// the controller pushes to a device — consent, announcement, the image query,
 // a BDX download, the apply request and the applied notification — and the
 // device runs the new version (OtaTest.ts:262 at db91886c, "Successfully
 // processes a software update", the download followed by the

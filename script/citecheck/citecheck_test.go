@@ -379,7 +379,12 @@ const citecheckDriftRatchet = 385
 // 2927 with #817 point 3: the matter.js citations of client/peer,
 // client/discovery and controller/client/sqlstore read at the pin
 // db91886c (Fable, fable-817-pins; measured by make cite-report).
-const citecheckOffPinRatchet = 2927
+// 3 with #822: every other line citation read at the pin db91886c (Fable,
+// fable-822-part1/part2/bare; block-identical ranges by script, a sample
+// of 40 read). The three left cite old releases on purpose:
+// internal/chipdm/levels_acknowledged.go names the GetRelayStatusLogResponse
+// of v0.13.0, v0.14.0 and v0.16.0, which the pin no longer has.
+const citecheckOffPinRatchet = 3
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
