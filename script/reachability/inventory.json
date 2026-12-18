@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11886,
-  "initializers": 406,
+  "entry_points": 11894,
+  "initializers": 407,
   "entry_packages": [
     ".",
     "bdx",
@@ -325,9 +325,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29149,
+    "total_exported": 29153,
     "reachable": 22512,
-    "whitelisted": 6618,
+    "whitelisted": 6622,
     "unreachable": 19
   },
   "by_package": [
@@ -5734,7 +5734,7 @@
       "identifier": "TestNodeLabelWriteBoundsTheLengthBeforeIS1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/is1_write_bound_parity_matterjs_test.go",
-      "line": 26
+      "line": 27
     },
     {
       "package": "bridge",
@@ -6126,7 +6126,7 @@
       "identifier": "TestPASEFailuresShareOneBudgetAcrossTransports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_budget_transports_test.go",
-      "line": 75
+      "line": 77
     },
     {
       "package": "bridge",
@@ -6322,7 +6322,7 @@
       "identifier": "TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_pbkdf_request_fields_test.go",
-      "line": 78
+      "line": 79
     },
     {
       "package": "bridge",
@@ -13220,6 +13220,13 @@
       "line": 18
     },
     {
+      "package": "cluster/camera",
+      "identifier": "TestAfterOpClosedTellsAtOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/camera/state_internal_test.go",
+      "line": 21
+    },
+    {
       "package": "cluster/closure",
       "identifier": "TestHeldServerReadsTheServersState",
       "reason": "auto-whitelist:pattern=test-file",
@@ -14260,7 +14267,7 @@
       "identifier": "TestOTAProviderAttemptStatusObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 706
+      "line": 707
     },
     {
       "package": "cluster/core",
@@ -14302,7 +14309,7 @@
       "identifier": "TestOTAProviderRefusesDefaultManagerSettingsBesideAManager",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 689
+      "line": 690
     },
     {
       "package": "cluster/core",
@@ -14414,7 +14421,7 @@
       "identifier": "TestOTAProvider_RebootJudgedBySessionActivity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 596
+      "line": 597
     },
     {
       "package": "cluster/core",
@@ -14771,7 +14778,7 @@
       "identifier": "TestOTAStandaloneManagerUnderItsLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 636
+      "line": 637
     },
     {
       "package": "cluster/core",
@@ -14785,7 +14792,7 @@
       "identifier": "TestOTAUpdateAttemptZeroValue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_test.go",
-      "line": 664
+      "line": 665
     },
     {
       "package": "cluster/core",
@@ -15423,6 +15430,27 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/energy/mattertime_internal_test.go",
       "line": 62
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestEventQueueRequestWaitsForItsEvent",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 66
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestEventQueueReturnsEmitErrors",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 38
+    },
+    {
+      "package": "cluster/energy",
+      "identifier": "TestHostSetEmitsAfterItsCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/energy/eventqueue_internal_test.go",
+      "line": 119
     },
     {
       "package": "cluster/energy",
@@ -41616,21 +41644,21 @@
       "identifier": "TestCloseAllGraceful_DeadlinePastSkipsNotifications",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 380
+      "line": 383
     },
     {
       "package": "secure/operational",
       "identifier": "TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 326
+      "line": 329
     },
     {
       "package": "secure/operational",
       "identifier": "TestClosePeerLost_ForceClosesWithoutCloseSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/manager_close_parity_test.go",
-      "line": 416
+      "line": 419
     },
     {
       "package": "secure/operational",
