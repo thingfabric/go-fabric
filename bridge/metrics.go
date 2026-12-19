@@ -34,10 +34,7 @@ func (b *Bridge) AttachMetrics(m contract.Metrics) {
 	if b == nil {
 		return
 	}
-	var next *metriclabel.Port
-	if m != nil {
-		next = &metriclabel.Port{M: m}
-	}
+	next := metriclabel.PortOf(m)
 	if prev := b.obs.metrics.Swap(next); prev == nil {
 		return
 	}

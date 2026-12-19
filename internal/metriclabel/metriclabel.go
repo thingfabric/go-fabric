@@ -151,7 +151,7 @@ func Session(t SessionType) []slog.Attr {
 func Key(attrs []slog.Attr) string {
 	if len(attrs) > 0 {
 		if v, ok := keys.Load(&attrs[0]); ok {
-			if pk := v.(precomputedKey); pk.n == len(attrs) {
+			if pk, isKey := v.(precomputedKey); isKey && pk.n == len(attrs) {
 				return pk.key
 			}
 		}
@@ -242,6 +242,14 @@ type Level struct {
 // received its sets without comparing the host's implementations (which
 // need not be comparable).
 type Port struct{ M contract.Metrics }
+
+// PortOf is m as a [Port], nil for a nil m (no port records nothing).
+func PortOf(m contract.Metrics) *Port {
+	if m == nil {
+		return nil
+	}
+	return &Port{M: m}
+}
 
 // Gauge is the bookkeeping of one gauge kept per attribute set: the port
 // that received its sets and the sets it reported there, so a set that

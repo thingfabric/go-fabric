@@ -66,8 +66,11 @@ var _ contract.Metrics = (*Metrics)(nil)
 // with the same prefix shares the first one's variables rather than
 // panicking on the duplicate.
 func New(prefix string) *Metrics {
-	v, _ := prefixes.LoadOrStore(prefix, &published{prefix: prefix, vars: map[string]*expvar.Int{}, maps: map[string]*expvar.Map{}})
-	s := v.(*published)
+	fresh := &published{prefix: prefix, vars: map[string]*expvar.Int{}, maps: map[string]*expvar.Map{}}
+	s := fresh
+	if v, loaded := prefixes.LoadOrStore(prefix, fresh); loaded {
+		s, _ = v.(*published) // the register holds only *published
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, name := range contract.MetricNames() {
