@@ -18,8 +18,8 @@ import (
 // port. docs/guides/observability.md tables them with their sources.
 const (
 	// MetricSessionsOpen is a gauge: the secure sessions of the
-	// controller's peers, set whenever one is established or leaves its
-	// peer.
+	// controller's peers, per fabric index and session type, set whenever
+	// one is established or leaves its peer.
 	MetricSessionsOpen = contract.MetricSessionsOpen
 	// MetricMRPRetransmits is a counter: one reliable message the
 	// controller's exchanges sent again.

@@ -22,12 +22,13 @@ type Metrics = contract.Metrics
 // contract's names, here so a host reads them where it configures the
 // port. docs/guides/observability.md tables them with their sources.
 const (
-	// MetricSessionsOpen is a gauge: the entries of the secure-session
-	// table (PASE and CASE), set whenever a session is established or
-	// closed.
+	// MetricSessionsOpen is a gauge: the secure sessions (PASE and CASE)
+	// with key material, per fabric index and session type, set whenever
+	// a session is established, adopted onto a fabric or closed.
 	MetricSessionsOpen = contract.MetricSessionsOpen
 	// MetricSubscriptionsActive is a gauge: the subscriptions the node
-	// serves, set whenever one is established, restored or closed.
+	// serves, per fabric index, set whenever one is established, restored
+	// or closed.
 	MetricSubscriptionsActive = contract.MetricSubscriptionsActive
 	// MetricIMReceived is a counter: one Interaction Model message
 	// received (GeneralDiagnostics DeviceLoadStatus
