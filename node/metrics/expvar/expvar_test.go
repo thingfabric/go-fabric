@@ -153,3 +153,41 @@ func TestSharedPrefixTotalsAreSums(t *testing.T) {
 		t.Errorf("im.sent = %d, want 800", v)
 	}
 }
+
+var preexistingRun atomic.Int64
+
+// TestPreexistingVariables: a variable published under a port's full name
+// before New is shared when it has the port's type and shadowed when it
+// has another (expvar cannot publish twice), and a set never reported
+// reads 0.
+func TestPreexistingVariables(t *testing.T) {
+	prefix := "prevar" + strconv.FormatInt(preexistingRun.Add(1), 10) + "."
+	sharedInt := expvar.NewInt(prefix + contract.MetricIMReceived)
+	expvar.NewString(prefix + contract.MetricIMSent)
+	sharedMap := expvar.NewMap(prefix + contract.MetricSessionsOpen + expvarmetrics.BySuffix)
+	expvar.NewString(prefix + contract.MetricSubscriptionsActive + expvarmetrics.BySuffix)
+
+	m := expvarmetrics.New(prefix)
+	ctx := context.Background()
+	fc := []slog.Attr{slog.Int(contract.TraceFabricIndex, 1), slog.String(contract.TraceSessionType, contract.MetricSessionCASE)}
+	if got := m.ValueOf(contract.MetricSessionsOpen, fc...); got != 0 {
+		t.Fatalf("ValueOf a set never reported = %d, want 0", got)
+	}
+	m.Counter(ctx, contract.MetricIMReceived, 2, fc...)
+	m.Counter(ctx, contract.MetricIMSent, 3, fc...)
+	m.Gauge(ctx, contract.MetricSessionsOpen, 4, fc...)
+	m.Gauge(ctx, contract.MetricSubscriptionsActive, 5, fc[0])
+
+	if got := sharedInt.Value(); got != 2 {
+		t.Fatalf("shared Int = %d, want 2", got)
+	}
+	if got := m.ValueOf(contract.MetricIMSent, fc...); got != 3 {
+		t.Fatalf("im.sent beside a shadowed String = %d, want 3", got)
+	}
+	if v, ok := sharedMap.Get("matter.fabric_index=1,matter.session_type=case").(*expvar.Int); !ok || v.Value() != 4 {
+		t.Fatalf("shared Map entry = %v, want 4", sharedMap.Get("matter.fabric_index=1,matter.session_type=case"))
+	}
+	if got := m.ValueOf(contract.MetricSubscriptionsActive, fc[0]); got != 5 {
+		t.Fatalf("subscriptions.active beside a shadowed String = %d, want 5", got)
+	}
+}

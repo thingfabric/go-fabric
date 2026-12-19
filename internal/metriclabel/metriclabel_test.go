@@ -169,3 +169,31 @@ func TestCheckValueKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestOutOfRangeAndForeignSets: a session type out of range is Unknown,
+// a set not precomputed here still gets its canonical key, and PortOf
+// of no port is none.
+func TestOutOfRangeAndForeignSets(t *testing.T) {
+	if got, want := Key(FabricSession(1, sessionTypes+3)), Key(FabricSession(1, Unknown)); got != want {
+		t.Fatalf("FabricSession out of range = %q, want %q", got, want)
+	}
+	if got, want := Key(Session(sessionTypes+1)), Key(Session(Unknown)); got != want {
+		t.Fatalf("Session out of range = %q, want %q", got, want)
+	}
+	foreign := []slog.Attr{slog.Int(contract.TraceFabricIndex, 3), slog.String(contract.TraceSessionType, "case")}
+	if got := Key(foreign); got != "matter.fabric_index=3,matter.session_type=case" {
+		t.Fatalf("Key of a foreign set = %q", got)
+	}
+	if got := Key(foreign[:1]); got != "matter.fabric_index=3" {
+		t.Fatalf("Key of a foreign single = %q", got)
+	}
+	if got := Key(nil); got != "" {
+		t.Fatalf("Key of the empty set = %q, want empty", got)
+	}
+	if PortOf(nil) != nil {
+		t.Fatal("PortOf(nil) != nil")
+	}
+	if p := PortOf(&gaugeCalls{}); p == nil || p.M == nil {
+		t.Fatal("PortOf(m) has no port")
+	}
+}
