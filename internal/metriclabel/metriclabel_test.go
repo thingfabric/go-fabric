@@ -88,28 +88,84 @@ func TestGaugeSetsAndZeroes(t *testing.T) {
 	t.Parallel()
 	var g Gauge
 	m := &gaugeCalls{}
+	p := &Port{M: m}
 	ctx := context.Background()
 	name := contract.MetricSubscriptionsActive
-	g.Set(ctx, m, name, func() []Level { return []Level{{Fabric(1), 2}, {Fabric(2), 1}} })
+	g.Set(ctx, p, name, func() []Level { return []Level{{Fabric(1), 2}, {Fabric(2), 1}} })
 	if got := m.take(); len(got) != 2 {
 		t.Fatalf("first: %v", got)
 	}
-	g.Set(ctx, m, name, func() []Level { return []Level{{Fabric(2), 1}} })
+	g.Set(ctx, p, name, func() []Level { return []Level{{Fabric(2), 1}} })
 	got := m.take()
 	if len(got) != 2 || got[1] != name+"{matter.fabric_index=1}=0" {
 		t.Fatalf("after fabric 1 emptied: %v", got)
 	}
-	g.Set(ctx, m, name, func() []Level { return []Level{{Fabric(2), 1}} })
+	g.Set(ctx, p, name, func() []Level { return []Level{{Fabric(2), 1}} })
 	if got := m.take(); len(got) != 1 {
 		t.Fatalf("fabric 1 reported at 0 again: %v", got)
 	}
 	g.Set(ctx, nil, name, func() []Level { t.Fatal("read without a port"); return nil })
-	g.Zero(ctx, m, name)
+	g.Zero(ctx, name)
 	if got := m.take(); len(got) != 1 || got[0] != name+"{matter.fabric_index=2}=0" {
 		t.Fatalf("Zero: %v", got)
 	}
-	g.Zero(ctx, m, name)
+	g.Zero(ctx, name)
 	if got := m.take(); len(got) != 0 {
 		t.Fatalf("a second Zero: %v", got)
+	}
+}
+
+// TestGaugePortSwap: a gauge whose sets went to one port and is then set
+// on another reports them at 0 on the first before it reports the levels
+// on the second.
+func TestGaugePortSwap(t *testing.T) {
+	t.Parallel()
+	var g Gauge
+	ctx := context.Background()
+	name := contract.MetricSubscriptionsActive
+	a, b := &gaugeCalls{}, &gaugeCalls{}
+	pa, pb := &Port{M: a}, &Port{M: b}
+	g.Set(ctx, pa, name, func() []Level { return []Level{{Fabric(1), 2}} })
+	a.take()
+	g.Set(ctx, pb, name, func() []Level { return []Level{{Fabric(1), 2}} })
+	if got := a.take(); len(got) != 1 || got[0] != name+"{matter.fabric_index=1}=0" {
+		t.Errorf("the old port got %v, want its set at 0", got)
+	}
+	if got := b.take(); len(got) != 1 || got[0] != name+"{matter.fabric_index=1}=2" {
+		t.Errorf("the new port got %v", got)
+	}
+}
+
+// TestKeyOfAPrecomputedSetDoesNotAllocate: the canonical key of a set
+// this package built is its registered string; a copy of the set is
+// built and equal.
+func TestKeyOfAPrecomputedSetDoesNotAllocate(t *testing.T) {
+	set := FabricSession(7, PASE)
+	if n := testing.AllocsPerRun(100, func() { _ = Key(set) }); n != 0 {
+		t.Errorf("Key of a precomputed set allocates %v times", n)
+	}
+	cp := append([]slog.Attr(nil), set...)
+	if Key(cp) != Key(set) {
+		t.Errorf("Key of a copy %q, of the set %q", Key(cp), Key(set))
+	}
+	if Key(set[:1]) != "matter.fabric_index=7" {
+		t.Errorf("Key of a prefix of the set = %q", Key(set[:1]))
+	}
+}
+
+// TestCheckValueKinds: a key with the value kind or range the contract
+// does not state fails.
+func TestCheckValueKinds(t *testing.T) {
+	t.Parallel()
+	for _, attrs := range [][]slog.Attr{
+		{slog.String(contract.TraceFabricIndex, "1"), slog.String(contract.TraceSessionType, "case")},
+		{slog.Uint64(contract.TraceFabricIndex, 1), slog.String(contract.TraceSessionType, "case")},
+		{slog.Int(contract.TraceFabricIndex, 255), slog.String(contract.TraceSessionType, "case")},
+		{slog.Int(contract.TraceFabricIndex, 1), slog.Int(contract.TraceSessionType, 2)},
+		{slog.Int(contract.TraceFabricIndex, 1), slog.String(contract.TraceSessionType, "tcp")},
+	} {
+		if Check(contract.MetricIMSent, attrs) == nil {
+			t.Errorf("%v passed", attrs)
+		}
 	}
 }

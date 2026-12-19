@@ -86,13 +86,28 @@ var (
 	sessionOnly   [sessionTypes]atomic.Pointer[[]slog.Attr]
 )
 
-// load returns the set p holds, building it with build on first use.
+// precomputedKey is the canonical key of a precomputed set, by the
+// address of its first attribute ([Key]).
+type precomputedKey struct {
+	n   int
+	key string
+}
+
+// keys maps the first attribute of every precomputed set to the set's
+// canonical key: [Key] answers a precomputed set without building the
+// string. The sets are never freed, so an address is never reused.
+var keys sync.Map // *slog.Attr → precomputedKey
+
+// load returns the set p holds, building it with build on first use and
+// registering its canonical key.
 func load(p *atomic.Pointer[[]slog.Attr], build func() []slog.Attr) []slog.Attr {
 	if s := p.Load(); s != nil {
 		return *s
 	}
 	s := build()
-	p.CompareAndSwap(nil, &s)
+	if p.CompareAndSwap(nil, &s) {
+		keys.Store(&s[0], precomputedKey{n: len(s), key: buildKey(s)})
+	}
 	return *p.Load()
 }
 
@@ -129,8 +144,23 @@ func Session(t SessionType) []slog.Attr {
 
 // Key is the canonical key of an attribute set: "key=value" joined by
 // commas, in the order the set carries them — the order
-// contract.MetricAttributeKeys gives. The empty set's key is "".
+// contract.MetricAttributeKeys gives. The empty set's key is "". A set
+// this package precomputed ([FabricSession], [Fabric], [Session]) is
+// answered from its registered key, without allocating; any other set is
+// built.
 func Key(attrs []slog.Attr) string {
+	if len(attrs) > 0 {
+		if v, ok := keys.Load(&attrs[0]); ok {
+			if pk := v.(precomputedKey); pk.n == len(attrs) {
+				return pk.key
+			}
+		}
+	}
+	return buildKey(attrs)
+}
+
+// buildKey builds the canonical key of attrs ([Key]).
+func buildKey(attrs []slog.Attr) string {
 	switch len(attrs) {
 	case 0:
 		return ""
@@ -150,21 +180,55 @@ func Key(attrs []slog.Attr) string {
 }
 
 // Check reports whether attrs carries exactly the keys of name
-// (contract.MetricAttributeKeys), in their order; nil when it does.
+// (contract.MetricAttributeKeys), in their order, each with the value the
+// contract states: [contract.TraceFabricIndex] an slog.Int (KindInt64) of
+// 0 to 254, [contract.TraceSessionType] an slog.String naming one of the
+// contract.MetricSession… values. nil when it does.
 func Check(name string, attrs []slog.Attr) error {
 	want := contract.MetricAttributeKeys(name)
 	ok := len(attrs) == len(want)
 	for i := 0; ok && i < len(want); i++ {
 		ok = attrs[i].Key == want[i]
 	}
-	if ok {
-		return nil
+	if !ok {
+		got := make([]string, len(attrs))
+		for i, a := range attrs {
+			got[i] = a.Key
+		}
+		return fmt.Errorf("metric %s carries the keys %v, want %v", name, got, want)
 	}
-	got := make([]string, len(attrs))
-	for i, a := range attrs {
-		got[i] = a.Key
+	for _, a := range attrs {
+		if err := checkValue(a); err != nil {
+			return fmt.Errorf("metric %s: %w", name, err)
+		}
 	}
-	return fmt.Errorf("metric %s carries the keys %v, want %v", name, got, want)
+	return nil
+}
+
+// checkValue reports whether a's value is of the kind and range its key
+// promises ([Check]).
+func checkValue(a slog.Attr) error {
+	v := a.Value
+	switch a.Key {
+	case contract.TraceFabricIndex:
+		if v.Kind() != slog.KindInt64 {
+			return fmt.Errorf("%s is a %s, want an Int", a.Key, v.Kind())
+		}
+		if f := v.Int64(); f < 0 || f > 254 {
+			return fmt.Errorf("%s = %d, outside 0 to 254", a.Key, f)
+		}
+	case contract.TraceSessionType:
+		if v.Kind() != slog.KindString {
+			return fmt.Errorf("%s is a %s, want a String", a.Key, v.Kind())
+		}
+		switch v.String() {
+		case contract.MetricSessionPASE, contract.MetricSessionCASE, contract.MetricSessionGroup,
+			contract.MetricSessionUnsecured, contract.MetricSessionUnknown:
+		default:
+			return fmt.Errorf("%s = %q, not a contract.MetricSession… value", a.Key, v.String())
+		}
+	}
+	return nil
 }
 
 // Level is one attribute set's level of a gauge.
@@ -173,49 +237,78 @@ type Level struct {
 	Value int64
 }
 
-// Gauge is the bookkeeping of one gauge kept per attribute set: the sets
-// it reported, so a set that empties is reported at 0 once. Safe for
-// concurrent use; the levels of one Set call reach the port before those
-// of the next, so the port's last level of every set is the newest
-// snapshot's.
+// Port is an attached metrics port as a [Gauge] knows it: its identity
+// is the pointer, so a gauge tells a port swapped in from the one that
+// received its sets without comparing the host's implementations (which
+// need not be comparable).
+type Port struct{ M contract.Metrics }
+
+// Gauge is the bookkeeping of one gauge kept per attribute set: the port
+// that received its sets and the sets it reported there, so a set that
+// empties is reported at 0 once. Safe for concurrent use; the levels of
+// one Set call reach the port before those of the next, so the port's
+// last level of every set is the newest snapshot's.
 type Gauge struct {
 	mu sync.Mutex
-	// reported are the sets reported at a level other than 0, by key.
+	// port received the sets in reported; nil before the first Set and
+	// after Zero.
+	port *Port
+	// reported are the sets reported to port at a level other than 0, by
+	// key.
 	reported map[string][]slog.Attr
 }
 
-// Set reports levels to m under name — each set at its level — and every
-// set reported before and absent from levels at 0. read is called under
-// the gauge's lock and returns the snapshot, so a slower caller cannot
-// report an older snapshot after a newer one; it must not call back into
-// the gauge. A nil m reports nothing and keeps the record.
-func (g *Gauge) Set(ctx context.Context, m contract.Metrics, name string, read func() []Level) {
-	if m == nil {
+// Set reports levels to p under name — each set at its level — and every
+// set reported before and absent from levels at 0. A gauge whose sets
+// went to another port first reports them there at 0 (a port swapped
+// mid-run is left at 0, not at its last levels). read is called under the
+// gauge's lock and returns the snapshot, so a slower caller cannot report
+// an older snapshot after a newer one; it must not call back into the
+// gauge. A nil p, or one without a port, reports nothing.
+func (g *Gauge) Set(ctx context.Context, p *Port, name string, read func() []Level) {
+	if p == nil || p.M == nil {
 		return
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.port != p {
+		g.zeroLocked(ctx, name)
+		g.port = p
+	}
 	levels := read()
 	seen := make(map[string]bool, len(levels))
 	next := make(map[string][]slog.Attr, len(levels))
 	for _, l := range levels {
 		k := Key(l.Attrs)
 		seen[k] = true
-		m.Gauge(ctx, name, l.Value, l.Attrs...)
+		p.M.Gauge(ctx, name, l.Value, l.Attrs...)
 		if l.Value != 0 {
 			next[k] = l.Attrs
 		}
 	}
 	for k, attrs := range g.reported {
 		if !seen[k] {
-			m.Gauge(ctx, name, 0, attrs...)
+			p.M.Gauge(ctx, name, 0, attrs...)
 		}
 	}
 	g.reported = next
 }
 
-// Zero reports every set reported before at 0 and forgets them: the
-// gauge of a stack that stopped.
-func (g *Gauge) Zero(ctx context.Context, m contract.Metrics, name string) {
-	g.Set(ctx, m, name, func() []Level { return nil })
+// Zero reports every set still up at 0 to the port that received it and
+// forgets the port: the gauge of a stack that stopped, or of a port
+// detached or swapped.
+func (g *Gauge) Zero(ctx context.Context, name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.zeroLocked(ctx, name)
+}
+
+// zeroLocked is [Gauge.Zero] with g.mu held.
+func (g *Gauge) zeroLocked(ctx context.Context, name string) {
+	if g.port != nil && g.port.M != nil {
+		for _, attrs := range g.reported {
+			g.port.M.Gauge(ctx, name, 0, attrs...)
+		}
+	}
+	g.port, g.reported = nil, nil
 }

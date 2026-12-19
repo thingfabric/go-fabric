@@ -42,13 +42,22 @@ const BySuffix = ".by"
 
 // Metrics publishes the node's counters and gauges on expvar. It is safe
 // for concurrent use.
-type Metrics struct {
+type Metrics struct{ s *published }
+
+// published is the variable set of one prefix. expvar's names are
+// process-wide, so every [New] of a prefix shares one: one lock orders
+// every update of a name's total and its per-set map, whichever Metrics
+// made it, and a total is always the sum of its map.
+type published struct {
 	prefix string
-	// mu guards vars and maps, and orders a gauge's level and total.
+	// mu guards vars and maps and orders every update of their values.
 	mu   sync.Mutex
 	vars map[string]*expvar.Int
 	maps map[string]*expvar.Map
 }
+
+// prefixes holds the [published] set of each prefix of the process.
+var prefixes sync.Map // string → *published
 
 var _ contract.Metrics = (*Metrics)(nil)
 
@@ -57,32 +66,30 @@ var _ contract.Metrics = (*Metrics)(nil)
 // with the same prefix shares the first one's variables rather than
 // panicking on the duplicate.
 func New(prefix string) *Metrics {
-	m := &Metrics{prefix: prefix, vars: map[string]*expvar.Int{}, maps: map[string]*expvar.Map{}}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	v, _ := prefixes.LoadOrStore(prefix, &published{prefix: prefix, vars: map[string]*expvar.Int{}, maps: map[string]*expvar.Map{}})
+	s := v.(*published)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for _, name := range contract.MetricNames() {
-		m.intVarLocked(name)
+		s.intVarLocked(name)
 		if contract.MetricAttributeKeys(name) != nil {
-			m.mapVarLocked(name)
+			s.mapVarLocked(name)
 		}
 	}
-	return m
+	return &Metrics{s: s}
 }
 
 // Counter implements [contract.Metrics]: adds delta to prefix + name and,
 // for a call with attributes, to the set's entry of prefix + name +
-// [BySuffix]. ctx is not read: expvar keeps no exemplar.
+// [BySuffix], both under one lock, so the total is the sum of the map.
+// ctx is not read: expvar keeps no exemplar.
 func (m *Metrics) Counter(_ context.Context, name string, delta int64, attrs ...slog.Attr) {
-	m.mu.Lock()
-	total := m.intVarLocked(name)
-	var by *expvar.Map
+	s := m.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.intVarLocked(name).Add(delta)
 	if len(attrs) > 0 {
-		by = m.mapVarLocked(name)
-	}
-	m.mu.Unlock()
-	total.Add(delta)
-	if by != nil {
-		by.Add(metriclabel.Key(attrs), delta)
+		s.mapVarLocked(name).Add(metriclabel.Key(attrs), delta)
 	}
 }
 
@@ -91,14 +98,15 @@ func (m *Metrics) Counter(_ context.Context, name string, delta int64, attrs ...
 // [BySuffix] to value and prefix + name to the sum of the entries. ctx is
 // not read.
 func (m *Metrics) Gauge(_ context.Context, name string, value int64, attrs ...slog.Attr) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	total := m.intVarLocked(name)
+	s := m.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	total := s.intVarLocked(name)
 	if len(attrs) == 0 {
 		total.Set(value)
 		return
 	}
-	by := m.mapVarLocked(name)
+	by := s.mapVarLocked(name)
 	key := metriclabel.Key(attrs)
 	level, ok := by.Get(key).(*expvar.Int)
 	if !ok {
@@ -119,33 +127,32 @@ func (m *Metrics) Gauge(_ context.Context, name string, value int64, attrs ...sl
 // prefix + name: a counter's total, a gauge's level or, with attributes,
 // the sum of its sets' levels.
 func (m *Metrics) Value(name string) int64 {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.intVarLocked(name).Value()
+	m.s.mu.Lock()
+	defer m.s.mu.Unlock()
+	return m.s.intVarLocked(name).Value()
 }
 
 // ValueOf returns the current value of name's attribute set attrs — the
 // entry /debug/vars shows under prefix + name + [BySuffix]; 0 for a set
 // never reported.
 func (m *Metrics) ValueOf(name string, attrs ...slog.Attr) int64 {
-	m.mu.Lock()
-	by := m.mapVarLocked(name)
-	m.mu.Unlock()
-	if v, ok := by.Get(metriclabel.Key(attrs)).(*expvar.Int); ok {
+	m.s.mu.Lock()
+	defer m.s.mu.Unlock()
+	if v, ok := m.s.mapVarLocked(name).Get(metriclabel.Key(attrs)).(*expvar.Int); ok {
 		return v.Value()
 	}
 	return 0
 }
 
 // intVarLocked returns the variable of name, publishing it on first use.
-// A variable of the same full name another New published is shared; one
+// A variable of the same full name published another way is shared; one
 // of another type under that name is shadowed by a private variable,
 // since expvar cannot publish twice.
-func (m *Metrics) intVarLocked(name string) *expvar.Int {
-	if v, ok := m.vars[name]; ok {
+func (s *published) intVarLocked(name string) *expvar.Int {
+	if v, ok := s.vars[name]; ok {
 		return v
 	}
-	full := m.prefix + name
+	full := s.prefix + name
 	var v *expvar.Int
 	switch existing := expvar.Get(full).(type) {
 	case nil:
@@ -155,17 +162,17 @@ func (m *Metrics) intVarLocked(name string) *expvar.Int {
 	default:
 		v = new(expvar.Int)
 	}
-	m.vars[name] = v
+	s.vars[name] = v
 	return v
 }
 
 // mapVarLocked returns the per-set map of name, publishing it on first
-// use, shared or shadowed as [Metrics.intVarLocked].
-func (m *Metrics) mapVarLocked(name string) *expvar.Map {
-	if v, ok := m.maps[name]; ok {
+// use, shared or shadowed as [published.intVarLocked].
+func (s *published) mapVarLocked(name string) *expvar.Map {
+	if v, ok := s.maps[name]; ok {
 		return v
 	}
-	full := m.prefix + name + BySuffix
+	full := s.prefix + name + BySuffix
 	var v *expvar.Map
 	switch existing := expvar.Get(full).(type) {
 	case nil:
@@ -175,6 +182,6 @@ func (m *Metrics) mapVarLocked(name string) *expvar.Map {
 	default:
 		v = new(expvar.Map).Init()
 	}
-	m.maps[name] = v
+	s.maps[name] = v
 	return v
 }

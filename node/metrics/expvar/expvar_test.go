@@ -9,6 +9,7 @@ import (
 	"expvar"
 	"log/slog"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -111,5 +112,44 @@ func TestAttributeSets(t *testing.T) {
 	m.Gauge(ctx, contract.MetricSessionsOpen, 0, f2case...)
 	if v, f2 := m.Value(contract.MetricSessionsOpen), m.ValueOf(contract.MetricSessionsOpen, f2case...); v != 1 || f2 != 0 {
 		t.Errorf("after fabric 2 emptied: total %d, fabric 2 %d; want 1, 0", v, f2)
+	}
+}
+
+// TestSharedPrefixTotalsAreSums: two ports of one prefix, written
+// concurrently, keep every labelled total equal to the sum of its map.
+func TestSharedPrefixTotalsAreSums(t *testing.T) {
+	prefix := "cbtest" + strconv.FormatInt(roundTripRunA8.Add(1), 10) + "."
+	a, b := expvarmetrics.New(prefix), expvarmetrics.New(prefix)
+	ctx := context.Background()
+	set := func(f int) []slog.Attr {
+		return []slog.Attr{slog.Int(contract.TraceFabricIndex, f), slog.String(contract.TraceSessionType, contract.MetricSessionCASE)}
+	}
+	var wg sync.WaitGroup
+	for i, m := range []*expvarmetrics.Metrics{a, b, a, b} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range 200 {
+				m.Counter(ctx, contract.MetricIMSent, 1, set(i%2+1)...)
+				m.Gauge(ctx, contract.MetricSessionsOpen, int64(j%5), set(i+1)...)
+			}
+		}()
+	}
+	wg.Wait()
+	for _, name := range []string{contract.MetricIMSent, contract.MetricSessionsOpen} {
+		var by map[string]int64
+		if err := json.Unmarshal([]byte(expvar.Get(prefix+name+expvarmetrics.BySuffix).String()), &by); err != nil {
+			t.Fatal(err)
+		}
+		var sum int64
+		for _, v := range by {
+			sum += v
+		}
+		if total := a.Value(name); total != sum {
+			t.Errorf("%s: total %d, sum of the sets %d (%v)", name, total, sum, by)
+		}
+	}
+	if v := a.Value(contract.MetricIMSent); v != 800 {
+		t.Errorf("im.sent = %d, want 800", v)
 	}
 }

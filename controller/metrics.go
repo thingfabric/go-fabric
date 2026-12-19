@@ -66,14 +66,14 @@ func (c *Controller) retransmitted(s *exchange.Session) {
 // fabric index is the controller's own index of the fabric the session
 // runs on ([exchange.Session.FabricIndex]).
 func (c *Controller) gaugeSessions() {
-	if c.metrics == nil {
+	if c.metricsPort == nil {
 		return
 	}
 	set := c.peerSet.Load()
 	if set == nil {
 		return
 	}
-	c.sessionsOpen.Set(c.runValues(), c.metrics, MetricSessionsOpen, func() []metriclabel.Level {
+	c.sessionsOpen.Set(c.runValues(), c.metricsPort, MetricSessionsOpen, func() []metriclabel.Level {
 		type group struct {
 			fabric datatype.FabricIndex
 			typ    metriclabel.SessionType

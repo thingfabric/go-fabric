@@ -584,6 +584,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		// attached and published before goes as at the end of a run.
 		b.closeAdvertiser() //nolint:contextcheck // shutdown path: each withdraw runs on a fresh timeout ctx, as at the end of a run
 		b.stopCommissioningWindow()
+		b.zeroGauges(ctx)
 		return nil
 	}
 	// Going offline loses the buffered events, as a real restart does; the

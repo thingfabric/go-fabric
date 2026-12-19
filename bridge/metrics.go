@@ -16,11 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
-// metricsPort holds the attached [contract.Metrics]; the bridge keeps it
-// behind an atomic pointer because the record sites sit on the receive
-// path, which runs concurrently with an attach.
-type metricsPort struct{ m contract.Metrics }
-
 // AttachMetrics wires the port the bridge reports its named counters and
 // gauges to ([contract.MetricNames]): Interaction Model messages,
 // sessions, subscriptions, PASE failures and lockouts, MRP retransmits
@@ -30,16 +25,28 @@ type metricsPort struct{ m contract.Metrics }
 // count on regardless.
 //
 // Safe to call while the bridge serves. The panic hook reaches a listener
-// opened after the attach; the node attaches before Start.
+// opened after the attach; the node attaches before Start. A port
+// detached or swapped while the bridge serves is left with every
+// attribute set of the two gauges at 0, and a port swapped in gets the
+// current levels at once; a record already under way at the swap may
+// still reach the port it loaded.
 func (b *Bridge) AttachMetrics(m contract.Metrics) {
 	if b == nil {
 		return
 	}
-	if m == nil {
-		b.obs.metrics.Store(nil)
+	var next *metriclabel.Port
+	if m != nil {
+		next = &metriclabel.Port{M: m}
+	}
+	if prev := b.obs.metrics.Swap(next); prev == nil {
 		return
 	}
-	b.obs.metrics.Store(&metricsPort{m: m})
+	ctx := b.runValues()
+	b.zeroGauges(ctx)
+	if next != nil {
+		b.recordSessionsOpen(ctx)
+		b.recordSubscriptionsActive(ctx, b.subscriptionManagerLocked())
+	}
 }
 
 // count adds one to the counter name of the attribute set attrs
@@ -49,7 +56,7 @@ func (b *Bridge) AttachMetrics(m contract.Metrics) {
 // it without its cancellation ([contract.Metrics]).
 func (b *Bridge) count(ctx context.Context, name string, attrs ...slog.Attr) {
 	if p := b.obs.metrics.Load(); p != nil {
-		p.m.Counter(context.WithoutCancel(ctx), name, 1, attrs...)
+		p.M.Counter(context.WithoutCancel(ctx), name, 1, attrs...)
 	}
 }
 
@@ -58,12 +65,7 @@ func (b *Bridge) count(ctx context.Context, name string, attrs ...slog.Attr) {
 func (b *Bridge) metricsAttached() bool { return b.obs.metrics.Load() != nil }
 
 // metricsPortOf is the attached port, nil for none.
-func (b *Bridge) metricsPortOf() contract.Metrics {
-	if p := b.obs.metrics.Load(); p != nil {
-		return p.m
-	}
-	return nil
-}
+func (b *Bridge) metricsPortOf() *metriclabel.Port { return b.obs.metrics.Load() }
 
 // countRun adds one to the counter name under the run's values
 // ([Bridge.runValues]): for a count on a path that holds no request's
@@ -206,11 +208,11 @@ func (b *Bridge) recordSubscriptionsActive(ctx context.Context, m *subscription.
 	})
 }
 
-// zeroGauges sets every attribute set the labelled gauges reported to 0:
-// the node's sessions and subscriptions are gone once it stopped.
+// zeroGauges sets every attribute set the labelled gauges reported to 0,
+// on the port that received it: the node's sessions and subscriptions are
+// gone once it stopped, and a port detached or swapped keeps no level.
 func (b *Bridge) zeroGauges(ctx context.Context) {
-	m := b.metricsPortOf()
 	ctx = context.WithoutCancel(ctx)
-	b.obs.sessionsOpen.Zero(ctx, m, contract.MetricSessionsOpen)
-	b.obs.subscriptionsActive.Zero(ctx, m, contract.MetricSubscriptionsActive)
+	b.obs.sessionsOpen.Zero(ctx, contract.MetricSessionsOpen)
+	b.obs.subscriptionsActive.Zero(ctx, contract.MetricSubscriptionsActive)
 }

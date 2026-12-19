@@ -8,7 +8,7 @@ werden in derselben Welle migriert.
 
 Faktenbasis: die Referenzaussagen in §B stammen aus Fables Faktennotiz
 (Pins matter.js `db91886c…`, connectedhomeip `6170af84…`) und sind wörtlich
-übernommen; hier kommt keine neue Referenzaussage hinzu. Die go-fabric-Stellen
+übernommen; dazu `NO_FABRIC` (§C, von Fable am Pin gelesen). Die go-fabric-Stellen
 sind bei `780e3ac26` gelesen.
 
 ## A. Ausgangslage
@@ -36,7 +36,7 @@ auf 0 bei Close `controller/controller.go:1036`; `controller/diagnostics.go:306,
 
 - matter.js: no metrics port. `grep -rnwiE "metrics?|gauge|gauges|prometheus|opentelemetry|otel|telemetry" packages/*/src` (excluding standard/clusters/types) yields one hit, a comment: `GeneralDiagnosticsServer.ts:619`. The only counters are `InteractionCounters` (three unlabelled totals, `node/src/node/server/InteractionServer.ts:112-115`), feeding DeviceLoadStatus (`GeneralDiagnosticsServer.ts:625-667`). No labels, no export interface.
 - connectedhomeip: `MetricKey` = `const char *` (`src/tracing/metric_keys.h:27`); `MetricEvent` = type (Begin/End/Instant, `metric_event.h:46-56`) + key + one value: undefined/int32/uint32/ChipError (`:66-72`); no attribute field (`:140-143`). 17 keys `metric_keys.h:32-79`; dimensions are folded into the key name (sigma1/sigma1_resume/sigma2/… `:58-73`). No peer or fabric at the use site: `ReliableMessageMgr.cpp:227`, `CHIPDeviceController.cpp:3719`, `OperationalSessionSetup.cpp:613`. Backends: default `LogMetricEvent` → instant trace (`backend.h:69`); JSON `{label, value}` (`json/json_tracing.cpp:302-329`); perfetto (`perfetto/perfetto_tracing.cpp:130-151`); esp32 (`esp32_diagnostics/DiagnosticTracing.cpp:124-148`, `Counter.h:58`); Darwin (`MTRMetricsCollector.mm:242-269`, `:95-97`).
-- connectedhomeip `src/lib/core/DataModelTypes.h:69`: `kUndefinedFabricIndex = 0` (coordinator read).
+- connectedhomeip `src/lib/core/DataModelTypes.h:69`: `kUndefinedFabricIndex = 0`.
 - Neither reference has labels: the shape is the module's own design (no "mirrors" comment applies).
 
 Fables Urteile: (1) Form `attrs ...slog.Attr` mit den `Trace…`-Schlüsseln,
@@ -73,7 +73,8 @@ func MetricAttributeKeys(name string) []string
   Zählers zu ignorieren ist gültig.
 
 Werte: `matter.fabric_index` 1–254, **0** (`datatype.NoFabric`, matter.js
-`NO_FABRIC`; chips `kUndefinedFabricIndex = 0`) wo die Sitzung keine Fabric
+`NO_FABRIC`, `packages/types/src/datatype/FabricIndex.ts:28`; chips
+`kUndefinedFabricIndex = 0`, `src/lib/core/DataModelTypes.h:69`) wo die Sitzung keine Fabric
 hat oder der Knoten keine auflöst. `matter.session_type` ist `pase`, `case`,
 `group` wie an Spans, dazu für Metriken `unsecured` (die Sitzung 0 eines
 Handshakes) und `unknown` (eine sichere Sitzung, die der Knoten beim Zählen
@@ -188,6 +189,12 @@ in derselben Welle; openccu-loom und go-ha2fabric ohne Treffer.
 | E12 | Abos je Fabric | `perFabric` (Quota) lesen · aus `byID` zählen | aus `byID` (`CountByFabric`) | dieselbe Quelle wie `Active()` | intern |
 | E13 | Lookup-Kosten | immer · nur mit Port | nur mit Port | ohne Port bleibt es die Nil-Prüfung | intern |
 | E14 | Gezählte Sitzungen | alle Einträge · mit Schlüsselmaterial | mit Schlüsselmaterial (wie `Occupancy.Live`) | ein Stake ist keine Sitzung und hat weder Typ noch Fabric | Semantik |
+| E15 | Kanonischer Schlüssel ohne Allokation | je Aufruf bauen · Cache per Slice-Inhalt · Register je vorberechnetem Satz | Register: `metriclabel.Key` schlägt den Schlüssel über die Adresse des ersten Attributs und die Länge nach; nur die vom Paket gebauten Sätze sind eingetragen, sie werden nie freigegeben, die Adresse also nie wiederverwendet; jeder andere Satz wird gebaut | `im.*` je Nachricht ohne Allokation im expvar-Adapter und in der Gauge-Buchführung (Test `AllocsPerRun`); kein `unsafe` — ein Vergleich von Zeigern, der Port darf die Slices ohnehin nicht ändern | intern |
+| E16 | Sperre des expvar-Adapters | je `Metrics` · je Präfix | je Präfix (prozessweites Register), Summe und Map unter einer Sperre | zwei `New` desselben Präfixes teilen die Variablen; nur eine gemeinsame Sperre hält die Summe gleich der Map (Test) | intern |
+| E17 | Port-Tausch mitten im Lauf | verbieten · dokumentieren · alten Port nullen | alten Port nullen, neuen sofort mit den aktuellen Ständen versorgen; die Gauge-Buchführung kennt den Port (`metriclabel.Port`, Identität per Zeiger, da Host-Implementierungen nicht vergleichbar sein müssen) | ein abgehängter Port bliebe sonst auf seinen letzten Ständen; der Controller hat keinen Tausch-Seam, sein Port ist ab `New` fest | intern; Doku an `AttachMetrics` |
+| E18 | `Check` | nur Schlüssel · Schlüssel, Werttyp, Wertebereich | alles: `fabric_index` slog.Int (KindInt64) 0–254, `session_type` slog.String aus `MetricSession…` | der Vertrag verspricht Typen und Werte; `fabrictest.CheckAttributeKeys` folgt | Testhelfer |
+| E19 | `Stop` ohne Lauf | Gauges unberührt · nullen | nullen wie am Ende eines Laufs | symmetrisch; die Buchführung ist ohne gemeldete Sätze ein No-op | intern |
+| E20 | Abos nach `Stop` (zur Wiederaufnahme behalten) | zählen · nicht zählen | nicht gezählt: `CountByFabric` liest `byID`, das nach `Stop` leer ist (gemessen: `Subscriptions().Active() == 0` nach `Stop` mit lebendem Abo, Test `TestMetricsAttributeSetsOfTwoFabrics`), ein später Close-Hook meldet also keinen Stand über 0 | keine Änderung nötig; der Test hält es | — |
 
 Kosten der Umkehr vor `v1.0.0`: ein weiterer Bruch, angekündigt im
 CHANGELOG; nach `v1.0.0` das Deprecation-Fenster.

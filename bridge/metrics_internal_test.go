@@ -220,3 +220,29 @@ func TestSubscriptionsActiveGaugePerFabric(t *testing.T) {
 		t.Errorf("calls off the key table: %v", bad)
 	}
 }
+
+// TestAttachMetricsSwapZeroesTheOldPort: a port swapped mid-run is left
+// with every set at 0, the new one gets the current levels at once, and a
+// detach zeroes the last port too.
+func TestAttachMetricsSwapZeroesTheOldPort(t *testing.T) {
+	t.Parallel()
+	b := &Bridge{}
+	reg := &sessionCounts{}
+	reg.set(operational.SessionCount{FabricIndex: 1, Sessions: 2})
+	b.obs.sessionCount.Store(&sessionCounterRef{c: reg})
+	first, second := &recordingMetrics{}, &recordingMetrics{}
+	b.AttachMetrics(first)
+	b.recordSessionsOpen(context.Background())
+	k := metriclabel.Key(metriclabel.FabricSession(1, metriclabel.CASE))
+	b.AttachMetrics(second)
+	if got := first.gauge(contract.MetricSessionsOpen); got[k] != 0 || len(got) != 1 {
+		t.Errorf("the swapped-out port reads %v, want its set at 0", got)
+	}
+	if got := second.gauge(contract.MetricSessionsOpen); got[k] != 2 {
+		t.Errorf("the swapped-in port reads %v, want the current level 2", got)
+	}
+	b.AttachMetrics(nil)
+	if got := second.gauge(contract.MetricSessionsOpen); got[k] != 0 {
+		t.Errorf("the detached port reads %v, want 0", got)
+	}
+}

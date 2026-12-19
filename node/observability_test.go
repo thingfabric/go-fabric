@@ -187,8 +187,27 @@ func TestMetricsAttributeSetsOfTwoFabrics(t *testing.T) {
 	if v, _ := m.GaugeOf(node.MetricSessionsOpen, caseOf(fa)...); v < 1 {
 		t.Errorf("fabric A's sessions read %d after fabric B left", v)
 	}
-	// The device stops: every set reads 0.
+	// The device stops with fabric A's subscription live: every set reads
+	// 0, and none comes back from a late close hook — the subscription is
+	// kept for re-establishment, not counted.
+	subA, err := fabrictest.Subscribe(ctx, a, client.SubscribeRequest{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer subA.Close()
+	if v, _ := m.GaugeOf(node.MetricSubscriptionsActive, fabricOf(fa)...); v != 1 {
+		t.Errorf("subscriptions.active of fabric %d = %d before Stop, want 1", fa, v)
+	}
+	subs := a.Device.Node().Subscriptions()
 	if err := a.Device.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := subs.Active(); n != 0 {
+		t.Errorf("%d subscriptions counted after Stop", n)
+	}
+	if err := site.Settle(ctx); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{node.MetricSessionsOpen, node.MetricSubscriptionsActive} {

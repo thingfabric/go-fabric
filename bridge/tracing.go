@@ -22,7 +22,7 @@ import (
 // Bridge.diagEvents: the record sites sit on the receive path, which runs
 // concurrently with an attach.
 type observationPorts struct {
-	metrics      atomic.Pointer[metricsPort]
+	metrics      atomic.Pointer[metriclabel.Port]
 	sessionCount atomic.Pointer[sessionCounterRef]
 	// sessionsOpen and subscriptionsActive keep the attribute sets their
 	// gauges reported ([metriclabel.Gauge]).
