@@ -100,9 +100,10 @@ type Config struct {
 	PeerLost func(s *Session, cause error)
 	// Retransmitted is called once per message the manager sends again
 	// because its acknowledgement did not arrive in time — the hook a
-	// metrics port counts mrp.retransmits with. It runs on the exchange's
-	// timer goroutine and must not block. Nil ignores it.
-	Retransmitted func()
+	// metrics port counts mrp.retransmits with, by the type of the
+	// session s it went on. It runs on the exchange's timer goroutine and
+	// must not block. Nil ignores it.
+	Retransmitted func(s *Session)
 	// LocalAdditionalMrpDelay is the MRP margin of our own network, the
 	// sender-side axis every exchange's backoff takes the larger of it and
 	// the peer's margin for — matter.js SessionManager.localAdditionalMrpDelay,
@@ -133,7 +134,7 @@ type Manager struct {
 	local    sessionparams.Parameters
 	peerLost func(s *Session, cause error)
 	// retransmitted is [Config.Retransmitted].
-	retransmitted func()
+	retransmitted func(s *Session)
 	// trace is [Config.Tracer]'s port.
 	trace tracing.Port
 	// localAdditional and localFixed are [Config].LocalAdditionalMrpDelay
@@ -492,6 +493,11 @@ type SecureSessionConfig struct {
 	SuppressPeerLoss bool
 	// Resumed marks a session from Sigma2_Resume.
 	Resumed bool
+	// AuthMode is how the session was established:
+	// [datatype.AuthModePASE] or [datatype.AuthModeCASE]. The
+	// session's observers read it ([Session.AuthMode], the session type
+	// of the metrics); [datatype.AuthModeNone] leaves it unknown.
+	AuthMode datatype.AuthMode
 	// FabricIndex is our fabric index of a CASE session, 0 for PASE: with
 	// the channel's peer node id it is the session's peer address
 	// (NodeSession.ts:408-413), the key of [Manager.HandlePeerLoss].
@@ -567,6 +573,7 @@ func (m *Manager) newSecureSession(cfg SecureSessionConfig, establishing bool) (
 		attestationChallenge: append([]byte(nil), cfg.AttestationChallenge...),
 		suppressPeerLoss:     cfg.SuppressPeerLoss,
 		resumed:              cfg.Resumed,
+		authMode:             cfg.AuthMode,
 		responder:            cfg.Responder,
 		fabricIndex:          cfg.FabricIndex,
 		createdAt:            now,

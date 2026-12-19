@@ -1567,7 +1567,11 @@ func (c commissioningSession) AdoptFabric(fabric datatype.FabricIndex) error {
 	if err := reg.AdoptFabricIndex(c.sessionID, fabric); err != nil {
 		b.logger.Debug("matter.rx.im.addnoc.adopt_failed",
 			slog.Int("session_id", int(c.sessionID)), slog.Any("err", err))
+		return nil
 	}
+	// The session moved from fabric 0 to fabric: the sessions.open
+	// gauge's sets move with it.
+	b.recordSessionsOpen(b.runValues())
 	return nil
 }
 

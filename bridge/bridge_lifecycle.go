@@ -584,6 +584,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		// attached and published before goes as at the end of a run.
 		b.closeAdvertiser() //nolint:contextcheck // shutdown path: each withdraw runs on a fresh timeout ctx, as at the end of a run
 		b.stopCommissioningWindow()
+		b.zeroGauges(ctx)
 		return nil
 	}
 	// Going offline loses the buffered events, as a real restart does; the
@@ -688,6 +689,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	b.endSigma1RecordsForStop()
 
 	b.stopCommissioningWindow()
+
+	// The run's sessions and subscriptions are gone: every attribute set
+	// the two gauges reported reads 0 (concept v17, the gauge rule).
+	b.zeroGauges(ctx)
 
 	if len(incomplete) > 0 {
 		return errors.Join(append([]error{ErrStopIncomplete}, incomplete...)...)

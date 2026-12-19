@@ -747,7 +747,7 @@ func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 //     `Bridge.checkTimedGate` per Matter §8.7.
 func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	b.load.imReceived.Add(1)
-	b.count(ctx, contract.MetricIMReceived)
+	b.countIM(ctx, contract.MetricIMReceived, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
 	switch classifyIMOpcode(proto.Opcode, requestHdr.SessionType, requestHdr.SessionID) {
 	case imGateProceed:
 		if b.unsolicitedRequest(src, requestHdr, proto) {

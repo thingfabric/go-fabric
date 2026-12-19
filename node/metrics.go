@@ -5,8 +5,11 @@ package node
 
 import (
 	"context"
+	"log/slog"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/metriclabel"
 )
 
 // Metrics is the port [Config].Metrics takes ([contract.Metrics]): the
@@ -19,12 +22,13 @@ type Metrics = contract.Metrics
 // contract's names, here so a host reads them where it configures the
 // port. docs/guides/observability.md tables them with their sources.
 const (
-	// MetricSessionsOpen is a gauge: the entries of the secure-session
-	// table (PASE and CASE), set whenever a session is established or
-	// closed.
+	// MetricSessionsOpen is a gauge: the secure sessions (PASE and CASE)
+	// with key material, per fabric index and session type, set whenever
+	// a session is established, adopted onto a fabric or closed.
 	MetricSessionsOpen = contract.MetricSessionsOpen
 	// MetricSubscriptionsActive is a gauge: the subscriptions the node
-	// serves, set whenever one is established, restored or closed.
+	// serves, per fabric index, set whenever one is established, restored
+	// or closed.
 	MetricSubscriptionsActive = contract.MetricSubscriptionsActive
 	// MetricIMReceived is a counter: one Interaction Model message
 	// received (GeneralDiagnostics DeviceLoadStatus
@@ -49,11 +53,12 @@ const (
 	MetricPanicsRecovered = contract.MetricPanicsRecovered
 )
 
-// count adds one to the counter name of the configured port, under ctx:
-// the operation's that counted, without its cancellation.
-func (n *Node) count(ctx context.Context, name string) {
+// count adds one to the counter name of the attribute set attrs
+// ([contract.MetricAttributeKeys]) of the configured port, under ctx: the
+// operation's that counted, without its cancellation.
+func (n *Node) count(ctx context.Context, name string, attrs ...slog.Attr) {
 	if n.cfg.Metrics != nil {
-		n.cfg.Metrics.Counter(ctx, name, 1)
+		n.cfg.Metrics.Counter(ctx, name, 1, attrs...)
 	}
 }
 
@@ -62,6 +67,16 @@ func (n *Node) count(ctx context.Context, name string) {
 // node's run values.
 func (n *Node) panicRecovered() { n.count(n.runValues(), MetricPanicsRecovered) }
 
-// retransmitted is the client exchanges' hook: one retransmission, under
-// the node's run values (the hook carries no request).
-func (n *Node) retransmitted() { n.count(n.runValues(), MetricMRPRetransmits) }
+// retransmitted is the client exchanges' hook: one retransmission on s,
+// of its session type, under the node's run values (the hook carries no
+// request).
+func (n *Node) retransmitted(s *exchange.Session) {
+	if n.cfg.Metrics == nil {
+		return
+	}
+	t := metriclabel.Unknown
+	if s != nil {
+		t = metriclabel.OfSession(s.IsSecure(), s.AuthMode())
+	}
+	n.count(n.runValues(), MetricMRPRetransmits, metriclabel.Session(t)...)
+}

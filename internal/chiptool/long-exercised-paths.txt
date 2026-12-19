@@ -159,6 +159,7 @@ internal/facadeseam/
 internal/hostcall/
 internal/idvalue/
 internal/inflight/
+internal/metriclabel/
 internal/nodeseam/
 internal/observe/
 internal/pairsignal/

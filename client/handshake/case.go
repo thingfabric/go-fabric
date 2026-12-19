@@ -290,6 +290,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 		CaseAuthenticatedTags: cats,
 		AttestationChallenge:  res.Keys.AttestationChallenge[:],
 		Resumed:               true,
+		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           c.fabric.Identity.FabricIndex,
 	})
 	if err != nil {
@@ -358,6 +359,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 		ReportedParameters:    sigma2.SessionParams,
 		CaseAuthenticatedTags: cats,
 		AttestationChallenge:  res.Keys.AttestationChallenge[:],
+		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           c.fabric.Identity.FabricIndex,
 	})
 	if err != nil {

@@ -513,7 +513,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.br.AttachDiagnosticEvents(n.diagRing)
 	// The named counters and gauges (metrics.go), before the bridge
 	// opens a socket so its listeners' panic hook counts.
-	n.br.AttachMetrics(n.cfg.Metrics)
+	n.br.AttachMetrics(n.cfg.Metrics) //nolint:contextcheck // a first attach zeroes nothing; a swap zeroes on the bridge's run values, not New's caller's
 	// The spans (tracing.go), before the bridge serves its first request.
 	n.br.AttachTracer(n.cfg.Tracer)
 

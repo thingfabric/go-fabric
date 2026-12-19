@@ -5,6 +5,7 @@ package node
 
 import (
 	"context"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 
@@ -19,9 +20,9 @@ type closeOrderMetrics struct {
 	record func(string)
 }
 
-func (*closeOrderMetrics) Counter(context.Context, string, int64) {}
+func (*closeOrderMetrics) Counter(context.Context, string, int64, ...slog.Attr) {}
 
-func (m *closeOrderMetrics) Gauge(_ context.Context, name string, _ int64) {
+func (m *closeOrderMetrics) Gauge(_ context.Context, name string, _ int64, _ ...slog.Attr) {
 	if name == MetricSessionsOpen && m.armed.Load() {
 		m.record("bridge")
 	}
@@ -50,6 +51,16 @@ func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {
 	if _, err := n.sec.subs.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 2, SessionID: id, MaxIntervalCeiling: 60,
 	}); err != nil {
+		t.Fatal(err)
+	}
+	// The gauge reports a set it reported before (concept v17): closing
+	// another session of the fabric first reports fabric 1's set at 1, so
+	// the armed close below reports it at 0.
+	other, err := openSigmaFresh(n.sec.sessions, 1, 2, 4, sigma.SessionKeys{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := n.sec.sessions.Close(other.SessionID()); err != nil {
 		t.Fatal(err)
 	}
 	closing := atomic.Bool{}

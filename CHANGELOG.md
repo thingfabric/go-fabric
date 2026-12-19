@@ -10,6 +10,21 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `contract`: `MetricAttributeKeys(name)`, the attribute keys every call of a metric carries, in their order, and the session-type values `MetricSessionPASE`, `MetricSessionCASE`, `MetricSessionGroup`, `MetricSessionUnsecured`, `MetricSessionUnknown` (issue 824, [concept v17](docs/history/concept-v17-metric-labels.md)).
+- `node/metrics/expvar`: a name with attributes publishes an `expvar.Map` beside its total, under the name plus `BySuffix` (`.by`), one entry per attribute set keyed `matter.fabric_index=1,matter.session_type=case`; `Metrics.ValueOf(name, attrs...)` (issue 824).
+- `fabrictest.Metrics`: keeps every name per attribute set — `CountOf`, `GaugeOf`, `GaugeSets` — and `CheckAttributeKeys`, which names every call whose keys, value kinds or values are not its name's (issue 824).
+- `secure/operational`: `Manager.SessionCounts` (live sessions by PASE mark and fabric); `im/subscription`: `Manager.CountByFabric` (issue 824).
+- `client/exchange`: `SecureSessionConfig.AuthMode` and `Session.AuthMode`, how a secure session was established; the handshakes set it (issue 824).
+
+### Changed
+
+- **Break: metrics carry attributes** (issue 824, [concept v17](docs/history/concept-v17-metric-labels.md)). `contract.Metrics` (and `node.Metrics`) is `Counter(ctx, name, delta, attrs ...slog.Attr)` and `Gauge(ctx, name, value, attrs ...slog.Attr)`. The attributes come from a bounded set — `matter.fabric_index` and `matter.session_type`, the span keys — and each name carries a fixed set (`contract.MetricAttributeKeys`): `sessions.open`, `im.received`, `im.sent` the fabric index and the session type, `subscriptions.active` the fabric index, `mrp.retransmits` the session type, the other eight none. A labelled gauge is one level per attribute set, set to 0 when the set empties (a session closed, a fabric removed, `Bridge.Stop`, `Controller.Close`), with no unlabelled total beside it. `sessions.open` counts sessions with key material only; an id a handshake merely reserved is no longer counted. **Migration:** an adapter adds `attrs ...slog.Attr` to both methods (`contract.Metrics.Counter`, `contract.Metrics.Gauge`; the implementations `expvar.Metrics.Counter`, `expvar.Metrics.Gauge`, `fabrictest.Metrics.Counter` and `fabrictest.Metrics.Gauge` changed with them); ignoring the attributes of a counter is valid, and an adapter without labels keeps a gauge's level per set and reports their sum. It must not retain or modify `attrs`.
+- `fabrictest.Metrics`: `Count` and `GaugeValue` sum over the attribute sets; `GaugeValue` is the sum of each set's last level, no longer the last value set (issue 824).
+- `bridge.Bridge.AttachMetrics`: a port detached or swapped while the bridge serves is left with every set of the two labelled gauges at 0, and a port swapped in gets the current levels at once (issue 824).
+- **Break:** `bridge.SessionCounter` is `SessionCounts() []operational.SessionCount` (`bridge.SessionCounter.SessionCounts`) instead of `Active() int` (`bridge.SessionCounter.Active` removed); a registry implements the new method; `client/exchange.Config.Retransmitted` is `func(s *Session)`, naming the session the message went on (issue 824).
+
 ## [0.44.0] — 2026-12-18
 
 After v0.43.0, a minor release with a break. Host callbacks and host entry points take a `context.Context` (issue 811). The node and the controller carry the host's values on it through `Config.HandlerContext` (issues 810, 814). A tracing port, `contract.Tracer`, adds spans across the Interaction Model, the handshakes, MRP and commissioning, with a standard-library adapter (issue 812). `fabrictest` takes a `fabrictest.TB` (issue 817). The migration of each break is under Changed.

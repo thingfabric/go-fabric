@@ -248,7 +248,7 @@ func (b *Bridge) sendReplyTimed(
 ) error {
 	if requestProto.ProtocolID == im.InteractionModelProtocolID {
 		b.load.imSent.Add(1)
-		b.countRun(contract.MetricIMSent)
+		b.countIMRun(contract.MetricIMSent, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
 	}
 	b.mu.RLock()
 	listener := b.listener

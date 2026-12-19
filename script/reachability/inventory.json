@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11963,
-  "initializers": 411,
+  "entry_points": 11978,
+  "initializers": 412,
   "entry_packages": [
     ".",
     "bdx",
@@ -248,6 +248,7 @@
     "internal/idvalue",
     "internal/inflight",
     "internal/memnet",
+    "internal/metriclabel",
     "internal/netwatch",
     "internal/observe",
     "internal/pairsignal",
@@ -328,9 +329,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29285,
-    "reachable": 22608,
-    "whitelisted": 6658,
+    "total_exported": 29330,
+    "reachable": 22644,
+    "whitelisted": 6667,
     "unreachable": 19
   },
   "by_package": [
@@ -421,7 +422,7 @@
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 276,
+      "line": 277,
       "kind": "method"
     },
     {
@@ -1153,6 +1154,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bridge_attach_clusters_concurrency_test.go",
       "line": 29
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAttachMetricsSwapZeroesTheOldPort",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/metrics_internal_test.go",
+      "line": 227
     },
     {
       "package": "bridge",
@@ -5772,7 +5780,7 @@
       "identifier": "TestMetricsPortAttach",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/metrics_internal_test.go",
-      "line": 48
+      "line": 83
     },
     {
       "package": "bridge",
@@ -8555,6 +8563,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestSessionsOpenGaugePerAttributeSet",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/metrics_internal_test.go",
+      "line": 130
+    },
+    {
+      "package": "bridge",
       "identifier": "TestSetReachable_DirtiesReachableAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/dormant_wiring_test.go",
@@ -9441,6 +9456,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/outbound_reliable_test.go",
       "line": 371
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestSubscriptionsActiveGaugePerFabric",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/metrics_internal_test.go",
+      "line": 187
     },
     {
       "package": "bridge",
@@ -11008,7 +11030,7 @@
       "identifier": "TestCloseBehaviour",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 452
+      "line": 457
     },
     {
       "package": "client/exchange",
@@ -11022,14 +11044,14 @@
       "identifier": "TestCloseSessionSendsCloseSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 704
+      "line": 709
     },
     {
       "package": "client/exchange",
       "identifier": "TestCloseTimerExpires",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 532
+      "line": 537
     },
     {
       "package": "client/exchange",
@@ -11057,7 +11079,7 @@
       "identifier": "TestDefaultsAndAccessors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 819
+      "line": 824
     },
     {
       "package": "client/exchange",
@@ -11085,7 +11107,7 @@
       "identifier": "TestExchangeCapEvictsLeastRecentlyActive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 559
+      "line": 564
     },
     {
       "package": "client/exchange",
@@ -11134,7 +11156,7 @@
       "identifier": "TestExchangeQueueIsBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 869
+      "line": 874
     },
     {
       "package": "client/exchange",
@@ -11407,7 +11429,7 @@
       "identifier": "TestNextTimeoutIsMaxPeerResponseTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 414
+      "line": 419
     },
     {
       "package": "client/exchange",
@@ -11491,7 +11513,7 @@
       "identifier": "TestPeerLostHook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 647
+      "line": 652
     },
     {
       "package": "client/exchange",
@@ -11561,7 +11583,7 @@
       "identifier": "TestRetransmissionOptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 335
+      "line": 340
     },
     {
       "package": "client/exchange",
@@ -11617,14 +11639,14 @@
       "identifier": "TestSecureSessionRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 606
+      "line": 611
     },
     {
       "package": "client/exchange",
       "identifier": "TestSendContextCancelled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 373
+      "line": 378
     },
     {
       "package": "client/exchange",
@@ -11659,7 +11681,7 @@
       "identifier": "TestSessionIDAllocation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 733
+      "line": 738
     },
     {
       "package": "client/exchange",
@@ -11750,7 +11772,7 @@
       "identifier": "TestUnsecuredSessionParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 780
+      "line": 785
     },
     {
       "package": "client/exchange",
@@ -22334,14 +22356,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1429
+      "line": 1436
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1425
+      "line": 1432
     },
     {
       "package": "controller",
@@ -22467,7 +22489,7 @@
       "identifier": "TestCameraPortRefusalTrace",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 176
+      "line": 193
     },
     {
       "package": "controller",
@@ -22502,7 +22524,7 @@
       "identifier": "TestControllerMetricsHooks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 197
+      "line": 214
     },
     {
       "package": "controller",
@@ -22698,7 +22720,7 @@
       "identifier": "TestTraceConnectionStates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 127
+      "line": 144
     },
     {
       "package": "controller",
@@ -22712,14 +22734,14 @@
       "identifier": "TestTraceOTAStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 151
+      "line": 168
     },
     {
       "package": "controller",
       "identifier": "TestTracePairing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
-      "line": 73
+      "line": 90
     },
     {
       "package": "controller",
@@ -37905,6 +37927,48 @@
       "line": 13
     },
     {
+      "package": "internal/metriclabel",
+      "identifier": "TestCheckValueKinds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 158
+    },
+    {
+      "package": "internal/metriclabel",
+      "identifier": "TestGaugePortSwap",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 121
+    },
+    {
+      "package": "internal/metriclabel",
+      "identifier": "TestGaugeSetsAndZeroes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 87
+    },
+    {
+      "package": "internal/metriclabel",
+      "identifier": "TestKeyOfAPrecomputedSetDoesNotAllocate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 142
+    },
+    {
+      "package": "internal/metriclabel",
+      "identifier": "TestOutOfRangeAndForeignSets",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 176
+    },
+    {
+      "package": "internal/metriclabel",
+      "identifier": "TestSetsAndKeys",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/metriclabel/metriclabel_test.go",
+      "line": 40
+    },
+    {
       "package": "internal/pairsignal",
       "identifier": "TestSinkEmit",
       "reason": "auto-whitelist:pattern=test-file",
@@ -39225,7 +39289,7 @@
       "identifier": "Metrics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/metrics.go",
-      "line": 16
+      "line": 19
     },
     {
       "package": "node",
@@ -40408,7 +40472,7 @@
       "identifier": "TestSessionCloseRunsSubscriptionsThenBridgeThenEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/session_close_order_internal_test.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "node",

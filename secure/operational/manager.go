@@ -2135,6 +2135,53 @@ func (m *Manager) Active() int {
 	return len(m.sessions)
 }
 
+// SessionCount is the number of live sessions of the table that share a
+// PASE mark and a fabric ([Manager.SessionCounts]).
+type SessionCount struct {
+	// PASE marks sessions established over PASE ([Entry.IsPASE]).
+	PASE bool
+	// FabricIndex is their fabric: 0 for a PASE session before AddNOC.
+	FabricIndex datatype.FabricIndex
+	// Sessions is how many there are, at least one.
+	Sessions int
+}
+
+// SessionCounts returns the live sessions — those with key material
+// installed, establishing ones included, as [SessionTableOccupancy].Live
+// counts them — grouped by PASE mark and fabric, ordered by fabric and
+// then PASE before CASE. An id a handshake only reserved names neither a
+// type nor a fabric and is not counted. The sessions.open gauge of the
+// metrics port reads it (contract.MetricSessionsOpen).
+func (m *Manager) SessionCounts() []SessionCount {
+	type group struct {
+		pase   bool
+		fabric datatype.FabricIndex
+	}
+	counts := map[group]int{}
+	m.mu.RLock()
+	for _, e := range m.sessions {
+		if e == nil || e.session == nil {
+			continue
+		}
+		e.mu.Lock()
+		g := group{pase: e.isPase, fabric: e.fabricIndex}
+		e.mu.Unlock()
+		counts[g]++
+	}
+	m.mu.RUnlock()
+	out := make([]SessionCount, 0, len(counts))
+	for g, n := range counts {
+		out = append(out, SessionCount{PASE: g.pase, FabricIndex: g.fabric, Sessions: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].FabricIndex != out[j].FabricIndex {
+			return out[i].FabricIndex < out[j].FabricIndex
+		}
+		return out[i].PASE && !out[j].PASE
+	})
+	return out
+}
+
 // StartReaper launches a background goroutine that evicts sessions
 // idle for longer than idleTimeout. The goroutine stops when ctx is
 // cancelled. poll controls how often the sweep runs; a reasonable

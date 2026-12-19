@@ -5,15 +5,19 @@ package node_test
 
 import (
 	"context"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -36,7 +40,21 @@ func observedPair(t *testing.T, site *fabrictest.Site, m *fabrictest.Metrics, ex
 			}
 		},
 	}})
+	checkMetricKeys(t, m)
 	return pair, light
+}
+
+// checkMetricKeys fails the test, at its end, when a call m recorded
+// carried other attribute keys than its name's
+// (contract.MetricAttributeKeys): the guard of the key table over every
+// test that observes a pair.
+func checkMetricKeys(t *testing.T, m *fabrictest.Metrics) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := m.CheckAttributeKeys(); err != nil {
+			t.Errorf("metric attribute keys off the table: %v", err)
+		}
+	})
 }
 
 func observeContext(t *testing.T) context.Context {
@@ -71,6 +89,133 @@ func TestMetricsOfAPairing(t *testing.T) {
 	}
 	if m.Count(node.MetricPASEFailures) != 0 {
 		t.Errorf("pase.failures = %d after a successful pairing", m.Count(node.MetricPASEFailures))
+	}
+}
+
+// TestMetricsAttributeSetsOfTwoFabrics: with two fabrics on the device,
+// sessions.open is one level per (fabric index, session type) and
+// subscriptions.active one per fabric; im.received and im.sent count per
+// fabric and session type, and their sums over the sets are DeviceLoad's
+// totals; the commissioning sessions read 0 once they closed; a fabric
+// removed reads 0 for its sets; a stopped device reads 0 for every set.
+func TestMetricsAttributeSetsOfTwoFabrics(t *testing.T) {
+	t.Parallel()
+	site := fabrictest.NewSite(t, fabrictest.Options{})
+	m := fabrictest.NewMetrics()
+	a, light := observedPair(t, site, m, nil)
+	ctx := observeContext(t)
+	if err := a.Device.OpenWindow(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, err := site.AddController(fabrictest.ControllerOptions{FabricID: 0xB, NodeID: 0xB001}).Commission(ctx, a.Device, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fa, fb := fabricIndexOf(t, a), fabricIndexOf(t, b)
+	caseOf := func(f datatype.FabricIndex) []slog.Attr {
+		return []slog.Attr{slog.Int(contract.TraceFabricIndex, int(f)), slog.String(contract.TraceSessionType, contract.MetricSessionCASE)}
+	}
+	fabricOf := func(f datatype.FabricIndex) []slog.Attr {
+		return []slog.Attr{slog.Int(contract.TraceFabricIndex, int(f))}
+	}
+	ep, _ := light.EndpointNumber()
+	for _, p := range []*fabrictest.Pair{a, b} {
+		if _, err := fabrictest.Read(ctx, p, client.AttributeAt(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sub, err := fabrictest.Subscribe(ctx, b, client.SubscribeRequest{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	if err := site.Eventually(ctx, "a CASE session per fabric, no commissioning session", func() bool {
+		va, _ := m.GaugeOf(node.MetricSessionsOpen, caseOf(fa)...)
+		vb, _ := m.GaugeOf(node.MetricSessionsOpen, caseOf(fb)...)
+		if va < 1 || vb < 1 {
+			return false
+		}
+		for set, v := range m.GaugeSets(node.MetricSessionsOpen) {
+			if v != 0 && strings.HasSuffix(set, "="+contract.MetricSessionPASE) {
+				return false
+			}
+		}
+		return true
+	}); err != nil {
+		t.Fatalf("sessions.open %v: %v", m.GaugeSets(node.MetricSessionsOpen), err)
+	}
+	if v, _ := m.GaugeOf(node.MetricSubscriptionsActive, fabricOf(fb)...); v != 1 {
+		t.Errorf("subscriptions.active of fabric %d = %d, want 1 (all %v)", fb, v, m.GaugeSets(node.MetricSubscriptionsActive))
+	}
+	if v, _ := m.GaugeOf(node.MetricSubscriptionsActive, fabricOf(fa)...); v != 0 {
+		t.Errorf("subscriptions.active of fabric %d = %d, want 0", fa, v)
+	}
+	for _, f := range []datatype.FabricIndex{fa, fb} {
+		if m.CountOf(node.MetricIMReceived, caseOf(f)...) < 1 || m.CountOf(node.MetricIMSent, caseOf(f)...) < 1 {
+			t.Errorf("fabric %d: im.received %d, im.sent %d, want both counted", f,
+				m.CountOf(node.MetricIMReceived, caseOf(f)...), m.CountOf(node.MetricIMSent, caseOf(f)...))
+		}
+	}
+	// The sums over the sets are DeviceLoad's totals.
+	if err := site.Eventually(ctx, "DeviceLoad and the metrics agree", func() bool {
+		load := a.Device.Node().Bridge().DeviceLoad(0)
+		return int64(load.TotalInteractionModelMessagesReceived) == m.Count(node.MetricIMReceived) &&
+			int64(load.TotalInteractionModelMessagesSent) == m.Count(node.MetricIMSent)
+	}); err != nil {
+		load := a.Device.Node().Bridge().DeviceLoad(0)
+		t.Errorf("DeviceLoad received %d sent %d, metrics %d %d: %v", load.TotalInteractionModelMessagesReceived,
+			load.TotalInteractionModelMessagesSent, m.Count(node.MetricIMReceived), m.Count(node.MetricIMSent), err)
+	}
+	// Fabric B leaves: its sessions and its subscription read 0.
+	nb, err := b.Node()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Run(ctx, func(ctx context.Context) error { return b.Controller.Registry().Decommission(ctx, nb) }); err != nil {
+		t.Fatalf("Decommission: %v", err)
+	}
+	if err := site.Eventually(ctx, "fabric B's sets at 0", func() bool {
+		vs, _ := m.GaugeOf(node.MetricSessionsOpen, caseOf(fb)...)
+		vu, _ := m.GaugeOf(node.MetricSubscriptionsActive, fabricOf(fb)...)
+		return vs == 0 && vu == 0
+	}); err != nil {
+		t.Errorf("after fabric B left: sessions %v, subscriptions %v: %v",
+			m.GaugeSets(node.MetricSessionsOpen), m.GaugeSets(node.MetricSubscriptionsActive), err)
+	}
+	if v, _ := m.GaugeOf(node.MetricSessionsOpen, caseOf(fa)...); v < 1 {
+		t.Errorf("fabric A's sessions read %d after fabric B left", v)
+	}
+	// The device stops with fabric A's subscription live: every set reads
+	// 0, and none comes back from a late close hook — the subscription is
+	// kept for re-establishment, not counted.
+	subA, err := fabrictest.Subscribe(ctx, a, client.SubscribeRequest{
+		Attributes: []client.AttributePath{client.AttributeAt(ep, onoffdef.ClusterID, onoffdef.AttrOnOff)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer subA.Close()
+	if v, _ := m.GaugeOf(node.MetricSubscriptionsActive, fabricOf(fa)...); v != 1 {
+		t.Errorf("subscriptions.active of fabric %d = %d before Stop, want 1", fa, v)
+	}
+	subs := a.Device.Node().Subscriptions()
+	if err := a.Device.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := subs.Active(); n != 0 {
+		t.Errorf("%d subscriptions counted after Stop", n)
+	}
+	if err := site.Settle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{node.MetricSessionsOpen, node.MetricSubscriptionsActive} {
+		for set, v := range m.GaugeSets(name) {
+			if v != 0 {
+				t.Errorf("%s{%s} = %d after Stop", name, set, v)
+			}
+		}
 	}
 }
 
@@ -116,6 +261,7 @@ func TestMetricsPASEFailure(t *testing.T) {
 	u := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
 		Configure: func(cfg *node.Config) { cfg.Metrics = m },
 	}})
+	checkMetricKeys(t, m)
 	ctx := observeContext(t)
 	_, err := u.Controller.Commission(ctx, u.Device, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
 		o.Passcode = 11223344

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 
@@ -18,27 +19,43 @@ import (
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/metriclabel"
 )
 
-// fakeMetrics records the counters and gauges it is given.
+// fakeMetrics records the counters and gauges it is given, summed over
+// their attribute sets, and every call off the key table
+// (contract.MetricAttributeKeys).
 type fakeMetrics struct {
 	mu       sync.Mutex
 	counters map[string]int64
 	gauges   map[string]int64
+	bad      []error
+}
+
+func (m *fakeMetrics) violations() []error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]error(nil), m.bad...)
 }
 
 func newFakeMetrics() *fakeMetrics {
 	return &fakeMetrics{counters: map[string]int64{}, gauges: map[string]int64{}}
 }
 
-func (m *fakeMetrics) Counter(_ context.Context, name string, delta int64) {
+func (m *fakeMetrics) Counter(_ context.Context, name string, delta int64, attrs ...slog.Attr) {
 	m.mu.Lock()
+	if err := metriclabel.Check(name, attrs); err != nil {
+		m.bad = append(m.bad, err)
+	}
 	m.counters[name] += delta
 	m.mu.Unlock()
 }
 
-func (m *fakeMetrics) Gauge(_ context.Context, name string, value int64) {
+func (m *fakeMetrics) Gauge(_ context.Context, name string, value int64, attrs ...slog.Attr) {
 	m.mu.Lock()
+	if err := metriclabel.Check(name, attrs); err != nil {
+		m.bad = append(m.bad, err)
+	}
 	m.gauges[name] = value
 	m.mu.Unlock()
 }
@@ -197,13 +214,16 @@ func TestCameraPortRefusalTrace(t *testing.T) {
 func TestControllerMetricsHooks(t *testing.T) {
 	t.Parallel()
 	c, m := traced()
-	c.retransmitted()
+	c.retransmitted(nil)
 	c.gaugeSessions()
 	if m.counter(MetricMRPRetransmits) != 1 {
 		t.Fatalf("mrp.retransmits %d", m.counter(MetricMRPRetransmits))
 	}
+	if bad := m.violations(); len(bad) != 0 {
+		t.Fatalf("calls off the key table: %v", bad)
+	}
 	none := &Controller{clock: clock.Or(nil)}
-	none.retransmitted()
+	none.retransmitted(nil)
 	none.gaugeSessions()
 	if got := none.OnDiagnosticEvent(nil); got == nil {
 		t.Fatal("OnDiagnosticEvent(nil) returned no unsubscribe")

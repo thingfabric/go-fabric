@@ -121,29 +121,55 @@ regenerated from that table.
 
 ```go
 type Metrics interface {
-	Counter(name string, delta int64)
-	Gauge(name string, value int64)
+	Counter(ctx context.Context, name string, delta int64, attrs ...slog.Attr)
+	Gauge(ctx context.Context, name string, value int64, attrs ...slog.Attr)
 }
 ```
 
 A nil port records nothing. The cost is one nil check at each site. The
 calls arrive on the goroutine that observed the event, such as the receive
 path, a timer or the MRP pump. An implementation must therefore be safe for
-concurrent use and must not block. The names carry no attributes in this
-release. A per-fabric or per-peer split is a later decision. A host that
-needs one today can derive it from the logs.
+concurrent use and must not block.
 
-| Name (`node.Metric…`) | Kind | One unit | Fed from |
-| --- | --- | --- | --- |
-| `sessions.open` (`MetricSessionsOpen`) | gauge | an entry of the secure-session table (PASE and CASE) | set from the table's count when a responder handshake establishes a session (`bridge/conn.go`, `bindEstablishedSession`), when the CASE initiator does (`bridge/case_initiator.go`), and when a session closes (`Bridge.SessionClosed`) |
-| `subscriptions.active` (`MetricSubscriptionsActive`) | gauge | a subscription the node serves | set from the subscription table when one is established (`bridge/subscribe_dispatch.go`), restored after a restart (`bridge/subscription_reestablish.go`) or closed (the manager's close hook, `bridge/subscribe.go`); a host that reacts to the count watches this gauge on its port instead of polling `Node.Subscriptions().Active()` |
-| `im.received` (`MetricIMReceived`) | counter | an Interaction Model message received | beside DeviceLoadStatus' `TotalInteractionModelMessagesReceived` (`bridge/receive.go`, `handleIMOpcode`) |
-| `im.sent` (`MetricIMSent`) | counter | an Interaction Model message sent | beside `TotalInteractionModelMessagesSent` (`bridge/reply.go`, `bridge/subscribe_report.go`) |
-| `pase.failures` (`MetricPASEFailures`) | counter | a failed PASE pairing attempt, not a retransmitted step; a fail-safe that ends without commissioning is a failed attempt too but does not move it | `Bridge.recordFailedAttempt` (`bridge/securechannel.go`) |
-| `pase.lockouts` (`MetricPASELockouts`) | counter | a PASE lockout engaged at the failure cap (20); the commissioning window closes with it | the same function, where the lockout engages |
-| `aggregator.reassemblies` (`MetricAggregatorReassemblies`) | counter | a completed reassembly of the bridged-device topology | `node/aggregator.go` (`reassemble`) |
-| `mrp.retransmits` (`MetricMRPRetransmits`) | counter | a reliable message sent again | the device side's MRP pump (`bridge/ackpump.go`) and the node's client exchanges (`client/exchange.Config.Retransmitted`) |
-| `panics.recovered` (`MetricPanicsRecovered`) | counter | a panic recovered on a datagram or connection path; the message was dropped (a panic in a TCP connection's reader closes that connection) | the UDP and TCP listeners' `OnPanicRecovered` hook (`transport/udp`, `transport/tcp`), on the bridge's and the client's sockets |
+### Attributes
+
+A name carries attributes from a bounded set only: the fabric index
+(`matter.fabric_index`, an int) and the session type
+(`matter.session_type`, a string) — the keys of the spans and the logs,
+with the same value kinds. `contract.MetricAttributeKeys(name)` returns the
+keys a name carries, in their order; every call of that name carries
+exactly that set (the Labels column below). A key with unbounded values —
+a node id, a session, an exchange, a subscription, a path — is never a
+metric attribute: a span answers that split (see Tracing).
+
+- `matter.fabric_index` is the fabric's index on this node, 1 to 254, and
+  0 where the session has none or the node resolves none for it: the
+  unsecured session, a PASE session before AddNOC, a group message on the
+  unicast path, a session closed before the count.
+- `matter.session_type` is `pase`, `case`, `group`, `unsecured` (the
+  session a PASE or CASE handshake runs on) or `unknown` (a secure session
+  the node no longer describes when it counts).
+
+A labelled gauge is one level per attribute set. The module sets each
+set's level and reports no unlabelled total beside them; a set it once
+reported is set to 0 when it empties — a session closed, a fabric
+removed, the node stopped (`Bridge.Stop`) or the controller closed. An
+adapter that keeps no labels sums a counter's deltas over the sets, and
+keeps a gauge's level per set to sum them; ignoring the attributes of a
+counter is valid. The module passes shared attribute slices: an
+implementation must not retain or modify them.
+
+| Name (`node.Metric…`) | Kind | Labels | One unit | Fed from |
+| --- | --- | --- | --- | --- |
+| `sessions.open` (`MetricSessionsOpen`) | gauge | fabric index, session type | a secure session (PASE or CASE) with key material in the session table; an id a handshake only reserved is not counted | set from the table's counts by fabric and PASE mark (`operational.Manager.SessionCounts`) when a responder handshake establishes a session (`bridge/conn.go`, `bindEstablishedSession`), when the CASE initiator does (`bridge/case_initiator.go`), when AddNOC moves the commissioning session onto its fabric (`bridge/receive_dispatch.go`) and when a session closes (`Bridge.SessionClosed`) |
+| `subscriptions.active` (`MetricSubscriptionsActive`) | gauge | fabric index | a subscription the node serves | set from the subscription table's counts by fabric (`subscription.Manager.CountByFabric`) when one is established (`bridge/subscribe_dispatch.go`), restored after a restart (`bridge/subscription_reestablish.go`) or closed (the manager's close hook, `bridge/subscribe.go`); a host that reacts to the count watches this gauge on its port instead of polling `Node.Subscriptions().Active()` |
+| `im.received` (`MetricIMReceived`) | counter | fabric index, session type | an Interaction Model message received, on the session it arrived on | beside DeviceLoadStatus' `TotalInteractionModelMessagesReceived` (`bridge/receive.go`, `handleIMOpcode`): the sum over the sets is that total |
+| `im.sent` (`MetricIMSent`) | counter | fabric index, session type | an Interaction Model message sent, on the session it left on | beside `TotalInteractionModelMessagesSent` (`bridge/reply.go`, `bridge/subscribe_report.go`): the sum over the sets is that total |
+| `pase.failures` (`MetricPASEFailures`) | counter | — | a failed PASE pairing attempt, not a retransmitted step; a fail-safe that ends without commissioning is a failed attempt too but does not move it | `Bridge.recordFailedAttempt` (`bridge/securechannel.go`) |
+| `pase.lockouts` (`MetricPASELockouts`) | counter | — | a PASE lockout engaged at the failure cap (20); the commissioning window closes with it | the same function, where the lockout engages |
+| `aggregator.reassemblies` (`MetricAggregatorReassemblies`) | counter | — | a completed reassembly of the bridged-device topology | `node/aggregator.go` (`reassemble`) |
+| `mrp.retransmits` (`MetricMRPRetransmits`) | counter | session type | a reliable message sent again | the device side's MRP pump (`bridge/ackpump.go`) and the node's client exchanges (`client/exchange.Config.Retransmitted`, which names the session) |
+| `panics.recovered` (`MetricPanicsRecovered`) | counter | — | a panic recovered on a datagram or connection path; the message was dropped (a panic in a TCP connection's reader closes that connection) | the UDP and TCP listeners' `OnPanicRecovered` hook (`transport/udp`, `transport/tcp`), on the bridge's and the client's sockets |
 
 Every counter the module kept before keeps its reader:
 `Bridge.DeviceLoad` serves GeneralDiagnostics, the listeners'
@@ -160,8 +186,20 @@ cfg.Metrics = expvarmetrics.New("fabric.")
 // net/http's /debug/vars now shows fabric.sessions.open, fabric.im.received, …
 ```
 
-`New` publishes the whole set at zero, so a dashboard sees every name
-before the first event.
+A name with attributes keeps that total and adds an `expvar.Map` under
+the name plus `.by` (`expvarmetrics.BySuffix`), one entry per attribute
+set, keyed by the set's canonical form — `key=value` in the order of
+`contract.MetricAttributeKeys`, joined by commas:
+
+```json
+"fabric.im.received": 12,
+"fabric.im.received.by": {"matter.fabric_index=1,matter.session_type=case": 12}
+```
+
+A counter's total is the sum of its deltas; a gauge's total is the sum of
+its sets' current levels. A name without attributes is an `expvar.Int`
+only, as before. `New` publishes the whole set at zero — the maps empty —
+so a dashboard sees every name before the first event.
 
 The standard library's `/debug/vars` handler has no authentication and
 publishes more than these names: its built-in `cmdline` variable is
@@ -327,9 +365,10 @@ Because the context the adapter returns is OpenTelemetry's own, every
 OpenTelemetry-instrumented library the host calls from a callback
 continues the same trace.
 
-The metrics port (`contract.Metrics`) keeps its names without
-attributes: the per-fabric, per-peer and per-cluster split is what the
-span attributes answer, and the metrics context carries the span, so an
+The metrics port (`contract.Metrics`) shares the span's keys but carries
+only the bounded ones, the fabric index and the session type (see
+Metrics, Attributes): the per-peer and per-cluster split is what the span
+attributes answer, and the metrics context carries the span, so an
 exemplar can link a count to its trace.
 
 ## The diagnostic trace
@@ -407,14 +446,14 @@ allow-list, so `mdns.DiagnoseInterfaces` is not called. Errors come first.
 **Metrics.** `Config.Metrics` takes the same `contract.Metrics` port; nil
 records nothing.
 
-| Name (`controller.Metric…`) | Kind | One unit | Fed from |
-| --- | --- | --- | --- |
-| `sessions.open` (`MetricSessionsOpen`) | gauge | a secure session of one of the controller's peers | taken from the peers' sessions when one is established or leaves its peer and when a closed peer leaves the set (its sessions go without a deletion event), and set to 0 at the end of `Controller.Close` (`controller/diagnostics.go`, `controller/metrics.go`) |
-| `mrp.retransmits` (`MetricMRPRetransmits`) | counter | a reliable message the controller's exchanges sent again | `client/exchange.Config.Retransmitted` |
-| `pair.failures` (`MetricPairFailures`) | counter | a failed pairing: a `Pair` or `PairDiscovered` that returned an error; a step that failed inside a pairing that went on is not counted | `Controller.Pair`, `Controller.PairDiscovered` |
-| `case.unresponsive` (`MetricCASEUnresponsive`) | counter | a CASE establishment unanswered past its MRP budget | the peer observer's `EstablishmentUnresponsive` |
-| `reachability.probes` (`MetricReachabilityProbes`) | counter | a reachability probe run, whatever its verdict | the peer observer's `ReachabilityVerified` |
-| `icd.checkins_missed` (`MetricICDCheckInsMissed`) | counter | an ICD Check-In expected from a registered LIT peer and not received | `client.ICDClient.OnCheckInMissed` |
+| Name (`controller.Metric…`) | Kind | Labels | One unit | Fed from |
+| --- | --- | --- | --- | --- |
+| `sessions.open` (`MetricSessionsOpen`) | gauge | fabric index, session type | a secure session of one of the controller's peers; the fabric index is the controller's own index of the fabric the session runs on | taken from the peers' sessions by fabric and type when one is established or leaves its peer and when a closed peer leaves the set (its sessions go without a deletion event); every set reads 0 at the end of `Controller.Close` (`controller/diagnostics.go`, `controller/metrics.go`) |
+| `mrp.retransmits` (`MetricMRPRetransmits`) | counter | session type | a reliable message the controller's exchanges sent again | `client/exchange.Config.Retransmitted` |
+| `pair.failures` (`MetricPairFailures`) | counter | — | a failed pairing: a `Pair` or `PairDiscovered` that returned an error; a step that failed inside a pairing that went on is not counted | `Controller.Pair`, `Controller.PairDiscovered` |
+| `case.unresponsive` (`MetricCASEUnresponsive`) | counter | — | a CASE establishment unanswered past its MRP budget | the peer observer's `EstablishmentUnresponsive` |
+| `reachability.probes` (`MetricReachabilityProbes`) | counter | — | a reachability probe run, whatever its verdict | the peer observer's `ReachabilityVerified` |
+| `icd.checkins_missed` (`MetricICDCheckInsMissed`) | counter | — | an ICD Check-In expected from a registered LIT peer and not received | `client.ICDClient.OnCheckInMissed` |
 
 `subscriptions.active` is not fed by the controller: its subscription
 registry signals no change a gauge could follow.

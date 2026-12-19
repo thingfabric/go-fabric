@@ -6,6 +6,7 @@ package controller_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
@@ -319,43 +321,29 @@ type unscannable struct{ *bletest.Central }
 
 func (unscannable) StartScanning(context.Context) error { return errors.New("bletest: adapter off") }
 
-// countingMetrics counts the counters it is given.
+// countingMetrics is the site's recording port (fabrictest.Metrics),
+// built on first use so a zero value works.
 type countingMetrics struct {
-	mu       sync.Mutex
-	counters map[string]int64
-	gauges   map[string]int64
+	once sync.Once
+	rec  *fabrictest.Metrics
 }
 
-func (m *countingMetrics) Counter(_ context.Context, name string, delta int64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.counters == nil {
-		m.counters = map[string]int64{}
-	}
-	m.counters[name] += delta
+func (m *countingMetrics) r() *fabrictest.Metrics {
+	m.once.Do(func() { m.rec = fabrictest.NewMetrics() })
+	return m.rec
 }
 
-func (m *countingMetrics) Gauge(_ context.Context, name string, value int64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.gauges == nil {
-		m.gauges = map[string]int64{}
-	}
-	m.gauges[name] = value
+func (m *countingMetrics) Counter(ctx context.Context, name string, delta int64, attrs ...slog.Attr) {
+	m.r().Counter(ctx, name, delta, attrs...)
 }
 
-func (m *countingMetrics) counter(name string) int64 {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.counters[name]
+func (m *countingMetrics) Gauge(ctx context.Context, name string, value int64, attrs ...slog.Attr) {
+	m.r().Gauge(ctx, name, value, attrs...)
 }
 
-func (m *countingMetrics) gauge(name string) (int64, bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	v, ok := m.gauges[name]
-	return v, ok
-}
+func (m *countingMetrics) counter(name string) int64 { return m.r().Count(name) }
+
+func (m *countingMetrics) gauge(name string) (int64, bool) { return m.r().GaugeValue(name) }
 
 // TestControllerICDWatchAndGaugeLifecycle: a paired node's ICD Check-Ins
 // are watched; decommissioned, the watch goes and the disconnect that
@@ -373,6 +361,12 @@ func TestControllerICDWatchAndGaugeLifecycle(t *testing.T) {
 	if v, ok := m.gauge(controller.MetricSessionsOpen); !ok || v < 1 {
 		t.Fatalf("sessions.open %d (%v) with a paired node", v, ok)
 	}
+	// The peer's sessions are CASE sessions on the controller's fabric.
+	for set, v := range m.r().GaugeSets(controller.MetricSessionsOpen) {
+		if v > 0 && !strings.HasSuffix(set, contract.TraceSessionType+"="+contract.MetricSessionCASE) {
+			t.Errorf("sessions.open counts %d under %s, want CASE sessions only", v, set)
+		}
+	}
 	if err := site.Run(ctx, func(ctx context.Context) error { return c.Registry().Decommission(ctx, n) }); err != nil {
 		t.Fatalf("Decommission: %v", err)
 	}
@@ -387,6 +381,9 @@ func TestControllerICDWatchAndGaugeLifecycle(t *testing.T) {
 	}
 	if v, _ := m.gauge(controller.MetricSessionsOpen); v != 0 {
 		t.Fatalf("sessions.open %d after Close", v)
+	}
+	if err := m.r().CheckAttributeKeys(); err != nil {
+		t.Fatal(err)
 	}
 	if controller.WatchingICD(c, n) || c.DiagnoseMDNS() != nil {
 		t.Fatal("a closed controller watches or diagnoses")

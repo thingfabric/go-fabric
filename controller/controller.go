@@ -62,6 +62,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
@@ -469,6 +470,12 @@ type Controller struct {
 	// reach is the reachability recorder (diagreport_reach.go).
 	reach   *reachRecorder
 	metrics contract.Metrics
+	// metricsPort is metrics as the labelled gauge knows it (fixed by
+	// New; the controller has no swap seam), and sessionsOpen keeps the
+	// attribute sets the sessions.open gauge reported
+	// ([Controller.gaugeSessions]).
+	metricsPort  *metriclabel.Port
+	sessionsOpen metriclabel.Gauge
 	// trace is [Config].Tracer's port; the client stack holds the same
 	// tracer through exchange.Config.Tracer.
 	trace tracing.Port
@@ -569,7 +576,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 		openNames = discovery.Open
 	}
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, metricsPort: metriclabel.PortOf(cfg.Metrics), trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
@@ -1033,7 +1040,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	}
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
-	c.gauge(c.runValues(), MetricSessionsOpen, 0) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
+	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
 	return errors.Join(errs...)
 }
 

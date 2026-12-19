@@ -505,7 +505,7 @@
   },
   {
     "file": "client/exchange/exchange_test.go",
-    "line": 402,
+    "line": 407,
     "citation": "MessageExchange.ts:834-860",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "PeerMessageMissingError",
@@ -541,7 +541,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 114,
+    "line": 115,
     "citation": "SessionManager.ts:238-242",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "localFixedMrpBackoff",
@@ -550,7 +550,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 299,
+    "line": 300,
     "citation": "ExchangeManager.ts:391-440",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "addProtocolHandler",
@@ -559,7 +559,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 306,
+    "line": 307,
     "citation": "SecureChannelProtocol.ts:146-148",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -568,7 +568,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 313,
+    "line": 314,
     "citation": "ExchangeManager.ts:393-405",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "requiresSecureSession",
@@ -577,7 +577,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 427,
+    "line": 428,
     "citation": "SessionManager.ts:504-557",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "getNextAvailableSessionId",
@@ -586,7 +586,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 490,
+    "line": 491,
     "citation": "NodeSession.ts:316-318",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "suppressPeerLoss",
@@ -622,7 +622,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 292,
+    "line": 293,
     "citation": "NodeSession.ts:408-413",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "peerAddress",
@@ -631,7 +631,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 431,
+    "line": 438,
     "citation": "NodeSession.ts:320-322",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "isPeerLost",
@@ -640,7 +640,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 470,
+    "line": 477,
     "citation": "NodeSession.ts:311-314",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerLoss",
@@ -649,7 +649,7 @@
   },
   {
     "file": "client/exchange/session.go",
-    "line": 478,
+    "line": 485,
     "citation": "NodeSession.ts:354-362",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "deferredClose",
@@ -3214,7 +3214,7 @@
   },
   {
     "file": "secure/operational/manager.go",
-    "line": 2260,
+    "line": 2307,
     "citation": "ExchangeManager.ts:693",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "gracefulClose",

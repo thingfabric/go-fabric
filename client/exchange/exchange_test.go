@@ -274,7 +274,12 @@ func TestRetransmissionSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var retransmitted atomic.Int32
-		m, conn, clk := newTestManager(t, Config{Retransmitted: func() { retransmitted.Add(1) }})
+		m, conn, clk := newTestManager(t, Config{Retransmitted: func(s *Session) {
+			if s == nil || s.IsSecure() {
+				t.Errorf("a retransmission of the handshake reports session %v, want the unsecured one", s)
+			}
+			retransmitted.Add(1)
+		}})
 		s, _ := newUnsecured(t, m)
 		if s.IsPeerActive() {
 			t.Fatal("the initiator's unsecured session starts with the peer active")

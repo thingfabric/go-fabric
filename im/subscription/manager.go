@@ -882,6 +882,24 @@ func (m *Manager) Active() int {
 	return len(m.byID)
 }
 
+// CountByFabric returns how many live subscriptions each fabric holds,
+// keyed by fabric index; a fabric without one is absent. The
+// subscriptions.active gauge of the metrics port reads it
+// (contract.MetricSubscriptionsActive). Read-only snapshot; the returned
+// map is the caller's.
+func (m *Manager) CountByFabric() map[datatype.FabricIndex]int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make(map[datatype.FabricIndex]int, len(m.perFabric))
+	for _, sub := range m.byID {
+		if sub == nil {
+			continue
+		}
+		out[sub.FabricIndex]++
+	}
+	return out
+}
+
 // SubjectHasActiveSubscription reports whether the given (fabricIndex,
 // peerNodeID) pair holds at least one active subscription. A "subject"
 // in the Matter sense is the (fabric, subject/peer) identity — the same
