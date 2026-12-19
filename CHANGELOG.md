@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.45.0] — 2026-12-19
+
+After v0.44.0, a minor release with a break. Metrics carry attributes: `contract.Metrics` takes `attrs ...slog.Attr` with the span keys `matter.fabric_index` and `matter.session_type`, a fixed set per name (`contract.MetricAttributeKeys`), and the labelled gauges keep one level per attribute set (issue 824). `bridge.SessionCounter` and `client/exchange.Config.Retransmitted` change with it. The migration of each break is under Changed.
+
 ### Added
 
 - `contract`: `MetricAttributeKeys(name)`, the attribute keys every call of a metric carries, in their order, and the session-type values `MetricSessionPASE`, `MetricSessionCASE`, `MetricSessionGroup`, `MetricSessionUnsecured`, `MetricSessionUnknown` (issue 824, [concept v17](docs/history/concept-v17-metric-labels.md)).
@@ -8608,7 +8612,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.44.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.45.0...HEAD
+[0.45.0]: https://github.com/thingfabric/go-fabric/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/thingfabric/go-fabric/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/thingfabric/go-fabric/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/thingfabric/go-fabric/compare/v0.41.1...v0.42.0
