@@ -263,6 +263,8 @@ Hinweise für die Einheiten:
 
 ## F. Labels an `contract.Metrics` — nicht in diesem Schnitt
 
+> Umgesetzt mit #824: [Konzept v17](concept-v17-metric-labels.md) (Owner-Wizard 2026-12-19, „Jetzt brechen“).
+
 Empfehlung: **`contract.Metrics` bleibt, wie es ist.** Gründe:
 
 1. Die Frage nach „pro Fabric, pro Peer, pro Cluster“ beantworten nach

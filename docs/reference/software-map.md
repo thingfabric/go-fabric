@@ -107,7 +107,7 @@ flowchart TD
   L6["roles (23)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (166)"]
+  L3["model-and-protocol (167)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
   L0["foundation (27)"]
@@ -115,20 +115,20 @@ flowchart TD
   L8 -->|32| L6
   L8 -->|10| L5
   L8 -->|9| L4
-  L8 -->|170| L3
+  L8 -->|171| L3
   L8 -->|12| L2
   L8 -->|17| L1
   L8 -->|34| L0
   L7 -->|3| L6
   L7 -->|4| L5
   L7 -->|7| L4
-  L7 -->|56| L3
+  L7 -->|58| L3
   L7 -->|15| L2
   L7 -->|6| L1
   L7 -->|13| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|259| L3
+  L6 -->|261| L3
   L6 -->|39| L2
   L6 -->|20| L1
   L6 -->|64| L0
@@ -141,7 +141,7 @@ flowchart TD
   L4 -->|118| L0
   L3 -->|22| L2
   L3 -->|12| L1
-  L3 -->|458| L0
+  L3 -->|459| L0
   L2 -->|7| L1
   L2 -->|34| L0
   L1 -->|11| L0
@@ -222,7 +222,7 @@ flowchart TD
 | Package | Synopsis |
 | --- | --- |
 | `node` | Package node is the facade over the bridge's bring-up: one \[Config\], one \[New\], \[Node.Start\] / \[Node.Stop\] / \[Node.Run\], and an \[Aggregator\] the host adds its bridged endpoints to (ADR 0018 decision 5). |
-| `node/metrics/expvar` | Package expvarmetrics implements the node's metrics port (\[contract.Metrics\], node.Config.Metrics) on the standard library's expvar: each name is an expvar.Int published under prefix + name, so a daemon that serves net/http's /debug/vars (expvar's handler) shows the named set without code of its own and without a dependency beyond the standard library (ADR 0025 principle 12). |
+| `node/metrics/expvar` | Package expvarmetrics implements the node's metrics port (\[contract.Metrics\], node.Config.Metrics) on the standard library's expvar, so a daemon that serves net/http's /debug/vars (expvar's handler) shows the named set without code of its own and without a dependency beyond the standard library (ADR 0025 principle 12). |
 | `node/tracing/logtrace` | Package logtrace implements the node's tracing port (\[contract.Tracer\], node.Config.Tracer) on the standard library's log/slog: each span ends as one record carrying its name, kind, duration, parent and attributes, each span event is a record of its own. |
 
 ### roles
@@ -311,7 +311,7 @@ flowchart TD
 
 ### model-and-protocol
 
-166 packages.
+167 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -472,6 +472,7 @@ flowchart TD
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
+| `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |
 | `internal/subscriptionseam` | Package subscriptionseam carries the one-way seam through which the module's tests reach a subscription manager's engine tick, which is not public API: a test drives one tick at a time and waits for the reports it started, where production runs the manager's own ticker (review #69). |
 | `internal/surfaceseam` | Package surfaceseam carries the one-way seam through which the surface/surfacetest support package gives a surface.Policies value a controller profile the register (notes/parity/controller\_profiles.md) does not list. |
