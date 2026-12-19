@@ -941,7 +941,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 		onSend(count)
 	}
 	if x.m.retransmitted != nil {
-		x.m.retransmitted()
+		x.m.retransmitted(x.session)
 	}
 	if err := x.m.send(x.session, x.dest(), p.datagram); err != nil {
 		x.m.log.Debug("matter.controller.retransmit_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))

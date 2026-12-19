@@ -62,6 +62,7 @@ import (
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
+	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
@@ -469,6 +470,9 @@ type Controller struct {
 	// reach is the reachability recorder (diagreport_reach.go).
 	reach   *reachRecorder
 	metrics contract.Metrics
+	// sessionsOpen keeps the attribute sets the sessions.open gauge
+	// reported ([Controller.gaugeSessions]).
+	sessionsOpen metriclabel.Gauge
 	// trace is [Config].Tracer's port; the client stack holds the same
 	// tracer through exchange.Config.Tracer.
 	trace tracing.Port
@@ -1033,7 +1037,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	}
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
-	c.gauge(c.runValues(), MetricSessionsOpen, 0) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
+	c.sessionsOpen.Zero(c.runValues(), c.metrics, MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
 	return errors.Join(errs...)
 }
 

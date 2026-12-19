@@ -486,6 +486,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 		CaseAuthenticatedTags: record.CaseAuthenticatedTags,
 		AttestationChallenge:  keys.AttestationChallenge[:],
 		Resumed:               true,
+		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           fabric.Identity.FabricIndex,
 		Responder:             true,
 	})
@@ -561,6 +562,7 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 		ReportedParameters:    sigma1.InitiatorSessionParams,
 		CaseAuthenticatedTags: cats,
 		AttestationChallenge:  keys.AttestationChallenge[:],
+		AuthMode:              datatype.AuthModeCASE,
 		FabricIndex:           fabric.Identity.FabricIndex,
 		Responder:             true,
 	})

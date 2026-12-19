@@ -33,6 +33,7 @@ type Session struct {
 	attestationChallenge []byte
 	suppressPeerLoss     bool
 	resumed              bool
+	authMode             datatype.AuthMode
 	responder            bool
 	fabricIndex          datatype.FabricIndex
 	createdAt            time.Time
@@ -294,6 +295,12 @@ func (s *Session) FabricIndex() datatype.FabricIndex { return s.fabricIndex }
 
 // Resumed reports that a CASE session came from Sigma2_Resume.
 func (s *Session) Resumed() bool { return s.resumed }
+
+// AuthMode is how a secure session was established
+// ([SecureSessionConfig].AuthMode): [datatype.AuthModePASE] or
+// [datatype.AuthModeCASE]; [datatype.AuthModeNone] on the unsecured
+// session and on one whose config did not say.
+func (s *Session) AuthMode() datatype.AuthMode { return s.authMode }
 
 // CreatedAt is when the session was registered — matter.js
 // Session.createdAt, the cutoff the deprecated asOf of

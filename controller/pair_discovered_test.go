@@ -29,6 +29,11 @@ import (
 func discoveredSite(t *testing.T) (*fabrictest.Site, *fabrictest.Device, *controller.Controller, *countingMetrics, client.Device) {
 	t.Helper()
 	m := &countingMetrics{}
+	t.Cleanup(func() {
+		if err := m.r().CheckAttributeKeys(); err != nil {
+			t.Errorf("metric attribute keys off the table: %v", err)
+		}
+	})
 	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) {
 		cfg.Diagnostics = diag.Diagnostics{Capacity: 64}
 		cfg.Metrics = m

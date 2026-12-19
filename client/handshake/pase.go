@@ -208,6 +208,7 @@ func pairPASE(ctx context.Context, mgr *exchange.Manager, us *exchange.Session, 
 		ReportedParameters:   resp.ResponderSessionParams,
 		AttestationChallenge: keys[32:48],
 		SuppressPeerLoss:     opts.SuppressPeerLoss,
+		AuthMode:             datatype.AuthModePASE,
 	})
 }
 

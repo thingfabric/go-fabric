@@ -689,6 +689,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 
 	b.stopCommissioningWindow()
 
+	// The run's sessions and subscriptions are gone: every attribute set
+	// the two gauges reported reads 0 (concept v17, the gauge rule).
+	b.zeroGauges(ctx)
+
 	if len(incomplete) > 0 {
 		return errors.Join(append([]error{ErrStopIncomplete}, incomplete...)...)
 	}

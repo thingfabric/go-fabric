@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/metriclabel"
 	"thingfabric.dev/go-fabric/internal/tracing"
 )
 
@@ -23,8 +24,12 @@ import (
 type observationPorts struct {
 	metrics      atomic.Pointer[metricsPort]
 	sessionCount atomic.Pointer[sessionCounterRef]
-	tracer       atomic.Pointer[tracing.Port]
-	tracedIM     atomic.Int64
+	// sessionsOpen and subscriptionsActive keep the attribute sets their
+	// gauges reported ([metriclabel.Gauge]).
+	sessionsOpen        metriclabel.Gauge
+	subscriptionsActive metriclabel.Gauge
+	tracer              atomic.Pointer[tracing.Port]
+	tracedIM            atomic.Int64
 }
 
 // AttachTracer wires the port the bridge reports its spans to

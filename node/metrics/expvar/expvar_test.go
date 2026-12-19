@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"expvar"
+	"log/slog"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -57,5 +58,58 @@ func TestRoundTrip(t *testing.T) {
 	expvar.NewString(prefix + "other")
 	if v := again.Value("other"); v != 0 {
 		t.Errorf("a name taken by another type = %d", v)
+	}
+}
+
+// TestAttributeSets: a name with attributes keeps its total and publishes
+// one entry per attribute set under name + BySuffix, keyed by the set's
+// canonical form; a counter's total is the sum of its deltas, a gauge's
+// the sum of its sets' current levels; the Map of every name with
+// attributes is published empty by New, and a name without them has none.
+func TestAttributeSets(t *testing.T) {
+	prefix := "cbtest" + strconv.FormatInt(roundTripRunA8.Add(1), 10) + "."
+	m := expvarmetrics.New(prefix)
+	for _, name := range contract.MetricNames() {
+		by := expvar.Get(prefix + name + expvarmetrics.BySuffix)
+		if (by != nil) != (contract.MetricAttributeKeys(name) != nil) {
+			t.Errorf("%s: map published %v, attribute keys %v", name, by != nil, contract.MetricAttributeKeys(name))
+		}
+		if by != nil && by.String() != "{}" {
+			t.Errorf("%s%s = %s before any event", name, expvarmetrics.BySuffix, by.String())
+		}
+	}
+	ctx := context.Background()
+	f1case := []slog.Attr{slog.Int(contract.TraceFabricIndex, 1), slog.String(contract.TraceSessionType, contract.MetricSessionCASE)}
+	f2case := []slog.Attr{slog.Int(contract.TraceFabricIndex, 2), slog.String(contract.TraceSessionType, contract.MetricSessionCASE)}
+	m.Counter(ctx, contract.MetricIMReceived, 2, f1case...)
+	m.Counter(ctx, contract.MetricIMReceived, 3, f2case...)
+	m.Counter(ctx, contract.MetricIMReceived, 1, f1case...)
+	if v := m.Value(contract.MetricIMReceived); v != 6 {
+		t.Errorf("im.received total = %d, want 6", v)
+	}
+	if v := m.ValueOf(contract.MetricIMReceived, f1case...); v != 3 {
+		t.Errorf("im.received of fabric 1 = %d, want 3", v)
+	}
+	var by map[string]int64
+	if err := json.Unmarshal([]byte(expvar.Get(prefix+contract.MetricIMReceived+expvarmetrics.BySuffix).String()), &by); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int64{
+		"matter.fabric_index=1,matter.session_type=case": 3,
+		"matter.fabric_index=2,matter.session_type=case": 3,
+	}
+	if len(by) != len(want) || by["matter.fabric_index=1,matter.session_type=case"] != 3 || by["matter.fabric_index=2,matter.session_type=case"] != 3 {
+		t.Errorf("im.received%s = %v, want %v", expvarmetrics.BySuffix, by, want)
+	}
+	// A gauge per set: the total is the sum of the current levels.
+	m.Gauge(ctx, contract.MetricSessionsOpen, 2, f1case...)
+	m.Gauge(ctx, contract.MetricSessionsOpen, 1, f2case...)
+	m.Gauge(ctx, contract.MetricSessionsOpen, 1, f1case...)
+	if v := m.Value(contract.MetricSessionsOpen); v != 2 {
+		t.Errorf("sessions.open total = %d, want 2", v)
+	}
+	m.Gauge(ctx, contract.MetricSessionsOpen, 0, f2case...)
+	if v, f2 := m.Value(contract.MetricSessionsOpen), m.ValueOf(contract.MetricSessionsOpen, f2case...); v != 1 || f2 != 0 {
+		t.Errorf("after fabric 2 emptied: total %d, fabric 2 %d; want 1, 0", v, f2)
 	}
 }
