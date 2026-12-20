@@ -2,10 +2,11 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package transition is the module's port of matter.js's attribute
-// transition engine (packages/node/src/behavior/Transitions.ts): it moves
-// one or more numeric attributes of one cluster instance towards a target
-// over time, in steps, and computes the RemainingTime the LevelControl and
-// ColorControl clusters report while it does.
+// transition engine (packages/node/src/behavior/Transitions.ts at
+// effbe2151): it moves one or more numeric attributes of one cluster
+// instance towards a target over time, in steps, and computes the
+// RemainingTime the LevelControl and ColorControl clusters report while it
+// does.
 //
 // A cluster server owns one [Engine] and drives it from its commands; the
 // engine never touches an attribute itself. It reads the current value
@@ -18,52 +19,62 @@
 //   - a transition whose rate is 0, not a number or infinite applies its
 //     target at once, cropped to the property's bounds, and so does every
 //     transition when [Config.Manage] is false (matter.js
-//     manageTransitions);
-//   - a gradual transition steps every [Config.StepInterval] (100 ms by
-//     default), carries its value as a float and applies it rounded half
-//     up, the way JavaScript's Math.round does; the first step accounts for
-//     one interval more than has passed (matter.js seeds prevStepAt one
-//     interval in the past), so a transition ends one interval early;
-//   - a cyclic property (hue) wraps between its bounds and ends once the
-//     distance its direction implies has been covered; a bounded one ends
-//     at its target, or at the bound in the direction of travel when it
-//     has none or the target lies beyond the bound;
+//     manageTransitions, #begin);
+//   - a gradual transition carries its value as a float and applies it
+//     rounded half up, the way JavaScript's Math.round does; its first step
+//     comes one [Config.StepInterval] (100 ms by default) after the start
+//     and accounts for that interval (prevStepAt is the start); the timer
+//     is re-armed per step and comes earlier where a transition reaches its
+//     end before the next interval, so the last step lands at the end of
+//     the transition time (#scheduleStep, #nextStepDelay); less than half a
+//     millisecond of change left counts as the target (step,
+//     reachTolerance);
+//   - a cyclic property (hue) wraps round a range that includes both
+//     bounds — one above Max is Min — and ends once the distance its
+//     direction implies has been covered; without a target it moves until
+//     stopped, from any value, its bounds included; a bounded property
+//     ends at its target, or at the bound in the direction of travel when
+//     it has none or the target lies beyond the bound;
 //   - RemainingTime is the longest remaining transition, in tenths of a
-//     second, and it is reported by the rules of #updateRemainingTime: a
-//     command reports a remaining time of at least one second that differs
-//     by more than one second from the last reported one, a transition
-//     shorter than one second is never reported, and the end of every
-//     transition — completed ([Engine.Finish]) or ended by a command
-//     ([Engine.Cancel]) — reports 0 when anything else was reported;
-//   - the end of a property's transition flushes that property's quieter
-//     report ([Config.Settled]): matter.js QuietObservable.emitNow.
+//     second, reported by the rules of #updateRemainingTime: a command
+//     reports a remaining time above one second that differs by more than
+//     one second from the last reported one, or a change to 0; and 0 is
+//     reported whenever no transition steps any more and something above 0
+//     was reported before (#reportEndIfNoStepsLeft);
+//   - a command's ends are reported when the command concludes ([Command],
+//     matter.js's command-end participant of the owner's transaction): the
+//     values of the properties it ended or set without a gradual
+//     transition ([Config.Settled], QuietObservable.emitNow), then the
+//     [Transition.OnEnd] hooks of the transitions it ended, then
+//     RemainingTime; a transition that reaches its target settles and runs
+//     its hook at once, [Engine.Stop] runs the hook without a report, and
+//     [Engine.Close] and a failing step run no hook.
 //
 // Two deliberate differences, both because the engine does not observe the
-// attribute between its own steps (matter.js instruments `$Changed`):
-// a step whose value already equals the target ends the transition even
-// when the attribute did not change, and a value changed by someone else
-// is not noticed until the next step overwrites it.
+// attribute (matter.js instruments `$Changed` and tells its own steps' writes
+// by their context): a transition that reached its target ends after the
+// step's Apply, without waiting for the state to hold the target (matter.js
+// settleReachedTargets leaves it awaitingFeedback), and a value written by
+// someone else is not noticed until the next step overwrites it (matter.js
+// ends a transition whose target another writer sets).
 //
-// A third is deliberate too: a cyclic property without a target (a hue
-// moved by MoveHue or a colour loop) starts at its bound and wraps.
-// matter.js does not start it there: Transitions.ts:152-169 at db91886c
-// takes a cyclic transition without a target into the bounded branch,
-// whose check (:166) returns at the minimum moving down and at the
-// maximum moving up; on a wheel that check leaves a hue at 254 unmoved by
-// MoveHue Up. This module keeps the wheel turning (the by_design entry
-// for the transition engine's cyclic bound).
+// A third is ahead of matter.js: a step [Config.Apply] refuses ends every
+// transition with Settled per name and RemainingTime 0 reported where
+// something was reported; matter.js removes them without a report
+// (Transitions.ts:856-868, #remove :447-460 at effbe2151).
 //
 // Concurrency: an idle engine owns no goroutine and no timer. A running
 // transition owns one [time.AfterFunc] timer, re-armed per step and
 // stopped when the last transition ends, so everything runs on the clock
 // [testing/synctest] controls. Engine methods are safe for concurrent
 // use; the callbacks run with the engine's operation lock held and must
-// not call back into Start, Stop, Finish or Cancel — [Engine.RemainingTime]
-// and [Engine.Active] are safe from them.
+// not call back into Start, Stop, Finish, Cancel or a [Command] —
+// [Engine.RemainingTime] and [Engine.Active] are safe from them.
 package transition
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -117,18 +128,19 @@ type Config struct {
 	// unknown (a null attribute).
 	Read func(name string) (value float64, ok bool)
 	// Apply writes the values of one step, or of an immediate transition.
-	// An error ends every transition of the engine without a report, as
-	// matter.js aborts on an unhandled error during a step. It runs with
-	// the engine's step lock held (one step at a time): it must not start
-	// or stop a transition of the same engine.
+	// A step's error ends every transition of the engine, each settled and
+	// RemainingTime 0 reported where something was (see the package doc).
+	// It runs with the engine's operation lock held (one step at a time):
+	// it must not start or stop a transition of the same engine.
 	Apply func(changes []Change) error
 	// RemainingTimeChanged reports that RemainingTime is to be reported
 	// (matter.js remainingTimeEvent). Nil disables RemainingTime
 	// reporting.
 	RemainingTimeChanged func()
-	// Settled reports that a property's transition ended, at its target
-	// or by a command: its quieter report is due now (matter.js
-	// quiet.emitNow). Optional.
+	// Settled reports that a property's value is to be reported now: its
+	// transition reached the target, or a command ended it or set the
+	// property without a gradual transition (matter.js #emitQuieterNow,
+	// QuietObservable.emitNow). Optional.
 	Settled func(name string)
 	// Clock paces the steps; nil is [clock.System].
 	Clock clock.Clock
@@ -166,12 +178,22 @@ type Transition struct {
 	// bound in the direction of Rate, a cyclic one moves until stopped.
 	NoTarget bool
 	// CyclicDistance overrides the distance a cyclic transition covers
-	// from current to target (hue direction rules). Nil uses
-	// [DirectionalDistance].
+	// from current to target (matter.js calculateCyclicDistance). Nil uses
+	// [DirectionalDistance] in the direction of Rate.
 	CyclicDistance func(current, target float64) float64
 	// OnStep runs before every step's value is applied, with that value
-	// (matter.js onStep). Optional.
+	// (matter.js onStep). For a cyclic property the value lies in
+	// [Min, Max+1). Optional.
 	OnStep func(value float64)
+	// OnEnd runs once the transition ends (matter.js onEnd): after its
+	// value is settled when it reaches the target, when the command that
+	// cancels or replaces it concludes, and before [Engine.Stop] returns.
+	// A gradual replacement with an OnEnd of its own continues the
+	// movement, so only the replacement's runs. [Engine.Close] and a
+	// failing step end a transition without it. Use it to report state
+	// that moves with the transition, such as a coupled attribute of
+	// another cluster. Optional.
+	OnEnd func()
 }
 
 // state is one running transition (matter.js Transitions.PropertyState).
@@ -182,9 +204,6 @@ type state struct {
 	prevStepAt  time.Time
 	distance    float64
 	hasDistance bool
-	// quietFinish suppresses the RemainingTime report at the end of a
-	// transition shorter than one second.
-	quietFinish bool
 }
 
 // Engine runs the transitions of one cluster instance.
@@ -200,7 +219,7 @@ type Engine struct {
 	states        map[string]*state
 	timer         clock.Timer
 	gen           uint64 // identifies the armed timer
-	nextTick      time.Time
+	nextStepAt    time.Time
 	prevPublished int
 }
 
@@ -227,81 +246,151 @@ func immediate(rate float64) bool {
 	return rate == 0 || math.IsNaN(rate) || math.IsInf(rate, 0)
 }
 
-// Start begins a transition of t.Name, replacing any it has (matter.js
-// Transitions.start). An immediate transition is applied before Start
-// returns, and Apply's error is returned.
+// Command is the scope of one command: what its operations end is
+// reported when it concludes. It mirrors matter.js's command-end
+// participant (Transitions.ts #commandEndOf :178-207 at effbe2151), which
+// one transaction holds for all the starts and cancels of a command and
+// which reports at the transaction's conclusion: the values of the
+// properties the command ended or set without a gradual transition, then
+// the end hooks of the transitions it ended, then RemainingTime
+// (#reportCommandEnd :215-221). A command that runs one operation can use
+// [Engine.Start], [Engine.StartAll], [Engine.Cancel] or [Engine.CancelAll],
+// each its own command. A Command is used by one goroutine and concluded
+// once.
+type Command struct {
+	e   *Engine
+	end commandEnd
+}
+
+// commandEnd is what a command's conclusion reports (matter.js
+// CommandEndParticipant).
+type commandEnd struct {
+	reportsEnd bool
+	ended      []string // in the order they ended, each once
+	ends       []func()
+}
+
+func (c *commandEnd) add(name string) {
+	if !slices.Contains(c.ended, name) {
+		c.ended = append(c.ended, name)
+	}
+}
+
+// Command opens the scope of one command.
+func (e *Engine) Command() *Command { return &Command{e: e} }
+
+// Start starts the transitions of the command as [Engine.StartAll] does,
+// leaving the report of what they end to [Command.Conclude].
+func (c *Command) Start(ts ...Transition) error {
+	c.e.op.Lock()
+	defer c.e.op.Unlock()
+	return c.e.startAllLocked(&c.end, ts)
+}
+
+// Cancel ends the transitions of names at the command's request, short of
+// their targets (matter.js Transitions.cancel(owner, names)). The
+// conclusion reports the named properties' values, the ended transitions'
+// hooks, then RemainingTime — 0 once nothing steps. No names ends nothing
+// but still reports a remaining time that changed, as matter.js's cancel
+// with an empty list does.
+func (c *Command) Cancel(names ...string) {
+	c.e.op.Lock()
+	defer c.e.op.Unlock()
+	c.e.cancelLocked(&c.end, names)
+}
+
+// CancelAll is [Command.Cancel] of every configured property and every
+// running transition (matter.js cancel(owner) without names).
+func (c *Command) CancelAll() {
+	c.e.op.Lock()
+	defer c.e.op.Unlock()
+	c.e.cancelLocked(&c.end, c.e.allNames())
+}
+
+// Conclude reports what the command ended (matter.js's participant
+// conclusion, which runs whether the transaction commits or not).
+func (c *Command) Conclude() {
+	c.e.op.Lock()
+	defer c.e.op.Unlock()
+	c.e.concludeLocked(&c.end)
+	c.end = commandEnd{}
+}
+
+// Start begins a transition of t.Name, replacing any it has, as a command
+// of its own (matter.js Transitions.start). An immediate transition is
+// applied before Start returns, and Apply's error is returned.
 func (e *Engine) Start(t Transition) error { return e.StartAll(t) }
 
 // StartAll starts the transitions of one command as one: each as [Start]
-// does, the targets of the immediate ones applied in a single Apply.
-// matter.js starts a command's transitions inside the command's
-// transaction (moveToColorLogic starts currentX then currentY,
-// ColorControlServer.ts:797-813 at db91886c), so an immediate transition's
-// values reach the state in one commit and a hook on the committed state
-// sees both at once; a step of a gradual transition applies every
-// property's value together anyway (Transitions.ts:537-574). Apply's error
-// is returned.
+// does, the targets of the immediate ones applied in a single Apply, then
+// the command concludes. matter.js starts a command's transitions inside
+// the command's transaction (MoveToColor starts currentX then currentY,
+// ColorControlServer.ts:858-859 at effbe2151), so an immediate
+// transition's values reach the state in one commit and a hook on the
+// committed state sees both at once; a step of a gradual transition
+// applies every property's value together anyway (Transitions.ts step
+// :671-748). Apply's error is returned; the conclusion reports also then,
+// as matter.js's does where the transaction throws.
 func (e *Engine) StartAll(ts ...Transition) error {
 	e.op.Lock()
 	defer e.op.Unlock()
-	var (
-		changes []Change
-		settle  []string
-	)
-	for _, t := range ts {
-		c, ok, ended := e.startLocked(t)
-		if ok {
-			changes = append(changes, c)
-		}
-		if ended {
-			settle = append(settle, t.Name)
-		}
-	}
-	var err error
-	if len(changes) > 0 {
-		err = e.cfg.Apply(changes)
-	}
-	// The replaced names settle after the command's values are applied, so
-	// a Settled hook that flushes the attribute puts the command's value
-	// on the wire, not the stopped transition's last step (R2-C2-fsm-1401).
-	e.settle(settle)
+	var end commandEnd
+	err := e.startAllLocked(&end, ts)
+	e.concludeLocked(&end)
 	return err
 }
 
-// startLocked is one transition of [StartAll]: it registers a gradual
-// transition and returns the change of an immediate one for the caller
-// to apply. A running transition of the name that the command ends
-// without starting a gradual one — already at the target, immediate, an
-// unknown value, no distance, at the bound — ends as a cancel does:
-// Settled for the name and RemainingTime by cancel's rule. Follows
-// connectedhomeip, which stops the running transition before any new one
-// and sets RemainingTime to 0, reportable when the stopped transition was
-// 1 s or longer (LevelControlCluster.cpp:351, :731-735, :701-706 at
-// 6170af84) — cancel's rule reports 0 where something was reported, the
-// same effect; matter.js's replace stops it silently
-// (Transitions.ts:124, :263-284 at db91886c; R2-P6-fsm-1402). A replace by
-// a gradual transition reports its own RemainingTime. The RemainingTime
-// part runs here; ended reports that the name was ended this way, and the
-// caller runs its Settled after applying the command's changes. The caller
-// holds op.
-func (e *Engine) startLocked(t Transition) (c Change, ok, ended bool) {
-	previous := e.RemainingTime()
-	replaced := e.stopLocked(t.Name)
-	c, ok = e.beginLocked(t)
-	if replaced {
-		e.mu.Lock()
-		_, gradual := e.states[t.Name]
-		e.mu.Unlock()
-		if !gradual {
-			e.remainingAfterEndLocked(previous)
-			ended = true
+// startAllLocked starts ts within the command end and applies the
+// immediate targets. The caller holds op.
+func (e *Engine) startAllLocked(end *commandEnd, ts []Transition) error {
+	var changes []Change
+	for _, t := range ts {
+		if c, ok := e.startLocked(end, t); ok {
+			changes = append(changes, c)
 		}
 	}
-	return c, ok, ended
+	if len(changes) == 0 {
+		return nil
+	}
+	return e.cfg.Apply(changes)
 }
 
-// beginLocked is startLocked after the name's running transition was
-// stopped. The caller holds op.
+// startLocked is one transition of a command. Mirrors matter.js
+// packages/node/src/behavior/Transitions.ts:start (:150-172 at
+// effbe2151): the running transition of the name ends; where no gradual
+// transition follows and one was replaced or something above 0 was
+// reported, the command's conclusion reports the name's value and
+// RemainingTime; the replaced transition's OnEnd runs at the conclusion
+// unless a gradual replacement brings its own. It returns the change of
+// an immediate transition for the caller to apply. The caller holds op.
+func (e *Engine) startLocked(end *commandEnd, t Transition) (Change, bool) {
+	e.mu.Lock()
+	replaced := e.states[t.Name]
+	e.mu.Unlock()
+	e.removeLocked(t.Name)
+	c, ok := e.beginLocked(t)
+
+	e.mu.Lock()
+	_, gradual := e.states[t.Name]
+	published := e.prevPublished
+	e.mu.Unlock()
+	reportsEnd := !gradual && (replaced != nil || published > 0)
+	var replacedEnd func()
+	if replaced != nil && (!gradual || t.OnEnd == nil) {
+		replacedEnd = replaced.t.OnEnd
+	}
+	if reportsEnd || replacedEnd != nil {
+		end.reportsEnd = end.reportsEnd || reportsEnd
+		end.add(t.Name)
+		if replacedEnd != nil {
+			end.ends = append(end.ends, replacedEnd)
+		}
+	}
+	return c, ok
+}
+
+// beginLocked is matter.js #begin (Transitions.ts:256-337 at effbe2151)
+// after start's equal-value check. The caller holds op.
 func (e *Engine) beginLocked(t Transition) (Change, bool) {
 	current, known := e.cfg.Read(t.Name)
 	if t.TargetFrom != nil && known && !t.NoTarget {
@@ -344,19 +433,21 @@ func (e *Engine) beginLocked(t Transition) (Change, bool) {
 		}
 	} else if (t.Rate < 0 && current == prop.Min) || (t.Rate > 0 && current == prop.Max) {
 		// A bounded property at its bound in the direction of travel does
-		// not move (Transitions.ts:165-169 at db91886c). matter.js applies
-		// the check to a cyclic property without a target as well; this
-		// engine does not — the wheel wraps (see the package doc).
+		// not move (`!cyclic &&`, Transitions.ts:292-296 at effbe2151); a
+		// cyclic one without a target turns from any value.
 		return Change{}, false
 	}
 
 	now := e.cfg.Clock.Now()
-	st.prevStepAt = now.Add(-e.cfg.StepInterval)
+	st.prevStepAt = now
 	e.mu.Lock()
 	e.states[t.Name] = st
 	e.order = append(e.order, t.Name)
-	if e.timer == nil {
-		e.armLocked(now.Add(e.cfg.StepInterval))
+	// transitionGradually: restarting a timer that is due sooner would
+	// delay the steps of the transitions already running.
+	delay := e.nextStepDelayLocked(now)
+	if e.timer == nil || e.nextStepAt.After(now.Add(delay)) {
+		e.armLocked(now, delay)
 	}
 	e.mu.Unlock()
 
@@ -365,27 +456,25 @@ func (e *Engine) beginLocked(t Transition) (Change, bool) {
 	}
 	remaining := e.RemainingTime()
 	if remaining < reportFloor {
-		e.mu.Lock()
-		st.quietFinish = true
-		e.mu.Unlock()
+		// "For commands with a transition time or changes to the
+		// transition time less than 1 second, changes to this attribute
+		// SHALL NOT be reported."
 		return Change{}, false
 	}
 	e.updateRemainingTime(remaining, true)
 	return Change{}, false
 }
 
-// DirectionalDistance is matter.js Transitions.calculateCyclicDistance:
-// the distance from current to target moving in the direction of rate,
-// wrapping through max (upwards) or min (downwards).
+// DirectionalDistance is matter.js Transitions.calculateCyclicDistance
+// (Transitions.ts:125-134 at effbe2151): the distance from current to
+// target moving in the direction of rate on a wheel whose range includes
+// both bounds.
 func DirectionalDistance(current, target, rate, minValue, maxValue float64) float64 {
+	change := current - target
 	if rate > 0 {
-		if current > target {
-			return math.Abs(current-maxValue) + math.Abs(maxValue-target)
-		}
-	} else if current < target {
-		return math.Abs(current-minValue) + math.Abs(minValue-target)
+		change = target - current
 	}
-	return math.Abs(current - target)
+	return addWithOverflow(change, 0, 0, maxValue-minValue)
 }
 
 // HueDirection is ColorControl's DirectionEnum, the way a hue command
@@ -400,18 +489,16 @@ const (
 	HueDown     HueDirection = 3
 )
 
-// HueDistance is matter.js ColorControlServer #getHueDistanceByDirection:
-// the signed distance from current to target in direction on a wheel whose
-// largest value is maxHue (254, or 65535 for the enhanced hue). Upwards
-// it wraps past maxHue; an equal hue is a whole turn. The sign is the
-// direction of travel, so distance / TransitionTime is the rate. An
-// unknown direction, which matter.js treats as an implementation error,
-// is no distance at all.
+// HueDistance is matter.js ColorControlServer #getHueDistanceByDirection
+// (ColorControlServer.ts:1720-1746 at effbe2151): the signed distance from
+// current to target in direction on a wheel of the hues 0..maxHue (254, or
+// 65535 for the enhanced hue), both included, so its span is maxHue+1. An
+// equal hue is no distance. The sign is the direction of travel, so
+// distance / TransitionTime is the rate. An unknown direction, which
+// matter.js treats as an implementation error, is no distance at all.
 func HueDistance(current, target float64, direction HueDirection, maxHue float64) float64 {
-	distance := maxHue + target + 1 - current
-	if target > current {
-		distance = target - current
-	}
+	span := maxHue + 1
+	distance := addWithOverflow(target-current, 0, 0, maxHue)
 	if distance == 0 {
 		return 0
 	}
@@ -419,33 +506,40 @@ func HueDistance(current, target float64, direction HueDirection, maxHue float64
 	case HueUp:
 		return distance
 	case HueDown:
-		return -(maxHue - distance)
+		return -(span - distance)
 	case HueShortest:
-		if math.Abs(distance) > maxHue/2 {
-			return -(maxHue - distance)
+		if distance > span/2 {
+			return -(span - distance)
 		}
 		return distance
 	case HueLongest:
-		if math.Abs(distance) > maxHue/2 {
+		if distance > span/2 {
 			return distance
 		}
-		return -(maxHue - distance)
+		return -(span - distance)
 	}
 	return 0
 }
 
-// Stop ends the transition of name without a report (matter.js
-// Transitions.stop(name)).
+// Stop ends the transition of name without a report and runs its OnEnd
+// before it returns (matter.js Transitions.stop(name), :435-442 at
+// effbe2151).
 func (e *Engine) Stop(name string) {
 	e.op.Lock()
 	defer e.op.Unlock()
-	e.stopLocked(name)
+	e.mu.Lock()
+	st := e.states[name]
+	e.mu.Unlock()
+	e.removeLocked(name)
+	if st != nil && st.t.OnEnd != nil {
+		st.t.OnEnd()
+	}
 }
 
-// StopAll ends every transition without a report (matter.js
-// Transitions.stop()). The engine stays usable; this is also what a
-// server runs when it leaves the topology, so no timer outlives it.
-func (e *Engine) StopAll() {
+// Close ends every transition without a report and without running a
+// hook (matter.js Transitions.close, #remove()); a server runs it when it
+// leaves the topology, so no timer outlives it. The engine stays usable.
+func (e *Engine) Close() {
 	e.op.Lock()
 	defer e.op.Unlock()
 	e.mu.Lock()
@@ -454,25 +548,33 @@ func (e *Engine) StopAll() {
 	e.mu.Unlock()
 }
 
-// stopLocked is stop(name); it reports whether a transition of name was
-// running. The caller holds op.
-func (e *Engine) stopLocked(name string) bool {
+// ReportNow settles name now unless it has a transition of its own, which
+// settles at its own end (matter.js Transitions.reportNow, :232-236 at
+// effbe2151): for a property that moves with a transition of another
+// cluster, whose end is that movement's end.
+func (e *Engine) ReportNow(name string) {
+	e.op.Lock()
+	defer e.op.Unlock()
+	if !e.Active(name) && e.cfg.Settled != nil {
+		e.cfg.Settled(name)
+	}
+}
+
+// removeLocked is matter.js #remove(name): the transition of name ends
+// without a hook; the timer stops when nothing steps. The caller holds op.
+func (e *Engine) removeLocked(name string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if _, ok := e.states[name]; !ok {
-		return false
+		return
 	}
 	delete(e.states, name)
-	for i, n := range e.order {
-		if n == name {
-			e.order = append(e.order[:i:i], e.order[i+1:]...)
-			break
-		}
+	if i := slices.Index(e.order, name); i >= 0 {
+		e.order = slices.Delete(e.order, i, i+1)
 	}
 	if len(e.states) == 0 {
 		e.disarmLocked()
 	}
-	return true
 }
 
 // Finish ends the transition of name as completed (matter.js
@@ -491,9 +593,10 @@ func (e *Engine) FinishAll() {
 	e.finishLocked(e.names())
 }
 
-// finishLocked is matter.js finish. The caller holds op.
+// finishLocked is matter.js finish (:497-519 at effbe2151): per name its
+// removal, Settled and OnEnd; then RemainingTime 0 once nothing steps. The
+// caller holds op.
 func (e *Engine) finishLocked(names []string) {
-	report := false
 	for _, name := range names {
 		e.mu.Lock()
 		st, ok := e.states[name]
@@ -501,90 +604,96 @@ func (e *Engine) finishLocked(names []string) {
 		if !ok {
 			continue
 		}
-		e.stopLocked(name)
+		e.removeLocked(name)
 		if e.cfg.Settled != nil {
 			e.cfg.Settled(name)
 		}
-		report = report || !st.quietFinish
+		if st.t.OnEnd != nil {
+			st.t.OnEnd()
+		}
 	}
-	if report && e.idle() {
+	e.reportEndIfNoStepsLeft()
+}
+
+// Cancel ends the transitions of names at the request of a command of its
+// own, short of their targets (matter.js Transitions.cancel(owner,
+// names)); see [Command.Cancel].
+func (e *Engine) Cancel(names ...string) {
+	e.op.Lock()
+	defer e.op.Unlock()
+	var end commandEnd
+	e.cancelLocked(&end, names)
+	e.concludeLocked(&end)
+}
+
+// CancelAll ends every transition at the request of a command of its own
+// (matter.js Transitions.cancel(owner)); see [Command.CancelAll].
+func (e *Engine) CancelAll() {
+	e.op.Lock()
+	defer e.op.Unlock()
+	var end commandEnd
+	e.cancelLocked(&end, e.allNames())
+	e.concludeLocked(&end)
+}
+
+// cancelLocked is matter.js cancel (:543-575 at effbe2151) within a
+// command end. matter.js also sets a static remaining time to 0 and, where
+// transitions are not managed, takes the readable remaining time as the
+// baseline; this engine has no static remaining time (RemainingTime is 0
+// without Manage). The caller holds op.
+func (e *Engine) cancelLocked(end *commandEnd, names []string) {
+	end.reportsEnd = true
+	for _, name := range names {
+		end.add(name)
+		e.mu.Lock()
+		st := e.states[name]
+		e.mu.Unlock()
+		if st == nil {
+			continue
+		}
+		e.removeLocked(name)
+		if st.t.OnEnd != nil {
+			end.ends = append(end.ends, st.t.OnEnd)
+		}
+	}
+}
+
+// concludeLocked is the command-end participant's conclusion
+// (Transitions.ts:189-201 at effbe2151): Settled for every ended property
+// without a transition, the end hooks, then #reportCommandEnd. The caller
+// holds op.
+func (e *Engine) concludeLocked(end *commandEnd) {
+	if end.reportsEnd {
+		for _, name := range end.ended {
+			if !e.Active(name) && e.cfg.Settled != nil {
+				e.cfg.Settled(name)
+			}
+		}
+	}
+	for _, f := range end.ends {
+		f()
+	}
+	if !end.reportsEnd {
+		return
+	}
+	if !e.idle() {
+		e.updateRemainingTime(e.RemainingTime(), true)
+		return
+	}
+	e.reportEndIfNoStepsLeft()
+}
+
+// reportEndIfNoStepsLeft is matter.js #reportEndIfNoStepsLeft (:487-492 at
+// effbe2151): once nothing steps, RemainingTime 0, which
+// updateRemainingTime skips where 0 was the last reported value.
+func (e *Engine) reportEndIfNoStepsLeft() {
+	if e.idle() {
 		e.updateRemainingTime(0, false)
 	}
 }
 
-// Cancel ends the transition of name at the request of a command, short
-// of its target (matter.js Transitions.cancel(name)).
-func (e *Engine) Cancel(name string) {
-	e.op.Lock()
-	defer e.op.Unlock()
-	e.cancelLocked([]string{name})
-}
-
-// CancelAll ends every transition at the request of a command (matter.js
-// Transitions.cancel()): RemainingTime becomes 0 and is reported where
-// anything was reported before.
-func (e *Engine) CancelAll() {
-	e.op.Lock()
-	defer e.op.Unlock()
-	e.cancelLocked(nil)
-}
-
-// cancelLocked is matter.js cancel; nil names every transition. The
-// caller holds op.
-func (e *Engine) cancelLocked(names []string) {
-	previous := e.RemainingTime()
-	if names == nil {
-		names = e.names()
-		e.mu.Lock()
-		e.order, e.states = nil, map[string]*state{}
-		e.disarmLocked()
-		e.mu.Unlock()
-	} else {
-		for _, name := range names {
-			e.stopLocked(name)
-		}
-	}
-	e.endedLocked(names, previous)
-}
-
-// endedLocked is the tail of cancel for names, which have just been
-// stopped; previous is RemainingTime before they were: Settled for each,
-// then RemainingTime — the remaining transitions' from the command while
-// any runs, else 0, reported where something was reported before. The
-// caller holds op.
-func (e *Engine) endedLocked(names []string, previous int) {
-	e.settle(names)
-	e.remainingAfterEndLocked(previous)
-}
-
-// settle calls Settled for each of names.
-func (e *Engine) settle(names []string) {
-	if e.cfg.Settled == nil {
-		return
-	}
-	for _, name := range names {
-		e.cfg.Settled(name)
-	}
-}
-
-// remainingAfterEndLocked is endedLocked's RemainingTime part. The caller
-// holds op.
-func (e *Engine) remainingAfterEndLocked(previous int) {
-	if !e.idle() {
-		// Ending the longest of several transitions shortens the remaining
-		// time, which a command may report.
-		e.updateRemainingTime(e.RemainingTime(), true)
-		return
-	}
-	if previous > reportFloor {
-		e.mu.Lock()
-		e.prevPublished = previous
-		e.mu.Unlock()
-	}
-	e.updateRemainingTime(0, false)
-}
-
-// updateRemainingTime is matter.js #updateRemainingTime.
+// updateRemainingTime is matter.js #updateRemainingTime (:346-366 at
+// effbe2151).
 func (e *Engine) updateRemainingTime(next int, fromCommand bool) {
 	if e.cfg.RemainingTimeChanged == nil {
 		return
@@ -595,7 +704,7 @@ func (e *Engine) updateRemainingTime(next int, fromCommand bool) {
 		e.mu.Unlock()
 		return
 	}
-	if fromCommand && abs(prev-next) <= reportFloor {
+	if fromCommand && next != 0 && abs(prev-next) <= reportFloor {
 		e.mu.Unlock()
 		return
 	}
@@ -654,12 +763,35 @@ func (e *Engine) target(st *state) (float64, bool) {
 	return target, ok
 }
 
-// armLocked arms the step timer for at. The caller holds mu.
-func (e *Engine) armLocked(at time.Time) {
+// nextStepDelayLocked is matter.js #nextStepDelay (:412-427 at
+// effbe2151): one step interval, or less where a transition reaches its
+// end before then, in whole milliseconds rounded up. The caller holds mu.
+func (e *Engine) nextStepDelayLocked(now time.Time) time.Duration {
+	delay := e.cfg.StepInterval
+	for _, st := range e.states {
+		distance, ok := e.distanceLeftLocked(st)
+		if !ok {
+			continue
+		}
+		elapsed := float64(now.Sub(st.prevStepAt)) / float64(time.Millisecond)
+		untilTarget := math.Ceil(math.Abs(distance/st.changePerMs) - elapsed)
+		if untilTarget > 0 {
+			delay = min(delay, time.Duration(untilTarget)*time.Millisecond)
+		}
+	}
+	return delay
+}
+
+// armLocked is matter.js #scheduleStep: the step timer, replacing an armed
+// one, fires delay after now. The caller holds mu.
+func (e *Engine) armLocked(now time.Time, delay time.Duration) {
+	if e.timer != nil {
+		e.timer.Stop()
+	}
 	e.gen++
 	gen := e.gen
-	e.nextTick = at
-	e.timer = e.cfg.Clock.AfterFunc(clock.Until(e.cfg.Clock, at), func() { e.tick(gen) })
+	e.nextStepAt = now.Add(delay)
+	e.timer = e.cfg.Clock.AfterFunc(delay, func() { e.tick(gen) })
 }
 
 // disarmLocked stops the step timer. The caller holds mu.
@@ -671,8 +803,9 @@ func (e *Engine) disarmLocked() {
 	e.gen++
 }
 
-// tick is one step of every running transition (matter.js #step and
-// step), followed by the next arming.
+// tick is one step of every running transition (matter.js #step, which
+// schedules the next step first, from the state before the step, and then
+// steps).
 func (e *Engine) tick(gen uint64) {
 	e.op.Lock()
 	defer e.op.Unlock()
@@ -682,25 +815,25 @@ func (e *Engine) tick(gen uint64) {
 		return // stopped, or replaced, while this fire waited
 	}
 	e.timer = nil
+	now := e.cfg.Clock.Now()
+	delay := e.nextStepDelayLocked(now)
 	e.mu.Unlock()
 
-	e.step(e.cfg.Clock.Now())
+	e.step(now)
 
 	e.mu.Lock()
 	if len(e.states) > 0 && e.timer == nil {
-		next := e.nextTick.Add(e.cfg.StepInterval)
-		if now := e.cfg.Clock.Now(); next.Before(now) {
-			next = now
-		}
-		e.armLocked(next)
+		e.armLocked(now, delay)
 	}
 	e.mu.Unlock()
 }
 
-// step advances every transition to now and applies what changed. The
+// step advances every transition to now, applies what changed and ends
+// the transitions that reached their targets (matter.js step,
+// determineUpdates and settleReachedTargets, :656-853 at effbe2151). The
 // caller holds op.
 func (e *Engine) step(now time.Time) {
-	var ended []string
+	var reached []string
 	for _, name := range e.names() {
 		e.mu.Lock()
 		st, ok := e.states[name]
@@ -711,18 +844,21 @@ func (e *Engine) step(now time.Time) {
 		next, done, valid := e.advanceLocked(st, now)
 		e.mu.Unlock()
 		if !valid {
-			e.stopLocked(name)
+			e.removeLocked(name) // #stepError
 			continue
+		}
+		e.mu.Lock()
+		st.current = next
+		e.mu.Unlock()
+		if done {
+			reached = append(reached, name)
 		}
 		if st.t.OnStep != nil {
 			st.t.OnStep(next)
 		}
 		e.mu.Lock()
-		st.current, st.prevStepAt = next, now
+		st.prevStepAt = now
 		e.mu.Unlock()
-		if done {
-			ended = append(ended, name)
-		}
 	}
 
 	var changes []Change
@@ -734,64 +870,69 @@ func (e *Engine) step(now time.Time) {
 			continue
 		}
 		value := jsRound(st.current)
+		if prop := e.cfg.Properties[name]; prop.Cyclic {
+			value = addWithOverflow(value, 0, prop.Min, prop.Max)
+		}
 		if current, ok := e.cfg.Read(name); !ok || current != value {
 			changes = append(changes, Change{Name: name, Value: value})
 		}
 	}
 	if len(changes) > 0 {
 		if err := e.cfg.Apply(changes); err != nil {
-			// A refused step ends every transition, as matter.js's step
-			// `.catch` calls `stop` on a step error (Transitions.ts:594-600
-			// at db91886c). It ends them as a cancel does — Settled per
-			// name, RemainingTime 0 reported where something was — so no
-			// subscriber keeps a RemainingTime above 0 for a transition
-			// that no longer runs (R2-P6-err-1415, ahead of matter.js, whose
-			// `stop` reports nothing, Transitions.ts:263-284 at db91886c;
-			// the rule is the one connectedhomeip quotes and implements,
-			// "When it changes to 0." (LevelControlCluster.cpp:688-691,
-			// :706 at 6170af84)).
-			// No retry: the transitions stay ended.
-			e.cancelLocked(nil)
+			// A refused step ends every transition. matter.js's step
+			// `.catch` removes them without a report or hook
+			// (Transitions.ts:856-868, #remove :447-460 at effbe2151);
+			// here each settles and RemainingTime 0 is reported where
+			// something was, so no subscriber keeps a RemainingTime above
+			// 0 for a transition that no longer runs (R2-P6-err-1415,
+			// ahead of matter.js; the rule is the one connectedhomeip
+			// quotes and implements, "When it changes to 0."
+			// (LevelControlCluster.cpp:688-691, :706 at 6170af84)). No hook
+			// runs, as in matter.js, and no retry: the transitions stay
+			// ended.
+			e.abortLocked()
 			return
 		}
 	}
-	// A property ends when the value it applied is its target (matter.js
-	// ends it from the attribute's change event).
-	for _, c := range changes {
-		e.mu.Lock()
-		st := e.states[c.Name]
-		var target float64
-		var ok bool
-		if st != nil {
-			target, ok = e.target(st)
-		}
-		e.mu.Unlock()
-		if ok && c.Value == target && !contains(ended, c.Name) {
-			ended = append(ended, c.Name)
-		}
-	}
-	if len(ended) > 0 {
-		e.finishLocked(ended)
+	if len(reached) > 0 {
+		e.finishLocked(reached)
 	}
 }
 
+// abortLocked ends every transition after a refused step. The caller
+// holds op.
+func (e *Engine) abortLocked() {
+	names := e.names()
+	e.mu.Lock()
+	e.order, e.states = nil, map[string]*state{}
+	e.disarmLocked()
+	e.mu.Unlock()
+	if e.cfg.Settled != nil {
+		for _, name := range names {
+			e.cfg.Settled(name)
+		}
+	}
+	e.reportEndIfNoStepsLeft()
+}
+
 // advanceLocked computes a transition's next value at now (matter.js
-// step). done reports that the value reached the target; valid=false is a
-// step error. The caller holds mu.
+// step): done reports that the value reached the target, within half a
+// millisecond of change (reachTolerance); valid=false is a step error. The
+// caller holds mu.
 func (e *Engine) advanceLocked(st *state, now time.Time) (next float64, done, valid bool) {
 	prop := e.cfg.Properties[st.t.Name]
 	change := st.changePerMs * float64(now.Sub(st.prevStepAt)) / float64(time.Millisecond)
-	switch {
-	case prop.Cyclic:
+	tolerance := math.Abs(st.changePerMs) / 2
+	if prop.Cyclic {
 		next = addWithOverflow(st.current, change, prop.Min, prop.Max)
-	default:
+	} else {
 		next = min(max(st.current+change, prop.Min), prop.Max)
 	}
 	target, hasTarget := e.target(st)
 	if prop.Cyclic {
 		if st.hasDistance && hasTarget {
 			st.distance -= math.Abs(change)
-			if st.distance <= 0 {
+			if st.distance <= tolerance {
 				next, st.distance, done = target, 0, true
 			}
 		}
@@ -799,12 +940,12 @@ func (e *Engine) advanceLocked(st *state, now time.Time) (next float64, done, va
 	}
 	switch {
 	case st.changePerMs < 0:
-		if hasTarget && next < target {
-			next = target
+		if hasTarget && next <= target+tolerance {
+			next, done = target, true
 		}
 	case st.changePerMs > 0:
-		if hasTarget && next > target {
-			next = target
+		if hasTarget && next >= target-tolerance {
+			next, done = target, true
 		}
 	default:
 		return 0, false, false // a rate of zero never starts gradually
@@ -812,33 +953,48 @@ func (e *Engine) advanceLocked(st *state, now time.Time) (next float64, done, va
 	if !hasTarget {
 		return 0, false, false
 	}
-	return next, next == target, true
+	return next, done, true
 }
 
-// AddWithOverflow is matter.js addValueWithOverflow (@matter/general): value
-// plus add, wrapped round [minValue, maxValue] once — what a cyclic step
-// (ColorControl StepHue) aims at.
+// AddWithOverflow is matter.js addValueWithOverflow
+// (packages/general/src/util/Number.ts:62-65 at effbe2151): value plus add
+// in the cyclic range minValue..maxValue, both included — one above
+// maxValue is minValue, one below minValue is maxValue; a fractional
+// result lies in [minValue, maxValue+1). What a cyclic step (ColorControl
+// StepHue) aims at.
 func AddWithOverflow(value, add, minValue, maxValue float64) float64 {
 	return addWithOverflow(value, add, minValue, maxValue)
 }
 
-// addWithOverflow is matter.js addValueWithOverflow.
+// addWithOverflow is matter.js addValueWithOverflow; math.Mod keeps the
+// dividend's sign, as JavaScript's % does.
 func addWithOverflow(value, add, minValue, maxValue float64) float64 {
-	v := value + add
-	switch {
-	case v < minValue:
-		return v - minValue + maxValue
-	case v > maxValue:
-		return v - maxValue + minValue
-	}
-	return v
+	span := maxValue - minValue + 1
+	return math.Mod(math.Mod(value+add-minValue, span)+span, span) + minValue
 }
 
 // names returns the running properties in start order.
 func (e *Engine) names() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return append([]string(nil), e.order...)
+	return slices.Clone(e.order)
+}
+
+// allNames is every running property, in start order, then every other
+// configured property, sorted by name — matter.js cancel without names
+// takes the configured properties first, in declaration order
+// (Object.keys(properties)), which a Go map does not carry; the order
+// only decides which value a conclusion settles first.
+func (e *Engine) allNames() []string {
+	names := e.names()
+	var rest []string
+	for name := range e.cfg.Properties {
+		if !slices.Contains(names, name) {
+			rest = append(rest, name)
+		}
+	}
+	slices.Sort(rest)
+	return append(names, rest...)
 }
 
 // idle reports whether nothing runs.
@@ -857,13 +1013,4 @@ func abs(v int) int {
 		return -v
 	}
 	return v
-}
-
-func contains(list []string, name string) bool {
-	for _, n := range list {
-		if n == name {
-			return true
-		}
-	}
-	return false
 }

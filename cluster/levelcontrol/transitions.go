@@ -316,7 +316,7 @@ func (s *Server) MatterClose(ctx context.Context) error {
 	if s.engine == nil {
 		return nil
 	}
-	s.engine.StopAll()
+	s.engine.Close()
 	// EmitNow clears the pending report and stops its timer; the report
 	// itself is suppressed.
 	s.quiescing.Store(true)

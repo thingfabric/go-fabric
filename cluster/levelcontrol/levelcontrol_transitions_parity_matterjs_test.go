@@ -575,13 +575,13 @@ func TestOnOffCoupling(t *testing.T) {
 		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(40))}); err != nil {
 			t.Fatal(err)
 		}
-		sleep(3800 * time.Millisecond)
+		sleep(3900 * time.Millisecond)
 		if l, on := d.state(); l == 1 || !on {
-			t.Fatalf("at 3.8 s: level %d on %v; want above the minimum and on", l, on)
+			t.Fatalf("at 3.9 s: level %d on %v; want above the minimum and on", l, on)
 		}
 		sleep(100 * time.Millisecond)
 		if l, on := d.state(); l != 1 || on {
-			t.Errorf("at 3.9 s: level %d on %v; want the minimum and off", l, on)
+			t.Errorf("at 4 s: level %d on %v; want the minimum and off", l, on)
 		}
 	})
 }

@@ -142,9 +142,10 @@ func read(t *testing.T, srv *light.ColorControlServer, attr datatype.AttributeID
 
 // TestHueTransitionsDownwardsWithQuietReports ports matter.js
 // ColorControlServerTest "transitions cyclic hue downwards with correct
-// events": from hue 128, MoveToHue 129 Down over 6 s travels 253 the long
-// way round, about 42 a second; CurrentHue reports at most once a second
-// and its last value at the end, RemainingTime 60 then 0.
+// events" (at effbe2151): from hue 128, MoveToHue 129 Down over 6 s
+// travels 254 the long way round, about 42 a second; CurrentHue reports at
+// most once a second and its last value at the end, RemainingTime 60 then
+// 0.
 func TestHueTransitionsDownwardsWithQuietReports(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, true)
@@ -156,18 +157,25 @@ func TestHueTransitionsDownwardsWithQuietReports(t *testing.T) {
 		if got := r.values(ccdef.AttrRemainingTime); !slices.Equal(got, []uint64{60, 0}) {
 			t.Errorf("RemainingTime reports %v, want [60 0]", got)
 		}
-		hues := r.values(ccdef.AttrCurrentHue)
-		// matter.js: 86, 44, 1, 213, 171 a second apart, then 129. The
-		// engine's first step counts one interval ahead (cluster/transition
-		// package doc), so a reported value may sit one step (~4) further
-		// round the wheel.
-		want := []uint64{86, 44, 1, 213, 171, 129}
-		if len(hues) != len(want) {
-			t.Fatalf("CurrentHue reports %v, want six like %v", hues, want)
+		// matter.js: 90, 48, 5, 218, 176, 133 a second apart, then 129 —
+		// the values of the steps 100 ms before each second on its mock
+		// clock. Here the quieter's one-second timer and a step fall on
+		// the same instant of the bubble's clock, and which runs first is
+		// not fixed, so a report carries the value of that step or of the
+		// one before (~4 further round the wheel), and the report at 6 s
+		// may already carry the end value (consecutive equal reports
+		// collapse to one).
+		hues := slices.Compact(r.values(ccdef.AttrCurrentHue))
+		want := []uint64{90, 48, 5, 218, 176, 133, 129}
+		if len(hues) == len(want)-1 {
+			want = slices.Delete(want, 5, 6)
+		}
+		if len(hues) != len(want) || hues[len(hues)-1] != 129 {
+			t.Fatalf("CurrentHue reports %v, want like %v ending at 129", hues, want)
 		}
 		for i := range want {
-			d := (int(hues[i]) - int(want[i]) + 255) % 255 // the wheel's 255 values
-			if d > 5 && d < 250 {
+			d := (int(want[i]) - int(hues[i]) + 255) % 255 // the wheel's 255 values
+			if d > 5 {
 				t.Errorf("CurrentHue report %d = %d, matter.js %d", i, hues[i], want[i])
 			}
 		}
@@ -321,9 +329,11 @@ func TestXYCommands(t *testing.T) {
 		invoke(t, srv, ccdef.CmdMoveColor, ccdef.MoveColorRequest{RateX: 10000, RateY: -5000})
 		time.Sleep(3 * time.Second)
 		synctest.Wait()
-		// y moves 5000 a second; the engine's first step counts one
-		// interval ahead (cluster/transition package doc).
-		if x, y := read(t, srv, ccdef.AttrCurrentX), read(t, srv, ccdef.AttrCurrentY); x != 0xFEFF || y < 4000 || y > 5000 {
+		// y moves 5000 a second. x reaches its bound at 2.528 s, on a step
+		// of its own (the timer lands on a transition's end), so y's later
+		// steps fall 28 ms past each tenth and the last before 3 s is at
+		// 2.928 s: y = 20000 - 5000 * 2.928 = 5360.
+		if x, y := read(t, srv, ccdef.AttrCurrentX), read(t, srv, ccdef.AttrCurrentY); x != 0xFEFF || y != 5360 {
 			t.Errorf("after MoveColor x %d y %d; x stops at 65279, y moves 5000/s from 20000", x, y)
 		}
 		invoke(t, srv, ccdef.CmdMoveColor, ccdef.MoveColorRequest{})
@@ -356,9 +366,9 @@ func TestHueAndSaturationCommands(t *testing.T) {
 		t.Error("MoveToHue unmanaged does not apply at once")
 	}
 	invoke(t, srv, ccdef.CmdStepHue, ccdef.StepHueRequest{StepMode: ccdef.StepModeDown, StepSize: 20, TransitionTime: 5})
-	// addValueWithOverflow wraps 10 less 20 to 244 on the 0..254 wheel.
-	if h := read(t, srv, ccdef.AttrCurrentHue); h != 244 {
-		t.Errorf("StepHue down 20 from 10 = %d, want 244 (addValueWithOverflow)", h)
+	// addValueWithOverflow wraps 10 less 20 to 245 on the 0..254 wheel.
+	if h := read(t, srv, ccdef.AttrCurrentHue); h != 245 {
+		t.Errorf("StepHue down 20 from 10 = %d, want 245 (addValueWithOverflow)", h)
 	}
 	invoke(t, srv, ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 100})
 	invoke(t, srv, ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: ccdef.StepModeUp, StepSize: 200})
@@ -417,9 +427,9 @@ func TestEnhancedHueCommands(t *testing.T) {
 		t.Error("EnhancedMoveToHue")
 	}
 	invoke(t, srv, ccdef.CmdEnhancedStepHue, ccdef.EnhancedStepHueRequest{StepMode: ccdef.StepModeUp, StepSize: 30000})
-	// addValueWithOverflow wraps 40000 plus 30000 to 4465 on the 0..65535 wheel.
-	if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h != 4465 {
-		t.Errorf("EnhancedStepHue wrap = %d, want 4465", h)
+	// addValueWithOverflow wraps 40000 plus 30000 to 4464 on the 0..65535 wheel.
+	if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h != 4464 {
+		t.Errorf("EnhancedStepHue wrap = %d, want 4464", h)
 	}
 	invoke(t, srv, ccdef.CmdEnhancedMoveToHueAndSaturation, ccdef.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 1234, Saturation: 200})
 	if read(t, srv, ccdef.AttrEnhancedCurrentHue) != 1234 || read(t, srv, ccdef.AttrCurrentSaturation) != 200 {
@@ -449,8 +459,9 @@ func TestColorLoopSet(t *testing.T) {
 			t.Fatal("ColorLoopSet did not take its fields")
 		}
 		time.Sleep(time.Second)
-		// One turn per 10 s, downwards from 30000: floor(65535/10) a second.
-		if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h > 30000-6000 || h < 30000-7300 {
+		// One turn per 10 s, downwards from 30000: floor(65535/10) a second;
+		// the step at 1 s may not have run yet (0.9 s: 30000-5898).
+		if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h > 30000-5800 || h < 30000-6600 {
 			t.Errorf("after 1 s the loop is at %d, want about %d", h, 30000-6553)
 		}
 		invoke(t, srv, ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{UpdateFlags: ccdef.UpdateFlagsUpdateTime, Time: 20})

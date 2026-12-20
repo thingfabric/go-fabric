@@ -312,7 +312,7 @@ func (s *ColorControlServer) describeSelfReported() []datatype.AttributeID {
 // with its timer, so no timer of the server outlives it, as LevelControl's
 // MatterClose drops its own (R2-P6-fsm-1403). The quieters stay usable.
 func (s *ColorControlServer) MatterClose(ctx context.Context) error {
-	s.engine.StopAll()
+	s.engine.Close()
 	for _, q := range s.quiet {
 		q.Stop()
 	}
