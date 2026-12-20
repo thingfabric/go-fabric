@@ -888,10 +888,9 @@ func TestOTARequestor_Consent(t *testing.T) {
 }
 
 // TestOTARequestor_DownloadFailure: three BDX attempts (:965-1004), then a
-// DownloadError with UpdateState Unknown's value as platform code — the
-// peer's StatusReport is no BdxError — and no bytes counted (:994-1002,
-// :927-929), Idle (Failure), the partial file deleted
-// (:931-936).
+// DownloadError whose platform code is the protocol status of the peer's
+// StatusReport (:1011-1018 at effbe2151) and no bytes counted, Idle
+// (Failure), the partial file deleted (:931-936).
 func TestOTARequestor_DownloadFailure(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -906,7 +905,7 @@ func TestOTARequestor_DownloadFailure(t *testing.T) {
 		t.Fatalf("DownloadError %+v", errs)
 	}
 	de := errs[0].(otadef.DownloadErrorEvent) //nolint:forcetypeassert // test
-	if de.SoftwareVersion != 2 || de.BytesDownloaded != 0 || de.PlatformCode.Null || de.PlatformCode.Value != 0 || de.ProgressPercent.Null || de.ProgressPercent.Value != 0 {
+	if de.SoftwareVersion != 2 || de.BytesDownloaded != 0 || de.PlatformCode.Null || de.PlatformCode.Value != int64(bdx.StatusFileDesignatorUnknown) || de.ProgressPercent.Null || de.ProgressPercent.Value != 0 {
 		t.Fatalf("DownloadError %+v", de)
 	}
 	tr := h.events.transitions()
@@ -1310,34 +1309,6 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	}
 	if len(changes) != 1 || h.r.MatterDataVersion() != dv {
 		t.Fatalf("the same list again: changes %+v, DataVersion %d → %d", changes, dv, h.r.MatterDataVersion())
-	}
-}
-
-// TestOTARequestor_BDXDownloadIsCapped (review II, rework of R2-P2-ctl):
-// a BDX download that passes the size cap fails at the first block past
-// it — the provider is answered LengthTooLarge, the DownloadError carries
-// that code — without a second attempt, since the image will not shrink;
-// nothing is applied and no partial file is left. Before, the transfer
-// took whatever the provider sent.
-func TestOTARequestor_BDXDownloadIsCapped(t *testing.T) {
-	t.Parallel()
-	h := newOtaHarness(t, nil)
-	h.addActive(t)
-	h.r.bdxMaxImageSize = 1000 // the harness's image is some 2.5 KB
-	h.r.performUpdateQuery(context.Background())
-	if h.provider.transfers != 1 || len(h.applier.applied) != 0 {
-		t.Fatalf("%d transfers, applied %v; want one refused transfer", h.provider.transfers, h.applier.applied)
-	}
-	errs := h.events.of(uint32(otadef.EventDownloadError))
-	if len(errs) != 1 {
-		t.Fatalf("DownloadError %+v", errs)
-	}
-	de := errs[0].(otadef.DownloadErrorEvent) //nolint:forcetypeassert // test
-	if de.PlatformCode.Null || de.PlatformCode.Value != int64(bdx.StatusLengthTooLarge) {
-		t.Fatalf("DownloadError %+v, want platform code LengthTooLarge", de)
-	}
-	if _, err := os.Stat(h.r.downloadPath()); !os.IsNotExist(err) {
-		t.Fatal("partial file left")
 	}
 }
 

@@ -43,27 +43,42 @@ type peerKey struct {
 type Storage interface {
 	// Open returns the named file for an outbound transfer; an error
 	// wrapping fs.ErrNotExist is answered FileDesignatorUnknown. name is
-	// the peer's: the second path element of its file designator, of the
-	// characters A-Z a-z 0-9 . - _ only — and it may be empty, "." or "..",
-	// which a storage that maps names to files refuses itself (review II,
-	// R2-P6-bound-1908).
+	// the peer's: the second and last path element of its file designator,
+	// of the characters A-Z a-z 0-9 . - _ only, never empty and without an
+	// empty "."-separated part — so never "", "." or ".." (the responder
+	// refuses those, BdxProtocol.ts:186-199 at effbe2151).
 	Open(ctx context.Context, name string) (Blob, error)
 }
 
 // SinkStorage is the optional [Storage] capability a scope needs to accept
-// files a peer sends (a SendInit). The sink takes what the peer sends up
-// to the Init's definite length, or [ScopeConfig].MaxLength when the scope
-// sets one; without either it bounds the transfer itself.
+// files a peer sends (a SendInit), which the scope's
+// [ScopeConfig].AllowedInitMessages must allow as well. The sink takes what
+// the peer sends up to the Init's definite length, and never more than the
+// scope's [ScopeConfig].MaxTransferSize. The sink is created only once the
+// Init passed every check, before the SendAccept.
 type SinkStorage interface {
 	// Create returns the sink of the named file; name is as [Storage].Open
-	// takes it — the peer's, possibly empty, "." or "..".
+	// takes it.
 	Create(ctx context.Context, name string) (Sink, error)
 }
 
 // ScopeConfig is how a [Responder] serves a peer's transfers in one scope:
-// matter.js BdxProtocol.Config (BdxProtocol.ts:214-225) — the session
-// configuration and the messenger's message timeout.
+// matter.js BdxProtocol.Config (BdxProtocol.ts:345-372 at effbe2151) — the
+// session configuration, the messenger's message timeout, and which Init
+// messages and files the peer may use.
 type ScopeConfig struct {
+	// AllowedInitMessages are the Init messages the peer may start a
+	// transfer with: [MessageReceiveInit] to read a file, [MessageSendInit]
+	// to write one; any other is answered with [StatusUnexpectedMessage].
+	// nil allows [MessageReceiveInit] only (BdxProtocol.ts:355-362,
+	// default :204).
+	AllowedInitMessages []MessageType
+	// FileDesignators, when set, are the complete designators
+	// (`<scope>/<name>`, as [FileDesignator.Text] renders them) the peer may
+	// transfer; any other is answered with [StatusFileDesignatorUnknown].
+	// nil allows every file of the scope (BdxProtocol.ts:364-371,
+	// :214-219).
+	FileDesignators []string
 	// PreferredDriverModes are the modes accepted, in order of preference;
 	// empty is matter.js's default [SenderDrive, ReceiverDrive].
 	PreferredDriverModes []DriverMode
@@ -77,15 +92,15 @@ type ScopeConfig struct {
 	// applied as the exchange's peerAdditionalMrpDelay (:139-142). nil is
 	// the responder's default ([Responder.SetAdditionalMrpDelay]).
 	AdditionalMrpDelay *time.Duration
-	// MaxLength, when set, caps the bytes a peer sends under the scope (a
-	// SendInit): an Init announcing a longer definite length is refused
-	// with [StatusLengthTooLarge] before the sink is created, and a transfer
-	// without one ends with that status before a byte past the cap reaches
-	// the sink. Zero is no cap beyond the Init's own definite length, which
-	// the transfer must meet either way (review II, R2-P6-bound-1908; an
-	// Ahead-of-matter.js row — no counterpart was found in matter.js's
-	// BDX scope configuration; the value is the host's).
-	MaxLength uint64
+	// MaxTransferSize is the most bytes a peer sends under the scope (a
+	// SendInit); zero is [DefaultMaxTransferSize]. An Init announcing a
+	// longer definite length is refused with [StatusLengthTooLarge] before
+	// the sink is created, and a transfer without one ends with that status
+	// before a byte past it reaches the sink. Mirrors matter.js
+	// BdxSessionConfiguration.Config.maxTransferSize, which
+	// BdxProtocol.Config extends (BdxSessionConfiguration.ts:96-101,
+	// BdxProtocol.ts:345, at effbe2151).
+	MaxTransferSize uint64
 }
 
 // MrpDelayExchange is an [Exchange] whose MRP retransmissions take an
@@ -108,12 +123,13 @@ type MrpDelayExchange interface {
 type Responder struct {
 	logger *slog.Logger
 
-	// mu guards clock, scopes, sessions and started.
+	// mu guards clock, scopes, sessions and startedFns.
 	mu       sync.Mutex
-	scopes   map[scopeKey]scopeEntry
+	scopes   map[scopeKey]*Registration
 	sessions map[*ServerSession]struct{}
-	started  []*startedListener
-	clock    clock.Clock // a session's activity stamps; nil is clock.System
+	// startedFns are the OnSessionStarted listeners.
+	startedFns []*startedListener
+	clock      clock.Clock // a session's activity stamps; nil is clock.System
 	// mrpDelay is the default MRP margin of an accepted session's exchange
 	// (SetAdditionalMrpDelay); nil leaves the exchange's own.
 	mrpDelay *time.Duration
@@ -124,9 +140,38 @@ type scopeKey struct {
 	scope string
 }
 
-type scopeEntry struct {
+// Registration is what [Responder.EnablePeerForScope] made: a peer's
+// access to a scope with its storage and configuration
+// (BdxProtocol.Registration, BdxProtocol.ts:334-343 at effbe2151).
+type Registration struct {
+	r       *Responder
+	key     scopeKey
 	storage Storage
 	cfg     ScopeConfig
+}
+
+// Release removes this registration and cancels the running transfer of
+// its peer in its scope with [StatusTransferFailedUnknownError]
+// ([ServerSession.Cancel]); it reports whether it removed the
+// registration. It does nothing and reports false when this registration
+// is no longer the current one: already released, replaced by a later
+// registration that keeps its transfer, or removed by
+// [Responder.DisablePeerForScope]. Mirrors matter.js
+// packages/protocol/src/bdx/BdxProtocol.ts:121-131 (at effbe2151).
+func (g *Registration) Release() bool {
+	r := g.r
+	r.mu.Lock()
+	if r.scopes[g.key] != g {
+		r.mu.Unlock()
+		return false
+	}
+	delete(r.scopes, g.key)
+	active := r.activeForLocked(g.key)
+	r.mu.Unlock()
+	if active != nil {
+		active.Cancel(newError(StatusTransferFailedUnknownError, "BDX registration released"))
+	}
+	return true
 }
 
 type startedListener struct {
@@ -139,7 +184,7 @@ func NewResponder(logger *slog.Logger) *Responder {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Responder{logger: logger, scopes: map[scopeKey]scopeEntry{}, sessions: map[*ServerSession]struct{}{}}
+	return &Responder{logger: logger, scopes: map[scopeKey]*Registration{}, sessions: map[*ServerSession]struct{}{}}
 }
 
 // SetClock sets the clock that stamps each session's last activity; nil
@@ -191,13 +236,21 @@ func (r *Responder) sessionClock() clock.Clock {
 // it runs (BdxProtocol.ts:101-103).
 var ErrActiveSession = errors.New("bdx: active BDX sessions use this scope")
 
-// EnablePeerForScope lets peer open transfers of scope's files, served from
-// storage with cfg. It reports false — and changes nothing — when the peer
-// is already enabled for the scope with another storage or configuration
-// while one of its transfers runs: only a transfer under way is entitled
-// to the configuration it started with. Mirrors BdxProtocol.enablePeerForScope
-// (BdxProtocol.ts:57-82).
-func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage, cfg ScopeConfig) bool {
+// EnablePeerForScope lets peer start transfers of scope's files, served
+// from storage with cfg, until [Registration.Release] or
+// [Responder.DisablePeerForScope] ends it. By default the peer may only
+// read files, every file of the scope: [ScopeConfig].AllowedInitMessages
+// lets it write, [ScopeConfig].FileDesignators limits it to some files —
+// the one image an OTA requestor was offered, for example.
+//
+// It returns nil — and changes nothing — when the peer is already enabled
+// for the scope with another storage or configuration while one of its
+// transfers runs: only a transfer under way is entitled to the
+// configuration it started with. Otherwise the new registration replaces
+// the old one. Mirrors matter.js
+// packages/protocol/src/bdx/BdxProtocol.ts:85-133 (at effbe2151)
+// (enablePeerForScope).
+func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage, cfg ScopeConfig) *Registration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key := scopeKey{peer: peer.key(), scope: scope}
@@ -206,12 +259,15 @@ func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage,
 			if r.activeForLocked(key) != nil {
 				r.logger.Warn("bdx.enable_refused", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)),
 					slog.String("reason", "different storage or config while a transfer is active"))
-				return false
+				return nil
 			}
 		}
 	}
-	r.scopes[key] = scopeEntry{storage: storage, cfg: cfg}
-	return true
+	cfg.AllowedInitMessages = slices.Clone(cfg.AllowedInitMessages)
+	cfg.FileDesignators = slices.Clone(cfg.FileDesignators)
+	g := &Registration{r: r, key: key, storage: storage, cfg: cfg}
+	r.scopes[key] = g
+	return g
 }
 
 // sameStorage is matter.js's identity test of two storages
@@ -293,18 +349,22 @@ func (r *Responder) activeForLocked(key scopeKey) *ServerSession {
 
 // OnSessionStarted registers fn for every session that starts, before it
 // negotiates, and returns the function that unregisters it
-// (BdxProtocol.ts:32, sessionStarted). fn runs on the session's goroutine
-// and may register the session's own observers. ctx is HandleExchange's
-// without its cancellation — the context every observer of the session
-// gets ([ServerSession.OnProgress] and its siblings).
+// (BdxProtocol.ts:63-71 at effbe2151, sessionStarted). fn runs on the
+// session's goroutine and may register the session's own observers; the
+// transfer waits for every fn. A fn that cancels the session
+// ([ServerSession.Cancel]) ends it with the reason's StatusReport; one that
+// closes it ([ServerSession.Close]) keeps the transfer from starting. ctx
+// is HandleExchange's without its cancellation — the context every
+// observer of the session gets ([ServerSession.OnProgress] and its
+// siblings).
 func (r *Responder) OnSessionStarted(fn func(ctx context.Context, s *ServerSession, scope string)) (off func()) {
 	l := &startedListener{fn: fn}
 	r.mu.Lock()
-	r.started = append(r.started, l)
+	r.startedFns = append(r.startedFns, l)
 	r.mu.Unlock()
 	return func() {
 		r.mu.Lock()
-		r.started = slices.DeleteFunc(r.started, func(x *startedListener) bool { return x == l })
+		r.startedFns = slices.DeleteFunc(r.startedFns, func(x *startedListener) bool { return x == l })
 		r.mu.Unlock()
 	}
 }
@@ -339,34 +399,42 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	}
 	init, err := DecodeInit(first.Payload)
 	if err != nil {
-		r.refuse(ctx, ex, nil, err)
+		r.refuse(ctx, ex, err)
 		return
 	}
-	fd := FileDesignator(init.FileDesignator)
-	// :129: the designator's first two path elements are the scope and the
-	// file.
-	parts := strings.Split(fd.Text(), "/")
-	scope := parts[0]
-	r.mu.Lock()
-	entry, ok := r.scopes[scopeKey{peer: peer.key(), scope: scope}]
-	r.mu.Unlock()
-	if !ok || len(parts) < 2 {
-		r.refuse(ctx, ex, nil, newError(StatusFileDesignatorUnknown, "No storage context found for BDX file designator %q", fd.Text()))
+	entry, scope, file, creator, err := r.admit(peer, t, init)
+	if err != nil {
+		r.refuse(ctx, ex, err)
 		return
-	}
-	file := parts[1]
-	// :139-142: the scope's additionalMrpDelay becomes the exchange's
-	// peerAdditionalMrpDelay before the messenger takes it.
-	if d := r.mrpDelayFor(entry.cfg); d != nil {
-		if mx, ok := ex.(MrpDelayExchange); ok {
-			mx.SetPeerAdditionalMrpDelay(*d)
-		}
 	}
 	sessCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	c := r.sessionClock()
 	s := &ServerSession{values: context.WithoutCancel(ctx), peer: peer, scope: scope, file: file, initType: t, init: init, cancel: cancel, lastActivity: c.Now(), clock: c}
 	m := NewMessenger(observedExchange{Exchange: ex, s: s}, entry.cfg.MessageTimeout)
+	s.m = m
+	// :220-226: one transfer per peer and scope — the check and the
+	// session's registration are one step under mu, so two Inits cannot
+	// both pass.
+	if !r.register(s) {
+		r.refuse(ctx, ex, newError(StatusResponderBusy, "A BDX transfer for peer %d in scope %q is already running", peer.NodeID, scope))
+		return
+	}
+	defer r.unregister(s)
+	// :227-229: the scope's additionalMrpDelay becomes the exchange's
+	// peerAdditionalMrpDelay before the messenger takes it.
+	if d := r.mrpDelayFor(entry.cfg); d != nil {
+		if mx, ok := ex.(MrpDelayExchange); ok {
+			mx.SetPeerAdditionalMrpDelay(*d)
+		}
+	}
+	// :296-312: the sessionStarted listeners run before the transfer; a
+	// session a listener closed does not start it.
+	r.started(s)
+	if sessCtx.Err() != nil {
+		r.logger.Debug("bdx.closed_before_start", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)))
+		return
+	}
 	opts := ServeOptions{
 		InitType: t, Init: init,
 		// PersistedFileDesignator with a ScopedStorage names the file
@@ -375,6 +443,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 		TransferFileDesignator: FileDesignator(scope + "/" + file),
 		PreferredDriverModes:   entry.cfg.PreferredDriverModes,
 		MaxBlockSize:           entry.cfg.MaxBlockSize,
+		MaxTransferSize:        entry.cfg.MaxTransferSize,
 		Open: func(ctx context.Context) (Blob, error) {
 			return entry.storage.Open(ctx, file)
 		},
@@ -383,71 +452,101 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 		Cancelled:  s.cancelled,
 		Negotiated: s.negotiated,
 	}
-	if t == MessageSendInit {
-		creator, ok := entry.storage.(SinkStorage)
-		if !ok {
-			r.refuse(ctx, ex, m, newError(StatusFileDesignatorUnknown, "No storage context found for BDX file designator %q", fd.Text()))
-			return
-		}
-		limit := entry.cfg.MaxLength
-		if limit > 0 && init.MaxLength != nil && *init.MaxLength > limit {
-			r.refuse(ctx, ex, m, newError(StatusLengthTooLarge, "SendInit announces %d bytes, more than the scope's %d", *init.MaxLength, limit))
-			return
-		}
-		sink, err := creator.Create(ctx, file)
-		if err != nil {
-			r.refuse(ctx, ex, m, err)
-			return
-		}
-		if limit > 0 {
-			sink = &cappedSink{Sink: sink, left: limit}
-		}
-		opts.Sink = sink
+	if creator != nil {
+		opts.createSink = func(ctx context.Context) (Sink, error) { return creator.Create(ctx, file) }
 	}
 
-	r.register(s)
 	_, err = Serve(sessCtx, m, opts)
-	if err != nil {
+	switch {
+	case err == nil:
+	case m.CancelReason() != nil && errors.Is(err, m.CancelReason()):
+		r.logger.Info("bdx.transfer_cancelled", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
+	case isBdxFailure(err):
+		// :248-250: a peer can repeat a transfer that fails on its input
+		// or that it ends itself.
+		r.logger.Debug("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
+	default:
 		r.logger.Warn("bdx.transfer_failed", slog.String("scope", scope), slog.Uint64("node_id", uint64(peer.NodeID)), slog.Any("err", err))
 	}
-	r.unregister(s)
 }
 
-// cappedSink passes at most left bytes to its sink; a write past them is
-// refused with StatusLengthTooLarge before any of it is written
-// (ScopeConfig.MaxLength).
-type cappedSink struct {
-	Sink
-	left uint64
-}
-
-func (c *cappedSink) Write(p []byte) (int, error) {
-	if uint64(len(p)) > c.left {
-		return 0, newError(StatusLengthTooLarge, "Received a block of %dbytes with %dbytes left of the scope's MaxLength", len(p), c.left)
+// admit resolves the Init's designator to the peer's registration and
+// checks that the registration allows the Init and the file
+// (BdxProtocol.ts:185-219 at effbe2151); creator is the storage a SendInit
+// writes into.
+func (r *Responder) admit(peer Peer, t MessageType, init Init) (entry *Registration, scope, file string, creator SinkStorage, err error) {
+	fd := FileDesignator(init.FileDesignator)
+	// :185-199: the designator is exactly the scope and the file, and the
+	// file has no empty "."-part — the name maps to storage contexts at
+	// each ".", so an empty part would address another context.
+	parts := strings.Split(fd.Text(), "/")
+	scope = parts[0]
+	r.mu.Lock()
+	entry = r.scopes[scopeKey{peer: peer.key(), scope: scope}]
+	r.mu.Unlock()
+	if entry == nil || len(parts) != 2 || slices.Contains(strings.Split(parts[1], "."), "") {
+		return nil, "", "", nil, newError(StatusFileDesignatorUnknown, "No storage context found for BDX file designator %q", fd.Text())
 	}
-	n, err := c.Sink.Write(p)
-	c.left -= uint64(n) //nolint:gosec // n <= len(p) <= left
-	return n, err
+	file = parts[1]
+	// :201-219: the Init message and the file must be allowed.
+	allowed := entry.cfg.AllowedInitMessages
+	if allowed == nil {
+		allowed = []MessageType{MessageReceiveInit}
+	}
+	if !slices.Contains(allowed, t) {
+		return nil, "", "", nil, newError(StatusUnexpectedMessage, "%s is not allowed for BDX file designator %q", t, fd.Text())
+	}
+	if entry.cfg.FileDesignators != nil && !slices.Contains(entry.cfg.FileDesignators, fd.Text()) {
+		return nil, "", "", nil, newError(StatusFileDesignatorUnknown, "BDX file designator %q is not enabled for this peer", fd.Text())
+	}
+	if t == MessageSendInit {
+		var ok bool
+		if creator, ok = entry.storage.(SinkStorage); !ok {
+			return nil, "", "", nil, newError(StatusFileDesignatorUnknown, "No storage context found for BDX file designator %q", fd.Text())
+		}
+	}
+	return entry, scope, file, creator, nil
 }
 
-// refuse is onNewExchange's catch (BdxProtocol.ts:159-164): a BDX error is
-// reported to the peer with its code; any other failure is logged and the
-// exchange closed without a report, as matter.js lets it reach the
-// exchange manager's error handling (ExchangeManager.ts:438-439).
-func (r *Responder) refuse(ctx context.Context, ex Exchange, m *Messenger, err error) {
+// isBdxFailure reports a BDX [Error] or a peer's [StatusResponseError].
+func isBdxFailure(err error) bool {
+	if _, ok := AsError(err); ok {
+		return true
+	}
+	var sre *StatusResponseError
+	return errors.As(err, &sre)
+}
+
+// refuse is onNewExchange's catch (BdxProtocol.ts:255-261 at effbe2151): a
+// BDX error is reported to the peer with its code and logged at info, as
+// a peer can repeat a refused transfer; any other failure is logged at
+// warn and the exchange closed without a report, as matter.js lets it
+// reach the exchange manager's error handling (ExchangeManager.ts:438-439).
+func (r *Responder) refuse(ctx context.Context, ex Exchange, err error) {
 	if be, ok := AsError(err); ok {
-		if m == nil {
-			m = NewMessenger(ex, 0)
-		}
-		_ = m.SendError(ctx, be.Code)
+		_ = NewMessenger(ex, 0).SendError(ctx, be.Code)
+		r.logger.Info("bdx.session_failed", slog.Any("err", err))
+		return
 	}
 	r.logger.Warn("bdx.session_failed", slog.Any("err", err))
 }
 
-func (r *Responder) register(s *ServerSession) {
+// register records s as running unless its peer runs a transfer in its
+// scope already (#registerSession, BdxProtocol.ts:279-286 at effbe2151).
+func (r *Responder) register(s *ServerSession) bool {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.activeForLocked(scopeKey{peer: s.peer.key(), scope: s.scope}) != nil {
+		return false
+	}
 	r.sessions[s] = struct{}{}
-	listeners := slices.Clone(r.started)
+	return true
+}
+
+// started runs the sessionStarted listeners (BdxProtocol.ts:296-306).
+func (r *Responder) started(s *ServerSession) {
+	r.mu.Lock()
+	listeners := slices.Clone(r.startedFns)
 	r.mu.Unlock()
 	for _, l := range listeners {
 		l.fn(s.values, s, s.scope)
@@ -475,6 +574,8 @@ type ServerSession struct {
 	initType MessageType
 	init     Init
 	cancel   context.CancelCauseFunc
+	// m is the session's messenger, which Cancel cancels.
+	m *Messenger
 	// ended is set once the transfer finished or was cancelled; the
 	// session then no longer counts as running ([Responder.SessionFor]).
 	ended atomic.Bool
@@ -656,10 +757,23 @@ func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 	s.mu.Unlock()
 }
 
-// Close ends the transfer with cause (BdxSession.close, BdxSession.ts:
-// 249-256): its context is cancelled, the flow stops at its next wait.
+// Close ends the transfer with cause, without a message to the peer
+// (BdxSession.close, BdxSession.ts:274-290 at effbe2151): its context is
+// cancelled, the flow stops at its next wait.
 func (s *ServerSession) Close(cause error) {
 	s.cancel(cause)
+}
+
+// Cancel ends the transfer with reason and returns at once; only the first
+// call counts. A wait for a message ends at once; a send under way
+// finishes first; once this side sent the BlockEof it does nothing, as the
+// peer has all data; otherwise the transfer ends with a StatusReport
+// carrying reason's code — also when Cancel runs before the transfer
+// started (an [Responder.OnSessionStarted] listener), then before the file
+// is opened. Mirrors matter.js
+// packages/protocol/src/bdx/BdxSession.ts:257-273 (at effbe2151) (cancel).
+func (s *ServerSession) Cancel(reason *Error) {
+	s.m.Cancel(reason)
 }
 
 func (s *ServerSession) negotiated(_ context.Context, res Result) {

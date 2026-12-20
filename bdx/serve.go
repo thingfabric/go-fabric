@@ -40,6 +40,17 @@ type ServeOptions struct {
 	Open func(ctx context.Context) (Blob, error)
 	// Sink receives the bytes a SendInit announces. Needed for a SendInit.
 	Sink Sink
+	// MaxTransferSize is the most bytes a SendInit may carry; zero is
+	// [DefaultMaxTransferSize]. A definite length above it is refused with
+	// [StatusLengthTooLarge] before the SendAccept, and a transfer without
+	// one ends with that status before a byte past it reaches the sink
+	// (BdxSessionConfiguration.ts:96-101, bdx-session-initiator.ts:276-287,
+	// InboundFlow.ts:111-116, at effbe2151).
+	MaxTransferSize uint64
+	// createSink, set by [Responder.HandleExchange] in place of Sink,
+	// creates the sink once the SendInit's length passed MaxTransferSize,
+	// before the SendAccept, so a refused Init creates no file.
+	createSink func(ctx context.Context) (Sink, error)
 	// PreferredDriverModes are the modes accepted, in order of preference;
 	// empty means matter.js's default [SenderDrive, ReceiverDrive]
 	// (BdxSessionConfiguration.ts:104-111).
@@ -67,12 +78,14 @@ type ServeOptions struct {
 //
 // A BDX [Error] sends the peer a failure StatusReport with its code and is
 // returned with the bytes transferred filled in; any other error is
-// returned as it is. The exchange is left open for the caller to close.
+// returned as it is. The exchange is left open for the caller to close. A
+// messenger cancelled before Serve starts ([Messenger.Cancel]) ends it
+// with the StatusReport of the reason before the file is opened.
 //
 // Mirrors matter.js BdxSession.fromMessage → processTransfer
-// (BdxSession.ts:61-74, :154-200) with bdxSessionInitiator's two responder
-// branches (bdx-session-initiator.ts:52-111, determineAcceptParameters
-// :182-218, collectAcceptParameters :224-268).
+// (BdxSession.ts:61-74, :154-216 at effbe2151) with bdxSessionInitiator's
+// two responder branches (bdx-session-initiator.ts:55-116,
+// determineAcceptParameters :187-223, collectAcceptParameters :257-298).
 func Serve(ctx context.Context, m *Messenger, opts ServeOptions) (Result, error) {
 	modes := opts.PreferredDriverModes
 	if len(modes) == 0 {
@@ -140,6 +153,9 @@ func determineAccept(m *Messenger, modes []DriverMode, opts ServeOptions) (tc Tr
 func serveSender(ctx context.Context, m *Messenger, modes []DriverMode, opts ServeOptions) (Result, error) {
 	f := &outboundFlow{m: m, counter: -1}
 	defer f.closeBlob()
+	if err := m.cancelled(); err != nil { // BdxSession.ts:176-179
+		return Result{}, f.fail(ctx, err)
+	}
 	res, err := negotiateSender(ctx, f, modes, opts)
 	if err != nil {
 		return res, f.fail(ctx, err)
@@ -184,8 +200,13 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 		return Result{}, err
 	}
 	size := uint64(max(blob.Size(), 0))
+	// :90-95: a start offset must lie inside the blob, checked before the
+	// length; offset 0 of an empty blob is an empty transfer.
+	if startOffset > 0 && startOffset >= size {
+		return Result{}, newError(StatusStartOffsetNotSupported, "Start offset %d is not below the size %d of blob %s", startOffset, size, opts.TransferFileDesignator.Text())
+	}
 	if length != nil {
-		// :86-98: a definite length must fit what the blob holds past
+		// :97-105: a definite length must fit what the blob holds past
 		// the offset.
 		available := int64(size) - int64(startOffset) //nolint:gosec // both bounded by maxSafeInteger
 		if int64(*length) > available {               //nolint:gosec // bounded by maxSafeInteger
@@ -195,11 +216,12 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 	if err := f.m.SendReceiveAccept(ctx, ReceiveAccept{TransferControl: tc, MaxBlockSize: blockSize, Length: length}); err != nil {
 		return Result{}, err
 	}
-	// collectAcceptParameters (:224-268), then OutboundFlow.initTransfer
+	// collectAcceptParameters (:257-298), then OutboundFlow.initTransfer
 	// (OutboundFlow.ts:30-65): the blob from the offset, cut to the
-	// negotiated length or its full size.
+	// negotiated length or to what lies past the offset (:37, at
+	// effbe2151).
 	f.blockSize = capBlockSizeToTransport(f.m, int(blockSize))
-	dataLength := size
+	dataLength := size - startOffset
 	if length != nil {
 		dataLength = *length
 		f.negotiate(*length)
@@ -216,15 +238,22 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 }
 
 // serveReceiver is the receiver-and-responder branch
-// (bdx-session-initiator.ts:105-111): a SendAccept, which carries no
-// length, then the inbound flow.
+// (bdx-session-initiator.ts:112-116 at effbe2151): a SendAccept, which
+// carries no length, then the inbound flow.
 func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts ServeOptions) (Result, error) {
-	if opts.Sink == nil {
+	if opts.Sink == nil && opts.createSink == nil {
 		return Result{}, errors.New("bdx: serving a SendInit needs a sink")
 	}
-	f := &inboundFlow{m: m, sink: opts.Sink, counter: -1}
+	f := &inboundFlow{m: m, sink: opts.Sink, counter: -1, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
+	if f.sink == nil {
+		f.sink = discardSink{}
+	}
+	if err := m.cancelled(); err != nil { // BdxSession.ts:176-179
+		return Result{}, f.fail(ctx, err)
+	}
 	res, err := negotiateReceiver(ctx, f, modes, opts)
 	if err != nil {
+		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)
 	}
 	if opts.Negotiated != nil {
@@ -233,11 +262,19 @@ func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts S
 	f.hooks = newFlowHooks(ctx, opts.Progress, opts.Finished, opts.Cancelled)
 	// :258: the receiver drives exactly when the sender does not.
 	if err := f.process(ctx, res.Mode == ReceiverDrive); err != nil {
+		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)
 	}
 	res.Transferred = f.transferred
 	return res, nil
 }
+
+// discardSink stands in for the sink a refused SendInit never created, so
+// the failure closes something.
+type discardSink struct{}
+
+func (discardSink) Write(p []byte) (int, error) { return len(p), nil }
+func (discardSink) Close(error) error           { return nil }
 
 func negotiateReceiver(ctx context.Context, f *inboundFlow, modes []DriverMode, opts ServeOptions) (Result, error) {
 	if err := checkDesignator(opts); err != nil {
@@ -247,22 +284,29 @@ func negotiateReceiver(ctx context.Context, f *inboundFlow, modes []DriverMode, 
 	if err != nil {
 		return Result{}, err
 	}
-	if err := f.m.SendSendAccept(ctx, SendAccept{TransferControl: tc, MaxBlockSize: blockSize}); err != nil {
+	// collectAcceptParameters(acceptMessage, 0, length) before the
+	// SendAccept (:113-115): the Init's definite length is the length the
+	// transfer must meet, and it may not exceed the maximum transfer size.
+	if err := checkTransferSize(length, f.maxTransferSize); err != nil {
 		return Result{}, err
 	}
-	// The Init's definite length is the length the transfer must meet: a
-	// block past it is refused before it reaches the sink, and BlockEof
-	// short of it fails — as the initiating Receive holds the Accept's
-	// (R2-P2-alloc-06; review II, R2-P6-bound-1908; an Ahead-of-matter.js
-	// row: matter.js's receiver-and-responder collects the accept
-	// parameters with no length, bdx-session-initiator.ts:105-111 at
-	// db91886c).
 	if length != nil {
 		f.setDataLength(*length)
+	}
+	f.blockSize = int(blockSize)
+	if opts.createSink != nil {
+		sink, err := opts.createSink(ctx)
+		if err != nil {
+			return Result{}, err
+		}
+		f.sink = sink
+	}
+	if err := f.m.SendSendAccept(ctx, SendAccept{TransferControl: tc, MaxBlockSize: blockSize}); err != nil {
+		return Result{}, err
 	}
 	mode := ReceiverDrive
 	if tc.SenderDrive {
 		mode = SenderDrive
 	}
-	return Result{Length: f.dataLength, Mode: mode, BlockSize: uint16(capBlockSizeToTransport(f.m, int(blockSize)))}, nil //nolint:gosec // capped above
+	return Result{Length: f.dataLength, Mode: mode, BlockSize: blockSize}, nil
 }

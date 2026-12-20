@@ -208,7 +208,7 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
 - `Network.TCP.MaxInboundConnections` is not negative;
 - every name in `node.MDNSResponder.Interfaces` is non-empty and named once, and
   its `HostName`, when set, is one DNS label of at most 40 bytes;
-- `OTA.Dir` is set when `OTA` is, and `OTA.HTTPSMaxImageSize`,
+- `OTA.Dir` is set when `OTA` is, and `OTA.MaxDownloadSize`,
   `HTTPSIdleTimeout` and `AnnouncedUpdateQueryDelay` are not negative;
 - `TLS.CertificatePort` is set when `TLS` is, and each `TLS` capacity is
   inside its bound;

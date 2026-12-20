@@ -52,6 +52,14 @@ type ReceiveOptions struct {
 	// MaxBlockSize, when set, lowers the offered block size below what the
 	// exchange carries (BdxSessionConfiguration.Config.maxBlockSize).
 	MaxBlockSize uint16
+	// MaxTransferSize is the most bytes the transfer may carry; zero is
+	// [DefaultMaxTransferSize]. A definite length above it is refused with
+	// [StatusLengthTooLarge] when the ReceiveAccept arrives, and a transfer
+	// without one ends with that status before a byte past it reaches the
+	// sink. Mirrors matter.js
+	// packages/protocol/src/bdx/BdxSessionConfiguration.ts:96-101 (at effbe2151)
+	// (maxTransferSize, default :110-120).
+	MaxTransferSize uint64
 	// Progress, when set, is told the bytes transferred and the transfer's
 	// size (nil while unknown): once when the transfer is negotiated, after
 	// every block but the last, and once more when the last block arrived
@@ -60,9 +68,10 @@ type ReceiveOptions struct {
 	Progress func(ctx context.Context, transferred uint64, total *uint64)
 }
 
-// Result is what a completed transfer moved.
+// Result is what a transfer moved.
 type Result struct {
-	// Transferred is the number of bytes received.
+	// Transferred is the number of bytes moved — also when the transfer
+	// failed: how far it came (BdxSession.transferredBytes).
 	Transferred uint64
 	// Length is the definite length the peer announced, nil when it
 	// announced none.
@@ -84,15 +93,19 @@ type Result struct {
 //
 // A BDX [Error] sends the peer a failure StatusReport with its code and is
 // returned with the bytes transferred filled in; any other error is
-// returned as it is. Either way the sink is closed with the error and the
-// exchange is left open for the caller to close.
+// returned as it is. Either way the sink is closed with the error, the
+// returned Result counts the bytes the sink took, and the exchange is left
+// open for the caller to close. A messenger cancelled before Receive
+// starts ([Messenger.Cancel]) ends it with the StatusReport of the reason,
+// without a ReceiveInit.
 //
 // Mirrors matter.js BdxClient.asReceiver → BdxSession.processTransfer
-// (BdxSession.ts:154-200) with bdxSessionInitiator's initiator/receiver
-// branch (bdx-session-initiator.ts:47-49, buildInitMessage :114-179,
-// collectAcceptParameters :224-268) and the two inbound flows,
+// (BdxSession.ts:154-216 at effbe2151) with bdxSessionInitiator's
+// initiator/receiver branch (bdx-session-initiator.ts:48-52,
+// buildInitMessage :119-184, assertAcceptMatchesProposal :232-251,
+// collectAcceptParameters :257-298) and the two inbound flows,
 // DrivingReceivingFlow (receiver drive) and FollowingSendingFlow (sender
-// drive). Asynchronous transfer is refused as matter.js refuses it.
+// drive).
 func Receive(ctx context.Context, m *Messenger, opts ReceiveOptions) (Result, error) {
 	if opts.Sink == nil {
 		return Result{}, errors.New("bdx: receive needs a sink")
@@ -102,12 +115,50 @@ func Receive(ctx context.Context, m *Messenger, opts ReceiveOptions) (Result, er
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
 
-	f := &inboundFlow{m: m, sink: opts.Sink, hooks: newFlowHooks(ctx, opts.Progress, nil, nil), counter: -1}
+	f := &inboundFlow{m: m, sink: opts.Sink, hooks: newFlowHooks(ctx, opts.Progress, nil, nil), counter: -1, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
+	if err := m.cancelled(); err != nil {
+		return Result{}, f.fail(ctx, err)
+	}
 	res, err := f.run(ctx, modes, opts)
 	if err != nil {
+		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)
 	}
 	return res, nil
+}
+
+// maxTransferSize is a configured transfer limit, zero being the default.
+func maxTransferSize(v uint64) uint64 {
+	if v == 0 {
+		return DefaultMaxTransferSize
+	}
+	return v
+}
+
+// assertAcceptMatchesProposal refuses an *Accept that chooses a mode the
+// Init did not propose (TransferMethodNotSupported) or raises its max block
+// size (BadMessageContent); the decoder already holds the *Accept to exactly
+// one mode. Mirrors matter.js
+// packages/protocol/src/bdx/bdx-session-initiator.ts:232-251 (at effbe2151).
+func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uint16, proposal Init) error {
+	proposed := proposal.TransferControl
+	if (accepted.SenderDrive && !proposed.SenderDrive) || (accepted.ReceiverDrive && !proposed.ReceiverDrive) ||
+		(accepted.AsynchronousTransfer && !proposed.AsynchronousTransfer) {
+		return newError(StatusTransferMethodNotSupported, "Accepted transfer mode was not proposed in the Init message")
+	}
+	if acceptedBlockSize > proposal.MaxBlockSize {
+		return newError(StatusBadMessageContent, "Accepted max block size %d exceeds the proposed %d", acceptedBlockSize, proposal.MaxBlockSize)
+	}
+	return nil
+}
+
+// checkTransferSize is collectAcceptParameters' bound on a receiver's
+// definite length (bdx-session-initiator.ts:276-287, at effbe2151).
+func checkTransferSize(length *uint64, limit uint64) error {
+	if length != nil && *length > limit {
+		return newError(StatusLengthTooLarge, "Transfer length %dbytes exceeds the maximum transfer size of %dbytes", *length, limit)
+	}
+	return nil
 }
 
 // inboundFlow is the state of one inbound transfer (flow/Flow.ts,
@@ -121,16 +172,24 @@ type inboundFlow struct {
 	transferred uint64
 	dataLength  *uint64
 	bytesLeft   *int64
+	// blockSize is the negotiated max block size, which bounds every
+	// received Block and BlockEof; maxTransferSize bounds a transfer
+	// without a definite length (Flow.ts TransferOptions, at effbe2151).
+	blockSize       int
+	maxTransferSize uint64
 }
 
 // fail is BdxSession.processTransfer's catch for an inbound flow
-// (BdxSession.ts:186-196): a BDX [Error] is reported to the peer, best
-// effort, and records how far the transfer came; the sink is closed with
-// the error either way.
+// (BdxSession.ts:190-205 at effbe2151): a BDX [Error] is reported to the
+// peer, best effort, unless the session is closed (ctx ended: "A closed
+// session has no peer left to tell"), and records how far the transfer
+// came; the sink is closed with the error either way.
 func (f *inboundFlow) fail(ctx context.Context, err error) error {
 	var be *Error
 	if errors.As(err, &be) {
-		_ = f.m.SendError(ctx, be.Code)
+		if ctx.Err() == nil {
+			_ = f.m.SendError(ctx, be.Code)
+		}
 		be.BytesTransferred = f.transferred
 		be.TotalBytesLength = f.dataLength
 	}
@@ -167,17 +226,24 @@ func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveO
 		return Result{}, err
 	}
 
-	// collectAcceptParameters (bdx-session-initiator.ts:224-268).
-	if accept.TransferControl.AsynchronousTransfer {
-		return Result{}, newError(StatusTransferMethodNotSupported, "Asynchronous transfer is not supported in this implementation")
+	// assertAcceptMatchesProposal, then collectAcceptParameters
+	// (bdx-session-initiator.ts:51-52, :257-298 at effbe2151). The accepted
+	// block size is not capped to the transport any more: it may not
+	// exceed the proposed one, which the transport carries.
+	if err := assertAcceptMatchesProposal(accept.TransferControl, accept.MaxBlockSize, init); err != nil {
+		return Result{}, err
 	}
-	blockSize := capBlockSizeToTransport(f.m, int(accept.MaxBlockSize))
+	blockSize := int(accept.MaxBlockSize)
 	if accept.Length != nil {
 		if *accept.Length > maxSafeInteger {
 			return Result{}, newError(StatusLengthTooLarge, "Accept message length field %d exceeds maximum safe integer value", *accept.Length)
 		}
+		if err := checkTransferSize(accept.Length, f.maxTransferSize); err != nil {
+			return Result{}, err
+		}
 		f.setDataLength(*accept.Length)
 	}
+	f.blockSize = blockSize
 	mode := ReceiverDrive
 	if accept.TransferControl.SenderDrive {
 		mode = SenderDrive
@@ -262,7 +328,6 @@ func (f *inboundFlow) drivingNext(ctx context.Context) (bool, error) {
 	if block.BlockCounter != counter {
 		return false, newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", block.BlockCounter, counter)
 	}
-	f.transferred += uint64(len(block.Data))
 	return f.write(block.Data, t)
 }
 
@@ -277,7 +342,6 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	if want := f.nextCounter(); block.BlockCounter != want {
 		return false, newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", block.BlockCounter, want)
 	}
-	f.transferred += uint64(len(block.Data))
 	done, err := f.write(block.Data, t)
 	if err != nil || done {
 		return done, err
@@ -285,32 +349,41 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	return false, f.m.SendBlockAck(ctx, block.BlockCounter)
 }
 
-// write is InboundFlow.writeDataChunk (InboundFlow.ts:72-100): the data
-// goes to the sink, and BlockEof ends the transfer — refused when a definite
-// length was not met exactly. A block that would pass a definite length is
-// refused before it reaches the sink: matter.js enqueues it and refuses
-// the transfer only at BlockEof (InboundFlow.ts:78-94 at db91886c), so a
-// sender that never sends BlockEof could fill the sink past the length it
-// announced (review II, R2-P2-alloc-06; ahead of matter.js).
+// write is InboundFlow.writeDataChunk: it validates a received Block or
+// BlockEof, then writes its data to the sink, and reports true for the
+// BlockEof. Every check runs before the data reaches the sink, so none of
+// an invalid block is written: a Block without data or a block longer than
+// the negotiated max block size is BadMessageContent; with a definite
+// length, a block longer than the bytes left, or a BlockEof that does not
+// end exactly at the length, is LengthMismatch; without one, data past the
+// maximum transfer size is LengthTooLarge.
+//
+// Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 (at effbe2151).
 func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
-	if f.bytesLeft != nil && int64(len(data)) > *f.bytesLeft {
-		return false, newError(StatusLengthTooLarge, "Received a block of %dbytes with %dbytes left", len(data), *f.bytesLeft)
+	n := uint64(len(data))
+	if n == 0 && t == MessageBlock {
+		return false, newError(StatusBadMessageContent, "Received Block without data")
+	}
+	if len(data) > f.blockSize {
+		return false, newError(StatusBadMessageContent, "Received %s with %dbytes, more than the negotiated max block size of %dbytes", t, n, f.blockSize)
+	}
+	if f.bytesLeft != nil {
+		left := *f.bytesLeft
+		if int64(n) > left { //nolint:gosec // n is at most a block size
+			return false, newError(StatusLengthMismatch, "Received %s with %dbytes, but only %dbytes of the definite length are left", t, n, left)
+		}
+		if t == MessageBlockEOF && int64(n) != left { //nolint:gosec // n is at most a block size
+			return false, newError(StatusLengthMismatch, "Received BlockEof with %dbytes, but %dbytes of the definite length are left", n, left)
+		}
+	} else if f.maxTransferSize != 0 && f.transferred+n > f.maxTransferSize {
+		return false, newError(StatusLengthTooLarge, "Received data exceeds the maximum transfer size of %dbytes", f.maxTransferSize)
 	}
 	if _, err := f.sink.Write(data); err != nil {
 		return false, err
 	}
 	if f.bytesLeft != nil {
-		*f.bytesLeft -= int64(len(data))
+		*f.bytesLeft -= int64(n) //nolint:gosec // n is at most a block size
 	}
-	if t != MessageBlockEOF {
-		return false, nil
-	}
-	if f.bytesLeft != nil && *f.bytesLeft != 0 {
-		code := StatusLengthTooLarge
-		if *f.bytesLeft > 0 {
-			code = StatusLengthTooShort
-		}
-		return false, newError(code, "Received BlockEof with %dbytes left, but no more data available", *f.bytesLeft)
-	}
-	return true, nil
+	f.transferred += n
+	return t == MessageBlockEOF, nil
 }

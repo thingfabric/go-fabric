@@ -61,7 +61,7 @@ func serveOTA(t *testing.T, b *OTABook, abort bdx.StatusCode) {
 	defer cancel()
 	peer := bdx.Peer{FabricIndex: 1, NodeID: 0x1234, SessionID: 7}
 	r := bdx.NewResponder(nil)
-	if !r.EnablePeerForScope(peer, "ota", memImages{"img": bytes.Repeat([]byte{0x5A}, 3000)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) {
+	if r.EnablePeerForScope(peer, "ota", memImages{"img": bytes.Repeat([]byte{0x5A}, 3000)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) == nil {
 		t.Fatal("enable refused")
 	}
 	closed := make(chan struct{})

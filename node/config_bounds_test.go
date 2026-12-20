@@ -34,8 +34,8 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 		{"Health.Interval 0", func(c *node.Config) { c.Health = &node.Health{} }, false},
 		{"Network.InterfaceCheck 1ms", func(c *node.Config) { c.Network.InterfaceCheck = time.Millisecond }, true},
 		{"Network.InterfaceCheck off", func(c *node.Config) { c.Network.InterfaceCheck = -1 }, false},
-		{"OTA.HTTPSMaxImageSize negative", func(c *node.Config) {
-			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), HTTPSMaxImageSize: -1}
+		{"OTA.MaxDownloadSize negative", func(c *node.Config) {
+			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), MaxDownloadSize: -1}
 		}, true},
 		{"OTA.HTTPSIdleTimeout negative", func(c *node.Config) {
 			c.OTA = &node.OTAConfig{Dir: "x", Applier: newInPlaceOTAApplier(), HTTPSIdleTimeout: -1}

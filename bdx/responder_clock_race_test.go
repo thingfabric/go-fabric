@@ -21,9 +21,9 @@ func TestResponder_SetClockBesideHandleExchange(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	r := bdx.NewResponder(nil)
-	if !r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(10)}, bdx.ScopeConfig{
+	if r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(10)}, bdx.ScopeConfig{
 		PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Second,
-	}) {
+	}) == nil {
 		t.Fatal("enable refused")
 	}
 	stop := make(chan struct{})
