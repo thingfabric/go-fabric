@@ -51,7 +51,8 @@ import (
 //     commissioner-side Identify flows complete without error.
 //
 // The TriggerEffect command (0x40) is optional per spec; we accept it
-// and return Success without performing any effect — Apple's HAP
+// and return Success, performing no effect beyond the host's handler and
+// its coupling to the countdown ([Identify.triggerEffect]) — Apple's HAP
 // mapper expects either a working implementation or a clean Success
 // reply. Returning UnsupportedCommand here would surface as a HAP
 // build warning that some firmware revisions escalate to Code=24.
@@ -386,11 +387,14 @@ var (
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
 // countdown reaching zero reports IdentifyTime, the one edge of the
-// countdown matter.js reports — its quiet event emits at once for a
-// remote actor and for a change from or to 0, and keeps the per-second
-// ticks quiet (IdentifyServer.ts:42-48 at db91886c). A controller's write
-// and the Identify command are reported by the bridge's write and invoke
-// paths (W3-clucore-05).
+// countdown matter.js reports — only the countdown's own steps are quiet,
+// unless they reach 0 or start from 0, and every other change of
+// IdentifyTime reports at once (IdentifyServer.ts:46-57 at effbe2151). A
+// controller's write and the Identify and TriggerEffect commands are
+// reported by the bridge's write and invoke paths (W3-clucore-05): the
+// write by the attribute [Identify.MatterWrite] names, a command by the
+// bridge's comparison of the cluster's values before and after it
+// (bridge/receive_dispatch.go reportInvokeChanges).
 //
 // cb gets the context of the change, without its cancellation.
 func (i *Identify) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
@@ -494,12 +498,7 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 			return false, err
 		}
 	}
-	// Stored under timerMu: one step with a quiesce's end of the run and
-	// its zero, which the store therefore precedes or follows whole.
-	i.timerMu.Lock()
-	changed = i.identifyTime.Swap(uint32(t)) != uint32(t)
-	i.timerMu.Unlock()
-	return changed, nil
+	return i.storeIdentifyTime(t), nil
 }
 
 // MatterInvoke dispatches Identify and TriggerEffect commands.
@@ -533,13 +532,7 @@ func (i *Identify) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, f
 		// bridge — we don't actuate any indicator. Return success so
 		// Apple's HAP mapper does not flag the cluster as broken during
 		// the topology probe. A host handler gets the effect.
-		if h := i.hostHandler(); h != nil {
-			effect, variant := triggerEffectOf(fields)
-			if err := h.MatterTriggerEffect(ctx, effect, variant); err != nil {
-				return nil, err
-			}
-		}
-		return nil, nil
+		return nil, i.triggerEffect(ctx, fields)
 	}
 	return nil, im.UnsupportedCommandf("core: Identify command 0x%02X not supported", cmdID)
 }
@@ -675,6 +668,84 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		_ = h.MatterIdentify(r.ctx, 0) //nolint:errcheck // nothing to refuse: the countdown ended
 	}()
 	return false, true
+}
+
+// triggerEffect is the TriggerEffect command. While the server identifies
+// (IdentifyTime above 0) the effect acts on the countdown as the CHIP SDK
+// does: FinishEffect sets IdentifyTime to 1, so the countdown ends at its
+// next step, and StopEffect sets it to 0 — neither reaches the host as an
+// effect; FinishEffect calls the host not at all, StopEffect tells it to
+// stop (MatterIdentify with 0). Any other effect tells the host to stop,
+// hands it the effect and then sets IdentifyTime to 0. While the server
+// does not identify, every effect is handed to the host. Mirrors matter.js
+// packages/node/src/behaviors/identify/IdentifyServer.ts:triggerEffect
+// (:157-180 at effbe2151); its #stopIdentifying (:111-116) is the host's
+// MatterIdentify with 0 here, its effectTriggered (:179) the host's
+// MatterTriggerEffect.
+//
+// The decision and the change of IdentifyTime are one step for the
+// countdown (op): the command holds the queue from its read of
+// IdentifyTime to the stored value, the host's calls included, as
+// matter.js runs the command under the behaviour's lock. A host's error
+// refuses the command and leaves IdentifyTime and the countdown as they
+// were — matter.js's rolled-back transaction ("keeps counting down when
+// the transaction of an effect rolls back"); a stop the host was already
+// told of stands, as matter.js's emitted stopIdentifying does. The change
+// of IdentifyTime is reported by the bridge's invoke path, which compares
+// the cluster's values before and after the command
+// (bridge/receive_dispatch.go reportInvokeChanges), as matter.js reports
+// every change of IdentifyTime that is not a countdown step at once
+// (IdentifyServer.ts:46-57 at effbe2151).
+func (i *Identify) triggerEffect(ctx context.Context, fields any) error {
+	effect, variant := triggerEffectOf(fields)
+	op := i.opQueue()
+	select {
+	case op <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-op }()
+	h := i.hostHandler()
+	if i.identifyTime.Load() == 0 {
+		if h == nil {
+			return nil
+		}
+		return h.MatterTriggerEffect(ctx, effect, variant)
+	}
+	next := uint16(0)
+	switch identifydef.EffectIdentifierEnum(effect) {
+	case identifydef.EffectIdentifierFinishEffect:
+		next = 1
+	case identifydef.EffectIdentifierStopEffect:
+		if h != nil {
+			if err := h.MatterIdentify(ctx, 0); err != nil {
+				return err
+			}
+		}
+	default:
+		if h != nil {
+			if err := h.MatterIdentify(ctx, 0); err != nil {
+				return err
+			}
+			if err := h.MatterTriggerEffect(ctx, effect, variant); err != nil {
+				return err
+			}
+		}
+	}
+	if i.storeIdentifyTime(next) {
+		i.dataVersion.Bump()
+	}
+	return nil
+}
+
+// storeIdentifyTime stores t, under timerMu — one step with a quiesce's
+// end of the run and its zero, which the store therefore precedes or
+// follows whole — and reports whether the stored value moved. The caller
+// holds the queue (op).
+func (i *Identify) storeIdentifyTime(t uint16) (changed bool) {
+	i.timerMu.Lock()
+	defer i.timerMu.Unlock()
+	return i.identifyTime.Swap(uint32(t)) != uint32(t)
 }
 
 // triggerEffectOf reads TriggerEffect's EffectIdentifier and EffectVariant

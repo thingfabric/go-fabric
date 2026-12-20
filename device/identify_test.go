@@ -73,9 +73,6 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 	if got := identifyTime(); got == 0 || got > 30 {
 		t.Fatalf("IdentifyTime %d after Identify(30)", got)
 	}
-	if _, err := fabrictest.Invoke(ctx, pair, ep, identifydef.TriggerEffectRequest{EffectIdentifier: identifydef.EffectIdentifierBlink, EffectVariant: identifydef.EffectVariantDefault}); err != nil {
-		t.Fatal(err)
-	}
 	mu.Lock()
 	refuse = true
 	mu.Unlock()
@@ -88,9 +85,21 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 		t.Fatal("a refused Identify(0) stopped the identification")
 	}
 	mu.Lock()
+	refuse = false
+	mu.Unlock()
+	// An effect other than FinishEffect and StopEffect while identifying
+	// stops the identification first (HandleIdentify with 0), as matter.js
+	// IdentifyServer.ts:triggerEffect at effbe2151.
+	if _, err := fabrictest.Invoke(ctx, pair, ep, identifydef.TriggerEffectRequest{EffectIdentifier: identifydef.EffectIdentifierBlink, EffectVariant: identifydef.EffectVariantDefault}); err != nil {
+		t.Fatal(err)
+	}
+	if got := identifyTime(); got != 0 {
+		t.Fatalf("IdentifyTime %d after TriggerEffect(Blink) while identifying, want 0", got)
+	}
+	mu.Lock()
 	defer mu.Unlock()
-	if len(times) != 1 || times[0] != 30 {
-		t.Fatalf("HandleIdentify got %v, want [30]", times)
+	if len(times) != 2 || times[0] != 30 || times[1] != 0 {
+		t.Fatalf("HandleIdentify got %v, want [30 0]", times)
 	}
 	if len(effects) != 1 || effects[0] != [2]uint8{uint8(identifydef.EffectIdentifierBlink), uint8(identifydef.EffectVariantDefault)} {
 		t.Fatalf("HandleTriggerEffect got %v", effects)
