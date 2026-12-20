@@ -105,7 +105,7 @@ type Config struct {
 	// (0x400D): the colour temperature LevelControl's
 	// CoupleColorTempToLevel option couples the maximum level to. Zero is
 	// the physical minimum, the value matter.js falls back to when the
-	// attribute is unset (ColorControlServer.ts:1582
+	// attribute is unset (ColorControlServer.ts:1690 at effbe2151,
 	// `coupleColorTempToLevelMinMireds ?? minimumColorTemperatureMireds`).
 	CoupleColorTempToLevelMinMireds uint16
 	// InitialColorMode is the colour mode at start; nil is the XY mode
@@ -159,20 +159,20 @@ type Config struct {
 	// Bridged or BootReason reports SoftwareUpdateCompleted: cropped to
 	// the physical range, a value other than the current colour
 	// temperature becomes ColorTemperatureMireds and switches the colour
-	// mode to it (matter.js ColorControlServer.ts:376-393
-	// initializeColorTemperature). It is state only, as matter.js writes
-	// the state there and runs no logic method or transition (:386-390):
+	// mode to it (matter.js ColorControlServer.ts:425-443
+	// initializeColorTemperature at effbe2151). It is state only, as matter.js
+	// writes the state there and runs no logic method or transition (:436-440):
 	// no [ccdef.ColorTemperatureWriter] is driven with it, and the host applies
 	// the colour temperature [ColorControlServer.Color] reads after
 	// construction to its device.
 	StartUpColorTemperatureMireds *uint16
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpColorTemperatureMireds is not applied after a
-	// software update (ColorControlServer.ts:379). nil applies it.
+	// software update (ColorControlServer.ts:428 at effbe2151). nil applies it.
 	BootReason func() gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
 	// does not apply StartUpColorTemperatureMireds there
-	// (ColorControlServer.ts:380, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+	// (ColorControlServer.ts:430 at effbe2151, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 	Bridged bool
 }
 
@@ -331,7 +331,7 @@ type ColorControlServer struct {
 	colorWriter ccdef.ColorWriter
 	// startUpMireds is StartUpColorTemperatureMireds (0x4010); nil is
 	// null, "keep the previous colour temperature at start-up" (the
-	// attribute's quality X, matter.js ColorControlServer.ts:382
+	// attribute's quality X, matter.js ColorControlServer.ts:432 at effbe2151,
 	// `startUpColorTemperatureMireds ?? null`).
 	startUpMireds *uint16
 	// options is the Options bitmap (0x000F, "RW VO"): bit 0
@@ -657,7 +657,7 @@ func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.Att
 		return s.cfg.MaxMireds, true
 	case ccdef.AttrCoupleColorTempToLevelMinMireds:
 		// The configured coupling floor, else the value matter.js falls
-		// back to: the physical minimum (ColorControlServer.ts:1582
+		// back to: the physical minimum (ColorControlServer.ts:1690 at effbe2151,
 		// `coupleColorTempToLevelMinMireds ?? minimumColorTemperatureMireds`).
 		if s.cfg.CoupleColorTempToLevelMinMireds != 0 {
 			return s.cfg.CoupleColorTempToLevelMinMireds, true
@@ -762,7 +762,8 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 // A written StartUpColorTemperatureMireds takes effect at the next
 // start-up, where [Config.StartUpColorTemperatureMireds]
 // carries it back — not on a Bridged endpoint, where matter.js does not
-// apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
+// apply it (ColorControlServer.ts:425-443 initializeColorTemperature at
+// effbe2151:
 // `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 //
 // It names the written attribute when [ColorControlServer.writeChanged] reports a change.

@@ -203,7 +203,8 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 	})
 	// A cancel of one axis and a gradual start of the other in one command
 	// reports the new remaining time once, not 0 in between (matter.js
-	// MoveColor holding an idle axis, ColorControlServer.ts:968-983).
+	// MoveColor holding an idle axis, #moveXy and #holdAxis,
+	// ColorControlServer.ts:968-983 at effbe2151).
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[string]float64{"a": 0, "b": 0})
 		_ = j.engine.Start(transition.Transition{Name: "b", Rate: 10, Target: 200})

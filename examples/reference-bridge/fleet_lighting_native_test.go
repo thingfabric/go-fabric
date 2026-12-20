@@ -154,7 +154,7 @@ func (d *nativeDimmer) SetOnOff(ctx context.Context, on bool) error {
 }
 
 // setOn switches the lamp; switching on applies OnLevel when one is set
-// (matter.js LevelControlServer.ts:658-670 handleOnOffChange).
+// (matter.js LevelControlServer.ts:786-797 handleOnOffChange at effbe2151).
 func (d *nativeDimmer) setOn(ctx context.Context, on bool) {
 	onLevel, has := d.src.OnLevel(ctx)
 	d.mu.Lock()

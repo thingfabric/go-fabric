@@ -148,7 +148,8 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 // server under the OO feature only, as the Transitions path is. matter.js
 // gates both the coupling and the ExecuteIfOff gate on
 // `this.features.onOff && this.agent.has(OnOffServer)`
-// (LevelControlServer.ts:558 couple, :728-736 #optionsAllowExecution);
+// (LevelControlServer.ts:558 couple, :728-736 #optionsAllowExecution at
+// db91886c);
 // without OO or without an OnOff server the source gets nil, so every
 // command passes the gate and none couples — with MinLevel by the Lighting
 // feature, Options and OnLevel from the declaration's Initial, and the

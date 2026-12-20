@@ -31,7 +31,7 @@ func firstWaitRange(base time.Duration) (lo, hi time.Duration) {
 // interval: matter.js creates the responder's unsecured session with the
 // peer active (UnsecuredSession.ts:30 `setActiveTimestamp:
 // !isInitiator`), adopts the Sigma1 initiatorSessionParams before Sigma2
-// (CaseServer.ts:120-123) and retransmissionIntervalOf picks
+// (CaseServer.ts:120-123 at db91886c) and retransmissionIntervalOf picks
 // activeInterval for an active peer (MRP.ts:181). An initiator that
 // states none still counts active, so the spec default active interval
 // (300 ms) applies, not the idle one.

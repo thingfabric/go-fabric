@@ -312,10 +312,10 @@ func TestNativeSourceCommands(t *testing.T) {
 }
 
 // TestNativeSourceExecuteIfOff holds the gate to matter.js
-// LevelControlServer.ts:729-736 #optionsAllowExecution: while the device
+// LevelControlServer.ts:861-863 #optionsAllowExecution at effbe2151: while the device
 // is off, a plain command runs only with ExecuteIfOff in effect (from the
 // attribute or the command's override); the "with On/Off" commands and
-// StopWithOnOff (:491-500) are not gated.
+// StopWithOnOff (:571-580) are not gated.
 func TestNativeSourceExecuteIfOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -785,7 +785,8 @@ func (f *failingOnOff) SetOnOff(_ context.Context, on bool) error {
 // TestNativeSourceImmediateSwitchOffRefused: the immediate switch-off of
 // a "with On/Off" command to MinLevel is the command's result — a refusal
 // fails the command, as matter.js's preCommit failing aborts the
-// transaction (LevelControlServer.ts:624-627).
+// transaction (LevelControlServer.ts:820, #coupleOnCommit :722-736 at
+// effbe2151).
 func TestNativeSourceImmediateSwitchOffRefused(t *testing.T) {
 	t.Parallel()
 	d := &rampDevice{level: 100, known: true}

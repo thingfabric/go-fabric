@@ -382,7 +382,7 @@ func newSession(role Role, version, fragmentSize, windowSize int, cb Callbacks, 
 	if role == RolePeripheral {
 		s.prevAckedSeq = s.prevIncomingSeq
 	} else {
-		// matter.js BtpSessionHandler.ts:221-226 assigns these after
+		// matter.js BtpSessionHandler.ts:244-249 (at effbe2151) assigns these after
 		// sendAckTimer.start() in one synchronous constructor; here the
 		// timer's callback reads them under s.mu on another goroutine, so
 		// they are written first, inside the lock that starts it.
@@ -886,7 +886,7 @@ func (s *Session) messagesToReplayOnStallLocked() [][]byte {
 	return slices.Clone(s.pendingFirstAck)
 }
 
-// nextSequenceNumber is getNextSequenceNumber (BtpSessionHandler.ts:680-690).
+// nextSequenceNumber is getNextSequenceNumber (BtpSessionHandler.ts:703-712 at effbe2151).
 func (s *Session) nextSequenceNumber() uint8 {
 	s.seq++
 	if s.seq > maximumSequenceNumber {
@@ -896,7 +896,7 @@ func (s *Session) nextSequenceNumber() uint8 {
 }
 
 // modularDistance is the wrap-safe forward distance modulo 256; the -1
-// sentinels read as 255 (BtpSessionHandler.ts:691-694).
+// sentinels read as 255 (BtpSessionHandler.ts:714-717 at effbe2151).
 func modularDistance(from, to int) int {
 	return ((to-from)%256 + 256) % 256
 }

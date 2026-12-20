@@ -205,7 +205,7 @@ type source interface {
 //
 // Per bit: a set mask bit takes the bit from override, a clear mask bit
 // keeps the attribute's bit. Mirrors matter.js
-// LevelControlServer.ts:714-727 #calculateEffectiveOptions
+// LevelControlServer.ts:846-859 #calculateEffectiveOptions at effbe2151
 //
 //	executeIfOff: optionsMask.executeIfOff ? optionsOverride.executeIfOff : options.executeIfOff
 //

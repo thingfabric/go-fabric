@@ -104,8 +104,8 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 	}
 	f := &outboundFlow{m: m, data: opts.Data, counter: -1}
 	// A messenger cancelled before the transfer starts ends it with the
-	// StatusReport of the reason, without a SendInit (BdxSession.ts:176-179
-	// at effbe2151).
+	// StatusReport of the reason, without a SendInit (cancelReason,
+	// BdxSession.ts:176-179 at effbe2151).
 	if err := m.cancelled(); err != nil {
 		return nil, f.fail(ctx, err)
 	}

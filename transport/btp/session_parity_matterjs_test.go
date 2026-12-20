@@ -299,7 +299,8 @@ func TestBtpSessionLengthMismatch(t *testing.T) {
 	f.expectDisconnectOn(t, p)
 }
 
-// getSequenceNumber is the helper of BtpSessionHandlerTest.ts:1520-1526.
+// getSequenceNumber is the helper of BtpSessionHandlerTest.ts:1571-1577 at
+// effbe2151.
 func getSequenceNumber(n int) uint8 {
 	n++
 	if n > 255 {

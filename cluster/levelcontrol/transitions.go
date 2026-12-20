@@ -35,7 +35,8 @@ type Transitions struct {
 	// it for the ExecuteIfOff gate and drives it for the "with On/Off"
 	// commands, with or without the OO feature, as matter.js's dependency
 	// follows the presence of the On/Off cluster
-	// (LevelControlServer.ts:833-835, :861-863 at effbe2151). Nil means the
+	// (#couplesOnOff and #optionsAllowExecution, LevelControlServer.ts:833-835,
+	// :861-863 at effbe2151). Nil means the
 	// endpoint has none: every command executes and none couples (matter.js
 	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports
 	// its changes ([contract.AttributeChangeNotifier]), the server reacts
@@ -312,8 +313,8 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // where it is, and a CurrentLevel report the quieter holds back is dropped
 // with its timer, both without a report, so no timer of the server
 // outlives it. Mirrors matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:765-770
-// ([Symbol.asyncDispose] closes the transitions) and
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:888-893
+// at effbe2151 ([Symbol.asyncDispose] closes the transitions) and
 // packages/general/src/util/Observable.ts:806-815, :1276-1280 (disposing
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a

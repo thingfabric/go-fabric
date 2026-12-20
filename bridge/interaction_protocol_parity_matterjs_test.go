@@ -402,7 +402,8 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 // attribute" (matter.js 7d45b4db6, at effbe2151): a WriteRequest without
 // AttributeDataIBs is answered with a StatusResponse FAILURE, the last
 // message of a chunked write included, and the attribute the write's first
-// chunk held is written by the next write (InteractionServer.ts:555-563).
+// chunk held is written by the next write (writeRequests,
+// InteractionServer.ts:555-563).
 // matter.js writes BasicInformation's NodeLabel; this harness writes the
 // GroupKeyMap (an empty list), the writable attribute it serves.
 func TestEmptyWriteRequestAnsweredFailureParityMatterJS(t *testing.T) {

@@ -488,7 +488,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	staging := run("staging", func(attr datatype.AttributeID, v any) error { return s.precommitAtomic(unit, attr, v) })
 	// The Schedules of the unit's transaction: the staged ones once they
 	// passed staging, the stored ones otherwise (persistedSchedules,
-	// ThermostatServer.ts:2051).
+	// ThermostatServer.ts:2035-2046 at effbe2151).
 	var unitSchedules []tdef.ScheduleStruct
 	for i, attr := range req.AttributeRequests {
 		if attr != tdef.AttrSchedules || statuses[i].StatusCode != contract.StatusSuccess {

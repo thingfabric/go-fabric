@@ -34,8 +34,8 @@ func (d DriverMode) String() string {
 const blockCounterOverhead = 4
 
 // maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER, the ceiling
-// matter.js holds a length or offset to (BdxMessenger.ts:306-323,
-// asSafeNumber).
+// matter.js holds a length or offset to (BdxMessenger.ts:357-369,
+// asSafeNumber, at effbe2151).
 const maxSafeInteger = 1<<53 - 1
 
 // ReceiveOptions configures [Receive].
@@ -153,7 +153,8 @@ func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uin
 }
 
 // checkTransferSize is collectAcceptParameters' bound on a receiver's
-// definite length (bdx-session-initiator.ts:276-287, at effbe2151).
+// definite length (maxTransferSize, bdx-session-initiator.ts:276-287, at
+// effbe2151).
 func checkTransferSize(length *uint64, limit uint64) error {
 	if length != nil && *length > limit {
 		return newError(StatusLengthTooLarge, "Transfer length %dbytes exceeds the maximum transfer size of %dbytes", *length, limit)

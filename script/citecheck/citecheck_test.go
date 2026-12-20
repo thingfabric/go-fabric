@@ -231,7 +231,11 @@ import (
 // SetpointRaiseLowerModeEnum), mdns/records.go (MdnsTest.ts,
 // expectMessage) and script/clustergen/hull.go (Datasource.ts,
 // $Changed): 381 (measured by make cite-report).
-const citecheckDriftRatchet = 381
+// The pin lift db91886c → effbe2151: the 79 citations that drifted at the
+// new pin re-read against both pins and re-ranged, named or labelled
+// `at db91886c` (see citecheckOffPinRatchet): 369 (measured by make
+// cite-report).
+const citecheckDriftRatchet = 369
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -403,7 +407,15 @@ const citecheckDriftRatchet = 381
 // three in internal/chipdm/levels_acknowledged.go, which names the
 // GetRelayStatusLogResponse of v0.13.0, v0.14.0 and v0.16.0, which the pin
 // no longer has.
-const citecheckOffPinRatchet = 11
+// 4915 with the pin lift db91886c → effbe2151: the citations not re-read
+// at the new pin keep the commit they were read at (`at db91886c`, 4899 in
+// the relabel commit), and the 79 that drifted at the lift were re-read —
+// 70 re-ranged to effbe2151, six correct there already (labelled or
+// named), and three whose cited behaviour changed at effbe2151
+// (bdx/errors.go, bridge/handshake_retransmit_parity_matterjs_test.go,
+// device/defaults_ports.go; five line citations in their sentences)
+// labelled `at db91886c` until a Fable read (measured by make cite-report).
+const citecheckOffPinRatchet = 4915
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -239,8 +239,8 @@ func expectedInfo(expected []MessageType) string {
 	return strings.Join(parts, ",")
 }
 
-// statusReportError mirrors BdxMessenger.ts:274-296
-// (throwIfErrorStatusReport).
+// statusReportError mirrors BdxMessenger.ts:320-342
+// (throwIfErrorStatusReport, at effbe2151).
 func statusReportError(payload []byte, expected []MessageType) error {
 	sr, ok := mrp.DecodeStatusReport(payload)
 	if !ok {
@@ -280,7 +280,7 @@ func (m *Messenger) send(ctx context.Context, t MessageType, payload []byte) err
 }
 
 // SendSendInit sends a SendInit and returns the peer's SendAccept
-// (BdxMessenger.ts:111-117).
+// (BdxMessenger.ts:162-168 at effbe2151).
 func (m *Messenger) SendSendInit(ctx context.Context, msg Init) (SendAccept, error) {
 	payload, err := msg.Encode()
 	if err != nil {
@@ -297,7 +297,7 @@ func (m *Messenger) SendSendInit(ctx context.Context, msg Init) (SendAccept, err
 }
 
 // SendReceiveInit sends a ReceiveInit and returns the peer's ReceiveAccept
-// (BdxMessenger.ts:120-126).
+// (BdxMessenger.ts:171-177 at effbe2151).
 func (m *Messenger) SendReceiveInit(ctx context.Context, msg Init) (ReceiveAccept, error) {
 	payload, err := msg.Encode()
 	if err != nil {
@@ -313,7 +313,7 @@ func (m *Messenger) SendReceiveInit(ctx context.Context, msg Init) (ReceiveAccep
 	return as[ReceiveAccept](v)
 }
 
-// SendSendAccept sends a SendAccept (BdxMessenger.ts:129-131).
+// SendSendAccept sends a SendAccept (BdxMessenger.ts:180-182 at effbe2151).
 func (m *Messenger) SendSendAccept(ctx context.Context, msg SendAccept) error {
 	payload, err := msg.Encode()
 	if err != nil {
@@ -322,7 +322,7 @@ func (m *Messenger) SendSendAccept(ctx context.Context, msg SendAccept) error {
 	return m.send(ctx, MessageSendAccept, payload)
 }
 
-// SendReceiveAccept sends a ReceiveAccept (BdxMessenger.ts:134-136).
+// SendReceiveAccept sends a ReceiveAccept (BdxMessenger.ts:185-187 at effbe2151).
 func (m *Messenger) SendReceiveAccept(ctx context.Context, msg ReceiveAccept) error {
 	payload, err := msg.Encode()
 	if err != nil {
@@ -336,27 +336,27 @@ func (m *Messenger) SendBlock(ctx context.Context, msg Block) error {
 	return m.send(ctx, MessageBlock, msg.Encode())
 }
 
-// SendBlockEOF sends a BlockEof (BdxMessenger.ts:169-174).
+// SendBlockEOF sends a BlockEof (BdxMessenger.ts:220-225 at effbe2151).
 func (m *Messenger) SendBlockEOF(ctx context.Context, msg Block) error {
 	return m.send(ctx, MessageBlockEOF, msg.Encode())
 }
 
-// SendBlockQuery sends a BlockQuery (BdxMessenger.ts:153-158).
+// SendBlockQuery sends a BlockQuery (BdxMessenger.ts:204-209 at effbe2151).
 func (m *Messenger) SendBlockQuery(ctx context.Context, blockCounter uint32) error {
 	return m.send(ctx, MessageBlockQuery, CounterOnly{BlockCounter: blockCounter}.Encode())
 }
 
-// SendBlockQueryWithSkip sends a BlockQueryWithSkip (BdxMessenger.ts:161-166).
+// SendBlockQueryWithSkip sends a BlockQueryWithSkip (BdxMessenger.ts:212-217 at effbe2151).
 func (m *Messenger) SendBlockQueryWithSkip(ctx context.Context, msg BlockQueryWithSkip) error {
 	return m.send(ctx, MessageBlockQueryWithSkip, msg.Encode())
 }
 
-// SendBlockAck sends a BlockAck (BdxMessenger.ts:182-187).
+// SendBlockAck sends a BlockAck (BdxMessenger.ts:233-238 at effbe2151).
 func (m *Messenger) SendBlockAck(ctx context.Context, blockCounter uint32) error {
 	return m.send(ctx, MessageBlockAck, CounterOnly{BlockCounter: blockCounter}.Encode())
 }
 
-// SendBlockAckEOF sends a BlockAckEof (BdxMessenger.ts:190-195).
+// SendBlockAckEOF sends a BlockAckEof (BdxMessenger.ts:241-246 at effbe2151).
 func (m *Messenger) SendBlockAckEOF(ctx context.Context, blockCounter uint32) error {
 	return m.send(ctx, MessageBlockAckEOF, CounterOnly{BlockCounter: blockCounter}.Encode())
 }
@@ -444,7 +444,7 @@ func (m *Messenger) ReadBlockAck(ctx context.Context) (CounterOnly, error) {
 	return as[CounterOnly](v)
 }
 
-// SendError sends a failure StatusReport with code (BdxMessenger.ts:253-272:
+// SendError sends a failure StatusReport with code (BdxMessenger.ts:299-318 at effbe2151:
 // general status Failure, on the Secure Channel protocol).
 func (m *Messenger) SendError(ctx context.Context, code StatusCode) error {
 	return m.ex.Send(ctx, SecureChannelProtocolID, OpcodeStatusReport, statusReport(mrp.GeneralStatusFailure, code).Encode())

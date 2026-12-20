@@ -604,7 +604,7 @@ func (r *managerRig) settle(t *testing.T, l *announceLog) {
 	}
 }
 
-// consentTo gives testPeer's node the consent for version (OtaTest.ts:4229-4243).
+// consentTo gives testPeer's node the consent for version (OtaTest.ts:4481-4495 at effbe2151).
 func (r *managerRig) consentTo(t *testing.T, version uint32) bool {
 	t.Helper()
 	added, err := r.m.AddUpdateConsent(context.Background(), testPeer, testTarget(version))
@@ -641,7 +641,7 @@ func (r *managerRig) phases() []phase {
 }
 
 // consentsAndTargets are the versions testPeer has a consent for and the
-// targets of the queued updates (OtaTest.ts:4245-4258).
+// targets of the queued updates (OtaTest.ts:4497-4510 at effbe2151).
 func (r *managerRig) consentsAndTargets() (consents, targets []uint32) {
 	r.m.mu.Lock()
 	defer r.m.mu.Unlock()

@@ -86,7 +86,7 @@ var serverRelaxations = []struct {
 		// The fields' validation is off (validate = false) until CHIP
 		// refuses an effect its enum does not define; the server answers
 		// SUCCESS and runs an undefined EffectVariant as Default
-		// (IdentifyServer.ts:134-139, cluster/core/identify.go
+		// (IdentifyServer.ts:157-160 at effbe2151, cluster/core/identify.go
 		// triggerEffectOf).
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectIdentifier", ref: identifyRelaxed},
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectVariant", ref: identifyRelaxed},

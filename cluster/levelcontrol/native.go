@@ -259,8 +259,8 @@ func (n *NativeSource) moveDriven(ctx context.Context, req lvldef.MoveRequest) e
 }
 
 // moveWithOnOffDriven is MoveWithOnOff as the server drives it: as Move without the gate,
-// coupled to On/Off. Mirrors matter.js LevelControlServer.ts:370-375
-// moveWithOnOff.
+// coupled to On/Off. Mirrors matter.js LevelControlServer.ts:437-443
+// moveWithOnOff at effbe2151.
 func (n *NativeSource) moveWithOnOffDriven(ctx context.Context, req lvldef.MoveRequest) error {
 	return n.move(ctx, req, true)
 }
@@ -304,8 +304,8 @@ func (n *NativeSource) stepDriven(ctx context.Context, req lvldef.StepRequest) e
 }
 
 // stepWithOnOffDriven is StepWithOnOff as the server drives it: as Step without the gate,
-// coupled to On/Off. Mirrors matter.js LevelControlServer.ts:435-450
-// stepWithOnOff.
+// coupled to On/Off. Mirrors matter.js LevelControlServer.ts:510-529
+// stepWithOnOff at effbe2151.
 func (n *NativeSource) stepWithOnOffDriven(ctx context.Context, req lvldef.StepRequest) error {
 	return n.step(ctx, req, true)
 }
@@ -346,7 +346,7 @@ func (n *NativeSource) stopDriven(ctx context.Context, req lvldef.StopRequest) e
 }
 
 // stopWithOnOffDriven is StopWithOnOff as the server drives it: as Stop, without the gate —
-// matter.js LevelControlServer.ts:491-500 stopWithOnOff ("Unlike stop
+// matter.js LevelControlServer.ts:571-580 stopWithOnOff at effbe2151 ("Unlike stop
 // this does not consult the ExecuteIfOff option").
 func (n *NativeSource) stopWithOnOffDriven(ctx context.Context, _ lvldef.StopRequest) error {
 	return n.stop(ctx)
@@ -361,13 +361,14 @@ func (n *NativeSource) stop(ctx context.Context) error {
 }
 
 // effective is [EffectiveOptions] over the stored Options attribute
-// (matter.js LevelControlServer.ts:714-727 #calculateEffectiveOptions).
+// (matter.js LevelControlServer.ts:846-859 #calculateEffectiveOptions at
+// effbe2151).
 func (n *NativeSource) effective(mask, override uint8) uint8 {
 	return EffectiveOptions(n.optionsDriven(), mask, override)
 }
 
-// allowsExecution is matter.js LevelControlServer.ts:729-736
-// #optionsAllowExecution: ExecuteIfOff in effect, no On/Off cluster, or
+// allowsExecution is matter.js LevelControlServer.ts:861-863
+// #optionsAllowExecution at effbe2151: ExecuteIfOff in effect, no On/Off cluster, or
 // the device on.
 func (n *NativeSource) allowsExecution(options uint8) bool {
 	return options&OptionExecuteIfOff != 0 || n.onOff == nil || n.onOff.OnOff()
@@ -487,8 +488,8 @@ func (n *NativeSource) settleOff(ctx context.Context) {
 	}
 }
 
-// settle is matter.js #coupleOnCommit's On/Off half
-// (LevelControlServer.ts:627-633): once the level is at the minimum, the
+// settle is matter.js #coupleOnCommit's On/Off half, #turnOffAtMinLevel
+// (LevelControlServer.ts:744-757 at effbe2151): once the level is at the minimum, the
 // switch-off p owes is paid — off, if the device is still on.
 func (n *NativeSource) settle(ctx context.Context, p *pendingOff) error {
 	// At or below the minimum: matter.js decides the switch-off with
