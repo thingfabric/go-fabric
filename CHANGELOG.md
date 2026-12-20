@@ -19,6 +19,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `client/interaction`: `WriteStatus.Received` (also on `controller/client.WriteStatus`), false for an ADD the client did not send because its list's REPLACE failed.
 - `transport/btp`: `MinimumBTPSegmentSize` (6).
 - `modebase`: `Config.Logger`.
+- `onoff`: `Server.Switch(ctx, on)` runs the On or Off command's logic whatever the features, as matter.js's `OnOffServer.on()` and `off()` methods; the device layer falls back to it for a "with On/Off" LevelControl command on an OFFONLY server.
 
 ### Changed
 
@@ -42,6 +43,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - The transition engine follows matter.js: a cyclic range includes both ends (HueDistance, DirectionalDistance and AddWithOverflow change), the first step comes at the start, the last lands at the exact end, and RemainingTime 0 is reported whenever nothing steps.
 - LevelControl: StepSize 0 is INVALID_COMMAND; a rated Move or Step on a null CurrentLevel is FAILURE, and MoveToLevel on a null level sets it at once; CurrentLevel is cropped to MinLevel..MaxLevel at start-up; the coupling to On/Off follows the On/Off cluster's presence, not the OO feature; OnLevel is not applied to a level command's own switch, an Off ends the transition, and a scene recalled at the current level stops the transition.
 - `device` couples LevelControl to On/Off through the On/Off server's On and Off commands, so the On/Off host sink and the OnTime/OffWaitTime logic run for a level command's switch.
+- **Break:** a LevelControl declared with `levelcontroldef.Declare.Ramp` beside an OnOff cluster gates on ExecuteIfOff and couples the "with On/Off" commands to that OnOff server also without the OO feature, as matter.js does (`#couplesOnOff`, `#optionsAllowExecution`). A host that relied on MoveToLevel executing while the device is off sets OptionExecuteIfOff in Options or in the command's mask and override.
 - ColorControl: ColorLoopDirection defaults to Decrement; the Stop of MoveHue, EnhancedMoveHue and MoveSaturation leaves the colour mode alone, and MoveColorTemperature's Stop stops only the colour temperature (owner decision 2026-12-20; decision 149 revised); a moving colour loop survives every Stop; Deactivate restores the hue only in the enhanced mode; MoveSaturation and MoveColor move to their bound; targets beyond the range are cropped before the rate; an axis with rate or step 0 holds; a scene is recalled in matter.js's order (an HS scene moves the saturation only, a scene without a mode means HS), and the enhanced hue is derived from the hue on a mode switch.
 
 ### Fixed
@@ -50,6 +52,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - BDX: a start offset at or past the blob is answered StartOffsetNotSupported; an indefinite length is the size less the offset.
 - A versioned list write no longer sends the ADDs of a list whose REPLACE failed, which could append to the old list: each such ADD gets the REPLACE's status with `Received` false, and the write ends with an empty last WriteRequest so the peer releases the attribute.
 - Read and subscription reports drop a SUCCESS attribute status: it no longer appears in `Report.Statuses` or splits a chunked list.
+- An Off that arrives while a LevelControl transition step's host write runs ends the transition after that step; it was dropped and the transition ran on.
+- A ColorControl scene recall moves over the scene's transition time in exact milliseconds; it was cut to whole tenths.
+- A "with On/Off" LevelControl command switches an OFFONLY OnOff server on; it failed with UNSUPPORTED_COMMAND.
 
 ## [0.45.0] — 2026-12-19
 

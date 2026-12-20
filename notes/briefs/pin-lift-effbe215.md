@@ -24,6 +24,16 @@ db91886c, `notes/parity/pin-lifts.md`). Fact notes (Fable, read-only):
 | 2 | BDX scope API break (`EnablePeerForScope` result, default-deny SendInit) | break now / compat shim | break now | owner 2026-12-04: no deprecation window before v1.0.0; matter.js's shape | migration in CHANGELOG |
 | 3 | CHIP image lift 6170af84 → 043d5633 in this wave | yes / separate wave | separate wave | the image is its own guard surface; `pin-lifts.md` records what it brings | none |
 | 4 | Thermostat `AtomicResponseAttributeStatusEntry` → `AtomicAttributeStatusStruct`, `RequestType` typed | generated rename / alias | generated rename | schema is generated verbatim; no alias before v1.0.0; consumer openccu-loom one test line | regenerate |
+| 5 | BehaviorBackingTest/CommandsTest in the register | planned / excluded js-runtime-only | excluded | TypeScript behaviour-backing machinery, as ReactorsTest | two register rows |
+| 6 | Go-TH fresh mDNS evidence | fresh cache per probe in internal/chiptool / a fresh-answer mode in client/discovery | internal/chiptool | no API, same rule | one helper file |
+| 7 | Identify TriggerEffect and the IdentifyTime queue | always / never / only while identifying | always held | one step against tick and rollback, as matter.js's behaviour lock; no consumer implements MatterTriggerEffect | split the queue |
+| 8 | ModeBase warning sink | Config.Logger / slog.Default only | Config.Logger, nil = slog.Default | the repo's Logger convention | one field |
+| 9 | GKM epoch-key length check | before / after disabling MAX slots | before | keeps connectedhomeip's check unchanged; matter.js has none | one line |
+| 10 | Device OnOff port for a level command's switch | attribute set / the On/Off server's commands | commands | matter.js calls OnOffServer.on()/off() (LevelControlServer.ts:715, :756) | low |
+| 11 | Off during a step's host write (Fable F1 of the Light read) | remember and cancel in the step (deadlock) / cancel on its own goroutine after the step | goroutine | no deadlock, the cancel lands after the step; reviewed in the PR's code review | low |
+| 12 | OFFONLY "with On/Off" | write the state / `onoff.Server.Switch` as fallback on UNSUPPORTED_COMMAND | Switch | the host's handler stays the first path; the sink runs | API removal |
+| 13 | Native ramp without OO | keep nil source / couple by OnOff presence | couple | matter.js #couplesOnOff, #optionsAllowExecution at effbe2151 | behaviour break, CHANGELOG |
+| 14 | Citation relabel granularity | per file (citecheck's binding) / per sentence (a new binding) | per file | uses citecheck's own binding, nothing guessed; labels left at db91886c stay checked there | rerun with a finer rule |
 
 ## Owner decisions
 
