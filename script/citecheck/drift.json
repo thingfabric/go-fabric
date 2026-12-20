@@ -1,7 +1,7 @@
 [
   {
     "file": "bdx/errors.go",
-    "line": 104,
+    "line": 108,
     "citation": "MessageExchange.ts:665",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "isStandaloneAck",
@@ -1347,7 +1347,7 @@
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 270,
+    "line": 272,
     "citation": "LevelControlServer.ts:186-195",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",

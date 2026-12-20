@@ -182,3 +182,56 @@ func TestOnOffWithoutTheOOFeature(t *testing.T) {
 		})
 	})
 }
+
+// offDuringWrite is a device whose host write of a step turns the On/Off
+// cluster off before it returns, once the level reaches at: an Off that
+// arrives while the engine hands a level to the host's port.
+type offDuringWrite struct {
+	*device
+	onOff *notifyingOnOff
+	at    uint8
+	fired bool
+}
+
+func (d *offDuringWrite) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelRequest) error {
+	if err := d.device.MoveToLevel(ctx, req); err != nil {
+		return err
+	}
+	if !d.fired && req.Level >= d.at {
+		d.fired = true
+		return d.onOff.SetOnOff(ctx, false)
+	}
+	return nil
+}
+
+// TestOffDuringAStepsHostWriteStopsTheTransition: matter.js skips only
+// the OnOff change of the level command's own transaction
+// (LevelControlServer.ts #reactToOnOffChange :279-282, handleOnOffChange's
+// doc :770-773 at effbe2151); every other Off stops the transition
+// (:786-789). An Off told while a step's host write runs is not dropped:
+// the transition ends after that step and reports RemainingTime 0.
+func TestOffDuringAStepsHostWriteStopsTheTransition(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		o := &notifyingOnOff{on: true}
+		d := &offDuringWrite{device: newDevice(10, true), onOff: o, at: 50}
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
+			Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Transitions: &levelcontrol.Transitions{OnOff: o},
+		}))
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(100))}); err != nil {
+			t.Fatal(err)
+		}
+		sleep(5 * time.Second)
+		if !d.fired {
+			t.Fatal("no step reached the level that turns the device off")
+		}
+		at := level(t, srv)
+		if r := remaining(t, srv); r != 0 {
+			t.Errorf("RemainingTime %d after the Off, want 0", r)
+		}
+		sleep(10 * time.Second)
+		if after := level(t, srv); after != at || after == 200 {
+			t.Errorf("the level moved %d → %d after the Off during a step's host write", at, after)
+		}
+	})
+}

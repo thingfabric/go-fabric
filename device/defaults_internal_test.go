@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/onoff"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -177,7 +178,7 @@ func TestApplyInitial(t *testing.T) {
 
 // TestOnOffPortOverABareServer: the coupling reads OnOff through the
 // attribute, switches through the server's On / Off command (matter.js
-// OnOffServer.on() / off(), LevelControlServer.ts:716, :756 at effbe2151)
+// OnOffServer.on() / off(), LevelControlServer.ts:715, :756 at effbe2151)
 // and follows nothing on a server without a notifier.
 func TestOnOffPortOverABareServer(t *testing.T) {
 	t.Parallel()
@@ -208,4 +209,28 @@ type invokeRecorder struct {
 func (r *invokeRecorder) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	r.cmds = append(r.cmds, cmd)
 	return nil, nil
+}
+
+// TestOnOffPortSwitchesAnOffOnlyServerOn: a "with On/Off" level command
+// switches an OFFONLY On/Off server on although its On command answers
+// UNSUPPORTED_COMMAND, as matter.js's coupling calls the method
+// OnOffServer.on() (LevelControlServer.ts:715 at effbe2151), which runs
+// whatever the features (OnOffServer.ts:26, :98-112).
+func TestOnOffPortSwitchesAnOffOnlyServerOn(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.MatterInvoke(ctx, onoffdef.CmdOn, nil); specserver.StatusOf(err) != contract.StatusUnsupportedCommand {
+		t.Fatalf("On on OFFONLY: %v, want UNSUPPORTED_COMMAND", err)
+	}
+	p := onOffOf(srv)
+	if err := p.SetOnOff(ctx, true); err != nil || !p.OnOff() {
+		t.Fatalf("SetOnOff(true): %v, OnOff %v, want on", err, p.OnOff())
+	}
+	if err := p.SetOnOff(ctx, false); err != nil || p.OnOff() {
+		t.Fatalf("SetOnOff(false): %v, OnOff %v, want off", err, p.OnOff())
+	}
 }

@@ -40,9 +40,6 @@ func fieldMax(cmd, field string) int64 {
 	return fields[slices.IndexFunc(fields, func(f spec.Field) bool { return f.Name == field })].Constraint.Max.Int
 }
 
-// maxTransitionTime is the uint16 TransitionTime's bound, "max 65534".
-var maxTransitionTime = fieldMax("MoveToHue", "TransitionTime")
-
 // checkMax refuses a field above its constraint.
 func checkMax(cmd, field string, v uint16) error {
 	if limit := fieldMax(cmd, field); int64(v) > limit {

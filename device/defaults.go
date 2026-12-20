@@ -583,7 +583,7 @@ func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
 // onOffPort is the endpoint's OnOff server as the On/Off state a
 // LevelControl or ColorControl server couples to: read through its
 // attribute, switched through its On and Off commands (matter.js's
-// coupling calls OnOffServer.on() / off(), LevelControlServer.ts:716, :756
+// coupling calls OnOffServer.on() / off(), LevelControlServer.ts:715, :756
 // at effbe2151), and followed through its change notification. It works
 // over any OnOff server the host mounts.
 type onOffPort struct{ srv contract.ClusterServer }
@@ -599,19 +599,31 @@ func (p onOffPort) OnOff() bool {
 
 // SetOnOff implements [levelcontrol.OnOff]: the On/Off cluster's On or Off
 // command logic, as matter.js's coupling calls OnOffServer.on() / off()
-// (packages/node/src/behaviors/level-control/LevelControlServer.ts:716,
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:715,
 // :756 at effbe2151, #5123) — the server's sink and a host's handler for
 // the command run, GlobalSceneControl, OnTime and OffWaitTime follow, a
 // change to on or off ends the current scene, and the change is reported
 // as [contract.OriginCommand]. It is called only from a "with On/Off"
-// command and the transition that command started.
+// command and the transition that command started. A server whose
+// features disable the command (On with OFFONLY answers
+// UNSUPPORTED_COMMAND) is switched through its [switcher], as matter.js's
+// methods run whatever the features (OnOffServer.ts:26 at effbe2151).
 func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
 	cmd := onoffdef.CmdOff
 	if on {
 		cmd = onoffdef.CmdOn
 	}
 	_, err := p.srv.MatterInvoke(ctx, cmd, nil)
+	if sw, ok := p.srv.(switcher); ok && specserver.StatusOf(err) == contract.StatusUnsupportedCommand {
+		return sw.Switch(ctx, on)
+	}
 	return err
+}
+
+// switcher is an On/Off server that runs the On or Off command's logic
+// whatever its features ([onoff.Server.Switch]).
+type switcher interface {
+	Switch(ctx context.Context, on bool) error
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]

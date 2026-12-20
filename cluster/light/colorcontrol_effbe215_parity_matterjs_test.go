@@ -380,6 +380,23 @@ func TestColorControlSceneRecallOrder(t *testing.T) {
 			}
 		})
 	})
+	t.Run("moves over the scene's milliseconds exactly", func(t *testing.T) {
+		// matter.js Millis(transitionTimeMs) (ColorControlServer.ts:1999 at
+		// effbe2151): 250 ms is not cut to 200 ms.
+		synctest.Test(t, func(t *testing.T) {
+			srv := lightIn(t, true, light.ColorModeHueSaturation, func(c *light.Config) { c.InitialSaturation = 10 })
+			defer srv.MatterClose(ctx)
+			_ = srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrCurrentSaturation: 210, ccdef.AttrEnhancedColorMode: 0}, 250)
+			settle(200 * time.Millisecond)
+			if s := read(t, srv, ccdef.AttrCurrentSaturation); s >= 210 || s < 150 {
+				t.Errorf("saturation %d after 200 ms of 250, want 150..209", s)
+			}
+			settle(100 * time.Millisecond)
+			if s := read(t, srv, ccdef.AttrCurrentSaturation); s != 210 {
+				t.Errorf("saturation %d after 300 ms, want 210", s)
+			}
+		})
+	})
 	t.Run("starts an enhanced hue scene from the hue of hue and saturation mode", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			srv := lightIn(t, true, light.ColorModeHueSaturation, func(c *light.Config) {

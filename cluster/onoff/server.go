@@ -825,6 +825,28 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 	return s.srv.MatterInvoke(ctx, cmdID, fields)
 }
 
+// Switch runs the On or Off command's logic whatever the features — the
+// [Sink], the scene invalidation of a change, and with LT
+// GlobalSceneControl, OnTime and OffWaitTime — as another server of the
+// endpoint switches the cluster: matter.js's coupling calls the methods
+// OnOffServer.on() / off() (LevelControlServer.ts:715, :756 at
+// effbe2151), which exist on the class whatever its features; only the
+// commands are disabled by conformance (OnOffServer.ts:26, on :98-112, off
+// :119-139 at effbe2151). So a LevelControl "with On/Off" command
+// switches an OFFONLY server on, whose On command answers
+// UNSUPPORTED_COMMAND ([Server.MatterInvoke]). A host's handler for the
+// command ([Server.Handle]) is not run: a caller that wants it invokes the
+// command first.
+func (s *Server) Switch(ctx context.Context, on bool) error {
+	_, err := s.command(func(ctx context.Context, st *state, _ any) error {
+		if on {
+			return s.on(ctx, st)
+		}
+		return s.off(ctx, st)
+	})(ctx, nil)
+	return err
+}
+
 // Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // queue. A command the selection does not accept (On and Toggle with
 // OFFONLY, the LT commands without LT) is refused with

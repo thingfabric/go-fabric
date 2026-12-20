@@ -47,7 +47,11 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 // applyScene is [ColorControlServer.MatterApplySceneValues] without its
 // rollback; the caller holds s.cmd.
 func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
-	tenths := float64(min(int64(transitionMs/100), maxTransitionTime))
+	// The scene's milliseconds exactly, without a cap: matter.js moves over
+	// Millis(transitionTimeMs) (ColorControlServer.ts:1999 at effbe2151) at
+	// distance / fractional seconds (#transitionTo :1822, changePerS
+	// :87-89), as LevelControl's recall does (cluster/levelcontrol/scenes.go).
+	tenths := float64(transitionMs) / 100
 
 	// §3.2.7.1 makes EnhancedColorMode a mandatory scene field whatever the
 	// features; a scene without it is in the hue and saturation mode.

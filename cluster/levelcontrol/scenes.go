@@ -94,7 +94,7 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // transition in fractional tenths, with ExecuteIfOff as the only option in
 // effect, so the colour temperature does not follow the level
 // (#couplesColorTemperature, :837-839). moveToLevelLogic invalidates the
-// current scene (:403); the recall makes the recalled scene current
+// current scene (:404); the recall makes the recalled scene current
 // afterwards. On the hand-off path the level reaches the port as such a
 // MoveToLevel, its TransitionTime in whole tenths. A failed transition or
 // hand-off is the error.
