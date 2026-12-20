@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/discovery"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -25,23 +24,23 @@ import (
 // module's controller is the DUT commissioner, the reference daemon the
 // all-clusters TH whose QR and manual codes the TS reads (here the
 // daemon's banner, built by secure/setup from its --passcode and
-// --discriminator). The helpers mirror tc-dd-support.ts at b25ed960:
+// --discriminator). The helpers mirror tc-dd-support.ts at effbe2151:
 //
 //   - a refusal counts only as a refusal of the payload itself
-//     (CommissioningRefusals.requireRefusal :787, isPayloadRefusal :1027):
+//     (CommissioningRefusals.requireRefusal :788, isPayloadRefusal :1028):
 //     Pair returns gocontroller.ErrPairingCode within REFUSAL_TIMEOUT
-//     (:93), and the daemon logged no PASE attempt — ParsePairingCode runs
+//     (:94), and the daemon logged no PASE attempt — ParsePairingCode runs
 //     before any network step (controller/controller.go Pair);
 //   - a well-formed code naming a device that is not there ends in a
-//     give-up within ABSENT_DEVICE_GIVE_UP (:927; requireGiveUp :836,
-//     isCommissioningGiveUp :1485): Pair returns gocontroller.ErrNoDevice
+//     give-up within ABSENT_DEVICE_GIVE_UP (:928; requireGiveUp :837,
+//     isCommissioningGiveUp :1486): Pair returns gocontroller.ErrNoDevice
 //     when its context, set to that bound, ends with no attempt
 //     (controller/pair_race.go pairDiscovered), the TH having been seen
 //     advertising first;
 //   - a commissioning parses the code first, then commissions and holds
-//     the TH's completion line (commissionByTarget :1795, commissionChecked
-//     :137), returning the TH to commissioning mode when an earlier step
-//     commissioned it (restoreCommissioningMode :1742).
+//     the TH's completion line (commissionByTarget :1804, commissionChecked
+//     :138), returning the TH to commissioning mode when an earlier step
+//     commissioned it (restoreCommissioningMode :1751).
 
 func init() {
 	for _, c := range []func() goCertCase{caseDD18, caseDD311, caseDD312, caseDD313, caseDD314, caseDD315, caseDD316, caseDD317} {
@@ -71,13 +70,11 @@ var (
 	ddTestVendorIDs    = []int{0xfff1, 0xfff2, 0xfff3, 0xfff4}
 )
 
-// dutRun is a DD case's DUT controller, the DNS-SD cache the harness
-// probes the TH's advertisement with, and the node the DUT last
+// dutRun is a DD case's DUT controller and the node the DUT last
 // commissioned the TH as (CommissionedRefs "dut").
 type dutRun struct {
-	names *discovery.Names
-	ctrl  *gocontroller.Controller
-	node  *client.Node
+	ctrl *gocontroller.Controller
+	node *client.Node
 }
 
 func (d *dutRun) setup(th *goTH) error {
@@ -85,18 +82,15 @@ func (d *dutRun) setup(th *goTH) error {
 		return nil
 	}
 	var err error
-	if d.names, err = th.names(); err != nil {
-		return err
-	}
 	d.ctrl, err = th.controller("dut")
 	return err
 }
 
 // pair is the DUT's commission(target): with the registry's default
 // subscription, as matter.js's adapter commissions with autoSubscribe
-// (InProcessControllerAdapter.ts:3131-3142), and test devices' attestation
+// (InProcessControllerAdapter.ts:3132-3143), and test devices' attestation
 // accepted, as its judgeAttestation does without an attestation option
-// (:3185-3187).
+// (:3186-3188).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
 	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
 }
@@ -119,7 +113,7 @@ func noPASE(th *goTH, from int) error {
 	return nil
 }
 
-// refuse is CommissioningRefusals.requireRefusal (tc-dd-support.ts:787-801).
+// refuse is CommissioningRefusals.requireRefusal (tc-dd-support.ts:788-802).
 func (d *dutRun) refuse(th *goTH, code, what string) error {
 	if err := d.setup(th); err != nil {
 		return err
@@ -135,7 +129,7 @@ func (d *dutRun) refuse(th *goTH, code, what string) error {
 		_ = d.ctrl.Registry().Decommission(th.ctx, n)
 		return fmt.Errorf("%s: the DUT commissioned the TH from %s", what, code)
 	case !errors.Is(err, gocontroller.ErrPairingCode):
-		return fmt.Errorf("%s: commissioning from %s failed after %s for a reason that is no refusal of the payload (isPayloadRefusal, tc-dd-support.ts:1027): %w", what, code, took, err)
+		return fmt.Errorf("%s: commissioning from %s failed after %s for a reason that is no refusal of the payload (isPayloadRefusal, tc-dd-support.ts:1028): %w", what, code, took, err)
 	}
 	if err := noPASE(th, from); err != nil {
 		return fmt.Errorf("%s: %w", what, err)
@@ -164,7 +158,7 @@ func (d *dutRun) refuseEach(th *goTH, codes, whats []string) error {
 // (commissionableCheck :1218-1221, [goTH.commissionableOf]), so a give-up
 // is about the code, not about a TH that is not there.
 func (d *dutRun) advertising(th *goTH) error {
-	if _, err := th.commissionableOf(d.names, th.dut); err != nil {
+	if _, err := th.commissionableOf(th.dut); err != nil {
 		return fmt.Errorf("the TH is not advertising before the attempt: %w", err)
 	}
 	return nil
@@ -174,7 +168,7 @@ func (d *dutRun) advertising(th *goTH) error {
 // well-formed code naming a device that is not there ends in
 // gocontroller.ErrNoDevice once ABSENT_DEVICE_GIVE_UP passes; a payload
 // refusal is no give-up. Stricter than requireGiveUp: a candidate tried
-// and failed (DiscoveryAggregateError, tc-dd-support.ts:1485-1495) is not
+// and failed (DiscoveryAggregateError, tc-dd-support.ts:1486-1496) is not
 // accepted, and the TH must log no PASE attempt, which the TS does not
 // check.
 func (d *dutRun) giveUp(th *goTH, code, what string) error {
@@ -200,7 +194,7 @@ func (d *dutRun) giveUp(th *goTH, code, what string) error {
 	case errors.Is(err, gocontroller.ErrPairingCode):
 		return fmt.Errorf("%s: the DUT refused %s as a payload, which is no give-up — the code is well formed: %w", what, code, err)
 	case !errors.Is(err, gocontroller.ErrNoDevice):
-		return fmt.Errorf("%s: commissioning from %s failed after %s for a reason that is no give-up (isCommissioningGiveUp, tc-dd-support.ts:1485): %w", what, code, took, err)
+		return fmt.Errorf("%s: commissioning from %s failed after %s for a reason that is no give-up (isCommissioningGiveUp, tc-dd-support.ts:1486): %w", what, code, took, err)
 	case took > ddAbsentWait:
 		return fmt.Errorf("%s: the DUT gave up after %s, past ABSENT_DEVICE_WAIT %s", what, took, ddAbsentWait)
 	}
@@ -610,7 +604,7 @@ const ddFlowSupport = "tc-dd-flow-support.ts"
 // decision 96).
 var ddUserIntentTHArgs = []string{"--custom-flow", "1"}
 
-// notCommissionable is recordNotCommissionable (tc-dd-support.ts:1329-1337):
+// notCommissionable is recordNotCommissionable (tc-dd-support.ts:1330-1338):
 // the TH's own log is the witness, not DNS-SD — the browse cache outlives
 // the run's earlier daemons, which advertised the same discriminator. The
 // TH logged its decision at start to open no window
@@ -642,7 +636,7 @@ const (
 )
 
 // userIntent is recordUserIntentCommissioningStart
-// (tc-dd-support.ts:1371-1385): the user action, the app pipe's
+// (tc-dd-support.ts:1372-1386): the user action, the app pipe's
 // UserIntentCommissioningStart, then the TH's log of the window it decided
 // to open and of the commissionable record it published, both after the
 // command.
@@ -743,7 +737,7 @@ func caseDD314() goCertCase {
 		return qrWithFields(th, map[string]int{"discoveryCapabilities": ddOnNetworkOnly})
 	}
 	absent := func(bit int, name string) func(th *goTH) error {
-		// recordDiscoveryCapabilityAbsent (tc-dd-support.ts:457-500): derived
+		// recordDiscoveryCapabilityAbsent (tc-dd-support.ts:458-501): derived
 		// from step 1's payload, and the DUT reads no such capability.
 		return func(th *goTH) error {
 			src, err := qrPayloadFields(thQR(th))
@@ -945,7 +939,7 @@ func caseDD317() goCertCase {
 		}
 		return p
 	}
-	// thManualPairingCode (tc-dd-support.ts:1038-1043): the TH's parts with
+	// thManualPairingCode (tc-dd-support.ts:1039-1044): the TH's parts with
 	// overrides, laid out.
 	code := func(th *goTH, edit func(*manualParts)) string { return mustManual(th, parts(th).with(edit)) }
 	same := func(*manualParts) {}

@@ -68,23 +68,23 @@ const (
 
 // The budgets and constants of the CADMIN support files at b25ed960.
 const (
-	cwDuration          = 180 * time.Second           // CW_DURATION_SECONDS, tc-cadmin-support.ts:82
-	cwClockAllowance    = 1800 * time.Millisecond     // CW_CLOCK_ALLOWANCE :88, 1 % of the window
-	revokeTimedTimeout  = 10 * time.Second            // REVOKE_TIMED_INTERACTION_MS :94
-	postRemovalTimeout  = 60 * time.Second            // POST_REMOVAL_TIMEOUT :654
-	turnedOffWindow     = 10 * time.Second            // TURNED_OFF_WINDOW :1005
-	lateStart           = cwDuration + 10*time.Second // LATE_START, tc-cadmin-window-support.ts:78
-	noActionWindow      = 5 * time.Second             // NO_ACTION_WINDOW :81
-	revokeAnswerTimeout = 30 * time.Second            // REVOKE_ANSWER_TIMEOUT :84
-	advertisementWait   = 10 * time.Second            // ADVERTISEMENT_TIMEOUT :87
+	cwDuration          = 180 * time.Second           // CW_DURATION_SECONDS, tc-cadmin-support.ts:83
+	cwClockAllowance    = 1800 * time.Millisecond     // CW_CLOCK_ALLOWANCE :89, 1 % of the window
+	revokeTimedTimeout  = 10 * time.Second            // REVOKE_TIMED_INTERACTION_MS :95
+	postRemovalTimeout  = 60 * time.Second            // POST_REMOVAL_TIMEOUT :701
+	turnedOffWindow     = 10 * time.Second            // TURNED_OFF_WINDOW :1070
+	lateStart           = cwDuration + 10*time.Second // LATE_START, tc-cadmin-window-support.ts:77
+	noActionWindow      = 5 * time.Second             // NO_ACTION_WINDOW :80
+	revokeAnswerTimeout = 30 * time.Second            // REVOKE_ANSWER_TIMEOUT :83
+	advertisementWait   = 10 * time.Second            // WINDOW_ADVERTISEMENT_TIMEOUT, tc-cadmin-support.ts:704
 	certLogTimeout      = 15 * time.Second            // LOG_TIMEOUT, tc-support.ts:65
-	noRecordProbe       = 10 * time.Second            // noRecordOrNoPase's probe, tc-cadmin-support.ts:294
-	cadminVendorID      = 0xfff1                      // checkCommissioned :424
-	expectedCR2Index    = 2                           // EXPECTED_CR2_FABRIC_INDEX :645
+	noRecordProbe       = 10 * time.Second            // noCommissionableRecord's probe, tc-cadmin-support.ts:316
+	cadminVendorID      = 0xfff1                      // checkCommissioned :471
+	expectedCR2Index    = 2                           // EXPECTED_CR2_FABRIC_INDEX :692
 )
 
 // The daemon's log lines that stand in for the TH log patterns of
-// tc-cadmin-support.ts:97-123 and tc-cadmin-window-support.ts:93-105.
+// tc-cadmin-support.ts:98-124 and tc-cadmin-window-support.ts:89-101.
 const (
 	// COMMISSIONING_COMPLETE: the daemon answered CommissioningComplete
 	// (cluster/core/general_commissioning.go matter.gencomm.cmd_ok).
@@ -215,7 +215,7 @@ func decommissionAll(th *goTH, roles ...*cadminRole) {
 	}
 }
 
-// cadminWindow is OpenedWindow (tc-cadmin-support.ts:320-336): the code
+// cadminWindow is OpenedWindow (tc-cadmin-support.ts:340-383): the code
 // the next commissioner joins with, the discriminator the window
 // advertises and the daemon's window-open line.
 type cadminWindow struct {
@@ -223,9 +223,30 @@ type cadminWindow struct {
 	discriminator uint16
 	openLine      string
 	openedAt      time.Time
+	// advertised is OpenedWindow.advertised (tc-cadmin-support.ts:352-356
+	// at effbe2151): what checkWindowAdvertised proved after the window
+	// opened, the control of a later absence check for its record; nil
+	// when no such check ran or it failed.
+	advertised *mdnsControl
 }
 
-// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:370-410):
+// checkWindowAdvertised is checkWindowAdvertised (tc-cadmin-support.ts:
+// 359-376 at effbe2151): the window's commissionable record answers,
+// scoped to the instances the TH's log names, and the check is kept on the
+// window as its control. matter.js scopes to the instances named from the
+// mark on; the daemon's log is read from its start
+// (commissionableInstances), which names the same device's instances only.
+func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) error {
+	_, control, err := th.commissionablePresent(w.discriminator, th.dut.info.port, commissionableInstances(th, th.dut), timeout)
+	if err != nil {
+		return fmt.Errorf("commissionable record for the window's discriminator: %w", err)
+	}
+	w.advertised = control
+	th.note("the TH advertises the window's discriminator %d", w.discriminator)
+	return nil
+}
+
+// openWindowChecked is openWindowChecked (tc-cadmin-support.ts:417-457):
 // the opener opens a window of CW_DURATION_SECONDS by the method — an
 // enhanced one carries a fresh passcode its manual code holds, a basic one
 // takes the device's own setup code, so the next commissioner joins with
@@ -257,7 +278,7 @@ func openWindowChecked(th *goTH, opener *client.Node, basic bool, who string) (c
 	return out, nil
 }
 
-// checkCommissioned is checkCommissioned (tc-cadmin-support.ts:413-438):
+// checkCommissioned is checkCommissioned (tc-cadmin-support.ts:460-485):
 // the fresh CASE session reads VendorID 0xfff1, and the daemon logged the
 // completed commissioning since the mark.
 func checkCommissioned(th *goTH, n *client.Node, who string, from int) error {
@@ -276,9 +297,9 @@ func checkCommissioned(th *goTH, n *client.Node, who string, from int) error {
 }
 
 // commissionThrough is a role's controller.commission(target) and
-// checkCommissioned (tc-cadmin-support.ts:700-707, :1064-1071). A
+// checkCommissioned (tc-cadmin-support.ts:752-759, :1129-1136). A
 // controller commissions with its subscription, as matter.js's adapters
-// do unless a step passes withoutSubscription (:1063); subscribe false is
+// do unless a step passes withoutSubscription (:1128); subscribe false is
 // that option.
 func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscribe bool) (int, error) {
 	if err := r.ensure(th, label); err != nil {
@@ -301,7 +322,7 @@ func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscri
 }
 
 // fabricEntries reads OperationalCredentials.Fabrics unfiltered
-// (readFabrics, tc-cadmin-support.ts:471-482).
+// (readFabrics, tc-cadmin-support.ts:518-529).
 func fabricEntries(th *goTH, n *client.Node) ([]operationalcredentials.FabricDescriptorStruct, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
@@ -333,7 +354,7 @@ func describeFabricEntries(fs []operationalcredentials.FabricDescriptorStruct) s
 	return strings.Join(parts, ", ")
 }
 
-// controllerFabric is ControllerFabric (tc-cadmin-support.ts:508-520): the
+// controllerFabric is ControllerFabric (tc-cadmin-support.ts:555-567): the
 // fabric index the controller reads as CurrentFabricIndex and the
 // operational instance name it reports.
 type controllerFabric struct {
@@ -349,7 +370,7 @@ func controllerFabricOf(th *goTH, r *cadminRole) (controllerFabric, error) {
 	return controllerFabric{index: uint8(v.El.Uint), instance: r.instance()}, nil //nolint:gosec // a fabric index
 }
 
-// checkFabricList is checkFabricList (tc-cadmin-support.ts:529-569): the
+// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616): the
 // Fabrics list holds exactly the expected fabrics, and each entry's root
 // public key, fabric id and node id produce the operational instance name
 // its controller reports.
@@ -394,7 +415,7 @@ func checkFabricList(th *goTH, reader *client.Node, who string, expected map[str
 	return nil
 }
 
-// nodeLabelPath is NODE_LABEL_PATH (tc-cadmin-support.ts:78).
+// nodeLabelPath is NODE_LABEL_PATH (tc-cadmin-support.ts:79).
 var nodeLabelPath = attrPath(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 
 // The daemon's lines for a NodeLabel write and read: expectMessageWithPath
@@ -446,7 +467,7 @@ func readNodeLabelChecked(th *goTH, n *client.Node, who, expected string) error 
 	return nil
 }
 
-// checkWindowNotOpen is checkWindowNotOpen (tc-cadmin-support.ts:628-640):
+// checkWindowNotOpen is checkWindowNotOpen (tc-cadmin-support.ts:675-687):
 // WindowStatus reads WindowNotOpen (0).
 func checkWindowNotOpen(th *goTH, n *client.Node, who string) error {
 	v, err := th.readValue(n, attrPath(0, admincomm.ClusterID, admincomm.AttrWindowStatus))
@@ -461,7 +482,7 @@ func checkWindowNotOpen(th *goTH, n *client.Node, who string) error {
 }
 
 // revoke is RevokeCommissioning, timed with REVOKE_TIMED_INTERACTION_MS
-// (tc-cadmin-support.ts:1281-1285, tc-cadmin-window-support.ts:255-260).
+// (tc-cadmin-support.ts:1351-1355, tc-cadmin-window-support.ts:238-243).
 func revoke(th *goTH, n *client.Node, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(th.ctx, timeout)
 	defer cancel()
@@ -470,7 +491,7 @@ func revoke(th *goTH, n *client.Node, timeout time.Duration) error {
 	return err
 }
 
-// revokeReceived is revokeReceived (tc-cadmin-window-support.ts:262-272):
+// revokeReceived is revokeReceived (tc-cadmin-window-support.ts:228-238):
 // the daemon's invoke line for RevokeCommissioning on the root
 // (bridge/receive_dispatch.go matter.rx.im.invoke).
 func revokeReceived(th *goTH, from int) (string, error) {
@@ -478,8 +499,8 @@ func revokeReceived(th *goTH, from int) (string, error) {
 }
 
 // windowLifetime is windowTimeoutChecks and windowLifetimeCheck
-// (tc-cadmin-window-support.ts:130-147, :174-191; tc-cadmin-support.ts
-// :1376-1411): the daemon closes the window by itself, CW_DURATION_SECONDS
+// (tc-cadmin-window-support.ts:126-143, :170-187; tc-cadmin-support.ts
+// :1447-1482): the daemon closes the window by itself, CW_DURATION_SECONDS
 // within the clock allowance after it logged the window open.
 func windowLifetime(th *goTH, w cadminWindow) error {
 	from := strings.Index(th.dut.snapshotStderr(), w.openLine)
@@ -506,17 +527,17 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 	return nil
 }
 
-// requireRefused is requireRefused (tc-cadmin-window-support.ts:261-298)
-// and TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1298-1336): the
+// requireRefused is requireRefused (tc-cadmin-window-support.ts:244-281)
+// and TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1368-1407): the
 // commissioner's attempt through the window ends in a give-up within
-// ABSENT_DEVICE_GIVE_UP (isGiveUpOrRefusedPase :285-288 over
-// isCommissioningGiveUp, tc-dd-support.ts:1485-1495: a DiscoveryError —
+// ABSENT_DEVICE_GIVE_UP (isGiveUpOrRefusedPase :286-289 over
+// isCommissioningGiveUp, tc-dd-support.ts:1486-1496: a DiscoveryError —
 // the Go controller's gocontroller.ErrNoDevice, no candidate found — or a
 // DiscoveryAggregateError, a candidate tried and failed — the Go
 // controller's PASE step reported failed, controller/pair_race.go
 // pairDiscovered), and either no
 // commissionable record for the window's discriminator exists or the TH
-// accepted no PASE (noRecordOrNoPase :290-302).
+// accepted no PASE (noRecordOrNoPase :291-303).
 func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) error {
 	if err := r.ensure(th, label); err != nil {
 		return err
@@ -537,27 +558,28 @@ func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) 
 		r.node = n
 		return fmt.Errorf("%s commissioned the TH through the window", who)
 	case !errors.Is(err, gocontroller.ErrNoDevice) && !paseFailed:
-		return fmt.Errorf("%s's commissioning failed after %s for a reason that is no give-up nor a refused PASE (isGiveUpOrRefusedPase, tc-cadmin-support.ts:285): %w", who, took, err)
+		return fmt.Errorf("%s's commissioning failed after %s for a reason that is no give-up nor a refused PASE (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286): %w", who, took, err)
 	case took > ddAbsentWait:
 		return fmt.Errorf("%s gave up after %s, past ABSENT_DEVICE_WAIT %s", who, took, ddAbsentWait)
 	}
 	th.note("%s could not commission: gave up after %s (%v; a candidate's PASE failed: %v)", who, took, err, paseFailed)
-	return noRecordOrNoPase(th, w.discriminator, from)
+	return noRecordOrNoPase(th, w, from)
 }
 
 // noRecordOrNoPase is noRecordOrNoPase with eitherNoRecordOrNoPase
-// (tc-cadmin-support.ts:266-302): passes when no commissionable record for
-// the discriminator answers within the probe, or the TH logged no PASE
-// since the mark; names both.
-func noRecordOrNoPase(th *goTH, discriminator uint16, from int) error {
-	names, err := th.names()
-	if err != nil {
-		return err
-	}
-	_, probeErr := th.commissionable(names, discriminator, th.dut.info.port, noRecordProbe)
-	noRecord := probeErr != nil && strings.HasPrefix(probeErr.Error(), "no commissionable record")
+// (tc-cadmin-support.ts:262-318 at effbe2151): passes when the window's
+// commissionable record stopped answering within the probe — an absence
+// check whose control is the window's checkWindowAdvertised; a window
+// without one fails the mDNS half — or the TH logged no PASE since the
+// mark; names both.
+func noRecordOrNoPase(th *goTH, w cadminWindow, from int) error {
+	absenceErr := th.commissionableAbsent(w.discriminator, th.dut.info.port, w.advertised, noRecordProbe)
+	noRecord := absenceErr == nil
 	noPase := len(thLines(th, from, logPake3...)) == 0
-	detail := fmt.Sprintf("mDNS: no record for discriminator %d=%v; PASE: none accepted=%v", discriminator, noRecord, noPase)
+	detail := fmt.Sprintf("mDNS: no record for discriminator %d=%v; PASE: none accepted=%v", w.discriminator, noRecord, noPase)
+	if absenceErr != nil {
+		detail += fmt.Sprintf(" (mDNS: %v)", absenceErr)
+	}
 	if !noRecord && !noPase {
 		return fmt.Errorf("the TH advertised the window's discriminator and accepted a PASE: %s", detail)
 	}
@@ -591,7 +613,7 @@ func caseCADMIN11() goCertCase { return administratorBehaviorCase("TC-CADMIN-1.1
 func caseCADMIN12() goCertCase { return administratorBehaviorCase("TC-CADMIN-1.2", true) }
 
 // administratorBehaviorCase is administratorBehaviorCase
-// (tc-cadmin-support.ts:1027-1461), read mirrored: TH_CR1 commissions the
+// (tc-cadmin-support.ts:1092-1532), read mirrored: TH_CR1 commissions the
 // daemon and opens a window for DUT_CR2, which joins as a second
 // administrator, works on after TH_CR1 goes quiet, and opens, revokes and
 // lets expire windows of its own; TH_CR3 is refused through the revoked
@@ -603,7 +625,6 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 	}
 	var (
 		cr1, dut, cr3 cadminRole
-		names         *discovery.Names
 		pending       *cadminWindow
 		expiring      *cadminWindow
 		cr1Fabric     *controllerFabric
@@ -630,12 +651,8 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 	}
 	steps := []goStep{
 		s("1", 1056, "TH_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
-			var err error
-			if names, err = th.names(); err != nil {
-				return err
-			}
 			// withoutSubscription (:1063).
-			_, err = commissionThrough(th, &cr1, "th_cr1", "TH_CR1", th.dut.info.manualCode, false)
+			_, err := commissionThrough(th, &cr1, "th_cr1", "TH_CR1", th.dut.info.manualCode, false)
 			return err
 		}),
 		s("2", 1074, "TH_CR1 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
@@ -703,7 +720,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		}),
 		s("4.b", 1159, "Verify TH_CE is now discoverable over DNS-SD with two SRV Records", "", func(th *goTH) error {
 			for _, r := range []*cadminRole{&cr1, &dut} {
-				if err := th.awaitOperational(names, r.instance(), true, 20*time.Second); err != nil {
+				if _, err := th.operationalPresent(r.instance(), 20*time.Second); err != nil {
 					return err
 				}
 			}
@@ -767,7 +784,9 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 				return err
 			}
 			pending = &w
-			return nil
+			// checkWindowAdvertised (:1335 at effbe2151): the control of
+			// step 11's absence check.
+			return checkWindowAdvertised(th, pending, advertisementWait)
 		}),
 		s("10", 1272, "DUT_CR2 revokes the commissioning window", "CADMIN.C.C02.Tx", func(th *goTH) error {
 			from := mark(th)
@@ -897,19 +916,11 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 			return err
 		}
 		pending = &w
-		names, err := th.names()
-		if err != nil {
-			return err
-		}
-		if _, err := th.commissionable(names, w.discriminator, th.dut.info.port, advertisementWait); err != nil {
-			return fmt.Errorf("commissionable record for the window's discriminator: %w", err)
-		}
-		th.note("the TH advertises the window's discriminator %d", w.discriminator)
-		return nil
+		return checkWindowAdvertised(th, pending, advertisementWait)
 	}
 	operatorOnly := func(what string) func(th *goTH) error {
 		return func(*goTH) error {
-			return goSkip("%s needs a person in front of the DUT; no adapter can observe it (tc-cadmin-window-support.ts:299-305)", what)
+			return goSkip("%s needs a person in front of the DUT; no adapter can observe it (tc-cadmin-window-support.ts:282-288)", what)
 		}
 	}
 	s := func(n string, line int, title, pics string, run func(th *goTH) error) goStep {
@@ -1043,10 +1054,10 @@ func caseCADMIN118() goCertCase {
 	const windowPics = "CADMIN.C.C01.Tx"
 	var (
 		dut, cr2, cr3 cadminRole
-		names         *discovery.Names
 		pending       *cadminWindow
 		cr2Index      uint8
 		cr2Instance   string
+		cr2Live       *mdnsControl
 		removed       *client.Node
 	)
 	open := func(th *goTH) error {
@@ -1076,11 +1087,7 @@ func caseCADMIN118() goCertCase {
 		finalize: func(th *goTH) { decommissionAll(th, &dut, &cr2, &cr3) },
 		steps: []goStep{
 			s("1", 724, "DUT_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
-				var err error
-				if names, err = th.names(); err != nil {
-					return err
-				}
-				_, err = commissionThrough(th, &dut, "dut_cr1", "DUT_CR1", th.dut.info.manualCode, true)
+				_, err := commissionThrough(th, &dut, "dut_cr1", "DUT_CR1", th.dut.info.manualCode, true)
 				return err
 			}),
 			s("2", 741, "DUT_CR1 opens a commissioning window using BCM", windowPics, open),
@@ -1113,6 +1120,13 @@ func caseCADMIN118() goCertCase {
 					return fmt.Errorf("th_cr2's fabricIndex was %d, not the plan's assumed %d", cr2Index, expectedCR2Index)
 				}
 				cr2Instance = cr2.instance()
+				// Step 7's check that TH_CR2's instance answers before the
+				// removal, the control of step 10's absence check (cr2Live,
+				// tc-cadmin-support.ts:864-870 at effbe2151).
+				var err error
+				if cr2Live, err = th.operationalPresent(cr2Instance, 20*time.Second); err != nil {
+					return fmt.Errorf("TH_CR2's operational record before the removal: %w", err)
+				}
 				from := mark(th)
 				r, err := th.invoke(dut.node, cmdPath(0, operationalcredentials.ClusterID, operationalcredentials.CmdRemoveFabric),
 					operationalcredentials.RemoveFabricRequest{FabricIndex: datatype.FabricIndex(cr2Index)}, false, client.InvokeOptions{})
@@ -1177,11 +1191,11 @@ func caseCADMIN118() goCertCase {
 			}),
 			s("10", 931, "Verify TH_CE is discoverable over DNS-SD with 2 operational records", "", func(th *goTH) error {
 				for _, r := range []*cadminRole{&dut, &cr3} {
-					if err := th.awaitOperational(names, r.instance(), true, 20*time.Second); err != nil {
+					if _, err := th.operationalPresent(r.instance(), 20*time.Second); err != nil {
 						return err
 					}
 				}
-				if err := th.awaitOperational(names, cr2Instance, false, 10*time.Second); err != nil {
+				if err := th.operationalAbsent(cr2Instance, cr2Live, 10*time.Second); err != nil {
 					return err
 				}
 				th.note("%s and %s advertised, %s withdrawn", dut.instance(), cr3.instance(), cr2Instance)
@@ -1280,7 +1294,7 @@ func caseDGWIFI32() goCertCase {
 					return err
 				}
 				// commissionThStep through commissionChecked (tc-dd-support.ts
-				// :169-181): the TH's completion line.
+				// :170-182): the TH's completion line.
 				if _, err := awaitTHLine(th, from, ddCommissioningLogTimeout, logCommissioned); err != nil {
 					return err
 				}
@@ -1427,11 +1441,11 @@ func caseDD19() goCertCase {
 		steps: []goStep{
 			{n: "0", line: 28, title: "Precondition: the DUT uses the discriminator a Manual Pairing Code names", run: func(th *goTH) error {
 				p := thElevenDigitParts(th)
-				p.discriminator ^= ddDiscriminatorMSB // DISCRIMINATOR_MSB (tc-dd-support.ts:1152)
+				p.discriminator ^= ddDiscriminatorMSB // DISCRIMINATOR_MSB (tc-dd-support.ts:1153)
 				return d.giveUp(th, mustManual(th, p), "No device commissioned from a manual code naming a discriminator no device advertises")
 			}},
 			{n: "1", line: 47, title: "Provide the TH's Manual Pairing Code to the DUT", run: func(th *goTH) error {
-				// thPrintedManualCode (tc-dd-support.ts:1046-1061): the code the
+				// thPrintedManualCode (tc-dd-support.ts:1047-1062): the code the
 				// TH printed, the daemon's banner.
 				return d.commission(th, th.dut.info.manualCode)
 			}},
@@ -1461,7 +1475,7 @@ func caseDD22() goCertCase {
 			{n: "3.a", line: 57, title: "TH publishes Wi-Fi PAF", na: ddNoRadio("Wi-Fi PAF")},
 			{n: "3.b", line: 70, title: "DUT starts Wi-Fi PAF scan", na: ddNoRadio("Wi-Fi PAF")},
 			{n: "6", line: 76, title: "DUT performs service discovery using DNS-SD", run: func(th *goTH) error {
-				// recordDiscoveredTh (tc-dd-support.ts:1288-1321): the DUT
+				// recordDiscoveredTh (tc-dd-support.ts:1289-1322): the DUT
 				// looks for the TH's long discriminator and must report a node
 				// with the TH's instance, discriminator, vendor and product.
 				qr, err := gocontroller.ParsePairingCode(thQR(th))
@@ -1497,11 +1511,7 @@ func caseDD22() goCertCase {
 				}
 				th.note("%s", detail)
 				// recordCommissionable (:1227-1234).
-				names, err := th.names()
-				if err != nil {
-					return err
-				}
-				if _, err := th.commissionable(names, th.dut.info.discriminator, th.dut.info.port, ddMDNSTimeout); err != nil {
+				if _, err := th.commissionable(th.dut.info.discriminator, th.dut.info.port, ddMDNSTimeout); err != nil {
 					return fmt.Errorf("TH advertising as commissionable: %w", err)
 				}
 				return nil
@@ -1628,7 +1638,7 @@ func caseDD35() goCertCase {
 				}
 				addr, _ := d.node.PeerAddress()
 				instance := operationalInstance(d.ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
-				if err := th.awaitOperational(d.names, instance, true, ddMDNSTimeout); err != nil {
+				if _, err := th.operationalPresent(instance, ddMDNSTimeout); err != nil {
 					return err
 				}
 				th.note("the TH advertises %s, the operational instance the DUT's discovery looks for", instance)

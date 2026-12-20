@@ -104,7 +104,7 @@ func (r *icdRun) waitFor(th *goTH, checkIn bool, from int, d time.Duration) (icd
 	return found, at, nil
 }
 
-// commission is step 0's commissionChecked (tc-dd-support.ts:137-162)
+// commission is step 0's commissionChecked (tc-dd-support.ts:138-163)
 // with the TH's passcode and discriminator, as the QR code names them,
 // and the DUT's default subscription up — which a registration needs
 // (IcdClient.register, controller/client/icd.go Register).

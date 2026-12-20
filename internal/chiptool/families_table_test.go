@@ -70,10 +70,10 @@ var controllerRoleCases = map[string]gap{
 
 // pythonDriven is the row of a case matter.js runs as chip's own Python
 // script, its controller answering the script's prompts
-// (packages/testing/src/chip/cert/prompt-driven-python-test.ts:41,
+// (packages/testing/src/chip/cert/prompt-driven-python-test.ts:47,
 // PromptDrivenPythonTest); script names the TS line and the script.
 func pythonDriven(script string) gap {
-	return gap{class: classNotSupported, reason: "controller role: matter.js drives chip's python script (prompt-driven-python-test.ts:41), the DUT answering its prompts — not ported (" + script + ")"}
+	return gap{class: classNotSupported, reason: "controller role: matter.js drives chip's python script (prompt-driven-python-test.ts:47), the DUT answering its prompts — not ported (" + script + ")"}
 }
 
 // requestorServed is the row of a WEBRTCR case now that the controller
@@ -83,7 +83,7 @@ func pythonDriven(script string) gap {
 // at db91886c) through the prompt-driven Python runner; that runner is the
 // harness's follow-up, so the gap is the harness's (class (c)).
 func requestorServed(script string) gap {
-	return gap{class: classHarness, reason: "controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:41) — the prompt-driven runner is a follow-up (" + script + ")"}
+	return gap{class: classHarness, reason: "controller role, served since phase 37 (controller.Config.Camera): matter.js drives chip's python script with chip-camera-app as TH_SERVER and the DUT as requestor (tc-webrtcr-support.ts:139-145, prompt-driven-python-test.ts:47) — the prompt-driven runner is a follow-up (" + script + ")"}
 }
 
 // gap is one case of a family that is not run, with its class and reason.
@@ -512,10 +512,13 @@ var chipFamilies = []family{
 	{
 		name: "CNET",
 		// The Wi-Fi cases the descriptor gates on CNET.S.F00 are not
-		// applicable through the PICS; these carry no gate at all
-		// (matter.js test/core/CNET.test.ts excludes the same set). This
-		// run is the Ethernet composition, which declares no Wi-Fi feature;
-		// the Wi-Fi composition runs them as CNETWIFI below.
+		// applicable through the PICS; these carry no gate at all. matter.js
+		// cuts the set differently (test/core/CNET.test.ts:8-31): it leaves
+		// out only 4.23 and 4.11.provisional, its CHIP commit's name for
+		// 4.11, and runs 4.1, 4.9, 4.15, 4.16, 4.25, 4.26, 4.27 and 4.29
+		// with --endpoint 0, where they skip themselves. This run is the
+		// Ethernet composition, which declares no Wi-Fi feature; the Wi-Fi
+		// composition runs them as CNETWIFI below.
 		exclude: map[string]gap{
 			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case has no PICS gate; the Wi-Fi composition's row is CNETWIFI/4.11, (c) harness (two real access points)", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.25, where it skips itself (no per-device credentials)", true},
@@ -526,8 +529,9 @@ var chipFamilies = []family{
 		args: map[string][]string{
 			// These cases' endpoint matchers need --endpoint before they
 			// can skip themselves ("The --endpoint flag is required for
-			// this test"; matter.js test/core/CNET.test.ts passes it to
-			// 4.29). NetworkCommissioning lives on the root node.
+			// this test"; matter.js test/core/CNET.test.ts:28-31 passes it
+			// to eight cases, these four among them). NetworkCommissioning
+			// lives on the root node.
 			"4.25": {"--endpoint", "0"},
 			"4.26": {"--endpoint", "0"},
 			"4.27": {"--endpoint", "0"},
@@ -870,7 +874,7 @@ var chipFamilies = []family{
 	{
 		name: "PWRTL", deviceType: dtElectricalSensor,
 		exclude: map[string]gap{
-			"2.2": {classNotSupported, "TC-PWRTL-2.2 needs PowerTopology's ElectricalCircuit feature (has_feature(kElectricalCircuit), TC_PWRTL_2_2.py:76 at 6170af84), which the model at the matter.js pin does not define (parity/schema.json PowerTopology: NODE, TREE, SET, DYPF); the case skips itself (matter.js test/core/PWRTL.test.ts excludes it for the same reason)", true},
+			"2.2": {classNotSupported, "TC-PWRTL-2.2 needs PowerTopology's ElectricalCircuit feature (has_feature(kElectricalCircuit), TC_PWRTL_2_2.py:76 at 6170af84), which the model at the matter.js pin does not define (parity/schema.json PowerTopology: NODE, TREE, SET, DYPF); the case skips itself (matter.js test/core/PWRTL.test.ts:13-14 leaves out only PWRTL/2.2/run2, for another reason: it targets an all-devices-app device type that matter.js does not implement)", true},
 		},
 	},
 	// EGC: ElectricalGridConditions on the energy tariff
