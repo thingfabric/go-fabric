@@ -32,9 +32,9 @@ import (
 // The AtomicRequest request types (the RequestTypeEnum of the global
 // AtomicRequest command, thermostat AtomicRequest field 0).
 const (
-	atomicBeginWrite    uint8 = 0
-	atomicCommitWrite   uint8 = 1
-	atomicRollbackWrite uint8 = 2
+	atomicBeginWrite    = tdef.AtomicRequestTypeBeginWrite
+	atomicCommitWrite   = tdef.AtomicRequestTypeCommitWrite
+	atomicRollbackWrite = tdef.AtomicRequestTypeRollbackWrite
 )
 
 // maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js
@@ -391,7 +391,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 	// (:187-193).
 	path, _ := im.CommandPathFromContext(ctx)
 	command := contract.StatusSuccess
-	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, 0, len(req.AttributeRequests))
+	statuses := make([]tdef.AtomicAttributeStatusStruct, 0, len(req.AttributeRequests))
 	for _, attr := range req.AttributeRequests {
 		status := contract.StatusSuccess
 		a := tdef.Definition.Attribute(attr)
@@ -410,7 +410,7 @@ func (s *ThermostatServer) beginWrite(ctx context.Context, req tdef.AtomicReques
 		if status != contract.StatusSuccess {
 			command = contract.StatusFailure
 		}
-		statuses = append(statuses, tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: status})
+		statuses = append(statuses, tdef.AtomicAttributeStatusStruct{AttributeId: attr, StatusCode: status})
 	}
 	if command != contract.StatusSuccess {
 		return tdef.AtomicResponse{StatusCode: command, AttributeStatus: statuses}, nil
@@ -436,9 +436,9 @@ func (s *ThermostatServer) rollbackWrite(ctx context.Context, req tdef.AtomicReq
 		return nil, err
 	}
 	st.close()
-	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, 0, len(st.attrs))
+	statuses := make([]tdef.AtomicAttributeStatusStruct, 0, len(st.attrs))
 	for _, attr := range st.attrs {
-		statuses = append(statuses, tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess})
+		statuses = append(statuses, tdef.AtomicAttributeStatusStruct{AttributeId: attr, StatusCode: contract.StatusSuccess})
 	}
 	return tdef.AtomicResponse{StatusCode: contract.StatusSuccess, AttributeStatus: statuses}, nil
 }
@@ -467,9 +467,9 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 	// peer's own Presets or Schedules write is not under s.op and could
 	// otherwise replace a value between the checks and the store.
 	unit := st.snapshot()
-	statuses := make([]tdef.AtomicResponseAttributeStatusEntry, len(req.AttributeRequests))
+	statuses := make([]tdef.AtomicAttributeStatusStruct, len(req.AttributeRequests))
 	for i, attr := range req.AttributeRequests {
-		statuses[i] = tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess}
+		statuses[i] = tdef.AtomicAttributeStatusStruct{AttributeId: attr, StatusCode: contract.StatusSuccess}
 	}
 	run := func(step string, fn func(attr datatype.AttributeID, v any) error) bool {
 		ok := true
@@ -527,7 +527,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 // each of them" (AtomicWriteHandlerTest.ts:489-515 "discards a valid
 // Presets write when the Schedules write fails"; W3-clua1-02). The
 // caller holds s.op; unit is the commit's snapshot of the staged values.
-func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []datatype.AttributeID, statuses []tdef.AtomicResponseAttributeStatusEntry) bool {
+func (s *ThermostatServer) commitAll(ctx context.Context, unit atomicStaged, attrs []datatype.AttributeID, statuses []tdef.AtomicAttributeStatusStruct) bool {
 	s.mu.RLock()
 	prevPresets := deepcopy.Each(s.presets)
 	prevSchedules := deepcopy.Each(s.schedules)

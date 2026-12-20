@@ -62,8 +62,8 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []tdef.Sche
 // raised by this module's host ports (W3-clua1-02).
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
-	status := func(attr datatype.AttributeID, code contract.Status) tdef.AtomicResponseAttributeStatusEntry {
-		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: code}
+	status := func(attr datatype.AttributeID, code contract.Status) tdef.AtomicAttributeStatusStruct {
+		return tdef.AtomicAttributeStatusStruct{AttributeId: attr, StatusCode: code}
 	}
 
 	t.Run("a refused Schedules commit restores the committed Presets", func(t *testing.T) {

@@ -44,8 +44,8 @@ func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 	stage(t, s, tdef.AttrPresets, s.Presets()[:1])
 	stage(t, s, tdef.AttrSchedules, []tdef.ScheduleStruct{})
 	wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
-		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrPresets, StatusCode: contract.StatusSuccess},
-		tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusInvalidInState})
+		tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrPresets, StatusCode: contract.StatusSuccess},
+		tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusInvalidInState})
 }
 
 // activatingSchedulePort sets the active handle from the host while a
@@ -107,7 +107,7 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	s.SetEndpoint(1)
 	port.s, port.handle = s, []byte{0x01}
 	schedules := []datatype.AttributeID{tdef.AttrSchedules}
-	ok := tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusSuccess}
+	ok := tdef.AtomicAttributeStatusStruct{AttributeId: tdef.AttrSchedules, StatusCode: contract.StatusSuccess}
 
 	// The commit drops schedule 01; the port activates it meanwhile.
 	atomicAs(t, s, atomicBeginWrite, schedules)
