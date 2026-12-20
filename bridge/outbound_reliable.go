@@ -568,8 +568,8 @@ const unsecuredEntryLimit = 16
 // ([Bridge.sigma1BeganHandshake], [Bridge.sigma3Handled]); and a PASE reply whose slot
 // nobody takes over, since [pasePairingTimeout] is looked at by the next
 // PBKDFParamRequest only. The value is [pasePairingTimeout]'s — matter.js's
-// PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:33
-// at db91886c) — applied to every message of the unsecured session; the
+// PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:35
+// at effbe2151) — applied to every message of the unsecured session; the
 // rule itself is this module's own.
 const unsecuredEntryLifetime = 60 * time.Second
 

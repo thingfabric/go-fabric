@@ -162,7 +162,7 @@ unit removes the line with the row.
 | BD-Matter-BTP-HandshakeTimerFromAccept | `BlenoBleServer.ts:189-193` at `db91886c`: the `accept` handler records the client address and updates the RSSI, and starts no timer (presence: the handler's last two statements and its close); the timer starts at the handshake request (`:258`), as `BleConsts.ts:56` says (presence) | `packages/nodejs-ble/src/BlenoBleServer.ts`<br>`packages/protocol/src/ble/BleConsts.ts` | `"            this.clientAddress = clientAddress;\n            Bleno.updateRssi();\n        });"`<br>`"timer starts when receives handshake request & waits for a subscription request on c2"` | this module's own rule (review II, owner decision 31): the handshake timer runs from the accept and stops only once a session exists; a kept handshake request that opens no session drops the connection. connectedhomeip's peripheral was not read (unverified) | no |
 | BD-Matter-ChunkWaitsBounded | `InteractionMessenger.ts:840-845` at `db91886c`: a report chunk is sent and the interaction waits for the peer's StatusResponse (`waitForSuccess`, `:222-228`), with no count over a session's waiting interactions at these lines (presence: the wait) | `packages/protocol/src/interaction/InteractionMessenger.ts` | `"await this.waitForSuccess(\"DataReport\", { timeout: waitForAck ? undefined : Millis(500) });"` | this module's own rule (review II, R2-P1-req2-01): a session holds at most 4 interactions waiting for a chunk's StatusResponse, the request beyond is answered Busy, and a wait ends with its session, the bridge's Stop and its priming subscription. connectedhomeip at `6170af84` is the comparison for the number, not the source: its node-wide pools of command and write handlers are 4 each (`src/lib/core/CHIPConfig.h:922`, `:992`) | no |
 | BD-Matter-ChunkWaitsSharedByFabric | `ExchangeManager.ts:63` at `db021da0`: matter.js bounds a secure session at 30 exchanges and closes the least recently active above that (`:584-595`) (presence); that it has no share per fabric is inferred — the only bound found, not searched exhaustively | `packages/protocol/src/protocol/ExchangeManager.ts` | `"const MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30;"` | connectedhomeip at `6170af84`: `src/app/InteractionModelEngine.h:113-116` (at least 3 subscriptions and 1 read a fabric), `:674-687` (the reservation and its asserts); the per-fabric share of the chunk waits and its numbers are this module's own (owner decision 245) | no |
-| BD-Matter-MdnsTruncatedQueryBounds | `MdnsServer.ts:61` at `db91886c`: `#truncatedQueryCache` is a map without a size limit (presence); `#prepareMessage` spreads the held queries, answers and additional records with the new ones (`:519-527`) and starts a new 400–500 ms timer for every continuation that still carries TC (`:538-545`) | `packages/protocol/src/mdns/MdnsServer.ts` | `"    readonly #truncatedQueryCache = new Map<string, { message: MdnsSocket.Message; timer: Timer }>();"` | this module's own rule (review II, R2-P1-net-01): the wait runs from the first packet, 32 packets, 64 questions, only the known answers that suppress an own record, 64 held queries; at every bound the query is answered with what arrived. connectedhomeip was not read for truncated queries (unverified) | no |
+| BD-Matter-MdnsTruncatedQueryBounds | `MdnsServer.ts:65-68` at `effbe2151`: `#truncatedQueryCache` is a map without a size limit (presence); `#prepareMessage` spreads the held queries, answers and additional records with the new ones (`:529-537`) and counts no packet or question; the wait alone is bounded, at 2 s after the first part (`:36-37`, `:548-550`; narrowed at the lift to `effbe2151`) | `packages/protocol/src/mdns/MdnsServer.ts` | `"    readonly #truncatedQueryCache = new Map<\n        string,\n        { message: MdnsSocket.Message; firstPartAt: Timestamp; timer: Timer }\n    >();"` | this module's own rule (review II, R2-P1-net-01): 32 packets, 64 questions, only the known answers that suppress an own record, 64 held queries; at every bound the query is answered with what arrived. The wait follows matter.js since `effbe2151`. connectedhomeip was not read for truncated queries (unverified) | no |
 | BD-Matter-StoreEraseScrub | `SqliteStorageDriver.ts:206-209` at `db021da0`: the driver clears a context with a plain `DELETE` (presence; one key at `:200-204`, everything at `clearOnInit`, `:305`); a search for `VACUUM` and `secure_delete` under `packages/nodejs/src/storage` finds no line | `packages/nodejs/src/storage/sqlite/SqliteStorageDriver.ts` | `"      DELETE FROM ${this.tableName} WHERE\n        context=$context OR context GLOB $contextGlob"` | this module's own mechanism (review II, R2-P1-misc-01, R2-P1-dr-rest-02): after the deletes a `VACUUM` and a truncating checkpoint, so none of the erased bytes stay in the database, its `-wal` or its `-shm`; `ErrScrubIncomplete` when the scrub does not finish. connectedhomeip's stores were not read (unverified) | no |
 | BD-Matter-ReservedLocalIDs | `Peers.ts:960` at `db021da0`: a client node takes the caller's `options.id` or an allocated one (presence), and `allocateId` returns the counter's next value (`ClientNodeStores.ts:77-81`), a counter kept ahead of the persisted `peerN` ids only (`:47-54`) | `packages/node/src/node/client/Peers.ts` | `"id: options.id ?? this.#owner.owner.env.get(ServerNodeStore).clientStores.allocateId(),"` | this module's own rule (review II, R2-P1-ctl-01): a caller-chosen id is reserved as a stored one is, and an allocation skips an id a node holds | no |
 | BD-Matter-Controller-UnsecuredSessionsBounded | `SessionManager.ts:257` at `db021da0`: the unsecured sessions are a map with no count over it (presence), one session for every unsecured request that names a new initiator node id (`ExchangeManager.ts:312-328`); a session an inbound message created is closed after that message unless an exchange holds it (`ExchangeManager.ts:245-257`) | `packages/protocol/src/session/SessionManager.ts` | `"    readonly #unsecuredSessions = new Map<NodeId, UnsecuredSession>();"` | this module's device-side bound on the controller (review II, R2-P2-alloc-02, owner decision 45): 256 sessions that unauthenticated peers opened, the number of the bridge's `maxUnsecuredWindows`; the next one closes the oldest. connectedhomeip at `6170af84` is the comparison, not the source: a pool of 4 rotated by least recent use (`src/lib/core/CHIPConfig.h:768-777`, `src/transport/UnauthenticatedSessionTable.h:341-355`) | no |
@@ -174,7 +174,7 @@ unit removes the line with the row.
 | BD-Matter-Controller-ReportAssemblyBounded | `InteractionMessenger.ts:1281` and `:1290` at `db91886c`: the chunks of an invoke response are collected in one array until the chunk without MoreChunkedMessages, with no count or size over it (presence); a read's reports are handed on chunk by chunk instead (`readDataReports`, `:1025-1062`) | `packages/protocol/src/interaction/InteractionMessenger.ts` | `"                allInvokeResponses.push(...response.invokeResponses);"` | this module's own rule (review II, R2-P2-alloc-05, owner decision 45): the report chunks the interactions of one session hold are bounded, by default at 2 MiB of message payload — a number chosen without a source, which a host replaces with `controller.Config.MaxReportBytesPerSession` (owner decision 48); the chunk beyond is answered ResourceExhausted. connectedhomeip was not read (unverified) | no |
 | BD-Matter-Controller-DclListingBounded | `DclClient.ts:70-86` at `db91886c`: `#fetchPaginatedJson` appends every page's items to one array for as long as the answer names a next key, with no count of pages, no size over the items and no count of them (presence) | `packages/protocol/src/dcl/DclClient.ts` | `"                allItems.push(...items);"` | this module's own rule (review II, R2-P2-alloc-08, R2-P2-dr-ctl-03): one listing holds at most 64 MiB of its items' wire bytes and at most 65 536 items, both numbers chosen without a source, beside the bounds on one answer and on the pages. connectedhomeip was not read (unverified) | no |
 | BD-Matter-CASE-RemovedFabricRefusedAtCompletion | `CaseServer.ts:237` at `db91886c` resolves the fabric while it answers Sigma1 — a fabric being deleted is refused there (`FabricManager.ts:360-362`) — and `:314-327` creates the session with that fabric after Sigma3's checks, with no look at the fabric's state in between (presence: the signature check followed by the session's creation, `:307-309`) | `packages/protocol/src/session/case/CaseServer.ts` | `"        await crypto.verifyEcdsa(PublicKey(peerPublicKey), peerSignatureData, new EcdsaSignature(peerSignature));\n\n        // All good! Create a secure session"` | this module's own rule (review II, R2-P2-sess-05, R2-P2-fabric-09): the session of a CASE handshake whose fabric was removed while it ran is not opened, as responder or initiator. connectedhomeip was not read (unverified) | no |
-| BD-Matter-Camera-FabricRemovalEndsStreams | `WebRtcTransportProviderServer.ts:14` and `PushAvStreamTransportServer.ts:14` at `db91886c` are empty subclasses (absence: the class lines), and `WebRtcTransportRequestorServer.ts:48-390` reacts to no fabric's deletion (absence: the whole class body); the node strips a removed fabric's entries from the three fabric-sensitive lists (`FabricScopedDataHandler.ts:41-73`, on `fabrics.events.deleting`, `ServerEnvironment.ts:188-196`) and tells no stream | `packages/node/src/behaviors/web-rtc-transport-provider/WebRtcTransportProviderServer.ts`<br>`packages/node/src/behaviors/push-av-stream-transport/PushAvStreamTransportServer.ts`<br>`packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts` | `"export class WebRtcTransportProviderServer extends WebRtcTransportProviderBehavior {}"`<br>`"export class PushAvStreamTransportServer extends PushAvStreamTransportBehavior {}"`<br>`class WebRtcTransportRequestorServer` | this module's own rule (review II, R2-P2-fabric-04): a removed fabric's WebRTC sessions and push transports end through the host's ports, a session with the end reason UnknownReason (12), a value chosen because no reference names one. connectedhomeip at `6170af84`: a search of its three servers' directories finds no fabric-removal handler; an application's delegate was not read (unverified) | no |
+| BD-Matter-Camera-FabricRemovalEndsStreams | `WebRtcTransportProviderServer.ts:14` and `PushAvStreamTransportServer.ts:14` at `db91886c` are empty subclasses (absence: the class lines), and `WebRtcTransportRequestorServer.ts:48-389` reacts to no fabric's deletion (absence: the whole class body); the node strips a removed fabric's entries from the three fabric-sensitive lists (`FabricScopedDataHandler.ts:41-73`, on `fabrics.events.deleting`, `ServerEnvironment.ts:188-196`) and tells no stream | `packages/node/src/behaviors/web-rtc-transport-provider/WebRtcTransportProviderServer.ts`<br>`packages/node/src/behaviors/push-av-stream-transport/PushAvStreamTransportServer.ts`<br>`packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts` | `"export class WebRtcTransportProviderServer extends WebRtcTransportProviderBehavior {}"`<br>`"export class PushAvStreamTransportServer extends PushAvStreamTransportBehavior {}"`<br>`class WebRtcTransportRequestorServer` | this module's own rule (review II, R2-P2-fabric-04): a removed fabric's WebRTC sessions and push transports end through the host's ports, a session with the end reason UnknownReason (12), a value chosen because no reference names one. connectedhomeip at `6170af84`: a search of its three servers' directories finds no fabric-removal handler; an application's delegate was not read (unverified) | no |
 | BD-Matter-Camera-LostRequestorEndsSessions | `WebRtcTransportProviderServer.ts:14` at `db91886c` is the empty subclass (absence: the class line) | `packages/node/src/behaviors/web-rtc-transport-provider/WebRtcTransportProviderServer.ts` | `"export class WebRtcTransportProviderServer extends WebRtcTransportProviderBehavior {}"` | this module's own rule (review II, #590 item 2, owner decisions 611, 612, 630-634). connectedhomeip's camera app at `6170af84` ends a WebRTC session on the media plane only: when the WebRTC peer connection closes (`OnConnectionStateChanged`, `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:1157-1187`: `CleanupSession` and the provider's `RemoveSession`, `:1183`, no End sent) and at a 30 s timer from the offer (`kConnectionTimeoutSeconds` `:40`; `StartConnectionTimer` `:306`, `:527`; `HandleConnectionTimeout` `:1408-1420`, `CleanupSession` `:1419`); nothing in chip's camera app or its WebRTC / PushAV servers ends a WebRTC session on the CASE session's release, the peer's loss or a fabric's removal | no |
 | BD-chip-Camera-EndRemovesSessionWhenUnreachable | `WebRtcTransportProviderServer.ts:14` at `db91886c` is the empty subclass (absence: the class line) | `packages/node/src/behaviors/web-rtc-transport-provider/WebRtcTransportProviderServer.ts` | `"export class WebRtcTransportProviderServer extends WebRtcTransportProviderBehavior {}"` | connectedhomeip's camera app at `6170af84` (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:999-1000`, `:1157-1187`, `RemoveSession` `:1183`), and this module's own rule where the requestor is unreachable, where the camera app only logs (`:1014-1019`; review II, issue #596 A, owner decisions 654, 663) | no |
 | BD-Matter-Controller-UnsecuredSessionOneHandshake | `SecureChannelProtocol.ts:146-148` at `db021da0`: every Sigma1 that opens an exchange is handed to the CASE server (presence), which starts a handshake for it without a look at what its session already carries (`CaseServer.ts:61-64`); the PASE server ignores a new exchange while a pairing is in progress (`PaseServer.ts:80-86`) | `packages/protocol/src/securechannel/SecureChannelProtocol.ts`<br>`packages/protocol/src/session/case/CaseServer.ts` | `"            case SecureMessageType.Sigma1:\n                await this.#caseCommissioner.onNewExchange(exchange);"`<br>`"const messenger = new CaseServerMessenger(exchange);"` | this module's own rule (review II, R2-P2-dr-ctl-04, owner decision 45): a session an unauthenticated peer opened on the controller holds one exchange that a Sigma1 opened — the device side's rule for a second PASE handshake; a further Sigma1 is answered Busy as connectedhomeip answers it (`src/protocols/secure_channel/CASEServer.cpp:85`, `:99-122` at `6170af84`; review II, R2-P6-par-2902, owner decision 205); `CaseServer.ts:61-64` gives every exchange its own handler, with no bound and no Busy | no |
@@ -8423,32 +8423,41 @@ real central. Review II, R2-P0-bound-E05. Pinned by
 closes when matter.js bounds the messages of a BTP session it has not
 finished.
 
-### BD-Matter-BTP-WindowZeroRefused — a BTP handshake that states a window size of 0 is refused on both roles
+### BD-Matter-BTP-WindowZeroRefused — a BTP handshake request that states a window size of 0 is refused
 
-matter.js accepts the value: its peripheral answers with
+Narrowed at the pin lift to `effbe2151` (matter.js 16c5548d6): the central
+half now equals matter.js, whose `createAsCentral` refuses a response with
+a selected window of 0 and one whose segment size falls below
+`MINIMUM_BTP_SEGMENT_SIZE` = 6 with a `BtpProtocolError`
+(`packages/protocol/src/ble/BtpSessionHandler.ts:197-204`,
+`packages/protocol/src/ble/BleConsts.ts:36-37` at `effbe2151`); `NewCentral`
+refuses both with a `*ProtocolError` (`MinimumBTPSegmentSize`), ported as
+`transport/btp:TestBtpSessionCentralHandshakeRefusals`. What remains is the
+peripheral: matter.js answers a request that states window 0 with
 `Math.min(MatterBle.BTP_MAXIMUM_WINDOW_SIZE, clientWindowSize)`
-(`packages/protocol/src/ble/BtpSessionHandler.ts:123` at `db91886c`), which
-is 0 for a request that states 0, and its central hands the response's
-`windowSize` to the session unchecked (`:180-191`). What a matter.js session
-with a window of 0 then does was not traced (unverified). connectedhomeip
-refuses on both roles — `VerifyOrReturnError(req.mWindowSize > 0,
-CHIP_ERROR_INVALID_ARGUMENT)` for the request (`src/ble/BLEEndPoint.cpp:1014`
-at `6170af84`) and the same for the response (`:1081`) — and the error
-closes the end point (`:1151-1152`, `:1160-1169`, `:1294-1297`).
-`transport/btp` follows connectedhomeip: `NewPeripheral` writes no response,
-calls the disconnect callback and returns a `*ProtocolError`; `NewCentral`
-returns a `*ProtocolError` and its callers drop the connection
+(`BtpSessionHandler.ts:130` at `effbe2151`), which is 0. connectedhomeip
+refuses it — `VerifyOrReturnError(req.mWindowSize > 0,
+CHIP_ERROR_INVALID_ARGUMENT)` (`src/ble/BLEEndPoint.cpp:1014` at
+`6170af84`) — and the error closes the end point (`:1160-1169`,
+`:1294-1297`). `NewPeripheral` follows connectedhomeip: it writes no
+response, calls the disconnect callback and returns a `*ProtocolError`
 (`transport/btp/session.go`). Deliberate: a peer whose window is 0 can never
 be sent a packet, and the device is a BLE peripheral since ADR 0031 (owner
-decision 1 of review II, W1-wire-07). One difference from connectedhomeip in
-*when*: it refuses on the write of the request ("a peripheral receiving a
-capabilities request write", `:1154-1160`), where this module parses the
-kept request at the subscription, as matter.js does
-(`packages/nodejs-ble/src/BlenoBleServer.ts:258-263`, `:299`). Pinned by
-`transport/btp:TestBtpSessionRefusesZeroWindowRequest`,
-`TestBtpSessionRefusesZeroWindowResponse`, `TestAcceptRefusesZeroWindow`
-and, for a window of 1 on both roles, `TestBtpSessionAcceptsSmallestWindow`.
-Retire when matter.js refuses a window of 0.
+decision 1 of review II, W1-wire-07). Who closes differs in placement only:
+matter.js's factories no longer disconnect on a rejection and leave it to
+the caller (`BtpSessionHandler.ts:114-116` for the peripheral,
+`:168-171` for the central, at `effbe2151`), where
+`NewPeripheral` calls the disconnect callback itself (for this refusal and
+for a request without a shared version); the connection is closed either
+way. One difference from connectedhomeip in *when*: it refuses on the write
+of the request ("a peripheral receiving a capabilities request write",
+`:1154-1160`), where this module parses the kept request at the
+subscription, as matter.js does
+(`packages/nodejs-ble/src/BlenoBleServer.ts:258-263`, `:299` at
+`db91886c`). Pinned by `transport/btp:TestBtpSessionRefusesZeroWindowRequest`,
+`TestAcceptRefusesZeroWindow` and, for a window of 1 on both roles,
+`TestBtpSessionAcceptsSmallestWindow`. Retire when matter.js refuses a
+request window of 0.
 
 ### BD-chip-StatusIB-EightBitStatus — the client-side decoders refuse a StatusIB status that does not fit 8 bits
 
@@ -8707,27 +8716,34 @@ matter.js has no such resource — a wait is a promise on its event loop — and
 
 ### BD-Matter-MdnsTruncatedQueryBounds — a truncated mDNS query and its continuations are bounded
 
-matter.js merges a truncated query with its continuations without a
-bound: `#prepareMessage` spreads the held queries, answers and additional
+matter.js merges a truncated query with its continuations bounded in time
+only: `#prepareMessage` spreads the held queries, answers and additional
 records with the new ones
-(`packages/protocol/src/mdns/MdnsServer.ts:519-527` at `db91886c`), starts
-a new 400–500 ms timer for every continuation that still carries TC
-(`:538-545`), and keeps the held queries in `#truncatedQueryCache`, a map
-without a size limit (`:61`). This module's responder (`mdns/answer.go`)
-counts the wait from the first packet — a continuation does not move it —
-completes a query at `maxTruncatedPackets` = 32 packets or at more than
-`maxTruncatedQuestions` = 64 questions, keeps of the known answers only
-those that suppress one of the interface's own records and none of the
-additional records, and holds at most `maxTruncatedQueries` = 64 truncated
-queries, answering the one beyond at once. At every bound the query is
-answered with what has arrived; nothing that arrived is dropped. The
-numbers are this module's own; connectedhomeip was not read for truncated
-queries (unverified). Reason: every dimension of the merge is the
+(`packages/protocol/src/mdns/MdnsServer.ts:529-537` at `effbe2151`), keeps
+the held queries in `#truncatedQueryCache`, a map without a size limit
+(`:65-68`), and counts neither packets nor questions. Its wait — narrowed
+at the lift to `effbe2151` (matter.js 6bb37615c) — is the one dimension it
+bounds: each part that keeps the TC bit set arms a 400–500 ms wait again,
+cut to what is left of `TRUNCATED_QUERY_MAX_WAIT` = 2 s since the first
+part (`:36-37`, `:548-557`). This module's responder (`mdns/answer.go`)
+follows that wait (`truncatedMaxWait`; ported as
+two truncated-wait cases of
+`mdns:TestMdnsServerUnknownNameQueryRejection`, as matter.js's describe
+block holds them) and keeps the rest of
+its own bounds: it completes a query at `maxTruncatedPackets` = 32 packets
+or at more than `maxTruncatedQuestions` = 64 questions, keeps of the known
+answers only those that suppress one of the interface's own records and
+none of the additional records, and holds at most `maxTruncatedQueries` =
+64 truncated queries, answering the one beyond at once. At every bound the
+query is answered with what has arrived; nothing that arrived is dropped.
+The numbers are this module's own; connectedhomeip was not read for
+truncated queries (unverified). Reason: every dimension of the merge is the
 sender's, and the sender is unauthenticated — before `8c19b9d4` one that
 kept the TC bit set held one ever-growing query alive (review II,
-R2-P1-net-01). Pinned by `mdns:TestTruncatedQueryBounds`; the limits are
-in `docs/guides/limits.md`. Register row above; the row closes when
-matter.js bounds a truncated query.
+R2-P1-net-01); a 2 s bound in time still lets it grow one query by every
+packet it sends within it. Pinned by `mdns:TestTruncatedQueryBounds`; the
+limits are in `docs/guides/limits.md`. Register row above; the row closes
+when matter.js bounds the size of a truncated query.
 
 ### BD-Matter-StoreEraseScrub — the factory reset's erase leaves none of the erased bytes in the database file
 

@@ -434,13 +434,12 @@ func TestGKMKeySetWriteEpochKeyLengthConstraint(t *testing.T) {
 
 // TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime pins the
 // MAX_64BIT_TIME handling: an EpochStartTime of 0xFFFFFFFFFFFFFFFF
-// disables its slot in the stored key set, the paired key nulled — after
-// the checks, which read the request as it came (see
-// TestParityMatterJS_KeySetWriteChecksBeforeTheSentinel). Slot 1 carrying
-// the sentinel with its key leaves a stored key set valid on slot 0 alone
-// — not a refusal, and not a stored key with a nonsensical start time.
-// Two slots carrying it are not ordered (EpochStartTime2 must exceed
-// EpochStartTime1) and are refused.
+// disables its slot, the paired key nulled — before the checks, which read
+// the disabled key set (see TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks).
+// Slot 1 carrying the sentinel with its key leaves a stored key set valid
+// on slot 0 alone — not a refusal, and not a stored key with a nonsensical
+// start time; slots 1 and 2 both carrying it are both absent, and the key
+// set is accepted as well.
 func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -449,10 +448,11 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 	req.GroupKeySet.EpochKey1 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
 	req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
 	both := req
+	both.GroupKeySet.GroupKeySetId = 8
 	both.GroupKeySet.EpochKey2 = spec.Nullable[[]byte]{Value: make([]byte, 16)}
 	both.GroupKeySet.EpochStartTime2 = spec.Nullable[uint64]{Value: 0xFFFFFFFFFFFFFFFF}
-	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, both); specserver.StatusOf(err) != contract.StatusInvalidCommand {
-		t.Fatalf("KeySetWrite with two slots at the sentinel: %v, want INVALID_COMMAND (not ordered)", err)
+	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, both); err != nil {
+		t.Fatalf("KeySetWrite with slots 1 and 2 disabled: %v, want it accepted", err)
 	}
 
 	if _, err := gkm.MatterInvoke(fabricCtx(1), 0x00, req); err != nil {

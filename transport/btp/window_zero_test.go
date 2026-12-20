@@ -7,9 +7,11 @@ import "testing"
 
 // A handshake that states a receive window of 0 is refused on both roles,
 // as connectedhomeip does (src/ble/BLEEndPoint.cpp:1014 for the request,
-// :1081 for the response, at 6170af84). matter.js takes the value as it
-// comes (packages/protocol/src/ble/BtpSessionHandler.ts:123, :180-191 at
-// db91886c), so these cases have no matter.js test to port.
+// :1081 for the response, at 6170af84). matter.js refuses the response
+// too (packages/protocol/src/ble/BtpSessionHandler.ts:197-199 at
+// effbe2151; its test is ported in session_parity_matterjs_test.go) but
+// answers the request with window 0 (:130), so the request case has no
+// matter.js test to port.
 
 // TestBtpSessionRefusesZeroWindowRequest: the peripheral answers no
 // request whose client window is 0 and drops the connection.
@@ -36,7 +38,7 @@ func TestBtpSessionRefusesZeroWindowResponse(t *testing.T) {
 		Disconnect: noDisconnect(t),
 		Message:    noMessage(t),
 	}, MaximumBTPMTU, Options{TimeSource: newFakeClock()})
-	wantProtocolError(t, err, "BTP handshake response states a window size of 0")
+	wantProtocolError(t, err, "BTP handshake response has a selected window size of 0")
 	if s != nil {
 		t.Fatal("a session was returned with the error")
 	}

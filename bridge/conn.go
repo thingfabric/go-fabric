@@ -251,7 +251,7 @@ type sessionsEndedNoter interface {
 
 // liveHandshakesLocked counts the handshakes in flight on r, dropping a
 // PASE hold older than [pasePairingTimeout], the bound after which the
-// single-active-PASE claim expires too (matter.js PaseServer.ts:33
+// single-active-PASE claim expires too (matter.js PaseServer.ts:35 at effbe2151
 // PASE_PAIRING_TIMEOUT). A CASE hold ends with its handshake — at the
 // latest at its record's deadline ([Bridge.sigma1DeadlineExpired]) — or with
 // the per-exchange CASE state's eviction ([Bridge.ForgetSigma1Replied]). The

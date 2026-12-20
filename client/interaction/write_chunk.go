@@ -4,7 +4,9 @@
 package interaction
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
@@ -257,47 +259,93 @@ func (c *writeChunker) done() []im.WriteRequest {
 	return c.chunks
 }
 
-// unversionReplacedAdds drops the DataVersion of the ADDs of a list whose
-// versioned REPLACE succeeded in an earlier chunk: the REPLACE moved the
-// version on (sendWriteCommand, :1283-1292).
-func unversionReplacedAdds(writes []im.AttributeWrite, replaced []im.ConcreteAttributePath) []im.AttributeWrite {
-	out := make([]im.AttributeWrite, len(writes))
-	for i, w := range writes {
-		if w.Path.ListAppend && w.HasDataVersion {
-			for _, p := range replaced {
-				if sameAttribute(p, w.Path) {
-					w.DataVersion, w.HasDataVersion = 0, false
+// versionedReplace is the status a versioned REPLACE of a list was
+// answered with.
+type versionedReplace struct {
+	path   im.ConcreteAttributePath
+	status im.StatusIB
+}
+
+// splitReplacedAdds splits a chunk's writes by the versioned REPLACEs
+// answered in earlier chunks: a versioned ADD of a list whose REPLACE
+// succeeded is sent without its DataVersion — the REPLACE moved the
+// version on —, one whose REPLACE failed is not sent and is answered with
+// the REPLACE's status, without Received — a REPLACE that fails for another
+// reason than the data version leaves the version unchanged, and a server
+// would append the ADDs to the old list. Mirrors matter.js
+// packages/protocol/src/interaction/InteractionMessenger.ts:sendWriteCommand
+// (:1360-1374 at effbe2151).
+func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) (send []im.AttributeWrite, notSent WriteStatuses) {
+	send = make([]im.AttributeWrite, 0, len(writes))
+	for _, w := range writes {
+		var replace *versionedReplace
+		if isVersionedListAdd(w) {
+			for i := range replaces {
+				if sameAttribute(replaces[i].path, w.Path) {
+					replace = &replaces[i]
 					break
 				}
 			}
 		}
-		out[i] = w
+		switch {
+		case replace == nil:
+			send = append(send, w)
+		case replace.status.Status == contract.StatusSuccess:
+			w.DataVersion, w.HasDataVersion = 0, false
+			send = append(send, w)
+		default:
+			s := WriteStatus{Path: w.Path, Status: replace.status.Status}
+			if replace.status.HasClusterStatus {
+				cs := replace.status.ClusterStatus
+				s.ClusterStatus = &cs
+			}
+			notSent = append(notSent, s)
+		}
 	}
-	return out
+	return send, notSent
 }
 
-// noteReplaced updates the lists whose versioned REPLACE succeeded, after
-// a chunk's statuses (:1300-1312): a versioned REPLACE followed by ADDs
-// ends its chunk, so its status is the last for its attribute.
-func noteReplaced(replaced []im.ConcreteAttributePath, sent []im.AttributeWrite, statuses []im.AttributeStatus) []im.ConcreteAttributePath {
+// noteReplaces records the status of each versioned REPLACE a chunk sent
+// (sendWriteCommand, :1394-1404 at effbe2151): a versioned REPLACE
+// followed by ADDs ends its chunk, so its status is the last for its
+// attribute, FAILURE when the response names none.
+func noteReplaces(replaces []versionedReplace, sent []im.AttributeWrite, statuses []im.AttributeStatus) []versionedReplace {
 	for _, w := range sent {
 		if w.Path.HasListIndex || w.Path.ListAppend || !w.HasDataVersion {
 			continue
 		}
-		for i, p := range replaced {
-			if sameAttribute(p, w.Path) {
-				replaced = append(replaced[:i], replaced[i+1:]...)
+		for i, r := range replaces {
+			if sameAttribute(r.path, w.Path) {
+				replaces = append(replaces[:i], replaces[i+1:]...)
 				break
 			}
 		}
+		status := im.StatusIB{Status: contract.StatusFailure}
 		for i := len(statuses) - 1; i >= 0; i-- {
 			if sameAttribute(statuses[i].Path, w.Path) {
-				if statuses[i].Status.Status == contract.StatusSuccess {
-					replaced = append(replaced, w.Path)
-				}
+				status = statuses[i].Status
 				break
 			}
 		}
+		replaces = append(replaces, versionedReplace{path: w.Path, status: status})
 	}
-	return replaced
+	return replaces
+}
+
+// endWrite sends the last WriteRequest of a chunked write without
+// AttributeDataIBs, so the peer ends the write and releases its
+// attributes. Every status of the write is known before, so the answer is
+// ignored, and so is an error such as a timeout. Mirrors matter.js
+// InteractionMessenger.ts:#endWrite (:1409-1428 at effbe2151).
+func endWrite(ctx context.Context, m *messenger, chunk im.WriteRequest, how im.RequestEncoding, log *slog.Logger) {
+	chunk.Writes = nil
+	payload, err := encodeWrite(chunk, how)
+	if err == nil {
+		if err = m.send(ctx, im.OpcodeWriteRequest, payload, 0); err == nil {
+			_, err = m.next(ctx, im.OpcodeWriteResponse, 0)
+		}
+	}
+	if err != nil {
+		log.DebugContext(ctx, "matter.controller.interaction.write_end_ignored", slog.Any("err", err))
+	}
 }
