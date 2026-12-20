@@ -231,6 +231,19 @@ func (a *assembler) emitAttributes(rd *im.ReportData) {
 			}
 			last = &next
 		}
+		// A SUCCESS status carries nothing for the consumer: it is dropped
+		// after its path took part in tag compression and before the open
+		// group is flushed, so it neither reaches the report nor splits a
+		// chunked list. Mirrors matter.js
+		// packages/protocol/src/action/client/InputChunk.ts:224-229 (at
+		// effbe2151).
+		if entry.Status.Status == contract.StatusSuccess {
+			a.log.Debug("matter.controller.interaction.success_status_ignored",
+				slog.Uint64("endpoint", uint64(resolved.path.Endpoint)),
+				slog.Uint64("cluster", uint64(resolved.path.Cluster)),
+				slog.Uint64("attribute", uint64(resolved.path.Attribute)))
+			continue
+		}
 		if g != nil {
 			a.flush(g)
 			g = nil
