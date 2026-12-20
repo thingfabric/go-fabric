@@ -410,7 +410,7 @@ func TestEmptyWriteRequestAnsweredFailureParityMatterJS(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		gh := newGroupcastHarness(t, 1)
 		groupKeyMap := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x003F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-		write := func(more bool, value bool) []byte {
+		write := func(more, value bool) []byte {
 			enc := tlv.NewEncoder()
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutBool(tlv.ContextTag(0), false)
