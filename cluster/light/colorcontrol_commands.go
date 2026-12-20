@@ -764,7 +764,7 @@ func (s *ColorControlServer) stopColorLoop(ctx context.Context) error {
 // keeps reading 0. matter.js divides by `colorLoopTime`
 // (ColorControlServer.ts:1301 at effbe2151), an infinite rate the engine
 // takes as immediate and, without a target, drops — ColorLoopActive set
-// Active beforehand (:1185) over nothing (R2-P6-fsm-1412).
+// Active beforehand (:1186) over nothing (R2-P6-fsm-1412).
 func (s *ColorControlServer) startColorLoopLogic(ctx context.Context, startHue uint16) error {
 	if err := s.update(ctx, func(st *colorState) { st.enhancedHue = startHue }); err != nil {
 		return err

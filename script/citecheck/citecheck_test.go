@@ -415,7 +415,11 @@ const citecheckDriftRatchet = 369
 // (bdx/errors.go, bridge/handshake_retransmit_parity_matterjs_test.go,
 // device/defaults_ports.go; five line citations in their sentences)
 // labelled `at db91886c` until a Fable read (measured by make cite-report).
-const citecheckOffPinRatchet = 4915
+// 4908 with the Light unit's fixes of the pin lift: those three sentences
+// rewritten to effbe2151 where Go now does what matter.js does, and the
+// stale LevelControl citations of native.go and transitions.go re-read and
+// relabelled at effbe2151 (measured by make cite-check).
+const citecheckOffPinRatchet = 4908
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -89,9 +89,11 @@ var (
 // kit builds the source. onOff is the On/Off cluster of the same endpoint — the
 // ExecuteIfOff gate reads it and the "with On/Off" commands drive it; nil
 // means the endpoint has none: every command executes and none couples
-// (matter.js `!this.agent.has(OnOffServer)`, LevelControlServer.ts:733 and
-// :558). Its SetOnOff applies OnLevel on switch-on, as [OnOff] says; the
-// host reads it from [NativeSource.OnLevel].
+// (matter.js `!this.agent.has(OnOffServer)`, #optionsAllowExecution and
+// #couplesOnOff, LevelControlServer.ts:862 and :834 at effbe2151). Its
+// SetOnOff is the level command's own switch, as [OnOff] says: matter.js
+// applies no OnLevel to it (#reactToOnOffChange :279-282), so the ramp
+// starts from the level the device has.
 //
 // The source is meant for the hand-off path ([PortConfig.Transitions] nil):
 // under the engine the server runs the commands itself and calls
@@ -310,12 +312,13 @@ func (n *NativeSource) stepWithOnOffDriven(ctx context.Context, req lvldef.StepR
 	return n.step(ctx, req, true)
 }
 
-// step is matter.js stepLogic (LevelControlServer.ts:471-478): the target
+// step is matter.js stepLogic (LevelControlServer.ts:544-559 at
+// effbe2151): the target
 // current ± StepSize, cropped to MinLevel..MaxLevel by the transition's
 // bounds, at the rate StepSize / TransitionTime * 10 — so a step the crop
 // shortens arrives sooner, and one the coupling moved the level for
 // covers the distance it has left. A null TransitionTime and a zero one
-// (whose rate is infinite) are at once (Transitions.ts #begin :262 at
+// (whose rate is infinite) are at once (Transitions.ts #begin :260 at
 // effbe2151); a zero StepSize and an unknown CurrentLevel were refused by
 // the server before Options (#assertStepSize, #assertCurrentLevelKnown,
 // LevelControlServer.ts:350-370).
@@ -384,23 +387,25 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 	return level, nil
 }
 
-// ramp is matter.js LevelControlServer.transition (:529-550) on a device
-// that ramps by itself, in matter.js's order: couple first — a "with
-// On/Off" command whose target, cropped, lies above the minimum switches
-// the device on (:574-576, :589-590, #turnOnForLevel :597-603), which may
-// move the level to OnLevel — then derive the duration from the level the
-// coupling left (:536-538) and start the ramp, unless the device is
-// already there (Transitions.ts:128-130); then couple on commit: the
-// device switches off once a ramp that turns it off has reached the
-// minimum (#coupleOnCommit :624-633).
+// ramp is matter.js LevelControlServer.transition (:611-643 at effbe2151)
+// on a device that ramps by itself, in matter.js's order: couple first — a
+// "with On/Off" command whose target, cropped, lies above the minimum
+// switches the device on, once (couple :661-694, #turnOnForLevel
+// :703-716); the switch is the command's own, to which matter.js applies
+// no OnLevel (#reactToOnOffChange :279-282) — then derive the duration
+// from the level the coupling left (:622-625) and start the ramp, unless
+// the device is already there (Transitions.ts:157); then couple on
+// commit: the device switches off once a ramp that turns it off has
+// reached the minimum (#coupleOnCommit :722-757).
 //
-// matter.js commits on every step of its own transition (:545-547), so
-// the switch-off happens at the step that reaches the minimum. The
-// device's ramp has no steps this side sees: the switch-off is owed from
-// the ramp on and settled when the level is at the minimum — at once, on
-// the device's change notification, or when the ramp is due to end —
-// unless a later command replaces the ramp first, as a new matter.js
-// transition stops the running one (Transitions.ts:124).
+// matter.js couples on every step of its own transition (onStep → couple,
+// :633-635), so the switch-off happens at the step that reaches the
+// minimum. The device's ramp has no steps this side sees: the switch-off
+// is owed from the ramp on and settled when the level is at the minimum —
+// at once, on the device's change notification, or when the ramp is due
+// to end — unless a later command replaces the ramp first, as a new
+// matter.js transition stops the running one (Transitions.ts:153-154,
+// all at effbe2151).
 func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(current uint8) time.Duration, withOnOff bool) error {
 	n.cancelOff()
 	coupleOnOff := withOnOff && n.onOff != nil
@@ -442,9 +447,10 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 	}
 	if d == 0 {
 		// At once, the target is the level: matter.js writes it into state
-		// on the immediate path (Transitions.ts:147, transitionImmediately
-		// :238-241) and switches off in the same transaction's preCommit
-		// once currentLevel is the minimum (LevelControlServer.ts:624-627),
+		// on the immediate path (Transitions.ts:274, transitionImmediately
+		// :377-380 at effbe2151) and switches off in the same transaction's
+		// preCommit once currentLevel is the minimum (#turnOffAtMinLevel,
+		// LevelControlServer.ts:744-757, preCommit :820 at effbe2151),
 		// so OnOff is false when the command returns. The device's later
 		// report still corrects the level; it is not waited for.
 		if n.onOff.OnOff() {
@@ -461,7 +467,8 @@ func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(cur
 	if d > 0 {
 		// When the ramp is due to end the target is the level, reported or
 		// not: matter.js's transition steps to targetValue and couples off
-		// on that commit (Transitions.ts, LevelControlServer.ts:624-627).
+		// on that commit (Transitions.ts, LevelControlServer.ts:744-757 at
+		// effbe2151).
 		p.deadline = n.clock.AfterFunc(d, func() { _ = n.pay(p) })
 	}
 	n.mu.Unlock()

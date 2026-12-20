@@ -416,7 +416,14 @@ func (e *Engine) beginLocked(t Transition) (Change, bool) {
 	}
 	if !known {
 		// matter.js steps a value that is not a number into a step error,
-		// which ends the transition at its first step.
+		// which ends the transition at its first step (Transitions.ts:667-669
+		// at effbe2151). By then the command has reported its RemainingTime
+		// (Transitions.ts:331-337), and 0 is never reported (#stepError →
+		// #remove, :875-878). Here nothing starts, so nothing is reported:
+		// an engine that is idle throughout says so, rather than a
+		// RemainingTime for a transition that cannot step. Only a property
+		// a server lets reach the engine unknown gets here; LevelControl
+		// refuses an unknown CurrentLevel before (#assertCurrentLevelKnown).
 		return Change{}, false
 	}
 
@@ -660,7 +667,7 @@ func (e *Engine) cancelLocked(end *commandEnd, names []string) {
 }
 
 // concludeLocked is the command-end participant's conclusion
-// (Transitions.ts:189-201 at effbe2151): Settled for every ended property
+// (Transitions.ts:190-204 at effbe2151): Settled for every ended property
 // without a transition, the end hooks, then #reportCommandEnd. The caller
 // holds op.
 func (e *Engine) concludeLocked(end *commandEnd) {
@@ -693,7 +700,7 @@ func (e *Engine) reportEndIfNoStepsLeft() {
 	}
 }
 
-// updateRemainingTime is matter.js #updateRemainingTime (:346-366 at
+// updateRemainingTime is matter.js #updateRemainingTime (:348-370 at
 // effbe2151).
 func (e *Engine) updateRemainingTime(next int, fromCommand bool) {
 	if e.cfg.RemainingTimeChanged == nil {

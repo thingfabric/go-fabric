@@ -61,7 +61,7 @@ type OnOff interface {
 	OnOff() bool
 	// SetOnOff switches the device as the On/Off cluster's On or Off
 	// command does (matter.js OnOffServer.on() / off(),
-	// LevelControlServer.ts:716, :756 at effbe2151). The server calls it
+	// LevelControlServer.ts:715, :756 at effbe2151). The server calls it
 	// for the "with On/Off" commands only: on, once, before a transition
 	// towards a level above the minimum, off once one ends at the minimum.
 	// The change it causes is the level command's: the server applies no
@@ -451,8 +451,9 @@ func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff 
 
 // transitionAndInvalidate is [Server.transition] for a command past its
 // ExecuteIfOff gate, which then ends the current scene. matter.js
-// invalidates before the logic runs (LevelControlServer.ts:276, :293,
-// :359, :373, :426, :442 at db91886c), inside the command's transaction,
+// invalidates before the logic runs (LevelControlServer.ts:306, :323,
+// moveToLevelLogic :404, :425, :441, :499, :520 at effbe2151), inside the
+// command's transaction,
 // which a failing command rolls back
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-516):
 // the scene ends when the command succeeds.
@@ -466,7 +467,9 @@ func (s *Server) transitionAndInvalidate(ctx context.Context, target, rate float
 
 // transition is matter.js LevelControlServer.transition: couple first —
 // a "with On/Off" command towards a level above the minimum switches the
-// device on, which may move the level to OnLevel — then derive the rate
+// device on, once; the switch is the command's own, to which no OnLevel
+// is applied (#reactToOnOffChange, LevelControlServer.ts:279-282 at
+// effbe2151; [Server.couple]) — then derive the rate
 // from the level that leaves, start the engine, and couple what the level
 // arrived at. Every step of the transition records its coupling again
 // but switches nothing ([Server.stepCouple]). rate is a
@@ -517,8 +520,9 @@ func (s *Server) nextCoupling() uint64 {
 // stepCouple is a step's coupling (matter.js transition's onStep →
 // couple): it records what the transition couples to, as [Server.couple]
 // does, and switches nothing — the command's couple switched the device on
-// once, at the start (LevelControlServer.ts:617-619 at effbe2151, "It
-// never turns the On/Off cluster on: transition does that once").
+// once, at the start (LevelControlServer.ts:617-619 at effbe2151; couple's
+// doc :653-654, "It never turns the On/Off cluster on: {@link transition}
+// does that once, at its start.").
 func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target float64) {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()

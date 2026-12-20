@@ -12,15 +12,19 @@ import (
 
 // Error is a BDX failure carrying the status code a StatusReport reports it
 // with. A transfer that ends in an Error sends that StatusReport to the peer
-// (BdxSession.ts:186-196 at db91886c) and records how far it came.
+// unless the session is closed already, and records how far it came. A
+// closed session sends nothing: matter.js calls sendError only `if
+// (!this.#isClosed)` — "A closed session has no peer left to tell"
+// (BdxSession.ts:192-198 at effbe2151) — and this session sends no status
+// once its context is closed.
 //
 // Mirrors matter.js packages/protocol/src/bdx/BdxError.ts:11-28.
 type Error struct {
 	Code StatusCode
 	Msg  string
 	// BytesTransferred and TotalBytesLength are filled in by the session
-	// when the transfer fails (BdxSession.ts:193-194); TotalBytesLength is
-	// nil while the size is unknown.
+	// when the transfer fails (BdxSession.ts:200-201 at effbe2151);
+	// TotalBytesLength is nil while the size is unknown.
 	BytesTransferred uint64
 	TotalBytesLength *uint64
 }

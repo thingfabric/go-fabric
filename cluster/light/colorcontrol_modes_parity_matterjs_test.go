@@ -440,7 +440,7 @@ func TestEnhancedHueCommands(t *testing.T) {
 	}
 	// A hue command takes the plain hue and saturation mode, the hue the
 	// enhanced hue's upper 8 bits first (#setHueColorMode(false),
-	// setEnhancedColorMode, ColorControlServer.ts:1223-1230, :1532 at
+	// setEnhancedColorMode, ColorControlServer.ts:1223-1230, :1535 at
 	// effbe2151).
 	invoke(t, srv, ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Hue: 5})
 	if read(t, srv, ccdef.AttrEnhancedColorMode) != 0 || read(t, srv, ccdef.AttrCurrentHue) != 5 {
@@ -648,7 +648,7 @@ func TestSyncColorTemperatureOnlyInCTMode(t *testing.T) {
 
 // TestSceneRecall: MatterApplySceneValues recalls each mode's values,
 // switches to the scene's mode and restarts a colour loop
-// (ColorControlServer.ts #applySceneValues :1973-2015 at effbe2151); a
+// (ColorControlServer.ts #applySceneValues :1973-2012 at effbe2151); a
 // hue and saturation scene moves the saturation alone, and a scene
 // without a mode is in the hue and saturation mode, which a CT-only light
 // does not support.
