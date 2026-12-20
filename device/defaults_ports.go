@@ -123,8 +123,9 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
-		// The server couples to it under OO only ([levelcontrol.New]),
-		// as the held server does.
+		// The gate and the "with On/Off" coupling follow the OnOff
+		// server's presence, the reaction to its changes needs OO
+		// ([levelcontrol.Transitions]), as the held server does.
 		if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 			t.OnOff = onOffOf(srv)
 		}
@@ -145,13 +146,14 @@ func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.Clust
 
 // nativeSource is the kit's [levelcontrol.NativeSource] on a declared
 // Ramp (levelcontroldef.Declare.Ramp): coupled to the endpoint's OnOff
-// server under the OO feature only, as the Transitions path is. matter.js
-// gates both the coupling and the ExecuteIfOff gate on
-// `this.features.onOff && this.agent.has(OnOffServer)`
-// (LevelControlServer.ts:558 couple, :728-736 #optionsAllowExecution at
-// db91886c);
-// without OO or without an OnOff server the source gets nil, so every
-// command passes the gate and none couples — with MinLevel by the Lighting
+// server whenever the endpoint has one, with or without the OO feature,
+// as the Transitions path is ([levelcontrol.Transitions]). matter.js gates
+// both the "with On/Off" coupling and the ExecuteIfOff gate on the On/Off
+// cluster's presence alone (#couplesOnOff `withOnOff &&
+// this.agent.has(OnOffServer)`, LevelControlServer.ts:833-835;
+// #optionsAllowExecution `!this.agent.has(OnOffServer) || …onOff`,
+// :861-863 at effbe2151); without an OnOff server the source gets nil, so
+// every command passes the gate and none couples — with MinLevel by the Lighting
 // feature, Options and OnLevel from the declaration's Initial, and the
 // ramp's [lvldef.NativePersister], when it has one, as Persist.
 func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSource {
@@ -168,7 +170,7 @@ func nativeSource(b defaultBuild, ramp lvldef.NativeRamp) *levelcontrol.NativeSo
 		}
 	}
 	var onOff levelcontrol.OnOff
-	if srv := b.sibling(onoffdef.ClusterID); srv != nil && lvldef.Feature(b.opts.Features)&lvldef.FeatureOnOff != 0 {
+	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
 		onOff = onOffOf(srv)
 	}
 	return levelcontrol.NewNativeSource(ramp, onOff, cfg)
