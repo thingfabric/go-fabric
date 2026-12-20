@@ -27,4 +27,4 @@ db91886c, `notes/parity/pin-lifts.md`). Fact notes (Fable, read-only):
 
 ## Owner decisions
 
-- 2026-12-20, wizard: `BD-chip-ColorControl-MoveColorTemperatureStop` (decision 149) **kept** — Stop ends every colour movement as chip, though matter.js at effbe2151 stops only the colour temperature of its own mode. The row is rewritten as a deliberate divergence from matter.js with that reason.
+- 2026-12-20, wizard (asked twice; the second answer counts): `BD-chip-ColorControl-MoveColorTemperatureStop` (decision 149) **revised — follow matter.js**: Stop ends only the colour temperature movement of its own mode, hue and saturation keep moving, as matter.js at effbe2151; the row closes. Exception under ADR 0037: if a CSA certification case at the harness commit tests chip's behaviour, the specification is followed and put to the owner.
