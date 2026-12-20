@@ -1,7 +1,7 @@
 [
   {
     "file": "bdx/errors.go",
-    "line": 108,
+    "line": 148,
     "citation": "MessageExchange.ts:665",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "isStandaloneAck",
@@ -37,7 +37,7 @@
   },
   {
     "file": "bdx/session.go",
-    "line": 205,
+    "line": 204,
     "citation": "bdx-session-initiator.ts:155-178",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",

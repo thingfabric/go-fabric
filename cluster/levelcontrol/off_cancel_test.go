@@ -131,7 +131,7 @@ func (c *queueCT) SyncColorTemperatureWithLevel(context.Context, uint8) error {
 	if c.armed.CompareAndSwap(true, false) {
 		c.entered <- struct{}{}
 		c.onOff.queue.Lock()
-		c.onOff.queue.Unlock() //nolint:staticcheck // only the wait for the queue matters
+		c.onOff.queue.Unlock() //nolint:staticcheck,gocritic // only the wait for the queue matters
 	}
 	return nil
 }
