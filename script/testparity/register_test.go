@@ -84,7 +84,10 @@ import (
 // PasePairingTimeoutTest.ts, BlenoBleServerTest.ts), each entry naming its
 // unit; BehaviorBackingTest.ts and CommandsTest.ts are excluded
 // (js-runtime-only): 11.
-const testparityPlannedRatchet = 11
+// Pin lift effbe2151, integration of the units' ports: CaseServerTest.ts,
+// PasePairingTimeoutTest.ts and DishwasherModeServerTest.ts are ported,
+// ColorControlScenesTest.ts and LevelControlScenesTest.ts partial: 6.
+const testparityPlannedRatchet = 6
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
@@ -280,9 +283,16 @@ const testparityPlannedRatchet = 11
 // ClientChunkedWriteTest.ts, NobleBleChannelTest.ts, InputChunkTest.ts,
 // BtpSessionHandlerTest.ts, CommissionableMdnsScannerTest.ts): 176 ported,
 // 1274 missing.
+// Pin lift effbe2151, integration of the units' ports: the cases the units
+// ported leave the missing lists (Light, Device rest, BDX/OTA and Protocol
+// units); ported files gain CaseServerTest.ts, PasePairingTimeoutTest.ts,
+// DishwasherModeServerTest.ts, ClientChunkedWriteTest.ts, InputChunkTest.ts
+// and NumberTest.ts (excluded → ported, addValueWithOverflow has a Go
+// counterpart); LevelControlScenesTest.ts and ColorControlScenesTest.ts are
+// partial: 182 ported, 1154 missing.
 const (
-	testparityPortedRatchet  = 176
-	testparityMissingRatchet = 1274
+	testparityPortedRatchet  = 182
+	testparityMissingRatchet = 1154
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -400,7 +410,11 @@ const (
 // P1-G leaves three WebRtcTransportRequestorServerTest.ts cases: the
 // ImplementationError of an endpoint without the requestor (by design) and two
 // that document matter.js's transaction lock (js-runtime-only): 796.
-const testparityLeftRatchet = 796
+// Pin lift effbe2151: IdentifyServerTest.ts leaves two cases that need
+// matter.js's multi-command transaction and its veto (js-runtime-only), and
+// NumberTest.ts leaves its six helper cases over JavaScript numbers and
+// bigints (js-runtime-only): 804.
+const testparityLeftRatchet = 804
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by
