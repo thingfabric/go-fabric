@@ -363,6 +363,13 @@ func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transit
 	return s.engine.StartAll(ts...)
 }
 
+// The properties matter.js's stops name (HUE_SATURATION_PROPERTIES and
+// COLOR_PROPERTIES, ColorControlServer.ts:73-79 at effbe2151).
+var (
+	hueSaturationProperties = []string{propHue, propEnhancedHue, propSaturation}
+	colorProperties         = []string{propHue, propEnhancedHue, propSaturation, propX, propY, propColorTemperature}
+)
+
 // stopHueAndSaturationMovement is matter.js stopHueAndSaturationMovement.
 func (s *ColorControlServer) stopHueAndSaturationMovement() {
 	s.engine.Stop(propHue)
@@ -378,13 +385,106 @@ func (s *ColorControlServer) stopAllColorMovement() {
 	s.stopHueAndSaturationMovement()
 }
 
-// endTransitions is matter.js #endTransitions: the remaining time becomes
-// zero and is reported. (The application-stated transitionEndTime it also
-// clears is not ported, BD-Matter-LevelControl-NativeRamp.) The
-// RemainingTime the cancel reports is told under ctx, the command's.
-func (s *ColorControlServer) endTransitions(ctx context.Context) {
+// stopColorTemperatureMovement is matter.js stopColorTemperatureMovement
+// (ColorControlServer.ts:561-563 at effbe2151).
+func (s *ColorControlServer) stopColorTemperatureMovement() {
+	s.engine.Stop(propColorTemperature)
+}
+
+// stopMoveStepLogic is matter.js stopMoveStepLogic
+// (ColorControlServer.ts:1332-1341 at effbe2151): every colour movement
+// stops except the enhanced hue of a moving colour loop.
+func (s *ColorControlServer) stopMoveStepLogic() {
+	if !s.colorLoopMovesHue() {
+		s.engine.Stop(propEnhancedHue)
+	}
+	s.engine.Stop(propHue)
+	s.engine.Stop(propSaturation)
+	s.engine.Stop(propX)
+	s.engine.Stop(propY)
+	s.engine.Stop(propColorTemperature)
+}
+
+// stopHueAndSaturation is matter.js #stopHueAndSaturation
+// (ColorControlServer.ts:571-580 at effbe2151), the Stop of MoveHue,
+// EnhancedMoveHue and MoveSaturation: the hue and saturation movements
+// stop — all but a moving colour loop's, which only ColorLoopSet stops —
+// and the transition ends when the light is in the hue and saturation
+// mode.
+func (s *ColorControlServer) stopHueAndSaturation(ctx context.Context) {
+	if s.colorLoopMovesHue() {
+		s.stopMoveStepLogic()
+	} else {
+		s.stopHueAndSaturationMovement()
+	}
+	s.endTransitionsOfMode(ctx, ColorModeHueSaturation, hueSaturationProperties)
+}
+
+// endTransitions is matter.js #endTransitions (ColorControlServer.ts
+// :1851-1866 at effbe2151): the transitions of names end as the command's
+// cancel — the enhanced hue of a moving colour loop excepted — which
+// reports their values, then RemainingTime where it changed (0 once
+// nothing steps). (The application-stated transitionEndTime it also
+// clears is not ported, BD-Matter-LevelControl-NativeRamp.) The reports
+// are told under ctx, the command's.
+func (s *ColorControlServer) endTransitions(ctx context.Context, names []string) {
 	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
-	s.engine.CancelAll()
+	loopHueMoves := s.colorLoopMovesHue()
+	ended := make([]string, 0, len(names))
+	for _, name := range names {
+		if !loopHueMoves || name != propEnhancedHue {
+			ended = append(ended, name)
+		}
+	}
+	s.engine.Cancel(ended...)
+}
+
+// endTransitionsOfMode is matter.js #endTransitionsOfMode
+// (ColorControlServer.ts:1879-1884 at effbe2151): a Stop for another
+// colour mode than the current one leaves the transition alone, as only a
+// movement of the current mode can run.
+func (s *ColorControlServer) endTransitionsOfMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum, names []string) {
+	if s.state().mode != mode {
+		return
+	}
+	s.endTransitions(ctx, names)
+}
+
+// colorLoopMovesHue is matter.js colorLoopMovesHue
+// (ColorControlServer.ts:1209-1216 at effbe2151): ColorLoopSet started the
+// loop's movement and nothing ended it, ColorLoopActive is Active and the
+// light is in the enhanced hue mode.
+func (s *ColorControlServer) colorLoopMovesHue() bool {
+	st := s.state()
+	return s.loopEngaged.Load() && st.loopActive == colorLoopActiveActive && st.enhancedMode == ColorModeEnhancedHueSaturation
+}
+
+// transitionTo is matter.js #transitionTo (ColorControlServer.ts:1817-1826
+// at effbe2151): a linear property moves to target cropped to its range
+// first (rangeOf, :96-110), so the movement to a bound takes the whole
+// transition time. The rate comes from the engine's own read of the
+// current value (RateFrom), as matter.js computes it in the same
+// synchronous handler that starts the transition.
+func (s *ColorControlServer) transitionTo(name string, target, transitionTime float64) transition.Transition {
+	target = s.cropToRange(name, target)
+	return transition.Transition{
+		Name: name, Target: target,
+		RateFrom: func(current float64) float64 { return (target - current) / transitionTime * 10 },
+	}
+}
+
+// cropToRange crops v to the range of a linear colour property (matter.js
+// rangeOf, ColorControlServer.ts:96-110 at effbe2151).
+func (s *ColorControlServer) cropToRange(name string, v float64) float64 {
+	switch name {
+	case propSaturation:
+		return cropValue(v, minSaturationValue, maxSaturationValue)
+	case propX, propY:
+		return cropValue(v, minCIEXYValue, maxCIEXYValue)
+	case propColorTemperature:
+		return s.cropMireds(v)
+	}
+	return v
 }
 
 // ReportColorTemperatureNow reports the colour temperature's held value at

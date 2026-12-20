@@ -1023,40 +1023,6 @@ kit keep the generated server (`device/defaults.go:100-106`). Retire this entry 
 either reference implements the feature or the conformance leaves `P`
 (owner decision 2026-11-06, phase 38).
 
-### BD-Matter-ColorControl-SceneRecall — a recalled colour is applied in every mode the light has
-
-matter.js ColorControlServer `#applySceneValues`
-(`packages/node/src/behaviors/color-control/ColorControlServer.ts`) recalls a
-scene's colour, and `light.ColorControlServer.MatterApplySceneValues` ports
-it — the colour loop restarted through ColorLoopSet when the scene has it
-active, otherwise the scene's EnhancedColorMode choosing which values move.
-Three departures, each where matter.js would leave a recalled colour
-unapplied:
-
-- **The scene's EnhancedColorMode counts on every light.** matter.js reads
-  it only with the EHUE feature and otherwise recalls in the hue and
-  saturation mode, so a light without EHUE — every ColorTemperatureLight,
-  every XY-and-CT ExtendedColorLight — never recalls its colour
-  temperature or x/y. The module honours the stored mode wherever the
-  server supports it; a CT-only light also recalls a scene stored without
-  a mode as a colour temperature, as this module did before.
-- **Every mode's transition is in tenths of a second.** ScenesManagement
-  hands the apply function milliseconds; matter.js divides by 100 for the
-  saturation only and passes milliseconds to the XY, CT and enhanced-hue
-  logic, which reads tenths — a one-second scene transition would take a
-  hundred. LevelControl divides, and so does the module for every mode.
-- **The light switches to the scene's mode.** matter.js calls the `*Logic`
-  methods, which move values without touching ColorMode; the module
-  switches the mode first (`setEnhancedColorMode`), as the commands do, so
-  ColorMode never contradicts the colour shown. A hue-and-saturation scene
-  also moves the hue from its EnhancedCurrentHue (the hue attribute with
-  the "S" quality), as the module recalled it before; matter.js moves the
-  saturation alone.
-
-Pinned by `TestSceneRecall` (`cluster/light`) and
-`TestScenesRecallThroughTheServersApplier` (`cluster/core`). Retire each
-bullet when matter.js changes the corresponding line.
-
 ### BD-Matter-ColorControl-SceneRecallRollback — a recall the device refuses rolls ColorControl back
 
 matter.js applies a scene best-effort: `#applySceneAttributeValues` calls each
@@ -1080,23 +1046,6 @@ apply; the wire status still follows matter.js. Pinned by
 `TestRefusedSceneApplyRollsBack` (`cluster/light`) and
 `TestScenesRecallGoesOnPastARefusedApply` (`cluster/core`). Review finding
 #146, wave B.
-
-### BD-Matter-ColorControl-XYToHS — a switch from x/y to hue and saturation converts with xyToHsv
-
-matter.js ColorControlServer `switchColorMode`
-(`packages/node/src/behaviors/color-control/ColorControlServer.ts:1493` at
-the schema pin, unchanged at matter.js HEAD) converts the XY colour into
-hue and saturation with `hsvToXy(this.x, this.y)` — the inverse function,
-handed x as a hue in degrees and y as a saturation — although `xyToHsv`
-exists next to it (`ColorConversionUtils.ts:30`). Every switch from the XY
-mode to hue and saturation therefore starts from a hue near 0 and a
-saturation of about y × 254, and a controller sees those values reported.
-It is a transcription error, not a behaviour an ecosystem was found to
-need, so `light.ColorControlServer` converts with `XYToHSV` (the port of
-`xyToHsv`); every other conversion follows matter.js. Pinned by
-`TestXYToHueSaturationConvertsTheColour` (`cluster/light`), which fails on
-matter.js's call. Upstream matter.js issue candidate: call `xyToHsv`
-there. Retire this entry when matter.js does.
 
 ### BD-chip-ColorControl-NumberOfPrimaries — NumberOfPrimaries counts the primaries a light supplies
 
@@ -4186,6 +4135,9 @@ names one of these IDs is stale.
 | BD-Matter-Transitions-CyclicAtBound | 2026-12-20 (pin lift `effbe2151`) | Caught up: matter.js applies the bound check to bounded properties only (`!cyclic &&`, `packages/node/src/behavior/Transitions.ts:292-296` at `effbe2151`, #5074), so a cyclic transition without a target turns from its bound there too; `cluster/transition` beginLocked cites it, `TestCyclicWithoutTargetStartsAtItsBound`. |
 | BD-chip-Transition-ReplaceEndsAsCancel | 2026-12-20 (pin lift `effbe2151`) | Reconciled onto matter.js: a command that replaces a transition without a gradual one now reports at its conclusion in matter.js as well — the values of what no longer moves, the end hooks, then RemainingTime (`Transitions.start` `:150-172`, `#commandEndOf` `:178-207`, `#reportCommandEnd` `:215-221` at `effbe2151`, #5074); `cluster/transition` follows that order (`Command`, `concludeLocked`). The cross-mode stop stays silent, as matter.js's `stop` (`ColorControlServer.ts:892-895`, `:1832-1834`). |
 | BD-chip-LevelControl-OffEndsWithOnOffFade | 2026-12-20 (pin lift `effbe2151`) | Reconciled onto matter.js: a "with On/Off" transition turns the On/Off cluster on once, at its start (`#turnOnForLevel`, `packages/node/src/behaviors/level-control/LevelControlServer.ts:703-716` at `effbe2151`, #5123), and with OO an Off that no level command made stops every level transition through the stop logic, at the change (`#reactToOnOffChange` `:279-285`, `handleOnOffChange` `:785-789`); `cluster/levelcontrol` follows the On/Off cluster's change notification (`followOnOff`) instead of reading the Off at the next step. |
+| BD-Matter-ColorControl-SceneRecall | 2026-12-20 (pin lift `effbe2151`) | Caught up, all three bullets: matter.js lets the stored EnhancedColorMode decide on every light (hue and saturation when absent), checks the mode is supported first, stops a running loop and every colour movement, switches to the scene's mode and moves over a `Duration` on every path, the saturation alone in the hue and saturation mode (`#applySceneValues` `packages/node/src/behaviors/color-control/ColorControlServer.ts:1973-2015`, `#sceneColorMove` `:2017-2066` at `effbe2151`, #5094). The module's own additions — the hue of a hue and saturation scene from its EnhancedCurrentHue and a CT-only light's recall of a scene without mode — are dropped for matter.js's behaviour; `cluster/light` `applyScene` / `sceneColorMove` cite it, `TestColorControlSceneRecallOrder`. |
+| BD-Matter-ColorControl-XYToHS | 2026-12-20 (pin lift `effbe2151`) | Caught up: matter.js converts x/y to hue and saturation with `xyToHsv` (`switchColorMode`, `ColorControlServer.ts:1599` at `effbe2151`, #5094); `cluster/light` `switchColorMode` cites it, `TestXYToHueSaturationConvertsTheColour`. |
+| BD-chip-ColorControl-MoveColorTemperatureStop | 2026-12-20 (pin lift `effbe2151`) | Owner decision 2026-12-20 revises decision 149 — follow matter.js: MoveColorTemperature with MoveMode Stop stops the colour temperature movement alone, before any colour mode switch, and ends the transition of the colour temperature mode (`ColorControlServer.ts:1353-1370`, `stopColorTemperatureMovement` `:561-563`, `#endTransitionsOfMode` `:1879-1884` at `effbe2151`, #5132); hue and saturation keep moving. ADR 0037 check: no connectedhomeip case at `6170af84` asserts that this Stop ends hue or saturation movement (`Test_TC_CC_6_2.yaml` steps 4b-4d read ColorTemperatureMireds only; `TC_COLORCONTROL.py` stops with StopMoveStep). `cluster/light` `moveColorTemperature`, `TestColorControlStop`. |
 
 ### BD-Matter-LevelControl-LenientDecoders — LevelControl's omitted request fields take a fallback
 
@@ -4682,9 +4634,9 @@ CountdownTime is reported as matter.js reports it (QuietEvent), not by the
 specification's list, which matter.js does not implement either.
 TC-EEVSE-2.3 left this entry for `BD-chip-EVSE-TargetsServerHeld`
 (owner decision 2026-11-03). GroupKeyMulticastPolicy stays as the snapshot gates it.
-ColorControl's XY → HS conversion departs from matter.js, which hands x and y
-to `hsvToXy` (`ColorControlServer.ts:1493` at `db91886c`); the module converts
-with `xyToHsv` (`BD-Matter-ColorControl-XYToHS`). The FanMode a speed maps to
+ColorControl's XY → HS conversion converts with `xyToHsv`, as matter.js does
+since `effbe2151` (`ColorControlServer.ts:1599`; `BD-Matter-ColorControl-XYToHS`
+retired). The FanMode a speed maps to
 is left to the device (`BD-Matter-FanControlCouplingInServer`): neither chip's
 33/66 split (`FanControlCluster.cpp:84-166`) nor a matter.js mapping, of which
 there is none — matter.js's `FanControlServer` only defaults FanMode to Off
@@ -10121,10 +10073,6 @@ matter.js moves the hardware inside the command (`packages/node/src/behaviors/do
 
 matter.js couples its Thermostat to a sibling TemperatureMeasurement and OccupancySensing endpoint named in its state (`packages/node/src/behaviors/thermostat/ThermostatServer.ts:168`, `:177-182`, `:467`, `:480-484`, `:539`, `:552-553`, `:577-579` at `db021da0`). go-fabric leaves both couplings to the host — `SetMeasuredTemperature` and `SetOccupied` (`cluster/thermo/thermostat_server.go`) — because which data point feeds which attribute is the host's (rich model, dumb bridge); a typed device in `device/` can offer the wiring later without a server change. Review II, F-db021da0-21, owner decision 147.
 
-### BD-chip-ColorControl-MoveColorTemperatureStop — MoveColorTemperature with MoveMode Stop ends every colour movement, as connectedhomeip
-
-matter.js stops hue and saturation only (`packages/node/src/behaviors/color-control/ColorControlServer.ts:1273-1276` at `db91886c`), so a controller's Stop would not stop the colour-temperature move it names. connectedhomeip ends every colour movement (`src/app/clusters/color-control-server/codegen/color-control-server.cpp:2704-2707` at `6170af84`: `stopAllColorTransitions`, then the kStop return; `stopAllColorTransitions` `:470-477` ends every transition), and this module follows it (`cluster/light/colorcontrol_commands.go` `moveColorTemperature`). The divergence is the set of movements stopped, nothing else: the colour-mode switch before the Stop branch stays matter.js's (`ColorControlServer.ts:1273`; chip returns before its `handleModeSwitch`, `:2726`), and RemainingTime reads 0 afterwards because the engine is idle — go-fabric's value, chip leaves the last one; neither reports it. TC-CC-6.2 checks bounds only (`src/app/tests/suites/certification/Test_TC_CC_6_2.yaml:312-360`). Review II, R2-P6-par-1413, owner decision 149. Upstream note for matter.js: MoveMode Stop calls `stopHueAndSaturationMovement` only; `stopAllColorMovement` (`ColorControlServer.ts:843`) would stop the move. Retire when matter.js stops every movement there.
-
 ### BD-Matter-Messages-IdPerFabric — a MessageID belongs to the fabric that presented it
 
 matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `db021da0`). connectedhomeip's example looks a MessageID up by the id alone and replaces the queued one whichever fabric presented it (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:73-87`, `FindCachedMessage(messageId)` `:76`, matching the id alone `:187-191`; the fabric reaches the delegate only as an argument, `src/app/clusters/messages-server/messages-server.cpp:393`; its cancel is not fenced either, `MessagesManager.cpp:98-120`, at `6170af84`). The module keeps an id to the fabric that presented it — queued, being presented or being cancelled — and refuses another fabric's present of it with ALREADY_EXISTS, the module's choice of status: neither reference answers one here; the code exists in both (`src/protocols/interaction_model/StatusCodeList.h:79`, `packages/types/src/globals/Status.ts:249`). A present whose fabric is removed meanwhile is not queued (UNSUPPORTED_ACCESS), and the presenter's `CancelMessage` takes it down (`cluster/core/messages.go`). Review II, R2-P6-sec-1201, owner decision 129. Register row above.
@@ -10313,7 +10261,7 @@ matter.js's commissioning flow re-arms the fail-safe on BLE only, on a constant 
 
 ### BD-chip-ColorControl-LoopTimeZero — ColorLoopTime 0 turns the colour loop once a second, as connectedhomeip
 
-matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1201-1210`, `:1208` at `db91886c`), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:133-136`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic). Review II, R2-P6-fsm-1412 (the Time-0 half), owner decision 209.
+matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1294-1305`, `:1301` at `effbe2151`; re-read at the pin lift, the marker holds), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:133-136` at `db91886c`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic). Review II, R2-P6-fsm-1412 (the Time-0 half), owner decision 209.
 
 ### BD-chip-ServiceArea-MapMembership — with SupportedMaps non-empty every area's MapID names a supported map, as connectedhomeip
 

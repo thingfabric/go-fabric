@@ -252,9 +252,10 @@ func TestRemainingTimeOnStops(t *testing.T) {
 	}
 }
 
-// TestStopMoveStepLeavesTheColorLoop ports "leaves the remaining time alone
-// on StopMoveStep while a color loop runs": the loop survives StopMoveStep,
-// and so does the remaining time it does not end.
+// TestStopMoveStepLeavesTheColorLoop ports "stops the saturation, reports
+// zero and keeps a color loop running on StopMoveStep" (ColorControlServerTest.ts
+// at effbe2151): the loop survives StopMoveStep; RemainingTime reports 0,
+// as the loop has no end.
 func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := colorLight(t, allColorFeatures, true)
@@ -266,8 +267,8 @@ func TestStopMoveStepLeavesTheColorLoop(t *testing.T) {
 		invoke(t, srv, ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 254, TransitionTime: 100})
 		invoke(t, srv, ccdef.CmdStopMoveStep, ccdef.StopMoveStepRequest{})
 		synctest.Wait()
-		if got := r.values(ccdef.AttrRemainingTime); !slices.Equal(got, []uint64{100}) {
-			t.Errorf("RemainingTime reports %v, want [100]", got)
+		if got := r.values(ccdef.AttrRemainingTime); !slices.Equal(got, []uint64{100, 0}) {
+			t.Errorf("RemainingTime reports %v, want [100 0]", got)
 		}
 		if read(t, srv, ccdef.AttrColorLoopActive) != 1 {
 			t.Fatal("StopMoveStep ended the colour loop")
@@ -379,12 +380,14 @@ func TestHueAndSaturationCommands(t *testing.T) {
 	if read(t, srv, ccdef.AttrCurrentHue) != 77 || read(t, srv, ccdef.AttrCurrentSaturation) != 33 {
 		t.Error("MoveToHueAndSaturation")
 	}
-	// Move and the unmanaged engine: matter.js moves without a target, so
-	// nothing changes without managed transitions.
+	// Move and the unmanaged engine: MoveHue has no end value, so the hue
+	// is left alone; MoveSaturation moves to the bound in its direction,
+	// which an unmanaged light takes at once (ColorControlServer.ts
+	// :714-722 at effbe2151).
 	invoke(t, srv, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeUp, Rate: 10})
 	invoke(t, srv, ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: ccdef.MoveModeDown, Rate: 10})
-	if read(t, srv, ccdef.AttrCurrentHue) != 77 || read(t, srv, ccdef.AttrCurrentSaturation) != 33 {
-		t.Error("an unmanaged Move changed a value")
+	if read(t, srv, ccdef.AttrCurrentHue) != 77 || read(t, srv, ccdef.AttrCurrentSaturation) != 0 {
+		t.Errorf("unmanaged Moves: hue %d saturation %d, want 77 and the bound 0", read(t, srv, ccdef.AttrCurrentHue), read(t, srv, ccdef.AttrCurrentSaturation))
 	}
 	for name, tc := range map[string]struct {
 		cmd    datatype.CommandID
@@ -435,9 +438,19 @@ func TestEnhancedHueCommands(t *testing.T) {
 	if read(t, srv, ccdef.AttrEnhancedCurrentHue) != 1234 || read(t, srv, ccdef.AttrCurrentSaturation) != 200 {
 		t.Error("EnhancedMoveToHueAndSaturation")
 	}
+	// A hue command takes the plain hue and saturation mode, the hue the
+	// enhanced hue's upper 8 bits first (#setHueColorMode(false),
+	// setEnhancedColorMode, ColorControlServer.ts:1223-1230, :1532 at
+	// effbe2151).
 	invoke(t, srv, ccdef.CmdMoveToHue, ccdef.MoveToHueRequest{Hue: 5})
-	if read(t, srv, ccdef.AttrEnhancedColorMode) != 3 {
-		t.Error("MoveToHue changed EnhancedColorMode from the enhanced mode")
+	if read(t, srv, ccdef.AttrEnhancedColorMode) != 0 || read(t, srv, ccdef.AttrCurrentHue) != 5 {
+		t.Error("MoveToHue left the enhanced mode")
+	}
+	// The enhanced mode again derives the enhanced hue from the hue
+	// (#deriveEnhancedHue, :1942-1946): StepHue by 1 from 5 << 8.
+	invoke(t, srv, ccdef.CmdEnhancedStepHue, ccdef.EnhancedStepHueRequest{StepMode: ccdef.StepModeUp, StepSize: 1})
+	if h := read(t, srv, ccdef.AttrEnhancedCurrentHue); h != 5<<8+1 {
+		t.Errorf("EnhancedStepHue after the switch = %d, want %d", h, 5<<8+1)
 	}
 }
 
@@ -532,35 +545,36 @@ func TestColorModeSwitchConverts(t *testing.T) {
 	if m := read(t, srv, ccdef.AttrColorTemperatureMireds); float64(m) != want {
 		t.Errorf("XY → CT gives %d, want %v", m, want)
 	}
-	// CT → HS through x/y.
-	invoke(t, srv, ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: ccdef.MoveModeStop})
+	// CT → HS through x/y; StepSaturation by 1 switches the mode (a Stop
+	// no longer does, ColorControlServer.ts:692-703 at effbe2151).
 	h, s, ok := ccdef.MiredsToHSV(float64(read(t, srv, ccdef.AttrColorTemperatureMireds)))
-	if !ok || read(t, srv, ccdef.AttrCurrentHue) != uint64(jsRound(h*254/360)) || read(t, srv, ccdef.AttrCurrentSaturation) != uint64(jsRound(s*254)) {
-		t.Errorf("CT → HS gives hue %d sat %d, want %v %v", read(t, srv, ccdef.AttrCurrentHue), read(t, srv, ccdef.AttrCurrentSaturation), h, s)
+	invoke(t, srv, ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: ccdef.StepModeUp, StepSize: 1})
+	if !ok || read(t, srv, ccdef.AttrCurrentHue) != uint64(jsRound(h*254/360)) || read(t, srv, ccdef.AttrCurrentSaturation) != uint64(jsRound(s*254))+1 {
+		t.Errorf("CT → HS gives hue %d sat %d, want %v %v (+1 step)", read(t, srv, ccdef.AttrCurrentHue), read(t, srv, ccdef.AttrCurrentSaturation), h, s)
 	}
 	// HS → XY.
 	invoke(t, srv, ccdef.CmdMoveToHueAndSaturation, ccdef.MoveToHueAndSaturationRequest{Hue: 85, Saturation: 254})
-	invoke(t, srv, ccdef.CmdMoveColor, ccdef.MoveColorRequest{RateX: 1})
+	writes := len(sink.colors)
+	invoke(t, srv, ccdef.CmdStepColor, ccdef.StepColorRequest{StepY: 1})
 	hx, hy := ccdef.HSVToXY(85.0*360/254, 1)
-	if read(t, srv, ccdef.AttrCurrentX) != uint64(jsRound(hx*65536)) || read(t, srv, ccdef.AttrCurrentY) != uint64(jsRound(hy*65536)) {
+	if read(t, srv, ccdef.AttrCurrentX) != uint64(jsRound(hx*65536)) || read(t, srv, ccdef.AttrCurrentY) != uint64(jsRound(hy*65536))+1 {
 		t.Error("HS → XY")
 	}
 	// The switch converts the attributes without the writer: the device
 	// keeps its colour (matter.js switchColorMode changes state only,
-	// ColorControlServer.ts:1454-1540; issue #79). MoveColor at rate 1
-	// without a transition engine writes nothing, so the last write is
-	// still the hue and saturation command's.
-	if c := sink.last(); c.Mode != light.ColorModeHueSaturation {
-		t.Errorf("the ColorWriter's last colour is in mode %d, want HS (a mode switch is not written)", c.Mode)
+	// ColorControlServer.ts:1560-1648 at effbe2151; issue #79). The step
+	// is the one write.
+	if n := len(sink.colors) - writes; n != 1 {
+		t.Errorf("the mode switch and the step wrote %d colours, want the step's 1", n)
 	}
 	if read(t, srv, ccdef.AttrColorMode) != uint64(light.ColorModeXY) {
 		t.Error("the mode did not switch to XY")
 	}
-	// XY → HS through xyToHsv (BD-Matter-ColorControl-XYToHS).
+	// XY → HS through xyToHsv (ColorControlServer.ts:1599 at effbe2151).
 	x, y := read(t, srv, ccdef.AttrCurrentX), read(t, srv, ccdef.AttrCurrentY)
-	invoke(t, srv, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeStop})
 	ch, cs := ccdef.XYToHSV(float64(x)/65536, float64(y)/65536)
-	if read(t, srv, ccdef.AttrCurrentHue) != uint64(jsRound(ch*254/360)) || read(t, srv, ccdef.AttrCurrentSaturation) != uint64(jsRound(cs*254)) {
+	invoke(t, srv, ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: ccdef.StepModeDown, StepSize: 1})
+	if read(t, srv, ccdef.AttrCurrentHue) != uint64(jsRound(ch*254/360)) || read(t, srv, ccdef.AttrCurrentSaturation) != max(uint64(jsRound(cs*254)), 1)-1 {
 		t.Error("XY → HS does not convert with xyToHsv")
 	}
 }
@@ -634,7 +648,10 @@ func TestSyncColorTemperatureOnlyInCTMode(t *testing.T) {
 
 // TestSceneRecall: MatterApplySceneValues recalls each mode's values,
 // switches to the scene's mode and restarts a colour loop
-// (BD-Matter-ColorControl-SceneRecall).
+// (ColorControlServer.ts #applySceneValues :1973-2015 at effbe2151); a
+// hue and saturation scene moves the saturation alone, and a scene
+// without a mode is in the hue and saturation mode, which a CT-only light
+// does not support.
 func TestSceneRecall(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
@@ -651,8 +668,11 @@ func TestSceneRecall(t *testing.T) {
 	if c := srv.Color(); c.Mode != light.ColorModeEnhancedHueSaturation || c.EnhancedHue != 12000 || c.Saturation != 70 {
 		t.Errorf("enhanced hue scene: %+v", c)
 	}
+	// The enhanced to the plain hue mode sets the hue from the enhanced
+	// hue's upper 8 bits (12000 >> 8 = 46); the scene's enhanced hue is
+	// not recalled.
 	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}, 0)
-	if c := srv.Color(); c.Mode != light.ColorModeHueSaturation || c.Hue != 0xC8 || c.Saturation != 50 {
+	if c := srv.Color(); c.Mode != light.ColorModeHueSaturation || c.Hue != 12000>>8 || c.Saturation != 50 {
 		t.Errorf("hue and saturation scene: %+v", c)
 	}
 	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorLoopActive: 1, ccdef.AttrColorLoopDirection: 1, ccdef.AttrColorLoopTime: 5}, 0)
@@ -660,9 +680,10 @@ func TestSceneRecall(t *testing.T) {
 		t.Error("loop scene did not start the colour loop")
 	}
 	ct := mustServer(light.New(light.DefaultConfig()))
-	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
-	if read(t, ct, ccdef.AttrColorTemperatureMireds) != 200 {
-		t.Error("a CT-only light did not recall a scene stored without its mode")
+	before := read(t, ct, ccdef.AttrColorTemperatureMireds)
+	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: before + 10}, 0)
+	if read(t, ct, ccdef.AttrColorTemperatureMireds) != before {
+		t.Error("a CT-only light recalled a scene stored without its mode")
 	}
 }
 
@@ -676,8 +697,7 @@ func jsRound(v float64) float64 {
 // TestXYToHueSaturationConvertsTheColour pins the XY → hue and saturation
 // switch on one known colour: the x/y of full green (hue 120°, saturation
 // 1) switches back to CurrentHue 85 (120° of 254) and a saturation near
-// 254. matter.js's hsvToXy(x, y) (ColorControlServer.ts:1493) would give a
-// hue near 0 — x read as degrees (BD-Matter-ColorControl-XYToHS).
+// 254 (xyToHsv, ColorControlServer.ts:1599 at effbe2151).
 func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 	t.Parallel()
 	gx, gy := ccdef.HSVToXY(120, 1)
@@ -686,8 +706,8 @@ func TestXYToHueSaturationConvertsTheColour(t *testing.T) {
 		Features: allColorFeatures, InitialColorMode: &mode,
 		InitialX: uint16(jsRound(gx * 65536)), InitialY: uint16(jsRound(gy * 65536)),
 	}))
-	invoke(t, srv, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: ccdef.MoveModeStop})
-	if h := read(t, srv, ccdef.AttrCurrentHue); h < 84 || h > 86 {
+	invoke(t, srv, ccdef.CmdStepHue, ccdef.StepHueRequest{StepMode: ccdef.StepModeUp, StepSize: 1})
+	if h := read(t, srv, ccdef.AttrCurrentHue) - 1; h < 84 || h > 86 {
 		t.Errorf("green x/y switched to CurrentHue %d, want 85", h)
 	}
 	if s := read(t, srv, ccdef.AttrCurrentSaturation); s < 245 {

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // MatterInvoke handles the commands of the feature selection as matter.js
@@ -153,15 +154,17 @@ func (s *ColorControlServer) moveToHue(ctx context.Context, fields any) error {
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
+	if err := s.setHueColorMode(ctx, false); err != nil {
 		return err
 	}
 	return s.moveToHueLogic(ctx, float64(r.Hue), r.Direction, float64(r.TransitionTime), false)
 }
 
-// moveToHueLogic is matter.js moveToHueLogic: the rate from the distance
-// the direction implies (HueDistance) over TransitionTime, the distance
-// rule carried into the cyclic transition.
+// moveToHueLogic is matter.js moveToHueLogic (ColorControlServer.ts
+// :478-497 at effbe2151): the rate from the distance the direction implies
+// (HueDistance) over TransitionTime; the transition covers the distance
+// the rate's sign gives (the engine's DirectionalDistance), as matter.js
+// starts it without a distance function of its own.
 func (s *ColorControlServer) moveToHueLogic(ctx context.Context, target float64, direction ccdef.DirectionEnum, transitionTime float64, enhanced bool) error {
 	return s.startTransition(ctx, s.hueTransition(target, direction, transitionTime, enhanced))
 }
@@ -181,15 +184,7 @@ func (s *ColorControlServer) hueTransition(target float64, direction ccdef.Direc
 		return transition.HueDistance(current, target, dir, maxHue) / transitionTime * 10
 	}
 	current, _ := s.state().property(name)
-	return transition.Transition{
-		Name:     name,
-		Rate:     rate(current),
-		RateFrom: rate,
-		Target:   target,
-		CyclicDistance: func(c, t float64) float64 {
-			return transition.HueDistance(c, t, dir, maxHue)
-		},
-	}
+	return transition.Transition{Name: name, Rate: rate(current), RateFrom: rate, Target: target}
 }
 
 func (s *ColorControlServer) moveHue(ctx context.Context, fields any) error {
@@ -200,8 +195,10 @@ func (s *ColorControlServer) moveHue(ctx context.Context, fields any) error {
 	return s.moveHueCommand(ctx, r.MoveMode, float64(r.Rate), uint8(r.OptionsMask), uint8(r.OptionsOverride), false)
 }
 
-// moveHueCommand is matter.js moveHue / enhancedMoveHue: Stop ends the hue
-// and saturation movements, Up and Down move without end at Rate per
+// moveHueCommand is matter.js moveHue / enhancedMoveHue
+// (ColorControlServer.ts:509-518, :1055-1064 at effbe2151): Stop ends the
+// hue and saturation movements and leaves the colour mode as it is; Up
+// and Down switch to the hue mode and move without end at Rate per
 // second.
 func (s *ColorControlServer) moveHueCommand(ctx context.Context, mode ccdef.MoveModeEnum, rate float64, mask, override uint8, enhanced bool) error {
 	if err := assertRate(mode, rate); err != nil {
@@ -210,22 +207,14 @@ func (s *ColorControlServer) moveHueCommand(ctx context.Context, mode ccdef.Move
 	if !s.executes(mask, override) {
 		return nil
 	}
-	if err := s.setModeFor(ctx, enhanced); err != nil {
-		return err
-	}
 	if mode == ccdef.MoveModeStop {
-		s.stopHueAndSaturationMovement()
+		s.stopHueAndSaturation(ctx)
 		return nil
 	}
-	return s.moveHueLogic(ctx, mode, rate, enhanced)
-}
-
-// setModeFor switches to the hue and saturation mode, enhanced or not.
-func (s *ColorControlServer) setModeFor(ctx context.Context, enhanced bool) error {
-	if enhanced {
-		return s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation)
+	if err := s.setHueColorMode(ctx, enhanced); err != nil {
+		return err
 	}
-	return s.setColorMode(ctx, ColorModeHueSaturation)
+	return s.moveHueLogic(ctx, mode, rate, enhanced)
 }
 
 // moveHueLogic is matter.js moveHueLogic.
@@ -257,7 +246,7 @@ func (s *ColorControlServer) stepHueCommand(ctx context.Context, mode ccdef.Step
 	if !s.executes(mask, override) {
 		return nil
 	}
-	if err := s.setModeFor(ctx, enhanced); err != nil {
+	if err := s.setHueColorMode(ctx, enhanced); err != nil {
 		return err
 	}
 	return s.stepHueLogic(ctx, mode, step, transitionTime, enhanced)
@@ -271,10 +260,6 @@ func (s *ColorControlServer) stepHueLogic(ctx context.Context, mode ccdef.StepMo
 		name, maxHue = propEnhancedHue, maxEnhancedHueValue
 	}
 	sign := moveSign(mode, ccdef.StepModeUp)
-	dir := transition.HueDown
-	if mode == ccdef.StepModeUp {
-		dir = transition.HueUp
-	}
 	// The target from the engine's own read of the current hue
 	// (TargetFrom, decision 164), the state's hue the fallback for an
 	// unknown value.
@@ -287,9 +272,6 @@ func (s *ColorControlServer) stepHueLogic(ctx context.Context, mode ccdef.StepMo
 		Rate:       step / transitionTime * 10 * sign,
 		Target:     target(current),
 		TargetFrom: target,
-		CyclicDistance: func(c, t float64) float64 {
-			return transition.HueDistance(c, t, dir, maxHue)
-		},
 	})
 }
 
@@ -308,20 +290,10 @@ func (s *ColorControlServer) moveToSaturation(ctx context.Context, fields any) e
 	return s.moveToSaturationLogic(ctx, float64(r.Saturation), float64(r.TransitionTime))
 }
 
-// moveToSaturationLogic is matter.js moveToSaturationLogic.
+// moveToSaturationLogic is matter.js moveToSaturationLogic
+// (ColorControlServer.ts:679-681 at effbe2151): #transitionTo.
 func (s *ColorControlServer) moveToSaturationLogic(ctx context.Context, target, transitionTime float64) error {
-	return s.startTransition(ctx, saturationTransition(target, transitionTime))
-}
-
-// saturationTransition is the transition moveToSaturationLogic starts.
-// The rate is computed from the value the engine reads under its lock
-// (transition.Transition.RateFrom), as matter.js computes it in the same
-// synchronous handler that starts the transition.
-func saturationTransition(target, transitionTime float64) transition.Transition {
-	return transition.Transition{
-		Name: propSaturation, Target: target,
-		RateFrom: func(current float64) float64 { return (target - current) / transitionTime * 10 },
-	}
+	return s.startTransition(ctx, s.transitionTo(propSaturation, target, transitionTime))
 }
 
 func (s *ColorControlServer) moveSaturation(ctx context.Context, fields any) error {
@@ -335,16 +307,25 @@ func (s *ColorControlServer) moveSaturation(ctx context.Context, fields any) err
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
+	// matter.js moveSaturation (ColorControlServer.ts:692-703 at
+	// effbe2151): Stop before the colour mode switch.
+	if r.MoveMode == ccdef.MoveModeStop {
+		s.stopHueAndSaturation(ctx)
+		return nil
+	}
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	if r.MoveMode == ccdef.MoveModeStop {
-		s.stopHueAndSaturationMovement()
-		return nil
+	// matter.js moveSaturationLogic (:714-722): to the bound in the
+	// direction of travel, which a light without managed transitions takes
+	// at once.
+	up := r.MoveMode == ccdef.MoveModeUp
+	target := float64(minSaturationValue)
+	if up {
+		target = maxSaturationValue
 	}
-	// matter.js moveSaturationLogic: to the bound in the direction of travel.
 	return s.startTransition(ctx, transition.Transition{
-		Name: propSaturation, Rate: float64(r.Rate) * moveSign(r.MoveMode, ccdef.MoveModeUp), NoTarget: true,
+		Name: propSaturation, Rate: float64(r.Rate) * moveSign(r.MoveMode, ccdef.MoveModeUp), Target: target,
 	})
 }
 
@@ -362,16 +343,31 @@ func (s *ColorControlServer) stepSaturation(ctx context.Context, fields any) err
 	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
 		return err
 	}
-	// matter.js stepSaturationLogic: the target may lie beyond a bound, where
-	// the transition ends.
-	sign := moveSign(r.StepMode, ccdef.StepModeUp)
-	step := float64(r.StepSize)
-	// The target from the engine's own read (TargetFrom, decision 164).
-	target := func(current float64) float64 { return current + step*sign }
-	return s.startTransition(ctx, transition.Transition{
-		Name: propSaturation, Rate: step / float64(r.TransitionTime) * 10 * sign,
-		Target: target(float64(s.state().saturation)), TargetFrom: target,
-	})
+	// matter.js stepSaturationLogic (ColorControlServer.ts:759-771 at
+	// effbe2151): #transitionTo the current saturation plus the step.
+	step := float64(r.StepSize) * moveSign(r.StepMode, ccdef.StepModeUp)
+	return s.startTransition(ctx, s.stepTo(propSaturation, step, float64(r.TransitionTime), nil))
+}
+
+// stepTo is matter.js #transitionTo of the current value plus change
+// (ColorControlServer.ts:1817-1826 at effbe2151), the current value the
+// engine's own read (TargetFrom, decision 164): the target cropped first
+// — to bound when given, then to the property's range — and the rate from
+// the cropped distance, so the movement to a bound takes the whole
+// transition time.
+func (s *ColorControlServer) stepTo(name string, change, transitionTime float64, bound func(float64) float64) transition.Transition {
+	target := func(current float64) float64 {
+		v := current + change
+		if bound != nil {
+			v = bound(v)
+		}
+		return s.cropToRange(name, v)
+	}
+	current, _ := s.state().property(name)
+	return transition.Transition{
+		Name: name, Target: target(current), TargetFrom: target,
+		RateFrom: func(current float64) float64 { return (target(current) - current) / transitionTime * 10 },
+	}
 }
 
 func (s *ColorControlServer) moveToHueAndSaturation(ctx context.Context, fields any) error {
@@ -383,7 +379,7 @@ func (s *ColorControlServer) moveToHueAndSaturation(ctx context.Context, fields 
 		return nil
 	}
 	s.endScene()
-	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
+	if err := s.setHueColorMode(ctx, false); err != nil {
 		return err
 	}
 	return s.moveToHueAndSaturationLogic(ctx, float64(r.Hue), float64(r.Saturation), float64(r.TransitionTime), false)
@@ -397,7 +393,7 @@ func (s *ColorControlServer) moveToHueAndSaturationLogic(ctx context.Context, hu
 	// starts them in one transaction): one update, one write.
 	return s.startTransitions(ctx,
 		s.hueTransition(hue, ccdef.DirectionShortest, transitionTime, enhanced),
-		saturationTransition(saturation, transitionTime),
+		s.transitionTo(propSaturation, saturation, transitionTime),
 	)
 }
 
@@ -409,7 +405,7 @@ func (s *ColorControlServer) enhancedMoveToHue(ctx context.Context, fields any) 
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
+	if err := s.setHueColorMode(ctx, true); err != nil {
 		return err
 	}
 	return s.moveToHueLogic(ctx, float64(r.EnhancedHue), r.Direction, float64(r.TransitionTime), true)
@@ -440,7 +436,7 @@ func (s *ColorControlServer) enhancedMoveToHueAndSaturation(ctx context.Context,
 		return nil
 	}
 	s.endScene()
-	if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
+	if err := s.setHueColorMode(ctx, true); err != nil {
 		return err
 	}
 	return s.moveToHueAndSaturationLogic(ctx, float64(r.EnhancedHue), float64(r.Saturation), float64(r.TransitionTime), true)
@@ -463,28 +459,25 @@ func (s *ColorControlServer) moveToColor(ctx context.Context, fields any) error 
 	return s.moveToColorLogic(ctx, float64(r.ColorX), float64(r.ColorY), float64(r.TransitionTime))
 }
 
-// moveToColorLogic is matter.js moveToColorLogic (ColorControlServer.ts:
-// 797-813 at 0ceb202d): x and y each at the rate that reaches its target
-// in TransitionTime, started as one command's transitions so that an
-// immediate move applies both in one update — one write to the
-// ColorWriter with both targets (#84).
+// moveToColorLogic is matter.js moveToColorLogic (ColorControlServer.ts
+// :857-861 at effbe2151): x and y each #transitionTo its target, started
+// as one command's transitions so that an immediate move applies both in
+// one update — one write to the ColorWriter with both targets (#84). The
+// rates come from the engine's own read of x and y (RateFrom,
+// R2-P6-conc-1407).
 func (s *ColorControlServer) moveToColorLogic(ctx context.Context, x, y, transitionTime float64) error {
-	// The rates from the engine's own read of x and y (RateFrom), as
-	// hueTransition (R2-P6-conc-1407).
-	toward := func(target float64) func(float64) float64 {
-		return func(current float64) float64 { return (target - current) / transitionTime * 10 }
-	}
-	st := s.state()
 	return s.startTransitions(ctx,
-		transition.Transition{Name: propX, Rate: toward(x)(float64(st.x)), RateFrom: toward(x), Target: x},
-		transition.Transition{Name: propY, Rate: toward(y)(float64(st.y)), RateFrom: toward(y), Target: y},
+		s.transitionTo(propX, x, transitionTime),
+		s.transitionTo(propY, y, transitionTime),
 	)
 }
 
-// moveColor is matter.js moveColor and moveColorLogic: x and y at RateX /
-// RateY per second towards the bound in their direction; both rates 0
-// stop every colour movement and end the transition, without a mode
-// switch.
+// moveColor is matter.js moveColor and moveColorLogic
+// (ColorControlServer.ts:871-918 at effbe2151): x and y at RateX / RateY
+// per second towards the bound in their direction, which a light without
+// managed transitions takes at once; an axis with rate 0 holds its value
+// (#moveXy); both rates 0 stop every colour movement and end the
+// transition as StopMoveStep does, without a mode switch.
 func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 	r, err := moveColorFields(fields)
 	if err != nil {
@@ -494,26 +487,47 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 		return nil
 	}
 	if r.RateX == 0 && r.RateY == 0 {
-		s.stopAllColorMovement()
-		s.endTransitions(ctx)
+		s.stopMoveStepCommand(ctx)
 		return nil
 	}
 	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
 		return err
 	}
+	return s.moveXy(ctx, float64(r.RateX), float64(r.RateY), func(name string, rate float64) transition.Transition {
+		target := float64(minCIEXYValue)
+		if rate > 0 {
+			target = maxCIEXYValue
+		}
+		return transition.Transition{Name: name, Rate: rate, Target: target}
+	})
+}
+
+// moveXy is matter.js #moveXy and #holdAxis (ColorControlServer.ts
+// :968-983 at effbe2151), in one command: each of x and y whose change is
+// not 0 moves; the other holds its value — a transition a previous
+// command still runs on it is cancelled.
+func (s *ColorControlServer) moveXy(ctx context.Context, changeX, changeY float64, moveAxis func(name string, change float64) transition.Transition) error {
+	s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
+	c := s.engine.Command()
+	defer c.Conclude()
 	var ts []transition.Transition
-	if r.RateX != 0 {
-		ts = append(ts, transition.Transition{Name: propX, Rate: float64(r.RateX), NoTarget: true})
+	for _, axis := range []struct {
+		name   string
+		change float64
+	}{{propX, changeX}, {propY, changeY}} {
+		switch {
+		case axis.change != 0:
+			ts = append(ts, moveAxis(axis.name, axis.change))
+		case s.engine.Active(axis.name):
+			c.Cancel(axis.name)
+		}
 	}
-	if r.RateY != 0 {
-		ts = append(ts, transition.Transition{Name: propY, Rate: float64(r.RateY), NoTarget: true})
-	}
-	return s.startTransitions(ctx, ts...)
+	return c.Start(ts...)
 }
 
 // stepColor is matter.js stepColor and stepColorLogic: StepX / StepY from
-// the current x / y over TransitionTime; both 0 is refused before the
-// ExecuteIfOff gate.
+// the current x / y over TransitionTime, cropped to the range, an axis
+// with step 0 held; both 0 is refused before the ExecuteIfOff gate.
 func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 	r, err := stepColorFields(fields)
 	if err != nil {
@@ -528,22 +542,13 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
 		return err
 	}
+	// matter.js stepColorLogic (ColorControlServer.ts:958-962 at
+	// effbe2151): #transitionTo the current value plus the step, the idle
+	// axis held.
 	tt := float64(r.TransitionTime)
-	st := s.state()
-	// The targets from the engine's own reads (TargetFrom, decision 164).
-	by := func(step float64) func(float64) float64 {
-		return func(current float64) float64 { return current + step }
-	}
-	var ts []transition.Transition
-	if r.StepX != 0 {
-		step := float64(r.StepX)
-		ts = append(ts, transition.Transition{Name: propX, Rate: step / tt * 10, Target: float64(st.x) + step, TargetFrom: by(step)})
-	}
-	if r.StepY != 0 {
-		step := float64(r.StepY)
-		ts = append(ts, transition.Transition{Name: propY, Rate: step / tt * 10, Target: float64(st.y) + step, TargetFrom: by(step)})
-	}
-	return s.startTransitions(ctx, ts...)
+	return s.moveXy(ctx, float64(r.StepX), float64(r.StepY), func(name string, step float64) transition.Transition {
+		return s.stepTo(name, step, tt, nil)
+	})
 }
 
 // --- colour temperature (CT) --------------------------------------------------
@@ -565,30 +570,21 @@ func (s *ColorControlServer) moveToColorTemperature(ctx context.Context, fields 
 	return s.moveToColorTemperatureLogic(ctx, float64(r.ColorTemperatureMireds), float64(r.TransitionTime))
 }
 
-// moveToColorTemperatureLogic is matter.js moveToColorTemperatureLogic.
+// moveToColorTemperatureLogic is matter.js moveToColorTemperatureLogic
+// (ColorControlServer.ts:1016-1018 at effbe2151): #transitionTo, the
+// target cropped to the physical range before the rate.
 func (s *ColorControlServer) moveToColorTemperatureLogic(ctx context.Context, target, transitionTime float64) error {
-	// Rate from the engine's own read of the current value, see
-	// moveToSaturationLogic.
-	return s.startTransition(ctx, transition.Transition{
-		Name: propColorTemperature, Target: target,
-		RateFrom: func(current float64) float64 { return (target - current) / transitionTime * 10 },
-	})
+	return s.startTransition(ctx, s.transitionTo(propColorTemperature, target, transitionTime))
 }
 
 // moveColorTemperature is matter.js moveColorTemperature and
-// moveColorTemperatureLogic: Up or Down at Rate mireds per second towards
-// the bound the command names (0 is the physical one), a zero Rate
-// refused. Stop ends every colour movement, the colour temperature move
-// included, as connectedhomeip's MoveColorTemperature does
-// (src/app/clusters/color-control-server/codegen/color-control-server.cpp:2704-2707
-// at 6170af84: stopAllColorTransitions, then done for kStop). matter.js
-// ends the hue and saturation movements only, which leaves a controller's
-// Stop without effect on the move it names; this is a deliberate
-// divergence, limited to the set of movements Stop ends (R2-P6-par-1413,
-// decision 149). The colour mode switch before it stays matter.js's (chip
-// returns before its mode switch), and RemainingTime reads 0 afterwards
-// because the engine is idle — go-fabric's value; chip leaves the last
-// value, and neither reports it.
+// moveColorTemperatureLogic (ColorControlServer.ts:1353-1416 at
+// effbe2151): Up or Down at Rate mireds per second towards the bound the
+// command names (0 is the physical one), a zero Rate refused. Stop, before
+// any colour mode switch, stops the colour temperature movement alone and
+// ends the transition when the light is in the colour temperature mode;
+// hue and saturation keep moving (owner decision 2026-12-20, following
+// matter.js; BD-chip-ColorControl-MoveColorTemperatureStop retired).
 func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields any) error {
 	r, err := moveColorTemperatureFields(fields)
 	if err != nil {
@@ -600,12 +596,13 @@ func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields an
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
+	if r.MoveMode == ccdef.MoveModeStop {
+		s.stopColorTemperatureMovement()
+		s.endTransitionsOfMode(ctx, ColorModeColorTemperature, []string{propColorTemperature})
+		return nil
+	}
 	if err := s.setColorMode(ctx, ColorModeColorTemperature); err != nil {
 		return err
-	}
-	if r.MoveMode == ccdef.MoveModeStop {
-		s.stopAllColorMovement()
-		return nil
 	}
 	lower, upper := s.commandBounds(r.ColorTemperatureMinimumMireds, r.ColorTemperatureMaximumMireds)
 	target := upper
@@ -618,9 +615,10 @@ func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields an
 }
 
 // stepColorTemperature is matter.js stepColorTemperature and
-// stepColorTemperatureLogic: StepSize from the current value, cropped to
-// the bounds the command names, over TransitionTime; a zero StepSize is
-// refused.
+// stepColorTemperatureLogic (ColorControlServer.ts:1429-1491 at
+// effbe2151): StepSize from the current value, cropped to the bounds the
+// command names, then #transitionTo — the rate from the cropped distance;
+// a zero StepSize is refused.
 func (s *ColorControlServer) stepColorTemperature(ctx context.Context, fields any) error {
 	r, err := stepColorTemperatureFields(fields)
 	if err != nil {
@@ -638,12 +636,8 @@ func (s *ColorControlServer) stepColorTemperature(ctx context.Context, fields an
 	}
 	lower, upper := s.commandBounds(r.ColorTemperatureMinimumMireds, r.ColorTemperatureMaximumMireds)
 	sign := moveSign(r.StepMode, ccdef.StepModeUp)
-	// The target from the engine's own read (TargetFrom, decision 164).
-	target := func(current float64) float64 { return cropValue(current+step*sign, lower, upper) }
-	return s.startTransition(ctx, transition.Transition{
-		Name: propColorTemperature, Rate: step / float64(r.TransitionTime) * 10 * sign,
-		Target: target(float64(s.state().mireds)), TargetFrom: target,
-	})
+	bound := func(v float64) float64 { return cropValue(v, lower, upper) }
+	return s.startTransition(ctx, s.stepTo(propColorTemperature, step*sign, float64(r.TransitionTime), bound))
 }
 
 // commandBounds is the colour temperature range a Move / Step command
@@ -661,12 +655,12 @@ func (s *ColorControlServer) commandBounds(minimum, maximum uint16) (lower, uppe
 
 // --- colour loop (CL) and StopMoveStep ---------------------------------------
 
-// colorLoopSet is matter.js colorLoopSet: the flags select which of
-// direction, time and start hue are taken; a changed direction or time
-// restarts a running loop from the current hue; Activate switches to the
-// enhanced hue mode, keeps the current enhanced hue to restore and loops
-// from the start or the current hue; Deactivate stops a running loop and
-// restores the kept hue.
+// colorLoopSet is matter.js colorLoopSet (ColorControlServer.ts:1145-1198
+// at effbe2151): the flags select which of direction, time and start hue
+// are taken; a changed direction or time restarts a moving loop from the
+// current hue; Activate switches to the enhanced hue mode, keeps the
+// current enhanced hue to restore and loops from the start or the current
+// hue; Deactivate of an active loop stops it (#stopColorLoop).
 func (s *ColorControlServer) colorLoopSet(ctx context.Context, fields any) error {
 	r, err := colorLoopSetFields(fields)
 	if err != nil {
@@ -711,36 +705,66 @@ func (s *ColorControlServer) colorLoopSet(ctx context.Context, fields any) error
 		}
 		st = s.state()
 		if r.Action == ccdef.ColorLoopActionActivateFromColorLoopStartEnhancedHue {
-			return s.startColorLoopLogic(ctx, st.loopStart)
+			return s.startColorLoop(ctx, st.loopStart)
 		}
-		return s.startColorLoopLogic(ctx, st.enhancedHue)
-	case changed && st.loopActive == colorLoopActiveActive:
-		return s.startColorLoopLogic(ctx, st.enhancedHue)
+		return s.startColorLoop(ctx, st.enhancedHue)
+	case changed && s.colorLoopMovesHue():
+		return s.startColorLoop(ctx, st.enhancedHue)
 	}
 	return nil
 }
 
-// stopColorLoop is matter.js #stopColorLoop: the loop's transition stops,
-// ColorLoopActive becomes inactive and the kept enhanced hue returns.
+// startColorLoop is matter.js #startColorLoop (ColorControlServer.ts
+// :1234-1238 at effbe2151): the loop moves the enhanced hue once
+// startColorLoopLogic returned.
+func (s *ColorControlServer) startColorLoop(ctx context.Context, startHue uint16) error {
+	if err := s.startColorLoopLogic(ctx, startHue); err != nil {
+		return err
+	}
+	s.loopEngaged.Store(true)
+	return nil
+}
+
+// endColorLoopMovement is matter.js #endColorLoopMovement
+// (ColorControlServer.ts:1244-1251 at effbe2151): a loop that moves the
+// enhanced hue stops moving it (stopColorLoopLogic); ColorLoopActive is
+// left as it is.
+func (s *ColorControlServer) endColorLoopMovement() {
+	if !s.loopEngaged.Load() {
+		return
+	}
+	s.engine.Stop(propEnhancedHue) // stopColorLoopLogic, :1281-1283
+	s.loopEngaged.Store(false)
+}
+
+// stopColorLoop is matter.js #stopColorLoop (ColorControlServer.ts
+// :1260-1273 at effbe2151): the loop's movement ends, ColorLoopActive
+// becomes inactive and the kept enhanced hue returns where the enhanced
+// hue mode is still set — a command that switched the mode left the loop
+// active without a hue to restore.
 func (s *ColorControlServer) stopColorLoop(ctx context.Context) error {
-	s.engine.Stop(propEnhancedHue) // stopColorLoopLogic
+	s.endColorLoopMovement()
 	return s.update(ctx, func(st *colorState) {
-		if st.loopActive == colorLoopActiveActive {
-			st.loopActive = colorLoopActiveInactive
+		if st.loopActive != colorLoopActiveActive {
+			return
+		}
+		st.loopActive = colorLoopActiveInactive
+		if st.enhancedMode == ColorModeEnhancedHueSaturation {
 			st.enhancedHue = st.loopStored
 		}
 	})
 }
 
-// startColorLoopLogic is matter.js startColorLoopLogic: the enhanced hue
+// startColorLoopLogic is matter.js startColorLoopLogic
+// (ColorControlServer.ts:1294-1305 at effbe2151): the enhanced hue
 // starts at startHue and moves without end, one turn per ColorLoopTime
 // seconds, in the loop's direction. A ColorLoopTime of 0 turns once a
 // second, as connectedhomeip guards it ("loopTimeSec = (timeSec == 0) ?
 // 1u : timeSec", ColorControlCluster.cpp:913 at 6170af84); the attribute
 // keeps reading 0. matter.js divides by `colorLoopTime`
-// (ColorControlServer.ts:1208 at db91886c), an infinite rate the engine
+// (ColorControlServer.ts:1301 at effbe2151), an infinite rate the engine
 // takes as immediate and, without a target, drops — ColorLoopActive set
-// Active beforehand (:1156) over nothing (R2-P6-fsm-1412).
+// Active beforehand (:1185) over nothing (R2-P6-fsm-1412).
 func (s *ColorControlServer) startColorLoopLogic(ctx context.Context, startHue uint16) error {
 	if err := s.update(ctx, func(st *colorState) { st.enhancedHue = startHue }); err != nil {
 		return err
@@ -753,10 +777,10 @@ func (s *ColorControlServer) startColorLoopLogic(ctx context.Context, startHue u
 	return s.moveHueLogic(ctx, mode, math.Floor(maxEnhancedHueValue/float64(max(st.loopTime, 1))), true)
 }
 
-// stopMoveStep is matter.js stopMoveStep and stopMoveStepLogic: every
-// movement stops where it is and RemainingTime reports 0 — except a running
-// colour loop, which only ColorLoopSet stops, so its transition and the
-// remaining time survive.
+// stopMoveStep is matter.js stopMoveStep (ColorControlServer.ts
+// :1312-1322 at effbe2151): every movement stops where it is and ends —
+// except a moving colour loop, which only ColorLoopSet stops, so its
+// transition and the remaining time survive.
 func (s *ColorControlServer) stopMoveStep(ctx context.Context, fields any) error {
 	r, err := stopMoveStepFields(fields)
 	if err != nil {
@@ -765,20 +789,13 @@ func (s *ColorControlServer) stopMoveStep(ctx context.Context, fields any) error
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	// Without the ColorLoop feature the attribute reads undefined in
-	// matter.js, so only an explicitly active loop is carved out.
-	looping := s.has(ccdef.FeatureColorLoop) && s.state().loopActive == colorLoopActiveActive
-	if !looping {
-		s.engine.Stop(propEnhancedHue)
-	}
-	s.engine.Stop(propHue)
-	s.engine.Stop(propSaturation)
-	s.engine.Stop(propX)
-	s.engine.Stop(propY)
-	s.engine.Stop(propColorTemperature)
-	if looping {
-		return nil
-	}
-	s.endTransitions(ctx)
+	s.stopMoveStepCommand(ctx)
 	return nil
+}
+
+// stopMoveStepCommand is matter.js #stopMoveStep: stopMoveStepLogic, then
+// #endTransitions of every colour property.
+func (s *ColorControlServer) stopMoveStepCommand(ctx context.Context) {
+	s.stopMoveStepLogic()
+	s.endTransitions(ctx, colorProperties)
 }
