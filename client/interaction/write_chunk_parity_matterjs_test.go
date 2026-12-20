@@ -19,9 +19,9 @@ import (
 )
 
 // The write-chunking cases of matter.js's InteractionClientMessengerTest
-// "writes" group (packages/protocol/test/interaction/InteractionClientMessengerTest.ts:626-834
-// at db91886c) through Interaction.Write against the scripted peer:
-// sendWriteCommand and #chunkWriteRequest (InteractionMessenger.ts:1326-1498).
+// "writes" group (packages/protocol/test/interaction/InteractionClientMessengerTest.ts:541-958
+// at effbe2151) through Interaction.Write against the scripted peer:
+// sendWriteCommand and #chunkWriteRequest (InteractionMessenger.ts:1325-1551).
 
 // chunkedWrite is one WriteRequest message the peer received.
 type chunkedWrite struct {
@@ -224,29 +224,165 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		}
 	})
 
-	t.Run("keeps the DataVersion on the ADDs of a list write whose REPLACE failed", func(t *testing.T) {
+	// The cases matter.js 7d45b4db6 added in place of the two "keeps the
+	// DataVersion on the ADDs …" cases (InteractionClientMessengerTest.ts
+	// at effbe2151): the ADDs of a versioned list write whose REPLACE
+	// failed are not sent (sendWriteCommand, InteractionMessenger.ts:1344-1428).
+	replaceFails := func(st contract.Status) func(im.AttributeWrite) contract.Status {
+		return func(w im.AttributeWrite) contract.Status {
+			if !w.Path.HasListIndex {
+				return st
+			}
+			return contract.StatusSuccess
+		}
+	}
+	chunkWrites := func(received []chunkedWrite) [][]im.AttributeWrite {
+		out := make([][]im.AttributeWrite, 0, len(received))
+		for _, r := range received {
+			out = append(out, r.req.Writes)
+		}
+		return out
+	}
+
+	t.Run("sends no ADD of a list write whose REPLACE failed and ends the write with an empty last message", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
-		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
-			if !w.Path.HasListIndex {
-				return contract.StatusDataVersionMismatch
-			}
-			return contract.StatusSuccess
-		}, 0)
-		await(t, done)
-		if len(received) != 2 || len(received[0].req.Writes) != 1 || len(received[1].req.Writes) != 2 {
-			t.Fatalf("chunks %+v", received)
+		received := respondChunks(t, s, replaceFails(contract.StatusDataVersionMismatch), 0)
+		res := await(t, done)
+		if len(received) != 2 || len(received[0].req.Writes) != 1 || len(received[1].req.Writes) != 0 ||
+			!received[0].req.MoreChunkedMessages || received[1].req.MoreChunkedMessages {
+			t.Fatalf("chunks %+v; want the REPLACE, then an empty last message", chunkWrites(received))
 		}
-		for _, a := range received[1].req.Writes {
-			if !a.HasDataVersion {
-				t.Fatalf("ADD lost its DataVersion: %+v", a)
+		if len(res.res) != 3 {
+			t.Fatalf("statuses %+v; want 3", res.res)
+		}
+		for i, st := range res.res {
+			isAdd := i > 0
+			if st.Status != contract.StatusDataVersionMismatch || st.Path.ListAppend != isAdd || st.Received == isAdd {
+				t.Fatalf("status %d: %+v; want DataVersionMismatch, ADD %v, received %v", i, st, isAdd, !isAdd)
 			}
 		}
 	})
 
-	t.Run("keeps the DataVersion on the ADDs of a repeated list write whose second REPLACE failed", func(t *testing.T) {
+	// "passes on the peer's error for a write without AttributeDataIBs"
+	// has no port here: it drives sendWriteCommand directly, and Write
+	// refuses a write without attributes before anything is sent
+	// (formulateWrite, ErrMalformedRequest).
+
+	t.Run("ignores a status response to the empty last message of a list write whose REPLACE failed", func(t *testing.T) {
+		t.Parallel()
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
+		received := respondChunks(t, s, replaceFails(contract.StatusConstraintError), 2)
+		res := await(t, done)
+		if res.err != nil {
+			t.Fatalf("write: %v, want the answer to the empty last message ignored", res.err)
+		}
+		if len(received) != 2 || len(received[1].req.Writes) != 0 {
+			t.Fatalf("chunks %+v", chunkWrites(received))
+		}
+		if len(res.res) != 3 {
+			t.Fatalf("statuses %+v; want 3", res.res)
+		}
+		for _, st := range res.res {
+			if st.Status != contract.StatusConstraintError {
+				t.Fatalf("statuses %+v; want ConstraintError each", res.res)
+			}
+		}
+	})
+
+	t.Run("ignores an unexpected answer to the empty last message of a list write whose REPLACE failed", func(t *testing.T) {
+		t.Parallel()
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, interaction.WriteOptions{})
+		for {
+			m := s.next(t)
+			wr, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(m.payload), nodeReader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(wr.Writes) == 0 {
+				s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeInvokeResponse, nil)
+				break
+			}
+			statuses := make([]im.AttributeStatus, 0, len(wr.Writes))
+			for _, w := range wr.Writes {
+				statuses = append(statuses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: contract.StatusConstraintError}})
+			}
+			s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeWriteResponse, writeResponse(t, statuses...))
+		}
+		res := await(t, done)
+		if res.err != nil || len(res.res) != 3 {
+			t.Fatalf("write: %+v, %v; want 3 statuses and no error", res.res, res.err)
+		}
+		for _, st := range res.res {
+			if st.Status != contract.StatusConstraintError {
+				t.Fatalf("statuses %+v; want ConstraintError each", res.res)
+			}
+		}
+	})
+
+	t.Run("skips the chunks that only held ADDs of a list whose REPLACE failed", func(t *testing.T) {
+		t.Parallel()
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(200)), 7), icmWrite(2, icmOctets(icmEntry))}, interaction.WriteOptions{})
+		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
+			if !w.Path.HasListIndex && w.Path.Attribute == 1 {
+				return contract.StatusConstraintError
+			}
+			return contract.StatusSuccess
+		}, 0)
+		res := await(t, done)
+		if len(received) != 2 || len(received[0].req.Writes) != 1 || received[0].req.Writes[0].Path.Attribute != 1 ||
+			len(received[1].req.Writes) != 1 || received[1].req.Writes[0].Path.Attribute != 2 ||
+			!received[0].req.MoreChunkedMessages || received[1].req.MoreChunkedMessages {
+			t.Fatalf("chunks %+v; want the REPLACE, then the write after the list", chunkWrites(received))
+		}
+		if len(res.res) != 202 {
+			t.Fatalf("%d statuses, want 202", len(res.res))
+		}
+		for i, st := range res.res {
+			want := contract.StatusConstraintError
+			if i == 201 {
+				want = contract.StatusSuccess
+			}
+			if st.Status != want {
+				t.Fatalf("status %d: %v, want %v", i, st.Status, want)
+			}
+		}
+	})
+
+	t.Run("sends no ADD of a versioned ACL write whose filled REPLACE failed", func(t *testing.T) {
+		t.Parallel()
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		acl := versioned(interaction.WriteRequest{Path: attrPath(0, 0x001F, 0x0000), Value: interaction.Raw(icmOctetList(8))}, 7)
+		done := writeAsync(c, []interaction.WriteRequest{acl}, interaction.WriteOptions{})
+		received := respondChunks(t, s, replaceFails(contract.StatusConstraintError), 0)
+		res := await(t, done)
+		if len(received) != 2 || len(received[0].req.Writes) != 1 || received[0].req.Writes[0].Path.HasListIndex || len(received[1].req.Writes) != 0 {
+			t.Fatalf("chunks %+v; want the filled REPLACE, then an empty last message", chunkWrites(received))
+		}
+		replaced := received[0].req.Writes[0].Value.Value.(spec.Node).Children
+		if len(replaced) == 0 {
+			t.Fatal("the REPLACE carries no entry")
+		}
+		if len(res.res) != 1+8-len(replaced) {
+			t.Fatalf("%d statuses, want %d", len(res.res), 1+8-len(replaced))
+		}
+		for _, st := range res.res {
+			if st.Status != contract.StatusConstraintError {
+				t.Fatalf("statuses %+v; want ConstraintError each", res.res)
+			}
+		}
+	})
+
+	t.Run("sends the ADDs of a repeated list write whose first REPLACE failed and second succeeded", func(t *testing.T) {
 		t.Parallel()
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
@@ -257,21 +393,92 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
 			if !w.Path.HasListIndex {
 				replaces++
-				if replaces > 1 {
-					return contract.StatusDataVersionMismatch
+				if replaces == 1 {
+					return contract.StatusConstraintError
 				}
 			}
 			return contract.StatusSuccess
 		}, 0)
 		await(t, done)
 		if len(received) != 3 {
-			t.Fatalf("%d chunks, want 3", len(received))
+			t.Fatalf("chunks %+v, want 3", chunkWrites(received))
 		}
 		c1, c2, c3 := received[0].req.Writes, received[1].req.Writes, received[2].req.Writes
-		if len(c1) != 1 || len(c2) != 2 || len(c3) != 1 || c2[0].HasDataVersion || !c2[1].HasDataVersion || !c3[0].HasDataVersion {
-			t.Fatalf("chunks %+v / %+v / %+v", c1, c2, c3)
+		if len(c1) != 1 || c1[0].Path.HasListIndex || len(c2) != 1 || c2[0].Path.HasListIndex ||
+			len(c3) != 1 || !c3[0].Path.ListAppend || c3[0].HasDataVersion {
+			t.Fatalf("chunks %+v / %+v / %+v; want REPLACE, REPLACE, the second's ADD without DataVersion", c1, c2, c3)
 		}
 	})
+
+	t.Run("sends no ADD of a repeated list write whose second REPLACE failed", func(t *testing.T) {
+		t.Parallel()
+		s := newScripted(t)
+		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+		replaces := 0
+		done := writeAsync(c, []interaction.WriteRequest{
+			versioned(icmWrite(1, icmOctetList(1)), 7), versioned(icmWrite(1, icmOctetList(1)), 7), icmWrite(2, icmOctets(icmEntry)),
+		}, interaction.WriteOptions{})
+		received := respondChunks(t, s, func(w im.AttributeWrite) contract.Status {
+			if !w.Path.HasListIndex {
+				replaces++
+				if replaces > 1 {
+					return contract.StatusConstraintError
+				}
+			}
+			return contract.StatusSuccess
+		}, 0)
+		await(t, done)
+		if len(received) != 3 {
+			t.Fatalf("chunks %+v, want 3", chunkWrites(received))
+		}
+		c1, c2, c3 := received[0].req.Writes, received[1].req.Writes, received[2].req.Writes
+		if len(c1) != 1 || len(c2) != 2 || !c2[0].Path.ListAppend || c2[0].HasDataVersion || c2[1].Path.HasListIndex ||
+			len(c3) != 1 || c3[0].Path.Attribute != 2 {
+			t.Fatalf("chunks %+v / %+v / %+v; want REPLACE, the first's ADD without DataVersion and the second REPLACE, the write after the list", c1, c2, c3)
+		}
+	})
+
+	for _, flags := range []struct {
+		name string
+		opts interaction.WriteOptions
+	}{{"timedRequest", interaction.WriteOptions{Timed: true}}, {"suppressResponse", interaction.WriteOptions{SuppressResponse: true}}} {
+		t.Run("sends a versioned list write with "+flags.name+" that fits one message unchanged", func(t *testing.T) {
+			t.Parallel()
+			s := newScripted(t)
+			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
+			done := writeAsync(c, []interaction.WriteRequest{versioned(icmWrite(1, icmOctetList(2)), 7)}, flags.opts)
+			if flags.opts.Timed {
+				m := s.next(t)
+				if m.proto.Opcode != im.OpcodeTimedRequest {
+					t.Fatalf("opcode 0x%02X, want TimedRequest", m.proto.Opcode)
+				}
+				s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusSuccess))
+			}
+			var received []chunkedWrite
+			if flags.opts.SuppressResponse {
+				m := s.next(t)
+				wr, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(m.payload), nodeReader)
+				if err != nil {
+					t.Fatal(err)
+				}
+				received = append(received, chunkedWrite{len(m.payload), wr, m.payload})
+				s.ack(t, m)
+			} else {
+				received = respondChunks(t, s, nil, 0)
+			}
+			if res := await(t, done); res.err != nil {
+				t.Fatal(res.err)
+			}
+			if len(received) != 1 || len(received[0].req.Writes) != 3 || received[0].req.MoreChunkedMessages {
+				t.Fatalf("chunks %+v; want the write as one message", chunkWrites(received))
+			}
+			for _, w := range received[0].req.Writes {
+				if !w.HasDataVersion {
+					t.Fatalf("write %+v lost its DataVersion", w)
+				}
+			}
+		})
+	}
 
 	t.Run("stops sending chunks when the peer answers a chunk with an error status", func(t *testing.T) {
 		t.Parallel()

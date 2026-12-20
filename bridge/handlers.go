@@ -1181,14 +1181,6 @@ func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, e
 // could belong to another Sigma1 or a Sigma3 that ran on the adapter since
 // (R4-sec-4401, the shape of R3-sec-3404).
 func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, taken caseStepTaken, err error) {
-	// The initiator's timing is adopted only once the responder accepted
-	// its Sigma1 (it names a fabric of this node, or its resume MIC
-	// verified): a refused Sigma1's StatusReport is paced by the defaults
-	// (taken.peer nil). Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:#adoptPeerTimingParameters
-	// (:145-155, called at :181 after the resume MIC and at :246-247 after
-	// findFabricFromDestinationId; at effbe2151).
-	stated := statedSigma1Params(payload)
 	r := a.snapshotResponder()
 	if r == nil {
 		return mrp.HandshakeReply{}, taken, errors.New("bridge: CaseAdapter without responder")
@@ -1226,7 +1218,14 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
-	taken.peer = stated
+	// The initiator's timing is adopted only once the responder accepted
+	// its Sigma1 (it names a fabric of this node, or its resume MIC
+	// verified): a refused Sigma1's StatusReport is paced by the defaults
+	// (taken.peer nil). Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:#adoptPeerTimingParameters
+	// (:145-155, called at :181 after the resume MIC and at :246-247 after
+	// findFabricFromDestinationId; at effbe2151).
+	taken.peer = statedSigma1Params(payload)
 	if result.IsResume() {
 		// Sigma2_Resume fast path: the session is installed, the host told
 		// and the resumption record replaced before the reply is sent; the
@@ -1345,17 +1344,6 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 	a.mu.Unlock()
 	a.sigma1BeganHandshake()
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out}, taken, nil
-}
-
-// statedSigma1Params returns the initiator's SessionParameters a Sigma1
-// states, nil when it states none or does not decode.
-func statedSigma1Params(payload []byte) *sessionparams.Parameters {
-	s1, err := sigma.UnmarshalSigma1(payload)
-	if err != nil || s1.InitiatorSessionParams == nil {
-		return nil
-	}
-	p := *s1.InitiatorSessionParams
-	return &p
 }
 
 // pendingOnFabric reports whether the adapter's handshake resolved

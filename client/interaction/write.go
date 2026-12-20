@@ -79,13 +79,20 @@ type WriteOptions struct {
 	ClientRequest
 }
 
-// WriteStatus is the peer's status for one written path — matter.js
-// WriteResult.AttributeStatus (action/response/WriteResult.ts:34-39), the
-// path with its ListIndex.
+// WriteStatus is the status of one written path — matter.js
+// WriteResult.AttributeStatus (action/response/WriteResult.ts:35-38 at
+// effbe2151), the path with its ListIndex.
 type WriteStatus struct {
 	Path          im.ConcreteAttributePath
 	Status        contract.Status
 	ClusterStatus *uint8
+	// Received is set when the peer answered the status. It is clear for
+	// an ADD of a versioned list write that was not sent because the
+	// list's REPLACE failed: the ADD carries the REPLACE's status, as a
+	// peer that rejected it would answer. Mirrors matter.js
+	// WriteCommandStatus.received (InteractionMessenger.ts:100-103 at
+	// effbe2151).
+	Received bool
 }
 
 // WriteStatuses is a write's result.
@@ -143,6 +150,13 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     message in its place is tolerated unless it is a StatusResponse
 //     with an error (InteractionMessenger.ts:1514-1538, the "Matter-SDK bug"
 //     of :1533), and the result is nil (ClientInteraction.ts:452-454);
+//   - a versioned list write sends its ADDs without DataVersion once its
+//     REPLACE answered SUCCESS, and not at all when it answered anything
+//     else: each such ADD gets the REPLACE's status, without
+//     [WriteStatus.Received]; a chunk left with only such ADDs is not
+//     sent, but for the last, which goes without AttributeDataIBs to end
+//     the write and whose answer is ignored (sendWriteCommand,
+//     InteractionMessenger.ts:1344-1428 at effbe2151; [splitReplacedAdds]);
 //   - otherwise the WriteResponse's statuses are the result, an empty one
 //     an empty result (:455-457).
 //
@@ -198,10 +212,19 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 		return nil, err
 	}
 	var out WriteStatuses
-	var replaced []im.ConcreteAttributePath
+	var replaces []versionedReplace
 	for _, chunk := range chunks {
-		sent := chunk.Writes
-		chunk.Writes = unversionReplacedAdds(chunk.Writes, replaced)
+		original := chunk.Writes
+		var notSent WriteStatuses
+		chunk.Writes, notSent = splitReplacedAdds(chunk.Writes, replaces)
+		out = append(out, notSent...)
+		if len(chunk.Writes) == 0 && len(notSent) > 0 {
+			if chunk.MoreChunkedMessages {
+				continue
+			}
+			endWrite(ctx, m, chunk, how, c.log)
+			break
+		}
 		payload, err := encodeWrite(chunk, how)
 		if err != nil {
 			return nil, err
@@ -218,14 +241,14 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 			return nil, fmt.Errorf("%w: WriteResponse: %w", ErrUnexpectedMessage, err)
 		}
 		for _, r := range resp.Responses {
-			s := WriteStatus{Path: r.Path, Status: r.Status.Status}
+			s := WriteStatus{Path: r.Path, Status: r.Status.Status, Received: true}
 			if r.Status.HasClusterStatus {
 				cs := r.Status.ClusterStatus
 				s.ClusterStatus = &cs
 			}
 			out = append(out, s)
 		}
-		replaced = noteReplaced(replaced, sent, resp.Responses)
+		replaces = noteReplaces(replaces, original, resp.Responses)
 	}
 	if out == nil {
 		out = WriteStatuses{}

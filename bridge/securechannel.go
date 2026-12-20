@@ -1410,6 +1410,17 @@ func sigma1Began(reply mrp.HandshakeReply, err error) bool {
 	return true
 }
 
+// statedSigma1Params returns the initiator's SessionParameters a Sigma1
+// states, nil when it states none or does not decode.
+func statedSigma1Params(payload []byte) *sessionparams.Parameters {
+	s1, err := sigma.UnmarshalSigma1(payload)
+	if err != nil || s1.InitiatorSessionParams == nil {
+		return nil
+	}
+	p := *s1.InitiatorSessionParams
+	return &p
+}
+
 // caseStepTaken is what one CASE step took from its handler at the step
 // itself: the session it established (sessionID, when named) and the
 // initiator's SessionParameters the reply is paced by (peer, nil for none).
