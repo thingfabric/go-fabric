@@ -387,6 +387,15 @@ func (s *ColorControlServer) endTransitions(ctx context.Context) {
 	s.engine.CancelAll()
 }
 
+// ReportColorTemperatureNow reports the colour temperature's held value at
+// once unless it has a transition of its own: the end of a LevelControl
+// transition it moves with is that movement's end (matter.js
+// LevelControlServer transition's onEnd → transitions.reportNow(
+// "colorTemperatureMireds"), LevelControlServer.ts:637-642, Transitions.ts
+// :232-236 at effbe2151). It implements
+// levelcontrol.ColorTemperatureCoupling.
+func (s *ColorControlServer) ReportColorTemperatureNow() { s.engine.ReportNow(propColorTemperature) }
+
 // SyncColorTemperatureWithLevel moves the colour temperature to the value
 // level maps to while LevelControl's CoupleColorTempToLevel option is in
 // effect and the light is in the colour temperature mode: matter.js

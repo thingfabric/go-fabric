@@ -8,6 +8,8 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -193,7 +195,9 @@ func TestReplacedCommandIsTheWholeCommand(t *testing.T) {
 }
 
 // ctProbe is a ColorTemperatureCoupling that counts its calls.
-type ctProbe struct{ synced int }
+type ctProbe struct{ synced, reported int }
+
+func (c *ctProbe) ReportColorTemperatureNow() { c.reported++ }
 
 func (c *ctProbe) SyncColorTemperatureWithLevel(context.Context, uint8) error {
 	c.synced++
@@ -203,9 +207,9 @@ func (c *ctProbe) SyncColorTemperatureWithLevel(context.Context, uint8) error {
 var _ levelcontrol.ColorTemperatureCoupling = (*ctProbe)(nil)
 
 // TestSceneRecallOfTheLevel ports matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:746-758
-// at db91886c (#applySceneValues): a level that is absent, equal to
-// CurrentLevel or outside MinLevel..MaxLevel is ignored; any other is
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881
+// at effbe2151 (#applySceneValues): a level that is absent or outside
+// MinLevel..MaxLevel is ignored; any other — the current one too — is
 // moved to through moveToLevelLogic with only ExecuteIfOff in effect — it
 // applies on a light that is off, does not couple the colour temperature
 // (:559-560), and invalidates the scene (:340), which the recall then
@@ -223,7 +227,6 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 		{},
 		{lvldef.AttrCurrentLevel: 0},   // below MinLevel 1
 		{lvldef.AttrCurrentLevel: 255}, // above MaxLevel 254
-		{lvldef.AttrCurrentLevel: 100}, // the current level
 	} {
 		srv.MatterApplySceneValues(context.Background(), values, 0)
 		if l := level(t, srv); l != 100 {
@@ -232,6 +235,11 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	}
 	if n := port.take(); n != 0 {
 		t.Errorf("an ignored recall invalidated the scene %d times", n)
+	}
+	// The current level is recalled, not ignored (#5149).
+	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 100}, 0)
+	if l, n := level(t, srv), port.take(); l != 100 || n != 1 {
+		t.Errorf("recalling the current level: level %d, invalidated %d times, want 100 and 1", l, n)
 	}
 	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 200}, 0)
 	if l := level(t, srv); l != 200 {
@@ -251,4 +259,45 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	wantLog(t, dev)
 	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 50}, 1550)
 	wantLog(t, dev, "ramp 50 1.5s false")
+}
+
+// TestSceneRecallAtTheCurrentLevel ports matter.js
+// packages/node/test/behaviors/level-control/LevelControlScenesTest.ts
+// "stops a transition away from the scene level when the scene is
+// recalled" and "leaves an off device off when a recalled scene holds the
+// current level" (at effbe2151, #5149): a recall at the current level
+// goes through moveToLevelLogic, which ends the running transition with
+// RemainingTime 0, and switches nothing.
+func TestSceneRecallAtTheCurrentLevel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDevice(100, true)
+		srv := engineServer(d, nil)
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 200, TransitionTime: nullable(u16(20))}); err != nil {
+			t.Fatal(err)
+		}
+		if l := level(t, srv); l != 100 {
+			t.Fatalf("level %d before the first step, want 100", l)
+		}
+		if err := srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 100}, 0); err != nil {
+			t.Fatal(err)
+		}
+		if r := remaining(t, srv); r != 0 {
+			t.Errorf("RemainingTime %d after the recall, want 0", r)
+		}
+		sleep(2500 * time.Millisecond)
+		if l := level(t, srv); l != 100 {
+			t.Errorf("level %d after the recall, want the scene's 100", l)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		d := newDevice(100, false)
+		srv := engineServer(d, nil)
+		if err := srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{lvldef.AttrCurrentLevel: 100}, 1000); err != nil {
+			t.Fatal(err)
+		}
+		sleep(1100 * time.Millisecond)
+		if l, on := d.state(); l != 100 || on {
+			t.Errorf("level %d on %v, want 100 and off", l, on)
+		}
+	})
 }

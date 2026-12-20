@@ -271,7 +271,9 @@ func (n *NativeSource) moveWithOnOffDriven(ctx context.Context, req lvldef.MoveR
 // level the coupling left (the rate applies after couple,
 // LevelControlServer.ts:535-538). A null Rate is at once: matter.js
 // falls back to DefaultMoveRate (:309-311), which this cluster does not
-// serve. A zero Rate was refused by the server (:305-308).
+// serve. A zero Rate and an unknown CurrentLevel were refused by the
+// server before Options (#assertRateValue, #assertCurrentLevelKnown,
+// LevelControlServer.ts:335-344, :363-370 at effbe2151).
 func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	if m, ok := n.dev.(lvldef.NativeMover); ok {
 		n.cancelOff()
@@ -282,18 +284,6 @@ func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnO
 		target = n.minLevel
 	}
 	if req.Rate.Null {
-		return n.ramp(ctx, target, func(uint8) time.Duration { return 0 }, withOnOff)
-	}
-	if _, known := n.dev.Level(ctx); !known {
-		// A level the device has not reported cannot time a rated move,
-		// and matter.js does not read it for one: moveLogic hands
-		// transition ±Infinity (LevelControlServer.ts:388-403), couple
-		// crops `targetLevel ?? this.currentLevel` (:529-550), and with
-		// managed transitions off — the default, :786-791, and the
-		// hardware NativeRamp models (Transitions.ts:44-49) —
-		// Transitions.start sets the cropped target at once
-		// (Transitions.ts:120-148). Step keeps its Failure: stepLogic
-		// reads currentLevel (:478), which throws on null (:103-111).
 		return n.ramp(ctx, target, func(uint8) time.Duration { return 0 }, withOnOff)
 	}
 	rate := req.Rate.Value
@@ -324,9 +314,11 @@ func (n *NativeSource) stepWithOnOffDriven(ctx context.Context, req lvldef.StepR
 // current ± StepSize, cropped to MinLevel..MaxLevel by the transition's
 // bounds, at the rate StepSize / TransitionTime * 10 — so a step the crop
 // shortens arrives sooner, and one the coupling moved the level for
-// covers the distance it has left. A null TransitionTime, a zero one
-// (whose rate is infinite) and a zero StepSize (whose rate is zero) are at
-// once (Transitions.ts:133).
+// covers the distance it has left. A null TransitionTime and a zero one
+// (whose rate is infinite) are at once (Transitions.ts #begin :262 at
+// effbe2151); a zero StepSize and an unknown CurrentLevel were refused by
+// the server before Options (#assertStepSize, #assertCurrentLevelKnown,
+// LevelControlServer.ts:350-370).
 func (n *NativeSource) step(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
 	current, err := n.currentLevel(ctx)
 	if err != nil {

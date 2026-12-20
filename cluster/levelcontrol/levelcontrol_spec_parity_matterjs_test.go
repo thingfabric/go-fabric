@@ -95,7 +95,7 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		host := &fakeHost{}
+		host := &fakeHost{level: 50, levelKnown: true} // Move and Step need a level (#assertCurrentLevelKnown)
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)

@@ -4185,6 +4185,7 @@ names one of these IDs is stale.
 | BD-Matter-Commissioning-HandDecoders | 2026-12-06 (wave v0.36.0, review of PR A, owner decision R4) | Closed: ScenesManagement's AddScene, the last request the bridge read by hand, decodes through its generated definition like every other `cluster/core` request; the hand reader (`handReader`, `heldByDefinition`, `scenesFieldsReader`) and the `specserver.HandForm` carrier are gone, and the server reads the generated `scenesmanagement.AddSceneRequest`. An `AttributeValuePairStruct` that carries a value tag twice, which the hand reader refused with INVALID_COMMAND, is accepted with its last value, as both references accept it: matter.js's struct decoder overwrites a field it decodes twice (`packages/types/src/tlv/TlvObject.ts:229-233` at `db91886c`; a repeat throws only for a tagged list, `:230-232`, `:393`), and its server counts the members of the decoded pair, two for the attribute id and one value (`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655`); connectedhomeip's generated decoder assigns the member again (`zzz_generated/app-common/clusters/ScenesManagement/Structs.ipp:48-66` at `6170af84`; `src/app/data-model/StructDecodeIterator.cpp:24-56` checks no repeat) and its validator counts the populated members (`src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:52-72`, `:136`). Pinned by `bridge:TestParityMatterJS_AddSceneDuplicateValueTag` and `TestEveryCoreRequestDecodesToItsGeneratedForm`. |
 | BD-Matter-Transitions-CyclicAtBound | 2026-12-20 (pin lift `effbe2151`) | Caught up: matter.js applies the bound check to bounded properties only (`!cyclic &&`, `packages/node/src/behavior/Transitions.ts:292-296` at `effbe2151`, #5074), so a cyclic transition without a target turns from its bound there too; `cluster/transition` beginLocked cites it, `TestCyclicWithoutTargetStartsAtItsBound`. |
 | BD-chip-Transition-ReplaceEndsAsCancel | 2026-12-20 (pin lift `effbe2151`) | Reconciled onto matter.js: a command that replaces a transition without a gradual one now reports at its conclusion in matter.js as well — the values of what no longer moves, the end hooks, then RemainingTime (`Transitions.start` `:150-172`, `#commandEndOf` `:178-207`, `#reportCommandEnd` `:215-221` at `effbe2151`, #5074); `cluster/transition` follows that order (`Command`, `concludeLocked`). The cross-mode stop stays silent, as matter.js's `stop` (`ColorControlServer.ts:892-895`, `:1832-1834`). |
+| BD-chip-LevelControl-OffEndsWithOnOffFade | 2026-12-20 (pin lift `effbe2151`) | Reconciled onto matter.js: a "with On/Off" transition turns the On/Off cluster on once, at its start (`#turnOnForLevel`, `packages/node/src/behaviors/level-control/LevelControlServer.ts:703-716` at `effbe2151`, #5123), and with OO an Off that no level command made stops every level transition through the stop logic, at the change (`#reactToOnOffChange` `:279-285`, `handleOnOffChange` `:785-789`); `cluster/levelcontrol` follows the On/Off cluster's change notification (`followOnOff`) instead of reading the Off at the next step. |
 
 ### BD-Matter-LevelControl-LenientDecoders — LevelControl's omitted request fields take a fallback
 
@@ -4438,9 +4439,11 @@ no Groupcast.
 ### BD-Matter-LevelControl-NativeSource — the native-ramp source switches off when the level arrives and couples no colour temperature
 
 matter.js's `LevelControlServer` runs the ramp itself and, for a
-`*WithOnOff` command, moves OnOff on every step of its own transition
-(`LevelControlServer.ts`, `transition`/`setLevel` as cited in
-`cluster/levelcontrol/native.go`). `levelcontrol.NewNativeSource` hands
+`*WithOnOff` command, turns the On/Off cluster on once, at the start of
+its transition (`#turnOnForLevel`, `LevelControlServer.ts:703-716` at
+`effbe2151`), and off at most once, when a step's commit leaves the
+level at the minimum (`#coupleOnCommit` / `#turnOffAtMinLevel`,
+`:722-757`). `levelcontrol.NewNativeSource` hands
 the ramp to the device (`NativeRamp.Ramp(level, duration, withOnOff)`):
 it switches the light on before a ramp up from off in matter.js's order,
 and switches off when the level reaches the minimum — at once for a
@@ -4450,7 +4453,7 @@ latest when the ramp is due to end, reported or not (v0.5.2, v0.5.3,
 RemainingTime 0 and couples no colour temperature (the engine's
 `Transitions.ColorTemperature` has no hand-off counterpart). The plain
 Stop is gated by ExecuteIfOff and StopWithOnOff is not
-(`LevelControlServer.ts:481-500` at `db91886c`). Report AV (#120).
+(`LevelControlServer.ts:561-580` at `effbe2151`). Report AV (#120).
 
 By design. A device that ramps natively reports its level when it gets
 there; the server cannot step what it does not drive.
@@ -4473,9 +4476,9 @@ persisted cursor for a case that needs 65 533 allocations to occur.
 ### BD-Matter-LevelControl-NativeSwitcher — a device that writes On/Off and level together takes "with On/Off" commands as one call
 
 matter.js couples On/Off and the level transition in one transaction
-against local state (`LevelControlServer.ts:529-550`, `couple` →
-`#turnOnForLevel` → the transition; the switch-off on commit, `:624-633`
-at `db91886c`),
+against local state (`transition`, `LevelControlServer.ts:611-643`:
+`couple` → `#turnOnForLevel` → the transition; the switch-off on commit,
+`#coupleOnCommit` `:722-737`, at `effbe2151`),
 so a device sees one consistent change. A bridged device that takes
 "start at level X" and "stop" as one write each would see two writes —
 on at the old level, then the new level — and an audible or visible
@@ -10307,10 +10310,6 @@ matter.js has no MediaPlayback server logic (`export class MediaPlaybackServer e
 ### BD-Matter-Commissioner-FailSafeKeptThroughConsent — the commissioner keeps the fail-safe armed while the JCM consent waits, on a period of min(25 s, half the fail-safe)
 
 matter.js's commissioning flow re-arms the fail-safe on BLE only, on a constant period: `BTP_IDLE_ALIVE_INTERVAL = Seconds(25)`, "to keep the BTP session alive" (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:292-293` at `db021da0`), the period of the periodic timer `:920-926`, which exists on BLE only (`:920`) and re-arms for `max(default fail-safe, time left)` (`:940`), stopping on a closed session (`:929-934`), on a failed re-arm (`:941-945`) and past the commissioning expiry (`:936`, `:947-951`). No term in the period depends on the fail-safe's length. Off BLE the fail-safe is armed once for the step when too little is left (`:954-964`), and between steps when more than half of it has passed (`:376-377`, `:409-423`). The joint-fabric consent wait is not modelled: no file under `packages/protocol/src/peer/` names `JointFabric` or `jcm`. The consent wait follows connectedhomeip (`src/controller/jcm/DeviceCommissioner.cpp:430-441`, `:63-73` at `6170af84`). Here (`controller/commissioner`, `armPeriod`, `keepFailsafeArmed`) the flow keeps the fail-safe armed while `JointFabricOptions.Consent` waits, on IP as on BLE, up to the device's cumulative limit; the shared re-arm timer runs every min(`BTPIdleAliveInterval` = 25 s, half the default fail-safe), unchanged at 25 s for a 60 s device, so a device whose fail-safe is under 50 s does not lapse between ticks; a timer that ends on its own ends the consent wait at once. Review II, R2-P6-fsm-1860, owner decision 215. Pinned by `controller/commissioner:TestConsentKeepsAShortFailSafe`, `TestConsentEndsWhenTheFailSafeCannotBeKept`, `TestConsentAwaitsAReArmInFlight`, `TestConsentOnBLE`. Register row above; the row closes when matter.js keeps the fail-safe through a joint-fabric stage or derives its period from the fail-safe.
-
-### BD-chip-LevelControl-OffEndsWithOnOffFade — a with-On/Off transition switches the device on once, and an Off ends it, as connectedhomeip
-
-matter.js couples on every step (onStep → `couple`, `packages/node/src/behaviors/level-control/LevelControlServer.ts:545-547` at `db91886c`; `#turnOnForLevel` `:589-591`, `:597-603`) and lets the fade run on after an Off (`handleOnOffChange` returns for an Off, `:658-670`, `:664`). connectedhomeip switches on once, when a with-On/Off command is taken (`SetOnOff(true)`, `src/app/clusters/level-control/LevelControlCluster.cpp:342-345` at `6170af84`); `TimerFired` never switches on (`:742-827`, its only switch `SetOnOff(false)` at the end, `:802-805`); `OnOnOffChanged(false)` (`:866-889`) calls `MoveToLevelCommand`, which reaches `StopTransition()` at `:351`. Here a with-On/Off command switches the device on once, when it is taken; a step of its transition does not switch it on again, and a step that reads the device off after a step of the same transition read it on ends the transition as a cancel (Settled, RemainingTime 0; `cluster/levelcontrol/transitions.go` stepCouple, applyLevel). The Off is seen at a step, later than chip, which stops on the OnOff callback. Not adopted: chip's Off effect itself — the fade to MinLevel over OffTransitionTime and the restore (`:866-888`, `:808-816`); matter.js leaves it to a specialised server (`LevelControlServer.ts:653-654`). A port whose OnOff() lags its SetOnOff(true) keeps its fade. Review II, R2-P6-fsm-1401, owner decision 209.
 
 ### BD-chip-ColorControl-LoopTimeZero — ColorLoopTime 0 turns the colour loop once a second, as connectedhomeip
 
