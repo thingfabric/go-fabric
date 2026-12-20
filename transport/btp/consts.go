@@ -41,6 +41,11 @@ const (
 	MaximumBTPMTU = 244
 	// MaximumATTMTU is a BTP segment plus the 3-byte GATT header (:34).
 	MaximumATTMTU = MaximumBTPMTU + 3
+	// MinimumBTPSegmentSize is the largest BTP header (flags, ack,
+	// sequence number, message length) plus one payload byte: the smallest
+	// segment a central accepts from a handshake response. Mirrors matter.js
+	// BleConsts.ts:36-37 (MINIMUM_BTP_SEGMENT_SIZE, at effbe2151).
+	MinimumBTPSegmentSize = 6
 
 	// MaximumWindowSize is the server's maximum window size (:44).
 	MaximumWindowSize = 255

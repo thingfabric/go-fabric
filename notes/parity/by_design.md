@@ -8423,32 +8423,41 @@ real central. Review II, R2-P0-bound-E05. Pinned by
 closes when matter.js bounds the messages of a BTP session it has not
 finished.
 
-### BD-Matter-BTP-WindowZeroRefused — a BTP handshake that states a window size of 0 is refused on both roles
+### BD-Matter-BTP-WindowZeroRefused — a BTP handshake request that states a window size of 0 is refused
 
-matter.js accepts the value: its peripheral answers with
+Narrowed at the pin lift to `effbe2151` (matter.js 16c5548d6): the central
+half now equals matter.js, whose `createAsCentral` refuses a response with
+a selected window of 0 and one whose segment size falls below
+`MINIMUM_BTP_SEGMENT_SIZE` = 6 with a `BtpProtocolError`
+(`packages/protocol/src/ble/BtpSessionHandler.ts:197-204`,
+`packages/protocol/src/ble/BleConsts.ts:36-37` at `effbe2151`); `NewCentral`
+refuses both with a `*ProtocolError` (`MinimumBTPSegmentSize`), ported as
+`transport/btp:TestBtpSessionCentralHandshakeRefusals`. What remains is the
+peripheral: matter.js answers a request that states window 0 with
 `Math.min(MatterBle.BTP_MAXIMUM_WINDOW_SIZE, clientWindowSize)`
-(`packages/protocol/src/ble/BtpSessionHandler.ts:123` at `db91886c`), which
-is 0 for a request that states 0, and its central hands the response's
-`windowSize` to the session unchecked (`:180-191`). What a matter.js session
-with a window of 0 then does was not traced (unverified). connectedhomeip
-refuses on both roles — `VerifyOrReturnError(req.mWindowSize > 0,
-CHIP_ERROR_INVALID_ARGUMENT)` for the request (`src/ble/BLEEndPoint.cpp:1014`
-at `6170af84`) and the same for the response (`:1081`) — and the error
-closes the end point (`:1151-1152`, `:1160-1169`, `:1294-1297`).
-`transport/btp` follows connectedhomeip: `NewPeripheral` writes no response,
-calls the disconnect callback and returns a `*ProtocolError`; `NewCentral`
-returns a `*ProtocolError` and its callers drop the connection
+(`BtpSessionHandler.ts:130` at `effbe2151`), which is 0. connectedhomeip
+refuses it — `VerifyOrReturnError(req.mWindowSize > 0,
+CHIP_ERROR_INVALID_ARGUMENT)` (`src/ble/BLEEndPoint.cpp:1014` at
+`6170af84`) — and the error closes the end point (`:1160-1169`,
+`:1294-1297`). `NewPeripheral` follows connectedhomeip: it writes no
+response, calls the disconnect callback and returns a `*ProtocolError`
 (`transport/btp/session.go`). Deliberate: a peer whose window is 0 can never
 be sent a packet, and the device is a BLE peripheral since ADR 0031 (owner
-decision 1 of review II, W1-wire-07). One difference from connectedhomeip in
-*when*: it refuses on the write of the request ("a peripheral receiving a
-capabilities request write", `:1154-1160`), where this module parses the
-kept request at the subscription, as matter.js does
-(`packages/nodejs-ble/src/BlenoBleServer.ts:258-263`, `:299`). Pinned by
-`transport/btp:TestBtpSessionRefusesZeroWindowRequest`,
-`TestBtpSessionRefusesZeroWindowResponse`, `TestAcceptRefusesZeroWindow`
-and, for a window of 1 on both roles, `TestBtpSessionAcceptsSmallestWindow`.
-Retire when matter.js refuses a window of 0.
+decision 1 of review II, W1-wire-07). Who closes differs in placement only:
+matter.js's factories no longer disconnect on a rejection and leave it to
+the caller (`BtpSessionHandler.ts:114-116` for the peripheral,
+`:168-171` for the central, at `effbe2151`), where
+`NewPeripheral` calls the disconnect callback itself (for this refusal and
+for a request without a shared version); the connection is closed either
+way. One difference from connectedhomeip in *when*: it refuses on the write
+of the request ("a peripheral receiving a capabilities request write",
+`:1154-1160`), where this module parses the kept request at the
+subscription, as matter.js does
+(`packages/nodejs-ble/src/BlenoBleServer.ts:258-263`, `:299` at
+`db91886c`). Pinned by `transport/btp:TestBtpSessionRefusesZeroWindowRequest`,
+`TestAcceptRefusesZeroWindow` and, for a window of 1 on both roles,
+`TestBtpSessionAcceptsSmallestWindow`. Retire when matter.js refuses a
+request window of 0.
 
 ### BD-chip-StatusIB-EightBitStatus — the client-side decoders refuse a StatusIB status that does not fit 8 bits
 
