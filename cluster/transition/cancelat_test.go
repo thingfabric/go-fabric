@@ -155,4 +155,22 @@ func TestCancelAllAt(t *testing.T) {
 			}
 		})
 	})
+	t.Run("a command's CancelAll reports at its conclusion", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			m := newMarkEngine()
+			if err := m.e.Start(gradual(200)); err != nil {
+				t.Fatal(err)
+			}
+			n := m.reported()
+			c := m.e.Command()
+			c.CancelAll()
+			if m.e.Active("level") || m.reported() != n {
+				t.Fatalf("active %v, reports %d → %d before the conclusion; want ended, none yet", m.e.Active("level"), n, m.reported())
+			}
+			c.Conclude()
+			if m.reported() != n+1 || m.e.RemainingTime() != 0 {
+				t.Errorf("reports %d → %d, remaining %d after the conclusion; want RemainingTime 0 reported once", n, m.reported(), m.e.RemainingTime())
+			}
+		})
+	})
 }
