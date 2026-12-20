@@ -230,7 +230,7 @@ func (v *RegisterClientRequest) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "MonitoredSubject", true, &v.MonitoredSubject, spec.DecodeUint[uint64](64)),
 		spec.Bind(2, "Key", true, &v.Key, spec.DecodeBytesIn(16, 16)),
-		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151).
+		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at db91886c).
 		spec.Bind(3, "VerificationKey", false, &v.VerificationKey, spec.DecodeOptional(spec.DecodeBytes)),
 		spec.Bind(4, "ClientType", true, &v.ClientType, spec.DecodeUint[ClientTypeEnum](8)),
 	)
@@ -313,7 +313,7 @@ func (v UnregisterClientRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *UnregisterClientRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UnregisterClient",
 		spec.Bind(0, "CheckInNodeId", true, &v.CheckInNodeId, spec.DecodeUint[datatype.NodeID](64)),
-		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151).
+		// VerificationKey: the constraint "16" is the server's to judge (matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at db91886c).
 		spec.Bind(1, "VerificationKey", false, &v.VerificationKey, spec.DecodeOptional(spec.DecodeBytes)),
 	)
 }
@@ -523,7 +523,7 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-				{ID: 3, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
+				{ID: 3, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at db91886c"},
 				{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRegisterClientRequest,
@@ -544,7 +544,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
+				{ID: 1, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at db91886c"},
 			},
 			Decode: decodeUnregisterClientRequest,
 		},

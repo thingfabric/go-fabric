@@ -332,7 +332,7 @@ func (f *inboundFlow) drivingNext(ctx context.Context) (bool, error) {
 }
 
 // followingNext is one step of FollowingSendingFlow.transferNextChunk
-// (flow/FollowingSendingFlow.ts:15-39): the peer's next Block, then its
+// (flow/FollowingSendingFlow.ts:15-37 at effbe2151): the peer's next Block, then its
 // BlockAck.
 func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	t, block, err := f.m.ReadBlock(ctx)

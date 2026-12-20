@@ -476,7 +476,7 @@ func paramsOf(kvs ...string) Parameters {
 // queries for PTRs: always _matterc._udp.local, plus the instance name or
 // the subtype the identifier selects by — _CM for a product and for "any".
 // matter.js packages/protocol/src/mdns/CommissionableMdnsScanner.ts
-// :574-593 with MdnsConsts.ts:38-45.
+// :573-592 at effbe2151, with MdnsConsts.ts:38-45.
 func TestParityDiscovery_QueryNames(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

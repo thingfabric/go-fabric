@@ -269,7 +269,7 @@ func (v AttestationRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AttestationRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AttestationRequest",
-		// AttestationNonce: the constraint "32" is the server's to judge (matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151).
+		// AttestationNonce: the constraint "32" is the server's to judge (matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c).
 		spec.Bind(0, "AttestationNonce", true, &v.AttestationNonce, spec.DecodeBytes),
 	)
 }
@@ -427,7 +427,7 @@ func (v CsrRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *CsrRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CsrRequest",
-		// CsrNonce: the constraint "32" is the server's to judge (matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151).
+		// CsrNonce: the constraint "32" is the server's to judge (matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c).
 		spec.Bind(0, "CsrNonce", true, &v.CsrNonce, spec.DecodeBytes),
 		spec.Bind(1, "IsForUpdateNoc", false, &v.IsForUpdateNoc, spec.DecodeOptional(spec.DecodeBool)),
 	)
@@ -1068,7 +1068,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "AttestationNonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
+				{ID: 0, Name: "AttestationNonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
 			},
 			Decode: decodeAttestationRequestRequest,
 		},
@@ -1090,7 +1090,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "CertificateType", Type: spec.Type{Name: "CertificateChainTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CertificateChainTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
-			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at effbe2151"},
+			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at db91886c"},
 			Decode: decodeCertificateChainRequestRequest,
 		},
 		{
@@ -1108,7 +1108,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CsrNonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
+				{ID: 0, Name: "CsrNonce", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "32", Value: &spec.Bound{Int: 32}}, Relaxed: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at db91886c"},
 				{ID: 1, Name: "IsForUpdateNoc", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Default: false},
 			},
 			Decode: decodeCsrRequestRequest,

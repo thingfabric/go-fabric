@@ -769,7 +769,7 @@ func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 }
 
 // Close ends the transfer with cause, without a message to the peer
-// (BdxSession.close, BdxSession.ts:274-290 at effbe2151): its context is
+// (BdxSession.close, BdxSession.ts:279-286 at effbe2151): its context is
 // cancelled, the flow stops at its next wait.
 func (s *ServerSession) Close(cause error) {
 	s.cancel(cause)

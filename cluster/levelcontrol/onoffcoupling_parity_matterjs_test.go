@@ -27,7 +27,7 @@ import (
 
 func TestParityMatterJS_OnOffCouplingTest(t *testing.T) {
 	t.Run("holds the on/off coupling block through a committed level change", func(t *testing.T) {
-		// coupledLight() (OnOffCouplingTest.ts:134-145): off, level 1,
+		// coupledLight() (OnOffCouplingTest.ts:126-137 at effbe2151): off, level 1,
 		// OnLevel 100.
 		l := newNodeLight(t, nodeLightOptions{level: 1, on: false, onLevel: u8(100)})
 		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 50, TransitionTime: spec.NullOf[uint16]()})
