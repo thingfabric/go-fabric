@@ -283,12 +283,28 @@ var _ source = (*heldLevel)(nil)
 // the transaction in which the level command called on() or off()
 // (#reactToOnOffChange :279-282, #expectOnOffChange :763-765), "a later
 // write of hardware feedback is not" (handleOnOffChange's doc, :770-773).
-// So an Off is not skipped either when it arrives while the engine hands
-// a level to the host's port (s.forwarding) — told by the host's notifier
-// from inside that write or by another goroutine meanwhile: the step's
-// engine operation is still running, and a cancel from inside it would
-// wait on the step itself, so the cancel waits for the step to return on
-// its own goroutine and ends the transition after it.
+// Here the skip covers the change the call is making: a change towards
+// the value a level command's switch is setting while that switch runs
+// (s.levelSwitch, per direction), so a change the other way meanwhile —
+// another goroutine's Off while the command switches on — is not the
+// command's and is followed.
+//
+// An Off that is not skipped cancels what ran when it arrived, and the
+// listener never waits for the engine: it runs where the On/Off cluster
+// tells its change, which may hold that cluster's command queue
+// (onoff.Server's op), while an engine operation may wait for that queue
+// from inside (a step's commit switches the device off through the On/Off
+// command, [Server.switchOnOff]; a host's write may do the same). So the
+// cancel runs at once when the engine is free ([transition.Engine.TryCancelAllAt])
+// and otherwise on a goroutine of its own after the running operation —
+// also an Off the host's notifier tells from inside a step's host write,
+// whose operation holds the engine on this goroutine. The order of the
+// two locks is then one way only, engine before On/Off: nothing waits
+// for the engine while holding the On/Off queue. The delayed cancel is
+// bound to the engine's mark of the Off ([transition.Engine.CancelAllAt]):
+// it ends only the transitions that ran when the Off arrived, not one a
+// later command started, and nothing after MatterClose; it reports with
+// the Off's own context, set when the cancel runs.
 func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 	s.mu.Lock()
 	s.wasOn = s.onOff.OnOff()
@@ -299,16 +315,16 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		changed := on != s.wasOn
 		s.wasOn = on
 		s.mu.Unlock()
-		if !changed || s.levelSwitch.Load() > 0 {
+		if !changed || s.levelSwitch[switchIndex(on)].Load() > 0 {
 			return
 		}
 		if !on {
-			s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
-			if s.forwarding.Load() > 0 {
-				go s.engine.CancelAll() // after the step that hands the level over
-				return
+			at := s.engine.Mark()
+			offCtx := hostcall.Enter(ctx)
+			report := func() { s.stepCtx.Store(&armedContext{ctx: offCtx}) }
+			if !s.engine.TryCancelAllAt(at, report) {
+				go s.engine.CancelAllAt(at, report) // after the running operation
 			}
-			s.engine.CancelAll()
 			return
 		}
 		if s.held == nil {

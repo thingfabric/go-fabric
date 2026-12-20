@@ -205,6 +205,8 @@ type state struct {
 	prevStepAt  time.Time
 	distance    float64
 	hasDistance bool
+	// seq is the engine's mark when the transition started ([Mark]).
+	seq uint64
 }
 
 // Engine runs the transitions of one cluster instance.
@@ -222,6 +224,8 @@ type Engine struct {
 	gen           uint64 // identifies the armed timer
 	nextStepAt    time.Time
 	prevPublished int
+	// mark counts the starts and closes ([Engine.Mark]).
+	mark uint64
 }
 
 // New returns an idle engine.
@@ -367,6 +371,7 @@ func (e *Engine) startAllLocked(end *commandEnd, ts []Transition) error {
 func (e *Engine) startLocked(end *commandEnd, t Transition) (Change, bool) {
 	e.mu.Lock()
 	replaced := e.states[t.Name]
+	e.mark++
 	e.mu.Unlock()
 	e.removeLocked(t.Name)
 	c, ok := e.beginLocked(t)
@@ -449,6 +454,7 @@ func (e *Engine) beginLocked(t Transition) (Change, bool) {
 	now := e.cfg.Clock.Now()
 	st.prevStepAt = now
 	e.mu.Lock()
+	st.seq = e.mark
 	e.states[t.Name] = st
 	e.order = append(e.order, t.Name)
 	// transitionGradually: restarting a timer that is due sooner would
@@ -551,6 +557,7 @@ func (e *Engine) Close() {
 	e.op.Lock()
 	defer e.op.Unlock()
 	e.mu.Lock()
+	e.mark++ // a cancel at an earlier mark ends nothing ([Engine.CancelAllAt])
 	e.order, e.states = nil, map[string]*state{}
 	e.disarmLocked()
 	e.mu.Unlock()
@@ -641,6 +648,81 @@ func (e *Engine) CancelAll() {
 	defer e.op.Unlock()
 	var end commandEnd
 	e.cancelLocked(&end, e.allNames())
+	e.concludeLocked(&end)
+}
+
+// Mark is a point in an engine's sequence of operations: every start of a
+// transition, immediate or gradual, and every [Engine.Close] moves it on.
+// It names what was running when it was taken, for a cancel that runs
+// later ([Engine.CancelAllAt]).
+type Mark uint64
+
+// Mark returns the engine's mark now. It does not wait for a running
+// operation, so a caller inside one — a callback, or a goroutine that a
+// callback waits on — may take it.
+func (e *Engine) Mark() Mark {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return Mark(e.mark)
+}
+
+// CancelAllAt is [Engine.CancelAll] of what ran at m, for a request that
+// was made at m and is carried out later. Where nothing started and the
+// engine did not close since m it is CancelAll; otherwise it ends, as one
+// command, only the transitions that were running at m and still run —
+// none of a command that started since, which the request did not see
+// — and where there are none it does nothing and reports nothing. So a
+// cancel delayed past a later command, or past Close, never ends that
+// command's transition and never reports after Close.
+//
+// prepare, when not nil, runs under the engine's operation before the
+// cancel ends or reports anything, and only when it does: a server sets
+// there the context its callbacks report under, which no other command
+// can replace before the cancel reports.
+func (e *Engine) CancelAllAt(m Mark, prepare func()) {
+	e.op.Lock()
+	defer e.op.Unlock()
+	e.cancelAllAtLocked(m, prepare)
+}
+
+// TryCancelAllAt is [Engine.CancelAllAt] when no other operation holds the
+// engine; it reports false, doing nothing, when one does. It never waits
+// for the engine, so a caller that holds a lock an operation's callback
+// may wait for (another cluster's queue, whose change it is telling)
+// cannot deadlock against it; on false the caller runs CancelAllAt on a
+// goroutine of its own.
+func (e *Engine) TryCancelAllAt(m Mark, prepare func()) bool {
+	if !e.op.TryLock() {
+		return false
+	}
+	defer e.op.Unlock()
+	e.cancelAllAtLocked(m, prepare)
+	return true
+}
+
+// cancelAllAtLocked is [Engine.CancelAllAt]. The caller holds op.
+func (e *Engine) cancelAllAtLocked(m Mark, prepare func()) {
+	e.mu.Lock()
+	current := e.mark == uint64(m)
+	var names []string
+	if !current {
+		for _, name := range e.order {
+			if e.states[name].seq <= uint64(m) {
+				names = append(names, name)
+			}
+		}
+	}
+	e.mu.Unlock()
+	if current {
+		names = e.allNames()
+	} else if len(names) == 0 {
+		return
+	}
+	if prepare != nil {
+		prepare()
+	}
+	var end commandEnd
+	e.cancelLocked(&end, names)
 	e.concludeLocked(&end)
 }
 

@@ -319,10 +319,11 @@ type Server struct {
 	// ([Server.nextCoupling]).
 	coupling    coupling
 	couplingGen uint64
-	// levelSwitch counts the On/Off switches a level command is making
-	// ([Server.switchOnOff]), so the reaction to the On/Off cluster's
-	// change skips its own ([Server.followOnOff]).
-	levelSwitch atomic.Int32
+	// levelSwitch counts the On/Off switches a level command is making,
+	// per direction — index [switchIndex] of the value it sets
+	// ([Server.switchOnOff]) —, so the reaction to the On/Off cluster's
+	// change skips its own and only its own ([Server.followOnOff]).
+	levelSwitch [2]atomic.Int32
 	// observe serialises an observation of CurrentLevel: the read from
 	// the source and the compare-and-store ([Server.noteLevel]).
 	observe sync.Mutex

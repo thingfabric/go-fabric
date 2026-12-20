@@ -584,12 +584,21 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 // LevelControlServer.ts:715-716, :755-756, :763-765 at effbe2151): the
 // change it causes is the command's, which the reaction to the On/Off
 // cluster skips ([Server.followOnOff]). matter.js scopes that to the
-// command's transaction; here it is the duration of the call, the On/Off
-// server telling its change before SetOnOff returns.
+// command's transaction; here it is the change towards on while the call
+// runs, the On/Off server telling its change before SetOnOff returns.
 func (s *Server) switchOnOff(ctx context.Context, on bool) error {
-	s.levelSwitch.Add(1)
-	defer s.levelSwitch.Add(-1)
+	i := switchIndex(on)
+	s.levelSwitch[i].Add(1)
+	defer s.levelSwitch[i].Add(-1)
 	return s.onOff.SetOnOff(ctx, on)
+}
+
+// switchIndex is the index of a switch towards on in [Server.levelSwitch].
+func switchIndex(on bool) int {
+	if on {
+		return 1
+	}
+	return 0
 }
 
 // commit is matter.js #coupleOnCommit: the device switches off once a
