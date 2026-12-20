@@ -84,7 +84,7 @@ type pipeCommand struct {
 	Status                  *uint16 `json:"Status"`
 	ConnectionStatus        *uint8  `json:"ConnectionStatus"`
 	// Command is SendOnOffToBindings' "on" or "off" (light_switch.go;
-	// matter.js backchannel.ts:161-165).
+	// matter.js backchannel.ts:182-186 at effbe2151).
 	Command string `json:"Command"`
 }
 

@@ -699,7 +699,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 
 	// EnableSenderTesting (conformance SD) is accepted like
 	// EnableListenerTesting: FabricUnderTest is the accessing fabric for
-	// 60 s by default (GroupcastServer.ts:404-424, :80).
+	// 60 s by default (GroupcastServer.ts:455-475, :83 at effbe2151).
 	if _, st := f.invoke(as(2, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(2)}); st != contract.StatusSuccess {
 		t.Fatalf("EnableSenderTesting: %v", st)
 	}
@@ -975,7 +975,7 @@ func surfaceFromSchema(t *testing.T, clusterID datatype.ClusterID, features ...s
 
 // TestGroupcastAndAuxiliarySurfaceMatchSchema pins AttributeList,
 // AcceptedCommandList, GeneratedCommandList, EventList and FeatureMap of
-// Groupcast (Listener + Sender + PerGroup, GroupcastServer.ts:83) and
+// Groupcast (Listener + Sender + PerGroup, GroupcastServer.ts:125 at effbe2151) and
 // AccessControl (Extension + Auxiliary) to parity/schema.json, the
 // matter.js HEAD pin.
 func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
@@ -1593,7 +1593,7 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastMaxMcastAddrCountParityMatterJS ports the describe
-// "MaxMcastAddrCount" (GroupcastServerTest.ts:1542-1589) on a server
+// "MaxMcastAddrCount" (GroupcastServerTest.ts:1628-1675 at effbe2151) on a server
 // configured with MaxMcastAddrCount 4, as matter.js's
 // `groupcast: { maxMcastAddrCount: 4 }`.
 func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
@@ -1767,14 +1767,14 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	// is reported on the fabric under test, with the result
 	// GroupMessageRejection.resultFor gives it, without its group id, from
 	// the address of the fabric that owns the group id
-	// (GroupcastServer.ts:478-487, :514-520).
+	// (GroupcastServer.ts:530-538, :565-571 at effbe2151).
 	twoFabrics := func(t *testing.T) *gcFixture {
 		t.Helper()
 		f := newGCFixture(t, 2)
 		enable(t, f, 1)
 		return f
 	}
-	// joinOn is joinGroup (GroupcastServerTest.ts:1897-1912): endpoint 1,
+	// joinOn is joinGroup (GroupcastServerTest.ts:1938-1953 at effbe2151): endpoint 1,
 	// key set 1, TEST_KEY, the given policy.
 	joinOn := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, group datatype.GroupID, policy uint8) {
 		t.Helper()

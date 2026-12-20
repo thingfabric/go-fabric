@@ -25,11 +25,11 @@ const (
 	// (AccessControlServer.ts:61-63).
 	DefaultTargetsPerAccessControlEntry = accessControlTargetsPerEntry
 	// DefaultMaxGroupsPerFabric is GroupKeyManagement's MaxGroupsPerFabric
-	// when [GroupKeyMgmtConfig] leaves it 0 (GroupKeyManagementServer.ts:614).
+	// when [GroupKeyMgmtConfig] leaves it 0 (GroupKeyManagementServer.ts:789 at effbe2151).
 	DefaultMaxGroupsPerFabric = defaultMaxGroupsPerFabric
 	// DefaultMaxGroupKeysPerFabric is GroupKeyManagement's
 	// MaxGroupKeysPerFabric when [GroupKeyMgmtConfig] leaves it 0
-	// (GroupKeyManagementServer.ts:613).
+	// (GroupKeyManagementServer.ts:788 at effbe2151).
 	DefaultMaxGroupKeysPerFabric = defaultMaxGroupKeysPerFabric
 )
 

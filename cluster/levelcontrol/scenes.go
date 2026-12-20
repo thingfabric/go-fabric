@@ -61,7 +61,8 @@ type gatedSource interface {
 }
 
 // gateAllows is the gate [NativeSource] applies to a plain command
-// (matter.js LevelControlServer.ts:729-736 #optionsAllowExecution).
+// (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
+// effbe2151).
 func (n *NativeSource) gateAllows(mask, override uint8) bool {
 	return n.allowsExecution(n.effective(mask, override))
 }

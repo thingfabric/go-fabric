@@ -61,7 +61,8 @@
 // A third is ahead of matter.js: a step [Config.Apply] refuses ends every
 // transition with Settled per name and RemainingTime 0 reported where
 // something was reported; matter.js removes them without a report
-// (Transitions.ts:856-868, #remove :447-460 at effbe2151).
+// (#outstandingTick's catch, Transitions.ts:856-868, #remove :447-460 at
+// effbe2151).
 //
 // Concurrency: an idle engine owns no goroutine and no timer. A running
 // transition owns one [time.AfterFunc] timer, re-armed per step and

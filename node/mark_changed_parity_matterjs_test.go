@@ -236,7 +236,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("carries an implementation that refuses, for backings that do not own their version", func(t *testing.T) {
 		// A self-held server owns no specserver.Server's version: the typed route
 		// refuses it, as BehaviorBacking.markChanged refuses a backing that
-		// is not a server's (BehaviorBacking.ts:440-444).
+		// is not a server's (BehaviorBacking.ts:463-467 at effbe2151).
 		self, err := onoff.New(onoff.Config{})
 		if err != nil {
 			t.Fatal(err)

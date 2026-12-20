@@ -63,10 +63,10 @@ type Limits struct {
 	MaxGroupsPerFabric uint16
 	// MaxGroupKeysPerFabric is GroupKeyManagement's attribute of that name
 	// and the most group key sets one fabric may hold, the IPK's implicit
-	// key set 0 counted as one (GroupKeyManagementServer.ts:379-380);
+	// key set 0 counted as one (GroupKeyManagementServer.ts:512-519 at effbe2151);
 	// KeySetWrite beyond it fails with ResourceExhausted. 0 is 20
 	// (mattercore.DefaultMaxGroupKeysPerFabric,
-	// GroupKeyManagementServer.ts:609). Bound: 1 to 65535.
+	// GroupKeyManagementServer.ts:788 at effbe2151). Bound: 1 to 65535.
 	MaxGroupKeysPerFabric uint16
 	// BDXAdditionalMrpDelay is the margin the node adds to a peer's MRP
 	// base interval on the exchange of every inbound BDX transfer its BDX

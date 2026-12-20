@@ -40,8 +40,8 @@ func TestSaturationScalers(t *testing.T) {
 }
 
 // TestCropMireds holds CropMireds to matter.js ColorControlServer.ts
-// :1790-1796 #cropColorTemperature, whose bounds fall back to 0 and 0xFEFF
-// when the physical ones are 0 (:239-253).
+// :1930-1936 #cropColorTemperature, whose bounds fall back to 0 and 0xFEFF
+// when the physical ones are 0 (:288-302 at effbe2151).
 func TestCropMireds(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

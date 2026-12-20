@@ -47,10 +47,10 @@ func AttrToSaturationPercent(saturation uint8) float64 { return float64(saturati
 
 // CropMireds crops a colour temperature to the device's physical window.
 // A zero bound is an unset one and falls back to matter.js's range,
-// 0..0xFEFF. Mirrors matter.js ColorControlServer.ts:1790-1796
+// 0..0xFEFF. Mirrors matter.js ColorControlServer.ts:1930-1936
 // #cropColorTemperature over minimumColorTemperatureMireds /
-// maximumColorTemperatureMireds (:239-253, MIN_/MAX_TEMPERATURE_VALUE
-// :54-55).
+// maximumColorTemperatureMireds (:288-302, MIN_/MAX_TEMPERATURE_VALUE
+// :58-59 at effbe2151).
 func CropMireds(mireds, physicalMin, physicalMax uint16) uint16 {
 	lo, hi := physicalMin, physicalMax
 	if lo == 0 {

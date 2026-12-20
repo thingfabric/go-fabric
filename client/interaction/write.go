@@ -148,8 +148,8 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     an ErrRequestTooLarge before anything is sent;
 //   - with SuppressResponse the send expects an acknowledgement only; a
 //     message in its place is tolerated unless it is a StatusResponse
-//     with an error (InteractionMessenger.ts:1514-1538, the "Matter-SDK bug"
-//     of :1533), and the result is nil (ClientInteraction.ts:452-454);
+//     with an error (InteractionMessenger.ts:1567-1591 at effbe2151, the "Matter-SDK
+//     bug" of :1586), and the result is nil (ClientInteraction.ts:452-454);
 //   - a versioned list write sends its ADDs without DataVersion once its
 //     REPLACE answered SUCCESS, and not at all when it answered anything
 //     else: each such ADD gets the REPLACE's status, without

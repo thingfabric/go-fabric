@@ -32,7 +32,7 @@ import (
 )
 
 // bdxTestPayload is the mock exchange's payload size: ProtocolMocks'
-// channel of 1024 bytes (bdx-helpers.ts:238) less MATTER_MESSAGE_OVERHEAD,
+// channel of 1024 bytes (bdx-helpers.ts:297 at effbe2151) less MATTER_MESSAGE_OVERHEAD,
 // 54 bytes (MessageExchange.ts:167, :449-453) — blocks of 966 bytes.
 const bdxTestPayload = 970
 
@@ -605,7 +605,7 @@ func TestBdxSuccessfulTransfers(t *testing.T) {
 // Result are values, so an observer altering its copy cannot reach the
 // session's.
 func TestBdxPerBlockDebugLogging(t *testing.T) {
-	const blockSize, tailSize = 500, 116 // BdxTest.ts:1330-1331
+	const blockSize, tailSize = 500, 116 // BdxTest.ts:1431-1432 at effbe2151
 
 	t.Run("a responder reports what it received and granted, and an observer cannot alter either", func(t *testing.T) {
 		var responder *bdx.ServerSession

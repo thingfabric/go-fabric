@@ -511,8 +511,8 @@ func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, 
 		return nil
 	}
 	// Mirrors matter.js
-	// packages/node/src/behaviors/color-control/ColorControlServer.ts:1582
-	// (tempCoupleMin: coupleColorTempToLevelMinMireds, else the minimum).
+	// packages/node/src/behaviors/color-control/ColorControlServer.ts:1690
+	// at effbe2151 (tempCoupleMin: coupleColorTempToLevelMinMireds, else the minimum).
 	coupleMin := float64(s.minimumMireds())
 	if m := s.cfg.CoupleColorTempToLevelMinMireds; m != 0 {
 		coupleMin = float64(m)

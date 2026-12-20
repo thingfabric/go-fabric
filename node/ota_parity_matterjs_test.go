@@ -416,8 +416,8 @@ func TestOtaParityMatterJS(t *testing.T) {
 	holdSite(t)
 
 	// matter.js's canConsent is false by default
-	// (OtaSoftwareUpdateRequestorServer.ts:1376-1381), and requestorCanConsent
-	// goes into the QueryImage only with it (:855): the site's requestor
+	// (OtaSoftwareUpdateRequestorServer.ts:1420-1425), and requestorCanConsent
+	// goes into the QueryImage only with it (:864 at effbe2151): the site's requestor
 	// configures no CanConsent and queries without the field.
 	t.Run("CanConsent false is the default", func(t *testing.T) {
 		if (node.OTAConfig{}).CanConsent {

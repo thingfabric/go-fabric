@@ -194,7 +194,7 @@ type GroupcastConfig struct {
 // Groupcast is the Groupcast cluster server of the root endpoint, the
 // counterpart of matter.js packages/node/src/behaviors/groupcast/
 // GroupcastServer.ts as ServerNode.RootEndpoint installs it — with the
-// Listener, Sender and PerGroup features (GroupcastServer.ts:81-83): the
+// Listener, Sender and PerGroup features (GroupcastServer.ts:123-125 at effbe2151): the
 // node receives group messages for its member endpoints and keeps
 // sender-only memberships for the groups it sends to
 // ([groups.Manager.Sender]).
@@ -337,7 +337,7 @@ func (g *Groupcast) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // featureMap is Listener | Sender | PerGroup — matter.js
 // GroupcastBehavior.with("Listener", "Sender", "PerGroup")
-// (GroupcastServer.ts:81-83).
+// (GroupcastServer.ts:123-125 at effbe2151).
 func (*Groupcast) featureMap() uint32 {
 	return groupcastFeatureListener | groupcastFeatureSender | groupcastFeaturePerGroup
 }
@@ -900,9 +900,9 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 }
 
 // groupcastTesting mirrors matter.js GroupcastServer.groupcastTesting
-// (GroupcastServer.ts:404-424, the expiry :427-430): DisableTesting clears
+// (GroupcastServer.ts:455-475, the expiry :478-481, at effbe2151): DisableTesting clears
 // FabricUnderTest; EnableListenerTesting and EnableSenderTesting alike put
-// the accessing fabric under test for DurationSeconds (60 by default, :80)
+// the accessing fabric under test for DurationSeconds (60 by default, :83)
 // and report every received group message as a GroupcastTesting event
 // meanwhile. The sender side of the event (messages this node sends) is
 // not reported. FabricUnderTest is one value for the node: any fabric's

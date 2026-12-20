@@ -12,7 +12,7 @@ import (
 
 // Error is a BDX failure carrying the status code a StatusReport reports it
 // with. A transfer that ends in an Error sends that StatusReport to the peer
-// (BdxSession.ts:186-196) and records how far it came.
+// (BdxSession.ts:186-196 at db91886c) and records how far it came.
 //
 // Mirrors matter.js packages/protocol/src/bdx/BdxError.ts:11-28.
 type Error struct {
