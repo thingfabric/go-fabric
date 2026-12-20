@@ -6,6 +6,7 @@ package modebase_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -122,8 +123,12 @@ func TestTrancheConstructionChecks(t *testing.T) {
 	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes[:1]}); !errors.Is(err, modebase.ErrModeCount) {
 		t.Errorf("one oven mode: %v", err)
 	}
-	if _, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: c, SupportedModes: evseModes, CurrentMode: 9}); !errors.Is(err, modebase.ErrUnsupportedMode) {
+	// An unsupported initial CurrentMode is the first supported mode
+	// (ModeUtils.supportedModeOrFirst).
+	if srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: c, SupportedModes: evseModes, CurrentMode: 9, Logger: slog.New(slog.DiscardHandler)}); err != nil {
 		t.Errorf("evse current mode 9: %v", err)
+	} else if got := current(srv); got != evseModes[0].Mode {
+		t.Errorf("evse current mode 9: CurrentMode %d, want the first supported %d", got, evseModes[0].Mode)
 	}
 	// A Changer is required where ChangeToMode is accepted, and only there.
 	if _, err := modebase.NewOvenMode(modebase.Config{SupportedModes: ovenModes}); !errors.Is(err, modebase.ErrNoChanger) {

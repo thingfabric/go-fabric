@@ -31,7 +31,10 @@
 //     Manual and Timed only in single-tag modes; DeviceEnergyManagementMode
 //     a NoOptimization, a LocalOptimization and a GridOptimization mode,
 //     and NoOptimization never with an optimization tag;
-//   - CurrentMode is always a supported mode (ModeUtils.assertMode);
+//   - CurrentMode is always a supported mode: a change to another one is
+//     refused (ModeUtils.assertMode), and an unsupported initial one is
+//     replaced by the first supported mode, with a warning
+//     (ModeUtils.supportedModeOrFirst);
 //   - ChangeToMode answers UnsupportedMode for a mode not in
 //     SupportedModes and Success for the current one
 //     (ModeUtils.assertModeChange); RvcRunMode without DIRECTMODECH
@@ -69,6 +72,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"unicode/utf8"
@@ -209,11 +213,16 @@ type Config struct {
 	Changer ModeChanger
 	// SupportedModes is fixed for the server's life (quality F).
 	SupportedModes []ModeOption
-	// CurrentMode is the initial mode, a supported one.
+	// CurrentMode is the initial mode. One SupportedModes does not list —
+	// a mode the host stored before its firmware changed the modes — is
+	// replaced by the first entry of SupportedModes, and the replacement
+	// is logged as a warning on Logger.
 	CurrentMode uint8
 	// Features: DIRECTMODECH (Feature(rvcrunmode.FeatureDirectModeChange)) on
 	// RvcRunMode / RvcCleanMode.
 	Features Feature
+	// Logger receives the server's warnings; nil is [slog.Default].
+	Logger *slog.Logger
 }
 
 // Configuration and setter errors.
@@ -657,10 +666,22 @@ func newServer(k kind, cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
 	s.srv, s.inst, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	// The mode servers' initialize: ModeUtils.assertMode(supportedModes,
-	// currentMode).
+	// The mode servers' initialize: an unsupported CurrentMode becomes the
+	// first supported mode, with a warning — SupportedModes is fixed per
+	// firmware, so a stored mode can be unsupported after an update.
+	// checkModes has refused an empty SupportedModes, matter.js's
+	// ImplementationError. Mirrors matter.js
+	// packages/node/src/behaviors/mode-base/ModeUtils.ts:supportedModeOrFirst
+	// (:52-62, the warning :90-92 at effbe2151), called by every ModeBase
+	// server's initialize (e.g. dishwasher-mode/DishwasherModeServer.ts:17-24).
 	if !s.supports(cfg.CurrentMode) {
-		return nil, fmt.Errorf("%w: %d", ErrUnsupportedMode, cfg.CurrentMode)
+		s.current = modes[0].Mode
+		logger := cfg.Logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Warn("modebase: CurrentMode is not in SupportedModes, using the first supported mode",
+			"cluster", k.def.Name, "currentMode", cfg.CurrentMode, "using", s.current)
 	}
 	return s, nil
 }
