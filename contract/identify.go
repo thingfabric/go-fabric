@@ -31,8 +31,14 @@ import "context"
 // that wants a different IdentifyTime returns and sets it afterwards, from
 // another goroutine. It should return promptly for the same reason: while
 // it runs, the countdown does not tick and no other request for this
-// server's IdentifyTime is served. MatterTriggerEffect is called without
-// the queue.
+// server's IdentifyTime is served. MatterTriggerEffect runs with the queue
+// held as well, and under the same rule: a TriggerEffect while the server
+// identifies ends the countdown — FinishEffect at its next step, without
+// calling the host; StopEffect at once, calling MatterIdentify with 0 and
+// not MatterTriggerEffect; any other effect calls MatterIdentify with 0,
+// then MatterTriggerEffect, and an error of either leaves the countdown
+// running (matter.js IdentifyServer.ts:triggerEffect, :157-180 at
+// effbe2151, as the CHIP SDK does).
 //
 // Removing the endpoint does not wait for the handler: the server's Close
 // returns while a MatterIdentify is still running — a request's, or the

@@ -41,7 +41,9 @@ import (
 // not-following reasons arrive through SetAttributes (matter.js's
 // overridable suggestionNotFollowingReason, :750-757), the Matter time
 // through [ThermostatServer.AttachMatterTime] (matter.js's
-// hasSynchronizedTime, :701-707). Not ported: matter.js's
+// hasSynchronizedTime, :701-707 at b25ed960; since effbe2151 the host
+// clock alone, :689-691 — BD-Matter-Thermostat-Suggestions-Seams (1)).
+// Not ported: matter.js's
 // selectThermostatSuggestion seam (:727-733; the earliest EffectiveTime,
 // which this server applies), and the retry back-off after a
 // re-evaluation that did not take effect (:75-78, :2512-2519), which is

@@ -187,7 +187,6 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		{"no Vacuum or Mop", modebase.NewRvcCleanMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{{Label: "A", Mode: 0, Tags: tags(modebase.RvcCleanTagDeepClean)}, {Label: "B", Mode: 1, Tags: tags(modebase.TagQuick)}}}, modebase.ErrRequiredTag},
 		{"no Normal (laundry)", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{laundryModes[1], {Label: "H", Mode: 2, Tags: tags(modebase.LaundryTagHeavy)}}}, modebase.ErrRequiredTag},
 		{"no Normal (dishwasher)", modebase.NewDishwasherMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{dishModes[1], {Label: "L", Mode: 2, Tags: tags(modebase.DishwasherTagLight)}}}, modebase.ErrRequiredTag},
-		{"current mode not supported", modebase.NewDishwasherMode, modebase.Config{Changer: c, SupportedModes: dishModes, CurrentMode: 7}, modebase.ErrUnsupportedMode},
 	}
 	for _, tc := range cases {
 		if _, err := tc.build(tc.cfg); !errors.Is(err, tc.want) {

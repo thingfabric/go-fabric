@@ -208,7 +208,7 @@ func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port 
 		if p == nil {
 			return nil, notServed(fmt.Errorf("%s: %w", b.def.Name, errNoPort))
 		}
-		cfg := modebase.Config{Changer: p, Features: modebase.Feature(b.opts.Features)}
+		cfg := modebase.Config{Changer: p, Features: modebase.Feature(b.opts.Features), Logger: b.logger}
 		if v, ok := b.initial[modeAttrSupportedModes]; ok {
 			delete(b.initial, modeAttrSupportedModes)
 			cfg.SupportedModes = modeOptionsOf(v)
