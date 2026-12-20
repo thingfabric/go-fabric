@@ -16,8 +16,10 @@ import (
 // §7.2): an unauthenticated sender on the link controls how many packets
 // it sends, what they carry, how long it keeps the TC bit set and from how
 // many sources and transaction ids; none of it may grow the responder's
-// state without bound or keep a query waiting past its first packet's
-// 400–500 ms (review II, R2-P1-net-01).
+// state without bound (review II, R2-P1-net-01) or keep a query waiting
+// past truncatedMaxWait after its first packet (matter.js
+// TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37 at effbe2151; its cases are
+// ported in responder_server_parity_matterjs_test.go).
 
 // heldTruncated reports the truncated queries the responder holds: how
 // many, and the most questions and known answers one of them holds.
@@ -89,7 +91,8 @@ func TestTruncatedQueryBounds(t *testing.T) {
 			if i == 500 {
 				answerOther("during the flood")
 			}
-			// Faster than the shortest wait: a re-armed wait never runs out.
+			// Faster than the shortest wait: only truncatedMaxWait answers
+			// a query, and the next packet starts another.
 			clk.Advance(300 * time.Millisecond)
 		}
 		answerOther("after the flood")
@@ -97,24 +100,6 @@ func TestTruncatedQueryBounds(t *testing.T) {
 		if entries, _, _ := heldTruncated(r); entries != 0 {
 			t.Errorf("%d truncated queries held a second after the last packet, want 0", entries)
 		}
-	})
-
-	t.Run("the wait is counted from the first packet: a continuation that keeps the TC bit set does not extend it", func(t *testing.T) {
-		t.Parallel()
-		r, w, clk := newBoundFixture()
-		first := anyQuery()
-		first.Truncated = true
-		deliver(t, r, first, 1, flooder)
-		clk.Advance(300 * time.Millisecond)
-		cont := queryMsg(nil, fooPTR())
-		cont.Truncated = true
-		deliver(t, r, cont, 1, flooder)
-		expectSent(t, w.take(), 0)
-		// 500 ms after the first packet the longest wait has run out.
-		clk.Advance(200 * time.Millisecond)
-		got := w.take()
-		expectSent(t, got, 1)
-		expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
 	})
 
 	t.Run("many spoofed sources and transaction ids leave bounded state; a query past the bound is answered at once", func(t *testing.T) {

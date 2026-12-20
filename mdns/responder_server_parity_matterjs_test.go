@@ -448,6 +448,50 @@ func TestMdnsServerUnknownNameQueryRejection(t *testing.T) {
 		expectSent(t, got, 1)
 		expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
 	})
+	// The two cases matter.js 6bb37615c added (MdnsServerTest.ts at
+	// effbe2151): each part of a truncated query extends the wait
+	// 400–500 ms, and the query is answered at the latest 2 s after its
+	// first part (MdnsServer.ts:36-37, :548-557).
+	t.Run("extends the wait for a truncated query with each further part and merges its known answers", func(t *testing.T) {
+		t.Parallel()
+		r, w, clk := newServerFixture()
+		first := anyQuery()
+		first.Truncated = true
+		deliver(t, r, first, 1, dummySource)
+		clk.Advance(300 * time.Millisecond)
+		cont := queryMsg(nil, fooPTR())
+		cont.Truncated = true
+		deliver(t, r, cont, 1, dummySource)
+		clk.Advance(300 * time.Millisecond)
+		expectSent(t, w.take(), 0)
+		clk.Advance(300 * time.Millisecond)
+		got := w.take()
+		expectSent(t, got, 1)
+		expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
+	})
+	t.Run("answers a truncated query at the latest 2 s after its first part although more parts follow", func(t *testing.T) {
+		t.Parallel()
+		r, w, clk := newServerFixture()
+		part := func(qs []dns.Question) {
+			q := queryMsg(qs, ptrRR(dummyQName, "other"))
+			q.Truncated = true
+			deliver(t, r, q, 1, dummySource)
+		}
+		part([]dns.Question{question(dummyQName, dns.TypeANY, false)})
+		sent := 0
+		for elapsed := 300; elapsed <= 2400; elapsed += 300 {
+			clk.Advance(300 * time.Millisecond)
+			sent += len(w.take())
+			part(nil)
+		}
+		if sent != 1 {
+			t.Fatalf("%d responses by 2.4 s after the first part; want 1", sent)
+		}
+		clk.Advance(600 * time.Millisecond)
+		if got := len(w.take()); got != 0 {
+			t.Fatalf("%d more responses after the parts ended; want none", got)
+		}
+	})
 	t.Run("picks up new names after the records generator is replaced", func(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newServerFixture()
