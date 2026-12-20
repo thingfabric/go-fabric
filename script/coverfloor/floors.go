@@ -49,7 +49,7 @@ type packageFloor struct {
 // own and not something to fold into a ratchet.
 var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric", min: 0, unmeasurable: true, why: "module doc only, no statements to cover"},
-	{pkg: "thingfabric.dev/go-fabric/bdx", min: 87},
+	{pkg: "thingfabric.dev/go-fabric/bdx", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/binding", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/bdx/otaimage", min: 86},
 	{pkg: "thingfabric.dev/go-fabric/bridge", min: 92},
