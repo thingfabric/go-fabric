@@ -29,7 +29,7 @@ import (
 const maxCaseHandshakes = maxUnsecuredWindows
 
 // pasePairingTimeout bounds how long a single PASE handshake may hold
-// the single-active-PASE claim. Mirrors matter.js PaseServer.ts:33
+// the single-active-PASE claim. Mirrors matter.js PaseServer.ts:35 (at effbe2151)
 // PASE_PAIRING_TIMEOUT (60 s) — an abandoned handshake (commissioner
 // crashed between PBKDFParamRequest and Pake3) self-expires so pairing
 // is not locked out for the rest of the window.

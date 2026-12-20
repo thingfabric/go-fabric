@@ -1172,14 +1172,23 @@ func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, e
 }
 
 // processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call
-// took: the initiator's SessionParameters as this Sigma1 states them, and,
+// took: the initiator's SessionParameters as this Sigma1 states them — only
+// when the responder accepted the Sigma1, so the StatusReport refusing one
+// keeps the default MRP timing — and,
 // when it established a session by resumption, that session's id as this
 // call set it under a.mu. The bridge binds the resumed session's route and
 // paces the reply by them: read back from the adapter afterwards either
 // could belong to another Sigma1 or a Sigma3 that ran on the adapter since
 // (R4-sec-4401, the shape of R3-sec-3404).
 func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, taken caseStepTaken, err error) {
-	taken.peer = statedSigma1Params(payload)
+	// The initiator's timing is adopted only once the responder accepted
+	// its Sigma1 (it names a fabric of this node, or its resume MIC
+	// verified): a refused Sigma1's StatusReport is paced by the defaults
+	// (taken.peer nil). Mirrors matter.js
+	// packages/protocol/src/session/case/CaseServer.ts:#adoptPeerTimingParameters
+	// (:145-155, called at :181 after the resume MIC and at :246-247 after
+	// findFabricFromDestinationId; at effbe2151).
+	stated := statedSigma1Params(payload)
 	r := a.snapshotResponder()
 	if r == nil {
 		return mrp.HandshakeReply{}, taken, errors.New("bridge: CaseAdapter without responder")
@@ -1217,6 +1226,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
+	taken.peer = stated
 	if result.IsResume() {
 		// Sigma2_Resume fast path: the session is installed, the host told
 		// and the resumption record replaced before the reply is sent; the
