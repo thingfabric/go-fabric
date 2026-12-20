@@ -4,7 +4,7 @@
 package exchange
 
 // A port of the TCP cases matter.js #4793 added to
-// packages/protocol/test/protocol/MessageChannelTest.ts at db91886c
+// packages/protocol/test/protocol/MessageChannelTest.ts at effbe2151
 // (:96-215, "MessageChannel maxPayloadSize" and "MessageChannel send over
 // TCP"): a session on a TCP channel sends at most the MAX_TCP_MESSAGE_SIZE
 // the peer announced under the channel's own limit, the spec default when
@@ -134,7 +134,7 @@ func TestMessageChannelTCPLimitParity(t *testing.T) {
 
 // TestSessionParametersMaxTCPMessageSizeParity ports the two cases
 // matter.js #4793 added to
-// packages/protocol/test/session/SessionParametersTest.ts at db91886c
+// packages/protocol/test/session/SessionParametersTest.ts at effbe2151
 // (:89-95): the SessionParameters factory (here PeerParameters) keeps a
 // TCP peer's limit below the default and takes the default for 0
 // (SessionParameters.ts:66-73).

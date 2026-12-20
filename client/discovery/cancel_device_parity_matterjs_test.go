@@ -21,7 +21,7 @@ import (
 
 // TestDiscoveryCancelWithRealDeviceParity is a port of
 // packages/node/test/behavior/system/controller/discovery/DiscoveryCancelTest.ts:639-745
-// at db91886c ("with a real device", interruptMidPase): a commissioning
+// at effbe2151 ("with a real device", interruptMidPase): a commissioning
 // race over the controller's DNS-SD transport against a fabrictest device
 // whose PASE answers are held once the controller opens PASE
 // (fabrictest.Network.Filter drops the device's datagrams to the

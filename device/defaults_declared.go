@@ -257,7 +257,7 @@ func newMicrowaveModeServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(errors.New("device: microwaveovenmode: the declaration's Initial carries no SupportedModes"))
 	}
 	delete(b.initial, modeAttrSupportedModes)
-	cfg := modebase.Config{SupportedModes: modeOptionsOf(v), Features: modebase.Feature(b.opts.Features)}
+	cfg := modebase.Config{SupportedModes: modeOptionsOf(v), Features: modebase.Feature(b.opts.Features), Logger: b.logger}
 	if m, ok := consume8(b.initial, modeAttrCurrentMode); ok {
 		cfg.CurrentMode = m
 	}

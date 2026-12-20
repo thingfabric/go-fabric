@@ -275,7 +275,7 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		dataPath.MarshalTLV(enc, tlv.ContextTag(tagEventDataPath))
 		// EventNumber and EpochTimestamp at the smallest fitting width.
 		// Mirrors matter.js packages/types/src/protocol/types/TlvEventData.ts:20,22
-		// at db91886c (TlvEventNumber / TlvPosixMs, both TlvUInt64, whose
+		// at effbe2151 (TlvEventNumber / TlvPosixMs, both TlvUInt64, whose
 		// length follows the value — TlvNumber.ts:295-299); chip reads the
 		// two through TLVReader::Get(uint64_t&), which takes any unsigned
 		// width (src/app/MessageDef/EventDataIB.cpp:169-177,

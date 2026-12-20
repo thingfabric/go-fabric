@@ -198,7 +198,7 @@ func (p *thermostatPair) attrPath(attr datatype.AttributeID) im.ConcreteAttribut
 func timeoutMs(ms uint16) *uint16 { return &ms }
 
 // atomicRequest invokes AtomicRequest from q.
-func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, requestType uint8, attrs []datatype.AttributeID, timeout *uint16) (interaction.Result, error) {
+func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, requestType tdef.AtomicRequestTypeEnum, attrs []datatype.AttributeID, timeout *uint16) (interaction.Result, error) {
 	return fabrictest.Invoke(ctx, q, p.ep, tdef.AtomicRequestRequest{
 		RequestType: requestType, AttributeRequests: attrs, Timeout: timeout,
 	})
@@ -206,9 +206,9 @@ func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, 
 
 // The RequestTypeEnum values (globals).
 const (
-	beginWrite    uint8 = 0
-	commitWrite   uint8 = 1
-	rollbackWrite uint8 = 2
+	beginWrite    = tdef.AtomicRequestTypeBeginWrite
+	commitWrite   = tdef.AtomicRequestTypeCommitWrite
+	rollbackWrite = tdef.AtomicRequestTypeRollbackWrite
 )
 
 // decodeAtomicResponse is AtomicWriteHandlerTest.ts:131-137: the
@@ -227,7 +227,7 @@ func decodeAtomicResponse(t *testing.T, r interaction.Result) tdef.AtomicRespons
 
 // wantAtomic compares an AtomicResponse with the expected status, entries
 // and timeout (nil for none).
-func wantAtomic(t *testing.T, got tdef.AtomicResponse, status contract.Status, entries []tdef.AtomicResponseAttributeStatusEntry, timeout *uint16) {
+func wantAtomic(t *testing.T, got tdef.AtomicResponse, status contract.Status, entries []tdef.AtomicAttributeStatusStruct, timeout *uint16) {
 	t.Helper()
 	if got.StatusCode != status || !slices.Equal(got.AttributeStatus, entries) ||
 		(got.Timeout == nil) != (timeout == nil) || (timeout != nil && *got.Timeout != *timeout) {

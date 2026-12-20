@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -575,13 +576,13 @@ func TestOnOffCoupling(t *testing.T) {
 		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(40))}); err != nil {
 			t.Fatal(err)
 		}
-		sleep(3800 * time.Millisecond)
+		sleep(3900 * time.Millisecond)
 		if l, on := d.state(); l == 1 || !on {
-			t.Fatalf("at 3.8 s: level %d on %v; want above the minimum and on", l, on)
+			t.Fatalf("at 3.9 s: level %d on %v; want above the minimum and on", l, on)
 		}
 		sleep(100 * time.Millisecond)
 		if l, on := d.state(); l != 1 || on {
-			t.Errorf("at 3.9 s: level %d on %v; want the minimum and off", l, on)
+			t.Errorf("at 4 s: level %d on %v; want the minimum and off", l, on)
 		}
 	})
 }
@@ -866,47 +867,74 @@ func TestQuiesceAndRefusal(t *testing.T) {
 	})
 }
 
-// TestRatedMoveAtANullLevel holds the engine path to matter.js
-// LevelControlServer.ts:388-404 at db91886c (moveLogic hands transition()
-// the rate as a number) and :535-538 (transition() reads the currentLevel
-// getter, which fails a null level, only for a rate function — the one
-// moveToLevelLogic passes): a Move with a Rate at a null CurrentLevel
-// answers SUCCESS. Without managed transitions the bound in the direction
-// of travel is applied at once (Transitions.ts:133-147); with them the
-// transition ends at its first step and the level stays null
-// (Transitions.ts:461-464). A Step and a MoveToLevel with a TransitionTime
-// keep their FAILURE: both read the level (:478, :336-338).
-func TestRatedMoveAtANullLevel(t *testing.T) {
-	for _, tc := range []struct {
-		managed bool
-		mode    lvldef.MoveModeEnum
-		want    any
+// TestStepMoveAndStartup ports matter.js
+// packages/node/test/behaviors/level-control/LevelControlServerTest.ts
+// describe "LevelControl step, move and startup" (at effbe2151, #5097) by
+// meaning: StepSize 0 answers INVALID_COMMAND and a null CurrentLevel
+// answers Move, MoveWithOnOff, Step and StepWithOnOff with FAILURE, both
+// before Options (#assertStepSize :350-354, #assertCurrentLevelKnown
+// :363-370); a MoveToLevel with a transition time at a null level sets the
+// level at once (transition :622-625); CurrentLevel is limited to
+// MinLevel..MaxLevel at start-up, a null one stays null
+// (#limitCurrentLevelToRange :255-268).
+func TestStepMoveAndStartup(t *testing.T) {
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	off := &notifyingOnOff{}
+	for _, cmd := range []struct {
+		name string
+		id   datatype.CommandID
+		req  any
 	}{
-		{false, lvldef.MoveModeUp, uint8(254)},
-		{false, lvldef.MoveModeDown, uint8(1)},
-		{true, lvldef.MoveModeUp, nil},
+		{"Step", lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, TransitionTime: nullable(u16(10))}},
+		{"StepWithOnOff", lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, TransitionTime: nullable(u16(10))}},
 	} {
-		srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, ManageTransitions: tc.managed})
-		if err != nil {
-			t.Fatal(err)
+		srv := heldOn(t, lvldef.FeatureOnOff|lvldef.FeatureLighting, 50, off, nil)
+		var sce im.StatusCodeError
+		if _, err := srv.MatterInvoke(ctx, cmd.id, forCommand(cmd.id, cmd.req)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusInvalidCommand {
+			t.Errorf("rejects StepSize 0 on %s with INVALID_COMMAND while the device is off: %v", cmd.name, err)
 		}
-		if err := invoke(t, srv, lvldef.CmdMove, lvldef.MoveRequest{MoveMode: tc.mode, Rate: spec.ValueOf(uint8(10))}); err != nil {
-			t.Errorf("managed=%v mode %d: Move with Rate 10 at a null level = %v, want SUCCESS", tc.managed, tc.mode, err)
+	}
+	for _, cmd := range []struct {
+		name string
+		id   datatype.CommandID
+		req  any
+	}{
+		{"Move", lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}},
+		{"MoveWithOnOff", lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}},
+		{"Step", lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(u16(10))}},
+		{"StepWithOnOff", lvldef.CmdStepWithOnOff, lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: nullable(u16(10))}},
+	} {
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, OnOff: off}))
+		var sce im.StatusCodeError
+		if _, err := srv.MatterInvoke(ctx, cmd.id, forCommand(cmd.id, cmd.req)); !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
+			t.Errorf("answers %s with FAILURE while CurrentLevel is null even if the options check would skip it: %v", cmd.name, err)
 		}
-		if got, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.AttrCurrentLevel); got != tc.want {
-			t.Errorf("managed=%v mode %d: CurrentLevel = %v, want %v", tc.managed, tc.mode, got, tc.want)
+	}
+	for _, managed := range []bool{false, true} {
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting, ManageTransitions: managed}))
+		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: nullable(u16(10))}); err != nil {
+			t.Errorf("managed %v: MoveToLevel at a null level = %v", managed, err)
+		}
+		if l := level(t, srv); l != 100 {
+			t.Errorf("sets the level at once on MoveToLevel with a transition time while CurrentLevel is null (managed %v): %d", managed, l)
 		}
 		_ = srv.MatterClose(context.Background())
 	}
-	srv, err := levelcontrol.New(levelcontrol.HeldConfig{Features: lvldef.FeatureLighting})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var st im.StatusCodeError
-	if err := invoke(t, srv, lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeUp, StepSize: 10, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusFailure {
-		t.Errorf("Step at a null level = %v, want FAILURE", err)
-	}
-	if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(10))}); !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusFailure {
-		t.Errorf("MoveToLevel over a TransitionTime at a null level = %v, want FAILURE", err)
+	for _, tc := range []struct {
+		name     string
+		features lvldef.Feature
+		level    *uint8
+		boot     gddef.BootReasonEnum
+		want     any
+	}{
+		{"limits a retained CurrentLevel of 0 to MinLevel at startup", lvldef.FeatureLighting, u8(0), 0, uint8(1)},
+		{"limits CurrentLevel to MinLevel after an OTA reboot, without applying StartUpCurrentLevel", lvldef.FeatureLighting, u8(0), gddef.BootReasonSoftwareUpdateCompleted, uint8(1)},
+		{"limits a retained CurrentLevel to MaxLevel without the Lighting feature", 0, u8(255), 0, uint8(254)},
+		{"keeps a null CurrentLevel at startup", lvldef.FeatureLighting, nil, 0, nil},
+	} {
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Features: tc.features, CurrentLevel: tc.level, BootReason: tc.boot}))
+		if got, _ := srv.MatterRead(ctx, lvldef.AttrCurrentLevel); got != tc.want {
+			t.Errorf("%s: CurrentLevel %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

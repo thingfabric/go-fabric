@@ -11,9 +11,12 @@ import (
 	"slices"
 )
 
-// DefaultMaxTransferSize is the largest transfer a sender offers: matter.js
-// BdxSessionConfiguration.DefaultConfig.maxTransferSize
-// (BdxSessionConfiguration.ts:110, `1_024 * 100_000`, "100 MB").
+// DefaultMaxTransferSize is the default limit of one transfer, for senders
+// and receivers: the largest blob a sender offers, and the most bytes a
+// receiver takes. Mirrors matter.js
+// BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE
+// (BdxSessionConfiguration.ts:110-120 at effbe2151, `1_024 * 100_000`,
+// 102,400,000 bytes).
 const DefaultMaxTransferSize = 1_024 * 100_000
 
 // SendOptions configures [Send] and [StartSend].
@@ -100,6 +103,12 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
 	f := &outboundFlow{m: m, data: opts.Data, counter: -1}
+	// A messenger cancelled before the transfer starts ends it with the
+	// StatusReport of the reason, without a SendInit (cancelReason,
+	// BdxSession.ts:176-179 at effbe2151).
+	if err := m.cancelled(); err != nil {
+		return nil, f.fail(ctx, err)
+	}
 	t, err := startSend(ctx, f, modes, opts)
 	if err != nil {
 		return nil, f.fail(ctx, err)
@@ -151,12 +160,15 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	if err != nil {
 		return nil, err
 	}
-	// collectAcceptParameters (bdx-session-initiator.ts:224-268): a
-	// SendAccept carries no length, so the transfer's is the one offered.
-	if accept.TransferControl.AsynchronousTransfer {
-		return nil, newError(StatusTransferMethodNotSupported, "Asynchronous transfer is not supported in this implementation")
+	// assertAcceptMatchesProposal, then collectAcceptParameters
+	// (bdx-session-initiator.ts:38-45, :232-251, :257-298 at effbe2151): a
+	// SendAccept carries no length, so the transfer's is the one offered;
+	// its block size may not exceed the proposed one, which the transport
+	// carries.
+	if err := assertAcceptMatchesProposal(accept.TransferControl, accept.MaxBlockSize, init); err != nil {
+		return nil, err
 	}
-	f.blockSize = capBlockSizeToTransport(f.m, int(accept.MaxBlockSize))
+	f.blockSize = int(accept.MaxBlockSize)
 	if maxLength != nil && *maxLength != 0 {
 		f.negotiate(*maxLength)
 	}

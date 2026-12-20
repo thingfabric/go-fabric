@@ -11,7 +11,7 @@
 // Controller.PASE) to an uncommissioned node whose LocationCapability is
 // Indoor (node.Commissioning.IndoorOnly), as matter.js's
 // IndoorOnlyCommissioning sets it (SetRegulatoryConfigSideEffectTest.ts:12-14
-// at db91886c).
+// at effbe2151).
 package node_test
 
 import (

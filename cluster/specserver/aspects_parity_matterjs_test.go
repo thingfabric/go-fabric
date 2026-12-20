@@ -11,7 +11,7 @@ import (
 )
 
 // TestConstraintValuesParityMatterJS mirrors the value tests of
-// packages/model/test/aspects/ConstraintTest.ts:23-87 at db91886c
+// packages/model/test/aspects/ConstraintTest.ts:23-87 at effbe2151
 // ("accepts"/"rejects" over "0", "4", "-4", "min 4", "max 4" and
 // "4 to 44"), judged by a definition's CheckValue. The bigint value tests
 // beyond 2^53 are a findings-register row (float64 bounds).

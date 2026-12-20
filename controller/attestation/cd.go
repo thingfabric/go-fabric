@@ -6,7 +6,7 @@ package attestation
 // The Certification Declaration as the validator reads it: the CMS
 // SignedData walk with its encoding rules of matter.js
 // packages/protocol/src/certificate/kinds/CertificationDeclaration.ts:
-// 58-206 (CertificationDeclaration.parse) at db91886c and the TLV content
+// 58-206 (CertificationDeclaration.parse) at effbe2151 and the TLV content
 // of kinds/definitions/certification-declaration.ts:31-48 (TlvDc) at
 // db91886c. secure/attestation/cd.go:62-135 is the device's encoder of the
 // same structure.
@@ -84,7 +84,7 @@ func decodeDER(b []byte) (derNode, error) {
 }
 
 // cdFormatError is matter.js CertificationDeclarationFormatError
-// (CertificationDeclaration.ts:58-59 at db91886c): the CD breaks an
+// (CertificationDeclaration.ts:58-59 at effbe2151): the CD breaks an
 // encoding rule of Matter Core §6.3.1. The validator reports it as
 // CertificationDeclarationFormatInvalid, any other parse failure as
 // CertificationDeclarationUnparseable (DeviceAttestationValidator.ts:
@@ -118,7 +118,7 @@ const (
 	derSetTag      = 0x31
 )
 
-// requireOID is requireOid (CertificationDeclaration.ts:66-71 at db91886c).
+// requireOID is requireOid (CertificationDeclaration.ts:66-71 at effbe2151).
 func requireOID(n *derNode, want []byte, rule string) error {
 	if n == nil || n.Tag != derOIDTag || !bytes.Equal(n.Bytes, want) {
 		found := "none"

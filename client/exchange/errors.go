@@ -58,7 +58,7 @@ var (
 	// ends every exchange on it. Not transient: the caller splits the
 	// message by [Session.MaxPayloadSize]. Mirrors matter.js
 	// MessageTooLargeError (packages/protocol/src/protocol/errors.ts:32-38
-	// at db91886c), thrown by MessageChannel.ts:106-112.
+	// at effbe2151), thrown by MessageChannel.ts:106-112.
 	ErrMessageTooLarge = errors.New("exchange: message exceeds the TCP limit")
 
 	// ErrNoSessionID is returned when every session id is taken and no
@@ -85,7 +85,7 @@ func (e *UnexpectedMessageError) Is(target error) bool { return target == ErrUne
 // PeerUnresponsiveError is a reliable message the peer never acknowledged
 // within MaxTransmissions transmissions and the final wait — matter.js
 // PeerAckMissingError, a PeerUnresponsiveError
-// (PeerCommunicationError.ts:63-67 at db91886c), raised by
+// (PeerCommunicationError.ts:63-67 at effbe2151), raised by
 // MessageExchange.ts:818.
 type PeerUnresponsiveError struct {
 	// Waited is how long the exchange waited for the acknowledgement.

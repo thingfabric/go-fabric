@@ -120,7 +120,7 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 // change two attributes of one cluster advances its DataVersion twice —
 // one commit per attribute data, each advancing once for what it changed
 // (matter.js AttributeWriteResponse.ts:443-445; Datasource.ts:1672-1673
-// at db91886c).
+// at effbe2151).
 func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 	t.Parallel()
 	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})

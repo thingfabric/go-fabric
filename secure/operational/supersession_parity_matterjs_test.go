@@ -135,7 +135,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 	t.Run("does not supersede a session with the same peer on another fabric", func(t *testing.T) {
 		t.Parallel()
 		// Not a matter.js row: peerIs compares the PeerAddress, fabric
-		// index and node id (SessionManager.ts:1242-1244 at db91886c); the
+		// index and node id (SessionManager.ts:1242-1244 at effbe2151); the
 		// test above varies only the node id.
 		m, log, _ := setup(t)
 		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil, nil)

@@ -30,7 +30,7 @@ import (
 // R2-P4-fr-sec-03). In matter.js both meet the handshake's live exchange with
 // the Sigma2 unacknowledged and fail there before anything reaches the CASE
 // server or the retransmission timer
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at db91886c).
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151).
 func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

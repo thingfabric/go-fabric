@@ -17,7 +17,7 @@ import (
 
 // GroupDataCounterKey is the matter_metadata key of the node-global Group
 // Encrypted Data Message Counter. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:227 at db91886c
+// packages/protocol/src/session/SessionManager.ts:227 at effbe2151
 // (GROUP_DATA_COUNTER_KEY).
 const GroupDataCounterKey = "groupDataCounter"
 

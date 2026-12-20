@@ -20,7 +20,7 @@ import (
 // DelayBeforeNextAddress is how long the latest PASE attempt runs before
 // the next candidate address gets one, unless it settles first. Mirrors
 // matter.js packages/protocol/src/peer/CommissioningConnection.ts:36
-// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at db91886c.
+// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at effbe2151.
 const DelayBeforeNextAddress = 10 * time.Second
 
 // errBudget is the cause the connection's own timeout aborts with —
@@ -50,7 +50,7 @@ type connectionConfig struct {
 	timeout time.Duration
 	// delay is delayBeforeNextAddress: nil is DelayBeforeNextAddress, and
 	// zero launches every address at once. Mirrors matter.js
-	// packages/protocol/src/peer/CommissioningConnection.ts:65 at db91886c
+	// packages/protocol/src/peer/CommissioningConnection.ts:65 at effbe2151
 	// (options.delayBeforeNextAddress ?? DELAY_BEFORE_NEXT_ADDRESS).
 	delay     *time.Duration
 	establish establishFunc
@@ -136,7 +136,7 @@ type connection struct {
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp
 // :959-967 at 6170af84). matter.js drops every address of the device
-// (CommissioningConnection.ts:169-172 at db91886c), so a responder at any
+// (CommissioningConnection.ts:169-172 at effbe2151), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next
@@ -178,7 +178,7 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	// so a look at the winner before and at the abort after that instant
 	// read the winner's own abort as the run's failure (the errWon flake,
 	// brief CG §3) — matter.js reads both in one turn of its event loop
-	// (CommissioningConnection.ts:212-216 at db91886c).
+	// (CommissioningConnection.ts:212-216 at effbe2151).
 	for {
 		c.mu.Lock()
 		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil

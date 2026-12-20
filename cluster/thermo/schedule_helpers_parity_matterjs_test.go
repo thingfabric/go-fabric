@@ -227,7 +227,7 @@ func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []tdef.
 
 // atomic invokes AtomicRequest of attrs from q and decodes the answer;
 // BeginWrite carries a timeout of 5000 ms.
-func (p *thermostatPair) atomic(t *testing.T, q *fabrictest.Pair, requestType uint8, attrs ...datatype.AttributeID) tdef.AtomicResponse {
+func (p *thermostatPair) atomic(t *testing.T, q *fabrictest.Pair, requestType tdef.AtomicRequestTypeEnum, attrs ...datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	var timeout *uint16
 	if requestType == beginWrite {

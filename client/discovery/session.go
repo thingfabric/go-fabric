@@ -182,7 +182,7 @@ type kind[T any] interface {
 
 // cancelKind is a kind that takes a cancel itself instead of having it
 // interrupt the discovery — matter.js's onCancel override (Discovery.ts:198-200
-// at db91886c is the default, the interruption): onCancel reports whether
+// at effbe2151 is the default, the interruption): onCancel reports whether
 // it took it.
 type cancelKind[T any] interface {
 	onCancel(s *Session[T], reason error) bool

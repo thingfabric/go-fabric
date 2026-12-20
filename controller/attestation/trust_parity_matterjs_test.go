@@ -52,7 +52,7 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 // is matter.js's validator without a DclCertificateService — the PAA,
 // chain and revocation checks are skipped with the DclServiceUnavailable
 // warning (packages/protocol/src/certificate/DeviceAttestationValidator.ts
-// :359-366 at db91886c), and the reference node's chain then carries that
+// :359-366 at effbe2151), and the reference node's chain then carries that
 // warning before the test CD's finding.
 func TestTrustParityNoneIsTheValidatorWithoutDCL(t *testing.T) {
 	t.Parallel()

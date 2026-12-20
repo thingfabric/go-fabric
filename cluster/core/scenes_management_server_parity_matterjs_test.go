@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts
-// at db91886c: an OnOff boolean scene value added and recalled over the
+// at effbe2151: an OnOff boolean scene value added and recalled over the
 // wire (ScenesManagementServer.ts addScene :285-317, recallScene :443-464,
 // OnOffServer's implementScenes).
 //

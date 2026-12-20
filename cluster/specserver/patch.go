@@ -214,7 +214,7 @@ func (i *Elements) patchStruct(ctx spec.FeatureContext, name string, s *spec.Str
 
 // storedDefault is the value storage holds for f absent one, as a value
 // of the Go type t: matter.js StoredDefaultValue (SelectDefaultValue.ts:46-65
-// at db91886c) — nothing unless f is mandatory under the features, then
+// at effbe2151) — nothing unless f is mandatory under the features, then
 // the stated default, else the null of a nullable f.
 func (i *Elements) storedDefault(ctx spec.FeatureContext, f *spec.Field, t reflect.Type) (reflect.Value, bool) {
 	if f.Conformance.Applicability(ctx) != spec.ApplicabilityMandatory {

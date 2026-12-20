@@ -21,7 +21,7 @@ import (
 // reliable message still waits for its acknowledgement, and which carries
 // no acknowledgement itself, is refused on receive — never processed — as
 // matter.js refuses it (packages/protocol/src/protocol/MessageExchange.ts:534-538
-// at db91886c, "Previous message ack is missing", thrown before the message
+// at effbe2151, "Previous message ack is missing", thrown before the message
 // reaches the exchange's queue). Before, the Write took effect and only its
 // WriteResponse was refused at the send (TrackOnExchange).
 func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {

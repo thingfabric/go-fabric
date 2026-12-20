@@ -730,7 +730,7 @@ const (
 // effectiveOptions is the Options bitmap a command runs under: the
 // attribute with the command's OptionsOverride bits where its OptionsMask
 // is set, ExecuteIfOff the one bit the speaker serves (matter.js
-// LevelControlServer.ts:729-736 #optionsAllowExecution).
+// LevelControlServer.ts:861-863 #optionsAllowExecution at effbe2151).
 func effectiveOptions(attribute, mask, override uint8) uint8 {
 	return ((attribute &^ mask) | (override & mask)) & uint8(levelcontroldef.OptionsExecuteIfOff)
 }

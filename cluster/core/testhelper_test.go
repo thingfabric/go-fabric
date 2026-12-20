@@ -707,7 +707,7 @@ func buildCoreSignedCertForSubject(t *testing.T, pub []byte, isRoot bool, signer
 // whatever AddNOC/UpdateNOC currently holds as the pending key. That
 // makes this fixture correct for exactly one purpose: exercising the
 // NodeOperationalCertStatusInvalidPublicKey rejection path (chip
-// FabricTable.cpp:890 / matter.js Fabric.ts:623-625 at db91886c). Tests that need
+// FabricTable.cpp:890 / matter.js Fabric.ts:623-625 at effbe2151). Tests that need
 // a NOC that actually installs must mint over the cluster's real
 // pending key instead — see [commissionTestFabric],
 // [issueCSRPendingPubKey], and [buildCoreSignedCertForPubKey].

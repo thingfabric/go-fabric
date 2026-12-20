@@ -11,7 +11,7 @@ import (
 )
 
 // TestCompressedFabricIDHkdfParityMatterJS mirrors
-// packages/general/test/crypto/StandardCryptoTest.ts:92-100 at db91886c
+// packages/general/test/crypto/StandardCryptoTest.ts:92-100 at effbe2151
 // ("performs correct HKDF computation"): HKDF-SHA256 over a root public
 // key without its 0x04 prefix, salt the fabric id 1 as eight big-endian
 // bytes, info "CompressedFabric", eight bytes — the compressed fabric id.

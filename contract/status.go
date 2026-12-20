@@ -101,7 +101,7 @@ func (s Status) IsSuccess() bool { return s == StatusSuccess }
 // receives Status — and ClusterStatus when set — in place of FAILURE,
 // which any other error answers. matter.js's StatusResponseError, which a
 // behaviour throws to answer with a status of its own choice
-// (packages/types/src/common/StatusResponseError.ts:18-25 at db91886c,
+// (packages/types/src/common/StatusResponseError.ts:18-25 at effbe2151,
 // code and clusterCode).
 //
 // Status is the IM status code ([Status], Matter Core §8.10.1):

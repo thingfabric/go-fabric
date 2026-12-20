@@ -14,7 +14,7 @@ import (
 // TestHeaderRoundTripUnsecured covers the typical
 // commissioning frame: unsecured session, the initiator's source node id
 // and no destination — an unsecured message carries exactly one of the two
-// (matter.js MessageCodec.ts:236-241 at db91886c).
+// (matter.js MessageCodec.ts:236-241 at effbe2151).
 func TestHeaderRoundTripUnsecured(t *testing.T) {
 	in := Header{
 		SessionID:       0,

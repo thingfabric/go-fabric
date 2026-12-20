@@ -79,13 +79,13 @@ func decodeStatusResponseCode(t *testing.T, body []byte) contract.Status {
 // whose own TimedRequest flag is clear and with no preceding TimedRequest,
 // and asserts the reply is an InvokeResponse whose entry for that path
 // carries NEEDS_TIMED_INTERACTION (0xC6) — matter.js answers it per path
-// (CommandInvokeResponse.ts:292 at db91886c, `limits.timed &&
+// (CommandInvokeResponse.ts:292 at effbe2151, `limits.timed &&
 // !this.session.timed`), not with an interaction-level StatusResponse,
 // which matter.js reserves for a Timed flag that disagrees with the
 // exchange (TIMED_REQUEST_MISMATCH).
 // The command goes to the root endpoint, which serves the cluster: at an
 // endpoint without it both references answer UNSUPPORTED_CLUSTER before the
-// timed quality is looked at (CommandInvokeResponse.ts:263-271 at db91886c;
+// timed quality is looked at (CommandInvokeResponse.ts:263-271 at effbe2151;
 // connectedhomeip src/app/InteractionModelEngine.cpp:1844-1851 at 6170af84
 // returns the existence status before CheckCommandFlags).
 // Uses SessionID=0 (unsecured), matching TestDispatch_IMReadRoutes's

@@ -248,7 +248,7 @@ func caseCC54() goCertCase {
 // (tc-cc-support.ts:35-36), whose ColorControl declares every feature —
 // HueSaturation, EnhancedHue, ColorLoop, XY and ColorTemperature in
 // matter.js's all-clusters TH (support/chip-testing/src/AllClustersTestInstance.ts:467-473
-// at db91886c), FeatureMap 0x1F in chip's (all-clusters-app.matter:8886 at
+// at effbe2151), FeatureMap 0x1F in chip's (all-clusters-app.matter:8886 at
 // 6170af84) — the light every other CC port lands on.
 func caseCC64() goCertCase {
 	c := &ccClient{}
@@ -367,7 +367,7 @@ func caseCC94() goCertCase {
 			{n: "2d", line: 64, title: "read ColorLoopStartEnhancedHue", pics: "CC.C.A4005", run: c.reads(ccColorLoopStartEnhancedHue)},
 			{n: "2e", line: 70, title: "EnhancedCurrentHue every 5 s over 30 s", pics: "CC.C.A4000", run: func(th *goTH) error {
 				// :73-81: the read-th read at start + read*5 s
-				// (sleepUntil, tc-support.ts:2877-2881).
+				// (sleepUntil, tc-support.ts:2878-2882).
 				start := time.Now()
 				var got []string
 				for read := 1; read <= hueReads; read++ {

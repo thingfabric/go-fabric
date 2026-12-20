@@ -16,7 +16,7 @@ import (
 // handler list (src/app/TestEventTriggerDelegate.h:75-88 at 6170af84):
 // matter.js has no such list, only the server's one overridable hook
 // (packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts:231-233
-// at db91886c).
+// at effbe2151).
 //
 // HandleTestEventTrigger runs trigger, the request's EventTrigger with its
 // endpoint bits ([TestEventTriggerEndpointMask]). It returns nil when it

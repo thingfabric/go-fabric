@@ -1257,9 +1257,12 @@ type PeerSessionParamsSource interface {
 // the peer counted active from rxAt. matter.js creates the responder's
 // unsecured session with the peer active (UnsecuredSession.ts:36 at
 // db91886c, `setActiveTimestamp: !isInitiator`) and adopts the initiator's
-// parameters before it replies (PaseServer.ts:153-156,
-// CaseServer.ts:122-125), so its PBKDFParamResponse, Pake2 and Sigma2
-// retransmit at the peer's active interval (MRP.ts:181).
+// parameters before it replies (PaseServer.ts:159-162,
+// CaseServer.ts:#adoptPeerTimingParameters, :145-155 at effbe2151, only
+// once the Sigma1 was accepted), so its PBKDFParamResponse, Pake2 and
+// Sigma2 retransmit at the peer's active interval (MRP.ts:181). A refused
+// Sigma1 states no timing here ([CaseAdapter.processSigma1]), so its
+// StatusReport keeps the defaults.
 //
 // The initiator has not authenticated yet, so its intervals are clamped to
 // [sessionparams.MaxUnauthenticatedInterval] here, where the bridge adopts
@@ -1405,6 +1408,17 @@ func sigma1Began(reply mrp.HandshakeReply, err error) bool {
 		return ok && r.General == mrp.GeneralStatusSuccess
 	}
 	return true
+}
+
+// statedSigma1Params returns the initiator's SessionParameters a Sigma1
+// states, nil when it states none or does not decode.
+func statedSigma1Params(payload []byte) *sessionparams.Parameters {
+	s1, err := sigma.UnmarshalSigma1(payload)
+	if err != nil || s1.InitiatorSessionParams == nil {
+		return nil
+	}
+	p := *s1.InitiatorSessionParams
+	return &p
 }
 
 // caseStepTaken is what one CASE step took from its handler at the step

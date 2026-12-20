@@ -15,7 +15,7 @@ import (
 
 // TestStructDefaultIsServed: the generated server starts a struct
 // attribute at the default its fields state — OperationalError at
-// {ErrorStateId: 0} (operational-state.element.ts:110-111 at db91886c).
+// {ErrorStateId: 0} (operational-state.element.ts:110-111 at effbe2151).
 func TestStructDefaultIsServed(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(opdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})

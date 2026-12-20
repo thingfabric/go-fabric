@@ -114,7 +114,7 @@ func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 
 // TestPqcAttestationCertificatesDeviceCertificationProduct ports "refuses
 // a chain it cannot serve without segmented responses"
-// (PqcAttestationCertificatesTest.ts:509-529 at db91886c) with the product
+// (PqcAttestationCertificatesTest.ts:509-529 at effbe2151) with the product
 // description: matter.js's DeviceCertification checks the servable size
 // first (#assertServable, DeviceCertification.ts:75-78) and the product
 // after, so an oversized ML-DSA chain is refused for its size whatever

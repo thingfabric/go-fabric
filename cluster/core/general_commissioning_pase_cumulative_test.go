@@ -27,7 +27,7 @@ import (
 // at 6170af84), which the arm on PASE establishment is
 // (src/app/server/CommissioningWindowManager.cpp:236); matter.js builds a
 // new ServerNodeFailsafeContext with maxCumulativeFailsafe when none is
-// armed (GeneralCommissioningServer.ts:101-107 at db91886c), whose timer
+// armed (GeneralCommissioningServer.ts:101-107 at effbe2151), whose timer
 // starts in its constructor (packages/protocol/src/common/FailsafeTimer.ts:33-35).
 func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 	t.Parallel()

@@ -276,8 +276,16 @@ func validateAccept(tc TransferControl, maxBlockSize uint16) error {
 	if tc.Version != Version {
 		return newError(StatusVersionNotSupported, "Unsupported BDX version: %d", tc.Version)
 	}
-	if !tc.SenderDrive && !tc.ReceiverDrive && !tc.AsynchronousTransfer {
-		return newError(StatusBadMessageContent, "BDX transfer control need to specify at least one of sender drive, receiver drive or asynchronousTransfer")
+	// Exactly one mode. Mirrors matter.js
+	// packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts:90-95 (at effbe2151).
+	modes := 0
+	for _, set := range []bool{tc.SenderDrive, tc.ReceiverDrive, tc.AsynchronousTransfer} {
+		if set {
+			modes++
+		}
+	}
+	if modes != 1 {
+		return newError(StatusBadMessageContent, "BDX transfer control needs to specify exactly one of sender drive, receiver drive or asynchronous transfer")
 	}
 	if maxBlockSize < 1 {
 		return newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
@@ -496,7 +504,10 @@ func (r *reader) take(n int) []byte {
 		return nil
 	}
 	if n < 0 || r.off+n > len(r.b) {
-		r.err = fmt.Errorf("bdx: message truncated: need %d bytes at offset %d of %d", n, r.off, len(r.b))
+		// A truncated message is a BadMessageContent BDX error, so the
+		// transfer tells the peer why it ends. Mirrors matter.js
+		// packages/protocol/src/bdx/schema/BdxSchema.ts:17-25 (at effbe2151).
+		r.err = newError(StatusBadMessageContent, "Truncated BDX message: need %d bytes at offset %d of %d", n, r.off, len(r.b))
 		return nil
 	}
 	s := r.b[r.off : r.off+n]

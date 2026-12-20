@@ -22,7 +22,7 @@ import (
 // host's OnChanged — as the written attribute from OriginControllerWrite,
 // as the matter.js Datasource queues a change notification on the
 // write's commit (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708
-// at db91886c).
+// at effbe2151).
 func TestThermostatOrigins(t *testing.T) {
 	t.Parallel()
 	cfg := thermo.DefaultThermostatConfig()

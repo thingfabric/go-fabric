@@ -157,17 +157,19 @@ func (s providerPorts) EndQuery(_ context.Context, a *mattercore.OTAUpdateAttemp
 // with the queue's rows — an Applying attempt linked to the queued update
 // of a node that queries below its target fails the update (row 2), and
 // the startUp of a restart is suppressed only while the node has a queued
-// update (row 5).
+// update (rows 1a and 5). A transfer of a node with no attempt any more
+// is cancelled and the query admitted (row 1a).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1881 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
 // (admitQuery).
 func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
 	transfer := m.admissionTransferOf(p)
 	m.mu.Lock()
-	admitted, running, restart := m.attempts.AdmitQuery(op, sessionID, transfer, nil, m.clock.Now())
-	if running != nil && admitted && running.Ended() {
+	ad := m.attempts.AdmitQuery(op, sessionID, transfer, nil, m.clock.Now())
+	running := ad.Running
+	if running != nil && ad.Admitted && running.Ended() {
 		if e := m.linkedEntryLocked(running); e != nil && running.Status() == mattercore.OTAUpdateApplying &&
 			reportedVersion < e.TargetSoftwareVersion {
 			m.log.Warn("ota.manager.apply_failed_query", slog.String("node", peerString(p)),
@@ -176,22 +178,25 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 			m.failUpdateLocked(e) //nolint:contextcheck // the queue's work runs on the manager's lifetime
 		}
 	}
-	if running != nil && !admitted && !restart {
+	if running != nil && !ad.Admitted && !ad.CancelTransfer {
 		m.log.Info("ota.manager.query_busy", slog.String("node", peerString(p)), slog.String("attempt", running.String()))
 	}
 	m.unlock()
-	if !restart {
-		return admitted
+	if !ad.CancelTransfer {
+		return ad.Admitted
 	}
 	if err := m.cancelTransferForRestart(p); err != nil {
-		m.log.Warn("ota.manager.restart_cancel_failed", slog.String("node", peerString(p)), slog.Any("err", err))
+		m.log.Warn("ota.manager.restart_cancel_failed", slog.String("node", peerString(p)), slog.Bool("orphaned", running == nil), slog.Any("err", err))
 		return false
 	}
+	m.log.Info("ota.manager.transfer_cancelled", slog.String("node", peerString(p)), slog.Bool("orphaned", running == nil))
 	m.mu.Lock()
-	m.attempts.EndAttempt(running)
+	if running != nil {
+		m.attempts.EndAttempt(running)
+	}
 	// The node may have lost its queued update while the transfer was
-	// cancelled (SoftwareUpdateManager.ts:1875-1878 at db91886c).
-	if m.indexOfLocked(p) >= 0 {
+	// cancelled (SoftwareUpdateManager.ts:1887-1895 at effbe2151).
+	if ad.NodeRestarted && m.indexOfLocked(p) >= 0 {
 		m.startUpSuppress[p] = sessionID
 		m.touchLocked(p)
 	}

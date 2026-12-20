@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/TcpSessionBindingTest.ts
-// at db91886c: sessions bound to TCP connections (ExchangeManager.ts:674-787)
+// at effbe2151: sessions bound to TCP connections (ExchangeManager.ts:674-787)
 // — a dropped connection evicts its sessions, a connection outlives a
 // session while another uses it and closes with its last, the transport of
 // a session. A fake Channel stands in for TcpChannel. The TCP session

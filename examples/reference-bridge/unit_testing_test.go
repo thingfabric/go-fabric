@@ -31,7 +31,7 @@ import (
 
 // unitTestingPath is the UnitTesting attribute attr on the Aggregator,
 // endpoint 1 — matter.js's UNIT_TESTING_ENDPOINT
-// (unit-testing-cluster.ts:64 at db91886c).
+// (unit-testing-cluster.ts:64 at effbe2151).
 func unitTestingPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: 1, Cluster: unitTestingClusterID, Attribute: attr,
@@ -105,7 +105,7 @@ func write(t *testing.T, s *bridgetest.Session, path im.ConcreteAttributePath, v
 // replaced whole.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:91-106
-// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at db91886c.
+// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at effbe2151.
 func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 	t.Parallel()
 	s := startUnitTestingNode(t)

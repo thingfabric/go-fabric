@@ -46,7 +46,7 @@ func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (
 // #invokeWithBatching awaits before it queues a command — is held: it
 // closes connecting when called and returns once release is called, then
 // connects as p does. The test seam
-// of ClientInvokeTest.ts:838-848 at db91886c, which replaces
+// of ClientInvokeTest.ts:838-848 at effbe2151, which replaces
 // exchangeProvider.connect the same way. p's MaxPathsPerInvoke stays.
 func HoldConnect(p Provider) (held Provider, connecting <-chan struct{}, release func()) {
 	h := &heldConnect{Provider: p, connecting: make(chan struct{}), released: make(chan struct{})}
@@ -69,7 +69,7 @@ func (h *heldConnect) Connect(ctx context.Context, opts ExchangeOptions) error {
 
 // RecordNetworks wraps p in a provider that records the network of every
 // exchange it initiates, in order — the test seam of ClientInvokeTest.ts's
-// spyNetworkSelect (:421-436 at db91886c), which captures each id
+// spyNetworkSelect (:421-436 at effbe2151), which captures each id
 // NetworkProfiles.select receives. p's MaxPathsPerInvoke and Connect stay.
 func RecordNetworks(p Provider) (recorded Provider, networks func() []string) {
 	r := &networkRecorder{Provider: p}
@@ -119,7 +119,7 @@ func InvokeChunkCharge(payload []byte) int {
 // ReportInterrupted starts a report on s and tells s it was interrupted
 // as interruption says ("chunk-unacknowledged", "final-unacknowledged" or
 // "chunk-missing"): the test seam of ClientInteractionSubscribeTest.ts:199-218
-// at db91886c, which calls
+// at effbe2151, which calls
 // reportInterrupted(nextReportNumber(), "final-unacknowledged").
 func ReportInterrupted(s *Subscription, interruption string) {
 	s.reportInterrupted(s.nextReportNumber(), reportInterruption(interruption))
@@ -150,7 +150,7 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 // runs after its read ended and before it asks IsBlocked — so a report
 // whose wait for the next chunk already failed meets a blocked registry
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
-// at db91886c, where the wait fails after the handler was blocked; a Go
+// at effbe2151, where the wait fails after the handler was blocked; a Go
 // shutdown would end the wait itself (BlockNewActivity cancels the reads).
 func BlockAtReportEnd(c clock.Clock) (clk clock.Clock, arm func(*Subscriptions)) {
 	b := &reportEndBlocker{Clock: c}

@@ -6,7 +6,7 @@ package mdns
 import "testing"
 
 // TestMdnsSocketConstantsParityMatterJS mirrors
-// packages/general/test/net/dns-sd/MdnsSocketTest.ts:759-763 at db91886c
+// packages/general/test/net/dns-sd/MdnsSocketTest.ts:759-763 at effbe2151
 // ("has correct mDNS broadcast addresses"): 224.0.0.251 and ff02::fb, port
 // 5353.
 func TestMdnsSocketConstantsParityMatterJS(t *testing.T) {

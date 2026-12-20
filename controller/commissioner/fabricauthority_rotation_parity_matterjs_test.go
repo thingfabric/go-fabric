@@ -4,7 +4,7 @@
 package commissioner
 
 // The rotation and fabricAdded cases of matter.js
-// packages/protocol/test/fabric/FabricAuthorityTest.ts at db91886c
+// packages/protocol/test/fabric/FabricAuthorityTest.ts at effbe2151
 // (describe "keypair rotation" :129, "fabric creation" :423), on
 // FabricAuthority over a ca.MemoryStore.
 

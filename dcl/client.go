@@ -453,7 +453,7 @@ var sharedGuard = sync.OnceValue(func() *http.Client { return newGuardedClient(d
 // R2-P3-net-06). hc's own redirect policy applies besides; without one,
 // net/http's default (ten redirects, src/net/http/client.go:845-850 at
 // go1.27.4). matter.js passes its fetch no redirect option
-// (packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 at db91886c),
+// (packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 at effbe2151),
 // so redirects are the platform fetch's default.
 func downloadClient(hc *http.Client) *http.Client {
 	c := *hc

@@ -41,7 +41,7 @@ const (
 // ErrNoBasicWindow is [WindowOptions].Basic on a node whose
 // AdministratorCommissioning lacks the Basic (BC) feature — matter.js's
 // ImplementationError of openBasicCommissioningWindow
-// (CommissioningClient.ts:580-582 at db91886c).
+// (CommissioningClient.ts:580-582 at effbe2151).
 var ErrNoBasicWindow = errors.New("client: the node does not support the basic commissioning method")
 
 // WindowOptions configure [Node.OpenCommissioningWindow]; the zero value
@@ -57,7 +57,7 @@ type WindowOptions struct {
 
 // CommissioningWindow is an open commissioning window — matter.js
 // CommissioningClient.EnhancedCommissioningWindow
-// (CommissioningClient.ts:913-926 at db91886c): the pairing codes, the
+// (CommissioningClient.ts:913-926 at effbe2151): the pairing codes, the
 // passcode and long discriminator they encode, the node's vendor and
 // product id, and the window's timeout. A basic window carries the
 // timeout alone; the node's own code commissions it.
@@ -80,7 +80,7 @@ type CommissioningWindow struct {
 // OpenCommissioningWindow with a random discriminator and passcode and the
 // PAKE verifier derived from them over a random 32-byte salt at 1000
 // PBKDF2 iterations — CommissioningClient.openEnhancedCommissioningWindow
-// (CommissioningClient.ts:600-660 at db91886c) with PaseClient's
+// (CommissioningClient.ts:600-660 at effbe2151) with PaseClient's
 // generateRandomDiscriminator, generateRandomPasscode and
 // generatePakePasscodeVerifier (PaseClient.ts:50-71). The codes it returns
 // are the manual code of the Standard flow and the QR code of version 0,
@@ -176,7 +176,7 @@ func (n *Node) openBasicWindow(ctx context.Context, timeout uint16) (Commissioni
 // RevokeCommissioning (timed); open is false when the peer answered
 // WindowNotOpen (Failure with that cluster status), which is no error —
 // CommissioningClient.#revokeStaleCommissioningWindow
-// (CommissioningClient.ts:663-675 at db91886c).
+// (CommissioningClient.ts:663-675 at effbe2151).
 func (n *Node) RevokeCommissioningWindow(ctx context.Context) (open bool, err error) {
 	_, err = n.Invoke(ctx, 0, admincommdef.RevokeCommissioningRequest{}, InvokeOptions{Timed: true})
 	var se *StatusError

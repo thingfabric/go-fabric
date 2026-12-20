@@ -63,7 +63,7 @@ type Context struct {
 
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
-	// error (PeerSet.ts:284-288 at db91886c).
+	// error (PeerSet.ts:284-288 at effbe2151).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
 	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.
@@ -71,7 +71,7 @@ type Context struct {
 	// Networks are the network profiles that throttle the peers'
 	// connections and exchanges and pad their MRP backoff; nil is
 	// NewNetworkProfiles over the defaults on Clock (matter.js PeerSet's
-	// env.get(NetworkProfiles), PeerSet.ts:212 at db91886c).
+	// env.get(NetworkProfiles), PeerSet.ts:212 at effbe2151).
 	Networks *NetworkProfiles
 }
 

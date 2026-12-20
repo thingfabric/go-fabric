@@ -665,7 +665,7 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 
 // TestTopologyCommissionsOverBLE: an assembled topology states
 // CustomNetworkConfig unless it commissions over BLE (matter.js
-// ServerEndpointFacts.ts:131-145 at db91886c).
+// ServerEndpointFacts.ts:131-145 at effbe2151).
 func TestTopologyCommissionsOverBLE(t *testing.T) {
 	t.Parallel()
 	if got := topologyTree(&Topology{}).NodeConditions(0); !slices.Equal(got, []string{condCustomNetworkConfig}) {

@@ -381,15 +381,18 @@ func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
 	return nil
 }
 
-// fail is BdxSession.processTransfer's catch (BdxSession.ts:186-196) for
+// fail is BdxSession.processTransfer's catch (BdxSession.ts:190-205 at effbe2151) for
 // an outbound flow.
 func (f *outboundFlow) fail(ctx context.Context, err error) error {
 	var be *Error
 	if errors.As(err, &be) {
-		_ = f.m.SendError(ctx, be.Code)
-		be.BytesTransferred = f.transferred
-		be.TotalBytesLength = f.dataLength
+		// A closed session (ctx ended) has no peer left to tell
+		// (BdxSession.ts:192-197 at effbe2151).
+		if ctx.Err() == nil {
+			_ = f.m.SendError(ctx, be.Code)
+		}
 	}
+	err = annotate(err, be, f.transferred, f.dataLength)
 	f.cancel()
 	return err
 }

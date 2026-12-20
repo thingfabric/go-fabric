@@ -14,7 +14,7 @@ import (
 // a PASE session ends, with the rollback its timeout runs, once the peer
 // closes that session — before AddNOC and after it — as matter.js ends
 // the fail-safe context on the arming session's closedByPeer
-// (packages/protocol/src/common/FailsafeContext.ts:77-86 at db91886c) and
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151) and
 // connectedhomeip on the PASE session's release
 // (src/app/server/CommissioningWindowManager.cpp:623-637 at 6170af84). The
 // CASE case is connectedhomeip's: a fail-safe armed over CASE is left

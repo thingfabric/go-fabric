@@ -318,7 +318,7 @@ func TestTransferFinishedAtArrivalIsNoLongerActive(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		r := bdx.NewResponder(nil)
-		if !r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(300)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MessageTimeout: time.Minute}) {
+		if r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(300)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MessageTimeout: time.Minute}) == nil {
 			t.Fatal("enable refused")
 		}
 		var rec flowEvents

@@ -18,7 +18,7 @@ import (
 // from the endpoints the node serves each time it advertises, until a type
 // is found, and that type from then on. Mirrors matter.js
 // packages/node/src/behavior/system/product-description/
-// ProductDescriptionServer.ts:43-63 at db91886c (#setDeviceType: a type
+// ProductDescriptionServer.ts:43-63 at effbe2151 (#setDeviceType: a type
 // the application set is kept; otherwise inferred, and while nothing is
 // found inferred again on the next change of the endpoint tree; once
 // found, the state is no longer UNKNOWN_DEVICE_TYPE and the inference does
@@ -61,7 +61,7 @@ func (c *commissionableDeviceType) resolve() datatype.DeviceTypeID {
 // list is the endpoint's Descriptor DeviceTypeList as it is served, the
 // parts are its direct parts in the order its PartsList serves them, and
 // the class is the snapshot's classification of the endpoint's device type
-// (matter.js's EndpointType deviceClass, EndpointType.ts:31 at db91886c —
+// (matter.js's EndpointType deviceClass, EndpointType.ts:31 at effbe2151 —
 // Simple unless the endpoint type states another, as the utility and node
 // types of packages/node/src/endpoints/ do, the ones the snapshot
 // classifies "utility" and "node"). A device type the snapshot does not

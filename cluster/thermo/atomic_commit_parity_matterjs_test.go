@@ -86,7 +86,7 @@ func peerContext() context.Context {
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest})
 }
 
-func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []datatype.AttributeID) tdef.AtomicResponse {
+func atomicAs(t *testing.T, s *ThermostatServer, requestType tdef.AtomicRequestTypeEnum, attrs []datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	req := tdef.AtomicRequestRequest{RequestType: requestType, AttributeRequests: attrs}
 	if requestType == atomicBeginWrite {
@@ -141,7 +141,7 @@ func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) 
 	}
 }
 
-func wantStatuses(t *testing.T, got tdef.AtomicResponse, command contract.Status, entries ...tdef.AtomicResponseAttributeStatusEntry) {
+func wantStatuses(t *testing.T, got tdef.AtomicResponse, command contract.Status, entries ...tdef.AtomicAttributeStatusStruct) {
 	t.Helper()
 	if got.StatusCode != command || len(got.AttributeStatus) != len(entries) {
 		t.Fatalf("AtomicResponse %+v, want %d with %+v", got, command, entries)
@@ -157,8 +157,8 @@ func wantStatuses(t *testing.T, got tdef.AtomicResponse, command contract.Status
 func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
 	both := []datatype.AttributeID{presetsAttr, schedulesAttr}
-	ok := func(attr datatype.AttributeID) tdef.AtomicResponseAttributeStatusEntry {
-		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: contract.StatusSuccess}
+	ok := func(attr datatype.AttributeID) tdef.AtomicAttributeStatusStruct {
+		return tdef.AtomicAttributeStatusStruct{AttributeId: attr, StatusCode: contract.StatusSuccess}
 	}
 
 	t.Run("applies every pending write when all of them succeed", func(t *testing.T) {
@@ -214,8 +214,8 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{usesPreset2()})
 		stage(t, s, presetsAttr, withoutPreset2(s))
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: contract.StatusInvalidInState},
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
+			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusInvalidInState},
+			tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 2 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d after the refusal, want 2 and 1", len(s.Presets()), len(s.Schedules()))
 		}
@@ -228,7 +228,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		stage(t, s, presetsAttr, []tdef.PresetStruct{})
 		stage(t, s, schedulesAttr, []tdef.ScheduleStruct{scheduleAt(360)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
-			tdef.AtomicResponseAttributeStatusEntry{AttributeId: presetsAttr, StatusCode: contract.StatusConstraintError}, ok(schedulesAttr))
+			tdef.AtomicAttributeStatusStruct{AttributeId: presetsAttr, StatusCode: contract.StatusConstraintError}, ok(schedulesAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
 		}
@@ -244,7 +244,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		st := s.atomic.forPeer(s.clk.Now(), atomicPeer{fabricIndex: 1, nodeID: 1})
 		st.stage(schedulesAttr, []tdef.ScheduleStruct{scheduleAt(1440)})
 		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, both), contract.StatusFailure,
-			ok(presetsAttr), tdef.AtomicResponseAttributeStatusEntry{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
+			ok(presetsAttr), tdef.AtomicAttributeStatusStruct{AttributeId: schedulesAttr, StatusCode: contract.StatusConstraintError})
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 0 {
 			t.Errorf("presets %d schedules %d, want 1 and 0", len(s.Presets()), len(s.Schedules()))
 		}

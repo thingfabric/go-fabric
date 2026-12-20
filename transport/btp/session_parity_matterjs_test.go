@@ -70,6 +70,46 @@ func TestBtpSessionNoSharedVersion(t *testing.T) {
 	}
 }
 
+// TestBtpSessionCentralHandshakeRefusals ports the central cases of
+// BtpSessionHandlerTest.ts matter.js 16c5548d6 added (at effbe2151): a
+// response selecting window 0 or a segment size below the minimum is
+// refused with a ProtocolError and the factory does not disconnect (the
+// caller closes); the minimum segment size itself is accepted.
+func TestBtpSessionCentralHandshakeRefusals(t *testing.T) {
+	central := func(t *testing.T, hex string, disconnects *int) (*Session, error) {
+		t.Helper()
+		return NewCentral(unhex(t, hex), Callbacks{
+			Write:      func([]byte) error { return nil },
+			Disconnect: func() error { *disconnects++; return nil },
+			Message:    noMessage(t),
+		}, MaximumBTPMTU, Options{TimeSource: newFakeClock()})
+	}
+	t.Run("rejects a handshake response with selected window size 0 and leaves closing to the caller", func(t *testing.T) {
+		calls := 0
+		s, err := central(t, "656c04f40000", &calls)
+		wantProtocolError(t, err, "BTP handshake response has a selected window size of 0")
+		if s != nil || calls != 0 {
+			t.Fatalf("session %v, %d disconnects; want none of either", s, calls)
+		}
+	})
+	t.Run("rejects a handshake response with a segment size below the minimum and leaves closing to the caller", func(t *testing.T) {
+		calls := 0
+		s, err := central(t, "656c04050004", &calls)
+		wantProtocolError(t, err, "BTP handshake response selects segment size 5, below the minimum of 6")
+		if s != nil || calls != 0 {
+			t.Fatalf("session %v, %d disconnects; want none of either", s, calls)
+		}
+	})
+	t.Run("accepts a central handshake response with the minimum segment size", func(t *testing.T) {
+		calls := 0
+		s, err := central(t, "656c04060004", &calls)
+		if err != nil {
+			t.Fatalf("NewCentral: %v", err)
+		}
+		_ = s.Close()
+	})
+}
+
 // --- Test Matter Message handling ---
 
 // mmh is the "Test Matter Message handling" fixture: a peripheral after a
@@ -259,7 +299,8 @@ func TestBtpSessionLengthMismatch(t *testing.T) {
 	f.expectDisconnectOn(t, p)
 }
 
-// getSequenceNumber is the helper of BtpSessionHandlerTest.ts:1520-1526.
+// getSequenceNumber is the helper of BtpSessionHandlerTest.ts:1571-1577 at
+// effbe2151.
 func getSequenceNumber(n int) uint8 {
 	n++
 	if n > 255 {

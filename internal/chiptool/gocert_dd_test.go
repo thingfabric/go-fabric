@@ -40,8 +40,8 @@ func init() {
 	}
 }
 
-// The DD budgets (support/chip-testing/test/cert/tc-dd-support.ts:85-86,
-// :927, :938).
+// The DD budgets (support/chip-testing/test/cert/tc-dd-support.ts:83-84,
+// :928, :939).
 const (
 	ddCommissioningLogTimeout = 30 * time.Second
 	ddMDNSTimeout             = 30 * time.Second
@@ -52,9 +52,8 @@ const (
 // ddPICS is the DD cases' PICS (TC-DD-3.20.test.ts:40).
 var ddPICS = []string{"MCORE.ROLE.COMMISSIONER", "MCORE.DD.QR_COMMISSIONING"}
 
-// ddRun is a DD case's commissioner and the DNS-SD cache it browses.
+// ddRun is a DD case's commissioner and the nodes it commissioned.
 type ddRun struct {
-	names *discovery.Names
 	ctrl  *gocontroller.Controller
 	nodes map[*bridgeProcess]*client.Node
 }
@@ -64,9 +63,6 @@ func (d *ddRun) setup(th *goTH) error {
 		return nil
 	}
 	var err error
-	if d.names, err = th.names(); err != nil {
-		return err
-	}
 	if d.ctrl, err = th.controller("dut"); err != nil {
 		return err
 	}
@@ -75,7 +71,7 @@ func (d *ddRun) setup(th *goTH) error {
 }
 
 // discriminatorHonored is recordDiscriminatorHonored
-// (tc-dd-support.ts:986-1013), read mirrored: a code naming a discriminator
+// (tc-dd-support.ts:987-1014), read mirrored: a code naming a discriminator
 // no device advertises commissions nothing — the daemon answers to its own
 // discriminator only — and the daemon stays commissionable.
 func (d *ddRun) discriminatorHonored(devices ...*bridgeProcess) func(th *goTH) error {
@@ -84,7 +80,7 @@ func (d *ddRun) discriminatorHonored(devices ...*bridgeProcess) func(th *goTH) e
 			return err
 		}
 		dev := th.dut
-		// absentDiscriminator (tc-dd-support.ts:949-959): the device's
+		// absentDiscriminator (tc-dd-support.ts:950-960): the device's
 		// discriminator with every bit flipped, which no device of the run
 		// may advertise.
 		absent := dev.info.discriminator ^ 0xFFF
@@ -101,9 +97,9 @@ func (d *ddRun) discriminatorHonored(devices ...*bridgeProcess) func(th *goTH) e
 			_ = d.ctrl.Registry().Decommission(th.ctx, n)
 			return fmt.Errorf("a code naming discriminator %d commissioned a device", absent)
 		}
-		// The probe is recordCommissionable (tc-dd-support.ts:991).
+		// The probe is recordCommissionable (tc-dd-support.ts:992).
 		for _, b := range append([]*bridgeProcess{dev}, devices...) {
-			if _, err := th.commissionableOf(d.names, b); err != nil {
+			if _, err := th.commissionableOf(b); err != nil {
 				return fmt.Errorf("after the refused code: %w", err)
 			}
 		}
@@ -115,17 +111,17 @@ func (d *ddRun) discriminatorHonored(devices ...*bridgeProcess) func(th *goTH) e
 // reCommissionablePublished is the daemon naming the DNS-SD instance it
 // publishes its commissionable record under (bridge/bridge.go
 // matter.mdns.commissioning_published) — the line matter.js reads its own
-// TH's instance from (COMMISSIONABLE_INSTANCE, tc-dd-support.ts:1163-1166).
+// TH's instance from (COMMISSIONABLE_INSTANCE, tc-dd-support.ts:1164-1167).
 var reCommissionablePublished = regexp.MustCompile(`msg=matter\.mdns\.commissioning_published .*?instance=([0-9A-Fa-f]+)`)
 
 // commissionableInstances is thCommissionableInstanceNames
-// (tc-dd-support.ts:1180-1212): every instance name the device's own log
+// (tc-dd-support.ts:1181-1213): every instance name the device's own log
 // says it has published its commissionable record under, since its start
 // — a device may publish again under another name, and a resolver may
 // still hold the earlier one. It waits up to COMMISSIONING_LOG_TIMEOUT for
 // the first; matter.js waits that long for the device to decide what it
-// advertises (ADVERTISING_DECIDED :245-249) and INSTANCE_NAME_DELAY more
-// (:1169) for the name, which the daemon states on one line. Empty where
+// advertises (ADVERTISING_DECIDED :246-250) and INSTANCE_NAME_DELAY more
+// (:1170) for the name, which the daemon states on one line. Empty where
 // the log names none, and the caller then matches by discriminator.
 func commissionableInstances(th *goTH, dev *bridgeProcess) []string {
 	read := func() []string {
@@ -141,13 +137,13 @@ func commissionableInstances(th *goTH, dev *bridgeProcess) []string {
 	return read()
 }
 
-// commissionableOf is commissionableCheck (tc-dd-support.ts:1218-1221):
+// commissionableOf is commissionableCheck (tc-dd-support.ts:1219-1222):
 // the device is discoverable as commissionable, and only its own instance
 // counts — a record under a name its log does not state is another
 // device's, or one an earlier device left for the same discriminator.
-func (th *goTH) commissionableOf(names *discovery.Names, dev *bridgeProcess) (*discovery.Device, error) {
+func (th *goTH) commissionableOf(dev *bridgeProcess) (*discovery.Device, error) {
 	instances := commissionableInstances(th, dev)
-	found, err := th.commissionableAmong(names, dev.info.discriminator, dev.info.port, ddMDNSTimeout, instances)
+	found, err := th.commissionableAmong(dev.info.discriminator, dev.info.port, ddMDNSTimeout, instances)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +153,7 @@ func (th *goTH) commissionableOf(names *discovery.Names, dev *bridgeProcess) (*d
 	return found, nil
 }
 
-// commissionableStep is recordCommissionable (tc-dd-support.ts:1227-1233),
+// commissionableStep is recordCommissionable (tc-dd-support.ts:1228-1234),
 // which is commissionableCheck recorded.
 func (d *ddRun) commissionableStep(b func(th *goTH) *bridgeProcess) func(th *goTH) error {
 	return func(th *goTH) error {
@@ -165,7 +161,7 @@ func (d *ddRun) commissionableStep(b func(th *goTH) *bridgeProcess) func(th *goT
 			return err
 		}
 		dev := b(th)
-		found, err := th.commissionableOf(d.names, dev)
+		found, err := th.commissionableOf(dev)
 		if err != nil {
 			return err
 		}
@@ -174,7 +170,7 @@ func (d *ddRun) commissionableStep(b func(th *goTH) *bridgeProcess) func(th *goT
 	}
 }
 
-// parseStep is recordParse (tc-dd-support.ts:311-359), read mirrored: the
+// parseStep is recordParse (tc-dd-support.ts:312-360), read mirrored: the
 // QR code the device prints decodes to its own discriminator and passcode.
 func parseStep(b func(th *goTH) *bridgeProcess) func(th *goTH) error {
 	return func(th *goTH) error {
@@ -191,7 +187,7 @@ func parseStep(b func(th *goTH) *bridgeProcess) func(th *goTH) error {
 	}
 }
 
-// commissionByQR is commissionByQr (tc-dd-support.ts:1779): the device is
+// commissionByQR is commissionByQr (tc-dd-support.ts:1788): the device is
 // commissioned from its QR code and advertises its operational record.
 func (d *ddRun) commissionByQR(b func(th *goTH) *bridgeProcess) func(th *goTH) error {
 	return func(th *goTH) error {
@@ -209,7 +205,7 @@ func (d *ddRun) commissionByQR(b func(th *goTH) *bridgeProcess) func(th *goTH) e
 			return errors.New("the commissioned node has no operational address")
 		}
 		inst := operationalInstance(d.ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
-		if err := th.awaitOperational(d.names, inst, true, ddCommissioningLogTimeout); err != nil {
+		if _, err := th.operationalPresent(inst, ddCommissioningLogTimeout); err != nil {
 			return err
 		}
 		th.note("commissioned from %s as node %d; it advertises %s", dev.info.qrCode, addr.NodeID, inst)
@@ -283,9 +279,12 @@ func caseDD320() goCertCase {
 			{n: "1", line: 53, title: "TH in commissioning mode", run: d.commissionableStep(dutDevice)},
 			{n: "2.a", line: 59, pics: "MCORE.DD.SCAN_QR_CODE", title: "scan TH's QR code", run: parseStep(dutDevice)},
 			{n: "2.b", line: 71, title: "commission TH from its QR code", run: d.commissionByQR(dutDevice)},
-			// recordUnpair (tc-dd-support.ts:1621-1651): the fabric removal,
-			// and the device ending the fabric's presence — its operational
-			// record withdrawn, as its log reports.
+			// recordUnpair (tc-dd-support.ts:1620-1672 at effbe2151): the
+			// removed fabric's operational instance answers before the
+			// removal — the control of the absence check after it — then
+			// the fabric removal, and the device ending the fabric's
+			// presence: its operational record withdrawn, as its log
+			// reports, and unanswered on the wire.
 			{n: "3", line: 85, title: "unpair the TH", run: func(th *goTH) error {
 				n := d.nodes[th.dut]
 				if n == nil {
@@ -297,6 +296,11 @@ func caseDD320() goCertCase {
 				}
 				addr, _ := n.PeerAddress()
 				inst := operationalInstance(d.ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
+				live, err := th.operationalPresent(inst, ddMDNSTimeout)
+				if err != nil {
+					return fmt.Errorf("before the removal: %w", err)
+				}
+				th.note("the TH answered for %s before the removal", inst)
 				unpairedAt = len(th.dut.snapshotStderr())
 				if err := d.ctrl.Registry().Decommission(th.ctx, n); err != nil {
 					return fmt.Errorf("RemoveFabric: %w", err)
@@ -307,13 +311,13 @@ func caseDD320() goCertCase {
 				}) {
 					return errors.New("the TH logged no withdrawal of the removed fabric's record")
 				}
-				if err := th.awaitOperational(d.names, inst, false, ddCommissioningLogTimeout); err != nil {
+				if err := th.operationalAbsent(inst, live, ddCommissioningLogTimeout); err != nil {
 					return err
 				}
 				th.note("removed fabric %d; the TH withdrew %s", fi, inst)
 				return nil
 			}},
-			// recordBackInCommissioningMode (tc-dd-support.ts:1679-1733): the
+			// recordBackInCommissioningMode (tc-dd-support.ts:1691-1742): the
 			// device without a fabric opens its window again and advertises.
 			{n: "4", line: 93, title: "the TH back in commissioning mode", run: func(th *goTH) error {
 				if !waitFor(th.ctx, ddCommissioningLogTimeout, func() bool {

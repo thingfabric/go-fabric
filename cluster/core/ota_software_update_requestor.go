@@ -131,10 +131,6 @@ type OTASoftwareUpdateRequestor struct {
 	cancelRun        context.CancelFunc
 	wg               sync.WaitGroup
 	started, stopped bool
-	// bdxMaxImageSize caps the bytes a BDX download takes
-	// ([otaBdxMaxImageSize]; a test lowers it).
-	bdxMaxImageSize uint64
-
 	// diagSink is the node's ota recorder (internal/coreseam
 	// ObserveOTARequestor); nil records nothing.
 	diagSink atomic.Pointer[pairsignal.Sink]
@@ -185,9 +181,18 @@ type OTARequestorConfig struct {
 	// host's client — proxy, TLS roots — keeps its own redirect policy,
 	// so the https-only rule is the host's to set there.
 	HTTPClient OtaHTTPClient
-	// HTTPSMaxImageSize caps the bytes an HTTPS download takes; 0 is
-	// 256 MiB. A larger answer fails the download.
-	HTTPSMaxImageSize int64
+	// MaxDownloadSize is the largest OTA image in bytes that a BDX or an
+	// HTTPS download accepts; set it to what the device can store. A
+	// larger image ends the download without a retry, and a BDX provider
+	// is answered LengthTooLarge — a definite length above it at the
+	// transfer's negotiation, before the first block; an HTTPS
+	// Content-Length above it before the body is read. 0 is
+	// [bdx.DefaultMaxTransferSize], 102,400,000 bytes; a negative value
+	// fails the constructor.
+	// Mirrors matter.js
+	// packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1434-1441 (at effbe2151)
+	// (maxDownloadSize), its validation :176-181.
+	MaxDownloadSize int64
 	// HTTPSIdleTimeout is how long an HTTPS download may receive nothing —
 	// from the request to the response, and between two reads of its body
 	// — on TimeSource; 0 is 60 seconds. A download stalled that long
@@ -340,18 +345,17 @@ const (
 	otaCommissionedQueryDelay = 30 * time.Second
 )
 
-// The bounds of an HTTPS download, which matter.js's fetch does not set
-// (BD-Matter-OTARequestor-HTTPS); [OTARequestorConfig] overrides both.
-const (
-	defaultOtaHTTPSMaxImageSize = 256 << 20
-	defaultOtaHTTPSIdleTimeout  = 60 * time.Second
-)
+// defaultOtaMaxDownloadSize is the default of
+// [OTARequestorConfig].MaxDownloadSize: [bdx.DefaultMaxTransferSize],
+// 102,400,000 bytes, as matter.js's requestor defaults it to
+// BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE
+// (OtaSoftwareUpdateRequestorServer.ts:1441 at effbe2151).
+const defaultOtaMaxDownloadSize = bdx.DefaultMaxTransferSize
 
-// otaBdxMaxImageSize caps the bytes a BDX download takes, which matter.js
-// does not bound either: the HTTPS path's default cap
-// ([defaultOtaHTTPSMaxImageSize]), so an image either path can fetch by
-// default is the same size (review II, rework of R2-P2-ctl).
-const otaBdxMaxImageSize = defaultOtaHTTPSMaxImageSize
+// defaultOtaHTTPSIdleTimeout bounds the stall of an HTTPS download, which
+// matter.js's fetch does not (BD-Matter-OTARequestor-HTTPS);
+// [OTARequestorConfig].HTTPSIdleTimeout overrides it.
+const defaultOtaHTTPSIdleTimeout = 60 * time.Second
 
 // scheduleReason is ScheduleReason (:89-95).
 type scheduleReason uint8
@@ -437,8 +441,11 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	if cfg.HTTPClient == nil {
 		cfg.HTTPClient = otaDefaultHTTPClient(nil)
 	}
-	if cfg.HTTPSMaxImageSize <= 0 {
-		cfg.HTTPSMaxImageSize = defaultOtaHTTPSMaxImageSize
+	switch {
+	case cfg.MaxDownloadSize < 0:
+		return nil, fmt.Errorf("core: OTA requestor MaxDownloadSize must be a number of bytes greater than 0, got %d", cfg.MaxDownloadSize)
+	case cfg.MaxDownloadSize == 0:
+		cfg.MaxDownloadSize = defaultOtaMaxDownloadSize
 	}
 	if cfg.HTTPSIdleTimeout <= 0 {
 		cfg.HTTPSIdleTimeout = defaultOtaHTTPSIdleTimeout
@@ -451,8 +458,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		logger:         cfg.Logger,
 		updatePossible: true,
 		// initialize (:175-178): an Unknown state becomes Idle.
-		state:           otadef.UpdateStateIdle,
-		bdxMaxImageSize: otaBdxMaxImageSize,
+		state: otadef.UpdateStateIdle,
 	}
 	if cfg.UpdatePossible != nil {
 		r.updatePossible = *cfg.UpdatePossible

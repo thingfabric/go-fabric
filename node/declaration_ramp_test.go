@@ -252,16 +252,18 @@ func TestDeclaredRampBesideTransitions(t *testing.T) {
 	}
 }
 
-// TestDeclaredRampWithoutOnOffFeature: a Ramp without the OO feature beside
-// an OnOff cluster neither couples nor gates — matter.js gates both on
-// `this.features.onOff && this.agent.has(OnOffServer)`
-// (LevelControlServer.ts:558, :728-736). With OnOff off, MoveToLevel
-// ramps, and MoveToLevelWithOnOff leaves OnOff off.
+// TestDeclaredRampWithoutOnOffFeature: a Ramp without the OO feature
+// beside an OnOff cluster still gates and couples, as matter.js gates the
+// ExecuteIfOff gate and the "with On/Off" coupling on the On/Off cluster's
+// presence alone (#optionsAllowExecution, #couplesOnOff,
+// LevelControlServer.ts:861-863, :833-835 at effbe2151): with OnOff off,
+// MoveToLevel is ignored, and MoveToLevelWithOnOff switches OnOff on and
+// ramps.
 func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)
 	site := quietSite(t)
-	ramp := &fakeRamp{level: 0}
+	ramp := &fakeRamp{level: 10}
 	speaker, err := device.NewSpeaker(context.Background(), device.Options{StableKey: endpoint.StringKey("ramp-no-oo"), Name: "Hall speaker"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Ramp: ramp})
@@ -278,13 +280,16 @@ func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {
 	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelRequest{Level: 80}); err != nil {
 		t.Fatal(err)
 	}
-	if got := ramp.seen(); len(got) != 1 || got[0].method != "Ramp" || got[0].level != 80 {
-		t.Errorf("MoveToLevel with OnOff off: the ramp saw %+v, want a Ramp to 80 (no gate without OO)", got)
+	if got := ramp.seen(); len(got) != 0 {
+		t.Errorf("MoveToLevel with OnOff off: the ramp saw %+v, want nothing (the gate follows the OnOff server)", got)
 	}
 	if _, err := fabrictest.Invoke(ctx, pair, ep, levelcontroldef.MoveToLevelWithOnOffRequest{Level: 120}); err != nil {
 		t.Fatal(err)
 	}
-	if speaker.OnOff().Get(context.Background()).OnOff {
-		t.Error("MoveToLevelWithOnOff switched OnOff on without the OO feature")
+	if got := ramp.seen(); !slices.ContainsFunc(got, func(c rampCall) bool { return c.method == "Ramp" && c.level == 120 && c.withOnOff }) {
+		t.Errorf("the ramp saw %+v, want a Ramp to 120 with On/Off", got)
+	}
+	if !speaker.OnOff().Get(context.Background()).OnOff {
+		t.Error("MoveToLevelWithOnOff left OnOff off without the OO feature")
 	}
 }

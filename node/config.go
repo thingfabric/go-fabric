@@ -1040,9 +1040,9 @@ type OTAConfig struct {
 	// RequestorCanConsent in its QueryImage, and an update that needs
 	// consent is asked for. False, the default, ignores such an update and
 	// marks the provider as having none. Mirrors matter.js's canConsent,
-	// false by default (OtaSoftwareUpdateRequestorServer.ts:1376-1381;
-	// :739-745 ignores the update, :855 sends requestorCanConsent only
-	// with it).
+	// false by default (OtaSoftwareUpdateRequestorServer.ts:1420-1425;
+	// :748-754 ignores the update, :864 sends requestorCanConsent only
+	// with it; at effbe2151).
 	CanConsent bool
 	// AnnouncedUpdateQueryDelay, when set, replaces the random 1-600 s wait
 	// between an UpdateAvailable or Urgent announcement and the query it
@@ -1058,11 +1058,12 @@ type OTAConfig struct {
 	// which follows a redirect only to an https:// target. A host's client
 	// keeps its own redirect policy (mattercore.OTARequestorConfig).
 	HTTPClient OTAHTTPClient
-	// HTTPSMaxImageSize caps an HTTPS download, HTTPSIdleTimeout the time it
-	// may receive nothing; 0 is 256 MiB and 60 seconds
-	// (mattercore.OTARequestorConfig).
-	HTTPSMaxImageSize int64
-	HTTPSIdleTimeout  time.Duration
+	// MaxDownloadSize is the largest OTA image in bytes a BDX or an HTTPS
+	// download accepts; 0 is 102,400,000 bytes, matter.js's default
+	// (mattercore.OTARequestorConfig). HTTPSIdleTimeout is the time an
+	// HTTPS download may receive nothing; 0 is 60 seconds.
+	MaxDownloadSize  int64
+	HTTPSIdleTimeout time.Duration
 }
 
 // ErrInvalidConfig wraps every [Config.Validate] failure.
@@ -1333,8 +1334,8 @@ func (c *Config) boundErrors() []error {
 		errs = append(errs, fmt.Errorf("node: Network.InterfaceCheck %v is below %v (negative turns the check off)", d, minPeriod))
 	}
 	if o := c.OTA; o != nil {
-		if o.HTTPSMaxImageSize < 0 {
-			errs = append(errs, fmt.Errorf("node: OTA.HTTPSMaxImageSize %d is negative", o.HTTPSMaxImageSize))
+		if o.MaxDownloadSize < 0 {
+			errs = append(errs, fmt.Errorf("node: OTA.MaxDownloadSize %d is negative", o.MaxDownloadSize))
 		}
 		if o.HTTPSIdleTimeout < 0 {
 			errs = append(errs, fmt.Errorf("node: OTA.HTTPSIdleTimeout %v is negative", o.HTTPSIdleTimeout))

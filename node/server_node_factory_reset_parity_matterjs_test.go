@@ -51,7 +51,7 @@ func (s resetStores) configure(cfg *node.Config) {
 }
 
 // assertFactoryState holds testFactoryReset's checks (matter.js
-// packages/node/src/testing/node-helpers.ts:112-175 at db91886c) on the Go
+// packages/node/src/testing/node-helpers.ts:112-175 at effbe2151) on the Go
 // node: no fabric is left, the UniqueID the old node served did not
 // persist (the store holds none, or the one a node that came back pinned),
 // the device's BasicInformation and pairing codes are there, and the

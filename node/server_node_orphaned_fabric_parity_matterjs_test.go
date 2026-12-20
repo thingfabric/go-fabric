@@ -12,7 +12,7 @@ import (
 )
 
 // TestServerNodeOrphanedFabricDataParityMatterJS ports matter.js
-// packages/node/test/node/ServerNodeTest.ts:1640-1679 at db91886c
+// packages/node/test/node/ServerNodeTest.ts:1640-1679 at effbe2151
 // ("sanitizes orphaned fabric-scoped data at startup"): matter.js persists
 // an ACL entry of a fabric that does not exist and strips it when the node
 // starts (limitNodeDataToAllowedFabrics, ServerEnvironment.ts:187-195). The

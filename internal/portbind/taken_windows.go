@@ -26,7 +26,7 @@ const wsaeaddrinuse syscall.Errno = 10048
 // 10013): Windows reserves TCP port ranges that UDP does not share, so
 // the TCP twin of an auto-assigned UDP port can be unbindable while
 // another pair is not (#732). matter.js retries on "address in use"
-// alone (packages/general/src/net/Network.ts:76-83 at db91886c,
+// alone (packages/general/src/net/Network.ts:76-83 at effbe2151,
 // ServerNetworkRuntime.ts:220); the WSAEACCES retry is a recorded
 // divergence (notes/parity/by_design.md
 // BD-Matter-PortPairRetryWSAEACCES). os.ErrPermission does not stand in

@@ -43,7 +43,7 @@ const (
 	// cmdProcessing is the references' allowance for processing a
 	// request: chip kExpectedIMProcessingTime (InteractionModelTimeout.h:27
 	// at 6170af84), matter.js DEFAULT_EXPECTED_PROCESSING_TIME (MRP.ts:55
-	// at db91886c) — fact note §E.4.
+	// at effbe2151) — fact note §E.4.
 	cmdProcessing = 2 * time.Second
 	// cmdAutoCutEvery is how often one endpoint's host failures cut a
 	// report on their own.

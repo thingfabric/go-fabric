@@ -78,7 +78,7 @@ func TestGenDiag_ReadRebootCount(t *testing.T) {
 		t.Fatal("RebootCount: ok=false")
 	}
 	// Unseeded, RebootCount is 0, as matter.js starts an unset count
-	// (GeneralDiagnosticsServer.ts:159-163 at db91886c; W3-clucore-11).
+	// (GeneralDiagnosticsServer.ts:159-163 at effbe2151; W3-clucore-11).
 	if v.(uint16) != 0 {
 		t.Fatalf("RebootCount = %v, want 0", v)
 	}
@@ -588,7 +588,7 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 		t.Errorf("handler status: %v, want the handler's UnsupportedCommand", s)
 	}
 	// An all-zero key is matter.js's "not enabled" (GeneralDiagnosticsServer.ts
-	// initialize, :144-154 at db91886c).
+	// initialize, :144-154 at effbe2151).
 	g, err := core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
 		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: make([]byte, 16),
 		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),

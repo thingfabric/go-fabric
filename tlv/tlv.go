@@ -144,7 +144,7 @@ type Element struct {
 	// #4995. It is 0 when nothing was cut. A bounded consumer refuses the
 	// element when RawLength exceeds its maximum, as matter.js checks the
 	// length before it truncates (packages/types/src/tlv/TlvString.ts:69-77
-	// at db91886c). A uint32 beside the flags keeps Element at its size.
+	// at effbe2151). A uint32 beside the flags keeps Element at its size.
 	RawLength uint32
 }
 

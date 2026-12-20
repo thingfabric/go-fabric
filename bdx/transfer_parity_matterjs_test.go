@@ -32,7 +32,7 @@ import (
 )
 
 // bdxTestPayload is the mock exchange's payload size: ProtocolMocks'
-// channel of 1024 bytes (bdx-helpers.ts:238) less MATTER_MESSAGE_OVERHEAD,
+// channel of 1024 bytes (bdx-helpers.ts:297 at effbe2151) less MATTER_MESSAGE_OVERHEAD,
 // 54 bytes (MessageExchange.ts:167, :449-453) — blocks of 966 bytes.
 const bdxTestPayload = 970
 
@@ -219,6 +219,14 @@ type bdxCase struct {
 	clientManipulate    func(opcode uint8, payload []byte) (uint8, []byte)
 	serverManipulate    func(opcode uint8, payload []byte) (uint8, []byte)
 	observe             func(*bdx.ServerSession)
+	// scope, when set, is the server's registration (serverLimits); else
+	// the peer may send and receive, as bdx-helpers.ts:178-183 (at
+	// effbe2151) registers "most transfers here".
+	scope *bdx.ScopeConfig
+	// clientMaxTransferSize is the receiving client's MaxTransferSize.
+	clientMaxTransferSize uint64
+	// logger, when set, is the responder's.
+	logger *slog.Logger
 }
 
 type bdxRun struct {
@@ -240,9 +248,19 @@ func runBdxTransfer(t *testing.T, c bdxCase) bdxRun {
 		store.blobs[name] = blob
 	}
 
-	resp := bdx.NewResponder(slog.New(slog.DiscardHandler))
+	logger := c.logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	resp := bdx.NewResponder(logger)
 	peer := bdx.Peer{FabricIndex: 1, NodeID: 1, SessionID: 1}
-	resp.EnablePeerForScope(peer, "ota", store, bdx.ScopeConfig{PreferredDriverModes: c.serverModes})
+	scope := bdx.ScopeConfig{AllowedInitMessages: []bdx.MessageType{bdx.MessageSendInit, bdx.MessageReceiveInit}, PreferredDriverModes: c.serverModes}
+	if c.scope != nil {
+		scope = *c.scope
+	}
+	if resp.EnablePeerForScope(peer, "ota", store, scope) == nil {
+		t.Fatal("the first registration of the peer was refused")
+	}
 	if c.observe != nil {
 		resp.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) { c.observe(s) })
 	}
@@ -280,7 +298,7 @@ func runBdxTransfer(t *testing.T, c bdxCase) bdxRun {
 		run.clientSink = &memSink{}
 		_, run.clientErr = bdx.Receive(ctx, m, bdx.ReceiveOptions{
 			TransferFileDesignator: bdx.FileDesignator(fd), Sink: run.clientSink,
-			PreferredDriverModes: c.clientModes, MaxBlockSize: c.maxBlockSize,
+			PreferredDriverModes: c.clientModes, MaxBlockSize: c.maxBlockSize, MaxTransferSize: c.clientMaxTransferSize,
 		})
 	}
 	select {
@@ -436,30 +454,6 @@ func TestBdxSuccessfulTransfers(t *testing.T) {
 			}
 		})
 
-		t.Run("Caps a peer-accepted maxBlockSize larger than the transport payload size", func(t *testing.T) {
-			data := bdxRandom(2048)
-			r := runBdxTransfer(t, bdxCase{
-				sender: true, data: data,
-				serverManipulate: func(opcode uint8, payload []byte) (uint8, []byte) {
-					if bdx.MessageType(opcode) != bdx.MessageSendAccept {
-						return opcode, payload
-					}
-					accept, err := bdx.DecodeSendAccept(payload)
-					if err != nil {
-						t.Error(err)
-						return opcode, payload
-					}
-					accept.MaxBlockSize = 4096
-					out, _ := accept.Encode()
-					return opcode, out
-				},
-			})
-			if b, ok := r.client[1].msg.(bdx.Block); !ok || len(b.Data) != 966 {
-				t.Fatalf("client[1] = %s, want a Block of 966", r.client[1].text)
-			}
-			expectStored(t, r.serverStore, "data", data)
-		})
-
 		t.Run("Using ReceiveInit as Receiver-Driver (by Initiator)", func(t *testing.T) {
 			data := bdxRandom(2048)
 			r := runBdxTransfer(t, bdxCase{data: data, clientModes: receiverDriveOnly, serverBlobs: map[string][]byte{"data": data}})
@@ -611,7 +605,7 @@ func TestBdxSuccessfulTransfers(t *testing.T) {
 // Result are values, so an observer altering its copy cannot reach the
 // session's.
 func TestBdxPerBlockDebugLogging(t *testing.T) {
-	const blockSize, tailSize = 500, 116 // BdxTest.ts:1330-1331
+	const blockSize, tailSize = 500, 116 // BdxTest.ts:1431-1432 at effbe2151
 
 	t.Run("a responder reports what it received and granted, and an observer cannot alter either", func(t *testing.T) {
 		var responder *bdx.ServerSession

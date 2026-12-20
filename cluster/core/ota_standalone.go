@@ -209,32 +209,37 @@ func (m *otaStandaloneManager) EndQuery(_ context.Context, a *OTAUpdateAttempt) 
 }
 
 // AdmitQuery implements [OTAUpdateManager]: matter.js's admission table
-// without row 2, which needs a queued update.
+// without row 2 and the startUp suppression, which need a queued update.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1819-1881 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
 // (admitQuery).
 //
 // The sessions' activity the admission compares is
 // [OTAStandaloneManagerConfig].SessionActivity ([OTAUpdateAttempts.AdmitQuery];
 // nil: the transfer's last block stands in for its session's activity and
 // the query's session is active now). A query admitted for the
-// requestor's restart cancels its running transfer.
+// requestor's restart, or one whose requestor has a transfer but no
+// attempt any more, cancels that transfer.
 func (m *otaStandaloneManager) AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
 	m.mu.Lock()
-	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
-	if running != nil && !restart && !admitted {
-		m.logger.InfoContext(ctx, "ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", running.String()))
+	ad := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
+	if ad.Running != nil && !ad.CancelTransfer && !ad.Admitted {
+		m.logger.InfoContext(ctx, "ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", ad.Running.String()))
 	}
 	m.unlock(nil)
-	if !restart {
-		return admitted
+	if !ad.CancelTransfer {
+		return ad.Admitted
 	}
 	if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
 		m.logger.WarnContext(ctx, "ota.provider.reboot_cancel_failed", slog.Any("err", err))
 		return false
 	}
+	m.logger.InfoContext(ctx, "ota.provider.transfer_cancelled", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Bool("orphaned", ad.Running == nil))
+	if ad.Running == nil {
+		return true
+	}
 	m.mu.Lock()
-	m.set.EndAttempt(running)
+	m.set.EndAttempt(ad.Running)
 	m.unlock(nil)
 	if m.restartedForTests != nil {
 		m.restartedForTests(sessionID)

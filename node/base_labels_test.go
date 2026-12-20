@@ -22,7 +22,7 @@ import (
 
 // TestBaseLabelsByDeclaration: FixedLabel and UserLabel, which the Base
 // device type allows on every endpoint (matter.js
-// packages/model/src/standard/elements/base.element.ts:46-47 at db91886c),
+// packages/model/src/standard/elements/base.element.ts:46-47 at effbe2151),
 // declared on an OnOffLight: a controller reads the fixed labels, its
 // UserLabel write reaches the host's OnChanged, and the written list
 // survives the device's restart.
@@ -78,7 +78,7 @@ func TestBaseLabelsByDeclaration(t *testing.T) {
 // TestBridgedUserLabelPersisted: a bridged device's UserLabel list is kept
 // in the node's store under its stable key — LabelList is nonvolatile
 // (matter.js packages/model/src/standard/elements/user-label.element.ts:21-22
-// at db91886c) — and a new node on the same store with a new device of the
+// at effbe2151) — and a new node on the same store with a new device of the
 // same key serves it again.
 func TestBridgedUserLabelPersisted(t *testing.T) {
 	t.Parallel()

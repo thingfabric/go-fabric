@@ -179,7 +179,7 @@ func TestGroupLeavingTheTableLosesItsProperties(t *testing.T) {
 }
 
 // TestGroupRetainedSenderOnly pins the retainedSenderOnly mark of
-// GroupcastServer (GroupcastServer.ts:631-646): a removal that keeps the
+// GroupcastServer (GroupcastServer.ts:685-700 at effbe2151): a removal that keeps the
 // group sender-only leaves its properties, so it stays a Membership entry
 // without endpoints, without an auxiliary ACL entry and without a
 // multicast membership to receive on; a later plain removal of a re-added

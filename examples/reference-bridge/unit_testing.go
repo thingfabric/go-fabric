@@ -24,7 +24,7 @@ import (
 // what a write carries, as matter.js's does.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:63-107
-// at db91886c (UNIT_TESTING_ENDPOINT 1, LONG_OCTET_STRING_ENTRY,
+// at effbe2151 (UNIT_TESTING_ENDPOINT 1, LONG_OCTET_STRING_ENTRY,
 // UnitTestingServer and its State), served unconditionally on the
 // all-clusters endpoint 1 there (src/AllClustersTestInstance.ts:1198);
 // here behind the flag, the daemon serving no test cluster by default
@@ -40,11 +40,11 @@ const (
 
 // unitTestingLongOctetStringEntry is the one value each entry of
 // listLongOctetString holds on a chip TH: "0123456789abcdef" 32 times, 512
-// bytes (unit-testing-cluster.ts:66-70 at db91886c).
+// bytes (unit-testing-cluster.ts:66-70 at effbe2151).
 var unitTestingLongOctetStringEntry = bytes.Repeat([]byte("0123456789abcdef"), 32)
 
 // unitTestingSimpleStruct is CHIP's SimpleStruct without the optional
-// field 8 (unit-testing-cluster.ts:35-61 at db91886c): every field is
+// field 8 (unit-testing-cluster.ts:35-61 at effbe2151): every field is
 // optional — matter.js's @field states no conformance — so an absent one
 // stays absent through a write and its read-back.
 type unitTestingSimpleStruct struct {
@@ -140,7 +140,7 @@ func unitTestingCluster() *spec.Cluster {
 }
 
 // newUnitTesting registers the definition and returns its server holding
-// matter.js's initial state (unit-testing-cluster.ts:91-106 at db91886c):
+// matter.js's initial state (unit-testing-cluster.ts:91-106 at effbe2151):
 // floatSingle 0, octetString empty, structAttr with every field at its
 // zero value, listLongOctetString four long entries. Every value is
 // Initial: a definition's Default renders a number only as a float64 and

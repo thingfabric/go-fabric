@@ -16,7 +16,7 @@ import (
 // *PeerUnreachableError once the connection timeout runs out — the
 // request was never sent, which a host tells apart from a request the
 // peer did not answer (matter.js PeerUnreachableError,
-// PeerCommunicationError.ts:28-35 at db91886c).
+// PeerCommunicationError.ts:28-35 at effbe2151).
 func TestInvokeUnreachablePeerIsNeverSent(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{})

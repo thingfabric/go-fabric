@@ -202,8 +202,9 @@ func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 // TestManagerSuppressNextStartUpParity: the startUp on the session the
 // provider took the restart's QueryImage on is suppressed; one on another
 // session is not; the suppression is consumed either way —
-// OtaTest.ts:2593-2682 and :2684-2770, suppressNextStartUp (:1239) and
-// #onSoftwareVersionChanged (:778-800). The suppression is recorded as the
+// OtaTest.ts:3286-3373 and :3375-3456, #suppressNextStartUp
+// (SoftwareUpdateManager.ts:1729-1731) and #onSoftwareVersionChanged
+// (:1035-1089), at effbe2151. The suppression is recorded as the
 // admission of a restart query records it (provider.go AdmitQuery); that
 // half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity.
 func TestManagerSuppressNextStartUpParity(t *testing.T) {

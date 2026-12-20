@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -101,16 +102,27 @@ func (h *otaHarness) progressValue() (uint8, bool) {
 	return p, ok
 }
 
+// noPlatformCode is the code argument of failedDownload for a DownloadError
+// whose platform code is null.
+const noPlatformCode = -1
+
 // failedDownload asserts the one DownloadError of a failed HTTPS download,
-// its platform code and bytes, the Downloading → Idle/Failure transition
-// and that neither the file nor its temporary remained.
+// its platform code (noPlatformCode: null) and bytes, the Downloading →
+// Idle/Failure transition and that neither the file nor its temporary
+// remained.
 func (h *otaHarness) failedDownload(t *testing.T, code int64, bytes uint64) {
 	t.Helper()
 	errs := h.downloadErrors()
 	if len(errs) != 1 {
 		t.Fatalf("DownloadError %+v, want one", errs)
 	}
-	if de := errs[0]; de.SoftwareVersion != 2 || de.PlatformCode.Null || de.PlatformCode.Value != code || de.BytesDownloaded != bytes {
+	codeOK := func(c spec.Nullable[int64]) bool {
+		if code == noPlatformCode {
+			return c.Null
+		}
+		return !c.Null && c.Value == code
+	}
+	if de := errs[0]; de.SoftwareVersion != 2 || !codeOK(de.PlatformCode) || de.BytesDownloaded != bytes {
 		t.Fatalf("DownloadError %+v, want code %d after %d bytes", de, code, bytes)
 	}
 	tr := h.events.transitions()
@@ -270,28 +282,42 @@ func TestOTARequestorHTTPS_TruncatedBody(t *testing.T) {
 	h.failedDownload(t, http.StatusOK, 1000)
 }
 
-// TestOTARequestorHTTPS_SizeCap: a download past HTTPSMaxImageSize fails —
-// at once when Content-Length states more, after the bytes up to the cap
-// when the answer is chunked (BD-Matter-OTARequestor-HTTPS).
+// TestOTARequestorHTTPS_SizeCap: a download past MaxDownloadSize fails
+// without a platform code — before the body is read when Content-Length
+// states more, at the read that would pass it when the answer is chunked,
+// that read not written. Ports matter.js
+// packages/node/test/behaviors/ota/OtaTest.ts "ends an HTTPS download whose
+// Content-Length exceeds maxDownloadSize before reading it" and "ends an
+// HTTPS download without Content-Length once its chunks exceed
+// maxDownloadSize" by meaning (at effbe2151).
 func TestOTARequestorHTTPS_SizeCap(t *testing.T) {
 	t.Parallel()
 	const limit = 2000
-	for contentLength, bytes := range map[bool]uint64{true: 0, false: limit} {
+	for _, contentLength := range []bool{true, false} {
 		t.Run("Content-Length="+strconv.FormatBool(contentLength), func(t *testing.T) {
 			t.Parallel()
 			var img []byte
 			s := newOtaHTTPSServer(t, func(w http.ResponseWriter, r *http.Request) { imageHandler(img, contentLength)(w, r) })
-			h := newHTTPSHarness(t, s, func(c *OTARequestorConfig) { c.HTTPSMaxImageSize = limit })
+			h := newHTTPSHarness(t, s, func(c *OTARequestorConfig) { c.MaxDownloadSize = limit })
 			img = h.image(2)
 			h.r.performUpdateQuery(context.Background())
-			h.failedDownload(t, http.StatusOK, bytes)
+			errs := h.downloadErrors()
+			if len(errs) != 1 || !errs[0].PlatformCode.Null || errs[0].BytesDownloaded > limit {
+				t.Fatalf("DownloadError %+v, want one without a platform code after at most %d bytes", errs, limit)
+			}
+			if contentLength && errs[0].BytesDownloaded != 0 {
+				t.Fatalf("read %d bytes of an answer whose Content-Length passes the limit", errs[0].BytesDownloaded)
+			}
+			if _, err := os.Stat(h.r.downloadPath()); !os.IsNotExist(err) {
+				t.Fatal("partial file left")
+			}
 		})
 	}
 }
 
 // TestOTARequestorHTTPS_Stall: a download that receives nothing for
 // HTTPSIdleTimeout on the requestor's clock fails — with the status and the
-// bytes received once the answer began, with UpdateState Unknown's value
+// bytes received once the answer began, without a platform code
 // while it waits for the response (BD-Matter-OTARequestor-HTTPS).
 func TestOTARequestorHTTPS_Stall(t *testing.T) {
 	t.Parallel()
@@ -349,7 +375,7 @@ func TestOTARequestorHTTPS_Stall(t *testing.T) {
 			if began {
 				h.failedDownload(t, http.StatusOK, part)
 			} else {
-				h.failedDownload(t, int64(otadef.UpdateStateUnknown), 0)
+				h.failedDownload(t, noPlatformCode, 0)
 			}
 		})
 	}
@@ -542,7 +568,7 @@ func TestOTARequestorHTTPS_Config(t *testing.T) {
 	list[1] = provdef.DownloadProtocolBdxSynchronous
 	hc, ok := r.cfg.HTTPClient.(*http.Client)
 	if r.cfg.TransferProtocols[1] != provdef.DownloadProtocolHttps || !ok || hc.Transport != nil || hc.CheckRedirect == nil ||
-		r.cfg.HTTPSMaxImageSize != defaultOtaHTTPSMaxImageSize || r.cfg.HTTPSIdleTimeout != defaultOtaHTTPSIdleTimeout {
+		r.cfg.MaxDownloadSize != defaultOtaMaxDownloadSize || r.cfg.HTTPSIdleTimeout != defaultOtaHTTPSIdleTimeout {
 		t.Fatalf("config %+v", r.cfg)
 	}
 	if !errors.Is(&otaFetchRejected{cause: errOtaHTTPSStalled}, errOtaHTTPSStalled) {

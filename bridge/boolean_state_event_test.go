@@ -151,7 +151,7 @@ func (*fakeOccupancy) MatterMeasurementClass() contract.MeasurementClass {
 
 // TestOccupancyChangedEvent ports matter.js
 // packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts:33-54
-// at db91886c on the server the measurement class materialises: with the OccupancyEvent
+// at effbe2151 on the server the measurement class materialises: with the OccupancyEvent
 // feature an Occupancy change emits OccupancyChanged (event 0x00) carrying
 // the new bitmap; a notification that does not change it emits nothing;
 // a selection without the feature emits nothing.

@@ -16,7 +16,7 @@ import (
 
 // UnknownDeviceType is the device type of an endpoint whose Descriptor has
 // not named one — matter.js EndpointType.UNKNOWN_DEVICE_TYPE, DeviceTypeId(-1)
-// (node/src/endpoint/type/EndpointType.ts:43 at db91886c).
+// (node/src/endpoint/type/EndpointType.ts:43 at effbe2151).
 const UnknownDeviceType datatype.DeviceTypeID = math.MaxUint32
 
 // rootNodeDeviceType is the RootNode device type the image's endpoint 0

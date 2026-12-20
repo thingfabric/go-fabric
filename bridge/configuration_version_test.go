@@ -100,7 +100,7 @@ func TestIncreaseNodeConfigurationVersionWithRaisesTheNodeOnce(t *testing.T) {
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion on a
 // device whose ConfigurationVersion is not enabled: an error, checked before
 // anything — the device or the node — is raised
-// (BridgedDeviceBasicInformationServer.ts:65-70 at db91886c). A change that
+// (BridgedDeviceBasicInformationServer.ts:65-70 at effbe2151). A change that
 // fails raises the node not at all.
 func TestIncreaseConfigurationVersionRefusesNotEnabled(t *testing.T) {
 	t.Parallel()

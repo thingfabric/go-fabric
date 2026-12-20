@@ -143,7 +143,7 @@ block below.
 
 | Side | Source |
 | --- | --- |
-| snapshot | `parity/schema.json`, matter.js `db91886cbe742f28d2d6ae513dfc33988436bf02`, Matter 1.6.1, SHA-256 `323bb53aa3b165922cea621ead0a862433c8f746c881163edddbfc43aa18d5f7` |
+| snapshot | `parity/schema.json`, matter.js `effbe215178f50e654c72b67f8f1df3b32d4b258`, Matter 1.6.1, SHA-256 `028ad0c771e0cc5750a4f65816b911a9c691637f7b17cc9e5b4ef218c01219f2` |
 | CHIP | connectedhomeip `6170af8461b10b1766044122ac83332c6d00ab20`, `data_model/1.6.1` (git tree `77969732bddf4bd12ba57eb1c6fa032eb2613425`) |
 | CHIP's source | specification `1.6.1-attempt-4` (`49f70c101b4211df3febb975a7f7f9d6e4c4bc94`), alchemy version: v1.7.10 |
 | read | at test time from a connectedhomeip checkout; nothing of it is committed (ADR 0015) |

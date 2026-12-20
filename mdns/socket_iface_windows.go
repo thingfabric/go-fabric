@@ -29,7 +29,7 @@ import (
 // The receiving interface is judged from the datagram's source
 // ([interfaceOfSource], as matter.js judges it on every platform for a
 // socket not created on one interface — its onData takes only address and
-// port from dgram's RemoteInfo, NodeJsUdpSocket.ts:226-227 at db91886c).
+// port from dgram's RemoteInfo, NodeJsUdpSocket.ts:226-227 at effbe2151).
 // The egress interface of a
 // multicast is socket state, IP_MULTICAST_IF / IPV6_MULTICAST_IF
 // (SetMulticastInterface, in the sockOpts table of x/net's
@@ -46,7 +46,7 @@ type ifaceIO struct {
 	// interfaces and their addresses costs one GetAdaptersAddresses call
 	// per interface and one more for the list, too much for every
 	// datagram on a busy link. matter.js caches its per-source answer
-	// for five minutes (NodeJsNetwork.ts:131-136 at db91886c).
+	// for five minutes (NodeJsNetwork.ts:131-136 at effbe2151).
 	tableMu sync.Mutex
 	table   []ifaceNets
 	taken   time.Time

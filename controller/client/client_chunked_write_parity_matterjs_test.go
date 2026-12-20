@@ -147,6 +147,54 @@ func TestClientChunkedWriteParity(t *testing.T) {
 		}
 	})
 
+	// matter.js 7d45b4db6 (ClientChunkedWriteTest.ts at effbe2151): the
+	// ADDs of a chunked list write whose REPLACE failed are not sent, the
+	// write ends with an empty last message, and the next write of the list
+	// is not answered BUSY.
+	t.Run("ends a chunked list write whose REPLACE failed, so the next write of the list is not busy", func(t *testing.T) {
+		t.Parallel()
+		cp, oversized := chunkedPair(t)
+		path := cp.lightPath(userlabeldef.ClusterID, userlabeldef.AttrLabelList)
+		v, ok := cp.node.Endpoint(cp.lightEP).Cluster(userlabeldef.ClusterID).Version()
+		if !ok {
+			t.Fatal("no version of UserLabel in the image")
+		}
+		stale := v - 1
+		var failed, next interaction.WriteStatuses
+		cp.run(t, func(ctx context.Context) (err error) {
+			failed, err = cp.node.Write(ctx, []client.WriteRequest{{Path: path, Value: spec.List[userlabeldef.LabelStruct](labels(50)), DataVersion: &stale}}, client.WriteOptions{})
+			if err != nil {
+				return err
+			}
+			next, err = cp.node.Write(ctx, []client.WriteRequest{{Path: path, Value: spec.List[userlabeldef.LabelStruct](labels(2))}}, client.WriteOptions{})
+			return err
+		})
+		if o := oversized(); len(o) != 0 {
+			t.Fatalf("oversized datagrams %v", o)
+		}
+		if len(failed) != 51 {
+			t.Fatalf("%d statuses of the stale write, want 51", len(failed))
+		}
+		for i, s := range failed {
+			// Only the REPLACE reached the device; the client made up the
+			// status of each ADD.
+			if s.Status != contract.StatusDataVersionMismatch || s.Received != (i == 0) {
+				t.Fatalf("status %d: %+v; want DataVersionMismatch, received %v", i, s, i == 0)
+			}
+		}
+		if len(next) != 3 {
+			t.Fatalf("%d statuses of the next write, want 3", len(next))
+		}
+		for _, s := range next {
+			if s.Status != contract.StatusSuccess {
+				t.Fatalf("next write: status %v, want SUCCESS", s.Status)
+			}
+		}
+		if got := cp.light.UserLabel().Get(context.Background()).LabelList; !slices.Equal(got, labels(2)) {
+			t.Fatalf("LabelList %d entries, want 2", len(got))
+		}
+	})
+
 	t.Run("writes small values whose statuses do not fit one WriteResponse although the request does", func(t *testing.T) {
 		t.Parallel()
 		cp, oversized := chunkedPair(t)

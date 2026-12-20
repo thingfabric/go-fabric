@@ -1185,7 +1185,7 @@ const (
 	// lives, whatever its handshake waits for: the device side's lifetime
 	// of a message on the unsecured session (bridge/outbound_reliable.go:312,
 	// unsecuredEntryLifetime, matter.js's PASE_PAIRING_TIMEOUT at
-	// PaseServer.ts:33 as cited there).
+	// PaseServer.ts:35 as cited there).
 	inboundUnsecuredLifetime = 60 * time.Second
 	// maxInboundUnsecuredHandshakes is how many exchanges a Sigma1 opened
 	// an inbound unsecured session holds at once; a further Sigma1 on a

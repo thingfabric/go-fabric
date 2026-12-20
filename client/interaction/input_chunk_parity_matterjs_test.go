@@ -324,3 +324,57 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 		}
 	})
 }
+
+// TestInputChunkSuccessStatusDropped ports the three InputChunkTest.ts
+// cases matter.js 902e4bdc7 added (at effbe2151): a SUCCESS attribute
+// status in a report is dropped after its path took part in tag
+// compression and before the open data group is flushed
+// (InputChunk.ts:224-229).
+func TestInputChunkSuccessStatusDropped(t *testing.T) {
+	t.Parallel()
+	t.Run("drops a SUCCESS status and keeps data and error statuses", func(t *testing.T) {
+		t.Parallel()
+		a := icAssemble(t, nil, &im.ReportData{Reports: []im.AttributeReport{
+			icStatus(full(0, icBasic, icVendorID), contract.StatusSuccess),
+			icVersioned(dataEntry(full(0, icBasic, icDataModelRev), uintNode(7)), 1),
+			icStatus(full(0, icBasic, icProductID), contract.StatusUnsupportedAttribute),
+		}})
+		r := a.report
+		if len(r.Attributes) != 1 || r.Attributes[0].Value.El.Uint != 7 {
+			t.Fatalf("attributes %+v; want the one data value", r.Attributes)
+		}
+		if len(r.Statuses) != 1 || r.Statuses[0].Status != contract.StatusUnsupportedAttribute || r.Statuses[0].Path.Attribute != icProductID {
+			t.Fatalf("statuses %+v; want only the UnsupportedAttribute status", r.Statuses)
+		}
+	})
+	t.Run("resolves a tag-compressed entry against the path of a dropped SUCCESS status", func(t *testing.T) {
+		t.Parallel()
+		compressed := icVersioned(dataEntry(im.ConcreteAttributePath{Attribute: icDataModelRev, HasAttribute: true}, uintNode(9)), 5)
+		compressed.TagCompression = true
+		a := icAssemble(t, nil, &im.ReportData{Reports: []im.AttributeReport{
+			icStatus(full(0, icBasic, icVendorID), contract.StatusSuccess),
+			compressed,
+		}})
+		r := a.report
+		if len(r.Statuses) != 0 || len(r.Attributes) != 1 {
+			t.Fatalf("report %+v; want one attribute value and no status", r)
+		}
+		got := r.Attributes[0]
+		if got.Path.Endpoint != 0 || got.Path.Cluster != icBasic || got.Path.Attribute != icDataModelRev || got.Value.El.Uint != 9 {
+			t.Fatalf("attribute %+v; want endpoint 0, cluster BasicInformation, value 9", got)
+		}
+	})
+	t.Run("does not split a chunked list at a dropped SUCCESS status", func(t *testing.T) {
+		t.Parallel()
+		appendPath := full(0, icBasic, icCapabilityMinima)
+		appendPath.HasListIndex, appendPath.ListAppend = true, true
+		a := icAssemble(t, nil, &im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{
+			icVersioned(dataEntry(full(0, icBasic, icCapabilityMinima), uintNode(1)), 5),
+			icStatus(full(0, icBasic, icVendorID), contract.StatusSuccess),
+			dataEntry(appendPath, uintNode(2)),
+		}})
+		if len(a.report.Attributes) != 0 || len(a.report.Statuses) != 0 || len(a.leftover) != 2 {
+			t.Fatalf("attributes %+v, statuses %+v, leftover %d; want nothing emitted and the list's two entries kept", a.report.Attributes, a.report.Statuses, len(a.leftover))
+		}
+	})
+}

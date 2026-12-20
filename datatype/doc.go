@@ -25,7 +25,7 @@
 //
 // [Privilege] and [AuthMode] are not among them: matter.js has no type for
 // either in that directory. Its privilege is the enum AccessLevel
-// (packages/model/src/aspects/Access.ts:14-26 at db91886c), its auth mode the
+// (packages/model/src/aspects/Access.ts:14-26 at effbe2151), its auth mode the
 // cluster's AccessControlEntryAuthModeEnum
 // (packages/model/src/standard/elements/access-control.element.ts:159-164).
 // The two Go types take those numbers and this module's names, and what

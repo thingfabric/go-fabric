@@ -19,7 +19,7 @@ import (
 // forward feature (packages/model/src/common/Specification.ts:95 at
 // db91886c) over packages/general/src/crypto/MlDsa.ts and
 // packages/protocol/src/certificate/kinds/ (AttestationCertificates.ts:14-63
-// at db91886c, CertificateSignature.ts). The keys, signatures and their
+// at effbe2151, CertificateSignature.ts). The keys, signatures and their
 // RFC 9881 encodings are the standard library's (crypto/mldsa, crypto/x509
 // of Go 1.27), which parse and verify them as matter.js's MlDsa namespace
 // does.

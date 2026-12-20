@@ -63,11 +63,16 @@ const (
 	// db91886c, Minutes(15)).
 	recordCacheLifetime = 15 * time.Minute
 
-	// truncatedWait and truncatedWaitJitter are the wait for the
-	// continuation packets of a truncated query: 400–500 ms, RFC 6762 §7.2,
-	// counted from the query's first packet.
+	// truncatedWait and truncatedWaitJitter are the wait for the next
+	// continuation packet of a truncated query: 400–500 ms, RFC 6762 §7.2,
+	// armed again by each part that keeps the TC bit set.
 	truncatedWait       = 400 * time.Millisecond
 	truncatedWaitJitter = 100
+	// truncatedMaxWait is how long after its first part a truncated query
+	// is answered at the latest, however many parts follow. Mirrors
+	// matter.js packages/protocol/src/mdns/MdnsServer.ts:36-37
+	// (TRUNCATED_QUERY_MAX_WAIT = Seconds(2), at effbe2151).
+	truncatedMaxWait = 2 * time.Second
 	// maxTruncatedPackets is how many packets of one truncated query are
 	// gathered before it is answered, the wait cut short — the module's own
 	// choice: a querier fills a packet of the usual 1500-byte MTU with about
@@ -84,7 +89,7 @@ const (
 	// maxTruncatedQueries is how many truncated queries wait at once,
 	// across every source, interface and transaction id; a truncated query
 	// beyond it is answered at once with its first packet — the module's
-	// own choice: each waits at most 500 ms, and a link has a few queriers
+	// own choice: each waits at most [truncatedMaxWait], and a link has a few queriers
 	// with a known-answer list too long for one packet.
 	maxTruncatedQueries = 64
 )
@@ -134,11 +139,15 @@ func (a *answerState) unicastAllowed(ifIndex int, src *net.UDPAddr, service stri
 // truncatedQuery is a truncated query gathered so far: its transaction id,
 // its distinct questions and the known answers that suppress a record of
 // the interface — no more than the interface publishes, whatever the
-// querier lists. Its timer runs out 400–500 ms after the first packet.
+// querier lists. Its timer runs out 400–500 ms after the latest part, at
+// the latest [truncatedMaxWait] after the first (firstAt); gen names the
+// timer armed last, so one stopped too late answers nothing.
 type truncatedQuery struct {
 	msg       *dns.Msg
 	questions map[string]bool
 	packets   int
+	firstAt   time.Time
+	gen       uint64
 	timer     clock.Timer
 }
 
@@ -328,21 +337,21 @@ func truncatedKey(msg *dns.Msg, ifIndex int, src *net.UDPAddr) string {
 	return strconv.Itoa(int(msg.Id)) + "-" + strconv.Itoa(ifIndex) + "-" + s
 }
 
-// prepareLocked is matter.js #prepareMessage (MdnsServer.ts:506-546 at
-// db91886c): only queries are handled; a truncated query is held for
-// 400–500 ms (RFC 6762 §7.2) and merged with its continuation packets; nil
-// when there is nothing to answer yet. Caller holds r.mu.
+// prepareLocked is matter.js #prepareMessage (MdnsServer.ts:516-558 at
+// effbe2151): only queries are handled; a truncated query is held and
+// merged with its continuation packets, each part that keeps the TC bit
+// set waiting 400–500 ms more (RFC 6762 §7.2) but no longer than
+// [truncatedMaxWait] after the first part (:548-550); nil when there is
+// nothing to answer yet. Caller holds r.mu.
 //
-// Every dimension of the merge an unauthenticated sender controls is
-// bounded, where matter.js bounds none — its #prepareMessage spreads the
-// held queries, answers and additionals with the new ones and re-arms the
-// 400–500 ms timer on every truncated continuation, and its
-// #truncatedQueryCache has no size limit (MdnsServer.ts:506-546, :61 at
-// db91886c); a sender that kept the TC bit set held one ever-growing query
-// alive, copied whole on each packet (review II, R2-P1-net-01):
+// matter.js bounds the time a query is held; every other dimension of the
+// merge an unauthenticated sender controls is bounded here and not there —
+// its #prepareMessage spreads the held queries, answers and additionals
+// with the new ones, and its #truncatedQueryCache has no size limit
+// (MdnsServer.ts:65-68, :529-537 at effbe2151); a sender that kept the TC
+// bit set grew one query, copied whole on each packet (review II,
+// R2-P1-net-01):
 //
-//   - the wait runs from the first packet and a continuation does not move
-//     it, so a query is answered at most 500 ms after it began;
 //   - a held query keeps its distinct questions and only the known answers
 //     that suppress a record of the interface, each record once; the
 //     additionals, which the answer does not read, are not kept;
@@ -366,18 +375,30 @@ func (r *Responder) prepareLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) *
 		}
 		return msg
 	}
+	clk := r.clock.Load()
 	if !ok {
-		held = &truncatedQuery{msg: &dns.Msg{MsgHdr: dns.MsgHdr{Id: msg.Id}}, questions: map[string]bool{}}
-		wait := truncatedWait + time.Duration(rand.IntN(truncatedWaitJitter))*time.Millisecond //nolint:gosec // G404: a timing jitter, not a secret
-		held.timer = r.clock.Load().AfterFunc(wait, func() { r.processTruncated(key, ifIndex, src) })
+		held = &truncatedQuery{msg: &dns.Msg{MsgHdr: dns.MsgHdr{Id: msg.Id}}, questions: map[string]bool{}, firstAt: clk.Now()}
 		r.answers.truncated[key] = held
 	}
 	full := held.absorb(msg, r.recordsForLocked(ifIndex, r.addrsOf(ifIndex)).complete)
 	if msg.Truncated && !full {
+		// Mirrors matter.js MdnsServer.ts:#prepareMessage (:548-557 at
+		// effbe2151): each part arms the wait again, 400–500 ms, cut to
+		// what is left of truncatedMaxWait since the first part.
+		wait := truncatedWait + time.Duration(rand.IntN(truncatedWaitJitter))*time.Millisecond //nolint:gosec // G404: a timing jitter, not a secret
+		wait = max(0, min(wait, truncatedMaxWait-clock.Since(clk, held.firstAt)))
+		if held.timer != nil {
+			held.timer.Stop()
+		}
+		held.gen++
+		gen, query := held.gen, held
+		held.timer = clk.AfterFunc(wait, func() { r.processTruncated(key, query, gen, ifIndex, src) })
 		return nil
 	}
 	delete(r.answers.truncated, key)
-	held.timer.Stop()
+	if held.timer != nil {
+		held.timer.Stop()
+	}
 	if len(held.msg.Question) == 0 {
 		return nil
 	}
@@ -385,12 +406,18 @@ func (r *Responder) prepareLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) *
 }
 
 // processTruncated answers a truncated query whose wait ran out
-// (#processTruncatedQuery, MdnsServer.ts:489-501 at db91886c).
-func (r *Responder) processTruncated(key string, ifIndex int, src *net.UDPAddr) {
+// (#processTruncatedQuery, MdnsServer.ts:496-508 at effbe2151); query and
+// gen are the held query and the wait the timer was armed for. A timer
+// another part re-armed since answers nothing, and neither does one whose
+// query completed: a new query of the same querier takes the same key
+// (multicast queries carry Id 0) and starts its generations again, so the
+// key and the generation alone would let the old timer answer the new
+// query from its first part.
+func (r *Responder) processTruncated(key string, query *truncatedQuery, gen uint64, ifIndex int, src *net.UDPAddr) {
 	r.mu.Lock()
 	defer r.unlock()
 	t, ok := r.answers.truncated[key]
-	if !ok {
+	if !ok || t != query || t.gen != gen {
 		return
 	}
 	delete(r.answers.truncated, key)

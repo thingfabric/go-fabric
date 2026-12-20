@@ -41,7 +41,7 @@ func TestResponder_ServesAnEnabledScope(t *testing.T) {
 	defer cancel()
 	r := bdx.NewResponder(nil)
 	data := testData(2000)
-	if !r.EnablePeerForScope(testPeer, "ota", memStorage{"img": data}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) {
+	if r.EnablePeerForScope(testPeer, "ota", memStorage{"img": data}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) == nil {
 		t.Fatal("enable refused")
 	}
 	type seen struct {
@@ -108,7 +108,7 @@ func TestResponder_ScopeRules(t *testing.T) {
 	st := memStorage{"img": testData(5000)}
 	cfg := bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}}
 	r.EnablePeerForScope(testPeer, "ota", st, cfg)
-	if !r.EnablePeerForScope(testPeer, "ota", st, bdx.ScopeConfig{MaxBlockSize: 10}) {
+	if r.EnablePeerForScope(testPeer, "ota", st, bdx.ScopeConfig{MaxBlockSize: 10}) == nil {
 		t.Fatal("a reconfiguration without a running transfer was refused")
 	}
 	r.EnablePeerForScope(testPeer, "ota", st, cfg)
@@ -129,10 +129,10 @@ func TestResponder_ScopeRules(t *testing.T) {
 	if _, _, err := bdx.NewMessenger(a, time.Second).Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatal(err)
 	}
-	if r.EnablePeerForScope(testPeer, "ota", st, bdx.ScopeConfig{MaxBlockSize: 10}) {
+	if r.EnablePeerForScope(testPeer, "ota", st, bdx.ScopeConfig{MaxBlockSize: 10}) != nil {
 		t.Fatal("a reconfiguration during a transfer was accepted")
 	}
-	if !r.EnablePeerForScope(testPeer, "ota", st, cfg) {
+	if r.EnablePeerForScope(testPeer, "ota", st, cfg) == nil {
 		t.Fatal("the same configuration during a transfer was refused")
 	}
 	if err := r.DisablePeerForScope(testPeer, "ota", false); !errors.Is(err, bdx.ErrActiveSession) {
@@ -149,14 +149,18 @@ func TestResponder_ScopeRules(t *testing.T) {
 }
 
 // TestResponder_Refusals: a first message that is no *Init is answered
-// UnexpectedMessage (BdxProtocol.ts:167-171); an Init for a scope the peer
-// is not enabled for, or without a file, FileDesignatorUnknown (:132-137).
+// UnexpectedMessage (BdxProtocol.ts:264-268 at effbe2151); an Init for a
+// scope the peer is not enabled for, or without a file,
+// FileDesignatorUnknown (:185-199); a SendInit on a scope that allows only
+// ReceiveInit UnexpectedMessage (:204-213), one that is allowed on a
+// storage that cannot write FileDesignatorUnknown.
 func TestResponder_Refusals(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
 	r := bdx.NewResponder(nil)
 	r.EnablePeerForScope(testPeer, "ota", memStorage{}, bdx.ScopeConfig{})
+	r.EnablePeerForScope(testPeer, "w", memStorage{}, bdx.ScopeConfig{AllowedInitMessages: []bdx.MessageType{bdx.MessageSendInit}})
 	initFor := func(fd string) []byte {
 		p, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 64, FileDesignator: []byte(fd)}.Encode()
 		return p
@@ -172,7 +176,8 @@ func TestResponder_Refusals(t *testing.T) {
 		{"no file", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: initFor("ota")}, testPeer, bdx.StatusFileDesignatorUnknown},
 		{"other peer", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: initFor("ota/x")}, bdx.Peer{FabricIndex: 1, NodeID: 9}, bdx.StatusFileDesignatorUnknown},
 		{"missing file", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: initFor("ota/x")}, testPeer, bdx.StatusFileDesignatorUnknown},
-		{"SendInit without sink storage", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageSendInit), Payload: initFor("ota/x")}, testPeer, bdx.StatusFileDesignatorUnknown},
+		{"SendInit not allowed", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageSendInit), Payload: initFor("ota/x")}, testPeer, bdx.StatusUnexpectedMessage},
+		{"SendInit without sink storage", bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageSendInit), Payload: initFor("w/x")}, testPeer, bdx.StatusFileDesignatorUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -193,7 +198,7 @@ func TestServerSession_OnMessage(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	r := bdx.NewResponder(nil)
-	if !r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(2000)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) {
+	if r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(2000)}, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) == nil {
 		t.Fatal("enable refused")
 	}
 	var mu sync.Mutex

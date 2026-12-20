@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts
-// at db91886c: UpTime and TotalOperationalHours across clock steps and a
+// at effbe2151: UpTime and TotalOperationalHours across clock steps and a
 // restart (GeneralDiagnosticsServer.ts elapsedSince :87-95, #online
 // :414-438, #updateTotalOperationalHoursCounter :459-467, the upTime and
 // totalOperationalHours getters :597-616, upTime over systemTime :73-85).

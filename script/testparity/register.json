@@ -425,7 +425,7 @@
       "status": "excluded",
       "class": "js-runtime-only",
       "reason": "matter.js's Logger (log levels per facility, formats, destinations); the module logs through the host's log/slog handler.",
-      "snapshotSha": "f9d95b291f3586bacda66f99412e9447d9e68752"
+      "snapshotSha": "8095407509a138c4cc62e2627a7ada297a740610"
     },
     {
       "path": "packages/general/test/math/ReedSolomonTest.ts",
@@ -1284,7 +1284,7 @@
       "status": "excluded",
       "class": "js-runtime-only",
       "reason": "matter.js's transaction layer (participants, commit phases, rollback of behavior state); the Go servers guard their state with mutexes and have no transactions.",
-      "snapshotSha": "76784ef4863ad4da271ec9f06bbf4bbb75d6273d"
+      "snapshotSha": "657fe7178c72f112e2ea5bd10931b48538acbff9"
     },
     {
       "path": "packages/general/test/util/AbortTest.ts",
@@ -1361,14 +1361,14 @@
       "status": "excluded",
       "class": "js-runtime-only",
       "reason": "Deep copy of JavaScript object graphs.",
-      "snapshotSha": "d6ff42886e9c4af024517638a0e87f7a06dd7623"
+      "snapshotSha": "3961931de31f4b5049e600681c37ca5eec54b813"
     },
     {
       "path": "packages/general/test/util/DeepEqualTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
       "reason": "Deep equality of JavaScript object graphs; Go tests use reflect.DeepEqual and bytes.Equal.",
-      "snapshotSha": "c3b3b8145ca778432a114fedc3097820adb44c79"
+      "snapshotSha": "218b3eb4ca1f591f75184b2292df50e4963315ca"
     },
     {
       "path": "packages/general/test/util/ErrorTest.ts",
@@ -1452,7 +1452,7 @@
       "status": "excluded",
       "class": "test-infrastructure",
       "reason": "The fetch mock of matter.js's own tests.",
-      "snapshotSha": "c50ab0fa6b4c8e3bc9be4f9adcdb611f6b2ef27c"
+      "snapshotSha": "3f484638064a12137ffbdf098deab24a0b74f41c"
     },
     {
       "path": "packages/general/test/util/MultiplexTest.ts",
@@ -1477,10 +1477,44 @@
     },
     {
       "path": "packages/general/test/util/NumberTest.ts",
-      "status": "excluded",
-      "class": "js-runtime-only",
-      "reason": "matter.js's number helpers over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange, addValueWithOverflow); the module has no counterpart of these helpers.",
-      "snapshotSha": "ee0739faab0a9dfb4bae746cc0fd808a7aa0da5d"
+      "status": "ported",
+      "go": [
+        "cluster/transition:TestAddWithOverflow"
+      ],
+      "reason": "addValueWithOverflow (all seven cases, wrapping a range that includes both bounds) is the Go transition.AddWithOverflow (cluster/transition:TestAddWithOverflow); pin lift effbe2151 (#5074) gave it a counterpart. The other helpers are matter.js's over JavaScript numbers and bigints and have none.",
+      "snapshotSha": "8dd320d7bd9098506f7d0c5aa99d84a86ee50ae9",
+      "left": [
+        {
+          "it": "converts bigint and passes number through",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        },
+        {
+          "it": "selects the extreme of two defined values",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        },
+        {
+          "it": "falls back to the defined operand when one is undefined",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        },
+        {
+          "it": "works with bigint",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        },
+        {
+          "it": "pads to an even number of digits",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        },
+        {
+          "it": "clamps to the range",
+          "class": "js-runtime-only",
+          "reason": "matter.js helper over JavaScript numbers and bigints (toNumber, minValue/maxValue with undefined operands, toHex, cropValueRange); the module has no counterpart."
+        }
+      ]
     },
     {
       "path": "packages/general/test/util/ObjectTest.ts",
@@ -2251,7 +2285,7 @@
       "status": "excluded",
       "class": "js-runtime-only",
       "reason": "Self-consistency of the schemas matter.js's TypeScript behaviors extend; the Go servers are generated from the snapshot and held by the schema parity tests instead.",
-      "snapshotSha": "fda59726da092bd45a883730b2eafb24df1d826b"
+      "snapshotSha": "e61e1b2232eea9c20c99f6f2cfcba28cc103351c"
     },
     {
       "path": "packages/node/test/behavior/cluster/ClusterBehaviorCacheTest.ts",
@@ -2280,8 +2314,8 @@
         "enable only features matter.js implements unconditionally",
         "set defaults the model leaves undefined only where pinned"
       ],
-      "reason": "The published-behaviors cases on the device kit (device/cluster_features_parity_matterjs_test.go): LevelControl selects nothing and serves no Lighting element, a PowerSource selection breaking the FeatureMap conformance (none, or Wired and Battery) is refused while Wired builds, a Thermostat serves only the selected feature. Pin lift db91886c (P1-F, #5057): \"drops the default the schema selected\" is ported (device:TestClusterBehaviorFeaturesParityMatterJS, ThermostatRunningMode served Off with AutoMode and Events, not served with AutoMode alone); Go has no derivation chain — an attribute is served when mandatory under the features or declared, and a stated default is filled only for a served one (cluster/spec instance.go, server.go). Left out: with()/for()/alter()/enable(), TypeScript's behavior-type algebra (the Go form is a declaration's Features), and the walk over matter.js's exported behavior classes. The case of the defaults the model leaves undefined (SERVER_ONLY_DEFAULTS) is missing and unclassified, what the Go servers serve there not read.",
-      "snapshotSha": "55983c9e99088a4023faff622031dc74855a4d3a",
+      "reason": "The published-behaviors cases on the device kit (device/cluster_features_parity_matterjs_test.go): LevelControl selects nothing and serves no Lighting element, a PowerSource selection breaking the FeatureMap conformance (none, or Wired and Battery) is refused while Wired builds, a Thermostat serves only the selected feature. Pin lift db91886c (P1-F, #5057): \"drops the default the schema selected\" is ported (device:TestClusterBehaviorFeaturesParityMatterJS, ThermostatRunningMode served Off with AutoMode and Events, not served with AutoMode alone); Go has no derivation chain — an attribute is served when mandatory under the features or declared, and a stated default is filled only for a served one (cluster/spec instance.go, server.go). Left out: with()/for()/alter()/enable(), TypeScript's behavior-type algebra (the Go form is a declaration's Features), and the walk over matter.js's exported behavior classes. The case of the defaults the model leaves undefined (SERVER_ONLY_DEFAULTS) is missing and unclassified, what the Go servers serve there not read. Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "0fe363b1cdb501f5ff4849f3ac47834d0fe1b49d",
       "left": [
         {
           "it": "does not restore the default the schema selected after a derivative dropped the attribute",
@@ -2309,12 +2343,15 @@
     },
     {
       "path": "packages/node/test/behavior/cluster/ClusterBehaviorTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "cluster/energy:TestParityMatterJS_ClusterBehaviorNullableStructDefault"
       ],
-      "reason": "Pin lift db91886c (#5058): a nullable struct attribute without a stated default starts null — CommodityPrice CurrentPrice, and DeviceEnergyManagement Forecast with PowerForecastReporting (cluster/energy:TestParityMatterJS_ClusterBehaviorNullableStructDefault). Left: the ClusterBehavior class mechanism (for/set/alter/with, ID derivation, method carry-forward, quiet event classes), which has no Go counterpart.",
-      "snapshotSha": "2180172bf32b5e3fd68eb8d778899a7deac0fd45",
+      "missing": [
+        "applies a changed default"
+      ],
+      "reason": "Pin lift db91886c (#5058): a nullable struct attribute without a stated default starts null — CommodityPrice CurrentPrice, and DeviceEnergyManagement Forecast with PowerForecastReporting (cluster/energy:TestParityMatterJS_ClusterBehaviorNullableStructDefault). Left: the ClusterBehavior class mechanism (for/set/alter/with, ID derivation, method carry-forward, quiet event classes), which has no Go counterpart. Pin lift effbe2151: 1 case(s) added, missing until the lift's Device rest unit ports them.",
+      "snapshotSha": "ef64dd399fb4e6c55d8edfcbff7de957439bcc55",
       "left": [
         {
           "it": "ClusterBehavior > base class",
@@ -2508,6 +2545,13 @@
       ],
       "reason": "Element presence from the declared elements, every missing mandatory handler named, and the element-ID legality checks of specserver.NewElements and the device kit; a declared disallowed element is refused by design (BD-Matter-DeclaredDisallowedElementRefused).",
       "snapshotSha": "bf80da4166b0c5bf2a39dc7848d537de159e9a97"
+    },
+    {
+      "path": "packages/node/test/behavior/internal/BehaviorBackingTest.ts",
+      "status": "excluded",
+      "class": "js-runtime-only",
+      "reason": "The TypeScript BehaviorBacking's close: disposal transactions, reactions still running, observers and client state handed to the next backing; machinery the Go endpoint has no counterpart of, as ReactorsTest.ts and BehaviorsTest.ts.",
+      "snapshotSha": "bfb2cd1cccba6d70f44626fffc5232692c840021"
     },
     {
       "path": "packages/node/test/behavior/internal/MarkChangedTest.ts",
@@ -3520,6 +3564,12 @@
       "snapshotSha": "4ee3a54035ed20ee81b0e0687711943b476254c5"
     },
     {
+      "path": "packages/node/test/behaviors/access-control/AccessControlEventTest.ts",
+      "status": "planned",
+      "reason": "Pin lift effbe2151 (#5113): the Removed event names the writing fabric's entry when other fabrics' entries come first; already mirrored (cluster/core/access_control.go reads the fabric's own list), the case joins the ACL event tests of cluster/core.",
+      "snapshotSha": "c131b4d50d6f4d9325eb5038f8620f53569a5642"
+    },
+    {
       "path": "packages/node/test/behaviors/administrator-commissioning/AdministratorCommissioningServerTest.ts",
       "status": "partial",
       "go": [
@@ -3672,6 +3722,24 @@
       "snapshotSha": "0bc76387536350609742f8941b03d974fa375694"
     },
     {
+      "path": "packages/node/test/behaviors/color-control/ColorControlScenesTest.ts",
+      "status": "partial",
+      "go": [
+        "cluster/light:TestColorControlSceneRecallOrder"
+      ],
+      "missing": [
+        "moves the color temperature of a light without enhanced hue over the scene transition time",
+        "moves x and y of a light without enhanced hue and switches to xy mode",
+        "converts the xy color to hue where a hue and saturation scene switches from xy mode",
+        "starts an enhanced hue scene from the converted xy color",
+        "starts an enhanced hue scene from the converted color temperature",
+        "sets the hue from the enhanced hue where a hue and saturation scene follows enhanced hue mode",
+        "starts the color loop of a scene with the stored direction and time"
+      ],
+      "reason": "Pin lift effbe2151: eight of the fifteen ColorControl scene recall cases (the saturation scene, the enhanced hue from hue and saturation mode, the hue limit, an unsupported color mode, a scene lacking its mode values, an unknown color mode, a hue move stopped by a scene, a color loop the scene stores inactive) are ported in cluster/light:TestColorControlSceneRecallOrder; the other seven are missing.",
+      "snapshotSha": "e735aafc41509f15a69854895509326cd920f74f"
+    },
+    {
       "path": "packages/node/test/behaviors/color-control/ColorControlServerTest.ts",
       "status": "partial",
       "go": [
@@ -3679,13 +3747,78 @@
         "cluster/light:TestStopMoveStepReportsZero",
         "cluster/light:TestRemainingTimeOnStops",
         "cluster/light:TestParityMatterJS_ColorControlServerTest",
-        "cluster/light:TestParityMatterJS_ColorControlPrimaries"
+        "cluster/light:TestParityMatterJS_ColorControlPrimaries",
+        "cluster/light:TestColorControlLoopDirectionDefault",
+        "cluster/light:TestColorControlHueMove",
+        "cluster/light:TestColorControlRateMoves",
+        "cluster/light:TestColorControlCroppedTargets",
+        "cluster/light:TestColorControlStop",
+        "cluster/light:TestColorControlColorLoopOwnership",
+        "cluster/light:TestStopMoveStepLeavesTheColorLoop"
       ],
       "missing": [
-        "clears the end time the application states on StopMoveStep"
+        "clears the end time the application states on StopMoveStep",
+        "runs a transition to the hue minimum for the requested time",
+        "ends a transition when the target value is written",
+        "ends a transition when the target value is written again after the timer wrote it",
+        "takes the shortest way across the hue minimum",
+        "takes the longest way across the hue minimum",
+        "sends nothing more for a property that waits while another one still moves",
+        "reports a remaining time of zero when the last moving transition ends while a short one waits",
+        "stops the color temperature through its hook on MoveColorTemperature with MoveMode Stop",
+        "stops hue and saturation through their hook on MoveHue with MoveMode Stop",
+        "stops through the StopMoveStep hook on StopMoveStep and on MoveColor with zero rates",
+        "stops through the StopMoveStep hook on MoveHue with MoveMode Stop while a color loop moves",
+        "stops a moving color loop through its hook where a hue command takes over the hue",
+        "stops a moving color loop through its hook where a command switches the color mode",
+        "leaves the color loop hook alone where a command switches the color mode without a color loop",
+        "stops the enhanced hue where a command switches the color mode and the color loop hook leaves it moving",
+        "leaves the enhanced hue alone where ColorLoopSet deactivates a color loop after a color mode switch",
+        "does not count a color loop as moving the enhanced hue after the application set another color mode",
+        "leaves the enhanced hue alone where ColorLoopSet changes the time after the application switched the color mode",
+        "sets the enhanced hue color mode on EnhancedMoveToHue",
+        "keeps moving hue while saturation commands arrive faster than the step interval",
+        "leaves y and the stated end time alone on MoveColor with a rate for x only without managed transitions",
+        "reports zero on StopMoveStep after a shorter saturation transition replaced a longer one beside a color loop",
+        "clears the end time the application states on MoveColorTemperature with MoveMode Stop",
+        "reports the saturation the application set before the remaining time on MoveSaturation with MoveMode Stop",
+        "keeps the end time the application states on MoveColorTemperature with MoveMode Stop in the hue color mode",
+        "holds back the report of a color value the Stop did not end on MoveHue with MoveMode Stop",
+        "reports the saturation a stop hook writes before the remaining time on MoveSaturation with MoveMode Stop",
+        "leaves the color mode and the color alone on ${command} with MoveMode Stop while idle",
+        "stops the saturation, reports zero and keeps a color loop running on ${command} with MoveMode Stop",
+        "stops an enhanced hue transition and reports zero on ${command} with MoveMode Stop",
+        "clears the end time the application states on MoveHue with MoveMode Stop",
+        "clears the end time the application states on MoveSaturation with MoveMode Stop while a color loop runs",
+        "restarts a moving color loop with the new time where ColorLoopSet changes the time",
+        "stops the hue movement of ${command} that replaced a color loop on StopMoveStep",
+        "keeps a color loop started from ColorLoopStartEnhancedHue running on StopMoveStep",
+        "leaves the enhanced hue alone where ColorLoopSet changes the time after ColorLoopSet deactivated a color loop",
+        "leaves the enhanced hue alone where ColorLoopSet changes the time after a color mode switch stopped a color loop",
+        "clears the end time the application states on StopMoveStep after MoveToHue replaced a color loop",
+        "clears the end time the application states on StopMoveStep after ColorLoopSet deactivated a color loop",
+        "clears the end time the application states on MoveColorTemperature with MoveMode Stop after a color mode switch stopped a color loop",
+        "stops the x and y movement where a command switches the color mode",
+        "stops the saturation, reports zero and keeps a color loop running on MoveColor with zero rates",
+        "stops the enhanced hue movement of a color loop where a command switches the color mode",
+        "stops an enhanced hue movement that replaced a color loop on EnhancedMoveHue with MoveMode Stop",
+        "stops an enhanced hue transition that replaced a color loop and reports zero on StopMoveStep",
+        "reports nothing and leaves the color alone on MoveHue with MoveMode Stop while idle in the hue mode",
+        "reports zero remaining time on ${command} after a color mode switch stopped a color loop",
+        "reports the new hue before the end where MoveToHue replaces an enhanced hue transition",
+        "reports both new values before the end where MoveToHueAndSaturation replaces their transitions",
+        "leaves the rate limit of a moving hue alone where a command sets the saturation at once",
+        "reports the converted saturation before the end where MoveToHue ends a color temperature transition",
+        "reports the end of level and hue transitions that one transaction replaces",
+        "steps the hue down over the transition time",
+        "steps the enhanced hue down over the transition time",
+        "steps the saturation down over the transition time",
+        "steps x down and y up over the transition time",
+        "steps the color temperature down over the transition time",
+        "moves the enhanced hue and saturation over the transition time"
       ],
-      "reason": "The cyclic hue transition and the stop cases are ported locally, StopMoveStep leaving a running colour loop alone on a fabrictest extended colour light; the primaries case since phase 38, NumberOfPrimaries counting the supplied primaries (by_design BD-chip-ColorControl-NumberOfPrimaries). Missing: the application end time, by_design BD-Matter-LevelControl-NativeRamp (the Go server keeps no application-stated transitionEndTime).",
-      "snapshotSha": "23c14586e80efe7f245301082deb9ee284a84a97"
+      "reason": "The cyclic hue transition and the stop cases are ported locally, StopMoveStep leaving a running colour loop alone on a fabrictest extended colour light; the primaries case since phase 38, NumberOfPrimaries counting the supplied primaries (by_design BD-chip-ColorControl-NumberOfPrimaries). Missing: the application end time, by_design BD-Matter-LevelControl-NativeRamp (the Go server keeps no application-stated transitionEndTime). Pin lift effbe2151: 80 case(s) added; the loop direction default, hue move, rate move, cropped target, stop and color loop ownership cases are ported (cluster/light:TestColorControlLoopDirectionDefault, TestColorControlHueMove, TestColorControlRateMoves, TestColorControlCroppedTargets, TestColorControlStop, TestColorControlColorLoopOwnership); the renamed \"stops the saturation, reports zero and keeps a color loop running on StopMoveStep\" (was \"leaves the remaining time alone on StopMoveStep while a color loop runs\") is in TestParityMatterJS_ColorControlServerTest and TestStopMoveStepLeavesTheColorLoop; not ported: the stop hooks, the application end time, hardware feedback and step timing cases, and the idle Stop case over several commands.",
+      "snapshotSha": "936e7f24792497afba8d7a7e17e8b3f637ead346"
     },
     {
       "path": "packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts",
@@ -3747,7 +3880,7 @@
     },
     {
       "path": "packages/node/test/behaviors/descriptor/DescriptorServerTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "cluster/core:TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType",
         "cluster/core:TestParityMatterJS_DescriptorServer_AddsDeviceTypeAutomatically",
@@ -3767,8 +3900,20 @@
         "endpoint:TestDescriptorServerMembershipChangesThatKeepTheCount",
         "endpoint:TestDescriptorServerOrdersPartsListNumerically"
       ],
-      "reason": "The endpoint-type, device-type, server and parts cases run on the Descriptor; the removed part, full-family composition (also after a device-type change, a reassembly), the hierarchy orders (a manual ID is a number the store holds, the order of additions the order of snapshots), the membership change keeping the count (one assembly, so matter.js's four timing windows are its two parent types) and the numeric PartsList order run through the assembler on a fabrictest device, read through the dispatcher; the tag edits on Descriptor.EnableTagList and AddTags.",
-      "snapshotSha": "d8f64b6ffdee1a721fac42d2b509aecb59592464"
+      "missing": [
+        "updates ${parentType.name} wherever the replacement arrives during the close"
+      ],
+      "reason": "The endpoint-type, device-type, server and parts cases run on the Descriptor; the removed part, full-family composition (also after a device-type change, a reassembly), the hierarchy orders (a manual ID is a number the store holds, the order of additions the order of snapshots), the membership change keeping the count (one assembly, so matter.js's four timing windows are its two parent types) and the numeric PartsList order run through the assembler on a fabrictest device, read through the dispatcher; the tag edits on Descriptor.EnableTagList and AddTags. Pin lift effbe2151: 1 case(s) added, missing until the lift's Device rest unit ports them; matter.js removed or renamed \"updates ${name}\".",
+      "snapshotSha": "d67d1b2877b487d5b0b0365898c1ee49cc23fac3"
+    },
+    {
+      "path": "packages/node/test/behaviors/dishwasher-mode/DishwasherModeServerTest.ts",
+      "status": "ported",
+      "go": [
+        "cluster/modebase:TestParityMatterJS_DishwasherModeServer"
+      ],
+      "reason": "A Mode Base server takes the first supported mode for an unsupported initial CurrentMode (cluster/modebase:TestParityMatterJS_DishwasherModeServer), the file's one case. Pin lift effbe2151 (#5071).",
+      "snapshotSha": "3e270795216fadc170a125a6270ebbc8199c2b88"
     },
     {
       "path": "packages/node/test/behaviors/door-lock/DoorLockServerTest.ts",
@@ -3906,16 +4051,31 @@
         "bridge:TestGroupKeyManagementCommandsOverTheWire",
         "cluster/core:TestGroupKeyManagementProvisionalGroupcast",
         "cluster/core:TestGroupKeyManagementTooManyGroupKeys",
-        "cluster/core:TestGroupKeyManagementMulticastPolicy"
+        "cluster/core:TestGroupKeyManagementMulticastPolicy",
+        "cluster/core:TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks",
+        "cluster/core:TestParityMatterJS_FabricGroupsFollowTheCommittedState"
       ],
       "missing": [
         "drops the policy from key sets stored by earlier versions",
         "clears the operational key map of a fabric whose last GroupKeyMap entry a local write removes",
         "keeps the operational key map of a fabric whose entries a local write keeps",
-        "refuses group id 0 in GroupKeyMap"
+        "refuses group id 0 in GroupKeyMap",
+        "keeps an unchanged key set installed when a later commit syncs the fabric",
+        "moves a group to its new key set before removing the old key set",
+        "adds no endpoint map entry when a Groups AddGroup fails at commit",
+        "keeps entries that other code wrote to the fabric when a commit syncs it",
+        "installs the bytes of an epoch key given as an ArrayBuffer",
+        "refuses a local state write of a key set without a first epoch key",
+        "installs a replacement epoch key given as an ArrayBuffer",
+        "installs a key set that a local state write adds",
+        "removes a key set that a failed sync installed once the state no longer has it",
+        "syncs the other fabrics when the sync of one fabric fails",
+        "keeps removing key sets after the IPK key set leaves the state",
+        "reads a key set that the same transaction writes and not one it removes",
+        "drops stored key sets of a fabric that no longer exists when going online"
       ],
-      "reason": "The provisional Groupcast feature (the Go server has no feature selection: FeatureMap without GCAST) and GroupcastAdoption absent, the key-count limit at maxGroupKeysPerFabric 3 (on the server: node.Config carries no such option), the AllNodes policy accepted and not stored and KeySetRead reporting PerGroupID for key sets 1 and 0 over the wire, and the pruning of a removed key set's GroupKeyMap entries are ported (cluster/core/group_key_management_server_parity_matterjs_test.go). Missing, js-runtime-only: matter.js's persisted behavior state of earlier matter.js versions carried the policy; the Go key-set table has no policy column and never had one.",
-      "snapshotSha": "7d94fabf1b1e55ae386080cba2dceb372e5fb212"
+      "reason": "The provisional Groupcast feature (the Go server has no feature selection: FeatureMap without GCAST) and GroupcastAdoption absent, the key-count limit at maxGroupKeysPerFabric 3 (on the server: node.Config carries no such option), the AllNodes policy accepted and not stored and KeySetRead reporting PerGroupID for key sets 1 and 0 over the wire, and the pruning of a removed key set's GroupKeyMap entries are ported (cluster/core/group_key_management_server_parity_matterjs_test.go). Missing, js-runtime-only: matter.js's persisted behavior state of earlier matter.js versions carried the policy; the Go key-set table has no policy column and never had one. Pin lift effbe2151: 16 case(s) added; three ported (cluster/core:TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks, TestParityMatterJS_FabricGroupsFollowTheCommittedState), the rest missing.",
+      "snapshotSha": "e86c8c550f91b82433aca05579b8a72a0794da95"
     },
     {
       "path": "packages/node/test/behaviors/groupcast/GroupcastServerTest.ts",
@@ -3954,10 +4114,13 @@
       ],
       "missing": [
         "removes a group a wildcard request empties without the Sender feature",
-        "creates the GKM groupTable entry without a GroupName"
+        "creates the GKM groupTable entry without a GroupName",
+        "removes auxiliary ACLs of a membership change whose storage commit fails",
+        "leaves the multicast address of a group only once when the same commit also changes a key set",
+        "leaves no runtime group state when JoinGroup fails at commit"
       ],
-      "reason": "The server cases run in cluster/core/groupcast_parity_matterjs_test.go, one test per describe: JoinGroup, LeaveGroup with the wildcard, UpdateGroupKey, ConfigureAuxiliaryAcl, the GKM and endpoint mirrors, the legacy removal prune, the per-fabric quota, MaxMcastAddrCount (on GroupcastConfig.MaxMcastAddrCount 4), the testing duration on a fake clock, the testing events — the testing events of a rejected message on two fabrics among them, which bridge/groupcast_rejection_test.go also runs through the bridge's receive path — and the derived Membership. The cases on a commissioned node run on fabrictest in node/groupcast_server_parity_matterjs_test.go: the multicast policy ordering (fix: the policy before the endpoints, GroupcastServer.ts:253-258), the rebind after a restart, the shutdown cleanup, the IANA address shared across fabrics and the join failures (fix: one info line per failure streak, ServerGroupNetworking.ts:136-140, 159-176) on fabrictest's multicast model, the fabric removal, the reload cases on Device.Restart and the AuxiliaryAccessUpdated admin over CASE. Missing, M4: findings entry \"The Groupcast server has no Listener-only configuration\": \"removes a group a wildcard request empties without the Sender feature\" (the second title of the loop at GroupcastServerTest.ts:358-405, ListenerOnlyRootEndpoint) — the module builds the Groupcast server with Listener, Sender and PerGroup only (GroupcastServer.ts:81-83 as RootEndpoint installs it).",
-      "snapshotSha": "fb7d4176bc75633d542d455b5f37794f3a10de5c"
+      "reason": "The server cases run in cluster/core/groupcast_parity_matterjs_test.go, one test per describe: JoinGroup, LeaveGroup with the wildcard, UpdateGroupKey, ConfigureAuxiliaryAcl, the GKM and endpoint mirrors, the legacy removal prune, the per-fabric quota, MaxMcastAddrCount (on GroupcastConfig.MaxMcastAddrCount 4), the testing duration on a fake clock, the testing events — the testing events of a rejected message on two fabrics among them, which bridge/groupcast_rejection_test.go also runs through the bridge's receive path — and the derived Membership. The cases on a commissioned node run on fabrictest in node/groupcast_server_parity_matterjs_test.go: the multicast policy ordering (fix: the policy before the endpoints, GroupcastServer.ts:253-258), the rebind after a restart, the shutdown cleanup, the IANA address shared across fabrics and the join failures (fix: one info line per failure streak, ServerGroupNetworking.ts:136-140, 159-176) on fabrictest's multicast model, the fabric removal, the reload cases on Device.Restart and the AuxiliaryAccessUpdated admin over CASE. Missing, M4: findings entry \"The Groupcast server has no Listener-only configuration\": \"removes a group a wildcard request empties without the Sender feature\" (the second title of the loop at GroupcastServerTest.ts:358-405, ListenerOnlyRootEndpoint) — the module builds the Groupcast server with Listener, Sender and PerGroup only (GroupcastServer.ts:81-83 as RootEndpoint installs it). Pin lift effbe2151: 3 case(s) added, missing until the lift's Protocol unit ports them.",
+      "snapshotSha": "6fd01d3d2f797d0dac4d160a394d48ce67530f5f"
     },
     {
       "path": "packages/node/test/behaviors/groups/GroupsServerSchemaTest.ts",
@@ -4004,16 +4167,36 @@
       "path": "packages/node/test/behaviors/identify/IdentifyServerTest.ts",
       "status": "partial",
       "go": [
-        "cluster/core:TestParityMatterJS_IdentifyServerTest"
+        "cluster/core:TestParityMatterJS_IdentifyServerTest",
+        "cluster/core:TestParityMatterJS_IdentifyServerCountdown"
       ],
       "missing": [
         "is unsupported on a device type that does not require it",
         "is supported on a device type that requires it",
         "remains locally invocable when withdrawn",
-        "is supported when explicitly implemented"
+        "is supported when explicitly implemented",
+        "stops identifying when the endpoint closes",
+        "stops identifying at close without waiting for a transaction that holds the lock",
+        "stops identifying at close when the start has not finished its commit",
+        "stops identifying when the endpoint resets",
+        "closes without a stop event when not identifying",
+        "resets a stored IdentifyTime to 0 on restart",
+        "resets an IdentifyTime given at construction to 0"
       ],
-      "reason": "The supported cases run over the wire on fabrictest (AcceptedCommandList and the TriggerEffect status); two of them assert the support only. A bridged endpoint's Identify belongs to the endpoint layer (endpoint/materialize.go, core.Identify). Missing: \"is unsupported on a device type that does not require it\" and \"remains locally invocable when withdrawn\", by_design BD-Matter-Identify-TriggerEffectEverywhere (the endpoint's Identify accepts TriggerEffect on every device type, as Apple Home's HAP rebuild invokes it; the wire shows it in every AcceptedCommandList); \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\", M4: findings entry \"TriggerEffect has no host hook\" (their AcceptedCommandList and Success hold on the Go endpoint; the effectTriggered observation has no Go form).",
-      "snapshotSha": "3d6054c75fafade0dc04aa4ffded539afe04fee5"
+      "reason": "The supported cases run over the wire on fabrictest (AcceptedCommandList and the TriggerEffect status); two of them assert the support only. A bridged endpoint's Identify belongs to the endpoint layer (endpoint/materialize.go, core.Identify). Missing: \"is unsupported on a device type that does not require it\" and \"remains locally invocable when withdrawn\", by_design BD-Matter-Identify-TriggerEffectEverywhere (the endpoint's Identify accepts TriggerEffect on every device type, as Apple Home's HAP rebuild invokes it; the wire shows it in every AcceptedCommandList); \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\", M4: findings entry \"TriggerEffect has no host hook\" (their AcceptedCommandList and Success hold on the Go endpoint; the effectTriggered observation has no Go form). Pin lift effbe2151: 19 case(s) added; ten ported on the countdown (cluster/core:TestParityMatterJS_IdentifyServerCountdown), two left as transaction-layer cases, the rest missing.",
+      "snapshotSha": "a168a42c06b5b4c039c69ec3ee3ac99b86c2fc04",
+      "left": [
+        {
+          "it": "triggers an effect that ends a countdown started in the same transaction",
+          "class": "js-runtime-only",
+          "reason": "Needs two commands in one matter.js transaction; the Go server has no multi-command transaction (a command commits when it returns)."
+        },
+        {
+          "it": "reports a new time after a countdown step was refused",
+          "class": "js-runtime-only",
+          "reason": "A refused step is a transaction veto of matter.js; the Go server has no veto that undoes a countdown step."
+        }
+      ]
     },
     {
       "path": "packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts",
@@ -4023,22 +4206,90 @@
         "cluster/levelcontrol:TestParityMatterJS_ColorTemperatureCouplingTest"
       ],
       "missing": [
-        "leaves the color temperature where a later command in the transaction overrides the coupling off"
+        "leaves the color temperature where a later command in the transaction overrides the coupling off",
+        "reports the coupled color temperature at most once per second until the level transition ends",
+        "reports the coupled color temperature when the level transition ends",
+        "reports the coupled color temperature when a stop ends the level transition",
+        "reports the coupled color temperature once when a stop hook stops ${stopsByName ? \"the level transition\" : \"all transitions\"} itself",
+        "reports a color temperature transition at most once per second where an uncoupled level transition ends",
+        "reports the coupled color temperature where a command without transition replaces the level transition",
+        "reports the coupled color temperature at the level transition end with more color control features",
+        "reports the coupled color temperature at most once per second while coupled level transitions replace each other",
+        "leaves the report of a running color temperature transition to its end where the level asks to report it now"
       ],
-      "reason": "Twelve cases run on a fabrictest colour temperature light with matter.js's state (CoupleColorTempToLevelMinMireds 200): the Options attribute and per-command overrides, MoveToLevel, Step and Move, every step of a managed transition, two commands in a row, and a coupling waiting for a ColorControl command in flight (the Go form of a transaction holding the colour temperature). Missing, js-runtime-only: a transaction of several commands committed with its last command's options (matter.js couples once, on the commit; a Go command couples when it commits).",
-      "snapshotSha": "69c2d9e69eb27dae9b1d66804e70de1ea276fce6"
+      "reason": "Twelve cases run on a fabrictest colour temperature light with matter.js's state (CoupleColorTempToLevelMinMireds 200): the Options attribute and per-command overrides, MoveToLevel, Step and Move, every step of a managed transition, two commands in a row, and a coupling waiting for a ColorControl command in flight (the Go form of a transaction holding the colour temperature). Missing, js-runtime-only: a transaction of several commands committed with its last command's options (matter.js couples once, on the commit; a Go command couples when it commits). Pin lift effbe2151: 9 case(s) added, missing until the lift's Light (L) unit ports them.",
+      "snapshotSha": "64c7b5662a10f1aefa1df6eaac808c39f3a7a940"
+    },
+    {
+      "path": "packages/node/test/behaviors/level-control/LevelControlScenesTest.ts",
+      "status": "partial",
+      "go": [
+        "cluster/levelcontrol:TestSceneRecallAtTheCurrentLevel"
+      ],
+      "missing": [
+        "moves the level over the scene transition time",
+        "reaches the scene level when the scene also turns the device off at the end of the transition"
+      ],
+      "reason": "Pin lift effbe2151: a recalled scene stops a transition away from the scene level and leaves an off device off when it holds the current level (cluster/levelcontrol:TestSceneRecallAtTheCurrentLevel); the other two cases are missing.",
+      "snapshotSha": "d22db72aed1e997f8e2e743bd1a7dc84493bf7ae"
     },
     {
       "path": "packages/node/test/behaviors/level-control/LevelControlServerTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "cluster/transition:TestStepCadenceRoundingAndFinish",
         "cluster/transition:TestRemainingTimeReportsOnCommandChanges",
         "cluster/levelcontrol:TestExecuteIfOff",
-        "cluster/levelcontrol:TestParityMatterJS_LevelControlServerTest"
+        "cluster/levelcontrol:TestParityMatterJS_LevelControlServerTest",
+        "cluster/levelcontrol:TestStepMoveAndStartup",
+        "cluster/levelcontrol:TestOnOffCouplingOfTheLevel",
+        "cluster/levelcontrol:TestOnOffWithoutTheOOFeature",
+        "cluster/levelcontrol:TestNewServerCouplesToOnOffWithoutTheFeature"
       ],
-      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval.",
-      "snapshotSha": "c4c832ba7be66a2791359e7f09d450a963403e46"
+      "missing": [
+        "takes the requested time moving up",
+        "takes the OnOffTransitionTime where the command gives no transition time",
+        "steps down over the transition time",
+        "steps up with OnOff over the transition time",
+        "ends a move at its exact time where the time is no multiple of the step interval",
+        "ends a running transition on a command to the level the state holds",
+        "reports the end of a transition that a command without transition time replaces",
+        "reports the end of a transition that a command shorter than a second replaces",
+        "stops the transition on Stop",
+        "ends a transition when the feedback reaches the target",
+        "keeps waiting when the feedback differs from the target",
+        "ends a waiting transition on a command to the level the state holds",
+        "starts the timer again on a new command while waiting",
+        "ends a waiting transition on Stop",
+        "reports the end of a transition that MoveToLevelWithOnOff replaces while the device is off",
+        "stays off after an Off command during a MoveToLevelWithOnOff transition",
+        "reports a remaining time of zero when an Off command stops a running transition",
+        "reports the remaining time of a transition that starts in the transaction that stopped the last one",
+        "calls a handleOnOffChange override only for OnOff changes that no level command made",
+        "sets GlobalSceneControl when MoveToLevelWithOnOff turns the device on",
+        "calls an off() override that leaves OnOff unchanged once",
+        "sets OnTime to 0 when MoveToLevelWithOnOff turns the device off",
+        "executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off",
+        "executes MoveToLevel while the On/Off cluster of the endpoint is on",
+        "ignores Move, Step and Stop while the On/Off cluster of the endpoint is off",
+        "turns the On/Off cluster off with MoveToLevelWithOnOff to the minimum level",
+        "does not apply OnLevel when MoveToLevelWithOnOff turns the On/Off cluster on",
+        "answers ${command} with FAILURE naming the null CurrentLevel",
+        "answers ${command} with rate ${rate} with FAILURE while CurrentLevel is null",
+        "sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null",
+        "sets the level at once on MoveToLevelWithOnOff while CurrentLevel is null, also with an OnLevel",
+        "sets the level at once on scene recall with a transition time while CurrentLevel is null",
+        "completes a command only after applyUpdates resolves",
+        "fails a command with the error of a rejecting applyUpdates",
+        "turns on and sets the level at once on MoveToLevelWithOnOff while CurrentLevel is null",
+        "turns off on MoveToLevelWithOnOff to MinLevel while CurrentLevel is null",
+        "rejects rate 0 on ${command} with INVALID_COMMAND before the null CurrentLevel check",
+        "applies StartUpCurrentLevel 0 as MinLevel",
+        "applies an in-range StartUpCurrentLevel unchanged",
+        "keeps CurrentLevel when StartUpCurrentLevel is null"
+      ],
+      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only).",
+      "snapshotSha": "35f1ce84d4fbc17700ec9dfbf97224daa5779b2a"
     },
     {
       "path": "packages/node/test/behaviors/level-control/OnOffCouplingTest.ts",
@@ -4049,10 +4300,11 @@
         "cluster/levelcontrol:TestParityMatterJS_OnOffCouplingTest"
       ],
       "missing": [
-        "lifts the on/off coupling block when its transaction rolls back"
+        "applies OnLevel to an OnOff change that follows a rolled back level command in the same transaction",
+        "keeps the commanded level when MoveToLevelWithOnOff turns the device on with an OnLevel"
       ],
-      "reason": "The four switching cases are ported locally and the committed-level-change case on a fabrictest light (the switch-on is the host's OnOff.SetOnOff, which applies OnLevel; the command's transition starts from there). Missing, js-runtime-only: a transaction the caller abandons after the command (rollback); a Go command commits when it returns.",
-      "snapshotSha": "189a9755de998ba24ad323fcb6a783e2597842da"
+      "reason": "The four switching cases are ported locally and the committed-level-change case on a fabrictest light (the switch-on is the host's OnOff.SetOnOff, which applies OnLevel; the command's transition starts from there). Missing, js-runtime-only: a transaction the caller abandons after the command (rollback); a Go command commits when it returns. Pin lift effbe2151: 2 case(s) added, missing until the lift's Light (L) unit ports them; matter.js removed or renamed \"lifts the on/off coupling block when its transaction rolls back\"; \"holds the on/off coupling block through a committed level change\".",
+      "snapshotSha": "df38d01b59498ee88eaf48f9266be48f9bf64c36"
     },
     {
       "path": "packages/node/test/behaviors/level-control/RemainingTimeTest.ts",
@@ -4114,6 +4366,12 @@
       ],
       "reason": "Missing, by_design BD-Matter-Measurement-StatedRange: the Go measurement servers project a host reading and state the range of the attribute's encoding (TemperatureMeasurement -27315 to 32766, RelativeHumidity 0 to 10000, Illuminance 1 to 0xFFFE, Pressure 0 to 32766, Flow its constants; L01-D06, L01-D07) where matter.js leaves MinMeasuredValue and MaxMeasuredValue null; no host states a range, so there is no bound to refuse, and a reading beyond the stated range is saturated into it (the two Go tests named), where matter.js refuses the state change.",
       "snapshotSha": "770e0af190627889e1c3c04ef28d1b188d40d530"
+    },
+    {
+      "path": "packages/node/test/behaviors/mode-select/ModeSelectServerTest.ts",
+      "status": "planned",
+      "reason": "Pin lift effbe2151 (#5071): ModeSelect's stored CurrentMode, StartUpMode and OnMode at startup and on write; the lift's Device-rest unit (M) decides it against BD-Matter-ModeSelect-HostOwnsTheMode in cluster/modeselect.",
+      "snapshotSha": "a392842d98d944a8492c9d9a0a7455144b1c6820"
     },
     {
       "path": "packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts",
@@ -4206,7 +4464,15 @@
         "controller/internal/updates:TestManagerDelegatedOfferParity",
         "controller/internal/updates:TestManagerConsentRequiredOverrideParity",
         "controller/internal/updates:TestManagerProductCheckQueuesParity",
-        "controller/internal/updates:TestManagerStoredImageSelectionParity"
+        "controller/internal/updates:TestManagerStoredImageSelectionParity",
+        "cluster/core:TestOTAProviderRefusesARequestorAfterAnOfferParity",
+        "cluster/core:TestOTAProviderDownloadsTheOfferedImageToTwoRequestorsAtTheSameTimeParity",
+        "cluster/core:TestOTARequestor_BDXDownloadOverMaxDownloadSizeEndsWithoutRetry",
+        "cluster/core:TestOTARequestor_BDXDownloadOfExactlyMaxDownloadSize",
+        "cluster/core:TestOTARequestor_BDXDownloadProviderLengthTooLargeIsRetried",
+        "cluster/core:TestOTARequestor_MaxDownloadSizeValidated",
+        "cluster/core:TestOTARequestorHTTPS_ImageOfExactlyMaxDownloadSize",
+        "cluster/core:TestOTARequestorHTTPS_SizeCap"
       ],
       "missing": [
         "OTA reboot: closes older sessions and does not re-subscribe a device that feeds its subscription",
@@ -4254,7 +4520,6 @@
         "keeps the queued update and its consent when an offer of a lower version is cancelled or does not take",
         "ignores a late Done of a completed update while the next update of the node runs",
         "reports a failed update again when it fails after a new consent for its version",
-        "what (table at OtaTest.ts:5061: fails an applying update when its node queries again with a lower version, and three more rows)",
         "keeps an update in progress with its ended attempt when the controller goes offline and online, failed ${failed}",
         "links an update that followed an ended attempt to the next answered offer of the node, failed ${failed}",
         "resets an update that followed an ended attempt when the stall check finds no new attempt, failed ${failed}",
@@ -4280,8 +4545,8 @@
         "answers ${what}",
         "refuses a forced update to a version below the one the node runs, without changing anything"
       ],
-      "reason": "The requestor's cases run on two fabrictest devices of one site, the Go provider being a node's (node/ota_parity_matterjs_test.go): the update through download, apply and NotifyUpdateApplied after the restart into the new version, the restart from storage into the new and the previous version, the failed apply, no query while applying, the announcement during a running query (fix: handled once the query ended, OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582) and the Busy describe. The provider's answers run on the provider (cluster/core/ota_provider_parity_matterjs_test.go): the apply without consent, the update-token rules (fix: OtaSoftwareUpdateProviderServer.ts:417-430, :444-464), the apply delay on the wire, queryImage cases A, B (the provider's half) and C, and Done clearing the consent. The controller's SoftwareUpdateManager (controller/softwareupdate, brief CM §1) runs the push end to end on a site (controller/ota_e2e_test.go, controller/ota_parity_matterjs_test.go: transfer options, the queued path, no requestor, the cancel by removing the consent with a requestor that cannot consent) and its queue cases on its own state, as matter.js sets su.internal.updateQueue directly (controller/softwareupdate/manager_parity_matterjs_test.go: Cancelled reset, the stall during the apply delay, the failed apply on startUp, the startUp suppression, the outcome after the resubscription, the test-image cleanup). Go cannot express a negative, fractional or NaN block size or a NaN delay; those invalid-option cases are the type's. Phase 32: the inbound report's session, the armer's failed-apply and node-gone cases, the BDX liveness of the manager and the provider's transfer entry (controller:TestOTAReportAnnouncesItsSessionParity, controller/internal/updates:TestManager*Parity, cluster/core:TestParityMatterJS_OTAProviderTransferKeepsEntryAlive). Missing: the two reboot cases (Mechanism A/B, OtaTest.ts:706-890) — they assert the controller-side RebootResubscribeArmer (RebootResubscribeArmer.ts at 862ad75f), not the device: matter.js's device only sets its BasicInformation softwareVersion across stop/start (:783-785, :874-876), which the Go device already reports after its restart into the new version (node:TestOtaParityMatterJS); what is missing is the controller seeing the returning device's own (non-initiator) session — the Go armer is fed through the peer set (controller/ota.go sessionAdded), and the NotifyUpdateApplied session reaches the controller's own node (BD-Matter-OwnNode-SeparateIdentity), whose sessions the armer is not fed, nor does the controller publish an operational record a device could re-establish its subscription to; only the return-timeout backstop runs (seam wave, issue #396: no device-side image/version feed unblocks them). Pin lift b25ed960: matter.js rewrote the provider and manager flow around update attempts (#4826); the 103 cases it added are open, units P4-C (attempts, admission, apply and notify) and P5-A (the manager's policy), and the cases ported before are re-read against the new bodies by P4-C's pre-read. Pin lift b25ed960, wave P4b (unit C, owner decision 435): the provider's apply table, admission table, consent while querying and NotifyUpdateApplied run on the default manager (cluster/core:TestParityMatterJS_OTAProviderApplyTable, …Admission, …ConsentWhileQuerying, …UpdateApplied, replacing …ApplyConsentAndToken, …QueryInProgress, …DoneClearsConsent), and the manager's half — consent removal, admission row 2 and the failing cancel, the startUp suppression, the NotifyUpdateApplied branches, the failed apply on startUp, the delegation switch — on controller/softwareupdate's manager (TestManager…Parity, controller:TestOTADelegatesConsentOnlyWhenOnParity); thirteen cases leave missing. Pin lift b25ed960, wave P5 (unit A, decision 292): the queue's phases, the failed consent with its 24-hour expiry, #retarget, the abortable announcement, the consent tables, the exact offer and dropUndeliverableUpdate run on controller/softwareupdate's manager (TestManagerQueuePhasesParity, …OfferParity, …ApplyOfTheTokenParity — with OtaTest.ts:1873 now on a consent held and dropped without RemoveConsent —, …AdmitsANewQueryOfANodeWithARunningAttemptParity with stillLinked on all seven rows of OtaTest.ts:5539, …DelegatedOfferParity, …ConsentRequiredOverrideParity, …BDXCancelOfRemovedConsentsParity, …RemovedConsentDisarmsParity, …ProductCheckQueuesParity). P5-A2: the stored-image selection rows (OtaTest.ts:3591, :3613, :3709, :3726) are ported on the manager rig (controller/internal/updates:TestManagerStoredImageSelectionParity): the update check and the QueryImage answer select through one helper as findApplicable. Missing: the two cases of OtaTest.ts:5122 (the controller stops and starts; Go's Manager is terminal after Close; the offline half is TestManagerQueuePhasesParity/keeps an update in progress with its ended attempt when the manager goes offline); the other missing cases are not ported yet.",
-      "snapshotSha": "35c61e6a697fb2570f2623fb5675fc88673d1ddb"
+      "reason": "The requestor's cases run on two fabrictest devices of one site, the Go provider being a node's (node/ota_parity_matterjs_test.go): the update through download, apply and NotifyUpdateApplied after the restart into the new version, the restart from storage into the new and the previous version, the failed apply, no query while applying, the announcement during a running query (fix: handled once the query ended, OtaSoftwareUpdateRequestorServer.ts:376-420, :568-582) and the Busy describe. The provider's answers run on the provider (cluster/core/ota_provider_parity_matterjs_test.go): the apply without consent, the update-token rules (fix: OtaSoftwareUpdateProviderServer.ts:417-430, :444-464), the apply delay on the wire, queryImage cases A, B (the provider's half) and C, and Done clearing the consent. The controller's SoftwareUpdateManager (controller/softwareupdate, brief CM §1) runs the push end to end on a site (controller/ota_e2e_test.go, controller/ota_parity_matterjs_test.go: transfer options, the queued path, no requestor, the cancel by removing the consent with a requestor that cannot consent) and its queue cases on its own state, as matter.js sets su.internal.updateQueue directly (controller/softwareupdate/manager_parity_matterjs_test.go: Cancelled reset, the stall during the apply delay, the failed apply on startUp, the startUp suppression, the outcome after the resubscription, the test-image cleanup). Go cannot express a negative, fractional or NaN block size or a NaN delay; those invalid-option cases are the type's. Phase 32: the inbound report's session, the armer's failed-apply and node-gone cases, the BDX liveness of the manager and the provider's transfer entry (controller:TestOTAReportAnnouncesItsSessionParity, controller/internal/updates:TestManager*Parity, cluster/core:TestParityMatterJS_OTAProviderTransferKeepsEntryAlive). Missing: the two reboot cases (Mechanism A/B, OtaTest.ts:706-890) — they assert the controller-side RebootResubscribeArmer (RebootResubscribeArmer.ts at 862ad75f), not the device: matter.js's device only sets its BasicInformation softwareVersion across stop/start (:783-785, :874-876), which the Go device already reports after its restart into the new version (node:TestOtaParityMatterJS); what is missing is the controller seeing the returning device's own (non-initiator) session — the Go armer is fed through the peer set (controller/ota.go sessionAdded), and the NotifyUpdateApplied session reaches the controller's own node (BD-Matter-OwnNode-SeparateIdentity), whose sessions the armer is not fed, nor does the controller publish an operational record a device could re-establish its subscription to; only the return-timeout backstop runs (seam wave, issue #396: no device-side image/version feed unblocks them). Pin lift b25ed960: matter.js rewrote the provider and manager flow around update attempts (#4826); the 103 cases it added are open, units P4-C (attempts, admission, apply and notify) and P5-A (the manager's policy), and the cases ported before are re-read against the new bodies by P4-C's pre-read. Pin lift b25ed960, wave P4b (unit C, owner decision 435): the provider's apply table, admission table, consent while querying and NotifyUpdateApplied run on the default manager (cluster/core:TestParityMatterJS_OTAProviderApplyTable, …Admission, …ConsentWhileQuerying, …UpdateApplied, replacing …ApplyConsentAndToken, …QueryInProgress, …DoneClearsConsent), and the manager's half — consent removal, admission row 2 and the failing cancel, the startUp suppression, the NotifyUpdateApplied branches, the failed apply on startUp, the delegation switch — on controller/softwareupdate's manager (TestManager…Parity, controller:TestOTADelegatesConsentOnlyWhenOnParity); thirteen cases leave missing. Pin lift b25ed960, wave P5 (unit A, decision 292): the queue's phases, the failed consent with its 24-hour expiry, #retarget, the abortable announcement, the consent tables, the exact offer and dropUndeliverableUpdate run on controller/softwareupdate's manager (TestManagerQueuePhasesParity, …OfferParity, …ApplyOfTheTokenParity — with OtaTest.ts:1873 now on a consent held and dropped without RemoveConsent —, …AdmitsANewQueryOfANodeWithARunningAttemptParity with stillLinked on all seven rows of OtaTest.ts:5539, …DelegatedOfferParity, …ConsentRequiredOverrideParity, …BDXCancelOfRemovedConsentsParity, …RemovedConsentDisarmsParity, …ProductCheckQueuesParity). P5-A2: the stored-image selection rows (OtaTest.ts:3591, :3613, :3709, :3726) are ported on the manager rig (controller/internal/updates:TestManagerStoredImageSelectionParity): the update check and the QueryImage answer select through one helper as findApplicable. Missing: the two cases of OtaTest.ts:5122 (the controller stops and starts; Go's Manager is terminal after Close; the offline half is TestManagerQueuePhasesParity/keeps an update in progress with its ended attempt when the manager goes offline); the other missing cases are not ported yet. Pin lift effbe2151: 9 case(s) added; ported: the requestor refused after an offer, two requestors at once, the admission table and the maxDownloadSize cases (cluster/core OTA provider and requestor tests, controller/internal/updates:TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity); the rest missing.",
+      "snapshotSha": "fc70ac0a28bcdaf9af02251b676636cb101a82f1"
     },
     {
       "path": "packages/node/test/behaviors/power-source/PowerSourceServerTest.ts",
@@ -4368,8 +4633,8 @@
       "missing": [
         "accepts an attribute whose atomic quality is inherited from the element it overrides"
       ],
-      "reason": "BeginWrite's command-level and per-attribute answers, the timeout and the BUSY of a write another peer holds run over the wire on fabrictest (a second peer is a second controller on its own fabric, the PASE peer a PASE session). The five CommitWrite cases of more than one attribute run in the package on a thermostat serving Presets and Schedules (MatterScheduleConfiguration, mirrored from matter.js behind its forward feature, BD-chip-Thermostat-Schedules): the values are staged through the server's write, the Schedules value the write refuses (TransitionTime 1440) on the atomic-write state as matter.js's stageAs does; Missing: the inherited-quality case, js-runtime-only: a TypeScript schema extension of a behavior class (the atomic quality is the generated definition's). Pin lift b25ed960 (P3-A): the Schedules write of another peer answers INVALID_IN_STATE, ported over the wire; \"validates an attribute once the other pending attributes are staged\" is the Presets $AtomicChanged check (atomicChanged) reading the unit's staged Schedules (AtomicWriteHandler.ts:314-320).",
-      "snapshotSha": "e882508aae38b841836b9613c77edf511dcba27a"
+      "reason": "BeginWrite's command-level and per-attribute answers, the timeout and the BUSY of a write another peer holds run over the wire on fabrictest (a second peer is a second controller on its own fabric, the PASE peer a PASE session). The five CommitWrite cases of more than one attribute run in the package on a thermostat serving Presets and Schedules (MatterScheduleConfiguration, mirrored from matter.js behind its forward feature, BD-chip-Thermostat-Schedules): the values are staged through the server's write, the Schedules value the write refuses (TransitionTime 1440) on the atomic-write state as matter.js's stageAs does; Missing: the inherited-quality case, js-runtime-only: a TypeScript schema extension of a behavior class (the atomic quality is the generated definition's). Pin lift b25ed960 (P3-A): the Schedules write of another peer answers INVALID_IN_STATE, ported over the wire; \"validates an attribute once the other pending attributes are staged\" is the Presets $AtomicChanged check (atomicChanged) reading the unit's staged Schedules (AtomicWriteHandler.ts:314-320). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "358cbb88a8a1db218eb4950d6d02d4e76a406b74"
     },
     {
       "path": "packages/node/test/behaviors/thermostat/AtomicWriteStateTest.ts",
@@ -4386,6 +4651,9 @@
       "go": [
         "cluster/thermo:TestParityMatterJS_PresetsAtomicWriteTest"
       ],
+      "missing": [
+        "keeps a built-in preset that a write sends with a null builtIn"
+      ],
       "left": [
         {
           "it": "refuses a commit whose settled presets an observer stripped the handle from",
@@ -4393,11 +4661,8 @@
           "reason": "the case rewrites the presets in flight from an application observer on persistedPresets$Changing, matter.js's behavior-state observer; the Go server has no such observer — a Go host refuses presets through its PresetStore (owner verdict, issue #396)"
         }
       ],
-      "reason": "BeginWrite, the chunked Presets write, CommitWrite and RollbackWrite run over the wire on a commissioned fabrictest pair, the controller's cache being its Presets subscription and the device's announcements the server's OnMatterAttributesChanged. Left, js-runtime-only: an application observer on persistedPresets$Changing rewriting the presets in flight, a seam the Go server does not have (the host refuses through its PresetStore).",
-      "snapshotSha": "8892977012c8e4877f91491f776168d16d0057d0",
-      "missing": [
-        "keeps a built-in preset that a write sends with a null builtIn"
-      ]
+      "reason": "BeginWrite, the chunked Presets write, CommitWrite and RollbackWrite run over the wire on a commissioned fabrictest pair, the controller's cache being its Presets subscription and the device's announcements the server's OnMatterAttributesChanged. Left, js-runtime-only: an application observer on persistedPresets$Changing rewriting the presets in flight, a seam the Go server does not have (the host refuses through its PresetStore). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "56d3adc2c8261da1ca23e0fb64487b305f70cf8d"
     },
     {
       "path": "packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts",
@@ -4405,8 +4670,8 @@
       "go": [
         "cluster/thermo:TestParityMatterJS_PresetsConfigurationTest"
       ],
-      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; a behavior type's defaults and an endpoint's options are one ThermostatConfig.Presets in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E).",
-      "snapshotSha": "fb72a0040647a9a7782d0d01d88cc89948e88902",
+      "reason": "The remote case runs over the wire on a commissioned fabrictest pair, the local ones on a fabrictest device with SetPresets inside Device.Act; a behavior type's defaults and an endpoint's options are one ThermostatConfig.Presets in Go. Pin lift b25ed960 (#4467): a start with more stored presets than NumberOfPresets raises the limit, ported (P1-E). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "fac0229f080b6b028028b698f1b9073e7eb60e7a",
       "left": [
         {
           "it": "seeds from configuration, not from presets a device stored before the accessor existed",
@@ -4474,8 +4739,8 @@
           "reason": "an application observer on persistedSchedules$Changing that rewrites the value in flight, matter.js's behavior-state observer; the Go server has no such seam"
         }
       ],
-      "reason": "Every other case runs over the wire on fabrictest (BeginWrite, the write as REPLACE-ALL plus ADDs, CommitWrite/RollbackWrite); the write a matter.js client rejects is the WriteStatuses entry with that status; the controller's cache is a subscription; the helpers of schedule-helpers.ts are schedule_helpers_parity_matterjs_test.go (newScheduleTransition, newSchedule, schedulesConfig, heatingOnlySchedulesConfig, recordThermostatChanges). Left, js-runtime-only: an application observer on persistedSchedules$Changing that rewrites the value in flight, matter.js's behavior-state observer; the Go server has no such seam. Pin lift b25ed960, unit P3-A (#4467, decision 291).",
-      "snapshotSha": "659f2c7143dfb65ee702d5fdf47412b872e717dc"
+      "reason": "Every other case runs over the wire on fabrictest (BeginWrite, the write as REPLACE-ALL plus ADDs, CommitWrite/RollbackWrite); the write a matter.js client rejects is the WriteStatuses entry with that status; the controller's cache is a subscription; the helpers of schedule-helpers.ts are schedule_helpers_parity_matterjs_test.go (newScheduleTransition, newSchedule, schedulesConfig, heatingOnlySchedulesConfig, recordThermostatChanges). Left, js-runtime-only: an application observer on persistedSchedules$Changing that rewrites the value in flight, matter.js's behavior-state observer; the Go server has no such seam. Pin lift b25ed960, unit P3-A (#4467, decision 291). Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "954601fc146aee5a3718a853340c5c36b65c42b7"
     },
     {
       "path": "packages/node/test/behaviors/thermostat/SchedulesConfigurationTest.ts",
@@ -4505,8 +4770,8 @@
           "reason": "plants a value under the attribute's pre-accessor key of matter.js's behavior storage; the Go server never stored schedules anywhere but behind its SchedulePort"
         }
       ],
-      "reason": "The configured schedules and ScheduleTypes are ThermostatConfig's, held to the write rules at start; the remote case runs over the wire on a commissioned fabrictest pair; the helpers of schedule-helpers.ts are schedule_helpers_parity_matterjs_test.go (newScheduleTransition, newSchedule, schedulesConfig, heatingOnlySchedulesConfig, recordThermostatChanges). \"validates a local write when the application configured no schedules\" is adapted: its first refusal is a content rule (a transition SystemMode equal to the schedule's), not NOT_FOUND, because the host's SetSchedules is not held to the lifecycle rules (BD-Thermostat-HostSchedules); the NOT_FOUND-before-count order (ThermostatServer.ts:2728-2734 before :2793) has no test of its own on the Matter path (a controller's ADDs validate one by one). Missing: the two restarts on stored schedules. Pin lift b25ed960 (P3-A): the Go server keeps schedules in memory or behind the host's SchedulePort; persisting them is a unit of its own (coordinator decision C-7). Pin lift db91886c (P1-F, #5044): matter.js deleted \"refuses to start\" with the forward gate; the extension BD-chip-Thermostat-Schedules is retired.",
-      "snapshotSha": "7fb1a234546a54cf25d228829c49307532d58d5e"
+      "reason": "The configured schedules and ScheduleTypes are ThermostatConfig's, held to the write rules at start; the remote case runs over the wire on a commissioned fabrictest pair; the helpers of schedule-helpers.ts are schedule_helpers_parity_matterjs_test.go (newScheduleTransition, newSchedule, schedulesConfig, heatingOnlySchedulesConfig, recordThermostatChanges). \"validates a local write when the application configured no schedules\" is adapted: its first refusal is a content rule (a transition SystemMode equal to the schedule's), not NOT_FOUND, because the host's SetSchedules is not held to the lifecycle rules (BD-Thermostat-HostSchedules); the NOT_FOUND-before-count order (ThermostatServer.ts:2728-2734 before :2793) has no test of its own on the Matter path (a controller's ADDs validate one by one). Missing: the two restarts on stored schedules. Pin lift b25ed960 (P3-A): the Go server keeps schedules in memory or behind the host's SchedulePort; persisting them is a unit of its own (coordinator decision C-7). Pin lift db91886c (P1-F, #5044): matter.js deleted \"refuses to start\" with the forward gate; the extension BD-chip-Thermostat-Schedules is retired. Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "9105a48de3008e1e1608bc902db52501095214dd"
     },
     {
       "path": "packages/node/test/behaviors/thermostat/SchedulesLocalWriteTest.ts",
@@ -4628,9 +4893,13 @@
     },
     {
       "path": "packages/node/test/behaviors/thermostat/ThermostatSuggestionsTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "cluster/thermo:TestParityMatterJS_ThermostatSuggestionsTest"
+      ],
+      "missing": [
+        "uses the host clock also when a TimeSynchronization cluster on the node has no UTCTime",
+        "accepts a change of UTCTime while a transaction holds the thermostat"
       ],
       "left": [
         {
@@ -4719,8 +4988,8 @@
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: the Matter time port carries whole epoch seconds, so the timer fires within the due second, under one second late and never early (coordinator decision C-10)"
         }
       ],
-      "reason": "The server runs on the fake clock with the Matter time attached as a node attaches its own: matter.js's application `set` is SetAttributes, `reevaluate` MatterTimeChanged, a `command: true` call MatterInvoke; the two controller describes run over a commissioned fabrictest pair. overriddenSuggestionId is not served, so the cases read the override through ThermostatSuggestionNotFollowingReason. The templated its run once per expansion; the two orders of one transaction are one SetAttributes (a Go map has no order). 74 of 91 cases ported (P1-E, #4993; P2-G: the stored list and override through ThermostatConfig.SuggestionStore over a memstore shared across the restart, the application's write through SetAttributes, its activation through ActivatePreset; chip's suggestions_chip_test.go retired, its chip-only cases kept in suggestions_tc_tstat_4_3_test.go). The restart cases read overriddenSuggestionId from the store; \"sets up the endpoint when it is added to a node that is online\" attaches the Matter time as the node does for each topology (node/matter_time.go) and does not assert LocalTemperature, which the Go start does not take.",
-      "snapshotSha": "3439897dea94cb7b4e5b5d1f591a75d1c65fd76f"
+      "reason": "The server runs on the fake clock with the Matter time attached as a node attaches its own: matter.js's application `set` is SetAttributes, `reevaluate` MatterTimeChanged, a `command: true` call MatterInvoke; the two controller describes run over a commissioned fabrictest pair. overriddenSuggestionId is not served, so the cases read the override through ThermostatSuggestionNotFollowingReason. The templated its run once per expansion; the two orders of one transaction are one SetAttributes (a Go map has no order). 74 of 91 cases ported (P1-E, #4993; P2-G: the stored list and override through ThermostatConfig.SuggestionStore over a memstore shared across the restart, the application's write through SetAttributes, its activation through ActivatePreset; chip's suggestions_chip_test.go retired, its chip-only cases kept in suggestions_tc_tstat_4_3_test.go). The restart cases read overriddenSuggestionId from the store; \"sets up the endpoint when it is added to a node that is online\" attaches the Matter time as the node does for each topology (node/matter_time.go) and does not assert LocalTemperature, which the Go start does not take. Pin lift effbe2151: 2 case(s) added, missing until the lift's P0 (Thermostat) unit ports them; matter.js removed or renamed \"uses the UTCTime of a TimeSynchronization cluster on the node\".",
+      "snapshotSha": "c42cae33866f34b09baebdc0072958aee86914a6"
     },
     {
       "path": "packages/node/test/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsProvisionalTest.ts",
@@ -4965,6 +5234,13 @@
       "snapshotSha": "7397dbb06c5a67d305e680fdb054c6a1be4752d6"
     },
     {
+      "path": "packages/node/test/endpoint/properties/CommandsTest.ts",
+      "status": "excluded",
+      "class": "js-runtime-only",
+      "reason": "Endpoint.commands, the TypeScript local invoker: a throwing command rejects instead of throwing, rolled back once; local-API plumbing with no Go counterpart, as BehaviorsTest.ts.",
+      "snapshotSha": "26c0b87efaa20f53f085de5ebd8e7e2d16fbd007"
+    },
+    {
       "path": "packages/node/test/endpoint/properties/PartsTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
@@ -5010,7 +5286,8 @@
         "im:TestGroupWriteSuppressResponsePresenceFromTheDecoder",
         "node:TestInteractionProtocolParityMatterJS",
         "node:TestWildcardPathFlagsParityMatterJS",
-        "bridge:TestRequestWithoutFlagsParityMatterJS"
+        "bridge:TestRequestWithoutFlagsParityMatterJS",
+        "bridge:TestEmptyWriteRequestAnsweredFailureParityMatterJS"
       ],
       "missing": [
         "does not answer the subscriber's error status for the initial report with a status",
@@ -5037,8 +5314,8 @@
           "reason": "matter.js log-line text of a unicast invoke"
         }
       ],
-      "reason": "The version filters, path ceilings, wildcard writes, the timed-interaction gates and the invoke-batch checks are covered on the Go IM paths; chunked-write holds, group dispatch, response chunking and the remaining read/subscribe cases are not ported case by case. Pin lift b25ed960: under SuppressResponse no InvokeResponse is sent also when a CommandDataIB was produced (#5011, P1-C; findings F-b25ed960-6 closed); the two held-response cases it replaces are gone upstream and from the Go subtests, and the suppressed cases (command throws, only a status, a CommandDataIB) are ported. Pin lift db91886c (#5047, P1-A): a Write without TimedRequest and an Invoke without SuppressResponse and TimedRequest are processed and answered (bridge, over the secure receive path), and a group write without SuppressResponse counts it as true — written and unanswered, refused when chunked — while an explicit false is refused (im, on HandleGroupWrite and from the decoder).",
-      "snapshotSha": "1222a615f3e682803d4882932b3c79456416611b"
+      "reason": "The version filters, path ceilings, wildcard writes, the timed-interaction gates and the invoke-batch checks are covered on the Go IM paths; chunked-write holds, group dispatch, response chunking and the remaining read/subscribe cases are not ported case by case. Pin lift b25ed960: under SuppressResponse no InvokeResponse is sent also when a CommandDataIB was produced (#5011, P1-C; findings F-b25ed960-6 closed); the two held-response cases it replaces are gone upstream and from the Go subtests, and the suppressed cases (command throws, only a status, a CommandDataIB) are ported. Pin lift db91886c (#5047, P1-A): a Write without TimedRequest and an Invoke without SuppressResponse and TimedRequest are processed and answered (bridge, over the secure receive path), and a group write without SuppressResponse counts it as true — written and unanswered, refused when chunked — while an explicit false is refused (im, on HandleGroupWrite and from the decoder). Pin lift effbe2151: the one added case is ported (bridge:TestEmptyWriteRequestAnsweredFailureParityMatterJS).",
+      "snapshotSha": "261702022d50053c420ba79073b0bb43dd969a6e"
     },
     {
       "path": "packages/node/test/endpoint/server/ProtocolServiceTest.ts",
@@ -5682,8 +5959,8 @@
         "client/interaction:TestWriteChunksLists",
         "controller/client:TestClientChunkedWriteParity"
       ],
-      "reason": "The six cases on fabrictest against the module's device (a light with a UserLabel; a datagram larger than one UDP message dropped and recorded, as the matter.js test intercepts it): the 50-label list chunked and whole, a matching data version in one message and across chunks, a stale one rejected on every entry, small values whose statuses do not fit one WriteResponse (fix: sendWriteCommand and #chunkWriteRequest, InteractionMessenger.ts:1269-1450 at 862ad75f; client/interaction write_chunk.go).",
-      "snapshotSha": "92a0a9c188df808ee51a8c7f0c402072bc4efdc1"
+      "reason": "The six cases on fabrictest against the module's device (a light with a UserLabel; a datagram larger than one UDP message dropped and recorded, as the matter.js test intercepts it): the 50-label list chunked and whole, a matching data version in one message and across chunks, a stale one rejected on every entry, small values whose statuses do not fit one WriteResponse (fix: sendWriteCommand and #chunkWriteRequest, InteractionMessenger.ts:1269-1450 at 862ad75f; client/interaction write_chunk.go). Pin lift effbe2151: the one added case is ported (controller/client:TestClientChunkedWriteParity, subtest).",
+      "snapshotSha": "7d49f82e5f15c08b2be2cc0c0cc7fb3e54f2dc4d"
     },
     {
       "path": "packages/node/test/node/ClientConnectivityTest.ts",
@@ -6674,6 +6951,15 @@
       "snapshotSha": "34afabb9dde56c1791bc10911a35e1457c90e508"
     },
     {
+      "path": "packages/node/test/node/PasePairingTimeoutTest.ts",
+      "status": "ported",
+      "go": [
+        "bridge:TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged"
+      ],
+      "reason": "The pairing is free after the 60 s timeout when the initiator never acknowledges (bridge:TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged), the file's one case. Pin lift effbe2151 (#5110).",
+      "snapshotSha": "80c8429fad33d4ba5a6bc649603e7989ca431e13"
+    },
+    {
       "path": "packages/node/test/node/PeerBehaviorTest.ts",
       "status": "partial",
       "go": [
@@ -6686,10 +6972,11 @@
         "distinguishes shapes that differ only in revision",
         "shares a behavior with a peer that reports the standard revision",
         "exposes an obsolete attribute the peer reports",
-        "returns a peer behavior as it is"
+        "returns a peer behavior as it is",
+        "uses the revision the peer sent as the default"
       ],
-      "reason": "The analysis of a discovered shape into a client.Cluster — readiness from a well-formed AttributeList, an ID that is no legal MEI, unknown attribute names, the revision the peer sent (known, beyond the model, unknown cluster), a listed or unlisted deprecated attribute — runs on the cluster's input (controller/client:TestPeerBehaviorDiscoveredParity). The conformance of a peer cluster's attributes runs on the same input: client.Cluster.Supports judges a listed attribute by its conformance under the peer's features and revision, a deprecated one counting as optional (fix: supportOverrideOf, PeerBehavior.ts:381-397, applicabilityFor's deprecatedIsOptional, Conformance.ts:985-987 at 862ad75f) — a disallowed attribute and one its features exclude before a trailing D stay out, one the features make mandatory is in; client.Cluster.Revision is the model's when the peer reports none (fix: PeerBehavior.ts:426-434; 1 for an unknown cluster). Missing: the behavior class itself and its identity (fingerprint cache, a known shape returned as it is, two shapes that differ only in revision; BD-Matter-ClientNode-NoGeneratedTypes); a custom matter model handed with the shape (CustomIllegalMei, RevGated, WithObsolete), and with it the revision-gated element validated against the peer's revision or left to the peer on a client write.",
-      "snapshotSha": "8961944aa01eadac0d0e2ae2857d58cc52396b73"
+      "reason": "The analysis of a discovered shape into a client.Cluster — readiness from a well-formed AttributeList, an ID that is no legal MEI, unknown attribute names, the revision the peer sent (known, beyond the model, unknown cluster), a listed or unlisted deprecated attribute — runs on the cluster's input (controller/client:TestPeerBehaviorDiscoveredParity). The conformance of a peer cluster's attributes runs on the same input: client.Cluster.Supports judges a listed attribute by its conformance under the peer's features and revision, a deprecated one counting as optional (fix: supportOverrideOf, PeerBehavior.ts:381-397, applicabilityFor's deprecatedIsOptional, Conformance.ts:985-987 at 862ad75f) — a disallowed attribute and one its features exclude before a trailing D stay out, one the features make mandatory is in; client.Cluster.Revision is the model's when the peer reports none (fix: PeerBehavior.ts:426-434; 1 for an unknown cluster). Missing: the behavior class itself and its identity (fingerprint cache, a known shape returned as it is, two shapes that differ only in revision; BD-Matter-ClientNode-NoGeneratedTypes); a custom matter model handed with the shape (CustomIllegalMei, RevGated, WithObsolete), and with it the revision-gated element validated against the peer's revision or left to the peer on a client write. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol unit ports them.",
+      "snapshotSha": "7ea7285d6778eccd28637b0cb37a4e8048a4bd8e"
     },
     {
       "path": "packages/node/test/node/PeerDescriptorTest.ts",
@@ -7386,12 +7673,21 @@
       "snapshotSha": "eb4c08f0d95e02eefcb7abf1cbb8d2d24c0750e4"
     },
     {
+      "path": "packages/nodejs-ble/test/BlenoBleServerTest.ts",
+      "status": "planned",
+      "reason": "Pin lift effbe2151 (#5096): the peripheral closes on a handshake that shares no BTP version and stays open when writing the response fails; the lift's Protocol unit (U-A7) ports it into transport/btp.",
+      "snapshotSha": "a93a4f759a6003bcb309e34e9e0e37591c87d1d5"
+    },
+    {
       "path": "packages/nodejs-ble/test/NobleBleChannelTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/ble:TestNobleBleChannelAttMtuSettle",
         "controller/ble:TestNobleBleChannelRenegotiation",
         "controller/ble:TestNobleBleChannelRenegotiationLoss"
+      ],
+      "missing": [
+        "disconnects once per attempt and reports the reason when the peripheral rejects the BTP handshake"
       ],
       "left": [
         {
@@ -7485,8 +7781,8 @@
           "reason": "the cleanup unsubscribe after a handshake timeout runs on a context that outlives the caller's and Dial reports ErrHandshakeTimeout, not the abort (BD-Matter-BTP-RenegotiationAfterStall)"
         }
       ],
-      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning (phase 39): the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference.",
-      "snapshotSha": "3d7bdbcae226bbd9c432df2d53311a39de1afd95"
+      "reason": "controller/ble/channel_parity_matterjs_test.go ports the ATT_MTU settle wait and the BTP renegotiation after a stall by meaning (phase 39): the bletest peripheral's Stall and Faults play handshakeOnlyMatterService, a synctest bubble on clocktest plays MockTime, a goroutine the parked send. The left cases are noble's connect handling, the platform's behind the ble.Central seam, and one recorded difference. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol (U-A7) unit ports them.",
+      "snapshotSha": "e3ff124138962a8bb1d5037ea7546c9c458bf5bb"
     },
     {
       "path": "packages/nodejs-ble/test/ScanControlTest.ts",
@@ -7816,10 +8112,11 @@
         "client/interaction:TestInputChunkEvents",
         "client/interaction:TestInputChunkOrderingAcrossAttributesAndEvents",
         "client/interaction:TestInputChunkRelaxedIntegerTypeChecks",
-        "client/interaction:TestInputChunkResolvedTimestampsParity"
+        "client/interaction:TestInputChunkResolvedTimestampsParity",
+        "client/interaction:TestInputChunkSuccessStatusDropped"
       ],
-      "reason": "All 18 cases ported against the controller's report assembler (InputChunk): path order, tag-compressed paths, status entries, chunked-array leftovers, malformed entries, event order, timestamps and statuses, and a signed value for an unsigned attribute through the wire; the Go Report keeps one slice per kind, so cross-kind order is checked per slice. Pin lift wave P4 (#433): the nine resolved-timestamp cases of matter.js #4832 against the assembler's EventTimestampChain (client/interaction:TestInputChunkResolvedTimestampsParity); the Go assembler keeps every payload as a node tree, so the case of a payload that fails to decode runs as the chain through a payload of an unexpected type.",
-      "snapshotSha": "0931349a63e7e21320af3a28ade520ec565597d3"
+      "reason": "All 18 cases ported against the controller's report assembler (InputChunk): path order, tag-compressed paths, status entries, chunked-array leftovers, malformed entries, event order, timestamps and statuses, and a signed value for an unsigned attribute through the wire; the Go Report keeps one slice per kind, so cross-kind order is checked per slice. Pin lift wave P4 (#433): the nine resolved-timestamp cases of matter.js #4832 against the assembler's EventTimestampChain (client/interaction:TestInputChunkResolvedTimestampsParity); the Go assembler keeps every payload as a node tree, so the case of a payload that fails to decode runs as the chain through a payload of an unexpected type. Pin lift effbe2151: the three added cases are ported (client/interaction:TestInputChunkSuccessStatusDropped).",
+      "snapshotSha": "61e0a78ee2bbd95545eee96104c4459a5a275c37"
     },
     {
       "path": "packages/protocol/test/action/client/LargeMessageTransportTest.ts",
@@ -8063,15 +8360,23 @@
         "bdx:TestBdxSuccessfulTransfers",
         "bdx:TestBdxPerBlockDebugLogging",
         "bdx:TestBdxErrorCases",
-        "bdx:TestReceive_BlockSizeAtMost16Bit"
+        "bdx:TestReceive_BlockSizeAtMost16Bit",
+        "bdx:TestBdxPeerInputValidation_TransferLength",
+        "bdx:TestBdxPeerInputValidation_BlockSize",
+        "bdx:TestBdxPeerInputValidation_Accept",
+        "bdx:TestBdxPeerInputValidation_MalformedAndUnexpected",
+        "bdx:TestBdxReceiveInitWithAStartOffset",
+        "bdx:TestBdxScopeRestrictions",
+        "bdx:TestBdxMessengerCancel"
       ],
       "missing": [
         "Block/BlockEof/BlockAck/BlockAckEof count blocks from zero (Sender-Driver)",
         "BlockQuery carries an ascending block counter starting at 0 (Receiver-Driver)",
-        "sessionId and sessionActiveTimestamp are accessible after transfer completes"
+        "sessionId and sessionActiveTimestamp are accessible after transfer completes",
+        "refuses a maxTransferSize of ${maxTransferSize}"
       ],
-      "reason": "Every successful transfer (all sizes, drive modes, designators and partial transfers), the responder's reported parameters and every error case run between Send / Receive and a Responder with the messages of both sides recorded; the two per-block logging cases assert the log context BdxMessenger.ts:140-200 attaches to each sent message, which the Go messenger does not log, and the getters case reads the initiator BdxClient's secure session, an object the Go initiator API (which takes an Exchange) does not have. Pin lift wave P4 (#433): an exchange carrying more than 65539 bytes offers a 16-bit block size (bdx:TestReceive_BlockSizeAtMost16Bit, the receiving initiator; the sending one shares the computation).",
-      "snapshotSha": "33029b4c048a97b9e01895c6f3cad0076b501c20"
+      "reason": "Every successful transfer (all sizes, drive modes, designators and partial transfers), the responder's reported parameters and every error case run between Send / Receive and a Responder with the messages of both sides recorded; the two per-block logging cases assert the log context BdxMessenger.ts:140-200 attaches to each sent message, which the Go messenger does not log, and the getters case reads the initiator BdxClient's secure session, an object the Go initiator API (which takes an Exchange) does not have. Pin lift wave P4 (#433): an exchange carrying more than 65539 bytes offers a 16-bit block size (bdx:TestReceive_BlockSizeAtMost16Bit, the receiving initiator; the sending one shares the computation). Pin lift effbe2151: 52 case(s) added; the peer input validation, start offset, scope restriction and messenger cancel cases are ported (bdx:TestBdxPeerInputValidation_*, TestBdxReceiveInitWithAStartOffset, TestBdxScopeRestrictions, TestBdxMessengerCancel), the rest missing; matter.js removed \"Caps a peer-accepted maxBlockSize larger than the transport payload size\" (bdx:TestReceive_BlockSizeCappedToTransport stays as the Go test of the cap, which mirrors bdx-session-initiator.ts).",
+      "snapshotSha": "f0472a1f9e759f9c88be329f83bf3f5979b683a1"
     },
     {
       "path": "packages/protocol/test/bdx/PersistedFileDesignatorTest.ts",
@@ -8091,7 +8396,7 @@
     },
     {
       "path": "packages/protocol/test/ble/BtpSessionHandlerTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "transport/btp:TestBtpSessionHandshake",
         "transport/btp:TestBtpSessionNoSharedVersion",
@@ -8129,10 +8434,15 @@
         "transport/btp:TestBtpSessionStopsWritingSuspendedFragments",
         "transport/btp:TestBtpSessionLateWriteFailureAfterStall",
         "transport/btp:TestBtpSessionKeepsOfferedSegmentSize",
-        "transport/btp:TestBtpConsts"
+        "transport/btp:TestBtpConsts",
+        "transport/btp:TestBtpSessionCentralHandshakeRefusals"
       ],
-      "reason": "transport/btp/session_parity_matterjs_test.go ports the handshake, message, abort, flow-control and stall cases one Go test per it (the abort paths and handshake variants as subtests), and TestBtpConsts the ATT_MTU segment-size derivation.",
-      "snapshotSha": "e96ca93753caec385ed3b4a01a4e4ee5dc29452b"
+      "missing": [
+        "rejects a handshake request without a shared BTP version and leaves closing to the caller",
+        "characterization: rejects a handshake request that cannot be decoded without writing a response"
+      ],
+      "reason": "transport/btp/session_parity_matterjs_test.go ports the handshake, message, abort, flow-control and stall cases one Go test per it (the abort paths and handshake variants as subtests), and TestBtpConsts the ATT_MTU segment-size derivation. Pin lift effbe2151: 5 case(s) added; the three central handshake response cases are ported (transport/btp:TestBtpSessionCentralHandshakeRefusals), the two handshake request cases missing; matter.js removed \"Client does not share the same supported BTP version\".",
+      "snapshotSha": "8850fdab847982eece4e34ee72e4fd0f2a994a7f"
     },
     {
       "path": "packages/protocol/test/certificate/AttestationCertificateProfileTest.ts",
@@ -8579,8 +8889,8 @@
           "reason": "Message.diagnosticsOf builds the diagnostic of matter.js's message log line (the msgFlags text); the Go codec has no log form"
         }
       ],
-      "reason": "The decode/encode vectors, the privacy-enhanced prefix and region, the MIC-length rejection (groups.tryDecrypt) and the extension refusals are ported; encodePacket's pre-serialized headerBytes has no Go counterpart, because channel.ObfuscateGroupHeader returns the wire header and the group sender concatenates it with the ciphertext itself.",
-      "snapshotSha": "a0967de0ed816a70fc2d7bbd4b978ff391102b08"
+      "reason": "The decode/encode vectors, the privacy-enhanced prefix and region, the MIC-length rejection (groups.tryDecrypt) and the extension refusals are ported; encodePacket's pre-serialized headerBytes has no Go counterpart, because channel.ObfuscateGroupHeader returns the wire header and the group sender concatenates it with the ciphertext itself. Pin lift effbe2151: bodies changed, no case added or removed.",
+      "snapshotSha": "3c23c514c0d9895340cbbfbac50be5d0741bb361"
     },
     {
       "path": "packages/protocol/test/codec/MessagePrivacyTest.ts",
@@ -8640,10 +8950,11 @@
         "controller/ble:TestBleScannerClose"
       ],
       "missing": [
-        "keeps the deadline of a continuous discovery across a wall-clock step"
+        "keeps the deadline of a continuous discovery across a wall-clock step",
+        "hands a discovery a peripheral whose vendor ID is outside the valid range"
       ],
-      "reason": "Every it case but one runs against controller/ble's Scanner, including forgetCommissionedDevice, the scan-transition timeout, the transition order of close and discoveries on a closed scanner; the wall-clock-step case is missing because clocktest.Fake has a single reading (Set steps it for timers and Now alike), while production deadlines ride time.Time's monotonic reading, so the step the case needs cannot be expressed.",
-      "snapshotSha": "c6569e7209f3fd35eb643027a44d122c1c59bd13"
+      "reason": "Every it case but one runs against controller/ble's Scanner, including forgetCommissionedDevice, the scan-transition timeout, the transition order of close and discoveries on a closed scanner; the wall-clock-step case is missing because clocktest.Fake has a single reading (Set steps it for timers and Now alike), while production deadlines ride time.Time's monotonic reading, so the step the case needs cannot be expressed. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol unit ports them.",
+      "snapshotSha": "e8134057bbae2f03f1fb279e5cb79bf4f9c646e3"
     },
     {
       "path": "packages/protocol/test/common/DiscoveryDataTest.ts",
@@ -9251,21 +9562,25 @@
         "answers a report it cannot decode with INVALID_SUBSCRIPTION",
         "sends nothing when no report waits for a status and it is not asked to await one",
         "does not consider a report with SuppressResponse as waiting for a status",
-        "does not consider a report waiting for a status once it was answered"
+        "does not consider a report waiting for a status once it was answered",
+        "passes on the peer's error for a write without AttributeDataIBs"
       ],
-      "reason": "Read, subscribe, the read refused by a StatusResponse (UnsupportedAccess and Success) and every write that fits one message or is refused are ported through Interaction against a scripted peer; missing are the 0x7777 StatusResponse variant (a Go status is a uint8, im/status.go:61), the report iterator split between iteration and close (Go has no iterator; Read returns after the final ack), the abandonSubscription group (no Go counterpart, InteractionMessenger.ts:1116-1137). The write chunking across messages runs through Interaction.Write (client/interaction:TestInteractionClientMessengerWriteChunking; fix: InteractionMessenger.ts:1269-1450). The abandonSubscription group's behaviour is ported through the abandoned subscribe (client/interaction:TestClientInteractionSubscribe*), not as messenger-level cases. The allDataVersionFiltersSent result of the two subscribe cases is held through the compact-priming estimate in client/interaction:TestInteractionClientMessengerSubscribe (pin lift b25ed960, P2b-E). Pin lift db91886c (#5069, #5046, P1-B): the forced omitFalseFlags write — one message and every chunk without the false flags, the flags decided before chunking — runs through Interaction.Write; the eight requestFlagsForSending rows run on im.RequestFlagsForSending (the characterization at this module's own revision 12 included); the reportInterruption group runs on the rule readDataReports applies to a failed chunk wait (client/interaction:TestInteractionClientMessengerReportInterruption), its effect over the scripted peer in client/interaction:TestClientSubscriptionHandlerParity.",
-      "snapshotSha": "7425830d17a78d570959d77a01bb9fb20cd590a1"
+      "reason": "Read, subscribe, the read refused by a StatusResponse (UnsupportedAccess and Success) and every write that fits one message or is refused are ported through Interaction against a scripted peer; missing are the 0x7777 StatusResponse variant (a Go status is a uint8, im/status.go:61), the report iterator split between iteration and close (Go has no iterator; Read returns after the final ack), the abandonSubscription group (no Go counterpart, InteractionMessenger.ts:1116-1137). The write chunking across messages runs through Interaction.Write (client/interaction:TestInteractionClientMessengerWriteChunking; fix: InteractionMessenger.ts:1269-1450). The abandonSubscription group's behaviour is ported through the abandoned subscribe (client/interaction:TestClientInteractionSubscribe*), not as messenger-level cases. The allDataVersionFiltersSent result of the two subscribe cases is held through the compact-priming estimate in client/interaction:TestInteractionClientMessengerSubscribe (pin lift b25ed960, P2b-E). Pin lift db91886c (#5069, #5046, P1-B): the forced omitFalseFlags write — one message and every chunk without the false flags, the flags decided before chunking — runs through Interaction.Write; the eight requestFlagsForSending rows run on im.RequestFlagsForSending (the characterization at this module's own revision 12 included); the reportInterruption group runs on the rule readDataReports applies to a failed chunk wait (client/interaction:TestInteractionClientMessengerReportInterruption), its effect over the scripted peer in client/interaction:TestClientSubscriptionHandlerParity. Pin lift effbe2151: 9 case(s) added; the list write chunking cases are ported (client/interaction:TestInteractionClientMessengerWriteChunking); \"passes on the peer's error for a write without AttributeDataIBs\" is not ported, the Go Write refuses an empty write before sending (Write.ts:119), and no by_design entry records it yet; the two \"keeps the DataVersion on the ADDs\" cases are removed upstream and \"sends a timed versioned list write that fits one message unchanged\" is renamed to \"sends a versioned list write with ${flag} that fits one message unchanged\" (ported).",
+      "snapshotSha": "231b085f7c9c39b9e3183f6096f0a0befd618711"
     },
     {
       "path": "packages/protocol/test/mdns/CommissionableMdnsScannerTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "client/discovery:TestParityDiscovery_CommissionableDevice",
         "client/discovery:TestNames_ExpiryRemovesRecordsAndTheName",
         "client/discovery:TestCommissionableMdnsScanner"
       ],
-      "reason": "Every case is ported against the Scanner on the in-memory query connection and the fake clock: the D/CM range filter, the goodbye eviction delay and re-announcement, TTL eviction and re-discovery, concurrent searches (the matter.js timeouts as caller contexts cancelled on the fake clock), the reported host, deferred delivery, PTR-follow, staged addresses and the address re-solicit.",
-      "snapshotSha": "40364c02024c3a8f779f299934da5775c9c63f09"
+      "missing": [
+        "finds devices by vendor while another device advertises a vendor ID outside the valid range"
+      ],
+      "reason": "Every case is ported against the Scanner on the in-memory query connection and the fake clock: the D/CM range filter, the goodbye eviction delay and re-announcement, TTL eviction and re-discovery, concurrent searches (the matter.js timeouts as caller contexts cancelled on the fake clock), the reported host, deferred delivery, PTR-follow, staged addresses and the address re-solicit. Pin lift effbe2151: 1 case(s) added, missing until the lift's Protocol unit ports them.",
+      "snapshotSha": "888b31ce4e51043bcf1ad55655cf22ced20f25d1"
     },
     {
       "path": "packages/protocol/test/mdns/CommissionableMdnsScannerWindowChangeTest.ts",
@@ -9429,8 +9744,8 @@
         "waits 20 to 120 ms between the packets of one answer",
         "withdraws a service when its registration is disposed"
       ],
-      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Missing stay the asynchronous-network case (JS promise mechanics) and the two per-interface-MAC fallbacks (go-fabric publishes one host name for all interfaces and hashes the OS host name when no MAC is usable, by_design L7-D03).",
-      "snapshotSha": "c8ccfd9850c809bea4bf88aa014204b9ccbca65b"
+      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Missing stay the asynchronous-network case (JS promise mechanics) and the two per-interface-MAC fallbacks (go-fabric publishes one host name for all interfaces and hashes the OS host name when no MAC is usable, by_design L7-D03). Pin lift effbe2151: 2 case(s) added, both ported (mdns:TestMdnsServerUnknownNameQueryRejection).",
+      "snapshotSha": "9f1289a1d5a857f986a77dd88eaa621838b118c1"
     },
     {
       "path": "packages/protocol/test/mdns/MdnsServerTransportTest.ts",
@@ -10227,6 +10542,15 @@
       ],
       "reason": "The Sigma2 and Sigma3 key material against matter.js's pinned bytes and the fabric signature over the pinned signed-data bytes (raw r||s, the unpacking verifyTranscript uses) are ported.",
       "snapshotSha": "771af26c9e5c0402a2c8a285339fac06ec35f0d4"
+    },
+    {
+      "path": "packages/protocol/test/session/secure/CaseServerTest.ts",
+      "status": "ported",
+      "go": [
+        "bridge:TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1"
+      ],
+      "reason": "A rejected Sigma1 keeps the default MRP timing (bridge:TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1), the file's one case. Pin lift effbe2151 (#5110).",
+      "snapshotSha": "5530dd43afaed6461f9301b1d819f6b81aff2f4f"
     },
     {
       "path": "packages/protocol/test/session/secure/PasePairingTest.ts",

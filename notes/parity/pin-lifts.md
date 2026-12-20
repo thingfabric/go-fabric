@@ -37,6 +37,46 @@ feature selection the snapshot does not carry. Owner's work (Fable
 row); the reading map behind each section is a Sonnet `read-*.md` under
 `notes/reference/`, verified line by line before anything landed here.
 
+## db91886c → effbe2151 (2026-12-20, owner "setz den Pin-Lift vollständig um")
+
+94 commits; 56 skipped (11 `[CHIP BUILD]`, 7 version bumps, 10 dependency bumps, the release #5160, the changelog #5159, 12 `ci:` commits, the docs #5111, `matter-shell` #5141, and the test-infrastructure commits fact note C classifies n/a), 38 classified. The trigger was the weekly `ahead-markers` job, red since 2026-12-07 on five rows. The verdicts are three Fable fact notes, read-only (`notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md`, `-fact-B-device.md`, `-fact-C-harness.md`), matter.js read at effbe2151, the old side with `git show db91886c:`, connectedhomeip at the harness commit 6170af84 where a row names it; the implementers' own reads beyond the notes were read again by Fable before the merge (security paths, the protocol, BDX/OTA and device-rest units) or are listed in the wave plan (`notes/briefs/pin-lift-effbe215.md`). One combined pull request, as at the last lift.
+
+Model: one change. b04c5aa9e gives Thermostat AtomicRequest and AtomicResponse the global atomic types; `make generate-matter-schema` moved `AtomicRequest.RequestType` to `AtomicRequestTypeEnum` and the AttributeStatus entry to `AtomicAttributeStatusStruct` (a generated rename in `cluster/spec/thermostat`, the wire unchanged), besides `matter.sourceCommit`, `SchemaSnapshotSHA256` and the pin label.
+
+The register's markers at effbe2151 (`make ahead-check`, then the re-read): **caught up** — `BD-Matter-BDX-BlockPastLengthRefusedBeforeWrite`, `BD-Matter-OTARequestor-BDXSizeCap` and `BD-Matter-BDX-SendInitLengthHeld` (efbc62cb4, #5098: matter.js validates inbound BDX and limits downloads; each differs from what Go did ahead, and Go now follows matter.js — LengthMismatch for an overrun or a short BlockEof, a 102,400,000-byte `maxTransferSize` refused at negotiation, the SendInit length held); the rows closed. **Narrowed** — `BD-Matter-MdnsTruncatedQueryBounds` (6bb37615c, #5114: matter.js now caps the wait for a truncated query's parts at 2 s after the first, extending per part; its cache size and merge stay unbounded, so the count bounds stay ahead; new marker `MdnsServer.ts:65-68`). **Still holds** — `BD-Matter-Camera-FabricRemovalEndsStreams` (a comment-only edit of the class body from #5153; re-anchored `:48-389`). Of the device side's rows none was caught up (fact note B), but six ordinary entries were retired because matter.js now does what they recorded (`BD-Matter-Transitions-CyclicAtBound`, `BD-chip-Transition-ReplaceEndsAsCancel`, `BD-chip-LevelControl-OffEndsWithOnOffFade`, `BD-Matter-ColorControl-SceneRecall`, `BD-Matter-ColorControl-XYToHS`) or the owner revised the decision (`BD-chip-ColorControl-MoveColorTemperatureStop`, decision 149, wizard 2026-12-20: follow matter.js; no CSA case at 6170af84 asserts chip's behaviour — `Test_TC_CC_6_2.yaml:312-360` reads only ColorTemperatureMireds after the Stop).
+
+Classified, by area (the units of the wave plan; each "gap" closed in this lift):
+
+### Protocol, sessions, security
+
+- 538a5d8e8 (#5110) MRP timing of the handshakes — **gap**, CASE half: a refused Sigma1 is now answered at the default timing (`bridge/handlers.go`); the PASE half was equal in effect.
+- 6bb37615c (#5114) truncated mDNS query — **gap / narrowed row** (above).
+- cadd436a9 (#5115) out-of-range advertised vendor ID — **have it** (Go has no validating VendorId constructor on the discovery path).
+- efbc62cb4 (#5098), 198b390ac (#5131), 91df584ef (#5075) BDX validation, start offset, the OTA requestor held to its offered image — **gap**: inbound validation and codes, StartOffsetNotSupported, `MaxDownloadSize` for BDX and HTTPS (matter.js's default, assumed decision 1), the responder's scope restrictions and the provider's offered-image registration with the orphaned-transfer admission; API breaks in `bdx` and `core` (assumed decision 2). Fable's read before the merge found a window between the responder's admission and its registration that matter.js does not have; closed (`Responder.register` re-checks the registration).
+- 16c5548d6 (#5096) BTP handshake response window 0 / segment size — **gap**, central half (`MinimumBTPSegmentSize`); `BD-Matter-BTP-WindowZeroRefused` keeps the peripheral half.
+- 7d45b4db6 (#5103) no ADD after a failed versioned REPLACE — **gap**, client and server (an empty WriteRequest answers FAILURE; connectedhomeip answers the same, `WriteHandler.cpp:228`, `:124-127`).
+- 902e4bdc7 (#5095) SUCCESS attribute status in reports — **gap**, closed in `client/interaction`.
+- 86c0a8427 (#5113) the removed ACL entry of the writing fabric — **have it** (the old list is fabric-scoped already).
+- 8f562cda9 (#5070) group state only from committed state — **have it** structurally, with one **gap** closed: KeySetWrite disables the MAX_64BIT_TIME slots before its checks. Open: whether matter.js's comparison applies to the wire value at all (`matter_behaviour_findings.md`, GKM-MAX64).
+
+### Device side
+
+- be3ce5dec (#5074), 71a4454e0 (#5135), c4c7702ff (#5138) the transition engine and ColorControl — **gap**, closed in `cluster/transition` and `cluster/light`.
+- 0c3101ec4, 1c2a82ad1 (#5123), db0967805 (#5149) LevelControl — **gap**, closed in `cluster/levelcontrol` and `device/defaults.go` (the On/Off coupling through the On/Off server's commands).
+- b5524e573 (#5094) scene colour recall on every colour light — **caught up** for the retired SceneRecall and XYToHS entries, residual gaps closed.
+- 80f8636b8 (#5109) Identify reports and TriggerEffect coupled to the countdown — **gap**, closed in `cluster/core/identify.go`.
+- 84d3dffd4 (#5071) unsupported stored modes — **gap**, closed in `cluster/modebase` (start-up fallback); mode writes were already refused.
+- 33a4f081e (#5112) the host clock for thermostat suggestions — **divergence widened**: `BD-Matter-Thermostat-Suggestions-Seams` (1) rewritten (Go keeps the Matter time base and refuses without UTCTime, matter.js accepts).
+- 82aebf0c4 (#5153), 6f4cfeeea (#5127) — **have it**. e78121e24 (#5066) — not applicable (schema-default selection of derived behaviours). d60843331 (#5101), f4d15c136 (#5108) logging — not applicable.
+
+### Harness, tests
+
+- 1c7fda6b7 (#5085) mDNS presence and withdrawal on the wire — **copied**: the Go TH's DNS-SD probes take a fresh cache per probe and every absence check needs a presence control (`internal/chiptool/gocert_mdns_test.go`); 12dac8568 (#5084) is superseded inside the range.
+- c2abffc78 (#5079), eb0135e9f (#5182) — **have it**. The other harness commits are not applicable; six of them follow CHIP commits newer than the harness's 6170af84 and arrive with the CHIP image lift (a separate wave, assumed decision 3: rvc-app removed, the camera's `kMinBitRateBps` 500000, PS/2.3 on a decreasing battery, the solar-power and basic-video-player runs, `CNET/4.11.provisional`, the descriptor generator without `slow_tests`).
+- Two reference statements that did not hold at either pin were corrected: PWRTL/2.2 and CNET (`families_table_test.go`, `docs/certifiability.md`).
+
+Citations: `make cite-check` — no hard error after the lift's fixes. The labels `at db91886c` were relabelled `at effbe2151` by script in every Go file whose every citation and file mention labelled db91886c binds a matter.js file byte-identical between the pins (decision 309's rule, at file granularity; 793 labels), generated files from their generators; a file with a bare line part bound to no file, or a citation of a changed file, keeps db91886c, which stays checked at db91886c. The citations the pin's move left drifting were re-ranged or relabelled db91886c where the behaviour moved. The matter.js test register (`make testparity-snapshot`): 49 test files changed, 10 new; every case the units ported is mapped, the rest stay `missing` with the unit named. Certification cases: no `TC-*.test.ts` added, removed or modified under `support/chip-testing/test/cert`; `matterjs-cert-cases.json` moves its `commit`.
+
 ## b25ed960 → db91886c (2026-11-27, review II phase 9)
 
 34 commits; 17 skipped (6 `[CHIP BUILD]` — #5031, #5034, #5037, #5043,

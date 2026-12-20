@@ -13,7 +13,7 @@ import (
 )
 
 // The RFC 6762 §6 one-second rule as matter.js keeps it per interface
-// (packages/protocol/src/mdns/InterfaceResponder.ts at db91886c, the class
+// (packages/protocol/src/mdns/InterfaceResponder.ts at effbe2151, the class
 // description :48-84): a record goes out by multicast at most once a
 // second on an interface, counting the multicast answers to a query and
 // the goodbyes — not the announcements, which are never held, nor the

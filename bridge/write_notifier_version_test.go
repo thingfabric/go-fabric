@@ -297,7 +297,7 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // that moved nothing advances nothing and reports nothing. matter.js
 // writes each attribute data in a transaction of its own
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
-// at db91886c, openForWrite then commit), and a commit advances the
+// at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
 // db91886c).

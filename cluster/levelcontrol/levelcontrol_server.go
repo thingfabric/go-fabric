@@ -205,7 +205,7 @@ type source interface {
 //
 // Per bit: a set mask bit takes the bit from override, a clear mask bit
 // keeps the attribute's bit. Mirrors matter.js
-// LevelControlServer.ts:714-727 #calculateEffectiveOptions
+// LevelControlServer.ts:846-859 #calculateEffectiveOptions at effbe2151
 //
 //	executeIfOff: optionsMask.executeIfOff ? optionsOverride.executeIfOff : options.executeIfOff
 //
@@ -319,11 +319,11 @@ type Server struct {
 	// ([Server.nextCoupling]).
 	coupling    coupling
 	couplingGen uint64
-	// onSeenGen is the generation of the with-On/Off transition a step
-	// has read the device on during; offEndedGen the one a step then read
-	// it off during, which the next step's apply ends
-	// ([Server.stepCouple], R2-P6-fsm-1401).
-	onSeenGen, offEndedGen uint64
+	// levelSwitch counts the On/Off switches a level command is making,
+	// per direction — index [switchIndex] of the value it sets
+	// ([Server.switchOnOff]) —, so the reaction to the On/Off cluster's
+	// change skips its own and only its own ([Server.followOnOff]).
+	levelSwitch [2]atomic.Int32
 	// observe serialises an observation of CurrentLevel: the read from
 	// the source and the compare-and-store ([Server.noteLevel]).
 	observe sync.Mutex
@@ -337,7 +337,7 @@ type Server struct {
 	unsubSrc   func()
 	// subMu serialises subscribing to and leaving the host's notifier.
 	subMu sync.Mutex
-	// wasOn is the OnOff a held server last saw (followOnOff).
+	// wasOn is the OnOff the server last saw (followOnOff).
 	wasOn bool
 
 	// scenes is the endpoint's ScenesManagement ([Server.SetScenes]); nil
@@ -378,16 +378,10 @@ func newPortServer(cfg PortConfig) (*Server, error) {
 	s := newServer(sourceOf(cfg.Source), features)
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions
-		// Coupled to OnOff under OO only, as [New] is: without the
-		// feature a "with On/Off" command switches nothing and no command
-		// is gated on the On/Off state. Mirrors matter.js
-		// packages/node/src/behaviors/level-control/LevelControlServer.ts:558
-		// at db91886c (`const coupleOnOff = this.features.onOff && withOnOff && …`)
-		// and :729-736 (`#optionsAllowExecution`).
-		if features&lvldef.FeatureOnOff == 0 {
-			t.OnOff = nil
-		}
-		s.initEngine(t, true)
+		// The gate and the "with On/Off" coupling follow the presence of
+		// the On/Off cluster, as [New]'s do; the reaction to its changes
+		// needs OO ([Server.followOnOff]).
+		s.initEngine(t, true, features&lvldef.FeatureOnOff != 0)
 	} else if s.src != nil {
 		s.level, s.levelKnown = s.src.CurrentLevel(context.Background()) // no request: construction
 	}
@@ -835,7 +829,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		return nil, err
 	}
 	if !req.Rate.Null && req.Rate.Value == 0 {
-		// matter.js LevelControlServer.ts:305-308 #assertRateValue:
+		// matter.js LevelControlServer.ts:335-344 (at effbe2151) #assertRateValue:
 		// `Illegal move rate of 0`, Status.InvalidCommand.
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
 	}
@@ -843,6 +837,9 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		return nil, errNoSource(name)
 	}
 	s.readStart(ctx)
+	if err := s.assertCurrentLevelKnown(ctx, name); err != nil {
+		return nil, err
+	}
 	if s.engine != nil {
 		return s.finish(name, s.runMove(ctx, req, cmdID == lvldef.CmdMoveWithOnOff))
 	}
@@ -865,10 +862,20 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 	if err := checkStepMode(name, req.StepMode); err != nil {
 		return nil, err
 	}
+	if req.StepSize == 0 {
+		// Mirrors matter.js
+		// packages/node/src/behaviors/level-control/LevelControlServer.ts:350-354
+		// (at effbe2151) #assertStepSize, called first in step and
+		// stepWithOnOff (:491, :517): before Options, on every path.
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal step size of 0", name)
+	}
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
 	s.readStart(ctx)
+	if err := s.assertCurrentLevelKnown(ctx, name); err != nil {
+		return nil, err
+	}
 	if s.engine != nil {
 		return s.finish(name, s.runStep(ctx, req, cmdID == lvldef.CmdStepWithOnOff))
 	}
@@ -932,6 +939,19 @@ func (s *Server) finish(name string, err error) (any, error) {
 		return nil, fmt.Errorf("levelcontrol: %s: %w", name, err)
 	}
 	return nil, nil
+}
+
+// assertCurrentLevelKnown is matter.js #assertCurrentLevelKnown
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:363-370
+// at effbe2151, called in move, moveWithOnOff, step and stepWithOnOff
+// :418, :439, :492, :518): Move and Step change the level relative to
+// CurrentLevel, so a null one answers FAILURE before Options, on every
+// path — the engine's and the hand-off's.
+func (s *Server) assertCurrentLevelKnown(ctx context.Context, name string) error {
+	if _, known := s.src.CurrentLevel(ctx); !known {
+		return spec.Errorf(contract.StatusFailure, "levelcontrol: cannot execute %s: CurrentLevel is null, so there is no level to move from", name)
+	}
+	return nil
 }
 
 // readStart reads CurrentLevel from the source before a command runs: a

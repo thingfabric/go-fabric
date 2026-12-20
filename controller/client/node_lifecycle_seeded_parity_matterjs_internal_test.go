@@ -323,7 +323,7 @@ const rootWithoutDeviceTypeMsg = "matter.controller.client.root_without_device_t
 
 // TestNodeLifecycleSeededRootWithoutDeviceTypeParity is describe("ClientNode
 // with a root that reports no device type") (NodeLifecycleSeededTest.ts
-// :456-610 at db91886c, a7ac64f19 and 097e5a8da).
+// :456-610 at effbe2151, a7ac64f19 and 097e5a8da).
 func TestNodeLifecycleSeededRootWithoutDeviceTypeParity(t *testing.T) {
 	t.Parallel()
 	both := func(rs ...*report) *report {

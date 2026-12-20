@@ -23,7 +23,7 @@ import (
 
 // TestLightSwitchEntryKeys: a binding entry's key names every field that
 // makes it a distinct target, an absent field as "" (entryKey,
-// LightSwitchTestInstance.ts:65-68 at db91886c).
+// LightSwitchTestInstance.ts:65-68 at effbe2151).
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
 	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)

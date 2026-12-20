@@ -64,7 +64,19 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 	case im.OpcodeWriteRequest:
 		b(0, "SuppressResponse")
 		b(1, "TimedRequest")
+		// One AttributeDataIB (TlvAttributeData), so the control is not
+		// the empty write matter.js answers FAILURE
+		// (InteractionServer.ts:560-563 at effbe2151): BasicInformation's
+		// NodeLabel on endpoint 0.
 		enc.StartArray(tlv.ContextTag(2))
+		enc.StartStruct(tlv.AnonymousTag())
+		enc.StartList(tlv.ContextTag(1))
+		enc.PutUint(tlv.ContextTag(2), 0)
+		enc.PutUint(tlv.ContextTag(3), 0x0028)
+		enc.PutUint(tlv.ContextTag(4), 5)
+		end()
+		enc.PutUTF8(tlv.ContextTag(2), "x")
+		end()
 		end()
 		b(3, "MoreChunkedMessages")
 	case im.OpcodeReadRequest:

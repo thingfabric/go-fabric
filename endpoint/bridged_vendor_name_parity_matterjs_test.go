@@ -21,7 +21,7 @@ import (
 // the host's Spec.VendorName, and nothing else: without it the attribute is
 // not served (review E17, finding 128, W2-D5a). matter.js's bridged server
 // backfills uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45
-// at db91886c), and validateBasicInfoAttributes sets nothing
+// at effbe2151), and validateBasicInfoAttributes sets nothing
 // (basic-information-validators.ts:29-57).
 func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {
 	t.Parallel()

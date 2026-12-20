@@ -436,7 +436,7 @@ func TestDescriptorServerIndexedHierarchy(t *testing.T) {
 }
 
 // TestDescriptorServerMembershipChangesThatKeepTheCount ports "updates
-// ${name}" (DescriptorServerTest.ts:522-635): of two children 2 and 3, 3
+// ${name}" (DescriptorServerTest.ts:522-635 at db91886c; the case is gone at effbe2151): of two children 2 and 3, 3
 // is closed and 4 added; the parent settles on [2, 4], the root on the
 // parent and [2, 4]. matter.js runs four timing windows (the replacement
 // added 14, 20, 29 or 40 microtasks into the close, while the closed child
@@ -486,7 +486,7 @@ func TestDescriptorServerMembershipChangesThatKeepTheCount(t *testing.T) {
 }
 
 // TestDescriptorServerOrdersPartsListNumerically ports "orders PartsList
-// numerically" (DescriptorServerTest.ts:637-647): lights numbered 10, 9, 8,
+// numerically" (DescriptorServerTest.ts:585-596 at effbe2151): lights numbered 10, 9, 8,
 // 6, 4, 2 and 1 added in that order list [1, 2, 4, 6, 8, 9, 10] on the root.
 // Endpoint 1 is the Go Aggregator, so the lights take the six other
 // numbers, added in matter.js's descending order.

@@ -54,7 +54,7 @@ func statusesAre(t *testing.T, got []contract.Status, want ...contract.Status) {
 
 func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 	presets := []datatype.AttributeID{presetsAttribute}
-	presetsOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: contract.StatusSuccess}}
+	presetsOK := []tdef.AtomicAttributeStatusStruct{{AttributeId: presetsAttribute, StatusCode: contract.StatusSuccess}}
 
 	begin := func(t *testing.T, p *thermostatPair) {
 		t.Helper()

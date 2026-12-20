@@ -61,7 +61,8 @@ type gatedSource interface {
 }
 
 // gateAllows is the gate [NativeSource] applies to a plain command
-// (matter.js LevelControlServer.ts:729-736 #optionsAllowExecution).
+// (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
+// effbe2151).
 func (n *NativeSource) gateAllows(mask, override uint8) bool {
 	return n.allowsExecution(n.effective(mask, override))
 }
@@ -83,19 +84,20 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier: the
 // recall of a scene's CurrentLevel. Mirrors matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:746-758
-// at db91886c (#applySceneValues, registered through
-// ScenesManagementServer.implementScenes, :145): a level that is absent,
-// equal to CurrentLevel or outside MinLevel..MaxLevel is ignored;
-// otherwise moveToLevelLogic(level, transitionTime / 100, false,
-// { executeIfOff: true }) — the plain MoveToLevel's logic past its gate,
-// over the scene's transition in fractional tenths, with ExecuteIfOff as
-// the only option in effect, so the colour temperature does not follow
-// the level (:559-560 couples it only under coupleColorTempToLevel).
-// moveToLevelLogic invalidates the current scene (:340); the recall makes
-// the recalled scene current afterwards. On the hand-off path the level
-// reaches the port as such a MoveToLevel, its TransitionTime in whole
-// tenths. A failed transition or hand-off is the error.
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881
+// at effbe2151 (#applySceneValues, registered through
+// ScenesManagementServer.implementScenes, :148): a level that is absent or
+// outside MinLevel..MaxLevel is ignored; otherwise moveToLevelLogic(level,
+// transitionTime, false, { executeIfOff: true }) — also at the current
+// level, so a transition running away from the scene level stops there
+// (#5149) — the plain MoveToLevel's logic past its gate, over the scene's
+// transition in fractional tenths, with ExecuteIfOff as the only option in
+// effect, so the colour temperature does not follow the level
+// (#couplesColorTemperature, :837-839). moveToLevelLogic invalidates the
+// current scene (:404); the recall makes the recalled scene current
+// afterwards. On the hand-off path the level reaches the port as such a
+// MoveToLevel, its TransitionTime in whole tenths. A failed transition or
+// hand-off is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	v, ok := values[lvldef.AttrCurrentLevel]
 	if !ok || s.src == nil || v < uint64(s.minLevel()) || v > uint64(lvldef.LevelMax) {
@@ -105,9 +107,6 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	if s.engine != nil {
 		s.cmd.Lock()
 		defer s.cmd.Unlock()
-	}
-	if now, known := s.sourceLevel(ctx); known && now == level {
-		return nil
 	}
 	if s.engine != nil {
 		var rateFrom func(current float64) float64

@@ -89,7 +89,7 @@ func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 // the PAA, chain and revocation checks and reports the warning finding
 // [DclServiceUnavailable]
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:359-366
-// at db91886c). It is the store of [None]; a controller takes it where it
+// at effbe2151). It is the store of [None]; a controller takes it where it
 // refuses a nil store, so checking nothing is always a named choice.
 // Inside a [Layered] it is a layer without roots.
 func Unchecked() PAAStore { return unchecked{} }

@@ -241,7 +241,7 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 // retransmitted until it is acknowledged (review II, F-db021da0-7, owner
 // decision 173; phase 7, decision 277). matter.js throws "Previous message
 // ack is missing" for such a message
-// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at db91886c).
+// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151).
 // The acknowledged case is
 // TestInitiatedHandshakeKeepsItsFailureReportTracked.
 func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testing.T) {

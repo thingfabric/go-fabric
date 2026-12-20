@@ -91,7 +91,7 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 		t.Parallel()
 		// by_design BD-Matter-DoorLock-RefusedModifyKeepsExpiryTimer:
 		// matter.js stops the timer before it refuses
-		// (DoorLockServer.ts:312-326 at db91886c); here the refused
+		// (DoorLockServer.ts:312-326 at effbe2151); here the refused
 		// command changes nothing, so the user is disabled at the deadline.
 		f := setUpScheduledLock(t, expiringUserTimeout(1), scheduledUser(lockdef.UserTypeExpiringUser, nil))
 		if err := f.unlockScheduled(); err != nil {
@@ -139,7 +139,7 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 // wantDisallowedEnum asserts err is the store's refusal of a defined
 // member whose conformance the lock's features do not meet: the message
 // of matter.js's EnumValueConformanceError (conformance-compiler.ts:734-746
-// at db91886c), CONSTRAINT_ERROR wrapping ErrEnumValueConformance.
+// at effbe2151), CONSTRAINT_ERROR wrapping ErrEnumValueConformance.
 func wantDisallowedEnum(t *testing.T, err error, member string) {
 	t.Helper()
 	want := "Matter does not allow enum value " + member + " here"

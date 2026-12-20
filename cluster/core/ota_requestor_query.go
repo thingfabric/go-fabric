@@ -537,19 +537,27 @@ func (r *OTASoftwareUpdateRequestor) requestUserConsent(ctx context.Context, ver
 	return ok, err
 }
 
-// otaDownloadError is OtaDownloadError (:97-107): a platform code and how
-// far the download came.
+// otaDownloadError is OtaDownloadError (:99-109 at effbe2151): a platform
+// code — nil when the failure has none, which the DownloadError event
+// reports as null — and how far the download came.
 type otaDownloadError struct {
-	code             int64
+	code             *int64
 	msg              string
 	bytesTransferred uint64
 	cause            error
 }
 
 func (e *otaDownloadError) Error() string {
-	return fmt.Sprintf("OTA Download Error %d: %s", e.code, e.msg)
+	if e.code == nil {
+		return "OTA Download Error: " + e.msg
+	}
+	return fmt.Sprintf("OTA Download Error %d: %s", *e.code, e.msg)
 }
+
 func (e *otaDownloadError) Unwrap() error { return e.cause }
+
+// otaCode is a platform code of an otaDownloadError.
+func otaCode(v int64) *int64 { return &v }
 
 // handleDownload mirrors matter.js #handleDownload
 // (OtaSoftwareUpdateRequestorServer.ts:1072-1115 at db91886c): a bdx:// or
@@ -652,13 +660,16 @@ func (t *otaIdleTimer) halt() {
 // (:1010-1012); the body streams into the download location with progress
 // from Content-Length (:1013-1049); a failure while streaming is an
 // OtaDownloadError with the status and the bytes received (:1052-1060).
-// The GET runs on the [OtaHTTPClient]. Beyond fetch, the download ends
-// when it receives nothing for HTTPSIdleTimeout on the requestor's clock,
-// when it passes HTTPSMaxImageSize, and when the module's client refuses
-// a redirect to a target other than https://: each is an otaDownloadError
-// whose code is the status of the last response — the redirect's for a
-// refused redirect — or, before a response, UpdateState Unknown's value
-// (0) as the BDX path uses.
+// The GET runs on the [OtaHTTPClient]. As matter.js (:1043-1050,
+// :1069-1076 at effbe2151), a Content-Length above MaxDownloadSize ends the
+// download before the body is read, and a body that passes it ends the
+// download at the read that would pass it, which is not written; both are
+// an otaDownloadError without a code. Beyond fetch, the download ends when
+// it receives nothing for HTTPSIdleTimeout on the requestor's clock, and
+// when the module's client refuses a redirect to a target other than
+// https://: each is an otaDownloadError whose code is the status of the
+// last response — the redirect's for a refused redirect — or none before a
+// response, as the BDX path reports a failure without a BDX status.
 func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, uri string) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -673,11 +684,11 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 	}
 	res, err := r.cfg.HTTPClient.Do(req)
 	if err != nil {
-		code := int64(otadef.UpdateStateUnknown)
+		var code *int64
 		switch {
 		case errors.Is(err, errOtaHTTPSRedirectScheme):
 			if res != nil { // net/http returns the redirect, its body closed
-				code = int64(res.StatusCode)
+				code = otaCode(int64(res.StatusCode))
 			}
 			return &otaDownloadError{code: code, msg: err.Error(), cause: errOtaHTTPSRedirectScheme}
 		case stalled():
@@ -690,7 +701,7 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 	status := int64(res.StatusCode)
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		text := strings.TrimSpace(strings.TrimPrefix(res.Status, strconv.Itoa(res.StatusCode)))
-		return &otaDownloadError{code: status, msg: "HTTP Download error: " + text}
+		return &otaDownloadError{code: otaCode(status), msg: "HTTP Download error: " + text}
 	}
 	// :1015-1018: a missing or non-positive Content-Length is no size.
 	var total *uint64
@@ -698,34 +709,39 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 		t := uint64(res.ContentLength)
 		total = &t
 	}
+	limit := uint64(r.cfg.MaxDownloadSize) //nolint:gosec // positive, defaulted in the constructor
+	if total != nil && *total > limit {
+		// :1043-1050 at effbe2151: refused before the body is read and
+		// before the progress is set; no file is made.
+		return &otaDownloadError{msg: fmt.Sprintf("HTTP download of %dbytes exceeds maxDownloadSize of %dbytes", *total, limit), cause: errOtaHTTPSTooLarge}
+	}
 	zero := uint8(0)
-	r.setProgress(ctx, &zero) // :1020
-
+	r.setProgress(ctx, &zero) // :1052 at effbe2151
 	w := &otaHTTPSWriter{
-		sink: bdx.NewFileSink(r.downloadPath()), limit: uint64(r.cfg.HTTPSMaxImageSize), //nolint:gosec // positive, defaulted in the constructor
+		sink: bdx.NewFileSink(r.downloadPath()), limit: limit,
 		total: total, progress: func(n uint64, total *uint64) { r.updateProgress(ctx, n, total) }, idle: idle,
 	}
-	if total != nil && *total > w.limit {
-		err = errOtaHTTPSTooLarge
-	} else {
-		_, err = io.Copy(w, res.Body)
-	}
+	_, err = io.Copy(w, res.Body)
 	if err != nil && stalled() {
 		err = errOtaHTTPSStalled
 	}
 	if cerr := w.sink.Close(err); err == nil {
 		err = cerr
 	}
+	if errors.Is(err, errOtaHTTPSTooLarge) {
+		return &otaDownloadError{msg: fmt.Sprintf("HTTP download exceeds maxDownloadSize of %dbytes", limit), bytesTransferred: w.n, cause: err}
+	}
 	if err != nil {
-		return &otaDownloadError{code: status, msg: err.Error(), bytesTransferred: w.n, cause: err}
+		return &otaDownloadError{code: otaCode(status), msg: err.Error(), bytesTransferred: w.n, cause: err}
 	}
 	r.logger.InfoContext(ctx, "matter.ota.https_download_finished", slog.Uint64("bytes", w.n))
 	return nil
 }
 
 // otaHTTPSWriter writes an HTTPS download into its sink, counting the bytes
-// for #updateProgress (:1036-1037) and re-arming the idle timer; it takes
-// the bytes up to the size cap and fails on the first one past it.
+// for #updateProgress and re-arming the idle timer; a read that would pass
+// the size cap is refused whole, none of it written (:1069-1076 at
+// effbe2151).
 type otaHTTPSWriter struct {
 	sink     *bdx.FileSink
 	n, limit uint64
@@ -735,85 +751,71 @@ type otaHTTPSWriter struct {
 }
 
 func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
-	var over error
-	if room := w.limit - w.n; uint64(len(p)) > room {
-		p, over = p[:room], errOtaHTTPSTooLarge
+	if uint64(len(p)) > w.limit-w.n {
+		return 0, errOtaHTTPSTooLarge
 	}
 	w.idle.arm()
 	n, err := w.sink.Write(p)
 	w.n += uint64(n) //nolint:gosec // a write count is not negative
 	w.progress(w.n, w.total)
-	if err == nil {
-		err = over
-	}
 	return n, err
 }
 
-// handleBdxDownload mirrors #handleBdxDownload (:959-1006): up to three
-// attempts of a receiver-driven transfer into the download location, in
-// 8192-byte blocks over TCP and 1024-byte blocks otherwise (:975-976 at
-// db91886c, [bdxMaxBlockSize]); the last failure becomes an
-// otaDownloadError with the BDX status code, or UpdateState Unknown's value
-// (0) for any other error.
-// Beyond matter.js, a transfer that passes the size cap
-// ([otaBdxMaxImageSize]) fails with LengthTooLarge, reported to the
-// provider, and ends the attempts: the image will not shrink.
+// handleBdxDownload mirrors #handleBdxDownload (:968-1029 at effbe2151):
+// up to three attempts of a receiver-driven transfer into the download
+// location, in 8192-byte blocks over TCP and 1024-byte blocks otherwise
+// ([bdxMaxBlockSize]), bounded by MaxDownloadSize (:982-991). An image
+// larger than MaxDownloadSize — this node's own BDX LengthTooLarge, which
+// it reports to the provider — fails the same way on every attempt and
+// ends them at once (:1007-1010); a provider's status, LengthTooLarge too,
+// is retried. The last failure becomes an otaDownloadError with this
+// node's BDX status code, the provider's protocol status, or no code for
+// any other error, and with the bytes the attempt transferred
+// (:1011-1026).
 func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) error {
 	for attempt := 1; ; attempt++ {
 		zero := uint8(0)
 		r.setProgress(ctx, &zero)
-		err := r.bdxAttempt(ctx, sess, fd)
+		transferred, err := r.bdxAttempt(ctx, sess, fd)
 		if err == nil {
 			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "finished"})
 			return nil
 		}
 		r.logger.InfoContext(ctx, "matter.ota.bdx_attempt_failed", slog.Int("attempt", attempt), slog.Any("err", err))
 		r.signalDownload(attempt, err)
-		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || errors.Is(err, errOtaBdxTooLarge) {
-			code := int64(otadef.UpdateStateUnknown)
-			if be, ok := bdx.AsError(err); ok {
-				code = int64(be.Code)
+		own, isOwn := bdx.AsError(err)
+		exceedsMaxDownloadSize := isOwn && own.Code == bdx.StatusLengthTooLarge
+		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || exceedsMaxDownloadSize {
+			var code *int64
+			var sre *bdx.StatusResponseError
+			switch {
+			case isOwn:
+				code = otaCode(int64(own.Code))
+			case errors.As(err, &sre):
+				code = otaCode(int64(sre.ProtocolStatus))
 			}
-			// matter.js leaves bytesTransferred at 0 here (:995-1002).
-			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), cause: err}
+			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: transferred, cause: err}
 		}
 	}
 }
 
-func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) error {
+// bdxAttempt is one attempt of handleBdxDownload; it returns the bytes the
+// transfer moved, also when it failed (BdxSession.transferredBytes).
+func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) (uint64, error) {
 	ex, err := sess.OpenExchange(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = ex.Close() }()
-	_, err = bdx.Receive(ctx, bdx.NewMessenger(ex, 0), bdx.ReceiveOptions{
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(ex, 0), bdx.ReceiveOptions{
 		TransferFileDesignator: fd,
-		Sink:                   &otaBdxCappedSink{Sink: bdx.NewFileSink(r.downloadPath()), room: r.bdxMaxImageSize},
+		Sink:                   bdx.NewFileSink(r.downloadPath()),
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
 		MaxBlockSize:           bdxMaxBlockSize(ex),
+		MaxTransferSize:        uint64(r.cfg.MaxDownloadSize), //nolint:gosec // positive, defaulted in the constructor
 		Progress:               func(pctx context.Context, n uint64, total *uint64) { r.updateProgress(pctx, n, total) },
 	})
-	return err
-}
-
-// errOtaBdxTooLarge is a BDX download past [otaBdxMaxImageSize].
-var errOtaBdxTooLarge = errors.New("core: OTA BDX download exceeds the size cap")
-
-// otaBdxCappedSink takes the bytes of a BDX download up to the size cap
-// and refuses the block that would pass it with a BDX LengthTooLarge, which
-// the transfer reports to the provider before it closes the sink with it.
-type otaBdxCappedSink struct {
-	bdx.Sink
-	room uint64
-}
-
-func (s *otaBdxCappedSink) Write(p []byte) (int, error) {
-	if uint64(len(p)) > s.room {
-		return 0, fmt.Errorf("%w: %w", errOtaBdxTooLarge, &bdx.Error{Code: bdx.StatusLengthTooLarge, Msg: "the image passes the requestor's size cap"})
-	}
-	n, err := s.Sink.Write(p)
-	s.room -= uint64(n) //nolint:gosec // a write count is not negative
-	return n, err
+	return res.Transferred, err
 }
 
 // bdxMaxBlockSize is the block size the requestor asks for on ex:
@@ -861,7 +863,7 @@ func (r *OTASoftwareUpdateRequestor) setProgress(ctx context.Context, p *uint8) 
 func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint32) (otaimage.Header, error) {
 	f, err := os.Open(r.downloadPath())
 	if err != nil {
-		return otaimage.Header{}, &otaDownloadError{code: int64(otadef.UpdateStateUnknown), msg: "Downloaded OTA file is invalid: " + err.Error(), cause: err}
+		return otaimage.Header{}, &otaDownloadError{code: otaCode(int64(otadef.UpdateStateUnknown)), msg: "Downloaded OTA file is invalid: " + err.Error(), cause: err}
 	}
 	defer func() { _ = f.Close() }()
 	var size uint64
@@ -881,7 +883,7 @@ func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint
 	}
 	if err != nil {
 		r.signalCause("image-invalid", 0, err.Error())
-		return otaimage.Header{}, &otaDownloadError{code: int64(otadef.UpdateStateUnknown), msg: "Downloaded OTA file is invalid: " + err.Error(), bytesTransferred: size, cause: err}
+		return otaimage.Header{}, &otaDownloadError{code: otaCode(int64(otadef.UpdateStateUnknown)), msg: "Downloaded OTA file is invalid: " + err.Error(), bytesTransferred: size, cause: err}
 	}
 	return header, nil
 }
@@ -935,7 +937,7 @@ func (r *OTASoftwareUpdateRequestor) resetStateToIdle(ctx context.Context, reaso
 }
 
 // emitDownloadErrorEvent mirrors #emitDownloadErrorEvent (:1222-1232).
-func (r *OTASoftwareUpdateRequestor) emitDownloadErrorEvent(ctx context.Context, version uint32, bytes uint64, platformCode int64) {
+func (r *OTASoftwareUpdateRequestor) emitDownloadErrorEvent(ctx context.Context, version uint32, bytes uint64, platformCode *int64) {
 	r.mu.Lock()
 	progress := spec.Nullable[uint8]{Null: true}
 	if r.progress != nil {
@@ -944,10 +946,23 @@ func (r *OTASoftwareUpdateRequestor) emitDownloadErrorEvent(ctx context.Context,
 	r.mu.Unlock()
 	r.emit(ctx, otadef.EventDownloadError, otadef.DownloadErrorEvent{
 		SoftwareVersion: version, BytesDownloaded: bytes, ProgressPercent: progress,
-		PlatformCode: spec.Nullable[int64]{Value: platformCode},
+		PlatformCode: otaNullableCode(platformCode),
 	})
-	code := platformCode
-	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "download-error", Version: version, Bytes: bytes, PlatformCode: &code})
+	var code *int64
+	if platformCode != nil {
+		c := *platformCode
+		code = &c
+	}
+	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "download-error", Version: version, Bytes: bytes, PlatformCode: code})
+}
+
+// otaNullableCode is a platform code as the event carries it: null for
+// none (`platformCode ?? null`, :1266-1276 at effbe2151).
+func otaNullableCode(c *int64) spec.Nullable[int64] {
+	if c == nil {
+		return spec.Nullable[int64]{Null: true}
+	}
+	return spec.Nullable[int64]{Value: *c}
 }
 
 // signalCause hands the ota recorder what the requestor did with an

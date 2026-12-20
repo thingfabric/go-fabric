@@ -1,21 +1,12 @@
 [
   {
     "file": "bdx/errors.go",
-    "line": 97,
+    "line": 148,
     "citation": "MessageExchange.ts:665",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "isStandaloneAck",
     "nearest": 696,
     "occurrences": 14
-  },
-  {
-    "file": "bdx/messages.go",
-    "line": 299,
-    "citation": "BdxAcceptMessagesSchema.ts:66-80",
-    "resolved": "packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts",
-    "identifier": "SendAccept",
-    "nearest": 50,
-    "occurrences": 1
   },
   {
     "file": "bdx/outbound.go",
@@ -28,7 +19,7 @@
   },
   {
     "file": "bdx/responder.go",
-    "line": 160,
+    "line": 205,
     "citation": "MessageExchange.ts:1259-1262",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "identifier": "#sendAdditionalDelay",
@@ -36,30 +27,21 @@
     "occurrences": 6
   },
   {
-    "file": "bdx/responder.go",
-    "line": 433,
-    "citation": "BdxProtocol.ts:159-164",
-    "resolved": "packages/protocol/src/bdx/BdxProtocol.ts",
-    "identifier": "onNewExchange",
-    "nearest": 110,
-    "occurrences": 1
-  },
-  {
     "file": "bdx/send_serve_test.go",
     "line": 80,
     "citation": "bdx-session-initiator.ts:126-153",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "SendInit",
-    "nearest": 57,
+    "nearest": 60,
     "occurrences": 1
   },
   {
     "file": "bdx/session.go",
-    "line": 145,
+    "line": 204,
     "citation": "bdx-session-initiator.ts:155-178",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
-    "nearest": 114,
+    "nearest": 119,
     "occurrences": 3
   },
   {
@@ -267,7 +249,7 @@
     "citation": "CaseServer.ts:175-176",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "identifier": "CloseSession",
-    "nearest": 208,
+    "nearest": 217,
     "occurrences": 1
   },
   {
@@ -295,7 +277,7 @@
     "line": 184,
     "citation": "MRP.ts:181",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "retransmissionIntervalOf",
     "nearest": 162,
     "occurrences": 2
@@ -353,7 +335,7 @@
     "line": 82,
     "citation": "CommandInvokeResponse.ts:292",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "StatusResponse",
     "nearest": 560,
     "occurrences": 2
@@ -737,8 +719,8 @@
     "citation": "InputChunkTest.ts:650-671",
     "resolved": "packages/protocol/test/action/client/InputChunkTest.ts",
     "identifier": "dataModelRevision",
-    "nearest": 746,
-    "occurrences": 14
+    "nearest": 549,
+    "occurrences": 16
   },
   {
     "file": "client/interaction/interaction.go",
@@ -764,7 +746,7 @@
     "citation": "InteractionMessenger.ts:201-214",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "ReceivedStatusResponseError",
-    "nearest": 269,
+    "nearest": 282,
     "occurrences": 3
   },
   {
@@ -773,8 +755,8 @@
     "citation": "InteractionMessenger.ts:148-161",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 209,
-    "occurrences": 6
+    "nearest": 74,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/invoke.go",
@@ -791,17 +773,8 @@
     "citation": "InteractionMessenger.ts:1284-1307",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 1504,
-    "occurrences": 6
-  },
-  {
-    "file": "client/interaction/invoke.go",
-    "line": 421,
-    "citation": "InteractionMessenger.ts:1440-1452",
-    "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
-    "identifier": "sendTimedRequest",
-    "nearest": 1500,
-    "occurrences": 1
+    "nearest": 1412,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/invoke_batcher_parity_matterjs_test.go",
@@ -881,7 +854,7 @@
     "citation": "ClientInteraction.ts:1112",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "verifyReachability",
-    "nearest": 1182,
+    "nearest": 1183,
     "occurrences": 1
   },
   {
@@ -890,7 +863,7 @@
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "DataVersionFilters",
-    "nearest": 1187,
+    "nearest": 1200,
     "occurrences": 3
   },
   {
@@ -899,7 +872,7 @@
     "citation": "InteractionMessenger.ts:1006-1009",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "dataVersionFilters",
-    "nearest": 1196,
+    "nearest": 1209,
     "occurrences": 8
   },
   {
@@ -908,7 +881,7 @@
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#shortenDataVersionFilters",
-    "nearest": 1208,
+    "nearest": 1221,
     "occurrences": 2
   },
   {
@@ -926,7 +899,7 @@
     "citation": "InteractionMessenger.ts:998-1050",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "DataVersionFilters",
-    "nearest": 1187,
+    "nearest": 1200,
     "occurrences": 3
   },
   {
@@ -935,7 +908,7 @@
     "citation": "InteractionMessenger.ts:1145-1165",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
-    "nearest": 1192,
+    "nearest": 1205,
     "occurrences": 15
   },
   {
@@ -944,8 +917,8 @@
     "citation": "InteractionMessenger.ts:1082-1105",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 1005,
-    "occurrences": 6
+    "nearest": 1018,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/scripted_test.go",
@@ -953,7 +926,7 @@
     "citation": "ClientInteraction.ts:457-464",
     "resolved": "packages/protocol/src/action/client/ClientInteraction.ts",
     "identifier": "commandRef",
-    "nearest": 528,
+    "nearest": 529,
     "occurrences": 32
   },
   {
@@ -962,7 +935,7 @@
     "citation": "InteractionMessenger.ts:938-972",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "TlvReadRequest",
-    "nearest": 1182,
+    "nearest": 1195,
     "occurrences": 4
   },
   {
@@ -991,7 +964,7 @@
     "citation": "InteractionMessenger.ts:1052-1055",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#encodeReadingRequest",
-    "nearest": 1182,
+    "nearest": 1195,
     "occurrences": 3
   },
   {
@@ -1000,7 +973,7 @@
     "citation": "InteractionMessenger.ts:938-972",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "SubscribeResponse",
-    "nearest": 1150,
+    "nearest": 1163,
     "occurrences": 3
   },
   {
@@ -1023,16 +996,16 @@
   },
   {
     "file": "client/interaction/write.go",
-    "line": 168,
+    "line": 182,
     "citation": "InteractionMessenger.ts:1333",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
-    "nearest": 1378,
+    "nearest": 1431,
     "occurrences": 15
   },
   {
     "file": "client/interaction/write_chunk_parity_matterjs_test.go",
-    "line": 334,
+    "line": 541,
     "citation": "InteractionClientMessengerTest.ts:621-629",
     "resolved": "packages/protocol/test/interaction/InteractionClientMessengerTest.ts",
     "identifier": "worstResponseSize",
@@ -1063,8 +1036,8 @@
     "citation": "InteractionMessenger.ts:1138-1162",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
-    "nearest": 1005,
-    "occurrences": 6
+    "nearest": 1018,
+    "occurrences": 7
   },
   {
     "file": "client/interaction/write_test.go",
@@ -1072,7 +1045,7 @@
     "citation": "InteractionMessenger.ts:1333",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "maxPayloadSize",
-    "nearest": 1378,
+    "nearest": 1431,
     "occurrences": 15
   },
   {
@@ -1187,7 +1160,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1029,
+    "line": 1032,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db91886c",
@@ -1230,7 +1203,7 @@
     "citation": "GroupcastServer.ts:933",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "maxMcastAddrCount",
-    "nearest": 949,
+    "nearest": 960,
     "occurrences": 2
   },
   {
@@ -1239,8 +1212,8 @@
     "citation": "GroupcastServer.ts:268-277",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "GroupKeyMap",
-    "nearest": 42,
-    "occurrences": 5
+    "nearest": 45,
+    "occurrences": 4
   },
   {
     "file": "cluster/core/groupcast.go",
@@ -1248,7 +1221,7 @@
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
-    "nearest": 290,
+    "nearest": 341,
     "occurrences": 6
   },
   {
@@ -1257,7 +1230,7 @@
     "citation": "GroupcastServer.ts:206-209",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "groupProperties",
-    "nearest": 108,
+    "nearest": 149,
     "occurrences": 16
   },
   {
@@ -1369,16 +1342,16 @@
     "citation": "LevelControlServer.ts:114-120",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "LevelControl",
-    "nearest": 62,
-    "occurrences": 34
+    "nearest": 63,
+    "occurrences": 35
   },
   {
     "file": "cluster/levelcontrol/native.go",
-    "line": 270,
+    "line": 272,
     "citation": "LevelControlServer.ts:186-195",
     "resolved": "packages/node/src/behaviors/level-control/LevelControlServer.ts",
     "identifier": "MoveMode",
-    "nearest": 389,
+    "nearest": 457,
     "occurrences": 3
   },
   {
@@ -1389,24 +1362,6 @@
     "at": "db91886c",
     "identifier": "ExecuteIfOff",
     "nearest": 494,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/light/colorcontrol_set.go",
-    "line": 38,
-    "citation": "packages/node/src/behavior/Transitions.ts:455-534",
-    "resolved": "packages/node/src/behavior/Transitions.ts",
-    "identifier": "RemainingTime",
-    "nearest": 431,
-    "occurrences": 1
-  },
-  {
-    "file": "cluster/light/colorcontrol_set_parity_matterjs_test.go",
-    "line": 183,
-    "citation": "Transitions.ts:455-534",
-    "resolved": "packages/node/src/behavior/Transitions.ts",
-    "identifier": "RemainingTime",
-    "nearest": 431,
     "occurrences": 1
   },
   {
@@ -1442,7 +1397,7 @@
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
-    "nearest": 1145,
+    "nearest": 1137,
     "occurrences": 5
   },
   {
@@ -1451,7 +1406,7 @@
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
-    "nearest": 1145,
+    "nearest": 1137,
     "occurrences": 5
   },
   {
@@ -1460,7 +1415,7 @@
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSystemModeChanging",
-    "nearest": 1096,
+    "nearest": 1088,
     "occurrences": 2
   },
   {
@@ -1489,17 +1444,8 @@
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "setpointRaiseLower",
-    "nearest": 409,
+    "nearest": 406,
     "occurrences": 1
-  },
-  {
-    "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 685,
-    "citation": "thermostat-cluster.element.ts:511",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLowerModeEnum",
-    "nearest": 531,
-    "occurrences": 2
   },
   {
     "file": "cluster/measurement/event_list_parity_matterjs_test.go",
@@ -1562,7 +1508,7 @@
     "citation": "ThermostatServer.ts:810-822",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#heatDefaults",
-    "nearest": 1254,
+    "nearest": 1246,
     "occurrences": 2
   },
   {
@@ -1571,7 +1517,7 @@
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
-    "nearest": 2004,
+    "nearest": 1996,
     "occurrences": 2
   },
   {
@@ -1590,7 +1536,7 @@
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
-    "nearest": 1783,
+    "nearest": 1775,
     "occurrences": 3
   },
   {
@@ -1599,7 +1545,7 @@
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
-    "nearest": 1746,
+    "nearest": 1738,
     "occurrences": 2
   },
   {
@@ -1608,7 +1554,7 @@
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
-    "nearest": 1743,
+    "nearest": 1735,
     "occurrences": 0
   },
   {
@@ -1617,7 +1563,7 @@
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
-    "nearest": 3217,
+    "nearest": 3198,
     "occurrences": 3
   },
   {
@@ -1626,7 +1572,7 @@
     "citation": "ThermostatServer.ts:365-369",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "temperatureSetpointHoldDuration",
-    "nearest": 861,
+    "nearest": 853,
     "occurrences": 5
   },
   {
@@ -1635,25 +1581,7 @@
     "citation": "ThermostatServer.ts:381-386",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handleTemperatureSetpointHoldChange",
-    "nearest": 875,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/thermostat_parity_test.go",
-    "line": 201,
-    "citation": "packages/model/src/standard/elements/thermostat-cluster.element.ts:510-514",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLowerModeEnum",
-    "nearest": 531,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/thermostat_parity_test.go",
-    "line": 276,
-    "citation": "thermostat-cluster.element.ts:510-514",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLowerModeEnum",
-    "nearest": 531,
+    "nearest": 867,
     "occurrences": 2
   },
   {
@@ -1666,30 +1594,12 @@
     "occurrences": 1
   },
   {
-    "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 131,
-    "citation": "thermostat-cluster.element.ts:509-513",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "SetpointRaiseLowerModeEnum",
-    "nearest": 531,
-    "occurrences": 2
-  },
-  {
-    "file": "cluster/thermo/thermostat_payload_shapes_test.go",
-    "line": 358,
-    "citation": "thermostat-cluster.element.ts:517-521",
-    "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
-    "identifier": "ControlSequenceOfOperationEnum",
-    "nearest": 538,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/thermo/thermostat_presets_test.go",
     "line": 25,
     "citation": "ThermostatServer.ts:281-316",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "SetActivePresetRequest",
-    "nearest": 216,
+    "nearest": 214,
     "occurrences": 7
   },
   {
@@ -2370,29 +2280,20 @@
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 159,
-    "citation": "OtaTest.ts:1660-1691",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "queuedUpdates",
-    "nearest": 1637,
-    "occurrences": 19
-  },
-  {
-    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
     "line": 188,
     "citation": "OtaTest.ts:1693-1752",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "#onSoftwareVersionChanged",
-    "nearest": 3076,
+    "nearest": 3305,
     "occurrences": 2
   },
   {
     "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 297,
+    "line": 298,
     "citation": "OtaTest.ts:2772-2817",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "#cleanupObsoleteUpdates",
-    "nearest": 3230,
+    "nearest": 3459,
     "occurrences": 1
   },
   {
@@ -2410,7 +2311,7 @@
     "citation": "OtaTest.ts:1126-1155",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "otaSiteWithImage",
-    "nearest": 1300,
+    "nearest": 1311,
     "occurrences": 4
   },
   {
@@ -2419,7 +2320,7 @@
     "citation": "OtaTest.ts:1157-1174",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "bdxTransferOptionsFor",
-    "nearest": 1315,
+    "nearest": 1326,
     "occurrences": 1
   },
   {
@@ -2428,7 +2329,7 @@
     "citation": "OtaTest.ts:1216-1291",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "addUpdateConsent",
-    "nearest": 1318,
+    "nearest": 1329,
     "occurrences": 38
   },
   {
@@ -2446,7 +2347,7 @@
     "citation": "OtaTest.ts:1049-1124",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "removeConsent",
-    "nearest": 1272,
+    "nearest": 1283,
     "occurrences": 31
   },
   {
@@ -2557,7 +2458,7 @@
     "line": 43,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "listLongOctetString",
     "nearest": 105,
     "occurrences": 1
@@ -2811,7 +2712,7 @@
     "citation": "packages/node/src/node/server/InteractionServer.ts:549-566",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "identifier": "keepSubscriptions",
-    "nearest": 621,
+    "nearest": 626,
     "occurrences": 4
   },
   {
@@ -2826,7 +2727,7 @@
   },
   {
     "file": "im/write.go",
-    "line": 650,
+    "line": 658,
     "citation": "AttributeWriteResponse.ts:355-358",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "identifier": "isHeldByOtherWrite",
@@ -2840,15 +2741,6 @@
     "resolved": "support/chip-testing/test/cert/tc-support.ts",
     "identifier": "invokeWithResponseChecks",
     "nearest": 1633,
-    "occurrences": 3
-  },
-  {
-    "file": "internal/chiptool/gocert_commissioning_test.go",
-    "line": 473,
-    "citation": "tc-cadmin-window-support.ts:262-272",
-    "resolved": "support/chip-testing/test/cert/tc-cadmin-window-support.ts",
-    "identifier": "revokeReceived",
-    "nearest": 245,
     "occurrences": 3
   },
   {
@@ -2988,7 +2880,7 @@
     "citation": "OtaTest.ts:583-598",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
     "identifier": "BusyOtaProviderServer",
-    "nearest": 755,
+    "nearest": 766,
     "occurrences": 4
   },
   {
@@ -3035,7 +2927,7 @@
     "citation": "ThermostatServer.ts:1367-1375",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetWriteRequest",
-    "nearest": 1753,
+    "nearest": 1745,
     "occurrences": 4
   },
   {

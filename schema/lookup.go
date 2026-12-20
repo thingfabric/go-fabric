@@ -140,7 +140,7 @@ func DeviceTypeRequiresServerCluster(deviceType datatype.DeviceTypeID, clusterID
 // conformance D), AttributeList (attribute-list.element.ts:13), FeatureMap
 // (feature-map.element.ts:13) and ClusterRevision
 // (cluster-revision.element.ts:13), all under
-// packages/model/src/standard/elements/ at db91886c.
+// packages/model/src/standard/elements/ at effbe2151.
 var globalAttributeNames = map[datatype.AttributeID]string{
 	0xFFF8: "GeneratedCommandList",
 	0xFFF9: "AcceptedCommandList",

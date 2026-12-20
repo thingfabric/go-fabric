@@ -99,7 +99,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusFailure,
-			[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: nonAtomicAttribute, StatusCode: contract.StatusInvalidCommand}}, nil)
+			[]tdef.AtomicAttributeStatusStruct{{AttributeId: nonAtomicAttribute, StatusCode: contract.StatusInvalidCommand}}, nil)
 	})
 
 	t.Run("returns UNSUPPORTED_ACCESS ahead of INVALID_COMMAND for an inaccessible non-atomic attribute (§7.15.6.4.1 step 3.1.1)", func(t *testing.T) {
@@ -109,7 +109,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusFailure,
-			[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: nonAtomicManageAttribute, StatusCode: contract.StatusUnsupportedAccess}}, nil)
+			[]tdef.AtomicAttributeStatusStruct{{AttributeId: nonAtomicManageAttribute, StatusCode: contract.StatusUnsupportedAccess}}, nil)
 	})
 
 	t.Run("checks the whole request before the per-attribute statuses of a BeginWrite (§7.15.6.4)", func(t *testing.T) {
@@ -164,7 +164,7 @@ func TestParityMatterJS_AtomicWriteHandlerTest(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantAtomic(t, decodeAtomicResponse(t, r), contract.StatusFailure,
-				[]tdef.AtomicResponseAttributeStatusEntry{{AttributeId: attributeListAttribute, StatusCode: contract.StatusInvalidCommand}}, nil)
+				[]tdef.AtomicAttributeStatusStruct{{AttributeId: attributeListAttribute, StatusCode: contract.StatusInvalidCommand}}, nil)
 		})
 	})
 

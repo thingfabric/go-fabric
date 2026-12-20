@@ -648,7 +648,7 @@ func TestMessageExchangeAckWaitAbort(t *testing.T) {
 }
 
 // TestMessageExchangeOnTransmitted ports describe "onTransmitted"
-// (MessageExchangeTest.ts:1005-1070 at db91886c): SendOptions.OnTransmitted.
+// (MessageExchangeTest.ts:1005-1070 at effbe2151): SendOptions.OnTransmitted.
 func TestMessageExchangeOnTransmitted(t *testing.T) {
 	t.Parallel()
 	t.Run("runs once, after the first transmission and before the ack, not for retransmissions or acks", func(t *testing.T) {

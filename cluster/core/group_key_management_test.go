@@ -625,7 +625,7 @@ func mustBeResourceExhausted(t *testing.T, err error) {
 // write which would push the fabric over the cap fails with a typed
 // [im.StatusCodeError] mapping to ResourceExhausted (0x89), not a
 // generic error. Mirrors matter.js
-// GroupKeyManagementServer.ts:386-394, which counts the fabric's
+// GroupKeyManagementServer.ts:510-521 at effbe2151, which counts the fabric's
 // persisted key sets (state entries + 1 for the implicit IPK key set
 // 0) and rejects once that count reaches maxGroupKeysPerFabric.
 func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
@@ -656,7 +656,7 @@ func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 // an already-existing key set id is always allowed, even when the
 // fabric is already at its MaxGroupKeysPerFabric cap — only ADDing a
 // new id is budget-limited. Mirrors matter.js
-// GroupKeyManagementServer.ts:378-382 (existingIndex !== -1 branch
+// GroupKeyManagementServer.ts:503-509 at effbe2151 (existingIndex !== -1 branch
 // updates in place, bypassing the budget check entirely).
 func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 	t.Parallel()

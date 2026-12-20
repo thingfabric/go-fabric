@@ -278,7 +278,7 @@ func TestClientNodeParity(t *testing.T) {
 
 	// A device that leaves the fabric flushes the Leave event to its
 	// subscribers before the fabric's rows go; the controller erases the
-	// node (ClientNodeTest.ts:3134-3158 at db91886c, Fabric.ts:456-466).
+	// node (ClientNodeTest.ts:3134-3158 at effbe2151, Fabric.ts:456-466).
 	t.Run("erases node after leave event", func(t *testing.T) {
 		t.Parallel()
 		cp := newClientPair(t, clientPairOptions{})

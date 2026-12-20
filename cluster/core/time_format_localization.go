@@ -51,7 +51,7 @@ type TimeFormatLocalizationConfig struct {
 // unless NoFeatures.
 //
 // Mirrors matter.js packages/node/src/behaviors/time-format-localization/
-// TimeFormatLocalizationServer.ts at db91886c: the server is the behavior
+// TimeFormatLocalizationServer.ts at effbe2151: the server is the behavior
 // .with("CalendarFormat") (:16) — NoFeatures is the behavior without it,
 // whose initialize (:17-42) returns after the hour format (:21-23). It
 // seeds an empty or unset SupportedCalendarTypes with [ActiveCalendarType]

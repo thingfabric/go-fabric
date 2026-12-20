@@ -299,7 +299,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// VerifyOrReturnError(req.mWindowSize > 0, CHIP_ERROR_INVALID_ARGUMENT),
 	// after which Receive releases the connection, :1162-1169, :1294-1297).
 	// matter.js answers it with window 0
-	// (packages/protocol/src/ble/BtpSessionHandler.ts:123 at db91886c); a
+	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at effbe2151); a
 	// peer that can never be sent a packet is no session (owner decision
 	// 2026-11-13, by_design).
 	if req.ClientWindowSize == 0 {
@@ -322,13 +322,14 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 }
 
 // NewCentral returns the central's session for the peripheral's handshake
-// response — matter.js createAsCentral (BtpSessionHandler.ts:164-193):
-// requestedSegmentSize, the size the central offered, must be at least
-// the minimum; the segment size is the smallest of the peripheral's
-// choice, the offered size and the maximum, so a peripheral echoing a
-// larger size cannot undo a deliberate reduction. One departure: a
-// response that states a window of 0 is refused, as connectedhomeip does;
-// the caller drops the connection, as for every error here.
+// response — matter.js createAsCentral (BtpSessionHandler.ts:166-214 at
+// effbe2151): requestedSegmentSize, the size the central offered, must be
+// at least the minimum; the segment size is the smallest of the
+// peripheral's choice, the offered size and the maximum, so a peripheral
+// echoing a larger size cannot undo a deliberate reduction. A response
+// that selects a window of 0, or a segment size below
+// [MinimumBTPSegmentSize], is refused with a [*ProtocolError]; the factory
+// does not close the connection, the caller does, as for every error here.
 func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int, opts Options) (*Session, error) {
 	if requestedSegmentSize < MinimumATTMTU {
 		return nil, fmt.Errorf("btp: requested BTP segment size must be an integer of at least %d, got %d", MinimumATTMTU, requestedSegmentSize)
@@ -337,15 +338,18 @@ func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int
 	if err != nil {
 		return nil, err
 	}
-	// Refused as connectedhomeip does (src/ble/BLEEndPoint.cpp:1081 at
-	// 6170af84, VerifyOrReturnError(resp.mWindowSize > 0,
-	// CHIP_ERROR_INVALID_ARGUMENT), which closes the end point, :1151-1152,
-	// :1294-1297); matter.js hands the value to the session unchecked
-	// (BtpSessionHandler.ts:180-191 at db91886c).
-	if resp.WindowSize == 0 {
-		return nil, protocolError("BTP handshake response states a window size of 0")
-	}
 	fragment := min(int(resp.ATTMTU), requestedSegmentSize, MaximumBTPMTU)
+	// Mirrors matter.js packages/protocol/src/ble/BtpSessionHandler.ts:
+	// createAsCentral (:197-204 at effbe2151), as connectedhomeip refuses a
+	// window of 0 too (src/ble/BLEEndPoint.cpp:1081 at 6170af84). A segment
+	// below the minimum leaves no room for a payload byte beside the
+	// largest header.
+	if resp.WindowSize == 0 {
+		return nil, protocolError("BTP handshake response has a selected window size of 0")
+	}
+	if fragment < MinimumBTPSegmentSize {
+		return nil, protocolError(fmt.Sprintf("BTP handshake response selects segment size %d, below the minimum of %d", fragment, MinimumBTPSegmentSize))
+	}
 	return newSession(RoleCentral, resp.Version, fragment, int(resp.WindowSize), cb, opts)
 }
 
@@ -378,7 +382,7 @@ func newSession(role Role, version, fragmentSize, windowSize int, cb Callbacks, 
 	if role == RolePeripheral {
 		s.prevAckedSeq = s.prevIncomingSeq
 	} else {
-		// matter.js BtpSessionHandler.ts:221-226 assigns these after
+		// matter.js BtpSessionHandler.ts:244-249 (at effbe2151) assigns these after
 		// sendAckTimer.start() in one synchronous constructor; here the
 		// timer's callback reads them under s.mu on another goroutine, so
 		// they are written first, inside the lock that starts it.
@@ -882,7 +886,7 @@ func (s *Session) messagesToReplayOnStallLocked() [][]byte {
 	return slices.Clone(s.pendingFirstAck)
 }
 
-// nextSequenceNumber is getNextSequenceNumber (BtpSessionHandler.ts:680-690).
+// nextSequenceNumber is getNextSequenceNumber (BtpSessionHandler.ts:703-712 at effbe2151).
 func (s *Session) nextSequenceNumber() uint8 {
 	s.seq++
 	if s.seq > maximumSequenceNumber {
@@ -892,7 +896,7 @@ func (s *Session) nextSequenceNumber() uint8 {
 }
 
 // modularDistance is the wrap-safe forward distance modulo 256; the -1
-// sentinels read as 255 (BtpSessionHandler.ts:691-694).
+// sentinels read as 255 (BtpSessionHandler.ts:714-717 at effbe2151).
 func modularDistance(from, to int) int {
 	return ((to-from)%256 + 256) % 256
 }

@@ -20,7 +20,7 @@ import (
 // the hand-written reader, and the encoder panics for a context tag inside
 // an array. Such fields are refused INVALID_COMMAND for their command, the
 // container read through to its end — matter.js refuses the array when its
-// schema decodes it (packages/types/src/tlv/TlvArray.ts:77-78 at db91886c,
+// schema decodes it (packages/types/src/tlv/TlvArray.ts:77-78 at effbe2151,
 // "Array element tags should be anonymous.") and answers a payload the
 // schema does not decode InvalidCommand
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:549-563).

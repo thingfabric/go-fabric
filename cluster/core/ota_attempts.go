@@ -504,22 +504,48 @@ func (s *OTAUpdateAttempts) ApplyUpdate(peer OTAPeer, token []byte, newVersion u
 	return a, s.ApplyAllowed(a, version)
 }
 
+// OTAAdmission is what [OTAUpdateAttempts.AdmitQuery] decided.
+type OTAAdmission struct {
+	// Admitted is the query admitted as it stands. When CancelTransfer is
+	// set it is false: the query is admitted once the owner cancelled the
+	// transfer, Busy when the cancel fails.
+	Admitted bool
+	// Running is the requestor's first offered attempt the decision read,
+	// nil when it has none.
+	Running *OTAUpdateAttempt
+	// CancelTransfer asks the owner to cancel the requestor's transfer
+	// outside its lock — the restart row (then it ends Running with
+	// EndAttempt) and the orphaned row (no attempt is left) — and then to
+	// admit the query.
+	CancelTransfer bool
+	// NodeRestarted is set with CancelTransfer when the transfer's session
+	// was last active before the query's: the requestor restarted, and an
+	// owner with a queue suppresses the startUp of that restart while the
+	// node has a queued update.
+	NodeRestarted bool
+}
+
 // AdmitQuery decides whether a QueryImage that arrived on sessionID may
-// get an offer while the requestor has an attempt with an offer, by the
-// rows of matter.js's admission table that read attempts alone:
+// get an offer while the requestor has an attempt with an offer or a BDX
+// transfer, by the rows of matter.js's admission table that read attempts
+// alone — a node never gets an offer while one of its transfers stays
+// open:
 //
 //   - row 0: every offered attempt that is stale ends;
-//   - row 1: with none left, the query is admitted;
+//   - row 1: with none left and no transfer, the query is admitted;
+//   - row 1a: with none left and a transfer still open (orphaned), the
+//     owner cancels the transfer and admits the query; NodeRestarted is
+//     set when the transfer was last active before the query's session;
 //   - rows 2 and 3: without a running transfer, the first offered attempt
-//     ends and the query is admitted — returned as running, so an owner
+//     ends and the query is admitted — returned as Running, so an owner
 //     with a queue judges row 2 (an Applying attempt linked to its queued
 //     update that the requestor queries below the update's target) on it;
 //   - row 4: a transfer on the query's session, or one active as recently
 //     as the query's session, keeps the attempt and refuses (Busy);
 //   - row 5: a transfer on another session active before the query's is
-//     the requestor's restart: restart is true, and the owner cancels the
-//     transfer outside its lock, then ends running with EndAttempt (or
-//     answers Busy when the cancel fails).
+//     the requestor's restart: CancelTransfer and NodeRestarted, and the
+//     owner cancels the transfer outside its lock, then ends Running with
+//     EndAttempt (or answers Busy when the cancel fails).
 //
 // transfer is the requestor's running "ota" transfer, nil when none;
 // activity, when set, reports when the peer last sent on a session
@@ -527,13 +553,13 @@ func (s *OTAUpdateAttempts) ApplyUpdate(peer OTAPeer, token []byte, newVersion u
 // transfer's last block stands in for its session and the query's session
 // is active at now.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1802-1857 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1869 at effbe2151
 // (admitQuery, the decision in its first #mutate).
 func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID datatype.SessionID, transfer interface {
 	Peer() bdx.Peer
 	LastActivity() time.Time
 }, activity func(sessionID datatype.SessionID) (time.Time, bool), now time.Time,
-) (admitted bool, running *OTAUpdateAttempt, restart bool) {
+) OTAAdmission {
 	for _, a := range s.Offered(peer) {
 		if a.IsStale(now) {
 			s.EndAttempt(a)
@@ -541,17 +567,23 @@ func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID datatype.SessionI
 	}
 	offered := s.Offered(peer)
 	if len(offered) == 0 {
-		return true, nil, false
+		if transfer == nil {
+			return OTAAdmission{Admitted: true}
+		}
+		// The orphaned row (:1840-1846): the transfer of the same session
+		// is as recent as the query's, never older.
+		restarted := transfer.Peer().SessionID != sessionID && transferOlder(transfer, sessionID, activity, now)
+		return OTAAdmission{CancelTransfer: true, NodeRestarted: restarted}
 	}
-	running = offered[0]
+	running := offered[0]
 	if transfer == nil {
 		s.EndAttempt(running)
-		return true, running, false
+		return OTAAdmission{Admitted: true, Running: running}
 	}
 	if transfer.Peer().SessionID == sessionID || !transferOlder(transfer, sessionID, activity, now) {
-		return false, running, false
+		return OTAAdmission{Running: running}
 	}
-	return false, running, true
+	return OTAAdmission{Running: running, CancelTransfer: true, NodeRestarted: true}
 }
 
 // transferOlder reports whether the transfer's session was last active

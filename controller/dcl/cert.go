@@ -46,7 +46,7 @@ func pemToDER(pem string) ([]byte, error) { return dclcert.PEMToDER(pem) }
 func normalizeKeyID(s string) string { return dclcert.NormalizeKeyID(s) }
 
 // serialContent is a certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:709 at db91886c), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:709 at effbe2151), mattercert.SerialNumberContent.
 func serialContent(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }
 
 // hexUpper is Bytes.toHex(…).toUpperCase() (dclcert.HexUpper).

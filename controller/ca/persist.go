@@ -18,7 +18,7 @@ import (
 // the next start, so every node it commissioned still trusts it.
 //
 // It is matter.js Fabric.Config (packages/protocol/src/fabric/Fabric.ts:732-751
-// at db91886c), which FabricManager persists as a list under "fabrics" with
+// at effbe2151), which FabricManager persists as a list under "fabrics" with
 // "nextFabricIndex" beside it (packages/protocol/src/fabric/FabricManager.ts:85-91),
 // narrowed to one fabric per store. Kept: fabricIndex, fabricId, rootNodeId
 // (which is the controller's nodeId on its own fabric), rootVendorId,

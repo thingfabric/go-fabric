@@ -410,7 +410,7 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 
 // TestBasicInfo_RestoreNodeLabelTooLong: a stored NodeLabel over its 32
 // bytes in UTF-8 restores cut to them between two runes (Datasource.ts:149-165
-// at db91886c, #4995; decision 294) — it used to be refused, and the
+// at effbe2151, #4995; decision 294) — it used to be refused, and the
 // default served instead.
 func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 	t.Parallel()

@@ -4,7 +4,7 @@
 package subscription
 
 // Ports by meaning of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at db91886c, the
+// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151, the
 // subscription-side rows of the session supersession cases (:1490-1882):
 // the move onto a superseding session ([Manager.MoveSession]) and the
 // resend at once of a report that failed on the session the subscription

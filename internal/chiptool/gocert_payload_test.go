@@ -74,7 +74,7 @@ func base38Encode(b []byte) string {
 }
 
 // qrBits are the offset and width of § 5.1.3.1 Table 59's fields in the
-// payload's fixed 11 bytes (tc-dd-support.ts:503-509).
+// payload's fixed 11 bytes (tc-dd-support.ts:504-510).
 var qrBits = map[string][2]int{
 	"version": {0, 3}, "vendorId": {3, 16}, "productId": {19, 16}, "flowType": {35, 2},
 	"discoveryCapabilities": {37, 8}, "discriminator": {45, 12}, "passcode": {57, 27},
@@ -84,7 +84,7 @@ var qrBits = map[string][2]int{
 var qrFieldOrder = []string{"prefix", "version", "vendorId", "productId", "flowType", "discoveryCapabilities", "discriminator", "passcode", "tlv"}
 
 // qrPayloadFields reads every field of a QR payload, valid or not
-// (tc-dd-support.ts:648-668 qrPayloadFields), as decimal strings; tlv is
+// (tc-dd-support.ts:649-669 qrPayloadFields), as decimal strings; tlv is
 // the bytes after the fixed structure in hex.
 func qrPayloadFields(payload string) (map[string]string, error) {
 	i := strings.IndexByte(payload, ':')
@@ -111,7 +111,7 @@ func qrPayloadFields(payload string) (map[string]string, error) {
 }
 
 // qrPayloadWith is the payload with fields substituted bit by bit, the TLV
-// data that follows carried through (tc-dd-support.ts:560-591
+// data that follows carried through (tc-dd-support.ts:561-592
 // qrPayloadWith): it writes what matter.js's own encoder refuses.
 func qrPayloadWith(payload string, fields map[string]int) (string, error) {
 	if !strings.HasPrefix(payload, "MT:") {
@@ -142,7 +142,7 @@ func qrPayloadWith(payload string, fields map[string]int) (string, error) {
 	return "MT:" + base38Encode(data), nil
 }
 
-// checkGeneratedPayload is tc-dd-support.ts:688-719: the payload carries
+// checkGeneratedPayload is tc-dd-support.ts:689-720: the payload carries
 // the stated fields, and every other one of unchangedFrom's ("" states
 // none).
 func checkGeneratedPayload(payload string, stated map[string]string, unchangedFrom string) (string, error) {
@@ -165,11 +165,11 @@ func checkGeneratedPayload(payload string, stated map[string]string, unchangedFr
 }
 
 // manualDigitsOrder is the order the evidence names a manual code's parts
-// in (tc-dd-support.ts:1904-1931 ManualPairingCodeDigits).
+// in (tc-dd-support.ts:1913-1940 ManualPairingCodeDigits).
 var manualDigitsOrder = []string{"length", "futureFormat", "vidPidPresent", "shortDiscriminator", "passcode", "vendorId", "productId", "checkDigit", "checkDigitCorrect"}
 
 // manualParts are the parts § 5.1.4.1 Table 62 packs into a manual code
-// (tc-dd-support.ts:1842-1864 ManualPairingCodeParts).
+// (tc-dd-support.ts:1851-1873 ManualPairingCodeParts).
 type manualParts struct {
 	futureFormat, vidPidPresent bool
 	discriminator               int
@@ -181,7 +181,7 @@ type manualParts struct {
 func intp(v int) *int { return &v }
 
 // manualPairingCode lays the parts out as digits, whatever the
-// specification makes of them (tc-dd-support.ts:1874-1897).
+// specification makes of them (tc-dd-support.ts:1883-1906).
 func manualPairingCode(p manualParts) (string, error) {
 	switch {
 	case p.discriminator < 0 || p.discriminator > 0xfff:
@@ -209,7 +209,7 @@ func manualPairingCode(p manualParts) (string, error) {
 }
 
 // manualPairingCodeDigits reads a manual code back without judging it
-// (tc-dd-support.ts:1934-1955).
+// (tc-dd-support.ts:1943-1964).
 func manualPairingCodeDigits(code string) (map[string]string, error) {
 	var sb strings.Builder
 	for _, r := range code {
@@ -241,7 +241,7 @@ func manualPairingCodeDigits(code string) (map[string]string, error) {
 	return f, nil
 }
 
-// checkGeneratedManualCode is tc-dd-support.ts:1978-2008: the code
+// checkGeneratedManualCode is tc-dd-support.ts:1987-2017: the code
 // carries a correct check digit unless stated otherwise, every part of
 // unchangedFrom but its check digit, the stated parts, and differs from
 // differsFrom ("" for none of the two).
@@ -272,7 +272,7 @@ func checkGeneratedManualCode(code string, stated map[string]string, unchangedFr
 }
 
 // mismatches names each field want states that got does not carry
-// (tc-dd-support.ts:606-614 statedMismatches).
+// (tc-dd-support.ts:607-615 statedMismatches).
 func mismatches(got, want map[string]string, order []string) []string {
 	var wrong []string
 	for _, k := range order {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // The facade cases of matter.js packages/node/test/node/OperationalCertificateUpdateTest.ts
-// at db91886c: what CommissioningClient.updateOperationalCertificate
+// at effbe2151: what CommissioningClient.updateOperationalCertificate
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:519-570)
 // does with the node's record — the refusal of an uncommissioned node and
 // the fabric index read before the update, stored also when the update

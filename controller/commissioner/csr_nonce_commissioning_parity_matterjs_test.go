@@ -3,7 +3,7 @@
 
 package commissioner
 
-// Ports of matter.js at db91886c, on a scripted device that answers the
+// Ports of matter.js at effbe2151, on a scripted device that answers the
 // attestation and CSR commands with a real test chain:
 // packages/node/test/node/CsrNonceCommissioningTest.ts (a device that signs
 // NOCSRElements over another CSRNonce stops the commissioning with the
@@ -226,7 +226,7 @@ func TestCsrNonceCommissioningParity(t *testing.T) {
 // TestCertificatesRequiresTheDACKey: the CSR step without the DAC key the
 // attestation step keeps is the flow's own defect, not a commissioning
 // error, and no CSRResponse is validated without the key
-// (ControllerCommissioningFlow.ts:1522-1524 at db91886c, an InternalError).
+// (ControllerCommissioningFlow.ts:1522-1524 at effbe2151, an InternalError).
 func TestCertificatesRequiresTheDACKey(t *testing.T) {
 	t.Parallel()
 	d := newAttestingDevice(t)
@@ -242,7 +242,7 @@ func TestCertificatesRequiresTheDACKey(t *testing.T) {
 
 // TestClientAttestationBasicInformationVendorIDParity is the describe
 // "BasicInformation VendorID that does not match the CD"
-// (ClientAttestationTest.ts:588-630 at db91886c): the device reports
+// (ClientAttestationTest.ts:588-630 at effbe2151): the device reports
 // VendorID 0xFFF2 while its CD names 0xFFF1.
 func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 	t.Parallel()

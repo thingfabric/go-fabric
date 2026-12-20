@@ -395,3 +395,71 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 		}
 	})
 }
+
+// TestEmptyWriteRequestAnsweredFailureParityMatterJS ports matter.js
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts "answers a
+// write request without AttributeDataIBs with FAILURE and releases the held
+// attribute" (matter.js 7d45b4db6, at effbe2151): a WriteRequest without
+// AttributeDataIBs is answered with a StatusResponse FAILURE, the last
+// message of a chunked write included, and the attribute the write's first
+// chunk held is written by the next write (writeRequests,
+// InteractionServer.ts:555-563).
+// matter.js writes BasicInformation's NodeLabel; this harness writes the
+// GroupKeyMap (an empty list), the writable attribute it serves.
+func TestEmptyWriteRequestAnsweredFailureParityMatterJS(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupcastHarness(t, 1)
+		groupKeyMap := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x003F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		write := func(more, value bool) []byte {
+			enc := tlv.NewEncoder()
+			enc.StartStruct(tlv.AnonymousTag())
+			enc.PutBool(tlv.ContextTag(0), false)
+			enc.PutBool(tlv.ContextTag(1), false)
+			enc.StartArray(tlv.ContextTag(2))
+			if value {
+				enc.StartStruct(tlv.AnonymousTag())
+				groupKeyMap.MarshalTLV(enc, tlv.ContextTag(1))
+				enc.StartArray(tlv.ContextTag(2))
+				_ = enc.EndContainer()
+				_ = enc.EndContainer()
+			}
+			_ = enc.EndContainer()
+			enc.PutBool(tlv.ContextTag(3), more)
+			enc.PutUint(tlv.ContextTag(0xFF), 12)
+			_ = enc.EndContainer()
+			body, err := enc.Bytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return body
+		}
+		wantFailure := func(what string, op uint8, payload []byte, ok bool) {
+			t.Helper()
+			if !ok || op != im.OpcodeStatusResponse {
+				t.Fatalf("%s answered 0x%02X (ok=%v), want a StatusResponse", what, op, ok)
+			}
+			if got := decodeStatusResponseCode(t, payload); got != contract.StatusFailure {
+				t.Fatalf("%s answered %v, want FAILURE", what, got)
+			}
+		}
+		op, payload, ok := gh.exchangeOn(0x7100, im.OpcodeWriteRequest, write(false, false))
+		wantFailure("an empty write", op, payload, ok)
+
+		op, _, ok = gh.exchangeOn(0x7101, im.OpcodeWriteRequest, write(true, true))
+		if !ok || op != im.OpcodeWriteResponse {
+			t.Fatalf("the first chunk answered 0x%02X (ok=%v), want WriteResponse", op, ok)
+		}
+		op, payload, ok = gh.exchangeOn(0x7101, im.OpcodeWriteRequest, write(false, false))
+		wantFailure("an empty last chunk", op, payload, ok)
+
+		op, payload, ok = gh.exchangeOn(0x7102, im.OpcodeWriteRequest, write(false, true))
+		if !ok || op != im.OpcodeWriteResponse {
+			t.Fatalf("the next write answered 0x%02X (ok=%v), want WriteResponse", op, ok)
+		}
+		children := decodeTLVTree(t, payload).mustChild(t, 0).Children
+		if len(children) != 1 || children[0].mustChild(t, 1).mustChild(t, 0).El.Uint != uint64(contract.StatusSuccess) {
+			t.Fatalf("the next write's statuses %+v, want one SUCCESS: the hold was released", children)
+		}
+	})
+}

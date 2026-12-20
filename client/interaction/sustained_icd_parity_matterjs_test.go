@@ -5,7 +5,7 @@ package interaction
 
 // The ICD part of the port of matter.js
 // packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts
-// at db91886c (:341-415, :458-1193): a sustained subscription with a
+// at effbe2151 (:341-415, :458-1193): a sustained subscription with a
 // wakefulness provider — the timed retry and probe of a peer that needs no
 // awaiting, the parking of a sleeping LIT peer, the hold, the operating-mode
 // recreate, the priority connection and the registration feed. matter.js

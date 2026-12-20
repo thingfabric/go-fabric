@@ -20,7 +20,7 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsNetworkInterfacesTest.ts at db91886c (#4842), ported by
+// GeneralDiagnosticsNetworkInterfacesTest.ts at effbe2151 (#4842), ported by
 // meaning: matter.js's node is online while its Network is observed; the Go
 // server compares the interfaces while its attribute changes are observed
 // (the bridge's listener on the root endpoint), on the fake clock.
@@ -81,7 +81,7 @@ func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 // TestGeneralDiagnosticsNetworkInterfaces: an address change reaches a
 // subscriber of NetworkInterfaces within one interface check, with the
 // DataVersion advanced first (GeneralDiagnosticsServer.ts
-// #interfacesChanged :447-457 at db91886c); while nobody observes, no
+// #interfacesChanged :447-457 at effbe2151); while nobody observes, no
 // check runs, and the attribute reads the current interfaces when read.
 func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 	t.Parallel()
@@ -265,7 +265,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 // matter.js GeneralDiagnosticsServer.ts #updateNetworkList (:477-494 the
 // type from the root's NetworkCommissioning feature, :496-503 the
 // operational test against mdnsService.limitedToNetInterface, :521 and
-// :527) at db91886c: the root's type is :527's fallback for an interface
+// :527) at effbe2151: the root's type is :527's fallback for an interface
 // the platform gives no type, which every entry takes here, the module
 // having no platform mapping (matter.js's Node.js platform types every
 // interface Ethernet unless configured, NodeJsNetwork.ts:195-202). Read

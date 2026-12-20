@@ -111,7 +111,7 @@ func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEv
 // Subscribe does not reach it. The result is a copy the caller may keep.
 //
 // matter.js's ClientNode keeps no event history (ClientEventEmitter.ts:45-75
-// at db91886c): this is the module's (by_design.md
+// at effbe2151): this is the module's (by_design.md
 // BD-Matter-ClientNodeEventHistory), so a UI's event log and a server's
 // diagnostics read one source.
 func (n *Node) EventHistory(since datatype.EventNumber, limit int) []RecordedEvent {

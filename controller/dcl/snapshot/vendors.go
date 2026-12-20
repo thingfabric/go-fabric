@@ -38,7 +38,7 @@ type vendorEntry struct {
 
 // loadVendors reads the vendor list of fsys over the static vendors
 // (dcl.StaticVendors; a ledger record of the same id takes precedence), as
-// #consumeVendorSeed does (DclVendorInfoService.ts:405-445 at db91886c):
+// #consumeVendorSeed does (DclVendorInfoService.ts:405-445 at effbe2151):
 // an entry without a numeric id, without a name or of another kind than
 // production or test stops the list there ([ErrMalformed]; the entries
 // before it are kept). No file is the static vendors alone.
@@ -75,7 +75,7 @@ func (s *Snapshot) loadVendors(fsys fs.FS) error {
 
 // VendorSeed is the snapshot's vendor list as a seed of
 // dcl.VendorInfoService (matter.js DclVendorInfoService's seed option,
-// DclVendorInfoService.ts:405-456 at db91886c): the ledger's records it
+// DclVendorInfoService.ts:405-456 at effbe2151): the ledger's records it
 // was built with, without the static vendors; nil when the snapshot has
 // no vendor list.
 func (s *Snapshot) VendorSeed() *dcl.VendorSeed {

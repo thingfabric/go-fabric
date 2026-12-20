@@ -1,6 +1,6 @@
 {
   "source": "matter.js support/chip-testing/test/cert/TC-*.test.ts, listed by `git ls-tree` at commit; regenerate: MATTERJS_DIR=\u003cmatter.js checkout\u003e go test ./internal/chiptool/ -run TestCertifiabilityDocument -args -update-matterjs-cert-cases",
-  "commit": "db91886cbe742f28d2d6ae513dfc33988436bf02",
+  "commit": "effbe215178f50e654c72b67f8f1df3b32d4b258",
   "cases": [
     "TC-ACT-3.2.test.ts",
     "TC-ALOGIN-12.2.test.ts",

@@ -17,11 +17,11 @@ import (
 // the privacy obfuscation of its header — the counterparts of the
 // candidate decrypt and deobfuscation groups.Manager.Decode runs. Mirrors
 // matter.js packages/protocol/src/session/GroupSession.ts:298-326 (encode)
-// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at db91886c.
+// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at effbe2151.
 
 // ErrNotGroupHeader is returned by [EncryptGroup] for a header that is not
 // a group-session header carrying a destination group id. Mirrors the
-// UnexpectedDataError of GroupSession.ts:301-304 at db91886c ("Group ID
+// UnexpectedDataError of GroupSession.ts:301-304 at effbe2151 ("Group ID
 // and source node ID are required for GroupSession encode").
 var ErrNotGroupHeader = errors.New("channel: group encode needs a group-session header with a destination group id")
 
@@ -39,7 +39,7 @@ const privacyHeaderOffset = 4
 // EncryptGroup seals payload — the protocol header and the application
 // payload — under an operational group key and returns the packet header
 // bytes it authenticated and the ciphertext with its 16-byte MIC. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:298-326 at db91886c) line
+// matter.js GroupSession.encode (GroupSession.ts:298-326 at effbe2151) line
 // by line:
 //
 //   - :301-304 the header must name a destination group and a source node
@@ -60,7 +60,7 @@ const privacyHeaderOffset = 4
 // and rebuild the nonce from. sourceNodeID names the sender's node id and
 // must agree with the header ([ErrSourceNodeMismatch]); a nonce from any
 // other id would seal a message no receiver can open. Mirrors matter.js
-// packages/protocol/src/session/GroupSession.ts:301-310 at db91886c
+// packages/protocol/src/session/GroupSession.ts:301-310 at effbe2151
 // ("Receivers derive the nonce from the header, so the header's source
 // node ID is the only one used").
 func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
@@ -89,7 +89,7 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 
 // ObfuscateGroupHeader applies the privacy enhancement to a sealed group
 // message's header and returns the header as it goes on the wire. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:320-325 at db91886c)
+// matter.js GroupSession.encode (GroupSession.ts:320-325 at effbe2151)
 // line by line:
 //
 //   - :320 mic = the last CRYPTO_AEAD_MIC_LENGTH_BYTES (16) of the

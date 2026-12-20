@@ -96,7 +96,7 @@ func TestCertValidityNotEnforced(t *testing.T) {
 			}
 			pub, err := v.Verify(nocRaw, icacRaw)
 			if err != nil {
-				t.Fatalf("Verify = %v; the chain verifies whatever its validity period says (OperationalBase.ts:99-106 at db91886c)", err)
+				t.Fatalf("Verify = %v; the chain verifies whatever its validity period says (OperationalBase.ts:99-106 at effbe2151)", err)
 			}
 			if !pub.PublicKey.Equal(&nocPriv.PublicKey) {
 				t.Fatal("the extracted key is not the NOC's")

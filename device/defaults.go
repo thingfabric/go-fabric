@@ -582,10 +582,10 @@ func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
 
 // onOffPort is the endpoint's OnOff server as the On/Off state a
 // LevelControl or ColorControl server couples to: read through its
-// attribute, set through its [specserver.AttributeSetter] (the state write
-// matter.js's coupling makes, `onOff.state.onOff = …`,
-// LevelControlServer.ts:597-617), and followed through its change
-// notification. It works over any OnOff server the host mounts.
+// attribute, switched through its On and Off commands (matter.js's
+// coupling calls OnOffServer.on() / off(), LevelControlServer.ts:715, :756
+// at effbe2151), and followed through its change notification. It works
+// over any OnOff server the host mounts.
 type onOffPort struct{ srv contract.ClusterServer }
 
 func onOffOf(srv contract.ClusterServer) onOffPort { return onOffPort{srv: srv} }
@@ -597,28 +597,33 @@ func (p onOffPort) OnOff() bool {
 	return on
 }
 
-// originSetter is an OnOff server that reports a set with the origin it
-// is given ([onoff.Server], a held spec server).
-type originSetter interface {
-	SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error
+// SetOnOff implements [levelcontrol.OnOff]: the On/Off cluster's On or Off
+// command logic, as matter.js's coupling calls OnOffServer.on() / off()
+// (packages/node/src/behaviors/level-control/LevelControlServer.ts:715,
+// :756 at effbe2151, #5123) — the server's sink and a host's handler for
+// the command run, GlobalSceneControl, OnTime and OffWaitTime follow, a
+// change to on or off ends the current scene, and the change is reported
+// as [contract.OriginCommand]. It is called only from a "with On/Off"
+// command and the transition that command started. A server whose
+// features disable the command (On with OFFONLY answers
+// UNSUPPORTED_COMMAND) is switched through its [switcher], as matter.js's
+// methods run whatever the features (OnOffServer.ts:26 at effbe2151).
+func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
+	cmd := onoffdef.CmdOff
+	if on {
+		cmd = onoffdef.CmdOn
+	}
+	_, err := p.srv.MatterInvoke(ctx, cmd, nil)
+	if sw, ok := p.srv.(switcher); ok && specserver.StatusOf(err) == contract.StatusUnsupportedCommand {
+		return sw.Switch(ctx, on)
+	}
+	return err
 }
 
-// SetOnOff implements [levelcontrol.OnOff]. It is called only from a
-// "with On/Off" command and the transition that command started, so the
-// switch is reported as [contract.OriginCommand]: the coupled state write
-// [onOffPort] names is committed in the command's transaction
-// (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
-// cannot take an origin is set as the host's Set.
-func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
-	values := specbase.Values{onoffdef.AttrOnOff: on}
-	if setter, ok := p.srv.(originSetter); ok {
-		return setter.SetAttributesFrom(ctx, contract.OriginCommand, values)
-	}
-	setter, ok := p.srv.(specserver.AttributeSetter)
-	if !ok {
-		return fmt.Errorf("%w: %T", specserver.ErrNotSettable, p.srv)
-	}
-	return setter.SetAttributes(ctx, values)
+// switcher is an On/Off server that runs the On or Off command's logic
+// whatever its features ([onoff.Server.Switch]).
+type switcher interface {
+	Switch(ctx context.Context, on bool) error
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]

@@ -62,7 +62,7 @@ type CompChange struct {
 	// root BasicInformation's; this module raises it when a returning
 	// endpoint's surface differs, not for an added or a removed endpoint
 	// (ahead of matter.js, which leaves every raise to the application:
-	// BasicInformationServer.ts:132-138 at db91886c).
+	// BasicInformationServer.ts:132-138 at effbe2151).
 	ConfigurationVersionBefore uint32 `json:"configuration_version_before,omitempty"`
 	ConfigurationVersionAfter  uint32 `json:"configuration_version_after,omitempty"`
 	// Identity are the changes of a bridged device's identity the change

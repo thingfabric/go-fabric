@@ -196,7 +196,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	cfg := thermostatConfig(5, []tdef.PresetStruct{})
 	cfg.PresetStore = ps
 	srv := mustNew(t, cfg)
-	atomic := func(ctx context.Context, rt uint8, attrs []datatype.AttributeID, timeout *uint16) (tdef.AtomicResponse, error) {
+	atomic := func(ctx context.Context, rt tdef.AtomicRequestTypeEnum, attrs []datatype.AttributeID, timeout *uint16) (tdef.AtomicResponse, error) {
 		r, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{RequestType: rt, AttributeRequests: attrs, Timeout: timeout})
 		if err != nil {
 			return tdef.AtomicResponse{}, err

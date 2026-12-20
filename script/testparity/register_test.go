@@ -78,7 +78,16 @@ import (
 // SecretRedactionTest.ts (P4-B): 4.
 // Pin lift b25ed960 wave P5 ports OperationalCertificateUpdateTest.ts (P5-B,
 // owner decision 293: 73 of 75 cases, two left): 3.
-const testparityPlannedRatchet = 3
+// Pin lift effbe2151 brings ten new files: eight the lift's units own
+// (ColorControlScenesTest.ts, LevelControlScenesTest.ts, ModeSelectServerTest.ts,
+// DishwasherModeServerTest.ts, AccessControlEventTest.ts, CaseServerTest.ts,
+// PasePairingTimeoutTest.ts, BlenoBleServerTest.ts), each entry naming its
+// unit; BehaviorBackingTest.ts and CommandsTest.ts are excluded
+// (js-runtime-only): 11.
+// Pin lift effbe2151, integration of the units' ports: CaseServerTest.ts,
+// PasePairingTimeoutTest.ts and DishwasherModeServerTest.ts are ported,
+// ColorControlScenesTest.ts and LevelControlScenesTest.ts partial: 6.
+const testparityPlannedRatchet = 6
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
@@ -264,9 +273,26 @@ const testparityPlannedRatchet = 3
 // increase, so ConfigurationVersionTest.ts's "not enabled" case is ported
 // (cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange)
 // and the file partial → ported: 185 ported, 1003 missing.
+// Pin lift effbe2151 (snapshot refresh, harness unit U2): the cases matter.js
+// added to 22 tracked files are missing until the lift's units port them
+// (ColorControlServerTest.ts 80, LevelControlServerTest.ts 53, BdxTest.ts 52,
+// IdentifyServerTest.ts 19, GroupKeyManagementServerTest.ts 16, the rest
+// 1–9 each), and the cases it removed or renamed leave the lists; nine ported
+// files become partial (ClusterBehaviorTest.ts, DescriptorServerTest.ts,
+// LevelControlServerTest.ts, ThermostatSuggestionsTest.ts,
+// ClientChunkedWriteTest.ts, NobleBleChannelTest.ts, InputChunkTest.ts,
+// BtpSessionHandlerTest.ts, CommissionableMdnsScannerTest.ts): 176 ported,
+// 1274 missing.
+// Pin lift effbe2151, integration of the units' ports: the cases the units
+// ported leave the missing lists (Light, Device rest, BDX/OTA and Protocol
+// units); ported files gain CaseServerTest.ts, PasePairingTimeoutTest.ts,
+// DishwasherModeServerTest.ts, ClientChunkedWriteTest.ts, InputChunkTest.ts
+// and NumberTest.ts (excluded → ported, addValueWithOverflow has a Go
+// counterpart); LevelControlScenesTest.ts and ColorControlScenesTest.ts are
+// partial: 182 ported, 1154 missing.
 const (
-	testparityPortedRatchet  = 185
-	testparityMissingRatchet = 1003
+	testparityPortedRatchet  = 182
+	testparityMissingRatchet = 1154
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -384,7 +410,11 @@ const (
 // P1-G leaves three WebRtcTransportRequestorServerTest.ts cases: the
 // ImplementationError of an endpoint without the requestor (by design) and two
 // that document matter.js's transaction lock (js-runtime-only): 796.
-const testparityLeftRatchet = 796
+// Pin lift effbe2151: IdentifyServerTest.ts leaves two cases that need
+// matter.js's multi-command transaction and its veto (js-runtime-only), and
+// NumberTest.ts leaves its six helper cases over JavaScript numbers and
+// bigints (js-runtime-only): 804.
+const testparityLeftRatchet = 804
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

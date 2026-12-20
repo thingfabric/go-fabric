@@ -26,7 +26,7 @@ import (
 // update.
 
 // announcementDelay is the pause between two nodes' announcements: at
-// least 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at db91886c).
+// least 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at effbe2151).
 const announcementDelay = 10 * time.Second
 
 const (
@@ -61,7 +61,7 @@ func newAnnouncements(m *Manager) *announcements {
 
 // setInterval turns the daily default-provider write on with interval (at
 // least 24 h, with 60–180 s of jitter), first after 10–15 minutes, or off
-// with 0 — the interval setter (OtaAnnouncements.ts:47-75 at db91886c).
+// with 0 — the interval setter (OtaAnnouncements.ts:47-75 at effbe2151).
 func (a *announcements) setInterval(interval time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -97,7 +97,7 @@ func (a *announcements) initialize() {
 	a.queueAllPeers()
 }
 
-// queueAllPeers is #queueAllPeers (OtaAnnouncements.ts:88-104 at db91886c):
+// queueAllPeers is #queueAllPeers (OtaAnnouncements.ts:88-104 at effbe2151):
 // every commissioned node
 // online goes into the queue once, and the all-nodes timer restarts.
 func (a *announcements) queueAllPeers() {
@@ -128,7 +128,7 @@ func (a *announcements) queueAllPeers() {
 	a.mu.Unlock()
 }
 
-// queuePeerLocked is #queuePeer (OtaAnnouncements.ts:106-116 at db91886c).
+// queuePeerLocked is #queuePeer (OtaAnnouncements.ts:106-116 at effbe2151).
 func (a *announcements) queuePeerLocked(p exchange.PeerAddress) {
 	a.queue = append(a.queue, p)
 	a.log.Debug("ota.announcements.queued", slog.String("node", peerString(p)), slog.Int("queued", len(a.queue)))
@@ -170,12 +170,12 @@ func (a *announcements) processQueueEntry() {
 }
 
 // announceDefaultProvider is #announceOtaProvider (OtaAnnouncements.ts:146-200
-// at db91886c): an
+// at effbe2151): an
 // applicable node gets our DefaultOTAProviders record unless it holds the
 // same one; a failed write waits for the next day. matter.js deliberately
 // sends no Simple Announcement after it (OtaAnnouncements.ts:192-194 at
 // db91886c).
-func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at db91886c)
+func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at effbe2151)
 	n := a.m.nodeAt(p)
 	if n == nil || !n.IsCommissioned() {
 		return nil
@@ -207,7 +207,7 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 		return nil
 	}
 	// Fabric-scoped: the write replaces our entry (OtaAnnouncements.ts:171-184
-	// at db91886c).
+	// at effbe2151).
 	value := spec.List[otareq.ProviderLocation]{record}
 	statuses, err := n.Write(ctx, []client.WriteRequest{{Path: client.AttributeAt(ota.endpoint, otareq.ClusterID, otareq.AttrDefaultOtaProviders), Value: value}}, client.WriteOptions{})
 	if err == nil {
@@ -227,7 +227,7 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 // decides what a failed announcement means for its update
 // (SoftwareUpdateManager's #announce).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272 at db91886c
+// Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272 at effbe2151
 // (announceOtaProvider).
 func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, reason otareq.AnnouncementReasonEnum) error {
 	providerNodeID, providerEndpoint := a.m.provider()
@@ -260,10 +260,10 @@ type otaTarget struct {
 }
 
 // peerApplicableForUpdate is peerApplicableForUpdate
-// (OtaAnnouncements.ts:202-241 at db91886c): a node
+// (OtaAnnouncements.ts:202-241 at effbe2151): a node
 // with BasicInformation, commissioned, enabled and subscribed — so the
 // manager works on current data — with an OTA requestor endpoint
-// (#findOtaRequestorEndpointOn, OtaAnnouncements.ts:243-250 at db91886c).
+// (#findOtaRequestorEndpointOn, OtaAnnouncements.ts:243-250 at effbe2151).
 func peerApplicableForUpdate(n *client.Node, log *slog.Logger) (otaTarget, bool) {
 	if _, ok := basicInformation(n); !ok {
 		return otaTarget{}, false

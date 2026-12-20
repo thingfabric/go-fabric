@@ -93,7 +93,7 @@ const routeProbeTimeout = time.Second
 // RouteFinding checks that the host has a route to each address: a UDP
 // socket connected to it makes the kernel look the route up without a
 // packet sent. A refusal for no route ("network is unreachable", "no route
-// to host", matter.js PeerConnection.ts:767-771 at db91886c reads the same
+// to host", matter.js PeerConnection.ts:767-771 at effbe2151 reads the same
 // kernel errors on a send) is [diagreport.CodeIPv6RouteMissing]; any
 // other error says nothing about routing and passes.
 func RouteFinding(ctx context.Context, addrs []netip.AddrPort) diagreport.Finding {
