@@ -55,7 +55,7 @@ import (
 
 // suggestClock is a fake clock and the Matter time read from it, which a
 // test may hold unsynchronised — matter.js's MockTime with ClockServer's
-// hasSynchronizedTime (ThermostatSuggestionsTest.ts:139-146).
+// hasSynchronizedTime (ThermostatSuggestionsTest.ts:140-147 at effbe2151).
 type suggestClock struct {
 	*clocktest.Fake
 	mu       sync.Mutex
