@@ -19,6 +19,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `client/interaction`: `WriteStatus.Received` (also on `controller/client.WriteStatus`), false for an ADD the client did not send because its list's REPLACE failed.
 - `transport/btp`: `MinimumBTPSegmentSize` (6).
 - `modebase`: `Config.Logger`.
+- `transition`: `Engine.Mark`, `Engine.CancelAllAt` and `Engine.TryCancelAllAt`, a cancel bound to what ran at a mark: it ends no transition a later command started, and nothing after `Close`.
 - `onoff`: `Server.Switch(ctx, on)` runs the On or Off command's logic whatever the features, as matter.js's `OnOffServer.on()` and `off()` methods; the device layer falls back to it for a "with On/Off" LevelControl command on an OFFONLY server.
 
 ### Changed
@@ -55,6 +56,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - An Off that arrives while a LevelControl transition step's host write runs ends the transition after that step; it was dropped and the transition ran on.
 - A ColorControl scene recall moves over the scene's transition time in exact milliseconds; it was cut to whole tenths.
 - A "with On/Off" LevelControl command switches an OFFONLY OnOff server on; it failed with UNSUPPORTED_COMMAND.
+- LevelControl's reaction to an On/Off change no longer waits for the transition engine while the On/Off cluster holds its queue, which could deadlock against a step that switches the device off; it cancels only what ran when the Off arrived, and the skip of a level command's own switch no longer skips a change in the other direction.
+- mDNS: a late wait timer of a completed truncated query no longer answers the same querier's next truncated query from its first part.
+- BDX: a failed or cancelled transfer no longer writes its byte counts into the `*Error` passed to `Messenger.Cancel`; they go on a copy that still matches it under `errors.Is`.
 
 ## [0.45.0] — 2026-12-19
 

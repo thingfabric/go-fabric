@@ -34,6 +34,8 @@ db91886c, `notes/parity/pin-lifts.md`). Fact notes (Fable, read-only):
 | 12 | OFFONLY "with On/Off" | write the state / `onoff.Server.Switch` as fallback on UNSUPPORTED_COMMAND | Switch | the host's handler stays the first path; the sink runs | API removal |
 | 13 | Native ramp without OO | keep nil source / couple by OnOff presence | couple | matter.js #couplesOnOff, #optionsAllowExecution at effbe2151 | behaviour break, CHANGELOG |
 | 14 | Citation relabel granularity | per file (citecheck's binding) / per sentence (a new binding) | per file | uses citecheck's own binding, nothing guessed; labels left at db91886c stay checked there | rerun with a finer rule |
+| 15 | Off cancel vs. lock order (Opus review F1/F2) | defer the switch-off out of the engine lock / TryLock plus async with a start mark | TryLock plus async | one rule covers the stale cancel, the deadlock and the report after Close; the lock order becomes one-way (engine → OnOff) | an engine API removal |
+| 16 | Own-switch skip scope (review F3) | per-call ctx token / per-direction counter | per direction | hostcall.Enter masks module context keys, so a token would not reach the listener through a host's On/Off port | low |
 
 ## Owner decisions
 
