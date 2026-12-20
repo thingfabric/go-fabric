@@ -11,27 +11,20 @@ import (
 )
 
 // MatterApplySceneValues recalls a scene's ColorControl values: matter.js
-// ColorControlServer #applySceneValues, which ScenesManagementServer calls
-// through implementScenes. values holds the scene's non-null values by
-// attribute id; transitionMs is the scene's transition in milliseconds.
+// ColorControlServer #applySceneValues (ColorControlServer.ts:1973-2012
+// at effbe2151), which ScenesManagementServer calls through
+// implementScenes. values holds the scene's non-null values by attribute
+// id; transitionMs is the scene's transition in milliseconds.
 //
-// The colour loop, when the scene has it active, restarts through
-// ColorLoopSet from the current enhanced hue; otherwise the scene's
-// EnhancedColorMode selects which values move: saturation (hue and
-// saturation), x and y, the colour temperature, or enhanced hue and
-// saturation. Three departures from matter.js, each a defect there that
-// would leave a recalled colour unapplied
-// (BD-Matter-ColorControl-SceneRecall): the scene's EnhancedColorMode is
-// honoured for every mode the server supports, not only with the EHUE
-// feature (matter.js recalls a light without EHUE in the hue and
-// saturation mode alone, so a CT or XY light never recalls its colour);
-// every mode's transition is converted to tenths of a second (matter.js
-// converts for saturation only and hands milliseconds to the XY, CT and
-// enhanced hue logic); and the light switches to the scene's colour mode
-// as the commands do, where matter.js moves the values and leaves the mode.
-// The hue of a hue and saturation scene comes from its EnhancedCurrentHue,
-// the one hue attribute with the "S" quality, as this module recalled it
-// before.
+// The scene's EnhancedColorMode (hue and saturation when absent) decides
+// which values apply; a mode the server does not support changes nothing.
+// A scene with an active colour loop starts the loop through ColorLoopSet
+// from the current enhanced hue and restores no colour. Otherwise a
+// running loop stops, every colour movement stops, the light switches to
+// the scene's mode and moves to its values over the transition time: the
+// saturation alone in the hue and saturation mode (the scene stores no
+// CurrentHue), x and y, the colour temperature, or enhanced hue and
+// saturation. A scene without the values of its mode changes nothing.
 //
 // A step the host's writer refuses ends the apply: the server rolls its
 // state back to where the recall started, as [ColorControlServer.MatterInvoke]
@@ -56,13 +49,17 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	tenths := float64(min(int64(transitionMs/100), maxTransitionTime))
 
+	// §3.2.7.1 makes EnhancedColorMode a mandatory scene field whatever the
+	// features; a scene without it is in the hue and saturation mode.
 	mode := ColorModeHueSaturation
-	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok && v <= uint64(ColorModeEnhancedHueSaturation) {
+	if v, ok := values[ccdef.AttrEnhancedColorMode]; ok {
+		if v > uint64(ColorModeEnhancedHueSaturation) {
+			return nil
+		}
 		mode = ccdef.EnhancedColorModeEnum(v)
-	} else if !ok && s.has(ccdef.FeatureColorTemperature) && !s.has(ccdef.FeatureHueSaturation) && !s.has(ccdef.FeatureXy) {
-		// A scene stored without its mode on a CT-only light: the colour
-		// temperature is the only colour it has.
-		mode = ColorModeColorTemperature
+	}
+	if !s.supportsColorMode(mode) {
+		return nil
 	}
 	if active, ok := values[ccdef.AttrColorLoopActive]; ok && active == colorLoopActiveActive && s.has(ccdef.FeatureColorLoop) {
 		direction := uint64(ccdef.ColorLoopDirectionDecrement)
@@ -81,54 +78,55 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 			OptionsMask: ccdef.OptionsExecuteIfOff, OptionsOverride: ccdef.OptionsExecuteIfOff,
 		})
 	}
-	if !s.supportsColorMode(mode) {
+
+	move := s.sceneColorMove(mode, values, tenths)
+	if move == nil {
 		return nil
 	}
+	if s.state().loopActive == colorLoopActiveActive {
+		if err := s.stopColorLoop(ctx); err != nil {
+			return err
+		}
+	}
+	s.stopAllColorMovement()
+	if err := s.setEnhancedColorMode(ctx, mode); err != nil {
+		return err
+	}
+	return move(ctx)
+}
 
+// sceneColorMove is matter.js #sceneColorMove (ColorControlServer.ts
+// :2017-2066 at effbe2151): the move to the colour a scene stores for a
+// colour mode, or nil where the scene lacks a value of that mode.
+func (s *ColorControlServer) sceneColorMove(mode ccdef.EnhancedColorModeEnum, values map[datatype.AttributeID]uint64, tenths float64) func(context.Context) error {
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
 	sat = min(sat, maxSaturationValue)
 	ehue, hasEHue := values[ccdef.AttrEnhancedCurrentHue]
 	switch mode {
 	case ColorModeHueSaturation:
-		if !hasSat {
-			return nil
+		if hasSat {
+			return func(ctx context.Context) error { return s.moveToSaturationLogic(ctx, float64(sat), tenths) }
 		}
-		if err := s.setEnhancedColorMode(ctx, ColorModeHueSaturation); err != nil {
-			return err
-		}
-		if hasEHue {
-			if err := s.moveToHueLogic(ctx, float64(min(ehue>>8, maxHueValue)), ccdef.DirectionShortest, tenths, false); err != nil {
-				return err
+	case ColorModeEnhancedHueSaturation:
+		if hasEHue && hasSat {
+			return func(ctx context.Context) error {
+				return s.moveToHueAndSaturationLogic(ctx, float64(min(ehue, maxEnhancedHueValue)), float64(sat), tenths, true)
 			}
 		}
-		return s.moveToSaturationLogic(ctx, float64(sat), tenths)
 	case ColorModeXY:
 		x, okX := values[ccdef.AttrCurrentX]
 		y, okY := values[ccdef.AttrCurrentY]
-		if !okX || !okY {
-			return nil
+		if okX && okY {
+			return func(ctx context.Context) error {
+				return s.moveToColorLogic(ctx, float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
+			}
 		}
-		if err := s.setEnhancedColorMode(ctx, ColorModeXY); err != nil {
-			return err
-		}
-		return s.moveToColorLogic(ctx, float64(min(x, maxCIEXYValue)), float64(min(y, maxCIEXYValue)), tenths)
 	case ColorModeColorTemperature:
-		ct, ok := values[ccdef.AttrColorTemperatureMireds]
-		if !ok {
-			return nil
+		if ct, ok := values[ccdef.AttrColorTemperatureMireds]; ok {
+			return func(ctx context.Context) error {
+				return s.moveToColorTemperatureLogic(ctx, float64(min(ct, uint64(maxTemperatureMireds))), tenths)
+			}
 		}
-		if err := s.setEnhancedColorMode(ctx, ColorModeColorTemperature); err != nil {
-			return err
-		}
-		return s.moveToColorTemperatureLogic(ctx, float64(min(ct, uint64(maxTemperatureMireds))), tenths)
-	case ColorModeEnhancedHueSaturation:
-		if !hasEHue || !hasSat {
-			return nil
-		}
-		if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
-			return err
-		}
-		return s.moveToHueAndSaturationLogic(ctx, float64(ehue), float64(sat), tenths, true)
 	}
 	return nil
 }

@@ -6,11 +6,13 @@ package device
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -174,20 +176,36 @@ func TestApplyInitial(t *testing.T) {
 }
 
 // TestOnOffPortOverABareServer: the coupling reads OnOff through the
-// attribute, refuses to set a server without a setter and follows nothing
-// on a server without a notifier.
+// attribute, switches through the server's On / Off command (matter.js
+// OnOffServer.on() / off(), LevelControlServer.ts:716, :756 at effbe2151)
+// and follows nothing on a server without a notifier.
 func TestOnOffPortOverABareServer(t *testing.T) {
 	t.Parallel()
 	p := onOffOf(bareServer{read: map[datatype.AttributeID]any{0x0000: true}})
 	if !p.OnOff() {
 		t.Error("OnOff not read through the attribute")
 	}
-	if err := p.SetOnOff(context.Background(), false); !errors.Is(err, specserver.ErrNotSettable) {
-		t.Errorf("SetOnOff: %v", err)
+	inv := &invokeRecorder{bareServer: bareServer{read: map[datatype.AttributeID]any{0x0000: true}}}
+	if err := onOffOf(inv).SetOnOff(context.Background(), false); err != nil || !slices.Equal(inv.cmds, []datatype.CommandID{onoffdef.CmdOff}) {
+		t.Errorf("SetOnOff(false): %v, commands %v, want Off", err, inv.cmds)
+	}
+	if err := onOffOf(inv).SetOnOff(context.Background(), true); err != nil || !slices.Equal(inv.cmds, []datatype.CommandID{onoffdef.CmdOff, onoffdef.CmdOn}) {
+		t.Errorf("SetOnOff(true): %v, commands %v, want On", err, inv.cmds)
 	}
 	called := false
 	p.OnAttributeChange(func(context.Context, contract.Change) { called = true })()
 	if called {
 		t.Error("a bare server notified")
 	}
+}
+
+// invokeRecorder is a bare server that records the commands invoked on it.
+type invokeRecorder struct {
+	bareServer
+	cmds []datatype.CommandID
+}
+
+func (r *invokeRecorder) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
+	r.cmds = append(r.cmds, cmd)
+	return nil, nil
 }

@@ -121,7 +121,7 @@ func (c *colorNode) read(t *testing.T, attr datatype.AttributeID) any {
 
 func TestParityMatterJS_ColorControlServerTest(t *testing.T) {
 	t.Run("ColorControl stop", func(t *testing.T) {
-		t.Run("leaves the remaining time alone on StopMoveStep while a color loop runs", func(t *testing.T) {
+		t.Run("stops the saturation, reports zero and keeps a color loop running on StopMoveStep", func(t *testing.T) {
 			c := setupColorNode(t)
 			c.invoke(t, ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{
 				UpdateFlags: ccdef.UpdateFlagsUpdateAction, Action: ccdef.ColorLoopActionActivateFromEnhancedCurrentHue,
@@ -130,7 +130,7 @@ func TestParityMatterJS_ColorControlServerTest(t *testing.T) {
 			c.invoke(t, ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 254, TransitionTime: 100})
 			c.wantReports(t, 100)
 			c.invoke(t, ccdef.CmdStopMoveStep, ccdef.StopMoveStepRequest{})
-			c.wantReports(t, 100)
+			c.wantReports(t, 100, 0) // the loop has no end, so nothing steps to an end (effbe2151)
 			if got := c.read(t, ccdef.AttrColorLoopActive); got != colorLoopActive {
 				t.Errorf("ColorLoopActive %v, want Active", got)
 			}

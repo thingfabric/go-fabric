@@ -12,10 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// setColorMode is matter.js setColorMode (ColorControlServer.ts:1411-1420
-// at db91886c): a command of another colour mode first switches to it —
+// setColorMode is matter.js setColorMode (ColorControlServer.ts:1499-1512
+// at effbe2151): a command of another colour mode first switches to it —
+// a colour loop stops moving the enhanced hue (#endColorLoopMovement),
 // every colour movement stops and the current colour is converted into
-// the new mode's attributes (switchColorMode, :1454-1540) — and ColorMode
+// the new mode's attributes (switchColorMode, :1560-1648) — and ColorMode
 // and EnhancedColorMode both take the new mode. The switch changes state
 // only, as matter.js's does: the device shows the same colour before and
 // after, so the writers are not driven with the converted colour; the
@@ -25,6 +26,7 @@ func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.Enhanc
 	if s.state().mode == mode {
 		return nil
 	}
+	s.endColorLoopMovement()
 	s.stopAllColorMovement()
 	s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) {
 		s.switchColorMode(st, st.mode, mode)
@@ -53,15 +55,36 @@ func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin
 	s.report(ctx, nil, origin, prev, next)
 }
 
-// setEnhancedColorMode is matter.js setEnhancedColorMode: the enhanced hue
-// mode switches ColorMode to hue and saturation, then EnhancedColorMode to
-// the enhanced one. As in matter.js, a light already in the hue and
-// saturation mode switches without a conversion, and a hue command in the
-// enhanced mode leaves EnhancedColorMode enhanced (setColorMode finds
-// ColorMode unchanged).
+// setHueColorMode is matter.js #setHueColorMode (ColorControlServer.ts
+// :1223-1230 at effbe2151), the mode switch of a command that moves the
+// hue: a colour loop stops moving the enhanced hue, then the light takes
+// the enhanced hue mode or the plain hue and saturation one.
+func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool) error {
+	s.endColorLoopMovement()
+	if enhanced {
+		return s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation)
+	}
+	return s.setEnhancedColorMode(ctx, ColorModeHueSaturation)
+}
+
+// setEnhancedColorMode is matter.js setEnhancedColorMode
+// (ColorControlServer.ts:1519-1547 at effbe2151): the enhanced hue mode
+// switches ColorMode to hue and saturation, then EnhancedColorMode to the
+// enhanced one. Both hue modes share ColorMode 0, so no colour mode
+// switch converts between the two hues: the plain to the enhanced one
+// derives the enhanced hue from the hue (#deriveEnhancedHue), the
+// enhanced to the plain one sets the hue to the enhanced hue's upper 8
+// bits, at most 254.
 func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) error {
-	if s.state().enhancedMode == mode {
+	prev := s.state().enhancedMode
+	if prev == mode {
 		return nil
+	}
+	switch {
+	case prev == ColorModeHueSaturation && mode == ColorModeEnhancedHueSaturation:
+		s.convert(ctx, contract.OriginFrom(ctx), s.deriveEnhancedHue)
+	case prev == ColorModeEnhancedHueSaturation && mode == ColorModeHueSaturation:
+		s.convert(ctx, contract.OriginFrom(ctx), func(st *colorState) { st.hue = min(uint8(st.enhancedHue>>8), maxHueValue) })
 	}
 	if err := s.setColorMode(ctx, colorModeOf(mode)); err != nil {
 		return err
@@ -76,11 +99,9 @@ func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccde
 // colour temperature outside 1000 K to 20009 K has no x/y and converts to
 // nothing; so does a value the arithmetic cannot carry.
 //
-// The XY → hue and saturation branch converts with xyToHsv. matter.js
-// calls hsvToXy with the x and y there (ColorControlServer.ts:1493 at the
-// schema pin, unchanged at HEAD), a transcription error that reads x as
-// degrees and y as a saturation; the module does not carry it over
-// (notes/parity/by_design.md BD-Matter-ColorControl-XYToHS).
+// The conversions to hue and saturation also derive the enhanced hue from
+// the hue (#deriveEnhancedHue, ColorControlServer.ts:1602, :1630 at
+// effbe2151), so enhanced hue commands start from the current colour.
 func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode ccdef.EnhancedColorModeEnum) {
 	if oldMode == newMode {
 		return
@@ -100,8 +121,9 @@ func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode cc
 	case ColorModeXY:
 		switch newMode {
 		case ColorModeHueSaturation:
-			h, sat := ccdef.XYToHSV(x, y) // matter.js: hsvToXy, see above
+			h, sat := ccdef.XYToHSV(x, y) // matter.js xyToHsv, ColorControlServer.ts:1599
 			st.hue, st.saturation = hueAttribute(h), saturationAttribute(sat)
+			s.deriveEnhancedHue(st)
 		case ColorModeColorTemperature:
 			s.setMireds(st, ccdef.XYToMireds(x, y))
 		default: // nothing to convert to
@@ -112,6 +134,7 @@ func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode cc
 		case ColorModeHueSaturation:
 			if h, sat, ok := ccdef.MiredsToHSV(mireds); ok {
 				st.hue, st.saturation = hueAttribute(h), saturationAttribute(sat)
+				s.deriveEnhancedHue(st)
 			}
 		case ColorModeXY:
 			if cx, cy, ok := ccdef.MiredsToXY(mireds); ok {
@@ -120,6 +143,15 @@ func (s *ColorControlServer) switchColorMode(st *colorState, oldMode, newMode cc
 		default: // nothing to convert to
 		}
 	default: // ColorMode never holds the enhanced hue mode
+	}
+}
+
+// deriveEnhancedHue is matter.js #deriveEnhancedHue (ColorControlServer.ts
+// :1942-1946 at effbe2151): with the EHUE feature the enhanced hue is the
+// hue in its upper 8 bits, so hue 254 maps to 65024.
+func (s *ColorControlServer) deriveEnhancedHue(st *colorState) {
+	if s.has(ccdef.FeatureEnhancedHue) {
+		st.enhancedHue = uint16(st.hue) << 8
 	}
 }
 

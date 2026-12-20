@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 )
 
 // TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:471-478
@@ -621,11 +622,11 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 	}
 }
 
-// TestNativeSourceRatedMoveOnUnknownLevel (#127): a Move with a Rate on a
-// device that has reported no level ramps to the MoveMode's bound at once
-// and succeeds — matter.js never reads currentLevel for a Move
-// (LevelControlServer.ts:388-403, :529-550) and, with managed transitions
-// off, sets the cropped target immediately (Transitions.ts:120-148).
+// TestNativeSourceRatedMoveOnUnknownLevel: a Move with a Rate on a
+// device that has reported no level answers FAILURE before Options and
+// reaches no ramp — matter.js #assertCurrentLevelKnown in move and
+// moveWithOnOff (LevelControlServer.ts:363-370, :418, :439 at effbe2151,
+// #5097).
 func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -633,10 +634,9 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 		name string
 		cmd  datatype.CommandID
 		req  any
-		want []string
 	}{
-		{"up", lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}, []string{"ramp 254 0s false"}},
-		{"down with on/off", lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}, []string{"ramp 1 0s true", "off"}},
+		{"up", lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeUp, Rate: nullable(u8(10))}},
+		{"down with on/off", lvldef.CmdMoveWithOnOff, lvldef.MoveWithOnOffRequest{MoveMode: lvldef.MoveModeDown, Rate: nullable(u8(10))}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -644,10 +644,12 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 			d.mu.Lock()
 			d.known = false
 			d.mu.Unlock()
-			if _, err := srv.MatterInvoke(ctx, c.cmd, forCommand(c.cmd, c.req)); err != nil {
-				t.Fatalf("rated Move on an unknown level: %v, want success", err)
+			_, err := srv.MatterInvoke(ctx, c.cmd, forCommand(c.cmd, c.req))
+			var sce im.StatusCodeError
+			if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusFailure {
+				t.Fatalf("rated Move on an unknown level: %v, want FAILURE", err)
 			}
-			wantLog(t, d, c.want...)
+			wantLog(t, d)
 		})
 	}
 }

@@ -176,7 +176,7 @@ var hostCases = map[uint32]hostCase{
 		"SetSystemMode", "SetTemperatureSetpointHold", "SetThermostatRunningMode", "SetThermostatRunningState",
 		"Suggestions",
 	}},
-	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "SetWriter", "SyncColorTemperatureWithLevel"}},
+	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "ReportColorTemperatureNow", "SetWriter", "SyncColorTemperatureWithLevel"}},
 	uint32(h_eco.ClusterID):    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](wrapseam.Wrap[h_eco.Server, *h_eco.Server])},
 	uint32(h_fixed.ClusterID):  {kit: kitOf[*specserver.Server]()},
 	uint32(h_user.ClusterID):   {kit: kitOf[*specserver.Server]()},

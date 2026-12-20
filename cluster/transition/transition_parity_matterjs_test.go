@@ -110,9 +110,9 @@ var level = map[string]transition.Property{"level": {Min: 1, Max: 254}}
 
 // TestStepCadenceRoundingAndFinish ports matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// "transitions to off with correct events": CurrentLevel 128 to 1 over
-// 4 s. Steps every 100 ms; the first accounts for 200 ms (prevStepAt is
-// seeded one interval back), so the transition ends at 3.9 s; values are
+// "transitions to off with correct events" (at effbe2151): CurrentLevel
+// 128 to 1 over 4 s. Steps every 100 ms, the first 100 ms after the start
+// (prevStepAt is the start), so the transition ends at 4 s; values are
 // rounded half up; RemainingTime reports 40 at the start and 0 at the end.
 func TestStepCadenceRoundingAndFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -129,25 +129,25 @@ func TestStepCadenceRoundingAndFinish(t *testing.T) {
 			t.Fatalf("value before the first step = %v, want 128", v)
 		}
 		sleep(50 * time.Millisecond)
-		// 128 - 31.75/s * 0.2 s = 121.65
-		if v := a.value("level"); v != 122 {
-			t.Fatalf("value at the first step = %v, want 122", v)
+		// 128 - 31.75/s * 0.1 s = 124.825
+		if v := a.value("level"); v != 125 {
+			t.Fatalf("value at the first step = %v, want 125", v)
 		}
 		sleep(900 * time.Millisecond)
-		// The step at 1 s accounts for 1.1 s: 128 - 34.925 = 93.075.
-		if v, ok := a.appliedAt(1000); !ok || v != 93 {
-			t.Errorf("value at 1 s = %v (%v), want 93", v, ok)
+		// 128 - 31.75 = 96.25.
+		if v, ok := a.appliedAt(1000); !ok || v != 96 {
+			t.Errorf("value at 1 s = %v (%v), want 96", v, ok)
 		}
-		sleep(2900 * time.Millisecond)
-		// matter.js reports 96 / 65 / 33 at each second: the values of the
-		// steps 100 ms earlier, which its quieter report carries.
-		for ms, want := range map[int64]float64{900: 96, 1900: 65, 2900: 33} {
+		sleep(3000 * time.Millisecond)
+		// matter.js reports 99 / 68 / 36 / 4 at each second: the values of
+		// the steps 100 ms earlier, which its quieter report carries.
+		for ms, want := range map[int64]float64{900: 99, 1900: 68, 2900: 36, 3900: 4} {
 			if v, ok := a.appliedAt(ms); !ok || v != want {
 				t.Errorf("value at %d ms = %v (%v), want %v (matter.js event)", ms, v, ok, want)
 			}
 		}
-		if v, ok := a.appliedAt(3900); !ok || v != 1 {
-			t.Errorf("value at 3.9 s = %v (%v), want the target 1", v, ok)
+		if v, ok := a.appliedAt(4000); !ok || v != 1 {
+			t.Errorf("value at 4 s = %v (%v), want the target 1", v, ok)
 		}
 		if a.engine.Active("level") || a.engine.RemainingTime() != 0 {
 			t.Error("the transition is still running after it reached its target")
@@ -269,8 +269,11 @@ func TestCancelReportsZero(t *testing.T) {
 		if a.value("level") != at || a.engine.RemainingTime() != 0 {
 			t.Error("the transition went on after the stop")
 		}
-		if !slices.Equal(a.settled, []string{"level"}) {
-			t.Errorf("settled %v, want [level]: a stop flushes the quieter report", a.settled)
+		// A cancel without names reports every configured property's value
+		// at its conclusion, also with nothing running (Transitions.ts
+		// cancel :549-551, conclusion :190-196 at effbe2151).
+		if !slices.Equal(a.settled, []string{"level", "level"}) {
+			t.Errorf("settled %v, want [level level]: a stop flushes the quieter report", a.settled)
 		}
 	})
 }
@@ -380,7 +383,7 @@ func TestMaximumTransitionTime(t *testing.T) {
 		if got := a.engine.RemainingTime(); got < 0xFFFE-101 || got > 0xFFFE-99 {
 			t.Errorf("RemainingTime after 10 s = %d, want about %d", got, 0xFFFE-100)
 		}
-		a.engine.StopAll()
+		a.engine.Close()
 	})
 }
 
@@ -408,7 +411,7 @@ func TestStopAllLeavesNoTimer(t *testing.T) {
 		_ = a.engine.Start(transition.Transition{Name: "a", Rate: 1, NoTarget: true}) // endless
 		_ = a.engine.Start(transition.Transition{Name: "b", Rate: 1, Target: 100})
 		sleep(time.Second)
-		a.engine.StopAll()
+		a.engine.Close()
 		a.mu.Lock()
 		n := len(a.applied)
 		a.mu.Unlock()
@@ -445,7 +448,8 @@ func TestApplyErrorAborts(t *testing.T) {
 }
 
 // TestHueDistanceByDirection pins matter.js ColorControlServer
-// #getHueDistanceByDirection for the four directions.
+// #getHueDistanceByDirection (ColorControlServer.ts:1720-1746 at
+// effbe2151) for the four directions, on a wheel of 255 hues.
 func TestHueDistanceByDirection(t *testing.T) {
 	const maxHue = 254
 	for _, tc := range []struct {
@@ -454,17 +458,17 @@ func TestHueDistanceByDirection(t *testing.T) {
 		want            float64
 	}{
 		{128, 129, transition.HueUp, 1},
-		{128, 129, transition.HueDown, -253},
+		{128, 129, transition.HueDown, -254},
 		{128, 129, transition.HueShortest, 1},
-		{128, 129, transition.HueLongest, -253},
+		{128, 129, transition.HueLongest, -254},
 		{200, 10, transition.HueUp, 65},
-		{200, 10, transition.HueDown, -189},
+		{200, 10, transition.HueDown, -190},
 		{200, 10, transition.HueShortest, 65},
-		{200, 10, transition.HueLongest, -189},
-		{10, 200, transition.HueShortest, -64},
+		{200, 10, transition.HueLongest, -190},
+		{10, 200, transition.HueShortest, -65},
 		{10, 200, transition.HueLongest, 190},
-		{50, 50, transition.HueUp, 255}, // an equal hue is a whole turn
-		{50, 50, 9, 0},                  // unknown direction
+		{50, 50, transition.HueUp, 0}, // an equal hue is no distance
+		{50, 50, 9, 0},                // unknown direction
 	} {
 		if got := transition.HueDistance(tc.current, tc.target, tc.dir, maxHue); got != tc.want {
 			t.Errorf("HueDistance(%v, %v, %v) = %v, want %v", tc.current, tc.target, tc.dir, got, tc.want)
@@ -474,32 +478,30 @@ func TestHueDistanceByDirection(t *testing.T) {
 
 // TestCyclicHueDownwards ports matter.js
 // packages/node/test/behaviors/color-control/ColorControlServerTest.ts
-// "transitions cyclic hue downwards with correct events": hue 128 to 129
-// downwards in 6 s wraps through 0, covers 253 units and ends on 129.
-// matter.js's quieter events carry 86, 44, 1, 213, 171 at each second
-// (the values of the steps 100 ms earlier, on its mock clock); the values
-// here are within one unit of them.
+// "transitions cyclic hue downwards with correct events" (at effbe2151):
+// hue 128 to 129 downwards in 6 s wraps through 0, covers 254 units with
+// the default cyclic distance and ends on 129. matter.js's quieter events
+// carry 90, 48, 5, 218, 176, 133 at each second (the values of the steps
+// 100 ms earlier, on its mock clock).
 func TestCyclicHueDownwards(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		props := map[string]transition.Property{"hue": {Min: 0, Max: 254, Cyclic: true}}
 		a := newAttr(true, props, map[string]float64{"hue": 128})
-		distance := func(c, tg float64) float64 { return transition.HueDistance(c, tg, transition.HueDown, 254) }
-		rate := distance(128, 129) / 60 * 10
-		if err := a.engine.Start(transition.Transition{Name: "hue", Rate: rate, Target: 129, CyclicDistance: distance}); err != nil {
+		rate := transition.HueDistance(128, 129, transition.HueDown, 254) / 60 * 10
+		if err := a.engine.Start(transition.Transition{Name: "hue", Rate: rate, Target: 129}); err != nil {
 			t.Fatal(err)
 		}
 		if got := a.reported(); !slices.Equal(got, []int{60}) {
 			t.Fatalf("RemainingTime reports %v, want [60]", got)
 		}
 		sleep(6 * time.Second)
-		for ms, want := range map[int64]float64{900: 86, 1900: 44, 2900: 1, 3900: 213, 4900: 171} {
-			v, ok := a.appliedAt(ms)
-			if !ok || math.Abs(v-want) > 1 {
-				t.Errorf("hue at %d ms = %v (%v), want %v ± 1", ms, v, ok, want)
+		for ms, want := range map[int64]float64{900: 90, 1900: 48, 2900: 5, 3900: 218, 4900: 176, 5900: 133} {
+			if v, ok := a.appliedAt(ms); !ok || v != want {
+				t.Errorf("hue at %d ms = %v (%v), want %v (matter.js event)", ms, v, ok, want)
 			}
 		}
-		if v, ok := a.appliedAt(5900); !ok || v != 129 {
-			t.Errorf("hue at 5.9 s = %v (%v), want the target 129", v, ok)
+		if v, ok := a.appliedAt(6000); !ok || v != 129 {
+			t.Errorf("hue at 6 s = %v (%v), want the target 129", v, ok)
 		}
 		if a.engine.Active("hue") {
 			t.Error("the cyclic transition did not end")
@@ -533,18 +535,20 @@ func TestCyclicEndless(t *testing.T) {
 		if !wrapped {
 			t.Error("the value never wrapped")
 		}
-		a.engine.StopAll()
+		a.engine.Close()
 	})
 }
 
 // TestDirectionalDistance pins matter.js
-// Transitions.calculateCyclicDistance, the default cyclic distance.
+// Transitions.calculateCyclicDistance (Transitions.ts:125-134 at
+// effbe2151), the default cyclic distance, on a range 0..100 that includes
+// both bounds (101 values).
 func TestDirectionalDistance(t *testing.T) {
 	for _, tc := range []struct{ current, target, rate, want float64 }{
 		{10, 20, 1, 10},
-		{20, 10, 1, (100 - 20) + (100 - 10)},
+		{20, 10, 1, 101 - 10},
 		{20, 10, -1, 10},
-		{10, 20, -1, 10 + 20},
+		{10, 20, -1, 101 - 10},
 	} {
 		if got := transition.DirectionalDistance(tc.current, tc.target, tc.rate, 0, 100); got != tc.want {
 			t.Errorf("DirectionalDistance(%v, %v, %v) = %v, want %v", tc.current, tc.target, tc.rate, got, tc.want)
@@ -576,7 +580,7 @@ func TestConcurrentCommands(t *testing.T) {
 			})
 		}
 		wg.Wait()
-		a.engine.StopAll()
+		a.engine.Close()
 	})
 }
 
@@ -610,11 +614,11 @@ func TestStopFinishAndEdgeCases(t *testing.T) {
 			t.Errorf("RemainingTime reports %v, want [500 600 0]", got)
 		}
 
-		// The default cyclic distance: 90 up to 10 runs |90-99| + |99-10|
-		// = 98 units (matter.js calculateCyclicDistance), 9.8 s at 10/s.
+		// The default cyclic distance: 90 up to 10 on the wheel 0..99 runs
+		// 20 units (matter.js calculateCyclicDistance), 2 s at 10/s.
 		_ = a.engine.Start(transition.Transition{Name: "h", Rate: 10, Target: 10})
-		if got := a.engine.RemainingTime(); got != 98 {
-			t.Errorf("cyclic RemainingTime = %d, want 98", got)
+		if got := a.engine.RemainingTime(); got != 20 {
+			t.Errorf("cyclic RemainingTime = %d, want 20", got)
 		}
 		sleep(10 * time.Second)
 		if v := a.value("h"); v != 10 {
@@ -646,24 +650,32 @@ func TestStopFinishAndEdgeCases(t *testing.T) {
 		quiet.CancelAll()
 		_ = quiet.Start(transition.Transition{Name: "z", Rate: 10, NoTarget: true})
 		sleep(2 * time.Second)
-		quiet.StopAll()
+		quiet.Close()
 	})
 }
 
 // TestAddWithOverflow is matter.js addValueWithOverflow
-// (packages/general/src/util/Number.ts): one wrap past either bound,
-// counting from the other bound.
+// (packages/general/src/util/Number.ts:62-65 at effbe2151): a modulo over
+// a range that includes both bounds, so one above the maximum is the
+// minimum. The cases with a range are matter.js
+// packages/general/test/util/NumberTest.ts "addValueWithOverflow"
+// (the two changed expectations and the four cases #5074 added).
 func TestAddWithOverflow(t *testing.T) {
 	t.Parallel()
-	for _, v := range []struct{ value, add, want float64 }{
-		{10, -20, 244}, // -10 - 0 + 254
-		{250, 10, 6},   // 260 - 254 + 0
-		{100, 54, 154}, // inside
-		{0, 254, 254},  // at the bound
-		{254, 1, 1},    // 255 - 254
+	for _, v := range []struct{ value, add, min, max, want float64 }{
+		{10, -20, 0, 254, 245},
+		{250, 10, 0, 254, 5},
+		{100, 54, 0, 254, 154}, // inside
+		{0, 254, 0, 254, 254},  // at the bound
+		{8, 5, 0, 10, 2},
+		{2, -5, 0, 10, 8},
+		{254, 1, 0, 254, 0},  // "continues from the minimum one above the maximum"
+		{0, -1, 0, 254, 254}, // "continues from the maximum one below the minimum"
+		{9, 3, 5, 10, 6},     // "wraps a range that does not start at zero"
+		{3, -24, 0, 10, 1},   // "wraps more than one full range"
 	} {
-		if got := transition.AddWithOverflow(v.value, v.add, 0, 254); got != v.want {
-			t.Errorf("AddWithOverflow(%v, %v) = %v, want %v", v.value, v.add, got, v.want)
+		if got := transition.AddWithOverflow(v.value, v.add, v.min, v.max); got != v.want {
+			t.Errorf("AddWithOverflow(%v, %v, %v, %v) = %v, want %v", v.value, v.add, v.min, v.max, got, v.want)
 		}
 	}
 }
@@ -745,15 +757,13 @@ func TestStartAllAppliesOneCommandTogether(t *testing.T) {
 	})
 }
 
-// TestReplaceWithoutAGradualTransitionEndsAsACancel (R2-P6-fsm-1402): a
-// command that ends a running transition without starting a gradual one
-// — an immediate move, or one already at its target — ends it as a cancel
-// does: Settled for the name and RemainingTime 0 reported, as
-// connectedhomeip stops the running transition before any new one and
-// sets RemainingTime to 0, reportable when the stopped transition was 1 s
-// or longer (LevelControlCluster.cpp:351, :731-735, :701-706 at 6170af84;
-// the transition here runs 15 s). matter.js's replace stops it silently (Transitions.ts:124,
-// :263-284 at db91886c) — the divergence this test pins.
+// TestReplaceWithoutAGradualTransitionEndsAsACancel: a command that ends a
+// running transition without starting a gradual one — an immediate move,
+// or one already at its target — reports at its conclusion the name's
+// value and then RemainingTime 0 (matter.js Transitions.start,
+// Transitions.ts:150-172, #reportCommandEnd :215-221 at effbe2151; the
+// rule connectedhomeip implements as well, LevelControlCluster.cpp:351,
+// :731-735 at 6170af84).
 func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 	for name, next := range map[string]transition.Transition{
 		"immediate":         {Name: "level", Target: 50},
@@ -804,10 +814,11 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 }
 
 // TestApplyErrorEndsAsACancel (R2-P6-err-1415): a step the host refuses
-// ends every transition as a cancel does — Settled for each, RemainingTime
-// 0 reported — so a subscriber holds no RemainingTime above 0 for a
-// transition that no longer runs. Ahead of matter.js, whose step error
-// stops without a report (Transitions.ts:594-600, :263-284 at db91886c).
+// ends every transition — Settled for each, RemainingTime 0 reported — so
+// a subscriber holds no RemainingTime above 0 for a transition that no
+// longer runs. Ahead of matter.js, whose step error removes the
+// transitions without a report (Transitions.ts:856-868, #remove :447-460
+// at effbe2151; BD-Matter-Transition-StepErrorEndsAsCancel).
 func TestApplyErrorEndsAsACancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAttr(true, level, map[string]float64{"level": 1})

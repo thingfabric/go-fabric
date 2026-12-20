@@ -11,41 +11,37 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 )
 
-// TestNewServerCouplesToOnOffUnderTheFeatureOnly holds [levelcontrol.New] with a [levelcontrol.PortConfig]
-// to the gate [levelcontrol.New] has (review II, W3-clua2-04): a selection
-// without OO neither couples a "with On/Off" command to the endpoint's
-// OnOff nor asks it whether a plain command may run, whatever
-// Transitions.OnOff names. Mirrors matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:558 at
-// db91886c (`const coupleOnOff = this.features.onOff && withOnOff && …`)
-// and :729-736 (`#optionsAllowExecution`: `!this.features.onOff ||`).
-func TestNewServerCouplesToOnOffUnderTheFeatureOnly(t *testing.T) {
+// TestNewServerCouplesToOnOffWithoutTheFeature holds [levelcontrol.New]
+// with a [levelcontrol.PortConfig] to the gate [levelcontrol.New] has: a
+// selection without OO still asks the endpoint's OnOff whether a plain
+// command may run and couples a "with On/Off" command to it. Mirrors
+// matter.js
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:833-835
+// (#couplesOnOff: `withOnOff && this.agent.has(OnOffServer)`) and :861-863
+// (#optionsAllowExecution) at effbe2151 (#5123).
+func TestNewServerCouplesToOnOffWithoutTheFeature(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(50, false)
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
 			Source: d, Features: lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: d},
 		}))
-		// A plain command executes although the OnOff port reads off:
-		// without OO there is no On/Off state to gate on.
+		// A plain command does not execute while the OnOff port reads off.
 		if err := invoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 120, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
-		if l := level(t, srv); l != 120 {
-			t.Errorf("MoveToLevel without OO, OnOff port off: level %d, want 120", l)
+		if l := level(t, srv); l != 50 {
+			t.Errorf("MoveToLevel without OO, OnOff port off: level %d, want 50", l)
 		}
-		// A "with On/Off" command moves the level and switches nothing.
+		// A "with On/Off" command switches the port on and moves the level.
 		if err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200, TransitionTime: nullable(u16(0))}); err != nil {
 			t.Fatal(err)
 		}
 		if l := level(t, srv); l != 200 {
 			t.Errorf("MoveToLevelWithOnOff without OO: level %d, want 200", l)
 		}
-		if _, on := d.state(); on {
-			t.Error("MoveToLevelWithOnOff without OO switched the OnOff port on")
-		}
-		if len(d.switches) != 0 {
-			t.Errorf("the OnOff port was switched %v without OO", d.switches)
+		if _, on := d.state(); !on {
+			t.Error("MoveToLevelWithOnOff without OO did not switch the OnOff port on")
 		}
 	})
 }

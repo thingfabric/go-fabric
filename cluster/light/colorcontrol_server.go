@@ -344,6 +344,13 @@ type ColorControlServer struct {
 	// inflight is the colour an update is pushing to the writers, nil
 	// outside one: a Set of that colour is the device confirming it.
 	inflight *colorState
+	// loopEngaged is matter.js's internal colorLoopEngaged
+	// (ColorControlServer.ts:2093 at effbe2151): a colour loop moves the
+	// enhanced hue — set once ColorLoopSet started it, cleared when a hue
+	// command, a colour mode switch, a scene recall or Deactivate ended
+	// that movement. Not part of the rolled-back state, as matter.js's
+	// internal is not.
+	loopEngaged atomic.Bool
 }
 
 // Compile-time assertions.
@@ -366,7 +373,7 @@ const (
 	defaultCurrentY         = 24701
 	defaultColorLoopTime    = 25
 	defaultColorLoopStart   = 8960
-	colorLoopIncrement      = 1
+	colorLoopDecrement      = 0
 	colorLoopActiveInactive = 0
 	colorLoopActiveActive   = 1
 )
@@ -405,14 +412,15 @@ func New(cfg Config) (*ColorControlServer, error) {
 		// Cropped to the range the server works in, an unset physical
 		// bound read as matter.js reads it (#cropColorTemperature,
 		// ColorControlServer.ts:1790-1796 at db91886c).
-		mireds:        min(max(cfg.InitialMireds, s.minimumMireds()), s.maximumMireds()),
-		x:             cfg.InitialX,
-		y:             cfg.InitialY,
-		hue:           min(cfg.InitialHue, maxHueValue),
-		saturation:    min(cfg.InitialSaturation, maxSaturationValue),
-		enhancedHue:   cfg.InitialEnhancedHue,
-		loopActive:    colorLoopActiveInactive,
-		loopDirection: colorLoopIncrement,
+		mireds:      min(max(cfg.InitialMireds, s.minimumMireds()), s.maximumMireds()),
+		x:           cfg.InitialX,
+		y:           cfg.InitialY,
+		hue:         min(cfg.InitialHue, maxHueValue),
+		saturation:  min(cfg.InitialSaturation, maxSaturationValue),
+		enhancedHue: cfg.InitialEnhancedHue,
+		loopActive:  colorLoopActiveInactive,
+		// matter.js's default (ColorControlServer.ts:2126 at effbe2151).
+		loopDirection: colorLoopDecrement,
 		loopTime:      defaultColorLoopTime,
 		loopStart:     defaultColorLoopStart,
 	}

@@ -204,9 +204,11 @@ func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 // TestColorControlRefusedModeSwitch: a mode switch converts the attributes
 // without the ColorWriter (issue #79); a command whose own movement the
 // writer then refuses fails and rolls the switch back, so the state keeps
-// its mode. A movement at a rate writes nothing before its first step, so
-// such a command succeeds and the mode switches (matter.js commits the
-// switch; the device is written by the steps).
+// its mode. A movement without an end value (MoveHue, EnhancedMoveHue)
+// writes nothing on a light without managed transitions, so such a command
+// succeeds and the mode switches; MoveSaturation and MoveColor move to
+// their bound, which such a light takes at once (ColorControlServer.ts
+// :714-722, :909-918 at effbe2151).
 func TestColorControlRefusedModeSwitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -219,7 +221,7 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 		{light.ColorModeXY, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: 1, Rate: 1}, true},
 		{light.ColorModeXY, ccdef.CmdStepHue, ccdef.StepHueRequest{StepMode: 1, StepSize: 1}, false},
 		{light.ColorModeXY, ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 1}, false},
-		{light.ColorModeXY, ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: 1, Rate: 1}, true},
+		{light.ColorModeXY, ccdef.CmdMoveSaturation, ccdef.MoveSaturationRequest{MoveMode: 1, Rate: 1}, false},
 		{light.ColorModeXY, ccdef.CmdStepSaturation, ccdef.StepSaturationRequest{StepMode: 1, StepSize: 1}, false},
 		{light.ColorModeXY, ccdef.CmdMoveToHueAndSaturation, ccdef.MoveToHueAndSaturationRequest{Hue: 1}, false},
 		{light.ColorModeXY, ccdef.CmdEnhancedMoveToHue, ccdef.EnhancedMoveToHueRequest{EnhancedHue: 1}, false},
@@ -231,7 +233,7 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 		{light.ColorModeXY, ccdef.CmdMoveColorTemperature, ccdef.MoveColorTemperatureRequest{MoveMode: 1, Rate: 1}, false},
 		{light.ColorModeXY, ccdef.CmdStepColorTemperature, ccdef.StepColorTemperatureRequest{StepMode: 1, StepSize: 1}, false},
 		{light.ColorModeHueSaturation, ccdef.CmdMoveToColor, ccdef.MoveToColorRequest{ColorX: 1}, false},
-		{light.ColorModeHueSaturation, ccdef.CmdMoveColor, ccdef.MoveColorRequest{RateX: 1}, true},
+		{light.ColorModeHueSaturation, ccdef.CmdMoveColor, ccdef.MoveColorRequest{RateX: 1}, false},
 		{light.ColorModeHueSaturation, ccdef.CmdStepColor, ccdef.StepColorRequest{StepX: 1}, false},
 	} {
 		start := tc.start
