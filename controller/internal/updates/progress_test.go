@@ -475,7 +475,7 @@ func TestTransferProgressFollowerLetsGo(t *testing.T) {
 			r := newManagerRig(t, nil)
 			responder := bdx.NewResponder(nil)
 			peer := bdx.Peer{FabricIndex: testPeer.FabricIndex, NodeID: testPeer.NodeID}
-			if !responder.EnablePeerForScope(peer, otaScope, imageStorage(bytes.Repeat([]byte{0x42}, 1500)), bdx.ScopeConfig{}) {
+			if responder.EnablePeerForScope(peer, otaScope, imageStorage(bytes.Repeat([]byte{0x42}, 1500)), bdx.ScopeConfig{}) == nil {
 				t.Fatal("the scope was not enabled")
 			}
 			var followed atomic.Int32

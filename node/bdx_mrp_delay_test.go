@@ -81,8 +81,8 @@ func blockRetransmissionGap(t *testing.T, margin time.Duration) time.Duration {
 		cfg.Limits.BDXAdditionalMrpDelay = margin
 	}}})
 	ctl := pair.Controller
-	if !pair.Device.Node().BDX().EnablePeerForScope(bdx.Peer{FabricIndex: 1, NodeID: ctl.Fabric().RootNodeID}, "t", oneFile(bytes.Repeat([]byte{0xA5}, 512)),
-		bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) {
+	if pair.Device.Node().BDX().EnablePeerForScope(bdx.Peer{FabricIndex: 1, NodeID: ctl.Fabric().RootNodeID}, "t", oneFile(bytes.Repeat([]byte{0xA5}, 512)),
+		bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Minute}) == nil {
 		t.Fatal("enable refused")
 	}
 	dev, ctlAddr := pair.Device.Addr().String(), ctl.Addr().String()

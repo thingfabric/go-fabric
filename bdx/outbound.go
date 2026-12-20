@@ -386,7 +386,11 @@ func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
 func (f *outboundFlow) fail(ctx context.Context, err error) error {
 	var be *Error
 	if errors.As(err, &be) {
-		_ = f.m.SendError(ctx, be.Code)
+		// A closed session (ctx ended) has no peer left to tell
+		// (BdxSession.ts:192-197 at effbe2151).
+		if ctx.Err() == nil {
+			_ = f.m.SendError(ctx, be.Code)
+		}
 		be.BytesTransferred = f.transferred
 		be.TotalBytesLength = f.dataLength
 	}

@@ -594,17 +594,29 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 
 // offerBDX enables the requestor for the "ota" scope as the following
 // sender of a receiver-driven transfer with a five-minute idle timeout and
-// the manager's transfer options, and reports the transfers of the scope
-// as the attempt's statuses until the attempt ends. It reports busy when
-// the scope is held with other details.
+// the manager's transfer options, limited to reading the offered image —
+// the update storage is shared by all requestors — and reports the
+// transfers of the scope as the attempt's statuses until the attempt ends,
+// which releases the registration. It reports busy when the scope is held
+// with other details.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:251-300 at db91886c
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:252-307 at effbe2151
 // (the BDX offer of the query's answer).
 func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, attempt *OTAUpdateAttempt) (string, bool) {
 	responder := p.cfg.BDX
+	// The image is `ota/<file>` (SoftwareUpdateManager.ts:711 at db91886c).
+	fd := bdx.FileDesignator(otaScope + "/" + string(img.FileDesignator))
 	opts := p.mgr.BDXTransferOptionsFor(ctx, peer)
 	opts.PreferredDriverModes = []bdx.DriverMode{bdx.ReceiverDrive}
 	opts.MessageTimeout = otaBdxMessageTimeout
+	// :256-260: the requestor only reads, and only the offered image; the
+	// manager's options, spread last in matter.js, keep theirs.
+	if opts.AllowedInitMessages == nil {
+		opts.AllowedInitMessages = []bdx.MessageType{bdx.MessageReceiveInit}
+	}
+	if opts.FileDesignators == nil {
+		opts.FileDesignators = []string{fd.Text()}
+	}
 	p.scopeMu.Lock()
 	if attempt.Ended() {
 		// Ended since OfferUpdate: nothing is enabled for it, and the
@@ -614,7 +626,8 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 		p.scopeMu.Unlock()
 		return "", false
 	}
-	if !responder.EnablePeerForScope(peer.bdx(), otaScope, p.storage, opts) {
+	reg := responder.EnablePeerForScope(peer.bdx(), otaScope, p.storage, opts)
+	if reg == nil {
 		p.scopeMu.Unlock()
 		p.logger.Info("ota.provider.bdx_not_enabled", slog.Uint64("node_id", uint64(peer.NodeID)))
 		return "", true
@@ -652,14 +665,19 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 				OTAUpdateWaitForApply, OTAUpdateApplying, OTAUpdateDone, OTAUpdateCancelled)
 		})
 	})
-	attempt.OnEnd(off) // OP:296
+	// OP:300-303: the attempt's end removes the listener and releases the
+	// registration, which cancels a transfer still running; a newer
+	// query's registration is not released.
+	attempt.OnEnd(func() {
+		off()
+		reg.Release()
+	})
 
 	nodeID, ok := p.cfg.NodeID(peer.FabricIndex)
 	if !ok {
 		nodeID = 0
 	}
-	// OP:300; the image is `ota/<file>` (SoftwareUpdateManager.ts:711).
-	return bdx.FileDesignator(otaScope + "/" + string(img.FileDesignator)).BdxURI(nodeID), false
+	return fd.BdxURI(nodeID), false // OP:307
 }
 
 // settleScope ends attempt's claim on peer's BDX scope once its offer is

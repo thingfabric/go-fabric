@@ -21,7 +21,7 @@ func TestBuildOtaRequestorTransferProtocols(t *testing.T) {
 	build := func(protocols ...OTADownloadProtocol) error {
 		cfg := &Config{OTA: &OTAConfig{
 			Dir: filepath.Join(t.TempDir(), "ota"), Applier: nopOTAApplier{},
-			TransferProtocols: protocols, HTTPClient: http.DefaultClient, HTTPSMaxImageSize: 1 << 20, HTTPSIdleTimeout: time.Minute,
+			TransferProtocols: protocols, HTTPClient: http.DefaultClient, MaxDownloadSize: 1 << 20, HTTPSIdleTimeout: time.Minute,
 		}}
 		_, err := buildOtaRequestor(cfg, nil, nil, &mattercore.BasicInformation{})
 		return err

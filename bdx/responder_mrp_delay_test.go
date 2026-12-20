@@ -54,9 +54,9 @@ func TestResponder_SetsTheExchangeMrpDelay(t *testing.T) {
 			defer cancel()
 			r := bdx.NewResponder(nil)
 			r.SetAdditionalMrpDelay(tc.def)
-			if !r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(10)}, bdx.ScopeConfig{
+			if r.EnablePeerForScope(testPeer, "ota", memStorage{"img": testData(10)}, bdx.ScopeConfig{
 				PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}, MessageTimeout: time.Second, AdditionalMrpDelay: tc.scope,
-			}) {
+			}) == nil {
 				t.Fatal("enable refused")
 			}
 			a, b := newPipe(1178)

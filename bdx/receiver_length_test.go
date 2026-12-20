@@ -47,10 +47,12 @@ func sendBlocks(ctx context.Context, t *testing.T, a *pipeEnd, eof bool, sizes .
 	}
 }
 
-// TestServe_SendInitHoldsItsDefiniteLength (review II, R2-P6-bound-1908):
-// a served SendInit's definite length is the length the transfer must
-// meet — a block past it is refused with LengthTooLarge before it reaches
-// the sink, and BlockEof short of it is LengthTooShort.
+// TestServe_SendInitHoldsItsDefiniteLength: a served SendInit's definite
+// length is the length the transfer must meet — a block past it, and a
+// BlockEof short of it, are refused with LengthMismatch before they reach
+// the sink. Ports matter.js packages/protocol/test/bdx/BdxTest.ts
+// "holds an upload to the definite length of the SendInit and logs the
+// failure at debug" by meaning (at effbe2151).
 func TestServe_SendInitHoldsItsDefiniteLength(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -60,9 +62,9 @@ func TestServe_SendInitHoldsItsDefiniteLength(t *testing.T) {
 		code  bdx.StatusCode
 		sunk  int
 	}{
-		{"a block past the length", false, []int{11}, bdx.StatusLengthTooLarge, 0},
-		{"the second block past it", false, []int{6, 6}, bdx.StatusLengthTooLarge, 6},
-		{"BlockEof short of it", true, []int{5}, bdx.StatusLengthTooShort, 5},
+		{"a block past the length", false, []int{11}, bdx.StatusLengthMismatch, 0},
+		{"the second block past it", false, []int{6, 6}, bdx.StatusLengthMismatch, 6},
+		{"BlockEof short of it", true, []int{5}, bdx.StatusLengthMismatch, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -102,11 +104,14 @@ func (s lengthStorage) Create(context.Context, string) (bdx.Sink, error) {
 	return k, nil
 }
 
-// TestResponder_ScopeMaxLength (review II, R2-P6-bound-1908): a scope's
-// MaxLength refuses a SendInit announcing more before a sink is created,
-// and ends a transfer without a definite length before a byte past it
-// reaches the sink.
-func TestResponder_ScopeMaxLength(t *testing.T) {
+// TestResponder_ScopeMaxTransferSize: a scope's MaxTransferSize refuses a
+// SendInit announcing more before a sink is created, and ends a transfer
+// without a definite length before a byte past it reaches the sink. Ports
+// matter.js packages/protocol/test/bdx/BdxTest.ts "refuses a SendInit
+// whose definite length exceeds the maximum transfer size" and "ends a
+// transfer without definite length that exceeds the maximum transfer
+// size" by meaning (at effbe2151).
+func TestResponder_ScopeMaxTransferSize(t *testing.T) {
 	t.Parallel()
 	open := func(t *testing.T, length *uint64) (*pipeEnd, lengthStorage, context.Context) {
 		t.Helper()
@@ -114,7 +119,10 @@ func TestResponder_ScopeMaxLength(t *testing.T) {
 		t.Cleanup(cancel)
 		r := bdx.NewResponder(nil)
 		st := lengthStorage{sinks: make(chan *lengthSink, 1)}
-		if !r.EnablePeerForScope(testPeer, "log", st, bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MessageTimeout: time.Second, MaxLength: 10}) {
+		if r.EnablePeerForScope(testPeer, "log", st, bdx.ScopeConfig{
+			AllowedInitMessages:  []bdx.MessageType{bdx.MessageSendInit},
+			PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}, MessageTimeout: time.Second, MaxTransferSize: 10,
+		}) == nil {
 			t.Fatal("enable refused")
 		}
 		a, b := newPipe(1178)

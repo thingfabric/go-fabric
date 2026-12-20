@@ -33,6 +33,13 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("BDX error %s(%d): %s", e.Code, uint16(e.Code), e.Msg)
 }
 
+// Is makes an Error with [StatusUnexpectedMessage] match
+// [ErrUnexpectedMessage], the sentinel a caller tests a message of an
+// unexpected type with.
+func (e *Error) Is(target error) bool {
+	return target == ErrUnexpectedMessage && e.Code == StatusUnexpectedMessage
+}
+
 // String names the status code as matter.js does.
 func (c StatusCode) String() string {
 	switch c {

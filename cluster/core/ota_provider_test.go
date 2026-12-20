@@ -32,6 +32,8 @@ type otaTestSource struct {
 	img   OTAImage
 	none  bool
 	bytes []byte
+	// stored are further images the update storage holds, not offered.
+	stored map[string][]byte
 }
 
 func (s *otaTestSource) QueryImage(context.Context, OTAPeer, provdef.QueryImageRequest) (OTAImage, bool, error) {
@@ -39,6 +41,9 @@ func (s *otaTestSource) QueryImage(context.Context, OTAPeer, provdef.QueryImageR
 }
 
 func (s *otaTestSource) Open(_ context.Context, file string) (bdx.Blob, error) {
+	if b, ok := s.stored[file]; ok {
+		return bytes.NewReader(b), nil
+	}
 	if file != string(s.img.FileDesignator) {
 		return nil, fs.ErrNotExist
 	}
@@ -480,20 +485,28 @@ func TestOTAProvider_Protocols(t *testing.T) {
 	}
 }
 
+// admitAllManager admits every query, so a test reaches the BDX offer
+// while a transfer runs.
+type admitAllManager struct{ OTAUpdateManager }
+
+func (admitAllManager) AdmitQuery(context.Context, OTAPeer, datatype.SessionID, uint32) bool {
+	return true
+}
+
 // TestOTAProvider_BDXNotEnabled: BDX already enabled for the peer with
 // another configuration while a transfer runs is Busy for five minutes
-// (OP:292-305).
+// (OP:264-272 at effbe2151). The admission is bypassed: ending the
+// attempts to pass it would release their registration and cancel the
+// transfer (OP:300-303).
 func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
+	m := f.p.mgr.(*otaStandaloneManager)
+	f.p.mgr = admitAllManager{m}
 	r := f.query(t, 7, bdxQuery())
 	_, done := f.startDownload(t, 7, *r.ImageUri)
-	m := f.p.mgr.(*otaStandaloneManager)
 	m.mu.Lock()
 	m.maxBlock = 100
-	for _, a := range m.set.All() {
-		m.set.EndAttempt(a) // past the admission
-	}
 	m.mu.Unlock()
 	busy := f.query(t, 7, bdxQuery())
 	if busy.Status != provdef.StatusBusy || *busy.DelayedActionTime != 300 {

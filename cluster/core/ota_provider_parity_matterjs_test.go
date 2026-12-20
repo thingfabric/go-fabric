@@ -267,10 +267,10 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderAdmission ports the admission table of
-// OtaTest.ts :5425-5545 at db91886c ("admits a new query of a node with a
-// running attempt") on the default manager: the rows that read the
-// attempts and the transfer (SoftwareUpdateManager.admitQuery,
-// :1802-1881). The linked-update half (stillLinked, the suppressed
+// OtaTest.ts at effbe2151 ("admits a new query of a node with a running
+// attempt", the rows of 91df584ef included) on the default manager: the
+// rows that read the attempts and the transfer
+// (SoftwareUpdateManager.admitQuery, :1801-1897 at effbe2151). The linked-update half (stillLinked, the suppressed
 // startUp) is controller/softwareupdate's; "answers busy and keeps the
 // attempt when the transfer of a node that restarted cannot be cancelled"
 // needs a failing cancel, which the BDX responder's forced close never
@@ -292,15 +292,21 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct {
-		name              string
-		transfer, query   time.Duration
-		download, stale   bool
+		name            string
+		transfer, query time.Duration
+		download, stale bool
+		// attemptEnded ends the attempt outside the manager before the
+		// query, so only its transfer is left.
+		attemptEnded      bool
 		querySession      uint16
 		admitted, ended   bool
 		rebootQueries     int
 		transferCancelled bool
 	}{
-		{name: "ends a stale attempt and resets its update, also while its BDX transfer looks newer", download: true, stale: true, transfer: time.Hour, querySession: 8, admitted: true, ended: true},
+		{name: "ends a stale attempt, resets its update and cancels its BDX transfer, also when it looks newer", download: true, stale: true, transfer: time.Hour, querySession: 8, admitted: true, ended: true, transferCancelled: true},
+		{name: "cancels a BDX transfer that is left without an attempt, on the session of the query", download: true, attemptEnded: true, querySession: 7, admitted: true, ended: true, transferCancelled: true},
+		// The startUp suppression is the queue's (controller/internal/updates).
+		{name: "cancels a BDX transfer that a restart left without an attempt", download: true, attemptEnded: true, query: time.Second, querySession: 8, admitted: true, ended: true, transferCancelled: true},
 		{name: "ends an attempt without a BDX transfer and resets its update", querySession: 8, admitted: true, ended: true},
 		{name: "cancels the transfer of a node that restarted, ends its attempt, resets its update and suppresses the startUp", download: true, query: time.Second, querySession: 8, admitted: true, ended: true, rebootQueries: 1, transferCancelled: true},
 		{name: "answers busy while the transfer runs on the session of the query", download: true, querySession: 7},
@@ -312,6 +318,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			var reboots []uint16
 			var mu sync.Mutex
 			start := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
+			var mgr *otaStandaloneManager
 			f := newOTAFixture(t, func(c *OTAProviderConfig) {
 				m := NewOTAStandaloneManager(OTAStandaloneManagerConfig{
 					BDX: c.BDX, Clock: c.Clock, Logger: c.Logger,
@@ -323,6 +330,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 					mu.Unlock()
 				}
 				c.Manager = m
+				mgr = m
 			})
 			r := f.query(t, 7, bdxQuery())
 			var done chan struct{}
@@ -333,6 +341,11 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 				f.clock.Advance(16 * time.Minute)
 			}
 			first := f.p.mgr.AttemptFor(context.Background(), otaTestPeer, *r.UpdateToken)
+			if tc.attemptEnded {
+				mgr.mu.Lock()
+				mgr.set.End(first)
+				mgr.mu.Unlock()
+			}
 			second := f.query(t, datatype.SessionID(tc.querySession), bdxQuery())
 			if admitted := second.Status == provdef.StatusUpdateAvailable; admitted != tc.admitted {
 				t.Fatalf("second query %+v, admitted %v", second, tc.admitted)

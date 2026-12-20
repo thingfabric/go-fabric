@@ -321,14 +321,16 @@ func TestReceive_BadBlockCounter(t *testing.T) {
 }
 
 // TestReceive_LengthMismatch mirrors InboundFlow.writeDataChunk
-// (InboundFlow.ts:86-94): BlockEof with bytes left is LengthTooShort, with
-// more than announced LengthTooLarge.
+// (InboundFlow.ts:97-110 at effbe2151): a BlockEof that ends before the
+// definite length, and a block past it, are LengthMismatch. Ports matter.js
+// BdxTest.ts "rejects a BlockEof that ends before the definite length" by
+// meaning.
 func TestReceive_LengthMismatch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		announced uint64
 		code      bdx.StatusCode
-	}{{4000, bdx.StatusLengthTooShort}, {2000, bdx.StatusLengthTooLarge}} {
+	}{{4000, bdx.StatusLengthMismatch}, {2000, bdx.StatusLengthMismatch}} {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		a, b := newPipe(1178)
 		s := newSender(t, b, receiverAccept(u64(tc.announced)), testData(3000))
@@ -343,8 +345,10 @@ func TestReceive_LengthMismatch(t *testing.T) {
 }
 
 // TestReceive_OverrunNotWritten: a block that would take a transfer past
-// its definite length is refused with LengthTooLarge before it reaches
-// the sink (review II, R2-P2-alloc-06).
+// its definite length is refused with LengthMismatch before it reaches the
+// sink. Ports matter.js BdxTest.ts "rejects a Block that overruns the
+// definite length before writing it" by meaning (InboundFlow.ts:98-104 at
+// effbe2151).
 func TestReceive_OverrunNotWritten(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -354,7 +358,7 @@ func TestReceive_OverrunNotWritten(t *testing.T) {
 	go s.serve(ctx)
 	sink := &memSink{}
 	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: sink})
-	expectBdxError(t, err, bdx.StatusLengthTooLarge)
+	expectBdxError(t, err, bdx.StatusLengthMismatch)
 	if n := sink.buf.Len(); n > 2000 {
 		t.Fatalf("the sink took %d bytes of a 2000-byte transfer", n)
 	}
@@ -363,7 +367,9 @@ func TestReceive_OverrunNotWritten(t *testing.T) {
 	}
 }
 
-// TestReceive_EmptyBlock mirrors BdxMessenger.readBlock (:198-205).
+// TestReceive_EmptyBlock mirrors InboundFlow.writeDataChunk
+// (InboundFlow.ts:87-89 at effbe2151): a Block without data is
+// BadMessageContent.
 func TestReceive_EmptyBlock(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -379,14 +385,16 @@ func TestReceive_EmptyBlock(t *testing.T) {
 	expectBdxError(t, err, bdx.StatusBadMessageContent)
 }
 
-// TestReceive_AsynchronousRefused mirrors collectAcceptParameters
-// (bdx-session-initiator.ts:233-239).
+// TestReceive_AsynchronousRefused mirrors assertAcceptMatchesProposal
+// (bdx-session-initiator.ts:232-244 at effbe2151). Ports matter.js
+// BdxTest.ts "rejects a ReceiveAccept with asynchronous transfer, which was
+// not proposed" by meaning.
 func TestReceive_AsynchronousRefused(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	a, b := newPipe(1178)
-	s := newSender(t, b, bdx.ReceiveAccept{TransferControl: bdx.TransferControl{SenderDrive: true, AsynchronousTransfer: true}, MaxBlockSize: 100}, testData(10))
+	s := newSender(t, b, bdx.ReceiveAccept{TransferControl: bdx.TransferControl{AsynchronousTransfer: true}, MaxBlockSize: 100}, testData(10))
 	go s.serve(ctx)
 	_, err := bdx.Receive(ctx, bdx.NewMessenger(a, 0), bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}})
 	expectBdxError(t, err, bdx.StatusTransferMethodNotSupported)

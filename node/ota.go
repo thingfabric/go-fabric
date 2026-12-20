@@ -33,7 +33,7 @@ func buildOtaRequestor(cfg *Config, st StorePort, connector mattercore.OtaProvid
 
 		TransferProtocols: ota.TransferProtocols,
 		HTTPClient:        ota.HTTPClient,
-		HTTPSMaxImageSize: ota.HTTPSMaxImageSize,
+		MaxDownloadSize:   ota.MaxDownloadSize,
 		HTTPSIdleTimeout:  ota.HTTPSIdleTimeout,
 	}
 	if d := ota.AnnouncedUpdateQueryDelay; d != nil {
