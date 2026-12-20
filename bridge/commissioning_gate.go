@@ -260,7 +260,7 @@ func (g *commissioningGate) markDeferred(ids []datatype.SessionID) []datatype.Se
 	for _, id := range ids {
 		// paseClosing holds every deferred id and every id a force close
 		// waits to close (the fail-safe's rollback, CommissioningComplete):
-		// a closing session is not closed again (Session.ts:305-307 at db91886c).
+		// a closing session is not closed again (Session.ts:305-307 at effbe2151).
 		if _, closing := g.paseClosing[id]; closing {
 			continue
 		}

@@ -91,7 +91,7 @@ func unhex(t *testing.T, s string) []byte {
 
 // encodeDER re-encodes a decoded node tree, so an edited node gets correct
 // container lengths — the reencode of AttestationCertificateProfileTest.ts
-// :79-89 at db91886c.
+// :79-89 at effbe2151.
 func encodeDER(n derNode) []byte {
 	content := n.Bytes
 	if n.Tag&0x20 != 0 {

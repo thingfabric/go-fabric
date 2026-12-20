@@ -43,7 +43,7 @@ func (l *laterAlarm) SetSmokeSensitivityLevel(context.Context, smokedef.Sensitiv
 // setter and answers changed — whatever the host's state reads when the
 // setter returns. matter.js notes a change, and runs a reactor, only for
 // a value that differs from the held one (packages/node/src/behavior/
-// state/managed/Datasource.ts:1692-1708 at db91886c, #noteIfChanged), and
+// state/managed/Datasource.ts:1692-1708 at effbe2151, #noteIfChanged), and
 // its SmokeCoAlarmServer adds no behaviour to a write
 // (packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts:18-42).
 func TestSmokeSensitivityWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {

@@ -50,7 +50,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	t.Run("has not-off-only commands by default", func(t *testing.T) {
 		t.Parallel()
 		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
-			// The test's fanModeSequence (FanControlTest.ts:28 at db91886c),
+			// The test's fanModeSequence (FanControlTest.ts:28 at effbe2151),
 			// which device.New requires (decision 17).
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})
 		if err != nil {

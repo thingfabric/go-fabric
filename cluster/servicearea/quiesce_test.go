@@ -16,7 +16,7 @@ import (
 // TestMatterCloseStopsTheEndTimeThrottle: the bridge's MatterClose
 // disarms the EstimatedEndTime throttle's deferred report, the server's
 // one timer, so nothing is reported after the server left the topology;
-// the pattern of matter.js SwitchServer.ts:379-384 at db91886c
+// the pattern of matter.js SwitchServer.ts:379-384 at effbe2151
 // (W3-club2-02).
 func TestMatterCloseStopsTheEndTimeThrottle(t *testing.T) {
 	t.Parallel()

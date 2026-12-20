@@ -98,7 +98,7 @@ func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 // TestBridgedInfoCheckRefusesAnIdentity (W2-D5c): a stated VendorID of 0
 // or above 0xFFF4 and a stated ProductID of 0 refuse the assembly, as
 // matter.js's validateBasicInfoAttributes throws on them
-// (basic-information-validators.ts:32-40 at db91886c).
+// (basic-information-validators.ts:32-40 at effbe2151).
 func TestBridgedInfoCheckRefusesAnIdentity(t *testing.T) {
 	t.Parallel()
 	vid0, vidHigh, pid0 := datatype.VendorID(0), datatype.VendorID(0xFFF5), uint16(0)

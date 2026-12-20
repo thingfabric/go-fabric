@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: describe("LockUserChange") (:1795-2036) — the event every
+// at effbe2151: describe("LockUserChange") (:1795-2036) — the event every
 // user, credential and schedule command reports, on setUpScheduledLock
 // (doorlockserver_harness_test.go).
 

@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/RebootResubscribeArmerTest.ts
-// at db91886c. matter.js drives the armer on a real SessionManager and
+// at effbe2151. matter.js drives the armer on a real SessionManager and
 // ClientSubscriptions; the port drives it on a session table and a
 // subscription set that implement the armer's context the way those two do
 // (handlePeerShutdown with a session closes the sessions registered before
@@ -574,7 +574,7 @@ func TestRebootResubscribeArmerParity(t *testing.T) {
 // TestRebootResubscribeArmerClosesBeforeTheReturn: the return of an
 // armed peer closes the sessions registered before the returning one,
 // which is handed over as the one to keep. The Timestamp form matter.js
-// deprecates (SessionManager.ts:719-721 at db91886c) is not served.
+// deprecates (SessionManager.ts:719-721 at effbe2151) is not served.
 func TestRebootResubscribeArmerClosesBeforeTheReturn(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))

@@ -18,7 +18,7 @@ import (
 
 // TestScenesManagementServerParityMatterJS ports two cases of
 // packages/node/test/behaviors/scenes-management/ScenesManagementServerTest.ts
-// at db91886c: the remaining capacity shared across fabrics (#4963, :158-199)
+// at effbe2151: the remaining capacity shared across fabrics (#4963, :158-199)
 // and the scene name bound in UTF-8 bytes (#4995, :201-213).
 func TestScenesManagementServerParityMatterJS(t *testing.T) {
 	t.Parallel()

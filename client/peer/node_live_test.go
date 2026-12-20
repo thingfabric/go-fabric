@@ -28,7 +28,7 @@ const liveStagger = 500 * time.Millisecond
 // process is attempting was measured leaving the set and coming back
 // within a second (an attempt at fe80::…%llw0 aborted "because address is
 // expired"). The process then waits DelayBeforeNextAddress (matter.js's
-// 45 s, PeerConnection.ts:244-262 at db91886c) from that attempt before it
+// 45 s, PeerConnection.ts:244-262 at effbe2151) from that attempt before it
 // starts the next address, past the 20 s bound, so the test gives the
 // stagger liveStagger: it proves discovery and CASE over real multicast,
 // not the stagger, which the injected-record tests hold.

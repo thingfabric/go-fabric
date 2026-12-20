@@ -12,7 +12,7 @@ import (
 
 // TestEncryptRefusesHeadersMatterJSDoesNotEncode holds Encrypt, which binds
 // its AAD to the header it is given, to matter.js's packet encoder
-// (MessageCodec.ts at db91886c): a header with Message Extensions is not
+// (MessageCodec.ts at effbe2151): a header with Message Extensions is not
 // encoded (encodePacket :451-456, :452-454), nor a group-session header
 // without its destination group id and source node id (encodePacketHeader
 // :483-516, :492-499). Nothing is sealed for either.

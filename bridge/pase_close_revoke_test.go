@@ -132,10 +132,10 @@ func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.Sessi
 // TestSendCloseSessionReport_WireShapeMatchesMatterJS) on that session
 // before it closes, instead of learning by timeout. Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at db91886c (initiateClose), whose gracefulClose
-// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at db91886c
+// at effbe2151 (initiateClose), whose gracefulClose
+// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at effbe2151
 // observes and answers with
-// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at db91886c
+// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151
 // (#sendCloseSession) (F-b25ed960-56 (ii)).
 func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 	t.Parallel()

@@ -92,7 +92,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		wantCode(t, "update Mfg", update(9, zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)}), contract.StatusConstraintError)
 		wantCode(t, "update invalid", update(9, zmdef.TwoDCartesianZoneStruct{Vertices: triangle(0)[:1]}), contract.StatusConstraintError)
 		// The server continues after the manufacturer's zone 9
-		// (ZoneManagementServer.ts:243-250 at db91886c).
+		// (ZoneManagementServer.ts:243-250 at effbe2151).
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("a", triangle(0)))
 		wantCode(t, "create", st, contract.StatusSuccess)
 		if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); r.ZoneId != 10 {

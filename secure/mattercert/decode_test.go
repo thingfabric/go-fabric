@@ -523,7 +523,7 @@ func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 }
 
 // A basic-constraints pathLen that does not fit its TlvUInt8 is refused,
-// not cut to its low byte (operational.ts:42 at db91886c, as
+// not cut to its low byte (operational.ts:42 at effbe2151, as
 // TestDecode_ValidityBeyond32BitsRejected; review II, core2 item 3).
 func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 	t.Parallel()

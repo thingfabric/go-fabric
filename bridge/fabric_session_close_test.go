@@ -41,9 +41,9 @@ func readCloseSessionTargets(t *testing.T, peer deadlineConn) []uint16 {
 // TestCloseFabricSessionsExcept_TellsEachOtherSession: the NOC-rotation
 // path tells every other session of the rotated fabric with a CloseSession
 // and closes it; the invoking session and another fabric's session stay
-// open and are not told (matter.js Fabric.ts:441-448 at db91886c replaced →
-// initiateClose → the gracefulClose observer, ExchangeManager.ts:767 at db91886c,
-// → ExchangeManager.ts:790-800 at db91886c, #sendCloseSession).
+// open and are not told (matter.js Fabric.ts:441-448 at effbe2151 replaced →
+// initiateClose → the gracefulClose observer, ExchangeManager.ts:767 at effbe2151,
+// → ExchangeManager.ts:790-800 at effbe2151, #sendCloseSession).
 func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

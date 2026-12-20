@@ -45,7 +45,7 @@ type LocalizationConfigurationConfig struct {
 // localizationconfiguration, ADR 0013).
 //
 // Mirrors matter.js packages/node/src/behaviors/localization-configuration/
-// LocalizationConfigurationServer.ts initialize (:16-33 at db91886c): an
+// LocalizationConfigurationServer.ts initialize (:16-33 at effbe2151): an
 // empty or unset SupportedLocales is seeded with [ActiveLocale], the
 // detected locale when none is set (:17-21); an ActiveLocale that is set
 // and supported is kept (:22-25); otherwise the detected locale when the

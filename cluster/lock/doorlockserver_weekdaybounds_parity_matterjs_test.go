@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: describe("week day window bounds") (:1028-1059) inside
+// at effbe2151: describe("week day window bounds") (:1028-1059) inside
 // "schedule-restricted access" — LockSchedule.isAccessGranted on one
 // Monday schedule, called directly as matter.js calls it
 // ([lock.IsAccessGranted], LockSchedule.ts:129-167).

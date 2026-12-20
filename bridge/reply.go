@@ -410,7 +410,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// that addressed us by node id without a source (the responder of a
 	// CASE the bridge initiated, bridge/case_initiator.go) gets that id
 	// back as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:236-241 at db91886c).
+	// the two node ids (matter.js MessageCodec.ts:236-241 at effbe2151).
 	if requestHdr.SessionID == 0 && !requestHdr.HasSourceNodeID && requestHdr.DestSize == message.DestNodeID {
 		respHdr.HasSourceNodeID = true
 		respHdr.SourceNodeID = requestHdr.DestNodeID
@@ -474,7 +474,7 @@ const reportChunkHardCap = udp.MaxDatagramSize - 200
 // 200-byte margin for the headers and the AES-CCM tag, as for
 // [reportChunkHardCap]: matter.js sizes report chunks by the exchange's
 // maxPayloadSize, the channel's less MATTER_MESSAGE_OVERHEAD
-// (MessageExchange.ts:478-481 at db91886c).
+// (MessageExchange.ts:478-481 at effbe2151).
 type chunkLimits struct {
 	budget, hardCap int
 }
@@ -506,7 +506,7 @@ func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chun
 }
 
 // maxUDPMessageSize is matter.js MAX_UDP_MESSAGE_SIZE, 1280 - 48
-// (packages/general/src/net/udp/UdpSocket.ts:12 at db91886c): the floor
+// (packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151): the floor
 // of a peer's TCP message limit.
 const maxUDPMessageSize = 1280 - 48
 
@@ -519,7 +519,7 @@ const maxUDPMessageSize = 1280 - 48
 // channel's maximum otherwise (packages/protocol/src/protocol/MessageChannel.ts:86-92),
 // and peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
 // MAX_UDP_MESSAGE_SIZE) (packages/protocol/src/session/Session.ts:237-239,
-// SessionParameters.ts:187) at db91886c. The peer's size is the one its
+// SessionParameters.ts:187) at effbe2151. The peer's size is the one its
 // session states ([SessionTransportResolver]); a session that states none
 // takes the 64000 fallback.
 func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) (int, bool) {
@@ -553,7 +553,7 @@ func (b *Bridge) connMessageLimit(route net.Addr, sessionID datatype.SessionID) 
 // [tcp.ErrMessageTooLarge] — the sender splits by the limit, it is never
 // cut. matter.js MessageChannel.send throws MessageTooLargeError for an
 // encoded message above maxPayloadSize on a TCP channel, before the write
-// (packages/protocol/src/protocol/MessageChannel.ts:104-112 at db91886c).
+// (packages/protocol/src/protocol/MessageChannel.ts:104-112 at effbe2151).
 func (b *Bridge) sendRouted(listener *udp.Listener, dst net.Addr, sessionID datatype.SessionID, datagram []byte) error {
 	if r, ok := dst.(*connRoute); ok && r != nil && connNetwork(r.conn) == "tcp" {
 		if limit, ok := b.connMessageLimit(dst, sessionID); ok && len(datagram) > limit {

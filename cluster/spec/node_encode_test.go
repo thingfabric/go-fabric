@@ -58,7 +58,7 @@ func TestNodeEncodeTLVRoundTrip(t *testing.T) {
 }
 
 // TestListElements: a list value yields its elements; any other value is
-// not a list (Write.ts:167-168 at db91886c).
+// not a list (Write.ts:167-168 at effbe2151).
 func TestListElements(t *testing.T) {
 	t.Parallel()
 	elements, isList, err := spec.ListElements(tree{})

@@ -85,7 +85,7 @@ type ControllerOptions struct {
 	// Attestation.
 	NoAttestationStore bool
 	// Networks overrides the network profiles' templates (matter.js
-	// `network: { profiles }`, NetworkServer.ts:254 at db91886c); nil keeps
+	// `network: { profiles }`, NetworkServer.ts:254 at effbe2151); nil keeps
 	// the defaults.
 	Networks *peer.ProfilesConfig
 	// OwnNetworkProfile is the profile of our own network, whose margin

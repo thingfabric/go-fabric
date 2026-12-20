@@ -160,7 +160,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // fabric (a PASE session before AddNOC) answers UnsupportedAccess and stores
 // nothing — whatever FabricIndex the entries carry. Parity: chip
 // src/app/WriteHandler.cpp:805-811 at 6170af84 and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:358-365 at db91886c
+// packages/protocol/src/action/server/AccessControl.ts:358-365 at effbe2151
 // (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess). A
 // local write — no request context — has no fabric and is refused too.
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {

@@ -47,7 +47,7 @@ type pairingCodePair struct{ qr, manual string }
 // A host extension beside [Node.OpenBasicWindow]: matter.js's pairing
 // codes are its CommissioningServer's for the node's own passcode
 // (packages/node/src/behavior/system/commissioning/CommissioningServer.ts
-// :424-457 at db91886c), and its commissioning window holds no passcode of
+// :424-457 at effbe2151), and its commissioning window holds no passcode of
 // its own (packages/protocol/src/protocol/DeviceCommissioner.ts:289-297),
 // so it has no codes for a window opened with other credentials
 // (go-fabric#665).

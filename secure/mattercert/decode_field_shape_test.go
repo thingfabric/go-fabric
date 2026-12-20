@@ -262,7 +262,7 @@ func TestDecodeTakesWellFormedOptionalExtensions(t *testing.T) {
 // TestDecodeRefusesATaggedExtendedKeyUsageEntry holds the anonymous-element
 // rule of the extended key usage array: an entry that carries a context
 // tag is refused, as matter.js's array decoder refuses it
-// (packages/types/src/tlv/TlvArray.ts:78 at db91886c, "Array element tags
+// (packages/types/src/tlv/TlvArray.ts:78 at effbe2151, "Array element tags
 // should be anonymous"). The encoder cannot write such an entry, so the
 // test writes the anonymous one and patches its control byte and tag in;
 // the unpatched certificate is the control.

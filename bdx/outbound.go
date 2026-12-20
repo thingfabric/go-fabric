@@ -381,7 +381,7 @@ func (f *outboundFlow) process(ctx context.Context, isDriver bool) error {
 	return nil
 }
 
-// fail is BdxSession.processTransfer's catch (BdxSession.ts:186-196) for
+// fail is BdxSession.processTransfer's catch (BdxSession.ts:190-205 at effbe2151) for
 // an outbound flow.
 func (f *outboundFlow) fail(ctx context.Context, err error) error {
 	var be *Error

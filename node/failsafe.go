@@ -77,7 +77,7 @@ func (n *Node) failSafeParticipants() []failSafeParticipant {
 // which owns them: it has its own hook in the root's fail-safe expiry
 // (the contract.GeneralCommissioningServer closer AttachRootClusters wires) and runs
 // after this one — matter.js
-// packages/protocol/src/common/FailsafeContext.ts:281-283 at db91886c
+// packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
 // (rollback step 1: closePaseSession with the current exchange).
 func (n *Node) failSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	for _, p := range n.failSafeParticipants() {

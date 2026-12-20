@@ -186,7 +186,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 
 // TestOpcredsKeystore_DisarmDrawsANewPair is W2-D6c: the pair belongs to
 // one fail-safe context. A repeated CSRRequest in it answers over the same
-// pair (matter.js FailsafeContext.ts:185 at db91886c); after ArmFailSafe
+// pair (matter.js FailsafeContext.ts:185 at effbe2151); after ArmFailSafe
 // with ExpiryLengthSeconds 0 — which runs OperationalCredentials' rollback
 // — and a new arm, the next CSRRequest draws another, and an AddNOC with a
 // NOC over the old key answers InvalidPublicKey (TC_OPCREDS_3_1.py

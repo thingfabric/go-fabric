@@ -354,7 +354,7 @@ func TestWindowWaitRules(t *testing.T) {
 // a write of the value another write is storing waits for the window and
 // then finds the value held: its Sink is not called, it names nothing and
 // advances nothing (matter.js notes no field whose value is equal,
-// Datasource.ts:1692-1697 at db91886c).
+// Datasource.ts:1692-1697 at effbe2151).
 func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

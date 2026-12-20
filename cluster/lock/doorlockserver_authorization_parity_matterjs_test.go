@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: describe("authorization of lock operations") (:1300-1563)
+// at effbe2151: describe("authorization of lock operations") (:1300-1563)
 // without its nested "wrong-code lockout" and "OperatingMode" — the
 // operating modes that refuse remote operations and the user types the
 // authorization treats apart, on setUpScheduledLock

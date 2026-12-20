@@ -75,7 +75,7 @@ type GroupMessageEvent struct {
 // FailedAuth when a key of fabricIndex was a candidate, NoAvailableKey
 // otherwise; for any other event it is Result. Mirrors matter.js
 // GroupMessageRejection.resultFor (packages/protocol/src/session/
-// GroupSession.ts:74-81 at db91886c).
+// GroupSession.ts:74-81 at effbe2151).
 func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) uint8 {
 	if ev.FabricIndex != 0 {
 		return ev.Result

@@ -56,7 +56,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		return u, err == nil
 	}
 
-	// DclOtaUpdateServiceTest.ts:420-469 at db91886c
+	// DclOtaUpdateServiceTest.ts:420-469 at effbe2151
 	t.Run("skips stored test-mode files when isProduction is true", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -69,7 +69,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		}
 	})
 
-	// DclOtaUpdateServiceTest.ts:471-522 at db91886c
+	// DclOtaUpdateServiceTest.ts:471-522 at effbe2151
 	t.Run("skips stored local-mode files when isProduction is true", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -82,7 +82,7 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 		}
 	})
 
-	// DclOtaUpdateServiceTest.ts:524-563 at db91886c
+	// DclOtaUpdateServiceTest.ts:524-563 at effbe2151
 	t.Run("surfaces stored prod-mode files when isProduction is false", func(t *testing.T) {
 		t.Parallel()
 		imgs := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
@@ -93,10 +93,10 @@ func TestImagesStoredUpdatesParity(t *testing.T) {
 	})
 
 	// Go-only: the equal-version order of findApplicable
-	// (DclOtaUpdateService.ts:394-407 at db91886c; STORED_MODE_PRECEDENCE,
-	// DclOtaUpdateService.ts:59 at db91886c) through checkForUpdate, which
+	// (DclOtaUpdateService.ts:394-407 at effbe2151; STORED_MODE_PRECEDENCE,
+	// DclOtaUpdateService.ts:59 at effbe2151) through checkForUpdate, which
 	// keeps the stored images' order on equal versions
-	// (DclOtaUpdateService.ts:379-380 at db91886c).
+	// (DclOtaUpdateService.ts:379-380 at effbe2151).
 	t.Run("prefers a stored local, then a stored test image over a stored prod image of the same version", func(t *testing.T) {
 		t.Parallel()
 		for _, tc := range []struct {

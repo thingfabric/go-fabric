@@ -233,7 +233,7 @@ func (v SetRegulatoryConfigRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SetRegulatoryConfigRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetRegulatoryConfig",
-		// NewRegulatoryConfig: the constraint "" is the server's to judge (matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c).
+		// NewRegulatoryConfig: the constraint "" is the server's to judge (matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at effbe2151).
 		spec.Bind(0, "NewRegulatoryConfig", true, &v.NewRegulatoryConfig, spec.DecodeUint[RegulatoryLocationTypeEnum](8)),
 		spec.Bind(1, "CountryCode", true, &v.CountryCode, spec.DecodeStringIn(2, 2)),
 		spec.Bind(2, "Breadcrumb", true, &v.Breadcrumb, spec.DecodeUint[uint64](64)),
@@ -541,7 +541,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at db91886c"},
+				{ID: 0, Name: "NewRegulatoryConfig", Type: spec.Type{Name: "RegulatoryLocationTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: RegulatoryLocationTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at effbe2151"},
 				{ID: 1, Name: "CountryCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
 				{ID: 2, Name: "Breadcrumb", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},

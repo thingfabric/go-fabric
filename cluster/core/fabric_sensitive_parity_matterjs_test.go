@@ -30,7 +30,7 @@ import (
 // fabric-filtered, the list holds the entries of fabrics 2 and 1, the
 // accessing fabric 1's entry is whole and fabric 2's carries no
 // fabric-sensitive field — and for a session without a fabric no entry
-// does (AccessControl.ts:347-349 at db91886c). The assertions are on the
+// does (AccessControl.ts:347-349 at effbe2151). The assertions are on the
 // wire bytes of the dispatcher's read: each server returns every entry
 // whole, the dispatcher scopes it ([readWire]).
 

@@ -235,7 +235,7 @@ func (c *Cluster) responseOf(req *Command) *Command {
 // range whose constraint holds the value, and that member's conformance
 // decides). A member whose conformance is "D" alone stays a value the
 // enum supports: matter.js compiles a bare Deprecated flag as optional
-// (conformance-compiler.ts:233-240 at db91886c), so ACL privilege ProxyView
+// (conformance-compiler.ts:233-240 at effbe2151), so ACL privilege ProxyView
 // is written as connectedhomeip's TC_ACL_2_4.py step 16 expects.
 func EnumSupported(e *Enum, v uint64, ctx FeatureContext) bool {
 	for vi := range e.Values {

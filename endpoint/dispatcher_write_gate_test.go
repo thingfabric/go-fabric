@@ -65,7 +65,7 @@ func recordedWrite(calls []datatype.AttributeID, attr datatype.AttributeID) bool
 // WriteRequest to a schema-read-only attribute (OnOff.OnOff 0x0000, access
 // "R V") returns UNSUPPORTED_WRITE and never reaches the cluster server —
 // so the write cannot be dispatched to the CCU. Mirrors matter.js
-// AttributeWriteResponse.ts:238-241 at db91886c.
+// AttributeWriteResponse.ts:238-241 at effbe2151.
 func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}} // OnOff
@@ -203,7 +203,7 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 // server — on a cluster outside the read-only table too (ValveConfiguration).
 // TC-ACE-2.2 writes every one of them and accepts only UNSUPPORTED_WRITE or
 // UNSUPPORTED_ACCESS; matter.js models them read-only
-// (AttributeWriteResponse.ts:238-241 at db91886c).
+// (AttributeWriteResponse.ts:238-241 at effbe2151).
 func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0081, attrs: []datatype.AttributeID{0x0000}}

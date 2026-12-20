@@ -44,7 +44,7 @@ import (
 // cache runs (an [Controller.OnDiagnosticEvent] function among them).
 //
 // matter.js exposes the same state as live sets — PeerSet.peers
-// (packages/protocol/src/peer/PeerSet.ts:218 at db91886c) and
+// (packages/protocol/src/peer/PeerSet.ts:218 at effbe2151) and
 // SessionManager.sessions (session/SessionManager.ts:383) — and serves a
 // host no snapshot of it (BD-Matter-ControllerDiagnostics). Once Close has
 // begun it is the zero value.

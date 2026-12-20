@@ -25,7 +25,7 @@ import (
 // nothing, whether the path names an event or not, and is refused with
 // INVALID_ACTION; the same path on BasicInformation, which has events,
 // establishes. Mirrors matter.js
-// packages/protocol/src/action/server/EventReadResponse.ts at db91886c: a
+// packages/protocol/src/action/server/EventReadResponse.ts at effbe2151: a
 // wildcard event registers one path per event of the cluster type
 // (:277-284), a named event the cluster type lacks is UnsupportedEvent
 // (:216-218), only a registered path counts (:104-110), and

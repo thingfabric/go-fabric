@@ -143,7 +143,7 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 // A field above its width is CONSTRAINT_ERROR, as before (W3-clucore-08):
 // matter.js packages/types/src/tlv/TlvNumber.ts:151-156 (validateBoundaries
 // throws ValidationOutOfBoundsError) and
-// packages/types/src/common/ValidationError.ts:16-29 at db91886c (a
+// packages/types/src/common/ValidationError.ts:16-29 at effbe2151 (a
 // ValidationError is ConstraintError unless its subclass says otherwise), the
 // provenance field_bounds_parity_matterjs_test.go
 // (TestParityMatterJS_DecoderFieldBounds) carried for these cases.

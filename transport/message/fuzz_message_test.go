@@ -66,7 +66,7 @@ func FuzzUnmarshalHeader(f *testing.F) {
 			return
 		}
 		// What it accepts keeps matter.js's cross-field rules
-		// (MessageCodec.ts:232-249 at db91886c).
+		// (MessageCodec.ts:232-249 at effbe2151).
 		if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
 			t.Fatalf("accepted a unicast header with a group destination: %+v", h)
 		}
@@ -156,7 +156,7 @@ func FuzzMarshalPacket(f *testing.F) {
 			h.DestGroupID = destGroup
 		}
 		// An unsecured message carries exactly one node id; the decoder
-		// drops the others (matter.js MessageCodec.ts:236-241 at db91886c).
+		// drops the others (matter.js MessageCodec.ts:236-241 at effbe2151).
 		unsecuredNodeIDs := h.SessionType == SessionUnicast && h.SessionID == 0 &&
 			h.HasSourceNodeID == (h.DestSize == DestNodeID)
 		b, err := h.MarshalPacket()

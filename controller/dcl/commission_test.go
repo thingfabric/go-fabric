@@ -152,7 +152,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	// The node's CD is signed by the Matter test CD signer, which is built
 	// in: it is not fetched, and under the store's production-only policy
 	// it is a recoverable TrustedAsTestCertificate
-	// (DeviceAttestationValidator.ts:525-533 at db91886c).
+	// (DeviceAttestationValidator.ts:525-533 at effbe2151).
 	for _, f := range findings {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:

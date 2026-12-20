@@ -7,7 +7,7 @@ package interaction_test
 // by meaning: the client stack's server states whether the session an invoke
 // arrived on carries Large Messages, and the invoke path refuses a Large
 // Message command on one that does not with InvalidTransportType —
-// matter.js CommandInvokeResponse.ts:281-285 at db91886c (no matter.js unit
+// matter.js CommandInvokeResponse.ts:281-285 at effbe2151 (no matter.js unit
 // test of the server gate exists at the pin; review II, R2-P4-imwrite-01).
 
 import (

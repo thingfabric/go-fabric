@@ -6,7 +6,7 @@ package datatype
 // Privilege is a Matter access privilege, numbered as the wire enum
 // AccessControlEntryPrivilegeEnum and matter.js's AccessLevel: View 1,
 // ProxyView 2, Operate 3, Manage 4, Administer 5 (Mirrors matter.js
-// packages/model/src/aspects/Access.ts:14-26 at db91886c).
+// packages/model/src/aspects/Access.ts:14-26 at effbe2151).
 //
 // What an entry grants is a set, not a rank by number: Administer brings
 // Manage, Operate and View, Manage brings Operate and View, Operate brings
@@ -95,7 +95,7 @@ const (
 	// the Interaction Model gates, which serve peers, refuse it. It is
 	// matter.js's LocalActorSession, which carries no subject and bypasses
 	// access control (packages/protocol/src/action/server/AccessControl.ts:203-209
-	// at db91886c), and connectedhomeip's kInternalDeviceAccess
+	// at effbe2151), and connectedhomeip's kInternalDeviceAccess
 	// (src/access/AuthMode.h:28-35 at 6170af84).
 	//
 	// It is no wire value: 0xFF is the top of the enum's eight bits, the

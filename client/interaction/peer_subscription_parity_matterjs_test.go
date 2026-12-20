@@ -5,8 +5,8 @@ package interaction
 
 // A port of matter.js
 // packages/protocol/test/action/client/subscription/PeerSubscriptionTest.ts
-// at db91886c (#4943, #5046): reportInterrupted of a peer subscription
-// (PeerSubscription.ts:60-126 at db91886c). matter.js captures the logger's
+// at effbe2151 (#4943, #5046): reportInterrupted of a peer subscription
+// (PeerSubscription.ts:60-126 at effbe2151). matter.js captures the logger's
 // lines; the Go subscription logs through its slog.Logger, captured here.
 
 import (

@@ -16,7 +16,7 @@ import (
 // (`_matterd._udp`, Matter §4.3.3), so a device that offers
 // commissioner discovery (user-directed commissioning) finds it: matter.js's
 // ServiceDescription.Commissioner (packages/protocol/src/advertisement/
-// ServiceDescription.ts:93-109 at db91886c), broadcast by its
+// ServiceDescription.ts:93-109 at effbe2151), broadcast by its
 // CommissionerMdnsAdvertisement (packages/protocol/src/advertisement/mdns/
 // CommissionerMdnsAdvertisement.ts:21-76). matter.js advertises it only
 // when the program asks; so does [Config].Advertise.

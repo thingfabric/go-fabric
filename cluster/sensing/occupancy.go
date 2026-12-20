@@ -63,7 +63,7 @@ type OccupancyConfig struct {
 //   - The sensor type and its bitmap follow the detector features when
 //     the host leaves them unset (matter.js
 //     packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:27-65
-//     at db91886c; [OccupancySensorTypeFor]).
+//     at effbe2151; [OccupancySensorTypeFor]).
 //   - With OccupancyEvent (OCCEVENT) every change of Occupancy emits
 //     OccupancyChanged with the new bitmap, whoever made it — the host's
 //     Set or the hold timer (OccupancySensingServer.ts:67-74, :88-90:
@@ -180,7 +180,7 @@ var holdTimeAliases = []datatype.AttributeID{
 // OccupancySensorTypeFor is matter.js's sync of OccupancySensorTypeBitmap
 // and OccupancySensorType from the detector features
 // (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:34-55
-// at db91886c): the bitmap from PIR, Ultrasonic and PhysicalContact, the
+// at effbe2151): the bitmap from PIR, Ultrasonic and PhysicalContact, the
 // type PirAndUltrasonic, Pir, else PhysicalContact. ok is false when none
 // of the three is selected; typed is false when the bitmap leaves the type
 // unset (Ultrasonic alone), as there.

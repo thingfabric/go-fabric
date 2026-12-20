@@ -20,7 +20,7 @@ import (
 // faultHost is a host's fault port with matter.js's convenience methods:
 // register appends a fault not yet active, clear removes one
 // (GeneralDiagnosticsServer.ts registerHardwareFault, clearHardwareFault
-// and their radio and network siblings, :296-411 at db91886c), each
+// and their radio and network siblings, :296-411 at effbe2151), each
 // followed by the notification a host fires after a change.
 type faultHost struct {
 	mu     sync.Mutex
@@ -186,7 +186,7 @@ func wantEmitted(t *testing.T, got, want []faultEmitted) {
 
 // TestGeneralDiagnosticsFaultsParityMatterJS ports the five "faults"
 // cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsServerTest.ts at db91886c (:420-534) by meaning: the
+// GeneralDiagnosticsServerTest.ts at effbe2151 (:420-534) by meaning: the
 // host's register and clear become a FaultSource notification, and each
 // change of a list emits one change event with the current and the
 // previous list.

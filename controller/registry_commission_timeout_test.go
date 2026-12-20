@@ -60,7 +60,7 @@ func TestRegistryCommissionTimeout(t *testing.T) {
 // commissioning (the commit cut-off, commissioner flow.go
 // completeCommissioning), and the node's start that follows runs under
 // ctx alone. matter.js starts the node without the commissioning's abort
-// signal (CommissioningClient.ts:375 at db91886c). The clock moves past
+// signal (CommissioningClient.ts:375 at effbe2151). The clock moves past
 // the bound as step 98.1 starts, and Commission succeeds with the device
 // commissioned.
 func TestRegistryCommissionTimeoutPastTheCommit(t *testing.T) {

@@ -41,7 +41,7 @@ func IntRange(bits int, nullable bool) (lo, hi int64) {
 // number of bytes of its UTF-8 encoding as it goes on the wire, ill-formed
 // UTF-8 counted as the U+FFFD the encoder writes in its place
 // ([tlv.Encoder.PutUTF8]). Mirrors matter.js
-// packages/general/src/util/Bytes.ts:133-153 at db91886c (utf8Length, the
+// packages/general/src/util/Bytes.ts:133-153 at effbe2151 (utf8Length, the
 // length of TextEncoder's output, a lone surrogate counted as its U+FFFD),
 // which the string constraint (packages/node/src/behavior/state/validation/constraint.ts:203-206)
 // and TlvString (packages/types/src/tlv/TlvString.ts:29-31) bound a string

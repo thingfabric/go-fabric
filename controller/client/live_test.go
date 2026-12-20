@@ -161,7 +161,7 @@ func tree(n *client.Node) []string {
 
 // TestLiveClientNode: the client node over a commissioned node.Node — the
 // initial read of a newly commissioned node and the default subscription
-// (NetworkClient.ts:131-238 at db91886c) install the tree the node's
+// (NetworkClient.ts:131-238 at effbe2151) install the tree the node's
 // Descriptors describe (ClientStructure.ts:1005-1120); a toggle on the node
 // reaches the image through the subscription; the node restarted on its
 // database delivers again; a lost subscription is re-established with the

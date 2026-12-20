@@ -515,7 +515,7 @@ func TestBooleanStateServerFalse(t *testing.T) {
 // TestBooleanStateServerUnobserved verifies that an unobserved source returns (false, true).
 // BooleanState.StateValue has no quality X (not nullable) — TLV-null for a non-nullable bool
 // causes chip CHIP Error 0x26. Defaults to false (safe-state) before the first CCU push.
-// matter.js packages/model/src/standard/elements/boolean-state.element.ts:24 at db91886c.
+// matter.js packages/model/src/standard/elements/boolean-state.element.ts:24 at effbe2151.
 func TestBooleanStateServerUnobserved(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: true, obs: false}))
@@ -1082,7 +1082,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 // TestPowerSourceServerStatusActive verifies Status=uint8(1), Order=uint8(1), and
 // Description="Battery power", matter.js PowerSourceServer.initialize's
 // default for BAT (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46
-// at db91886c).
+// at effbe2151).
 func TestPowerSourceServerStatusActive(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: true}}}))

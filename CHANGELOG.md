@@ -10,6 +10,43 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.md`): the behaviour matter.js fixed in those 94 commits is mirrored, with API breaks in `bdx`, `transition`, `levelcontrol`, `modebase` and the generated Thermostat types. The migration of each break is under Changed.
+
+### Added
+
+- `bdx`: `Registration` (returned by `Responder.EnablePeerForScope`, released with `Release`), `Messenger.Cancel` and `CancelReason`, `ServerSession.Cancel`, `ReceiveOptions.MaxTransferSize` and `ServeOptions.MaxTransferSize`, `ScopeConfig.AllowedInitMessages` and `ScopeConfig.FileDesignators`; `DefaultMaxTransferSize` (102,400,000 bytes).
+- `transition`: `Transition.OnEnd` (runs on reach, cancel, replace and Stop), `Engine.Command` (a command scope with `Start`, `Cancel`, `CancelAll`, `Conclude`) and `Engine.ReportNow`.
+- `client/interaction`: `WriteStatus.Received` (also on `controller/client.WriteStatus`), false for an ADD the client did not send because its list's REPLACE failed.
+- `transport/btp`: `MinimumBTPSegmentSize` (6).
+- `modebase`: `Config.Logger`.
+
+### Changed
+
+- **Break:** `bdx.Responder.EnablePeerForScope` returns `*bdx.Registration` (nil when refused) instead of `bool`: `!r.EnablePeerForScope(...)` becomes `r.EnablePeerForScope(...) == nil`, and the registration is released with `Release()`. `bdx.ScopeConfig.MaxLength` is replaced by `MaxTransferSize` (0 means `bdx.DefaultMaxTransferSize`). A scope accepts only ReceiveInit unless `AllowedInitMessages` lists SendInit, and `FileDesignators` restricts its files; a malformed designator is answered FileDesignatorUnknown, a second Init of the same peer and scope ResponderBusy.
+- **Break:** `core.OTARequestorConfig.HTTPSMaxImageSize` and `node.OTAConfig.HTTPSMaxImageSize` are replaced by `MaxDownloadSize`, one limit for BDX and HTTPS; its default is 102,400,000 bytes (was 256 MiB), as matter.js's; a negative value fails the constructor and `node.Config.Validate`. The requestor's own size refusal ends the download without a retry.
+- **Break:** `core.OTAUpdateAttempts.AdmitQuery` returns `core.OTAAdmission`. An OTA DownloadError without a code has a null PlatformCode (was 0).
+- **Break:** `transition.Engine.StopAll` is renamed `Close`; `Engine.Cancel` takes several names. `levelcontrol.ColorTemperatureCoupling` gains `ReportColorTemperatureNow()`, which `light.ColorControlServer` implements.
+- **Break:** `modebase.New*` no longer refuse a `Config.CurrentMode` that is not supported with `ErrUnsupportedMode`: the server starts with the first supported mode and logs a warning, as matter.js does. A caller that relied on the error checks `SupportedModes` itself.
+- **Break:** `cluster/spec/thermostat`: `AtomicResponseAttributeStatusEntry` is `AtomicAttributeStatusStruct`, and `AtomicRequestRequest.RequestType` is `AtomicRequestTypeEnum` instead of `uint8` (the matter.js model takes the global atomic types). The wire is unchanged.
+- **Break:** `contract.IdentifyHandler.MatterTriggerEffect` runs with the IdentifyTime queue held: a handler must not set IdentifyTime on the same server from inside the call. While identifying, TriggerEffect ends the countdown as matter.js and the CHIP SDK do: FinishEffect sets IdentifyTime to 1 without calling the host, StopEffect calls `MatterIdentify(0)` instead of `MatterTriggerEffect`, any other effect calls `MatterIdentify(0)`, then `MatterTriggerEffect`, then sets 0.
+- BDX answers an overrun or a short BlockEof with LengthMismatch (was LengthTooLarge / LengthTooShort), an empty block or one over the negotiated size with BadMessageContent, a definite length over the limit at negotiation, and a truncated or unexpected message with a status.
+- A Sigma1 the responder refuses is answered with its StatusReport at the default MRP timing, not at the intervals the refused Sigma1 stated.
+- A truncated mDNS query waits 400–500 ms more with each continuation that keeps the TC bit set and is answered at the latest 2 s after its first packet (was: at most 500 ms after the first packet).
+- `transport/btp.NewCentral` refuses a handshake response whose segment size is below `MinimumBTPSegmentSize`; the window-0 error reads "BTP handshake response has a selected window size of 0".
+- GroupKeyManagement KeySetWrite disables an epoch slot whose start time is MAX_64BIT_TIME before its checks: an EpochStartTime0 of MAX_64BIT_TIME answers INVALID_COMMAND before the key-set budget (was FAILURE), a null EpochKey1 with a start time of MAX_64BIT_TIME is a disabled slot, and a keyed slot 2 beside a disabled slot 1 is refused.
+- A WriteRequest without AttributeDataIBs that expects a response is answered with a StatusResponse FAILURE and releases the write's held attributes.
+- The transition engine follows matter.js: a cyclic range includes both ends (HueDistance, DirectionalDistance and AddWithOverflow change), the first step comes at the start, the last lands at the exact end, and RemainingTime 0 is reported whenever nothing steps.
+- LevelControl: StepSize 0 is INVALID_COMMAND; a rated Move or Step on a null CurrentLevel is FAILURE, and MoveToLevel on a null level sets it at once; CurrentLevel is cropped to MinLevel..MaxLevel at start-up; the coupling to On/Off follows the On/Off cluster's presence, not the OO feature; OnLevel is not applied to a level command's own switch, an Off ends the transition, and a scene recalled at the current level stops the transition.
+- `device` couples LevelControl to On/Off through the On/Off server's On and Off commands, so the On/Off host sink and the OnTime/OffWaitTime logic run for a level command's switch.
+- ColorControl: ColorLoopDirection defaults to Decrement; the Stop of MoveHue, EnhancedMoveHue and MoveSaturation leaves the colour mode alone, and MoveColorTemperature's Stop stops only the colour temperature (owner decision 2026-12-20, decision 149 revised); a moving colour loop survives every Stop; Deactivate restores the hue only in the enhanced mode; MoveSaturation and MoveColor move to their bound; targets beyond the range are cropped before the rate; an axis with rate or step 0 holds; a scene is recalled in matter.js's order (an HS scene moves the saturation only, a scene without a mode means HS), and the enhanced hue is derived from the hue on a mode switch.
+
+### Fixed
+
+- The OTA provider lets a requestor read only the image it was offered and releases the BDX scope when the attempt ends; a query cancels a transfer left without an attempt.
+- BDX: a start offset at or past the blob is answered StartOffsetNotSupported; an indefinite length is the size less the offset.
+- A versioned list write no longer sends the ADDs of a list whose REPLACE failed, which could append to the old list: each such ADD gets the REPLACE's status with `Received` false, and the write ends with an empty last WriteRequest so the peer releases the attribute.
+- Read and subscription reports drop a SUCCESS attribute status: it no longer appears in `Report.Statuses` or splits a chunked list.
+
 ## [0.45.0] — 2026-12-19
 
 After v0.44.0, a minor release with a break. Metrics carry attributes: `contract.Metrics` takes `attrs ...slog.Attr` with the span keys `matter.fabric_index` and `matter.session_type`, a fixed set per name (`contract.MetricAttributeKeys`), and the labelled gauges keep one level per attribute set (issue 824). `bridge.SessionCounter` and `client/exchange.Config.Retransmitted` change with it. The migration of each break is under Changed.

@@ -89,7 +89,7 @@ const groupJoinRetryInterval = 30 * time.Second
 // in one critical section, so a request after that decision starts a
 // run of its own instead of trusting one that is about to return.
 // Mirrors matter.js packages/node/src/behavior/system/network/
-// ServerGroupNetworking.ts:105-158 at db91886c (#reconcile sets
+// ServerGroupNetworking.ts:105-158 at effbe2151 (#reconcile sets
 // #reconcileRequested and starts one run; #reconcileUntilSettled repeats
 // while it is set). Two differences: matter.js's #reconcile returns the
 // run's promise, so an observer can await it (:113, :210, :214), while a

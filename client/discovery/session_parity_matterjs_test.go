@@ -3,7 +3,7 @@
 
 package discovery_test
 
-// Ports of matter.js at db91886c, by meaning, of
+// Ports of matter.js at effbe2151, by meaning, of
 // packages/node/test/behavior/system/controller/discovery/:
 // DiscoveryCancelTest.ts, DiscoveryErrorTest.ts, DiscoveryTransportsTest.ts,
 // ParallelPaseRaceTest.ts and ContinuousDiscoveryTest.ts, on the helpers of
@@ -12,7 +12,7 @@ package discovery_test
 // (FailingScanner) and a race whose attempts the test supplies
 // (TestDiscovery). The attempts block on channels instead of MockTime; the
 // discovery's timeout and stagger run on a fake clock. DiscoveryCancelTest.ts
-// re-read at db91886c (#5049): the cases "after the result" (:276-416) —
+// re-read at effbe2151 (#5049): the cases "after the result" (:276-416) —
 // two renamed, two added — are its cases there.
 
 import (
@@ -942,7 +942,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	})
 }
 
-// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at db91886c)
+// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at effbe2151)
 // — the race's winner is the attempt's result, and a race without a
 // device reports one of the discovery outcomes, ErrDiscovery's kinds
 // (DiscoveryError.ts:12-29).

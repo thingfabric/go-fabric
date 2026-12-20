@@ -153,7 +153,7 @@ func (c levelChecker) CheckACL(_ context.Context, _ contract.Subject, _ datatype
 
 // TestDeniedEventPathStatusesUseTheEventPrivilege: a concrete event path is
 // denied at its event's read privilege, not at the lowest of its cluster's
-// (EventReadResponse.ts:220-225 at db91886c, the event's readLevel), the
+// (EventReadResponse.ts:220-225 at effbe2151, the event's readLevel), the
 // level AuthorizeEventReports holds the event's records to. The model has
 // no cluster whose events differ in read privilege, so the scope is stated
 // here: event 1 needs Manage, event 0 View.

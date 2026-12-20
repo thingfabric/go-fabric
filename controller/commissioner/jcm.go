@@ -29,7 +29,7 @@ import (
 // consent. A port of connectedhomeip src/controller/jcm
 // (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 6170af84;
 // matter.js's commissioning flow has no such step
-// (ControllerCommissioningFlow.ts:565-685 at db91886c). The trust
+// (ControllerCommissioningFlow.ts:565-685 at effbe2151). The trust
 // verification's stage machine and the Vendor ID Verification are
 // client/jcm's.
 

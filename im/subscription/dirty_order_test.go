@@ -16,7 +16,7 @@ import (
 // by the first request path that selects them, then ascending endpoint
 // and cluster, then a cluster's attribute order ([im.CompareAttributeIDs]) —
 // every time, whatever order they changed in. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:898-906 at db91886c,
+// packages/node/src/node/server/ServerSubscription.ts:898-906 at effbe2151,
 // which runs the subscription's request through AttributeSubscriptionResponse
 // with the changed paths as a filter: the request's paths in order
 // (AttributeReadResponse.ts:88-100), each walked as the priming report walks it.

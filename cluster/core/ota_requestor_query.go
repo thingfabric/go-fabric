@@ -709,14 +709,14 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 		t := uint64(res.ContentLength)
 		total = &t
 	}
-	zero := uint8(0)
-	r.setProgress(ctx, &zero) // :1020
-
 	limit := uint64(r.cfg.MaxDownloadSize) //nolint:gosec // positive, defaulted in the constructor
 	if total != nil && *total > limit {
-		// :1043-1050: refused before the body is read; no file is made.
+		// :1043-1050 at effbe2151: refused before the body is read and
+		// before the progress is set; no file is made.
 		return &otaDownloadError{msg: fmt.Sprintf("HTTP download of %dbytes exceeds maxDownloadSize of %dbytes", *total, limit), cause: errOtaHTTPSTooLarge}
 	}
+	zero := uint8(0)
+	r.setProgress(ctx, &zero) // :1052 at effbe2151
 	w := &otaHTTPSWriter{
 		sink: bdx.NewFileSink(r.downloadPath()), limit: limit,
 		total: total, progress: func(n uint64, total *uint64) { r.updateProgress(ctx, n, total) }, idle: idle,

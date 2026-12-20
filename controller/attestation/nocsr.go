@@ -18,11 +18,11 @@ import (
 )
 
 // NOCSRCheck names a check of [ValidateNOCSR] — matter.js NocsrCheck
-// (packages/protocol/src/certificate/NocsrValidator.ts:14-36 at db91886c).
+// (packages/protocol/src/certificate/NocsrValidator.ts:14-36 at effbe2151).
 // The string values are matter.js's.
 type NOCSRCheck string
 
-// The checks, NocsrValidator.ts:14-36 at db91886c.
+// The checks, NocsrValidator.ts:14-36 at effbe2151.
 const (
 	// NOCSRFieldMissing: NOCSRElements or AttestationSignature is missing.
 	NOCSRFieldMissing NOCSRCheck = "FieldMissing"
@@ -46,7 +46,7 @@ const (
 )
 
 // NOCSRError is a CSRResponse that failed one of the [NOCSRCheck]s —
-// matter.js NocsrError (NocsrValidator.ts:38-47 at db91886c), a
+// matter.js NocsrError (NocsrValidator.ts:38-47 at effbe2151), a
 // CommissioningError there; the commissioner returns it as one.
 type NOCSRError struct {
 	Check   NOCSRCheck
@@ -61,7 +61,7 @@ func (e *NOCSRError) Error() string { return "attestation: " + string(e.Check) +
 func (e *NOCSRError) Unwrap() error { return e.Err }
 
 // NOCSRContext is what [ValidateNOCSR] works with — matter.js
-// NocsrValidator.Context (NocsrValidator.ts:50-61 at db91886c).
+// NocsrValidator.Context (NocsrValidator.ts:50-61 at effbe2151).
 type NOCSRContext struct {
 	// Challenge is the attestation challenge of the secure session the
 	// CSRRequest was sent on.
@@ -88,7 +88,7 @@ type NOCSRResponse struct {
 // public key of its CSR, as its 65-byte uncompressed point. Every check is
 // a hard failure, a [*NOCSRError]: unlike device attestation, no policy
 // can accept it. Mirrors matter.js
-// packages/protocol/src/certificate/NocsrValidator.ts:78-127 at db91886c
+// packages/protocol/src/certificate/NocsrValidator.ts:78-127 at effbe2151
 // (NocsrValidator.validate), check for check and in its order (Matter
 // Core §6.4.6.1.1, §11.18.4.1, §11.18.4.9).
 func ValidateNOCSR(ctx NOCSRContext, resp NOCSRResponse) ([]byte, error) {

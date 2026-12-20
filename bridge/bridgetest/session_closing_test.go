@@ -58,7 +58,7 @@ func lostSessionFixture(t *testing.T, id uint16) (*Session, *exchange.Manager, *
 // whose close still waits for the exchange that observed the loss, counts
 // as closed — a call fails with ErrSessionClosed instead of the exchange
 // manager's refusal arriving raw, the rule matter.js applies in choosing
-// a session (Peer.ts:578-580 at db91886c) — and an
+// a session (Peer.ts:578-580 at effbe2151) — and an
 // exchange.ErrSessionClosed from client/interaction maps onto
 // ErrSessionClosed on a session that is still open
 // (BD-Matter-InitiateRefusedOnPeerLostSession).

@@ -11,7 +11,7 @@
 // matter.js has no logic for thirteen of them: each server is the
 // generated behaviour, `export class MediaPlaybackServer extends
 // MediaPlaybackBehavior {}` (packages/node/src/behaviors/media-playback/
-// MediaPlaybackServer.ts:14 at db91886c) and its siblings; LowPower's
+// MediaPlaybackServer.ts:14 at effbe2151) and its siblings; LowPower's
 // `sleep()` emits the `enterLowPowerMode` observable
 // (packages/node/src/behaviors/low-power/LowPowerServer.ts:16-18). A
 // matter.js application implements the commands in a subclass and changes
@@ -120,7 +120,7 @@ type handlers map[datatype.CommandID]specserver.CommandHandler
 
 // newServer is [specserver.New]; a mandatory command left without a
 // handler — the port does not implement it — is [ErrNotImplemented]
-// (ValidatedElements.ts:357-371 at db91886c).
+// (ValidatedElements.ts:357-371 at effbe2151).
 func newServer(def *spec.Cluster, opts specserver.Selection, cfg specserver.Config) (*specserver.Server, error) {
 	srv, err := specserver.New(def, opts, cfg)
 	if errors.Is(err, specserver.ErrMissingHandler) {

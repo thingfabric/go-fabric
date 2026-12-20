@@ -21,7 +21,7 @@ func (unhandled) Handles(datatype.CommandID) bool { return false }
 func (unhandled) UnimplementedMandatoryCommands() []datatype.CommandID { return nil }
 
 // TestCheckServerReportsAnUnhandledCommand: an accepted command needs an
-// implementation (ValidatedElements.ts:341-343 at db91886c); CheckServer
+// implementation (ValidatedElements.ts:341-343 at effbe2151); CheckServer
 // says so where the server reports it.
 func TestCheckServerReportsAnUnhandledCommand(t *testing.T) {
 	t.Parallel()

@@ -29,7 +29,7 @@ import (
 // src/transport/SecureSession.cpp:158-186 at 6170af84); matter.js reads
 // the session's fabric and subject once, when it builds the interaction's
 // context (packages/node/src/behavior/context/server/RemoteActorContext.ts:84-85
-// at db91886c).
+// at effbe2151).
 //
 // The bridge computes it once per interaction, hands it to the im
 // handlers as a parameter and carries it between its own steps of that
@@ -62,7 +62,7 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 		// Not a commissioning session, and the session names no fabric
 		// or no peer node: nothing says it is CASE. matter.js refuses a
 		// node subject without a fabric (FabricAccessControl.ts:337-341
-		// at db91886c), connectedhomeip leaves the descriptor at kNone
+		// at effbe2151), connectedhomeip leaves the descriptor at kNone
 		// (src/access/SubjectDescriptor.h:35-36 at 6170af84). A peer node
 		// id of 0 is matter.js's PASE branch (FabricAccessControl.ts:320-327),
 		// which the descriptor's auth mode answers here; refusing it on a

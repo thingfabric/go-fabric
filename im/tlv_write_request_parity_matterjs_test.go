@@ -10,7 +10,7 @@ import (
 )
 
 // TestTlvWriteRequestParityMatterJS mirrors
-// packages/types/test/protocol/TlvWriteRequestTest.ts:13-23 at db91886c: a
+// packages/types/test/protocol/TlvWriteRequestTest.ts:13-23 at effbe2151: a
 // WriteRequest that carries only WriteRequests — no SuppressResponse, no
 // TimedRequest — decodes, both flags absent (false, and SuppressResponse
 // not present), with an empty WriteRequests.

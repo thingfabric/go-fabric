@@ -47,7 +47,7 @@ func checkSubjectACL(ctx context.Context, c ACLChecker, subject contract.Subject
 // packages/model/src/standard/elements/fabric-index.element.ts:12-14 at
 // db91886c); 0 is a session without a fabric — PASE before AddNOC,
 // matter.js FabricIndex.NO_FABRIC (packages/types/src/datatype/FabricIndex.ts:28
-// at db91886c) — and anything above 254 an index the caller could not
+// at effbe2151) — and anything above 254 an index the caller could not
 // resolve (endpoint.FabricIndexUnresolvable). Neither is an accessing
 // fabric. No reference models an index it cannot resolve; reading it as no
 // fabric is this module's fail-closed rule.

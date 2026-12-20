@@ -18,7 +18,7 @@ import (
 // again — only what fired after it. matter.js corrects the outstanding
 // number past the latest seeded event at activation, or clears it ("We
 // already sent out the latest event number"), ServerSubscription.ts:435-441
-// at db91886c.
+// at effbe2151.
 func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: 0x003B, Event: 0x01}

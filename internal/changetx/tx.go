@@ -10,7 +10,7 @@
 // DataVersion once per Change, advances it once for the set
 // (F-db91886c-10). It mirrors a matter.js transaction: one Endpoint.set
 // is one act, one transaction, one commit, one version advance per
-// behavior (packages/node/src/endpoint/Endpoint.ts:260-299 at db91886c;
+// behavior (packages/node/src/endpoint/Endpoint.ts:260-299 at effbe2151;
 // notes/briefs/695-fact-note.md §1).
 //
 // The collector is explicit, not ambient: only what a setter tells the

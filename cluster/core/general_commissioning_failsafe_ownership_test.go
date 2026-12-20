@@ -17,7 +17,7 @@ import (
 
 // These tests lock in the fail-safe ownership + CASE-while-window-open
 // guard added to ArmFailSafe. Mirrors matter.js
-// GeneralCommissioningServer.ts:82-86 at db91886c (CASE-steal rejection) and
+// GeneralCommissioningServer.ts:82-86 at effbe2151 (CASE-steal rejection) and
 // FailsafeTimer.reArm (packages/protocol/src/common/FailsafeTimer.ts:53-57)
 // (fabric-mismatch re-arm/disarm rejection).
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/node/ClientBridgeStructureTest.ts
-// at db91886c, the case over a real bridge (bridgeSite, :34-65): the
+// at effbe2151, the case over a real bridge (bridgeSite, :34-65): the
 // Aggregator with a composed device (a BridgedNode with two temperature
 // sensors as its parts) and a light, commissioned and read by the
 // controller's client node. The report-fed cases are in

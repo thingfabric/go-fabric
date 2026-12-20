@@ -35,7 +35,7 @@ const (
 // is commissioned in parallel and the first to establish PASE wins
 // (discovery.CommissioningRace, matter.js CommissioningDiscovery over
 // ParallelPaseDiscovery, packages/node/src/behavior/system/controller/
-// discovery/CommissioningDiscovery.ts:24-92 at db91886c, which
+// discovery/CommissioningDiscovery.ts:24-92 at effbe2151, which
 // CommissioningController.commissionNode runs, CommissioningController.ts:465-503).
 // The transports are matter.js's selection (Discovery.ts:272-273): the IP
 // network always, BLE where a QR code's capabilities name it or the code

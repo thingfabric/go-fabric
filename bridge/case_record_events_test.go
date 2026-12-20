@@ -618,7 +618,7 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 // progress and its Sigma3 wait run out — the same Sigma1 again meets a
 // fresh adapter: a fresh Sigma2, not the old bytes, and one new record, as
 // matter.js begins a fresh run once the last one ended
-// (packages/protocol/src/protocol/ExchangeManager.ts:311-326 at db91886c).
+// (packages/protocol/src/protocol/ExchangeManager.ts:311-326 at effbe2151).
 // Acceptance check 10 of the #692 fact note.
 func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 	t.Parallel()

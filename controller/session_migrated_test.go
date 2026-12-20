@@ -19,7 +19,7 @@ import (
 // TestSessionMigratedClosesThePeersSubscriptions: when the address monitor
 // moved a peer's session to another address, the controller closes that
 // peer's subscriptions so they are re-established (PeerAddressMonitor.ts:246
-// at db91886c, interaction.subscriptions.closeForPeer); another peer's
+// at effbe2151, interaction.subscriptions.closeForPeer); another peer's
 // subscriptions stay open.
 func TestSessionMigratedClosesThePeersSubscriptions(t *testing.T) {
 	t.Parallel()

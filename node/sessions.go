@@ -14,7 +14,7 @@ import (
 // (SII, SAI, SAT): how long a peer waits before it retransmits to this
 // node. A zero field is the Matter default; a nil [Config.Sessions] is the
 // defaults. Mirrors matter.js SessionsBehavior.State.intervals
-// (SessionsBehavior.ts:117-122 at db91886c), which
+// (SessionsBehavior.ts:117-122 at effbe2151), which
 // ServerNetworkRuntime.ts:364-367 hands the SessionManager's
 // sessionParameters and DeviceAdvertiser.ts:361-364 the operational
 // advertisement. The type is matter.js's one SessionIntervals for both

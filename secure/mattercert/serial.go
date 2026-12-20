@@ -60,7 +60,7 @@ func SerialNumberIsCanonical(b []byte) bool {
 // normalisedSerial is b read as an unsigned magnitude and re-encoded as
 // the DER INTEGER content of that value: the serial matter.js's
 // DerCodec #encodeInteger puts into the TBS it signs and verifies
-// (DerCodec.ts:385-398 at db91886c). For a canonical b it is b.
+// (DerCodec.ts:385-398 at effbe2151). For a canonical b it is b.
 func normalisedSerial(b []byte) []byte {
 	return SerialNumberContent(new(big.Int).SetBytes(b))
 }

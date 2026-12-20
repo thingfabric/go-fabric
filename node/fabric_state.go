@@ -90,7 +90,7 @@ func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricI
 // before the bridge serves t, at start and whenever the topology is
 // assembled again. Mirrors matter.js
 // limitEndpointAttributeDataToAllowedFabrics when an endpoint initialises
-// (node/server/ServerEndpointInitializer.ts:129-136 at db91886c), which
+// (node/server/ServerEndpointInitializer.ts:129-136 at effbe2151), which
 // skips a node without fabrics; this module also reconciles that case, as
 // it does not erase the node when its last fabric goes
 // (BD-Matter-LastFabricReopenWithoutErase).

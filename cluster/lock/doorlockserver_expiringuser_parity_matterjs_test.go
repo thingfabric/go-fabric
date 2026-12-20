@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at db91886c: describe("ExpiringUser timeout (spec § 5.2.6.18.8)")
+// at effbe2151: describe("ExpiringUser timeout (spec § 5.2.6.18.8)")
 // (:1099-1298), on setUpScheduledLock (doorlockserver_harness_test.go).
 //
 // MockTime keeps two readings: timers run on the monotonic one, and

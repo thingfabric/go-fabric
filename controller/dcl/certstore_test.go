@@ -334,7 +334,7 @@ func TestCertificateStoreGitHub(t *testing.T) {
 	}
 	// Stored as a test CD signer, but a certificate the CSA CD root did
 	// not issue is no CD signer (lookupCdSigner, DclCertificateService.ts:
-	// 935-940 at db91886c).
+	// 935-940 at effbe2151).
 	if _, ok := on.CDSigner(context.Background(), signer.skid()); ok {
 		t.Fatal("a GitHub certificate the CSA did not issue was trusted as CD signer")
 	}

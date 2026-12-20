@@ -27,7 +27,7 @@ var (
 
 // Cluster is one cluster of an endpoint of the image: its values, its
 // DataVersion and its shape — the analysis matter.js's PeerBehavior makes
-// of a discovered cluster (node/client/PeerBehavior.ts:403-467 at db91886c)
+// of a discovered cluster (node/client/PeerBehavior.ts:403-467 at effbe2151)
 // from the cluster's global attributes (ClientStructure.ts:890-973). Its
 // methods are safe for concurrent use.
 type Cluster struct {

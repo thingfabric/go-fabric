@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts
-// at db91886c, the Thread case: a device that refuses ScanNetworks with a
+// at effbe2151, the Thread case: a device that refuses ScanNetworks with a
 // status (RejectingThreadServer, :125-143, StatusResponse.FailureError) does
 // not end the Thread step — the flow adds the network after the refused
 // scan. The Wi-Fi counterpart is TestNetworkWiFiScanRejectedThenAddFails;

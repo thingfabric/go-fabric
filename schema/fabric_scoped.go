@@ -31,7 +31,7 @@ func IsFabricScopedInvoke(clusterID datatype.ClusterID, commandID datatype.Comma
 // IsFabricScopedWrite reports whether the (cluster, attribute) pair is a
 // writable attribute whose effective access is fabric-scoped ("F") or
 // fabric-sensitive ("S") — matter.js's limits.fabricScoped
-// (packages/protocol/src/action/server/AccessControl.ts:524 at db91886c:
+// (packages/protocol/src/action/server/AccessControl.ts:524 at effbe2151:
 // `access.fabric === Access.Fabric.Scoped || access.fabric ===
 // Access.Fabric.Sensitive`) on an attribute with limits.writable. A write to
 // one on a session with no accessing fabric answers UNSUPPORTED_ACCESS
@@ -47,10 +47,10 @@ func IsFabricScopedWrite(clusterID datatype.ClusterID, attributeID datatype.Attr
 // IsFabricScopedRead reports whether the (cluster, attribute) pair is a
 // readable attribute whose effective access is fabric-scoped ("F") or
 // fabric-sensitive ("S") — matter.js's limits.fabricScoped
-// (packages/protocol/src/action/server/AccessControl.ts:524 at db91886c) on
+// (packages/protocol/src/action/server/AccessControl.ts:524 at effbe2151) on
 // an attribute with limits.readable: what a request reads of it depends on
 // the accessing fabric (packages/node/src/behavior/state/managed/values/
-// ListManager.ts:608-618 at db91886c, createProxy). It is the presence of a
+// ListManager.ts:608-618 at effbe2151, createProxy). It is the presence of a
 // row in [AttributeFabricScope]'s table.
 func IsFabricScopedRead(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
 	_, ok := attributeFabricScopes[clusterID][attributeID]

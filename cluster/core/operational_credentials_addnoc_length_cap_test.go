@@ -94,10 +94,10 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 
 // TestAddNOCRequestLengthsAreJudgedBeforeTheHandler holds that AddNOC's
 // length constraints (IpkValue "16", NocValue and IcacValue "max 400",
-// operational-credentials.element.ts:96-98 at db91886c) are judged before
+// operational-credentials.element.ts:96-98 at effbe2151) are judged before
 // the handler's own checks: matter.js validates the request against its
 // schema before the invoker runs (packages/protocol/src/action/server/
-// CommandInvokeResponse.ts:484-487 at db91886c), so a request that also
+// CommandInvokeResponse.ts:484-487 at effbe2151), so a request that also
 // names a reserved AdminVendorId (the handler's first check,
 // OperationalCredentialsServer.ts:218-223) or arrives without an armed
 // fail-safe answers CONSTRAINT_ERROR.

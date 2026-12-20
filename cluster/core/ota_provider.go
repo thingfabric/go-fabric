@@ -604,7 +604,7 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 // (the BDX offer of the query's answer).
 func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, attempt *OTAUpdateAttempt) (string, bool) {
 	responder := p.cfg.BDX
-	// The image is `ota/<file>` (SoftwareUpdateManager.ts:711 at db91886c).
+	// The image is `ota/<file>` (SoftwareUpdateManager.ts:711 at effbe2151).
 	fd := bdx.FileDesignator(otaScope + "/" + string(img.FileDesignator))
 	opts := p.mgr.BDXTransferOptionsFor(ctx, peer)
 	opts.PreferredDriverModes = []bdx.DriverMode{bdx.ReceiverDrive}

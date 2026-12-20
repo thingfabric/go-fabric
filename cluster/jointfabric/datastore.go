@@ -163,7 +163,7 @@ const settingPrefix = "jointfabric.datastore:"
 // node holds. The rules are connectedhomeip's JointFabricDatastore.cpp and
 // joint-fabric-datastore-server.cpp at 6170af84; matter.js's
 // JointFabricDatastoreServer is the generated behaviour
-// (JointFabricDatastoreServer.ts:14 at db91886c).
+// (JointFabricDatastoreServer.ts:14 at effbe2151).
 //
 // The datastore is the anchor fabric's alone (owner decision 129, ahead
 // of connectedhomeip, whose joint-fabric-datastore-server.cpp asks no

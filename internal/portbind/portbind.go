@@ -36,7 +36,7 @@ var randomPort = func() int {
 // RetryAddr is the address the next attempt of an auto-assigned pair binds
 // its UDP socket on, after the TCP twin was refused with err. As a rule it
 // is listen itself: the OS assigns again, as matter.js does
-// (ServerNetworkRuntime.ts:167-226 at db91886c). After an [Excluded]
+// (ServerNetworkRuntime.ts:167-226 at effbe2151). After an [Excluded]
 // refusal it is listen's host with a random port of the dynamic range:
 // the OS would hand out the next port of the same excluded block, and ten
 // attempts in sequence stay inside it (#784). A random port may be in use

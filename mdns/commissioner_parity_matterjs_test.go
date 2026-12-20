@@ -4,7 +4,7 @@
 package mdns_test
 
 // The commissioner cases of matter.js packages/protocol/test/mdns/
-// MdnsTest.ts at db91886c (:554, :645): the `_matterd._udp` record
+// MdnsTest.ts at effbe2151 (:554, :645): the `_matterd._udp` record
 // BuildCommissionerService yields carries the instance, the PTR subtypes
 // and the TXT values CommissionerMdnsAdvertisement broadcasts. The packets
 // the responder builds from it are pinned by TestMdnsAdvertisementParity.

@@ -122,7 +122,7 @@ func TestResolveOperational_ZonesLinkLocalByInterface(t *testing.T) {
 // TestResolveOperational_KnownAddressesAnswerAtOnce: a second resolution
 // of a peer whose address is cached and unchanged returns that address at
 // once, as matter.js's address stream starts with the known set
-// (IpService.ts:151-170 at db91886c) — it does not wait for a new
+// (IpService.ts:151-170 at effbe2151) — it does not wait for a new
 // address, which an unchanged answer never brings (IpService.ts:318-320).
 func TestResolveOperational_KnownAddressesAnswerAtOnce(t *testing.T) {
 	t.Parallel()
@@ -227,7 +227,7 @@ func TestResolveOperational_EndsWhenCancelled(t *testing.T) {
 // resolution that waited for the answer and on the one the cache answered
 // at once — so the node can take the SII, SAI and SAT the peer states as
 // its MRP intervals (matter.js packages/protocol/src/peer/Peer.ts:303-305
-// at db91886c).
+// at effbe2151).
 func TestResolveOperational_ReturnsTheTXTWithTheAddresses(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)

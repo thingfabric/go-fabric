@@ -13,7 +13,7 @@ import (
 // Identity is what an onboarding payload or a commissionable advertisement
 // says about a device's identity — matter.js CommissioningDiscovery.Identity
 // (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:97-101
-// at db91886c). 0 is unspecified (§ 2.5.2, § 2.5.3): the payload codecs
+// at effbe2151). 0 is unspecified (§ 2.5.2, § 2.5.3): the payload codecs
 // and the advertisement parser report it as absent.
 type Identity struct {
 	VendorID  datatype.VendorID

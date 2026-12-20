@@ -56,7 +56,7 @@ func TestOpCredsWithoutFailSafeControlIsRefused(t *testing.T) {
 			// The request arrives on a session: the commands that sign refuse
 			// one without its attestation challenge before they look at the
 			// fail-safe (matter.js asserts the session first,
-			// OperationalCredentialsServer.ts:127 at db91886c).
+			// OperationalCredentialsServer.ts:127 at effbe2151).
 			_, err = oc.MatterInvoke(sessionChallengeCtx(context.Background()), tc.command, tc.fields)
 			var sc statusCoder
 			if !errors.As(err, &sc) || sc.MatterStatusCode() != contract.StatusFailsafeRequired {

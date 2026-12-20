@@ -97,7 +97,7 @@ func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, P
 // of its TXT record (zero when no TXT record is known), read as one state
 // of the cache. The TXT record's SII, SAI and SAT are the node's MRP
 // intervals where nothing better is known of them (matter.js
-// packages/protocol/src/peer/Peer.ts:303-305 at db91886c).
+// packages/protocol/src/peer/Peer.ts:303-305 at effbe2151).
 type OperationalInstance struct {
 	Addresses []Address
 	TXT       TXTData
@@ -112,7 +112,7 @@ type OperationalInstance struct {
 // bridge never imports this package. It returns ctx's error when ctx
 // ends before an address is known and [ErrClosed] when the cache closes.
 //
-// Mirrors matter.js's cut at db91886c: a peer's address stream starts
+// Mirrors matter.js's cut at effbe2151: a peer's address stream starts
 // with every known address (packages/general/src/net/dns-sd/IpService.ts:151-170),
 // and IpServiceResolution runs only while the service is not reachable
 // and a connection attempt is outstanding (IpServiceStatus.ts:152-155) —

@@ -17,7 +17,7 @@ import (
 )
 
 // kickLookup is a session lookup stating SLOW_PEER's schedule for its
-// session (matter.js MessageExchangeTest.ts:219 at db91886c): both
+// session (matter.js MessageExchangeTest.ts:219 at effbe2151): both
 // intervals 7 s, the active threshold its own.
 type kickLookup struct {
 	sid       datatype.SessionID

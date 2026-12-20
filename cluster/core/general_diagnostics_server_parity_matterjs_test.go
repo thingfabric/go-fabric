@@ -20,7 +20,7 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsServerTest.ts at db91886c (#4881), ported by meaning on
+// GeneralDiagnosticsServerTest.ts at effbe2151 (#4881), ported by meaning on
 // the server: matter.js's createDevice configures deviceTestEnableKey and a
 // TriggerServer that supports one trigger, here the configuration's
 // TestEnableKey with a TestEventTriggers handler that supports one.
@@ -96,7 +96,7 @@ func gdEnabled(t *testing.T, g *core.GeneralDiagnostics) bool {
 // "TestEventTrigger": every key that is all zero, absent from the device,
 // of another length or not the configured one answers ConstraintError
 // through the one gate (GeneralDiagnosticsServer.ts #assertEnableKey
-// :213-222 at db91886c), an unsupported trigger InvalidCommand.
+// :213-222 at effbe2151), an unsupported trigger InvalidCommand.
 func TestGeneralDiagnosticsServerTestEventTrigger(t *testing.T) {
 	t.Parallel()
 	refused := []struct {
@@ -134,7 +134,7 @@ func TestGeneralDiagnosticsServerTestEventTrigger(t *testing.T) {
 	t.Run("rejects an all-zero key after the configured key was cleared", func(t *testing.T) {
 		t.Parallel()
 		// Clearing is configuring the all-zero key, matter.js's "not
-		// enabled" (GeneralDiagnosticsServer.ts:144-154 at db91886c).
+		// enabled" (GeneralDiagnosticsServer.ts:144-154 at effbe2151).
 		g, triggered := gdDevice(t, gdZeroKey)
 		if s := gdTrigger(t, g, gdZeroKey, gdSupportedTrigger); s != contract.StatusConstraintError || len(*triggered) != 0 {
 			t.Errorf("status %v, triggered %v", s, *triggered)
@@ -185,7 +185,7 @@ func TestGeneralDiagnosticsServerTestEventTrigger(t *testing.T) {
 
 // TestGeneralDiagnosticsServerTestEventTriggersEnabled is the describe
 // "TestEventTriggersEnabled": the attribute follows from the key alone
-// (GeneralDiagnosticsServer.ts initialize :144-154 at db91886c).
+// (GeneralDiagnosticsServer.ts initialize :144-154 at effbe2151).
 func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 	t.Parallel()
 
@@ -239,7 +239,7 @@ func TestGeneralDiagnosticsServerTestEventTriggersEnabled(t *testing.T) {
 
 // TestGeneralDiagnosticsServerPayloadTestRequest is the describe
 // "PayloadTestRequest" (GeneralDiagnosticsServer.ts payloadTestRequest
-// :253-298 at db91886c).
+// :253-298 at effbe2151).
 func TestGeneralDiagnosticsServerPayloadTestRequest(t *testing.T) {
 	t.Parallel()
 	g, _ := gdDevice(t, gdEnableKey)
@@ -274,7 +274,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequest(t *testing.T) {
 // TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange: the bound
 // of the response is the request's exchange, as matter.js compares the
 // encoded one-command InvokeResponse with `exchange.maxPayloadSize`
-// (GeneralDiagnosticsServer.ts:262-292 at db91886c; MessageExchange.ts:478-482,
+// (GeneralDiagnosticsServer.ts:262-292 at effbe2151; MessageExchange.ts:478-482,
 // 1232 - 54 = 1178 over UDP). A context the transport stamped nothing on
 // keeps the module's own bound of 1100 bytes.
 func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T) {
@@ -314,7 +314,7 @@ func TestGeneralDiagnosticsServerPayloadTestRequestFitsTheExchange(t *testing.T)
 // TestGeneralDiagnosticsServerTimeSnapshot is the describe "TimeSnapshot":
 // PosixTimeMs only with a TimeSynchronization UTC time, and SystemTimeMs
 // on the System Time UpTime reads (GeneralDiagnosticsServer.ts systemTime
-// :61-85, timeSnapshot :235-251 at db91886c) — also across a suspend, which
+// :61-85, timeSnapshot :235-251 at effbe2151) — also across a suspend, which
 // advances the wall clock but not the monotonic one.
 func TestGeneralDiagnosticsServerTimeSnapshot(t *testing.T) {
 	t.Parallel()

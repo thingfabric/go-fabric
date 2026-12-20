@@ -171,7 +171,7 @@ func SetNewlyCommissioned(n *Node) {
 
 // PatchRemoveFabric makes r's decommissions call fn in place of their
 // RemoveFabric invoke — matter.js patchRemoveFabric
-// (DecommissionTest.ts:48-58 at db91886c), which replaces the peer's
+// (DecommissionTest.ts:48-58 at effbe2151), which replaces the peer's
 // OperationalCredentialsClient.removeFabric. fn gets the fabric index the
 // decommission removes and the invoke it replaces, which it may call with
 // any index. The returned restore removes the patch.
@@ -215,7 +215,7 @@ func NoteLeaveOnLatch(r *Registry, n *Node, fabricIndex datatype.FabricIndex, li
 // EmitLeave delivers a BasicInformation Leave event of fabricIndex to r as
 // n's established subscription does (onEvent) and waits for the reaction it starts —
 // matter.js's leave.emit on the peer's BasicInformationClient events
-// (DecommissionTest.ts:239 at db91886c).
+// (DecommissionTest.ts:239 at effbe2151).
 func EmitLeave(r *Registry, n *Node, fabricIndex datatype.FabricIndex) {
 	r.onEvent(n, 0, basicinformation.ClusterID, basicinformation.EventLeave, basicinformation.LeaveEvent{FabricIndex: fabricIndex}, true)
 	r.work.Wait()

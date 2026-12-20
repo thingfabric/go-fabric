@@ -105,10 +105,10 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID d
 // Subscribe exchange when the SubscribeResponse landed; a report sent
 // there with Initiator=false is an unsolicited message on an unknown
 // exchange, which matter.js answers with a standalone ack and drops
-// (packages/protocol/src/protocol/ExchangeManager.ts:490-500 at db91886c).
+// (packages/protocol/src/protocol/ExchangeManager.ts:490-500 at effbe2151).
 // Ongoing server reports are always new server-initiated exchanges
 // (packages/node/src/node/server/ServerSubscription.ts:938
-// initiateExchange at db91886c).
+// initiateExchange at effbe2151).
 func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

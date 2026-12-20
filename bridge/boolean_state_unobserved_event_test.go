@@ -68,7 +68,7 @@ func (s *observedContact) set(value, observed bool) {
 // like any other change. The source's reading is stored into the server,
 // whose change emits the event (matter.js BooleanStateServer emits on
 // stateValue$Changed, packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:20-28
-// at db91886c). The same rule as OccupancyChanged's
+// at effbe2151). The same rule as OccupancyChanged's
 // (TestOccupancyChangedEventFollowsTheAttribute).
 func TestBooleanStateChangeEventFollowsTheAttribute(t *testing.T) {
 	t.Parallel()

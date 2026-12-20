@@ -62,7 +62,7 @@ type Exchange interface {
 // exchange without it finishes the transfer at the read.
 //
 // The notifier has matter.js MessageExchange.ReceiveNotifier's shape
-// (MessageExchange.ts:1394 at db91886c) but a narrower contract: fn sees
+// (MessageExchange.ts:1394 at effbe2151) but a narrower contract: fn sees
 // exactly the messages Receive will return, each when it is queued and
 // before Receive can return it — never a duplicate, a standalone
 // acknowledgement, a message the exchange's acknowledgement checks drop or
@@ -89,7 +89,7 @@ var ErrUnexpectedMessage = errors.New("bdx: unexpected message")
 // wait for it ran out. The receiver sets it on the timer it starts for
 // the wait ([Messenger.Next]'s idle timeout), so an [Exchange] tells it
 // from a deadline its caller inherited. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:910-917 at db91886c
+// packages/protocol/src/protocol/MessageExchange.ts:910-917 at effbe2151
 // (#nextMessage: only its own timeout throws PeerMessageMissingError).
 var ErrPeerMessageMissing = errors.New("bdx: no message from the peer before the receive's own timeout")
 

@@ -26,7 +26,7 @@ import (
 // refusal's message and the startup report only, never read to decide.
 //
 // matter.js's storage lock is a pid file (packages/nodejs/src/fs/lock-utils.ts
-// at db91886c): a lock file created exclusively (:108-111, "wx" at :110)
+// at effbe2151): a lock file created exclusively (:108-111, "wx" at :110)
 // and a pid file holding "pid token" (:15-16, :80-106), a live other
 // holder refused with its pid (:138-140), staleness judged from the pid
 // file (:148-170) and a stale lock taken again once (:117-135). Here the

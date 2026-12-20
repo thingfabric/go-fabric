@@ -385,7 +385,7 @@ func HandleWrite(ctx context.Context, d Dispatcher, subject contract.Subject, re
 	}
 	// The chunk's writes are done: a chunk that announces more keeps only
 	// the hold of its last accepted attribute, the interaction's final
-	// message releases every hold (InteractionServer.ts:555-560
+	// message releases every hold (InteractionServer.ts:565-570 at effbe2151
 	// releaseHeldPaths(previousProcessedAttributePath), :469 the disposal).
 	// An interaction that ended at an element releases every hold too: the
 	// error leaves handleWriteRequest through the same disposal.

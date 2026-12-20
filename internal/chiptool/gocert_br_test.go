@@ -755,7 +755,7 @@ func (r *brRun) step3d(th *goTH) error {
 // step3e: the TH removes LIGHT_1; it leaves the DUT's image on the
 // subscription alone — neither the root's parts list nor the aggregator's
 // names it any more, so it left the node and the image erases it
-// (ClientStructure.ts:1533-1566 at db91886c; controller/client
+// (ClientStructure.ts:1533-1566 at effbe2151; controller/client
 // structure.go eraseEndpointsOffTheNode) —, and the root and the
 // aggregator no longer name it (TC-BR-4.test.ts:858-897).
 func (r *brRun) step3e(th *goTH) error {

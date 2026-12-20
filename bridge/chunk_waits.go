@@ -59,7 +59,7 @@ import (
 // and a share of one bucket over all of them could not work (review II,
 // TM R3.7, decision 245; R2-P7-req-05, decisions 275, 281). The rule is
 // this module's: matter.js bounds a session's outgoing exchanges only
-// (packages/protocol/src/protocol/ExchangeManager.ts:62 at db91886c);
+// (packages/protocol/src/protocol/ExchangeManager.ts:62 at effbe2151);
 // connectedhomeip reserves read and subscription resources per fabric
 // (src/app/InteractionModelEngine.h:113-116, :674-687 at 6170af84).
 
