@@ -391,8 +391,8 @@ func (r *Responder) prepareLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) *
 			held.timer.Stop()
 		}
 		held.gen++
-		gen := held.gen
-		held.timer = clk.AfterFunc(wait, func() { r.processTruncated(key, gen, ifIndex, src) })
+		gen, query := held.gen, held
+		held.timer = clk.AfterFunc(wait, func() { r.processTruncated(key, query, gen, ifIndex, src) })
 		return nil
 	}
 	delete(r.answers.truncated, key)
@@ -406,13 +406,18 @@ func (r *Responder) prepareLocked(msg *dns.Msg, ifIndex int, src *net.UDPAddr) *
 }
 
 // processTruncated answers a truncated query whose wait ran out
-// (#processTruncatedQuery, MdnsServer.ts:496-508 at effbe2151); gen is the
-// timer's, and a timer another part re-armed since answers nothing.
-func (r *Responder) processTruncated(key string, gen uint64, ifIndex int, src *net.UDPAddr) {
+// (#processTruncatedQuery, MdnsServer.ts:496-508 at effbe2151); query and
+// gen are the held query and the wait the timer was armed for. A timer
+// another part re-armed since answers nothing, and neither does one whose
+// query completed: a new query of the same querier takes the same key
+// (multicast queries carry Id 0) and starts its generations again, so the
+// key and the generation alone would let the old timer answer the new
+// query from its first part.
+func (r *Responder) processTruncated(key string, query *truncatedQuery, gen uint64, ifIndex int, src *net.UDPAddr) {
 	r.mu.Lock()
 	defer r.unlock()
 	t, ok := r.answers.truncated[key]
-	if !ok || t.gen != gen {
+	if !ok || t != query || t.gen != gen {
 		return
 	}
 	delete(r.answers.truncated, key)
