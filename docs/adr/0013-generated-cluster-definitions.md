@@ -339,7 +339,11 @@ those.**
   a null EpochKey1 with an EpochStartTime1 of MAX_64BIT_TIME is refused,
   and an EpochStartTime0 of MAX_64BIT_TIME with EpochKey0 passes the checks
   and answers FAILURE with nothing stored, as matter.js's group manager
-  refuses a key set without EpochKey0 and the invoke rolls back.
+  refuses a key set without EpochKey0 and the invoke rolls back (matter.js
+  at `db91886c`). Since the pin lift to `effbe2151` matter.js disables a
+  slot first and checks the disabled key set, and so does `cluster/core`:
+  the first case is accepted as a disabled slot 1, the second answers
+  INVALID_COMMAND.
   This withdraws the Requests bullet of the amendment of 2026-11-14: no
   request is read by hand — ScenesManagement's AddScene, the last, decodes
   through its definition too (`BD-Matter-Commissioning-HandDecoders`,
