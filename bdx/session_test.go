@@ -560,3 +560,36 @@ func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 		t.Fatalf("offered %d, want 0xFFFF", init.MaxBlockSize)
 	}
 }
+
+// TestReceive_CancelReasonIsNotWritten: the counts of a cancelled
+// transfer (BdxSession.ts:200-201 at effbe2151) go on a copy of the
+// reason the canceller handed [bdx.Messenger.Cancel]: the caller's Error,
+// which CancelReason hands out again, stays as given (opus review F6),
+// and the returned error still matches it.
+func TestReceive_CancelReasonIsNotWritten(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	a, b := newPipe(1178)
+	m := bdx.NewMessenger(a, 0)
+	reason := &bdx.Error{Code: bdx.StatusTransferFailedUnknownError, Msg: "cancelled"}
+	s := newSender(t, b, receiverAccept(nil), testData(3000))
+	s.tamper = func(n int, t bdx.MessageType, blk bdx.Block) (bdx.MessageType, bdx.Block) {
+		if n == 1 {
+			m.Cancel(reason)
+		}
+		return t, blk
+	}
+	go s.serve(ctx)
+	_, err := bdx.Receive(ctx, m, bdx.ReceiveOptions{TransferFileDesignator: bdx.FileDesignator("f"), Sink: &memSink{}, PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
+	be := expectBdxError(t, err, bdx.StatusTransferFailedUnknownError)
+	if be.BytesTransferred != 1024 {
+		t.Fatalf("returned error: bytes transferred %d, want 1024", be.BytesTransferred)
+	}
+	if be == reason || reason.BytesTransferred != 0 || reason.TotalBytesLength != nil {
+		t.Fatalf("the cancel reason was written: %+v", *reason)
+	}
+	if !errors.Is(err, reason) || m.CancelReason() != reason {
+		t.Fatalf("errors.Is(err, reason) %v, CancelReason the given reason %v", errors.Is(err, reason), m.CancelReason() == reason)
+	}
+}

@@ -391,9 +391,8 @@ func (f *outboundFlow) fail(ctx context.Context, err error) error {
 		if ctx.Err() == nil {
 			_ = f.m.SendError(ctx, be.Code)
 		}
-		be.BytesTransferred = f.transferred
-		be.TotalBytesLength = f.dataLength
 	}
+	err = annotate(err, be, f.transferred, f.dataLength)
 	f.cancel()
 	return err
 }

@@ -191,9 +191,8 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 		if ctx.Err() == nil {
 			_ = f.m.SendError(ctx, be.Code)
 		}
-		be.BytesTransferred = f.transferred
-		be.TotalBytesLength = f.dataLength
 	}
+	err = annotate(err, be, f.transferred, f.dataLength)
 	if f.hooks.cancelled != nil {
 		f.hooks.cancelled(f.hooks.ctx) //nolint:contextcheck // the transfer operation's ctx without its cancellation, not the step's
 	}

@@ -27,7 +27,44 @@ type Error struct {
 	// TotalBytesLength is nil while the size is unknown.
 	BytesTransferred uint64
 	TotalBytesLength *uint64
+
+	// of is the Error this one annotates ([annotate]), nil for an
+	// original; errors.Is matches an annotated copy to its original.
+	of *Error
 }
+
+// annotate is err with how far the transfer came recorded on its BDX
+// Error (BdxSession.ts:200-201 at effbe2151), nil be when err carries
+// none. matter.js writes the counts onto the error it caught; here that
+// Error may be the reason a caller handed [Messenger.Cancel] or
+// [ServerSession.Cancel], which [Messenger.CancelReason] hands out again,
+// so it is never written: the counts go on a copy, which matches the
+// original under [errors.Is] — the responder still tells its own cancel
+// from a failure — and which [errors.As] finds first.
+func annotate(err error, be *Error, transferred uint64, length *uint64) error {
+	if be == nil {
+		return err
+	}
+	c := *be
+	c.BytesTransferred, c.TotalBytesLength = transferred, length
+	if c.of == nil {
+		c.of = be
+	}
+	if err == error(be) { //nolint:errorlint // the identity decides whether err is be itself or wraps it
+		return &c
+	}
+	return &annotated{err: err, be: &c}
+}
+
+// annotated is an error that wraps a BDX Error: its message, with the
+// annotated copy of that Error found first.
+type annotated struct {
+	err error
+	be  *Error
+}
+
+func (a *annotated) Error() string   { return a.err.Error() }
+func (a *annotated) Unwrap() []error { return []error{a.be, a.err} }
 
 func newError(code StatusCode, format string, args ...any) *Error {
 	return &Error{Code: code, Msg: fmt.Sprintf(format, args...)}
@@ -41,6 +78,9 @@ func (e *Error) Error() string {
 // [ErrUnexpectedMessage], the sentinel a caller tests a message of an
 // unexpected type with.
 func (e *Error) Is(target error) bool {
+	if o, ok := target.(*Error); ok && e.of != nil && o == e.of { //nolint:errorlint // identity of the annotated original
+		return true
+	}
 	return target == ErrUnexpectedMessage && e.Code == StatusUnexpectedMessage
 }
 
