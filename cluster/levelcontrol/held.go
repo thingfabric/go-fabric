@@ -279,10 +279,16 @@ var _ source = (*heldLevel)(nil)
 // CurrentLevel to a non-null OnLevel, from the origin of the change it
 // follows (on a host's port the host applies OnLevel itself). The switch
 // of a "with On/Off" command is skipped ([Server.switchOnOff]), so its
-// transition starts from CurrentLevel, and so is a change the host's
-// notifier tells while the engine hands a level to the host's port
-// (s.forwarding): matter.js holds the level command's transaction across
-// both, and a cancel from inside a step would wait on the step itself.
+// transition starts from CurrentLevel: matter.js skips only the change in
+// the transaction in which the level command called on() or off()
+// (#reactToOnOffChange :279-282, #expectOnOffChange :763-765), "a later
+// write of hardware feedback is not" (handleOnOffChange's doc, :770-773).
+// So an Off is not skipped either when it arrives while the engine hands
+// a level to the host's port (s.forwarding) — told by the host's notifier
+// from inside that write or by another goroutine meanwhile: the step's
+// engine operation is still running, and a cancel from inside it would
+// wait on the step itself, so the cancel waits for the step to return on
+// its own goroutine and ends the transition after it.
 func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 	s.mu.Lock()
 	s.wasOn = s.onOff.OnOff()
@@ -293,11 +299,15 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		changed := on != s.wasOn
 		s.wasOn = on
 		s.mu.Unlock()
-		if !changed || s.levelSwitch.Load() > 0 || s.forwarding.Load() > 0 {
+		if !changed || s.levelSwitch.Load() > 0 {
 			return
 		}
 		if !on {
 			s.stepCtx.Store(&armedContext{ctx: hostcall.Enter(ctx)})
+			if s.forwarding.Load() > 0 {
+				go s.engine.CancelAll() // after the step that hands the level over
+				return
+			}
 			s.engine.CancelAll()
 			return
 		}
