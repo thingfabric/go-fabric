@@ -56,24 +56,28 @@ func (th *goTH) names() (*discovery.Names, error) {
 }
 
 // commissionable finds the commissionable record of a long discriminator
-// (matter.js mdns-check.ts:171 discoverCommissionable) that the daemon on
+// (matter.js mdns-check.ts:191 discoverCommissionable) that the daemon on
 // port of this host advertises: a record counts only with an address at
 // that port on one of the host's interface addresses ([isDaemon]). Any
 // other record with the discriminator is a foreign device on the LAN —
 // the default discriminator 3840 on the Matter port 5540 is the Go-TH
 // DUT's own identity too (issue 481) — and is logged and passed over.
-func (th *goTH) commissionable(names *discovery.Names, d uint16, port int, timeout time.Duration) (*discovery.Device, error) {
-	return th.commissionableAmong(names, d, port, timeout, nil)
+//
+// It counts only answers received on the wire while it runs: a DNS-SD
+// cache opened for the check alone ([goTH.probeNames], gocert_mdns_test.go),
+// as matter.js's probes do (mdns-probe.ts at effbe2151).
+func (th *goTH) commissionable(d uint16, port int, timeout time.Duration) (*discovery.Device, error) {
+	return th.commissionableAmong(d, port, timeout, nil)
 }
 
 // commissionableAmong is commissionable narrowed to the DNS-SD instances
 // the device itself names, as matter.js's expectMdns narrows its scan to
-// its option commissionableInstanceNames (mdns-check.ts:79, in
-// checkCommissionable :139-159; isInstance :162-164: DNS names compare
-// without case): a record of another instance — one an earlier device left
-// for the same discriminator — is passed over. No instances: every record
-// of the daemon counts.
-func (th *goTH) commissionableAmong(names *discovery.Names, d uint16, port int, timeout time.Duration, instances []string) (*discovery.Device, error) {
+// its option commissionableInstanceNames (mdns-check.ts:74-75, in
+// checkMdns :128; commissionableTarget, mdns-probe.ts:77-90: the first
+// label of a PTR answer's instance compares without case): a record of
+// another instance — one an earlier device left for the same discriminator
+// — is passed over. No instances: every record of the daemon counts.
+func (th *goTH) commissionableAmong(d uint16, port int, timeout time.Duration, instances []string) (*discovery.Device, error) {
 	if th.local == nil {
 		local, err := localHostAddrs()
 		if err != nil {
@@ -81,13 +85,18 @@ func (th *goTH) commissionableAmong(names *discovery.Names, d uint16, port int, 
 		}
 		th.local = local
 	}
+	names, err := th.probeNames()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = names.Close() }()
 	sc := discovery.NewScanner(names)
 	defer sc.Close()
 	ctx, cancel := context.WithTimeout(th.ctx, timeout)
 	defer cancel()
 	var found *discovery.Device
 	foreign, other := 0, 0
-	_, err := sc.FindCommissionable(ctx, discovery.ByLongDiscriminator(d), func(_ context.Context, dev discovery.Device) {
+	_, err = sc.FindCommissionable(ctx, discovery.ByLongDiscriminator(d), func(_ context.Context, dev discovery.Device) {
 		if found != nil {
 			return
 		}
@@ -107,14 +116,14 @@ func (th *goTH) commissionableAmong(names *discovery.Names, d uint16, port int, 
 	if found != nil {
 		return found, nil
 	}
-	msg := fmt.Sprintf("no commissionable record for discriminator %d at port %d on this host within %s (%d foreign record(s) ignored)", d, port, timeout, foreign)
+	msg := fmt.Sprintf(" for discriminator %d at port %d on this host within %s (%d foreign record(s) ignored)", d, port, timeout, foreign)
 	if len(instances) > 0 {
 		msg += fmt.Sprintf(" under the instance(s) %v the device names (%d record(s) of another instance ignored)", instances, other)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", msg, err)
+		return nil, fmt.Errorf("%w%s: %w", errNoCommissionableRecord, msg, err)
 	}
-	return nil, errors.New(msg)
+	return nil, fmt.Errorf("%w%s", errNoCommissionableRecord, msg)
 }
 
 // browse collects the instances of a service type the host sees for d.
@@ -125,7 +134,7 @@ func (th *goTH) browse(names *discovery.Names, serviceType string, d time.Durati
 }
 
 // qrWith is the daemon's QR payload with the discriminator replaced
-// (matter.js tc-dd-support.ts:560 qrPayloadWith).
+// (matter.js tc-dd-support.ts:561 qrPayloadWith).
 func qrWith(qr string, d uint16) (string, error) {
 	p, err := setup.DecodeQRCode(qr)
 	if err != nil {
@@ -154,10 +163,10 @@ func caseSC42() goCertCase {
 				if names, err = th.names(); err != nil {
 					return err
 				}
-				if own, err = th.commissionable(names, th.dut.info.discriminator, th.dut.info.port, 30*time.Second); err != nil {
+				if own, err = th.commissionable(th.dut.info.discriminator, th.dut.info.port, 30*time.Second); err != nil {
 					return err
 				}
-				// absentDiscriminator (tc-dd-support.ts:949-959): no device
+				// absentDiscriminator (tc-dd-support.ts:950-960): no device
 				// advertises it, so the daemon must not be reached by it.
 				absent := th.dut.info.discriminator ^ 0xFFF
 				code, err := qrWith(th.dut.info.qrCode, absent)
@@ -167,13 +176,13 @@ func caseSC42() goCertCase {
 				if ctrl, err = th.controller("dut"); err != nil {
 					return err
 				}
-				ctx, cancel := context.WithTimeout(th.ctx, 20*time.Second) // ABSENT_DEVICE_GIVE_UP (tc-dd-support.ts:927)
+				ctx, cancel := context.WithTimeout(th.ctx, 20*time.Second) // ABSENT_DEVICE_GIVE_UP (tc-dd-support.ts:928)
 				defer cancel()
 				off := false
 				if _, err := ctrl.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: &off}); !errors.Is(err, gocontroller.ErrNoDevice) {
 					return fmt.Errorf("a code naming discriminator %d, which nothing advertises, answered %w; want no device", absent, err)
 				}
-				if _, err := th.commissionable(names, th.dut.info.discriminator, th.dut.info.port, 30*time.Second); err != nil {
+				if _, err := th.commissionable(th.dut.info.discriminator, th.dut.info.port, 30*time.Second); err != nil {
 					return fmt.Errorf("after the refused code: %w", err)
 				}
 				th.note("a code naming discriminator %d reached no device; the daemon still advertises %d", absent, th.dut.info.discriminator)
@@ -267,26 +276,6 @@ func operationalInstance(cfid [8]byte, nodeID datatype.NodeID) string {
 	return fmt.Sprintf("%016X-%016X", cfid, nodeID)
 }
 
-// awaitOperational waits for an operational record by instance name (or
-// for its absence).
-func (th *goTH) awaitOperational(names *discovery.Names, instance string, present bool, d time.Duration) error {
-	ok := waitFor(th.ctx, d, func() bool {
-		is, err := th.browse(names, "_matter._tcp.local", 3*time.Second)
-		if err != nil {
-			return false
-		}
-		found := slices.ContainsFunc(is, func(in discovery.Instance) bool { return strings.EqualFold(in.Name, instance) })
-		return found == present
-	})
-	if !ok {
-		if present {
-			return fmt.Errorf("no operational record %s within %s", instance, d)
-		}
-		return fmt.Errorf("the operational record %s is still advertised after %s", instance, d)
-	}
-	return nil
-}
-
 // caseSC48 mirrors TC-SC-4.8: two devices commissioned to one fabric
 // advertise the same compressed fabric id, and keep it when the fabric is
 // removed and they are commissioned again. The TS's TH1 and TH2 are two
@@ -298,9 +287,8 @@ func caseSC48() goCertCase {
 		cfid string
 	}
 	var (
-		names *discovery.Names
-		ctrl  *gocontroller.Controller
-		devs  [2]*dev
+		ctrl *gocontroller.Controller
+		devs [2]*dev
 	)
 	commission := func(th *goTH, d *dev) error {
 		n, err := th.pair(ctrl, d.b.info.manualCode)
@@ -314,7 +302,7 @@ func caseSC48() goCertCase {
 		}
 		cfid := ctrl.Fabric().Identity.CompressedFabricID
 		inst := operationalInstance(cfid, addr.NodeID)
-		if err := th.awaitOperational(names, inst, true, 30*time.Second); err != nil { // COMMISSIONING_LOG_TIMEOUT (TC-SC-4.8.test.ts:80)
+		if _, err := th.operationalPresent(inst, 30*time.Second); err != nil { // COMMISSIONING_LOG_TIMEOUT (TC-SC-4.8.test.ts:80)
 			return err
 		}
 		d.cfid = fmt.Sprintf("%016X", cfid)
@@ -330,15 +318,22 @@ func caseSC48() goCertCase {
 			first := d.cfid
 			addr, _ := d.node.PeerAddress()
 			inst := operationalInstance(ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
+			// recordUnpair (tc-dd-support.ts:1620-1672 at effbe2151): the
+			// instance answers before the removal, the control of the
+			// absence check after it.
+			live, err := th.operationalPresent(inst, 30*time.Second)
+			if err != nil {
+				return fmt.Errorf("before RemoveFabric: %w", err)
+			}
 			if err := ctrl.Registry().Decommission(th.ctx, d.node); err != nil {
 				return fmt.Errorf("RemoveFabric: %w", err)
 			}
-			if err := th.awaitOperational(names, inst, false, 30*time.Second); err != nil {
+			if err := th.operationalAbsent(inst, live, 30*time.Second); err != nil {
 				return err
 			}
-			// recordBackInCommissioningMode (tc-dd-support.ts:1679): the
+			// recordBackInCommissioningMode (tc-dd-support.ts:1691): the
 			// device with no fabric left opens its window again.
-			if _, err := th.commissionable(names, d.b.info.discriminator, d.b.info.port, 30*time.Second); err != nil {
+			if _, err := th.commissionable(d.b.info.discriminator, d.b.info.port, 30*time.Second); err != nil {
 				return fmt.Errorf("after RemoveFabric: %w", err)
 			}
 			if err := commission(th, d); err != nil {
@@ -356,9 +351,6 @@ func caseSC48() goCertCase {
 		steps: []goStep{
 			{n: "1", line: 126, title: "Commission TH1 to DUT's Fabric", run: func(th *goTH) error {
 				var err error
-				if names, err = th.names(); err != nil {
-					return err
-				}
 				if ctrl, err = th.controller("dut"); err != nil {
 					return err
 				}

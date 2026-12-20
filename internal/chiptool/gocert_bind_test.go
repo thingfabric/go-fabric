@@ -106,11 +106,7 @@ func (b *bindRun) factoryReset(th *goTH) error {
 		return fmt.Errorf("the --light-switch daemon serves %v beyond the committed endpoints; the switch is one", th.extraEPs)
 	}
 	b.sw = datatype.EndpointNumber(th.extraEPs[0])
-	names, err := th.names()
-	if err != nil {
-		return err
-	}
-	if _, err := th.commissionable(names, th.dut.info.discriminator, th.dut.info.port, ddMDNSTimeout); err != nil {
+	if _, err := th.commissionable(th.dut.info.discriminator, th.dut.info.port, ddMDNSTimeout); err != nil {
 		return err
 	}
 	th.note("the DUT runs on a fresh database and advertises as commissionable; its switch is endpoint %d", b.sw)

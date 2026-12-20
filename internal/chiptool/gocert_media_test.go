@@ -100,7 +100,7 @@ type mediaStep struct {
 }
 
 // mediaCase is a media client case: step "0" commissions the daemon
-// (tc-dd-support.ts commissionThStep :169-182, one line after certTest),
+// (tc-dd-support.ts commissionThStep :170-183, one line after certTest),
 // each further step sends its command to the endpoint advertising
 // deviceType — the TS's TV_VIDEO_PLAYER_ENDPOINT or TV_CONTENT_APP_ENDPOINT
 // (tc-tv-client-support.ts:18, :24), chip's tv-app endpoints 1 and 3, which

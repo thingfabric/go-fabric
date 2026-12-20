@@ -101,7 +101,7 @@ type otaTH struct {
 // observeEvents has fn told of every event the default subscription of a
 // node reports — matter.js's observeEvents, which watches the subscription
 // its controller sustains rather than opening one of its own
-// (InProcessControllerAdapter.ts:2377-2388): a second subscription is
+// (InProcessControllerAdapter.ts:2378-2389): a second subscription is
 // cleared when the default one is set up again on a new session.
 func (o *otaTH) observeEvents(fn func(cluster datatype.ClusterID, event datatype.EventID, number uint64, value any)) {
 	o.mu.Lock()
@@ -258,7 +258,7 @@ func (o *otaTH) since(p exchange.PeerAddress, mark int) otaExchanges {
 // opened it and every message after it, as the TH sent and received them —
 // the sender's account matter.js's OtaBdxTransfer gives
 // (controller-adapter.ts:493-548) and the per-message record the cert
-// suite reads from the message log (tc-bdx-support.ts:271-294).
+// suite reads from the message log (tc-bdx-support.ts:264-285).
 type bdxTransfer struct {
 	peer bdx.Peer
 	init bdx.Init

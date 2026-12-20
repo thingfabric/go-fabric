@@ -1,5 +1,5 @@
 {
-  "commit": "db91886cbe742f28d2d6ae513dfc33988436bf02",
+  "commit": "effbe215178f50e654c72b67f8f1df3b32d4b258",
   "roots": [
     "packages/general/test",
     "packages/model/test",
@@ -170,8 +170,8 @@
     },
     {
       "path": "packages/general/test/log/LoggerTest.ts",
-      "lines": 829,
-      "sha": "f9d95b291f3586bacda66f99412e9447d9e68752",
+      "lines": 1210,
+      "sha": "8095407509a138c4cc62e2627a7ada297a740610",
       "describes": [
         "Logger"
       ]
@@ -503,8 +503,8 @@
     },
     {
       "path": "packages/general/test/transaction/TransactionTest.ts",
-      "lines": 1508,
-      "sha": "76784ef4863ad4da271ec9f06bbf4bbb75d6273d",
+      "lines": 1656,
+      "sha": "657fe7178c72f112e2ea5bd10931b48538acbff9",
       "describes": [
         "Transaction"
       ]
@@ -592,16 +592,16 @@
     },
     {
       "path": "packages/general/test/util/DeepCopyTest.ts",
-      "lines": 114,
-      "sha": "d6ff42886e9c4af024517638a0e87f7a06dd7623",
+      "lines": 123,
+      "sha": "3961931de31f4b5049e600681c37ca5eec54b813",
       "describes": [
         "DeepCopy"
       ]
     },
     {
       "path": "packages/general/test/util/DeepEqualTest.ts",
-      "lines": 96,
-      "sha": "c3b3b8145ca778432a114fedc3097820adb44c79",
+      "lines": 106,
+      "sha": "218b3eb4ca1f591f75184b2292df50e4963315ca",
       "describes": [
         "DeepEqual"
       ]
@@ -696,8 +696,8 @@
     },
     {
       "path": "packages/general/test/util/MockFetchTest.ts",
-      "lines": 23,
-      "sha": "c50ab0fa6b4c8e3bc9be4f9adcdb611f6b2ef27c",
+      "lines": 33,
+      "sha": "3f484638064a12137ffbdf098deab24a0b74f41c",
       "describes": [
         "MockFetch"
       ]
@@ -728,8 +728,8 @@
     },
     {
       "path": "packages/general/test/util/NumberTest.ts",
-      "lines": 66,
-      "sha": "ee0739faab0a9dfb4bae746cc0fd808a7aa0da5d",
+      "lines": 82,
+      "sha": "8dd320d7bd9098506f7d0c5aa99d84a86ee50ae9",
       "describes": [
         "Number utilities"
       ]
@@ -1216,8 +1216,8 @@
     },
     {
       "path": "packages/node/test/behavior/cluster/BehaviorSchemaValidationTest.ts",
-      "lines": 137,
-      "sha": "fda59726da092bd45a883730b2eafb24df1d826b",
+      "lines": 138,
+      "sha": "e61e1b2232eea9c20c99f6f2cfcba28cc103351c",
       "describes": [
         "BehaviorSchemaValidation"
       ]
@@ -1233,7 +1233,7 @@
     {
       "path": "packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts",
       "lines": 342,
-      "sha": "55983c9e99088a4023faff622031dc74855a4d3a",
+      "sha": "0fe363b1cdb501f5ff4849f3ac47834d0fe1b49d",
       "describes": [
         "cluster behavior feature selection"
       ]
@@ -1248,8 +1248,8 @@
     },
     {
       "path": "packages/node/test/behavior/cluster/ClusterBehaviorTest.ts",
-      "lines": 557,
-      "sha": "2180172bf32b5e3fd68eb8d778899a7deac0fd45",
+      "lines": 561,
+      "sha": "ef64dd399fb4e6c55d8edfcbff7de957439bcc55",
       "describes": [
         "ClusterBehavior"
       ]
@@ -1314,6 +1314,14 @@
       "sha": "bf80da4166b0c5bf2a39dc7848d537de159e9a97",
       "describes": [
         "ValidatedElements"
+      ]
+    },
+    {
+      "path": "packages/node/test/behavior/internal/BehaviorBackingTest.ts",
+      "lines": 432,
+      "sha": "bfb2cd1cccba6d70f44626fffc5232692c840021",
+      "describes": [
+        "BehaviorBacking"
       ]
     },
     {
@@ -1654,6 +1662,14 @@
       ]
     },
     {
+      "path": "packages/node/test/behaviors/access-control/AccessControlEventTest.ts",
+      "lines": 70,
+      "sha": "c131b4d50d6f4d9325eb5038f8620f53569a5642",
+      "describes": [
+        "AccessControlServer events"
+      ]
+    },
+    {
       "path": "packages/node/test/behaviors/administrator-commissioning/AdministratorCommissioningServerTest.ts",
       "lines": 548,
       "sha": "9cc9e3e4c99adcb84b70d5528cf3ed29e0933670",
@@ -1727,13 +1743,28 @@
       ]
     },
     {
+      "path": "packages/node/test/behaviors/color-control/ColorControlScenesTest.ts",
+      "lines": 529,
+      "sha": "e735aafc41509f15a69854895509326cd920f74f",
+      "describes": [
+        "ColorControl scene recall"
+      ]
+    },
+    {
       "path": "packages/node/test/behaviors/color-control/ColorControlServerTest.ts",
-      "lines": 407,
-      "sha": "23c14586e80efe7f245301082deb9ee284a84a97",
+      "lines": 2951,
+      "sha": "936e7f24792497afba8d7a7e17e8b3f637ead346",
       "describes": [
         "ColorControlServer",
+        "ColorControl with hardware feedback",
+        "ColorControl stop hooks",
+        "ColorControl color loop ownership",
+        "ColorControl hue move",
+        "ColorControl rate moves",
+        "ColorControl cropped targets",
         "ColorControl primaries",
-        "ColorControl stop"
+        "ColorControl stop",
+        "ColorControl step timing"
       ]
     },
     {
@@ -1778,10 +1809,18 @@
     },
     {
       "path": "packages/node/test/behaviors/descriptor/DescriptorServerTest.ts",
-      "lines": 648,
-      "sha": "d8f64b6ffdee1a721fac42d2b509aecb59592464",
+      "lines": 596,
+      "sha": "d67d1b2877b487d5b0b0365898c1ee49cc23fac3",
       "describes": [
         "DescriptorServer"
+      ]
+    },
+    {
+      "path": "packages/node/test/behaviors/dishwasher-mode/DishwasherModeServerTest.ts",
+      "lines": 51,
+      "sha": "3e270795216fadc170a125a6270ebbc8199c2b88",
+      "describes": [
+        "DishwasherModeServer"
       ]
     },
     {
@@ -1850,16 +1889,16 @@
     },
     {
       "path": "packages/node/test/behaviors/group-key-management/GroupKeyManagementServerTest.ts",
-      "lines": 289,
-      "sha": "7d94fabf1b1e55ae386080cba2dceb372e5fb212",
+      "lines": 603,
+      "sha": "e86c8c550f91b82433aca05579b8a72a0794da95",
       "describes": [
         "GroupKeyManagementServer"
       ]
     },
     {
       "path": "packages/node/test/behaviors/groupcast/GroupcastServerTest.ts",
-      "lines": 2536,
-      "sha": "fb7d4176bc75633d542d455b5f37794f3a10de5c",
+      "lines": 2672,
+      "sha": "6fd01d3d2f797d0dac4d160a394d48ce67530f5f",
       "describes": [
         "GroupcastServer"
       ]
@@ -1899,33 +1938,48 @@
     },
     {
       "path": "packages/node/test/behaviors/identify/IdentifyServerTest.ts",
-      "lines": 187,
-      "sha": "3d6054c75fafade0dc04aa4ffded539afe04fee5",
+      "lines": 503,
+      "sha": "a168a42c06b5b4c039c69ec3ee3ac99b86c2fc04",
       "describes": [
-        "IdentifyServer"
+        "IdentifyServer",
+        "IdentifyServer countdown",
+        "IdentifyServer startup"
       ]
     },
     {
       "path": "packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts",
-      "lines": 289,
-      "sha": "69c2d9e69eb27dae9b1d66804e70de1ea276fce6",
+      "lines": 624,
+      "sha": "64c7b5662a10f1aefa1df6eaac808c39f3a7a940",
       "describes": [
         "LevelControl color temperature coupling"
       ]
     },
     {
+      "path": "packages/node/test/behaviors/level-control/LevelControlScenesTest.ts",
+      "lines": 198,
+      "sha": "d22db72aed1e997f8e2e743bd1a7dc84493bf7ae",
+      "describes": [
+        "LevelControl scene recall"
+      ]
+    },
+    {
       "path": "packages/node/test/behaviors/level-control/LevelControlServerTest.ts",
-      "lines": 315,
-      "sha": "c4c832ba7be66a2791359e7f09d450a963403e46",
+      "lines": 1484,
+      "sha": "35f1ce84d4fbc17700ec9dfbf97224daa5779b2a",
       "describes": [
         "LevelControlServer",
-        "LevelControl stop"
+        "LevelControl with a transition of an unconfigured property",
+        "LevelControl with hardware feedback",
+        "LevelControl stop",
+        "LevelControl coupling of the On/Off cluster",
+        "LevelControl options without the OnOff feature",
+        "LevelControl step, move and startup"
       ]
     },
     {
       "path": "packages/node/test/behaviors/level-control/OnOffCouplingTest.ts",
-      "lines": 145,
-      "sha": "189a9755de998ba24ad323fcb6a783e2597842da",
+      "lines": 137,
+      "sha": "df38d01b59498ee88eaf48f9266be48f9bf64c36",
       "describes": [
         "LevelControl on/off coupling"
       ]
@@ -1955,6 +2009,14 @@
       "sha": "770e0af190627889e1c3c04ef28d1b188d40d530",
       "describes": [
         "measurement cluster servers"
+      ]
+    },
+    {
+      "path": "packages/node/test/behaviors/mode-select/ModeSelectServerTest.ts",
+      "lines": 216,
+      "sha": "a392842d98d944a8492c9d9a0a7455144b1c6820",
+      "describes": [
+        "ModeSelectServer"
       ]
     },
     {
@@ -1991,8 +2053,8 @@
     },
     {
       "path": "packages/node/test/behaviors/ota/OtaTest.ts",
-      "lines": 6336,
-      "sha": "35c61e6a697fb2570f2623fb5675fc88673d1ddb",
+      "lines": 6745,
+      "sha": "fc70ac0a28bcdaf9af02251b676636cb101a82f1",
       "describes": [
         "Ota"
       ]
@@ -2048,7 +2110,7 @@
     {
       "path": "packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts",
       "lines": 543,
-      "sha": "e882508aae38b841836b9613c77edf511dcba27a",
+      "sha": "358cbb88a8a1db218eb4950d6d02d4e76a406b74",
       "describes": [
         "AtomicWriteHandler"
       ]
@@ -2064,7 +2126,7 @@
     {
       "path": "packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts",
       "lines": 259,
-      "sha": "8892977012c8e4877f91491f776168d16d0057d0",
+      "sha": "56d3adc2c8261da1ca23e0fb64487b305f70cf8d",
       "describes": [
         "Presets atomic write"
       ]
@@ -2072,7 +2134,7 @@
     {
       "path": "packages/node/test/behaviors/thermostat/PresetsConfigurationTest.ts",
       "lines": 201,
-      "sha": "fb72a0040647a9a7782d0d01d88cc89948e88902",
+      "sha": "fac0229f080b6b028028b698f1b9073e7eb60e7a",
       "describes": [
         "Presets configuration"
       ]
@@ -2088,7 +2150,7 @@
     {
       "path": "packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts",
       "lines": 572,
-      "sha": "659f2c7143dfb65ee702d5fdf47412b872e717dc",
+      "sha": "954601fc146aee5a3718a853340c5c36b65c42b7",
       "describes": [
         "Schedules atomic write"
       ]
@@ -2096,7 +2158,7 @@
     {
       "path": "packages/node/test/behaviors/thermostat/SchedulesConfigurationTest.ts",
       "lines": 322,
-      "sha": "7fb1a234546a54cf25d228829c49307532d58d5e",
+      "sha": "9105a48de3008e1e1608bc902db52501095214dd",
       "describes": [
         "Schedules configuration"
       ]
@@ -2128,8 +2190,8 @@
     },
     {
       "path": "packages/node/test/behaviors/thermostat/ThermostatSuggestionsTest.ts",
-      "lines": 1842,
-      "sha": "3439897dea94cb7b4e5b5d1f591a75d1c65fd76f",
+      "lines": 1846,
+      "sha": "c42cae33866f34b09baebdc0072958aee86914a6",
       "describes": [
         "Thermostat suggestions"
       ]
@@ -2284,6 +2346,14 @@
       ]
     },
     {
+      "path": "packages/node/test/endpoint/properties/CommandsTest.ts",
+      "lines": 82,
+      "sha": "26c0b87efaa20f53f085de5ebd8e7e2d16fbd007",
+      "describes": [
+        "Commands"
+      ]
+    },
+    {
       "path": "packages/node/test/endpoint/properties/PartsTest.ts",
       "lines": 284,
       "sha": "8bd1e5e649fbcd6996e452a72b8086c6ece883f5",
@@ -2309,8 +2379,8 @@
     },
     {
       "path": "packages/node/test/endpoint/server/InteractionProtocolTest.ts",
-      "lines": 2842,
-      "sha": "1222a615f3e682803d4882932b3c79456416611b",
+      "lines": 2889,
+      "sha": "261702022d50053c420ba79073b0bb43dd969a6e",
       "describes": [
         "InteractionProtocol"
       ]
@@ -2568,8 +2638,8 @@
     },
     {
       "path": "packages/node/test/node/ClientChunkedWriteTest.ts",
-      "lines": 164,
-      "sha": "92a0a9c188df808ee51a8c7f0c402072bc4efdc1",
+      "lines": 186,
+      "sha": "7d49f82e5f15c08b2be2cc0c0cc7fb3e54f2dc4d",
       "describes": [
         "ClientChunkedWrite"
       ]
@@ -2873,9 +2943,17 @@
       ]
     },
     {
+      "path": "packages/node/test/node/PasePairingTimeoutTest.ts",
+      "lines": 90,
+      "sha": "80c8429fad33d4ba5a6bc649603e7989ca431e13",
+      "describes": [
+        "PASE pairing timeout"
+      ]
+    },
+    {
       "path": "packages/node/test/node/PeerBehaviorTest.ts",
-      "lines": 361,
-      "sha": "8961944aa01eadac0d0e2ae2857d58cc52396b73",
+      "lines": 373,
+      "sha": "7ea7285d6778eccd28637b0cb37a4e8048a4bd8e",
       "describes": [
         "PeerBehavior"
       ]
@@ -3152,9 +3230,17 @@
       "describes": []
     },
     {
+      "path": "packages/nodejs-ble/test/BlenoBleServerTest.ts",
+      "lines": 97,
+      "sha": "a93a4f759a6003bcb309e34e9e0e37591c87d1d5",
+      "describes": [
+        "BlenoBleServer"
+      ]
+    },
+    {
       "path": "packages/nodejs-ble/test/NobleBleChannelTest.ts",
-      "lines": 1150,
-      "sha": "3d7bdbcae226bbd9c432df2d53311a39de1afd95",
+      "lines": 1171,
+      "sha": "e3ff124138962a8bb1d5037ea7546c9c458bf5bb",
       "describes": [
         "NobleBleCentralInterface",
         "NobleBleChannel.create"
@@ -3369,8 +3455,8 @@
     },
     {
       "path": "packages/protocol/test/action/client/InputChunkTest.ts",
-      "lines": 801,
-      "sha": "0931349a63e7e21320af3a28ade520ec565597d3",
+      "lines": 909,
+      "sha": "61e0a78ee2bbd95545eee96104c4459a5a275c37",
       "describes": [
         "InputChunk"
       ]
@@ -3521,8 +3607,8 @@
     },
     {
       "path": "packages/protocol/test/bdx/BdxTest.ts",
-      "lines": 1749,
-      "sha": "33029b4c048a97b9e01895c6f3cad0076b501c20",
+      "lines": 2982,
+      "sha": "f0472a1f9e759f9c88be329f83bf3f5979b683a1",
       "describes": [
         "BdxTest"
       ]
@@ -3545,8 +3631,8 @@
     },
     {
       "path": "packages/protocol/test/ble/BtpSessionHandlerTest.ts",
-      "lines": 1526,
-      "sha": "e96ca93753caec385ed3b4a01a4e4ee5dc29452b",
+      "lines": 1577,
+      "sha": "8850fdab847982eece4e34ee72e4fd0f2a994a7f",
       "describes": [
         "BtpSessionHandler"
       ]
@@ -3651,7 +3737,7 @@
     {
       "path": "packages/protocol/test/codec/MessageCodecTest.ts",
       "lines": 390,
-      "sha": "a0967de0ed816a70fc2d7bbd4b978ff391102b08",
+      "sha": "3c23c514c0d9895340cbbfbac50be5d0741bb361",
       "describes": [
         "MessageCodec"
       ]
@@ -3674,8 +3760,8 @@
     },
     {
       "path": "packages/protocol/test/common/BleScannerTest.ts",
-      "lines": 1342,
-      "sha": "c6569e7209f3fd35eb643027a44d122c1c59bd13",
+      "lines": 1363,
+      "sha": "e8134057bbae2f03f1fb279e5cb79bf4f9c646e3",
       "describes": [
         "BleScanner"
       ]
@@ -3964,8 +4050,8 @@
     },
     {
       "path": "packages/protocol/test/interaction/InteractionClientMessengerTest.ts",
-      "lines": 944,
-      "sha": "7425830d17a78d570959d77a01bb9fb20cd590a1",
+      "lines": 1067,
+      "sha": "231b085f7c9c39b9e3183f6096f0a0befd618711",
       "describes": [
         "InteractionClientMessenger",
         "InteractionClientMessenger.requestFlagsForSending"
@@ -3973,8 +4059,8 @@
     },
     {
       "path": "packages/protocol/test/mdns/CommissionableMdnsScannerTest.ts",
-      "lines": 1247,
-      "sha": "40364c02024c3a8f779f299934da5775c9c63f09",
+      "lines": 1307,
+      "sha": "888b31ce4e51043bcf1ad55655cf22ced20f25d1",
       "describes": [
         "CommissionableMdnsScanner"
       ]
@@ -3997,8 +4083,8 @@
     },
     {
       "path": "packages/protocol/test/mdns/MdnsServerTest.ts",
-      "lines": 3891,
-      "sha": "c8ccfd9850c809bea4bf88aa014204b9ccbca65b",
+      "lines": 3943,
+      "sha": "9f1289a1d5a857f986a77dd88eaa621838b118c1",
       "describes": [
         "MdnsServer"
       ]
@@ -4327,6 +4413,14 @@
       "sha": "771af26c9e5c0402a2c8a285339fac06ec35f0d4",
       "describes": [
         "CasePairing"
+      ]
+    },
+    {
+      "path": "packages/protocol/test/session/secure/CaseServerTest.ts",
+      "lines": 77,
+      "sha": "5530dd43afaed6461f9301b1d819f6b81aff2f4f",
+      "describes": [
+        "CaseServer"
       ]
     },
     {

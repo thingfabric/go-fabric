@@ -78,7 +78,13 @@ import (
 // SecretRedactionTest.ts (P4-B): 4.
 // Pin lift b25ed960 wave P5 ports OperationalCertificateUpdateTest.ts (P5-B,
 // owner decision 293: 73 of 75 cases, two left): 3.
-const testparityPlannedRatchet = 3
+// Pin lift effbe2151 brings ten new files: eight the lift's units own
+// (ColorControlScenesTest.ts, LevelControlScenesTest.ts, ModeSelectServerTest.ts,
+// DishwasherModeServerTest.ts, AccessControlEventTest.ts, CaseServerTest.ts,
+// PasePairingTimeoutTest.ts, BlenoBleServerTest.ts), each entry naming its
+// unit; BehaviorBackingTest.ts and CommandsTest.ts are excluded
+// (js-runtime-only): 11.
+const testparityPlannedRatchet = 11
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
@@ -264,9 +270,19 @@ const testparityPlannedRatchet = 3
 // increase, so ConfigurationVersionTest.ts's "not enabled" case is ported
 // (cluster/core:TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange)
 // and the file partial → ported: 185 ported, 1003 missing.
+// Pin lift effbe2151 (snapshot refresh, harness unit U2): the cases matter.js
+// added to 22 tracked files are missing until the lift's units port them
+// (ColorControlServerTest.ts 80, LevelControlServerTest.ts 53, BdxTest.ts 52,
+// IdentifyServerTest.ts 19, GroupKeyManagementServerTest.ts 16, the rest
+// 1–9 each), and the cases it removed or renamed leave the lists; nine ported
+// files become partial (ClusterBehaviorTest.ts, DescriptorServerTest.ts,
+// LevelControlServerTest.ts, ThermostatSuggestionsTest.ts,
+// ClientChunkedWriteTest.ts, NobleBleChannelTest.ts, InputChunkTest.ts,
+// BtpSessionHandlerTest.ts, CommissionableMdnsScannerTest.ts): 176 ported,
+// 1274 missing.
 const (
-	testparityPortedRatchet  = 185
-	testparityMissingRatchet = 1003
+	testparityPortedRatchet  = 176
+	testparityMissingRatchet = 1274
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the

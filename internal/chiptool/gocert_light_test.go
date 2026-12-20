@@ -367,7 +367,7 @@ func caseCC94() goCertCase {
 			{n: "2d", line: 64, title: "read ColorLoopStartEnhancedHue", pics: "CC.C.A4005", run: c.reads(ccColorLoopStartEnhancedHue)},
 			{n: "2e", line: 70, title: "EnhancedCurrentHue every 5 s over 30 s", pics: "CC.C.A4000", run: func(th *goTH) error {
 				// :73-81: the read-th read at start + read*5 s
-				// (sleepUntil, tc-support.ts:2877-2881).
+				// (sleepUntil, tc-support.ts:2878-2882).
 				start := time.Now()
 				var got []string
 				for read := 1; read <= hueReads; read++ {

@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/actions"
@@ -45,7 +44,7 @@ func init() {
 }
 
 // readFabrics reads OperationalCredentials.Fabrics unfiltered
-// (tc-cadmin-support.ts:471-482) and returns the fabric indices.
+// (tc-cadmin-support.ts:518-529) and returns the fabric indices.
 func (th *goTH) readFabrics(n *client.Node) ([]uint8, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()
@@ -75,9 +74,9 @@ func (th *goTH) readFabrics(n *client.Node) ([]uint8, error) {
 //
 // At the pin the case file only registers the case
 // (TC-CADMIN-1.17.test.ts:9, fabricRemovalCase(…, "enhanced")); its steps
-// are fabricRemovalCase's (tc-cadmin-support.ts:685-1002, certTest( at
-// :717), which TC-CADMIN-1.18 shares with a basic window. "enhanced" is
-// METHODS.enhanced (:307): the window PICS CADMIN.C.C00.Tx and no
+// are fabricRemovalCase's (tc-cadmin-support.ts:735-1067, certTest( at
+// :769), which TC-CADMIN-1.18 shares with a basic window. "enhanced" is
+// METHODS.enhanced (:327): the window PICS CADMIN.C.C00.Tx and no
 // controller capability.
 func caseCADMIN117() goCertCase {
 	type role struct {
@@ -87,14 +86,14 @@ func caseCADMIN117() goCertCase {
 	}
 	var (
 		cr       [3]role
-		names    *discovery.Names
 		window   string
 		cr2Index uint8
+		cr2Live  *mdnsControl
 	)
 	open := func(th *goTH) error {
 		ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 		defer cancel()
-		w, err := cr[0].node.OpenCommissioningWindow(ctx, 180*time.Second, client.WindowOptions{}) // CW_DURATION_SECONDS (tc-cadmin-support.ts:82), enhanced (openWindowChecked :381-383)
+		w, err := cr[0].node.OpenCommissioningWindow(ctx, 180*time.Second, client.WindowOptions{}) // CW_DURATION_SECONDS (tc-cadmin-support.ts:83), enhanced (openWindowChecked :428-430)
 		if err != nil {
 			return err
 		}
@@ -139,9 +138,6 @@ func caseCADMIN117() goCertCase {
 		steps: []goStep{
 			{n: "1", line: 724, file: cadminSupport, title: "DUT_CR1 commissions TH_CE", pics: "CADMIN.C", run: func(th *goTH) error {
 				var err error
-				if names, err = th.names(); err != nil {
-					return err
-				}
 				if cr[0].ctrl, cr[0].node, err = th.commission("dut_cr1"); err != nil {
 					return err
 				}
@@ -171,8 +167,15 @@ func caseCADMIN117() goCertCase {
 				return nil
 			}},
 			{n: "7", line: 785, file: cadminSupport, title: "DUT_CR1 sends RemoveFabric for TH_CR2's fabric", pics: "OPCREDS.C.C0a.Tx", run: func(th *goTH) error {
-				if cr2Index != 2 { // EXPECTED_CR2_FABRIC_INDEX (tc-cadmin-support.ts:645)
+				if cr2Index != 2 { // EXPECTED_CR2_FABRIC_INDEX (tc-cadmin-support.ts:692)
 					return fmt.Errorf("TH_CR2's fabric index is %d, the plan assumes 2 for a dut→th_cr2→th_cr3 order", cr2Index)
+				}
+				// TH_CR2's instance answers before the removal, the control
+				// of step 10's absence check (cr2Live, tc-cadmin-support.ts:864-870
+				// at effbe2151).
+				var err error
+				if cr2Live, err = th.operationalPresent(cr[1].inst, 20*time.Second); err != nil {
+					return fmt.Errorf("TH_CR2's operational record before the removal: %w", err)
 				}
 				r, err := th.invoke(cr[0].node, cmdPath(0, operationalcredentials.ClusterID, operationalcredentials.CmdRemoveFabric),
 					operationalcredentials.RemoveFabricRequest{FabricIndex: datatype.FabricIndex(cr2Index)}, true, client.InvokeOptions{})
@@ -187,7 +190,7 @@ func caseCADMIN117() goCertCase {
 			}},
 			{n: "8", line: 861, file: cadminSupport, title: "TH_CR2 writes and reads NodeLabel", pics: "BINFO.C.A0005", run: func(th *goTH) error {
 				p := attrPath(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
-				ctx, cancel := context.WithTimeout(th.ctx, 60*time.Second) // POST_REMOVAL_TIMEOUT (tc-cadmin-support.ts:654)
+				ctx, cancel := context.WithTimeout(th.ctx, 60*time.Second) // POST_REMOVAL_TIMEOUT (tc-cadmin-support.ts:701)
 				defer cancel()
 				st, werr := cr[1].node.Write(ctx, []client.WriteRequest{{Path: p, Value: spec.String("post-removal")}}, client.WriteOptions{})
 				if werr == nil && st.Err() == nil {
@@ -213,11 +216,11 @@ func caseCADMIN117() goCertCase {
 			}},
 			{n: "10", line: 931, file: cadminSupport, title: "TH_CE discoverable with 2 operational records", run: func(th *goTH) error {
 				for _, i := range []int{0, 2} {
-					if err := th.awaitOperational(names, cr[i].inst, true, 30*time.Second); err != nil {
+					if _, err := th.operationalPresent(cr[i].inst, 30*time.Second); err != nil {
 						return err
 					}
 				}
-				if err := th.awaitOperational(names, cr[1].inst, false, 30*time.Second); err != nil {
+				if err := th.operationalAbsent(cr[1].inst, cr2Live, 30*time.Second); err != nil {
 					return err
 				}
 				th.note("%s and %s advertised, %s withdrawn", cr[0].inst, cr[2].inst, cr[1].inst)
