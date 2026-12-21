@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/miekg/dns"
@@ -94,7 +95,8 @@ func (ss *scriptedSockets) packets() []received {
 	return append([]received(nil), ss.got...)
 }
 
-// waitPackets waits until n packets were handed on.
+// waitPackets waits until n packets were handed on; inside a synctest
+// bubble its sleep is virtual time.
 func (ss *scriptedSockets) waitPackets(t *testing.T, n int) []received {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -126,49 +128,55 @@ func TestMdnsSocketReceivingParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("receives and parses valid DNS query", func(t *testing.T) {
 		t.Parallel()
-		ss := newScriptedSockets(t, "v4")
-		ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV4)
-		p := ss.waitPackets(t, 1)[0]
-		m, err := ParseDNSMessage(p.buf)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if m.Response || len(m.Questions) != 1 || m.Questions[0].Name != "_matter._tcp.local" {
-			t.Fatalf("parsed %+v, want one query for _matter._tcp.local", m)
-		}
-		if p.ifIndex != 7 || !p.src.IP.Equal(peerV4.IP) {
-			t.Fatalf("interface %d, source %v; want 7 and %v", p.ifIndex, p.src, peerV4)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			ss := newScriptedSockets(t, "v4")
+			ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV4)
+			p := ss.waitPackets(t, 1)[0]
+			m, err := ParseDNSMessage(p.buf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Response || len(m.Questions) != 1 || m.Questions[0].Name != "_matter._tcp.local" {
+				t.Fatalf("parsed %+v, want one query for _matter._tcp.local", m)
+			}
+			if p.ifIndex != 7 || !p.src.IP.Equal(peerV4.IP) {
+				t.Fatalf("interface %d, source %v; want 7 and %v", p.ifIndex, p.src, peerV4)
+			}
+		})
 	})
 	t.Run("receives and parses valid DNS response", func(t *testing.T) {
 		t.Parallel()
-		ss := newScriptedSockets(t, "v4")
-		resp := newResponse(0)
-		resp.Answer = []dns.RR{
-			&dns.PTR{Hdr: dns.RR_Header{Name: "_matter._tcp.local.", Rrtype: dns.TypePTR, Class: dns.ClassINET, Ttl: 120}, Ptr: "TestDevice._matter._tcp.local."},
-			&dns.SRV{Hdr: dns.RR_Header{Name: "TestDevice._matter._tcp.local.", Rrtype: dns.TypeSRV, Class: dns.ClassINET, Ttl: 120}, Port: 5540, Target: "device.local."},
-		}
-		ss.send(t, resp, 7, peerV4)
-		m, err := ParseDNSMessage(ss.waitPackets(t, 1)[0].buf)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !m.Response || len(m.Answers) == 0 {
-			t.Fatalf("parsed %+v, want a response with answers", m)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			ss := newScriptedSockets(t, "v4")
+			resp := newResponse(0)
+			resp.Answer = []dns.RR{
+				&dns.PTR{Hdr: dns.RR_Header{Name: "_matter._tcp.local.", Rrtype: dns.TypePTR, Class: dns.ClassINET, Ttl: 120}, Ptr: "TestDevice._matter._tcp.local."},
+				&dns.SRV{Hdr: dns.RR_Header{Name: "TestDevice._matter._tcp.local.", Rrtype: dns.TypeSRV, Class: dns.ClassINET, Ttl: 120}, Port: 5540, Target: "device.local."},
+			}
+			ss.send(t, resp, 7, peerV4)
+			m, err := ParseDNSMessage(ss.waitPackets(t, 1)[0].buf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !m.Response || len(m.Answers) == 0 {
+				t.Fatalf("parsed %+v, want a response with answers", m)
+			}
+		})
 	})
 	t.Run("receives messages via IPv6", func(t *testing.T) {
 		t.Parallel()
-		ss := newScriptedSockets(t, "v6")
-		ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV6)
-		p := ss.waitPackets(t, 1)[0]
-		m, err := ParseDNSMessage(p.buf)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if m.Response || !p.src.IP.Equal(peerV6.IP) {
-			t.Fatalf("parsed %+v from %v, want a query from %v", m, p.src, peerV6)
-		}
+		synctest.Test(t, func(t *testing.T) {
+			ss := newScriptedSockets(t, "v6")
+			ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV6)
+			p := ss.waitPackets(t, 1)[0]
+			m, err := ParseDNSMessage(p.buf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Response || !p.src.IP.Equal(peerV6.IP) {
+				t.Fatalf("parsed %+v from %v, want a query from %v", m, p.src, peerV6)
+			}
+		})
 	})
 }
 
@@ -190,52 +198,56 @@ func TestMdnsSocketCloseParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("waits on close for a message handler still running", func(t *testing.T) {
 		t.Parallel()
-		ss := newScriptedSockets(t, "v4")
-		handling, gate := make(chan struct{}), make(chan struct{})
-		ss.handle = func(received) {
-			close(handling)
-			<-gate
-		}
-		ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV4)
-		<-handling
-		closed := make(chan struct{})
-		go func() {
-			_ = ss.s.close()
-			close(closed)
-		}()
-		select {
-		case <-closed:
-			t.Fatal("close returned while the handler still ran")
-		case <-time.After(20 * time.Millisecond):
-		}
-		close(gate)
-		select {
-		case <-closed:
-		case <-time.After(5 * time.Second):
-			t.Fatal("close did not return once the handler did")
-		}
+		synctest.Test(t, func(t *testing.T) {
+			ss := newScriptedSockets(t, "v4")
+			handling, gate := make(chan struct{}), make(chan struct{})
+			ss.handle = func(received) {
+				close(handling)
+				<-gate
+			}
+			ss.send(t, matterQuery("_matter._tcp.local"), 7, peerV4)
+			<-handling
+			closed := make(chan struct{})
+			go func() {
+				_ = ss.s.close()
+				close(closed)
+			}()
+			select {
+			case <-closed:
+				t.Fatal("close returned while the handler still ran")
+			case <-time.After(20 * time.Millisecond):
+			}
+			close(gate)
+			select {
+			case <-closed:
+			case <-time.After(5 * time.Second):
+				t.Fatal("close did not return once the handler did")
+			}
+		})
 	})
 	for _, name := range []string{"ignores messages after close", "ignores messages received after close starts"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ss := newScriptedSockets(t, "v4")
-			ss.send(t, matterQuery("_first._tcp.local"), 7, peerV4)
-			ss.waitPackets(t, 1)
-			if err := ss.s.close(); err != nil {
-				t.Fatal(err)
-			}
-			ss.send(t, matterQuery("_second._tcp.local"), 7, peerV4)
-			got := ss.packets()
-			if len(got) != 1 {
-				t.Fatalf("%d packets handed on, want only the one before the close", len(got))
-			}
-			if m, _ := ParseDNSMessage(got[0].buf); m.Questions[0].Name != "_first._tcp.local" {
-				t.Fatalf("handed on %+v", m)
-			}
-			// A send after the close reaches nothing and fails nothing.
-			if rc, err := ss.s.multicast([]byte{0}, link{index: 7, has4: true, has6: true}); rc != reachNone || err != nil {
-				t.Fatalf("multicast after close = %v, %v; want none", rc, err)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				ss := newScriptedSockets(t, "v4")
+				ss.send(t, matterQuery("_first._tcp.local"), 7, peerV4)
+				ss.waitPackets(t, 1)
+				if err := ss.s.close(); err != nil {
+					t.Fatal(err)
+				}
+				ss.send(t, matterQuery("_second._tcp.local"), 7, peerV4)
+				got := ss.packets()
+				if len(got) != 1 {
+					t.Fatalf("%d packets handed on, want only the one before the close", len(got))
+				}
+				if m, _ := ParseDNSMessage(got[0].buf); m.Questions[0].Name != "_first._tcp.local" {
+					t.Fatalf("handed on %+v", m)
+				}
+				// A send after the close reaches nothing and fails nothing.
+				if rc, err := ss.s.multicast([]byte{0}, link{index: 7, has4: true, has6: true}); rc != reachNone || err != nil {
+					t.Fatalf("multicast after close = %v, %v; want none", rc, err)
+				}
+			})
 		})
 	}
 }
