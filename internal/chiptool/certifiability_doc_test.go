@@ -58,6 +58,21 @@ type docGoCert struct {
 // dut reports a case the Go controller runs as the DUT (phase 29b).
 func (c docGoCert) dut() bool { return c.Role == "dut" }
 
+// measured reports whether the Go-TH run passed at least one step of the
+// case. Steps counts the passed steps and those that fail with a recorded
+// finding (gocert_test.go), StepsSkipped the skipped ones; a port none of
+// whose steps passed measured nothing, so it never counts as passed: it is
+// a case not run, with its reason (coordinator decision D28).
+func (c docGoCert) measured() bool { return c.Steps-len(c.Findings) > 0 }
+
+// notRunReason is the page's reason for a port that measured nothing.
+func (c docGoCert) notRunReason() string {
+	if len(c.Findings) > 0 {
+		return fmt.Sprintf("not run: every step the Go-TH run reached fails with a recorded finding (%s), %d skipped", strings.Join(c.Findings, "; "), c.StepsSkipped)
+	}
+	return fmt.Sprintf("not run: the Go-TH run skipped all %d steps (the port's long-running or not-applicable steps)", c.StepsSkipped)
+}
+
 // TestCertifiabilityDocument holds docs/certifiability.md's generated block
 // to the family table (families_table_test.go) and the last family run
 // (testdata/chip-cases.golden.json), and holds the run to ADR 0011: every
@@ -184,13 +199,21 @@ func TestRecordedFailuresAreExcluded(t *testing.T) {
 	}
 }
 
-// passedIn reports whether a case (or, for a per-endpoint case, every one
-// of its endpoint runs) has golden counts.
+// passedIn reports whether a case passed by measurement: the family run's
+// golden counts (for a per-endpoint case, those of its endpoint runs), else
+// a Go-TH port that passed at least one step (docGoCert.measured).
 func passedIn(g docGolden, id string) bool {
-	if _, ok := g.Cases[id]; ok {
+	if familyRunPassed(g, id) {
 		return true
 	}
-	if _, ok := g.GoCert[id]; ok {
+	gc, ok := g.GoCert[id]
+	return ok && gc.measured()
+}
+
+// familyRunPassed reports whether the family run passed a case: it has
+// golden counts, or, for a per-endpoint case, its endpoint runs have.
+func familyRunPassed(g docGolden, id string) bool {
+	if _, ok := g.Cases[id]; ok {
 		return true
 	}
 	n := 0
@@ -221,11 +244,31 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 		var r row
 		for _, n := range names {
 			id := fam.name + "/" + n
+			// A pass of the family run ranks first (coordinator decision
+			// D28): the case is passed from its own measurement, whatever a
+			// Go-TH port of it shows.
+			if familyRunPassed(g, id) {
+				passed++
+				if kp, ok := fam.knownProblems[n]; ok {
+					known++
+					r.known = append(r.known, fmt.Sprintf("| %s | %s | %s |", id, kp.class, mdCell(kp.reason)))
+				} else if gc, ok := g.GoCert[id]; ok && len(gc.Findings) > 0 {
+					role := "TH"
+					if gc.dut() {
+						role = "DUT"
+					}
+					known++
+					r.known = append(r.known, fmt.Sprintf("| %s | %s | Go controller as %s: step %s (notes/parity/matter_behaviour_findings.md) |",
+						id, classDefect, role, mdCell(strings.Join(gc.Findings, "; step "))))
+				}
+				continue
+			}
 			// A case the Go controller passes as the DUT is passed in its
 			// family: the page states the module in both roles (ADR 0020),
 			// and the row the device role leaves (not applicable, manual)
-			// is about the daemon, not about the case.
-			if gc, ok := g.GoCert[id]; ok && gc.dut() {
+			// is about the daemon, not about the case. A port that passed no
+			// step measured nothing and passes nothing.
+			if gc, ok := g.GoCert[id]; ok && gc.dut() && gc.measured() {
 				passed++
 				if len(gc.Findings) > 0 {
 					known++
@@ -316,8 +359,12 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 	b.WriteString("expectations are what the daemon has to satisfy (`internal/chiptool` TestGoCertificationCases).\n\n")
 	b.WriteString("| Case | Steps run | Steps skipped | Source |\n| --- | ---: | ---: | --- |\n")
 	goIDs := make([]string, 0, len(g.GoCert))
-	var dutIDs []string
+	var dutIDs, unmeasured []string
 	for id, c := range g.GoCert {
+		if !c.measured() {
+			unmeasured = append(unmeasured, id)
+			continue
+		}
 		if c.dut() {
 			dutIDs = append(dutIDs, id)
 			continue
@@ -326,6 +373,7 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 	}
 	slices.Sort(goIDs)
 	slices.Sort(dutIDs)
+	slices.Sort(unmeasured)
 	for _, id := range goIDs {
 		c := g.GoCert[id]
 		also := ""
@@ -333,6 +381,20 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 			also = "; passes with chip-tool as TH too"
 		}
 		fmt.Fprintf(&b, "| %s | %d | %d | Go controller as TH, %s%s |\n", id, c.Steps, c.StepsSkipped, goSourceCell(c.Source), also)
+	}
+	if len(unmeasured) > 0 {
+		b.WriteString("\n#### Go-TH ports that passed no step\n\n")
+		b.WriteString("Ported cases whose last Go-TH run passed none of their steps. They measured nothing and count as passed\n")
+		b.WriteString("nowhere; a family that lists one counts it from its own run.\n\n")
+		b.WriteString("| Case | Role | Reason | Source |\n| --- | --- | --- | --- |\n")
+		for _, id := range unmeasured {
+			c := g.GoCert[id]
+			role := "TH"
+			if c.dut() {
+				role = "DUT"
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", id, role, mdCell(c.notRunReason()), goSourceCell(c.Source))
+		}
 	}
 	if outside := goCertOutsideFamilies(g); len(outside) > 0 {
 		b.WriteString("\n#### Go-TH cases the families list under no case of that id\n\n")
@@ -411,7 +473,7 @@ func renderMatterJSNotRun(b *strings.Builder, g docGolden, ts matterJSCertCases)
 	run := 0
 	for _, file := range ts.Cases {
 		for _, c := range g.GoCert {
-			if c.Source == file {
+			if c.Source == file && c.measured() {
 				run++
 				break
 			}
@@ -451,7 +513,7 @@ func renderMatterJSNotRun(b *strings.Builder, g docGolden, ts matterJSCertCases)
 func goCertOutsideFamilies(g docGolden) []string {
 	var out []string
 	for id, c := range g.GoCert {
-		if !c.dut() && !inDeclaredFamilies(g, id) {
+		if c.measured() && !c.dut() && !inDeclaredFamilies(g, id) {
 			out = append(out, id)
 		}
 	}
@@ -616,5 +678,56 @@ func TestFamilyDeviceTypesResolve(t *testing.T) {
 				t.Errorf("%s/%s has an endpoints entry but the family has no such case in the image's descriptor (%v)", fam.name, c, cases)
 			}
 		}
+	}
+}
+
+// TestUnmeasuredGoCertPortDoesNotPass holds coordinator decision D28: a
+// Go-TH port that passed none of its steps measured nothing, so its case
+// is not passed — neither in the ADR 0011 check (passedIn) nor on the page,
+// which lists it as not run with its reason — while a port that passed one
+// step does pass, and a family run's pass counts first.
+func TestUnmeasuredGoCertPortDoesNotPass(t *testing.T) {
+	golden := func(gc docGoCert, familyRun bool) docGolden {
+		g := docGolden{
+			Families: map[string][]string{"SU": {"2.2"}},
+			Cases:    map[string]json.RawMessage{},
+			GoCert:   map[string]docGoCert{"SU/2.2": gc},
+		}
+		if familyRun {
+			g.Cases["SU/2.2"] = json.RawMessage(`{"tests":1,"steps":11,"stepsSkipped":0}`)
+		}
+		return g
+	}
+	suRow := func(block string) string {
+		for line := range strings.SplitSeq(block, "\n") {
+			if strings.HasPrefix(line, "| SU | ") {
+				return line
+			}
+		}
+		t.Fatal("the rendered block has no SU row")
+		return ""
+	}
+	skipped := docGoCert{Steps: 0, StepsSkipped: 4, Source: "TC-SU-2.2.test.ts"}
+	g := golden(skipped, false)
+	if passedIn(g, "SU/2.2") {
+		t.Error("a port whose steps were all skipped counts as passed")
+	}
+	block := renderCertifiability(g, matterJSCertCases{})
+	if row := suRow(block); !strings.HasPrefix(row, "| SU | 1 | 0 |") {
+		t.Errorf("SU row with a fully skipped port = %q, want 1 case, 0 passed", row)
+	}
+	if !strings.Contains(block, "| SU/2.2 | TH | not run: the Go-TH run skipped all 4 steps") {
+		t.Error("the fully skipped port is not listed as not run with its reason")
+	}
+	findingsOnly := docGoCert{Steps: 1, StepsSkipped: 2, Source: "TC-SU-2.2.test.ts", Findings: []string{"3: F-1"}}
+	if passedIn(golden(findingsOnly, false), "SU/2.2") {
+		t.Error("a port whose only run step fails with a recorded finding counts as passed")
+	}
+	ran := docGoCert{Steps: 1, StepsSkipped: 3, Source: "TC-SU-2.2.test.ts"}
+	if g := golden(ran, false); !passedIn(g, "SU/2.2") || !strings.HasPrefix(suRow(renderCertifiability(g, matterJSCertCases{})), "| SU | 1 | 1 |") {
+		t.Error("a port that passed a step does not count as passed")
+	}
+	if g := golden(skipped, true); !passedIn(g, "SU/2.2") || !strings.HasPrefix(suRow(renderCertifiability(g, matterJSCertCases{})), "| SU | 1 | 1 |") {
+		t.Error("a family run's pass does not rank before the unmeasured port")
 	}
 }
