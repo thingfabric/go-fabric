@@ -1910,13 +1910,13 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1265,
+      "line": 1270,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1268,
+      "line": 1273,
       "citation": "chip.json",
       "kind": "file not found"
     },
