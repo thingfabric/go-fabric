@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12058,
+  "entry_points": 12066,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29458,
+    "total_exported": 29466,
     "reachable": 22746,
-    "whitelisted": 6693,
+    "whitelisted": 6701,
     "unreachable": 19
   },
   "by_package": [
@@ -32673,6 +32673,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestAmbientPipeCommands",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 93
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestAppPipeCommandsReachTheDevices",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/control_test.go",
@@ -32981,6 +32988,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestCertWaveDevicesComposeWithoutViolation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 25
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestColorLightServesTwoPrimaries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/consumer_features_test.go",
@@ -33076,6 +33090,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_test.go",
       "line": 65
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestDishwasherModeFailToggle",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 64
     },
     {
       "package": "examples/reference-bridge",
@@ -33296,6 +33317,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestMeasurementScales",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 150
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestMediaFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/media_test.go",
@@ -33492,6 +33520,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestRootBattery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 185
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestRootMountsGroupcastWithTheAuxiliaryACL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/wiring_test.go",
@@ -33524,6 +33559,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/secrets_test.go",
       "line": 22
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestSimBorderRouterRevertsAndCommits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 128
     },
     {
       "package": "examples/reference-bridge",
@@ -33650,6 +33692,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/area_closure_test.go",
       "line": 136
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestTimeSyncFullFlag",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_cert_test.go",
+      "line": 166
     },
     {
       "package": "examples/reference-bridge",
@@ -40433,6 +40482,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/heap_sample_internal_test.go",
       "line": 17
+    },
+    {
+      "package": "node",
+      "identifier": "TestHeapWatermark",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/heap_sample_internal_test.go",
+      "line": 41
     },
     {
       "package": "node",
