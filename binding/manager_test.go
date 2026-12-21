@@ -21,7 +21,7 @@ import (
 )
 
 // TestDropReasons: every entry the manager cannot use is dropped with
-// matter.js's reason verbatim (BindingManager.ts:239-337, :721-737), and
+// matter.js's reason verbatim (BindingManager.ts:239-337, :704-720), and
 // nothing is established.
 func TestDropReasons(t *testing.T) {
 	t.Parallel()

@@ -261,7 +261,7 @@ type attachment struct {
 }
 
 // Manager resolves the entries of the node's Binding servers — matter.js
-// BindingManager (BindingManager.ts:46-710). Every change of its state
+// BindingManager (BindingManager.ts:46-693). Every change of its state
 // runs on one worker goroutine, in the order it was asked for, as
 // matter.js's single event loop orders it; the OnEstablished and
 // OnRemoved handlers run there too, so a handler that blocks delays the
