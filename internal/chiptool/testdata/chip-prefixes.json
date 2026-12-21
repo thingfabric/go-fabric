@@ -1,5 +1,5 @@
 {
-  "commit": "6170af8461b10b1766044122ac83332c6d00ab20",
+  "commit": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "source": "git ls-tree -r --name-only <commit> src/python_testing src/app/tests/suites/certification; TC_<P>_*.py and Test_TC_<P>_*.yaml, base and helper modules ((?:^|_)(?:TestBase|Base|Utils|common)$) excluded",
   "prefixes": {
     "ACE": 6,
@@ -35,12 +35,12 @@
     "CLCTRL": 12,
     "CLDIM": 11,
     "CMOCONC": 1,
-    "CNET": 23,
+    "CNET": 27,
     "COMMTR": 2,
     "COMPRO": 9,
     "CONTENTLAUNCHER": 9,
     "DA": 13,
-    "DD": 32,
+    "DD": 35,
     "DEM": 11,
     "DEMM": 2,
     "DESC": 1,
@@ -65,7 +65,7 @@
     "EPREF": 1,
     "ESALM": 13,
     "EWATERHTR": 3,
-    "FAN": 12,
+    "FAN": 13,
     "FLABEL": 1,
     "FLDCONC": 1,
     "FLW": 2,
@@ -133,7 +133,7 @@
     "SMOKECO": 7,
     "SMOKECONC": 1,
     "SOIL": 2,
-    "SU": 15,
+    "SU": 12,
     "SWTCH": 2,
     "TBRM": 5,
     "TCCM": 2,
@@ -144,7 +144,7 @@
     "TLSCERT": 13,
     "TLSCLIENT": 6,
     "TMP": 2,
-    "TSTAT": 6,
+    "TSTAT": 8,
     "TSTATM": 4,
     "TSUIC": 2,
     "TVOCCONC": 1,
@@ -158,6 +158,7 @@
     "WHM": 2,
     "WIFINM": 2,
     "WNCV": 17,
-    "ZONEMGMT": 4
+    "WTLREPMON": 1,
+    "ZONEMGMT": 6
   }
 }

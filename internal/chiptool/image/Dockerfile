@@ -50,8 +50,8 @@
 #
 #   docker buildx build --load -t go-fabric-chip:local internal/chiptool/image
 
-ARG CHIP_TEST_IMAGE=ghcr.io/matter-js/chip@sha256:d6f1de89d714309beb621543d451a98996690eea82fa74d1563abd7d2b3cb326
-ARG MATTERJS_COMMIT=862ad75f4d3c7ab528b8a3954168146082cad8a6
+ARG CHIP_TEST_IMAGE=ghcr.io/matter-js/chip@sha256:85ca8edc32a3e0659b31059f38b67b2554a7f66f1a5ec99632a4a2cfbfd57d57
+ARG MATTERJS_COMMIT=effbe215178f50e654c72b67f8f1df3b32d4b258
 
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base
 SHELL [ "/bin/bash", "-c" ]
@@ -75,7 +75,7 @@ RUN pip install --break-system-packages git+https://github.com/pixelb/crudini.gi
 
 FROM --platform=$BUILDPLATFORM build AS source
 ARG MATTERJS_COMMIT
-ARG CHIP_COMMIT=6170af8461b10b1766044122ac83332c6d00ab20
+ARG CHIP_COMMIT=043d5633caf595cf69465d9fe9ae69d58b729ab9
 ADD --chmod=755 https://raw.githubusercontent.com/matter-js/matter.js/${MATTERJS_COMMIT}/support/chip/support/clone-chip /bin/clone-chip
 ADD --chmod=755 https://raw.githubusercontent.com/matter-js/matter.js/${MATTERJS_COMMIT}/support/chip/support/bootstrap-chip /bin/bootstrap-chip
 ADD --chmod=755 https://raw.githubusercontent.com/matter-js/matter.js/${MATTERJS_COMMIT}/support/chip/support/build-one /bin/build-one
@@ -200,7 +200,7 @@ RUN set -e; \
     rm -rf out
 
 FROM ${CHIP_TEST_IMAGE} AS chip
-ARG CHIP_COMMIT=6170af8461b10b1766044122ac83332c6d00ab20
+ARG CHIP_COMMIT=043d5633caf595cf69465d9fe9ae69d58b729ab9
 LABEL org.opencontainers.image.title="go-fabric CHIP certification harness"
 LABEL org.opencontainers.image.source=https://github.com/thingfabric/go-fabric/tree/main/internal/chiptool/image
 LABEL org.opencontainers.image.revision=${CHIP_COMMIT}
