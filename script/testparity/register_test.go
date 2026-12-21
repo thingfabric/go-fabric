@@ -87,7 +87,7 @@ import (
 // Pin lift effbe2151, integration of the units' ports: CaseServerTest.ts,
 // PasePairingTimeoutTest.ts and DishwasherModeServerTest.ts are ported,
 // ColorControlScenesTest.ts and LevelControlScenesTest.ts partial: 6.
-const testparityPlannedRatchet = 6
+const testparityPlannedRatchet = 5
 
 // testparityPortedRatchet is the number of ported entries, and
 // testparityMissingRatchet the number of matter.js it cases the partial
@@ -294,8 +294,8 @@ const testparityPlannedRatchet = 6
 // the file's two missing cases, one of them as left, and completes
 // ThermostatSuggestionsTest.ts: 183 ported, 1152 missing.
 const (
-	testparityPortedRatchet  = 183
-	testparityMissingRatchet = 1152
+	testparityPortedRatchet  = 185
+	testparityMissingRatchet = 987
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -421,7 +421,7 @@ const (
 // (the host clock before 2025, ReevaluateSuggestions without the feature)
 // and leaves one missing case (a UTCTime change inside a transaction,
 // js-runtime-only): 803.
-const testparityLeftRatchet = 803
+const testparityLeftRatchet = 822
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

@@ -577,7 +577,7 @@
     },
     {
       "path": "packages/general/test/net/dns-sd/DnssdNamesTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "client/discovery:TestParityDiscovery_TTLRules",
         "client/discovery:TestNames_StagedAddressReplayedWhenAnSRVNamesTheHost",
@@ -592,34 +592,20 @@
         "client/discovery:TestParityDiscovery_CacheFlushRetiresOlderUniqueRecords",
         "client/discovery:TestSolicitor_KnownAnswersIncludeAssociatedNames",
         "client/discovery:TestSolicitor_DiscoverRunsOneScheduleForAllCallers",
-        "client/discovery:TestKnownAnswersParityMatterJS"
-      ],
-      "missing": [
-        "discovers",
-        "expires",
-        "accepts records matching a dynamically added filter",
-        "stops accepting records after filter removal",
-        "accepts records if any filter matches (OR semantics)",
-        "removing one filter keeps the other active",
-        "already-discovered names persist after filter removal",
-        "no filters means accept all records",
-        "filters but tracks and expires SRV even if filtered out",
-        "exposes no address and no target host for a service that is unavailable",
-        "does not stage IP records from a packet whose only relevant record is unavailable",
-        "keeps a known service when a later announcement designates it unavailable",
-        "recomputes parameters when a TXT record is removed",
-        "drops keys absent from a replacement TXT record",
-        "exposes binary TXT values via parameters.raw while preserving the string view for ASCII keys",
-        "preserves empty-value TXT entries (key=) per RFC 6763 §6.4",
-        "keeps a record re-announced within the goodbye delay",
-        "retires the superseded TXT record",
-        "keeps a record a responder re-announces unchanged",
-        "lets the newer record's key win over an older one that differs only in case",
-        "keeps the record a rejected replacement would have superseded",
-        "retires only the type the flushing record carries",
-        "keeps a staged address set a responder had to split across packets",
-        "ignores the bit on a shared PTR record",
-        "first caller's retry config drives the shared discovery loop"
+        "client/discovery:TestKnownAnswersParityMatterJS",
+        "client/discovery:TestDnssdNamesDiscoversParityMatterJS",
+        "client/discovery:TestDnssdNamesExpiresParityMatterJS",
+        "client/discovery:TestDnssdNamesFiltersParityMatterJS",
+        "client/discovery:TestDnssdNamesFilteredSRVExpiresParityMatterJS",
+        "client/discovery:TestDnssdNamesUnavailableServiceHasNoAddressParityMatterJS",
+        "client/discovery:TestDnssdNamesUnavailableServiceStagesNothingParityMatterJS",
+        "client/discovery:TestDnssdNamesKeepsServiceOnUnavailableAnnouncementParityMatterJS",
+        "client/discovery:TestDnssdNamesTXTParametersParityMatterJS",
+        "client/discovery:TestDnssdNamesReannouncedWithinGoodbyeDelayParityMatterJS",
+        "client/discovery:TestDnssdNamesCacheFlushParityMatterJS",
+        "client/discovery:TestDnssdNamesStagedSplitAddressSetParityMatterJS",
+        "client/discovery:TestDnssdNamesSharedPTRIgnoresFlushParityMatterJS",
+        "client/discovery:TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS"
       ],
       "left": [
         {
@@ -628,7 +614,7 @@
           "reason": "an SRV port of -1 or 65536 in a JavaScript record; the module's SRV port is a uint16 (mdns.DNSSRV), which cannot hold one"
         }
       ],
-      "reason": "The cache of client/discovery (Names): the TTL grace, IP staging and its goodbye and expiry, unavailable SRV records, TXT keys (first wins, empty keys and entries skipped), goodbyes, the cache-flush rules for TXT and address records and split record sets, known answers without the cache-flush bit and — since phase 33 — with their remaining TTL, a record past half its TTL left out (DnssdSolicitor knownAnswersOf), and coalesced discovery. Missing: cases whose behaviour the Go cache has without a test asserting it (the dynamic filters, the expiry of a host, TXT parameters after removal and replacement, cache-flush corner cases, the first caller's retry configuration).",
+      "reason": "The cache of client/discovery (Names): the TTL grace, IP staging and its goodbye and expiry, unavailable SRV records, TXT keys (first wins, empty keys and entries skipped), goodbyes, the cache-flush rules for TXT and address records and split record sets, known answers without the cache-flush bit and — since phase 33 — with their remaining TTL, a record past half its TTL left out (DnssdSolicitor knownAnswersOf), and coalesced discovery. Certification wave U6 ports the rest: discovery and expiry with the records as sent, the ingress filters added and deleted at run time (OR, none admits all; the cache's default admit-list replaced), a filtered SRV's host tracked and expired, unavailable services (no address, nothing staged, a known one kept), TXT parameters after removal and replacement, binary and empty values, a re-announcement within the goodbye delay, the cache-flush corner cases (superseded TXT, unchanged copy, newer key spelling, rejected replacement, per type, a staged set split across packets, the shared PTR) and the first caller's retries driving a shared discovery.",
       "snapshotSha": "8108d2285191bbac825cee0ba05d3ee83c2e21df"
     },
     {
@@ -931,28 +917,17 @@
         "mdns:TestMdnsServerRespondsToStandardQueries",
         "mdns:TestSockets_Lifecycle",
         "mdns:TestResponder_CloseIsIdempotentAndFinal",
-        "mdns:TestMdnsSocketConstantsParityMatterJS"
+        "mdns:TestMdnsSocketConstantsParityMatterJS",
+        "mdns:TestMdnsSocketReceivingParityMatterJS",
+        "mdns:TestMdnsSocketIgnoresUnparseableParityMatterJS",
+        "mdns:TestMdnsSocketCloseParityMatterJS",
+        "mdns:TestMdnsSocketSendingParityMatterJS",
+        "mdns:TestMdnsSocketReachParityMatterJS"
       ],
       "missing": [
-        "receives and parses valid DNS query",
-        "receives and parses valid DNS response",
-        "ignores unparseable messages",
-        "waits on close for a message handler still running",
-        "ignores messages after close",
-        "receives messages via IPv6",
-        "sends a simple query",
-        "sends a response with answers",
-        "sends unicast message to specific destination",
-        "sends oversized answer records with warning",
-        "ignores messages received after close starts",
         "carries the first failure and logs the later ones at debug level",
-        "is all when every datagram left on every address family",
-        "is none on an interface without an address family the socket uses",
-        "is some and sends the rest when one datagram left on no address family",
-        "is some when ${datagram} datagram left on IPv6 only",
         "is some when a later datagram found no address family the socket uses",
         "is some when the first datagram of a split query left nowhere",
-        "is some when the last datagram of an answer with spilled additional records left nowhere",
         "is some with a network error when the address lookup for a later datagram fails",
         "is undefined without a named interface",
         "rejects with the first error when no datagram left on any address family",
@@ -1050,7 +1025,7 @@
           "reason": "BD-Matter-MdnsRelevancePreFilter: the statistics line reports the state of the packet pre-filter, which the Go responder does not have"
         }
       ],
-      "reason": "Response splitting with additional records spilled into follow-up packets (the responder), query splitting since phase 33 (mdns.PackDNSQueries, MdnsSocket.send and splitQueries: questions over MaxMessageSize split without known answers, known answers over it spilled after the question), closing, and the group addresses. Missing: the receive and send paths exercised through a socket rather than the codec and a fake wire.",
+      "reason": "Response splitting with additional records spilled into follow-up packets (the responder), query splitting since phase 33 (mdns.PackDNSQueries, MdnsSocket.send and splitQueries: questions over MaxMessageSize split without known answers, known answers over it spilled after the question), closing, and the group addresses. Certification wave U6: the receive loop (sockets.serve) driven by a scripted read — a query and a response handed on with interface and source, over IPv6 too, garbage dropped, close waiting for a running handler and nothing handed on after it — and the send path (splitResponse, sendLocked): a response and a unicast as sent, an oversized record sent alone, and the reach combined per datagram (all, some with the rest still sent, one family only, the last spilled datagram lost, none without a usable family). Missing: the first failure carried with later ones at debug (the module joins every failure, mdns/answer.go sendLocked), per-datagram address lookups (one link snapshot per message), the send without a named interface, and a split query whose first datagram fails (client/discovery Solicitor.emit stops at the first failed send).",
       "snapshotSha": "3b96d9fecdbc740b05ac65d9668e9bd2c6803a99"
     },
     {
@@ -7665,8 +7640,18 @@
     },
     {
       "path": "packages/nodejs-ble/test/BlenoBleServerTest.ts",
-      "status": "planned",
-      "reason": "Pin lift effbe2151 (#5096): the peripheral closes on a handshake that shares no BTP version and stays open when writing the response fails; the lift's Protocol unit (U-A7) ports it into transport/btp.",
+      "status": "ported",
+      "go": [
+        "transport/btp:TestBlenoBleServerClosesOnHandshakeWithoutSharedVersionParityMatterJS"
+      ],
+      "left": [
+        {
+          "it": "stays open and reports the error when writing the handshake response fails",
+          "class": "by-design",
+          "reason": "BD-Matter-BTP-HandshakeTimerFromAccept: a kept handshake request that opens no session drops the connection at once (transport/btp/accept.go subscribe, every NewPeripheral error); matter.js closes only on a BtpProtocolError and keeps the link when the C2 write fails"
+        }
+      ],
+      "reason": "The peripheral's GATT server (transport/btp Accept, device-side BLE since ADR 0031) against BlenoBleServer: a handshake request that shares no BTP version answers nothing, opens no session and drops the connection once, reported as incompatible versions. Left: the connection kept after a failed handshake-response write (this module drops it, BD-Matter-BTP-HandshakeTimerFromAccept).",
       "snapshotSha": "a93a4f759a6003bcb309e34e9e0e37591c87d1d5"
     },
     {
@@ -9631,111 +9616,120 @@
         "mdns:TestMdnsServerUnknownNameQueryRejection",
         "mdns:TestMdnsServerClose",
         "mdns:TestMdnsServerHostName",
-        "mdns:TestMdnsServerGoodbye"
+        "mdns:TestMdnsServerGoodbye",
+        "mdns:TestMdnsServerCloseStopsTruncatedQueries",
+        "mdns:TestMdnsServerCloseWithdrawQuiet",
+        "mdns:TestMdnsServerGoodbyeAnswersAroundWithdrawal",
+        "mdns:TestMdnsServerGoodbyeClose",
+        "mdns:TestMdnsServerGoodbyeDeferredAnswer",
+        "mdns:TestMdnsServerGoodbyeHostAddressAfterReregistration",
+        "mdns:TestMdnsServerGoodbyeIgnoresQueryOnUnreadableInterface",
+        "mdns:TestMdnsServerGoodbyeKnownAnswers",
+        "mdns:TestMdnsServerGoodbyeRegistrationAndClose",
+        "mdns:TestMdnsServerGoodbyeSendFailures",
+        "mdns:TestMdnsServerHostNameInterfaces",
+        "mdns:TestMdnsServerHostNameReplacingAnnouncements",
+        "mdns:TestMdnsServerLastMulticastAnswer",
+        "mdns:TestMdnsServerRefusedPublishKeepsNothing",
+        "mdns:TestMdnsServerSameAnyQueryOnceTheSecondPassed"
       ],
       "missing": [
-        "chooses the name on a network that reports interface details asynchronously",
         "names each interface by its own MAC when the interfaces cannot be listed",
-        "names each interface by its own MAC when none has a usable one",
-        "announces a record registered again at once after its goodbye",
-        "announces another service in a withdrawal after the host name changed",
-        "announces another service only on listed interfaces",
-        "announces at once right after a multicast answer",
-        "announces changed addresses on the broadcast after a refresh and says goodbye to the old ones",
-        "announces every service once the host name changed",
-        "announces no other service in a withdrawal that replaces nothing",
-        "announces two services registered at the same time",
-        "answers a QM query at once after an announcement and after an answer that carried it as additional",
-        "answers a QU query by multicast right after an announcement",
-        "answers a lookup started 1.4 s after an announcement before a withdrawal 0.4 s later",
-        "answers a pointer query with the pointer of every service of the type",
-        "answers a query for a name registered after the names were claimed",
-        "answers a question after a goodbye and registration again once the second after the goodbye passed",
-        "answers a repeated question at 950 ms once the second has passed",
-        "answers again at once after a multicast whose send failed",
-        "answers for the remaining service a query that arrives while the goodbye is sent",
         "answers from the last details when they cannot be read again",
-        "answers queries that arrive during the goodbye only for the remaining services",
-        "carries a record asked for twice in one query once and clears the bit of its incomplete set",
-        "claims no names after close, for a registration that the close interrupts or a withdrawal",
-        "claims no names on the socket for a refresh after close",
-        "closes only after the send in flight settled",
-        "counts a deferred additional record sent alone as an answer",
         "does not call the generators again when the handle of a replaced registration refreshes",
-        "does not multicast an unchanged record again within a second of a refresh",
-        "does not read a failed interface again for a registration within the retry interval",
-        "does not send a deferred record before its second has passed when the timer fires early",
-        "does not send a deferred record that another packet carried after its second passed",
-        "drops an answer for a service registered again while the answer waits",
-        "drops an answer for a service withdrawn while the answer waits",
-        "drops the deferred answer on close without waiting for it",
-        "ends with the host address of a service registered after the first goodbye",
-        "holds the address records of one name together",
-        "holds the address records of one name together across answers and additional records",
-        "ignores a query on an interface whose details cannot be read",
         "ignores a replaced registration's refresh and withdraw",
-        "keeps a service registered again under the same name while the goodbye runs",
-        "keeps additional records of a unicast reply that multicast would hold back",
-        "keeps no registration whose generator throws",
-        "keeps nothing registered when the server closes while a registration runs",
         "keeps the current registration when the handle of a replaced one withdraws",
-        "keeps the goodbye of an interface that one listing misses",
-        "keeps the host address of a service registered right after the last one was withdrawn",
         "keeps the last details when an asynchronous read fails and reads them again later",
-        "leaves a service withdrawn while the announcement waits out of the announcement",
-        "logs a failed goodbye on an interface that is no longer listed at debug level",
         "logs a failed interface listing during a broadcast and does not throw",
-        "logs a failed unicast answer at debug level",
         "logs a goodbye that fails while the server closes at debug level",
-        "logs at debug level when withdrawing a service while the server closes",
-        "logs nothing above debug level when the server closes during a refresh",
-        "multicasts a record again to a QU query after its goodbye and registration again",
-        "multicasts a record once for overlapping queries",
-        "multicasts the reply to a query that mixes QU and QM questions",
         "names the interface of a failed announcement and the failed listing in its log",
-        "notices a failing deferred send once per outage",
-        "notices failed goodbyes once per outage of the interface",
         "notices once that the details of an interface cannot be read",
         "notices once why a query on an interface without details is not answered",
-        "publishes only the masked records after a refresh",
-        "reads an interface that reported no details again only after the retry interval",
-        "reads the details of a new interface once for two queries that arrive together",
-        "reads the details of an interface without earlier details again only after the retry interval",
-        "reads the interface addresses again after 15 minutes",
-        "returns an inert registration ${when}",
-        "returns the same promise from every close, unregisters its names and stops truncated queries",
-        "says goodbye on an interface whose details can no longer be read",
-        "says goodbye with records that the server cannot change",
-        "says no goodbye to the records of a live service while the interface reports no details",
-        "sends a deferred additional record alone in the answer section",
-        "sends a record deferred as answer and as additional record in the answer section",
-        "sends a waiting goodbye on close and drops a waiting answer",
-        "sends each deferred record once its own second has passed",
-        "sends no additional records with a deferred answer to an address query",
-        "sends no announcement when the server closes before it goes out",
-        "sends no answer chunk of a withdrawn service after its goodbye",
-        "sends no deferred packet for a record withdrawn before it was due",
-        "sends no goodbye once every record it sent has expired",
-        "sends one deferred answer for many queries that hit the same held record",
-        "sends only goodbyes when the server closes while an announcement waits behind a send",
-        "sends only the held record in the deferred answer",
-        "sends the additional record of a deferred answer that was never multicast",
-        "sends the goodbye after an answer in flight and leaves out what was registered meanwhile",
-        "sends the next packet of an answer after a failed multicast send and notices the outage once",
-        "server answers the same ANY query within a second once the second has passed",
-        "skips the remaining announcements after a failed send and notices the outage",
-        "still holds back a record answered by multicast less than a second ago",
-        "stops an answer that waits between packets when the server closes",
-        "suppresses a known answer that writes the same IPv6 address another way",
-        "suppresses a known answer whose SRV target differs in case",
-        "suppresses a known answer whose pointer target differs in case",
-        "tells the socket the names it publishes and drops them after the last withdrawal",
-        "tells the socket the names once interface details appear after the registration",
-        "varies the delay between the packets of one answer",
-        "waits 20 to 120 ms between the packets of one answer",
-        "withdraws a service when its registration is disposed"
+        "varies the delay between the packets of one answer"
       ],
-      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Missing stay the asynchronous-network case (JS promise mechanics) and the two per-interface-MAC fallbacks (go-fabric publishes one host name for all interfaces and hashes the OS host name when no MAC is usable, by_design L7-D03). Pin lift effbe2151: 2 case(s) added, both ported (mdns:TestMdnsServerUnknownNameQueryRejection).",
+      "left": [
+        {
+          "it": "chooses the name on a network that reports interface details asynchronously",
+          "class": "js-runtime-only",
+          "reason": "the case is the Promise-returning interface-details read of matter.js's AsyncNetwork; the module lists interfaces synchronously (mdns/responder.go wire.links)"
+        },
+        {
+          "it": "says goodbye with records that the server cannot change",
+          "class": "js-runtime-only",
+          "reason": "Object.freeze on the generator's records; the module copies the records it says goodbye to (mdns/publication.go goodbyesLocked)"
+        },
+        {
+          "it": "withdraws a service when its registration is disposed",
+          "class": "js-runtime-only",
+          "reason": "Symbol.asyncDispose on the registration handle; the module withdraws by Responder.Withdraw (mdns/responder.go)"
+        },
+        {
+          "it": "sends a waiting goodbye on close and drops a waiting answer",
+          "class": "js-runtime-only",
+          "reason": "an answer queued behind a send held on the interface's promise gate; every send of the module runs under the responder's lock (mdns/responder.go Close), so nothing waits behind it"
+        },
+        {
+          "it": "closes only after the send in flight settled",
+          "class": "js-runtime-only",
+          "reason": "the observable is a pending close promise while a send is in flight; Close takes the responder's lock, which every send holds (mdns/responder.go Close)"
+        },
+        {
+          "it": "names each interface by its own MAC when none has a usable one",
+          "class": "by-design",
+          "reason": "L7-D03: without a usable MAC a stable 16-hex-digit name hashed from the OS host name, one host name for all interfaces (mdns/service.go defaultHostName)"
+        },
+        {
+          "it": "announces every service once the host name changed",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: the responder never re-chooses the host name, so matter.js's every-interface publication after a host-name move has no counterpart"
+        },
+        {
+          "it": "announces another service in a withdrawal after the host name changed",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: the responder never re-chooses the host name"
+        },
+        {
+          "it": "claims no names on the socket for a refresh after close",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsRelevancePreFilter: the module registers no names with its socket and decodes every packet (mdns.ParseDNSMessage)"
+        },
+        {
+          "it": "tells the socket the names it publishes and drops them after the last withdrawal",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsRelevancePreFilter: the module registers no names with its socket and decodes every packet (mdns.ParseDNSMessage)"
+        },
+        {
+          "it": "claims no names after close, for a registration that the close interrupts or a withdrawal",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsRelevancePreFilter: the module registers no names with its socket and decodes every packet (mdns.ParseDNSMessage)"
+        },
+        {
+          "it": "tells the socket the names once interface details appear after the registration",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsRelevancePreFilter: the module registers no names with its socket and decodes every packet (mdns.ParseDNSMessage)"
+        },
+        {
+          "it": "reads the details of an interface without earlier details again only after the retry interval",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: every record rebuild reads the addresses again, so the responder keeps no details-retry interval of its own"
+        },
+        {
+          "it": "reads an interface that reported no details again only after the retry interval",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: no details-retry interval"
+        },
+        {
+          "it": "does not read a failed interface again for a registration within the retry interval",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: no details-retry interval"
+        },
+        {
+          "it": "says no goodbye to the records of a live service while the interface reports no details",
+          "class": "by-design",
+          "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: a goodbye for an interface left without advertised addresses names the service records too, where matter.js's names the addresses alone"
+        }
+      ],
+      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Pin lift effbe2151: 2 case(s) added, both ported (mdns:TestMdnsServerUnknownNameQueryRejection). Certification wave U6 ports the rest against the same fixtures: the one-second rule around announcements, answers and goodbyes, the deferred answer and its additional records, answers and announcements around a withdrawal or a registration again, send failures and their outage notices, close (truncated queries stopped, deferred answers dropped, goodbyes only), known answers written another way, the host address across registrations, and the interface listing (a goodbye kept where details can no longer be read or one listing misses, expired records, the 15-minute re-read). Cases whose matter.js form holds a send in flight run in sequential form: every send of the responder runs under its lock. Missing: a goodbye failing during Close logs at Info (matter.js debug; mdns/responder.go Close publishes before it marks the responder closed), the jitter between answer packets (math/rand/v2, no seam), the registration handle of a replaced registration (Publish and Withdraw are keyed by instance and type), the per-interface MAC names when the listing fails, a failed interface listing and a failed details read logged and noticed, and answers from the last details.",
       "snapshotSha": "9f1289a1d5a857f986a77dd88eaa621838b118c1"
     },
     {
@@ -10062,66 +10056,53 @@
         "client/exchange:TestExchangeManagerInboundSecureMessages",
         "client/exchange:TestExchangeManagerInboundUnsecuredSessions",
         "client/exchange:TestUnsolicitedMessageWithoutAckIsDropped",
-        "bridge:TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole"
+        "bridge:TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole",
+        "bridge:TestExchangeManagerGroupReceive",
+        "bridge:TestGroupcastEndToEnd",
+        "client/exchange:TestExchangeCapEvictsLeastRecentlyActive",
+        "client/exchange:TestExchangeManagerU6Delivery",
+        "client/exchange:TestExchangeManagerU6DropsAtDebug",
+        "client/exchange:TestExchangeManagerU6ExchangeIDs",
+        "client/exchange:TestExchangeManagerU6ExchangeLimit",
+        "client/exchange:TestExchangeManagerU6PeerLoss",
+        "client/exchange:TestExchangeManagerU6Routing",
+        "client/exchange:TestExchangeManagerU6UnsecuredExchanges",
+        "client/exchange:TestInitiateSkipsAnIDInUseOnTheSession",
+        "client/exchange:TestSecureSessionRoundTrip",
+        "groups:TestExchangeManagerInboundGroupMessages"
       ],
       "missing": [
-        "reports the session lost when the clock stepped back since the session was created",
-        "gives each message the address of its own datagram",
         "sends as the current node ID through an exchange opened before the fabric's node ID changed",
         "wakes a sleeping LIT peer on a message no exchange accepts",
         "accepts a UDP datagram of exactly the maximum payload size without an oversize log",
         "closes every open exchange of every session with a shutdown cause",
-        "closes the least recently active exchange after an older exchange became active again",
-        "closes the least recently active exchange once a unicast session exceeds its exchange limit",
-        "closes the open exchanges when it closes",
         "counts the exchange limit of a unicast session without group exchanges of the same session id",
-        "delivers a response to the exchange this node started",
-        "delivers the next message of an unsecured session to its exchange",
-        "does not apply the exchange limit to an unsecured session",
         "does not commit the counter of a group data message with the ${flag} flag",
-        "does not count a closing exchange toward the exchange limit",
-        "does not deliver a group message to a unicast exchange with the same session and exchange id",
         "drops ${what} unreported before trying any key",
         "drops a group data message with the ${flag} flag before it creates a session",
-        "drops a group message for an unsupported protocol at debug level",
-        "drops a message for an unknown session at debug level",
-        "drops a message without a mapped key set and logs nothing above debug",
-        "drops a response for an exchange that is not open at debug level",
-        "drops a secured unicast message with ${what} at debug level",
-        "drops a unicast message for an unsupported protocol at debug level",
-        "drops an unsecured message whose payload header is cut short without a warning",
-        "fails every copy of a message whose authenticated payload does not parse",
-        "fails every copy of a message whose key set GroupKeyMap maps only to another group",
-        "gives another session the id that is open on one session",
-        "keeps an exchange this node initiated apart from a peer exchange with the same id",
-        "keeps replay state per source node",
-        "keeps the exchanges of two unsecured sessions with the same exchange id apart",
-        "lets an error other than a malformed datagram reach the error log",
-        "lets an error other than a parse failure of a group payload reach the error log",
         "lets other errors of a group message reach the error log",
         "logs an oversized UDP datagram at debug level",
         "logs no UDP oversize line for a datagram over the payload size on another transport",
-        "refuses to start an exchange when every id is open on the session, before it creates one",
-        "reports a group message with a payload longer than AES-CCM allows as failed authentication",
-        "reports a plain group message with a payload shorter than the MIC as failed authentication",
-        "reports a privacy group message with a payload shorter than the MIC as failed authentication",
-        "reports a replayed group message with its group",
-        "reports a short group message on session id 0 as without key",
-        "reports messages that fail authentication once per session at notice level",
-        "skips the id of an exchange still open on the session",
-        "tries all 65536 ids for the one free id of a session",
-        "tries the keys of a group message whose payload is as long as the MIC",
-        "tries the keys of a privacy group message with message extensions",
-        "closes the exchange of an unsolicited message when sending the ack fails"
+        "reports messages that fail authentication once per session at notice level"
       ],
       "left": [
         {
           "it": "leaves the payload out of the unexpected message log while payload logging is off",
           "class": "js-runtime-only",
           "reason": "matter.js's Logger.logPayloads switch on its unexpected-message log line; no Go counterpart"
+        },
+        {
+          "it": "lets an error other than a malformed datagram reach the error log",
+          "class": "js-runtime-only",
+          "reason": "the case monkeypatches MessageCodec.decodePacket to throw an InternalError and tells JavaScript error classes apart; the Go header decode (transport/message/message.go UnmarshalHeader) returns data errors only and has no seam for an internal one"
+        },
+        {
+          "it": "lets an error other than a parse failure of a group payload reach the error log",
+          "class": "js-runtime-only",
+          "reason": "the case monkeypatches MessageCodec.decodePayload to throw an InternalError; groups/decode.go treats any UnmarshalProtocolHeader error, a data error only, as a failed candidate"
         }
       ],
-      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager; the clock-step case needs a monotonic reading clocktest.Fake cannot step apart from the wall clock, the controller has no group sessions and the device's group path hands no source address to a handler, the group Sender fixes the node id at creation (a gap in groups/, not in an owned package), and ICD wakefulness has no Go counterpart. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882) is ported (client/exchange:TestExchangeManagerPeerLoss, P1-A); the unsecured session released when the ack send fails (#4935) has no Go test.",
+      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level, and three differences in the group path: a group data message with the R or A flag is executed and its counter committed, a malformed group header is reported as FailedAuth, and a group Sender keeps its node id across a node-id change.",
       "snapshotSha": "cdd62acd976ece63628644c7ce7b5445458b317f"
     },
     {
