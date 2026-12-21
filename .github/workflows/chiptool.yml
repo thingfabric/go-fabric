@@ -58,7 +58,8 @@
 #     release pull request reads its result on the base commit instead
 #     (long-on-base below), unless the pull request itself changes code.
 #     The groups are cut by measured duration so that no group outlasts the
-#     longest single case (TC-SU-2.2, about 19 min): the job a run waits for
+#     longest single case (TC-SU-2.2, about 31 min since connectedhomeip
+#     043d5633): the job a run waits for
 #     is the slowest group. A group an event does not run gets no job.
 #   - long-on-base: a release pull request that changes documentation only
 #     — `long`'s result on the pull request's base commit, or on an ancestor

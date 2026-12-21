@@ -2861,7 +2861,7 @@
   },
   {
     "file": "script/clustergen/relaxed.go",
-    "line": 199,
+    "line": 209,
     "citation": "ThermostatServer.ts:1367-1375",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetWriteRequest",

@@ -71,7 +71,9 @@ stand as written at the lift):
 - TC-SU-2.2 and TC-SU-2.5 are no longer kept at matter.js (owner W1b): the requestor holds the BDX idle window
   (`BD-Spec-OTARequestor-BDXIdleTimeOut`, ADR 0037) and applies no image without the provider's Proceed
   (`BD-Matter-OTARequestor-NoApplyWithoutProceed`). The run passed the steps concerned (2.2 step 4, 2.5 step 2)
-  and failed 2.2 at step 6 and 2.5 at step 3: open, `matter_behaviour_findings.md` §Certification harness.
+  and failed 2.2 at step 6 (the reason of a failed query, now `BD-Spec-OTARequestor-QueryFailureReason`) and 2.5
+  at step 3 (chip's `/tmp/test.bin`, now a case edit); both cases pass in a local run of the harness image, the CI
+  run is owed.
 - TC-TLSCERT-2.2 and 2.9 follow the specification (`BD-Spec-TlsCertificateManagement-LargeMessageFields`) and pass.
 - TC-IDM-10.5, whose re-read this lift owed, was read at 043d5633; Messages is back on the default player and the case passes.
 - The Wi-Fi driver's failure statuses and its 30 s connect deadline follow 043d5633; TC-CNET-4.23 over BLE is not measured yet.

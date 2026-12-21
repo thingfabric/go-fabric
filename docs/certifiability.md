@@ -892,7 +892,7 @@ cases expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR
 owner's decisions of that wave the requestor holds the BDX idle timeout of
 Core §11.20.3.5 (ADR 0037) and, after a failed ApplyUpdateRequest, does not
 apply the image and downloads anew, as connectedhomeip's requestor does.
-What that run measured of the two is below. TC-PAVST-2.3, 2.4, 2.6,
+What was measured of the two is below. TC-PAVST-2.3, 2.4, 2.6,
 2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
 servers answer as connectedhomeip does since owner decision 69 —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned
@@ -982,7 +982,7 @@ RetrieveLogsRequest that asks for BDX with a `TransferFileDesignator` is
 now served over BDX as chip does (`BD-chip-DiagLogs-BDX`).
 
 Two SU cases decided the requestor's behaviour where matter.js's differs.
-TC-SU-2.2 waits at least five minutes from the provider's end to Idle and
+TC-SU-2.2 step 4 waits at least five minutes from the provider's end to Idle and
 wants reason TimeOut: a download whose provider falls silent spaces its
 three attempts over the BDX idle window, which opens at the first silent
 failure after the last block, and then reports TimeOut with the bytes it
@@ -993,16 +993,21 @@ new download after a failed ApplyUpdateRequest: the requestor drops the
 image and starts over, and applies an image only after the provider's
 Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`, an owner decision
 on a security path; Core §11.20.3.6 asks no more than a SHOULD here, so it
-is no ADR 0037 instance). In the family run of 2026-12-21 (CI run
-50838531641) both cases got past these steps and failed at a later one:
-TC-SU-2.2 passed step 4 and failed at step 6 (no StateTransition event to
-Idle with reason Failure after a query the provider does not answer),
-TC-SU-2.5 passed step 2 and failed at step 3 (the downloaded file the case
-looks for did not exist). Neither failure is classified yet. The status
-block counts both as passed on the Go-TH ports of matter.js's cases of the
-same ids, which ran four steps and skipped four (2.2) and ran three and
-skipped three (2.5); it does not show the failed Python cases. They are
-open findings (below).
+is no ADR 0037 instance). TC-SU-2.2 step 6 lets a query go unanswered and
+wants the return to Idle with reason Failure; matter.js reports Success
+(Core §11.20.7, ADR 0037, `BD-Spec-OTARequestor-QueryFailureReason`).
+TC-SU-2.5 step 3 looks for the image at `/tmp/test.bin`, the default
+download path of chip's requestor app; the suite points the case at the
+daemon's own download directory. The family run of 2026-12-21 (CI run
+50838531641) failed on these two steps. With both changed, the two cases
+passed in full on 2026-12-21 in a local run of the harness image (2.2 with
+step 7 skipped, since LocalConfigDisabled is not served). No CI family run
+has measured them yet, so until the next fixture run the status block counts
+both on the Go-TH ports of matter.js's cases of the same ids (four steps run
+and four skipped; three and three). A family case that ran and failed no
+longer passes on such a port: a fixture run records the failure in the
+golden file, the page lists the case under "Cases that ran and failed", and
+`TestCertifiabilityDocument` fails on it until it passes or is classified.
 
 DGWIFI runs against a Wi-Fi link the daemon simulates: the harness starts
 every daemon with `--wifi` (TESTING ONLY), which serves WiFiNetworkDiagnostics
@@ -1096,5 +1101,4 @@ product and is out of this module's reach:
 Class (a) gaps that are not fixed yet are listed by TC id in
 [`notes/parity/matter_behaviour_findings.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/matter_behaviour_findings.md)
 under *Certification harness — open certifiability findings*; each excluded
-case in the status block names its finding. TC-SU-2.2 and TC-SU-2.5 are
-listed there too, failed in the family run and not classified yet.
+case in the status block names its finding.

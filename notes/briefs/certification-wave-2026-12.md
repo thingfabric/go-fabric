@@ -297,6 +297,15 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   guessed class).
 - **D32** (U3 Q3) saveGolden writes without HTML escaping, as the committed golden file and prefixes_test.go
   do, so an update run moves only the entries that changed. Cost: none.
+- **D33** (U3) every error of an OTA query ends in Idle with reason Failure, not only the unanswered query
+  TC-SU-2.2 step 6 tests; an answer without an update stays Success; no DownloadError event as chip emits.
+  One handler, one meaning of Reason (Core §11.20.7). Reversing: one line and its register row.
+- **D34** (U3) TC-SU-2.5 is pointed at the daemon's download directory by a case edit and a link the runner
+  sets, not by a daemon that downloads to `/tmp/test.bin`: the path is chip's app's default, not a requirement,
+  and the image is a `.part-*` file while it downloads. Reversing: drop the edit.
+- **D35** (U3) a family case that failed is recorded in the golden file (`failed`) by the update run and outranks
+  every Go-TH port; the page lists it and `TestCertifiabilityDocument` fails until it passes or is classified.
+  An update run with a red case therefore cannot be committed green. Reversing: drop the key.
 
 ## Owner-Entscheidungen
 
@@ -323,14 +332,15 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
 
 Measured in the CI runs, in no unit report and not classified; the coordinator decides:
 
-- **TC-SU-2.2 step 6 and TC-SU-2.5 step 3** failed in family run 50838531641 (job 156904564873), while the
-  status block shows SU 12 of 12 on the Go-TH ports: `matter_behaviour_findings.md` §Certification harness.
-  D28's rule does not catch it, because the golden file carries no failed case.
-- **`TestChipToolSuite/datamodel`** is red in both runs (jobs 156904564356, 157048262199) on
-  AmbientContextSensing (ep 19) and ThreadNetworkDiagnostics (ep 49): attributes with a provisional
-  conformance ("P, HA", "P, M") judged "disallowed" (`internal/chiptool/datamodel_test.go:407`). Whether the
-  check or the composition is wrong was not read.
-- **Runs still owed:** WEBRTCP/2.11 (case edit) and TC-CNET-4.23 over BLE (in-test commissioning).
+- **TC-SU-2.2 step 6 and TC-SU-2.5 step 3** failed in family run 50838531641: closed. 2.2 was the module (a
+  failed query reported Success, `BD-Spec-OTARequestor-QueryFailureReason`), 2.5 the case's fixed
+  `/tmp/test.bin` (case edit). Both cases passed in full in a local run of the harness image; the CI run is owed.
+  The guard gap beside them is closed too: an update run records a failed family case (`failed` in
+  `chip-cases.golden.json`), and a Go-TH port no longer covers it.
+- **`TestChipToolSuite/datamodel`** (AmbientContextSensing ep 19, ThreadNetworkDiagnostics ep 49): closed. The
+  check was wrong, not the composition: it read "P" as disallowed, where matter.js makes it optional under the
+  condition after it (`Conformance.ts:923-959` at `effbe2151`).
+- **Runs still owed:** SU, the chip-tool suite's data-model sweep, WEBRTCP/2.11 (case edit) and TC-CNET-4.23 over BLE (in-test commissioning).
 
 ## Nächste Welle
 

@@ -843,11 +843,9 @@ var chipFamilies = []family{
 	// FIFOs of the TH's provider, which step 8 starts with them
 	// (:1293-1303) and which creates both itself
 	// (examples/ota-provider-app/linux/main.cpp:423-430); otaArgs passes
-	// them on. Fixture run 50727187584 at 043d5633 ran SU/2.2 to step 4 and
-	// SU/2.5 to step 2; both stop where the requestor behaves as matter.js
-	// does and the case as chip's requestor does (fact note
-	// notes/reads/2026-12-21-chip-043d5633-u3-fact.md §4, §5; brief
-	// chip-image-lift-043d5633 decisions E4, E5).
+	// them on. What the two cases asked of the requestor where matter.js
+	// behaves otherwise is on the page (docs/certifiability.md, "Two SU
+	// cases decided …") and in by_design.md.
 	{
 		name: "SU",
 		// TC-SU-2.2 and 2.5 run without an exclude since the owner's
@@ -1074,9 +1072,9 @@ var chipFamilies = []family{
 	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
 	{
-		// TC-FAN-3.5 runs on chip's fan without OnOff (--device fan-no-onoff,
-		// TC_FAN_3_5.py:24-25) and never switches one on: it writes
-		// PercentSetting 50, reads PercentCurrent, sends Step Increase
+		// TC-FAN-3.5 runs on chip's fan without OnOff (ALL_DEVICES_APP with
+		// --device fan-no-onoff, TC_FAN_3_5.py:24-25) and never switches one
+		// on. It writes PercentSetting 50, reads PercentCurrent, sends Step Increase
 		// (:114-115) and expects PercentCurrent to rise (:119-121).
 		// The ceiling fan's OnOff is off at the start and holds the currents
 		// at zero (chip's ApplyOnOffToFan, LoggingFanDelegate.cpp:55-80 at

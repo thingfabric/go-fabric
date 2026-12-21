@@ -37,7 +37,7 @@ const (
 // once it is no longer provisional, so they keep their condition and make
 // the element optional at most, never mandatory. Mirrors matter.js
 // packages/model/src/aspects/Conformance.ts computeApplicability
-// (:923-962 at effbe2151; a bare "P" is optional, :989-990).
+// (:923-959 at effbe2151; a bare "P" is optional, :989-990).
 func evalConformance(expr string, features map[string]bool) conformance {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {

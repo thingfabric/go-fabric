@@ -432,7 +432,9 @@ const citecheckDriftRatchet = 362
 // 4903 with cert wave U4 (U6 findings): the fixed-header rules of
 // transport/message (MessageCodec.ts, cited at db91886c) re-ranged at
 // effbe2151 when they moved into CheckFixedHeader.
-const citecheckOffPinRatchet = 4903
+// 4902 with the OTA requestor's failed query: diagreport's citation of
+// matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
+const citecheckOffPinRatchet = 4902
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

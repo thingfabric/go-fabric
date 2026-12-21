@@ -553,28 +553,6 @@ environment matter; they failed on an IPv6-capable runner because the node
 did not answer an AAAA query for its own host name, and run unconditionally
 since that was fixed.
 
-### TC-SU-2.2 step 6, TC-SU-2.5 step 3 — failed in the family run, not classified
-
-Family run 50838531641 (2026-12-21, wave tip `7ed253b06`, job `core-su`),
-the first without the two exclusions. No later run covered the SU family
-and no later commit of the wave changed the requestor.
-
-- **TC-SU-2.2** passed steps 0-5, step 4 (the BDX idle window) among them,
-  and failed at step 6: "no StateTransition event with newState kIdle and
-  reason kFailure was found" (`TC_SU_2_2.py:1244`). The provider is gone
-  before the announcement; the daemon logged `matter.ota.provider_failed`
-  ("peer is no longer responding", after 52 s) and scheduled the next query
-  in 24 h. Which reason the event carried was not read.
-- **TC-SU-2.5** passed steps 0-2, step 2 (a new download after the failed
-  ApplyUpdateRequest) among them, and failed at step 3: "File was not
-  downloaded at /tmp/test.bin" (`TC_SU_2_5.py:748`). Whether the daemon or
-  the harness's file path is at fault was not read.
-
-Not judged: neither case has a class, and no reference was read for either
-step. The golden file records passes only, so `docs/certifiability.md`
-counts both cases as passed on their Go-TH ports (`TC-SU-2.2.test.ts`,
-`TC-SU-2.5.test.ts`). Route: read each step, then fix or classify.
-
 ### CHIP data model cross-check — class (ii)
 
 Differences where connectedhomeip's data model (the model the Python

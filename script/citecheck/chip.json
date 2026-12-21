@@ -1365,43 +1365,43 @@
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 383,
+      "line": 449,
       "citation": "description.cpp:108-143",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 385,
+      "line": 451,
       "citation": "impl/peerconnection.cpp:924-953",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 387,
+      "line": 453,
       "citation": "impl/icetransport.cpp:204-217",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 392,
+      "line": 458,
       "citation": "impl/peerconnection.cpp:1113-1122",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 396,
+      "line": 462,
       "citation": "description.cpp:1150-1160",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 400,
+      "line": 466,
       "citation": "description.cpp:290-360",
       "kind": "file not found"
     },
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
-      "line": 462,
+      "line": 528,
       "citation": "description.cpp:90",
       "kind": "file not found"
     },
@@ -1664,25 +1664,25 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 35,
+      "line": 36,
       "citation": "testdata/gen_pics.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 101,
+      "line": 109,
       "citation": "lib/test-descriptor.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 119,
+      "line": 129,
       "citation": "lib/test-descriptor.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 744,
+      "line": 681,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
@@ -1739,7 +1739,7 @@
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 837,
+      "line": 835,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
@@ -1898,25 +1898,25 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1176,
+      "line": 1178,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1246,
+      "line": 1248,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1270,
+      "line": 1272,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1273,
+      "line": 1275,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -2534,7 +2534,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 834,
+      "line": 837,
       "citation": "webrtc-provider-manager.cpp:618-629",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2545,7 +2545,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1282,
+      "line": 1285,
       "citation": "zone-manager.cpp:230-289",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2556,7 +2556,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1333,
+      "line": 1336,
       "citation": "zone-manager.cpp:169-228",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2589,7 +2589,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
       "tree": "connectedhomeip",
-      "line": 394,
+      "line": 460,
       "citation": "webrtc-provider-manager.cpp:502-517",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2600,7 +2600,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc_test.go",
       "tree": "connectedhomeip",
-      "line": 313,
+      "line": 324,
       "citation": "webrtc-provider-manager.cpp:618-629",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2930,7 +2930,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 793,
+      "line": 795,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2941,7 +2941,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 862,
+      "line": 858,
       "citation": "TC_SU_2_5.py:519-537",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2952,7 +2952,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1059,
+      "line": 1060,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2963,7 +2963,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1438,
+      "line": 1485,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
