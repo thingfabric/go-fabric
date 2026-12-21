@@ -444,7 +444,7 @@ func (f *fleet) washerOperation(ctx context.Context, cmd pipeCommand) error {
 // the oven's cavity here (TC-OVENOPSTATE-2.x drive it through the pipe,
 // TC_OpstateCommon.py:102 at 6170af84). It mirrors
 // AllClustersAppCommandHandler::OnOvenOperationalStateChange
-// (AllClustersCommandDelegate.cpp:995-1028 at 6170af84): Start and
+// (AllClustersCommandDelegate.cpp:995-1028 at 043d5633): Start and
 // Resume set Running, Pause sets Paused, Stop sets Stopped, each directly
 // on the cluster instance; OnFault raises the error of Param, or
 // UnableToCompleteOperation without one, through OnOperationalErrorDetected

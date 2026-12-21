@@ -29,7 +29,7 @@ import (
 )
 
 // TestSuggestionExpiresOnTheTimer pins the reference delegate's expiry
-// timer (thermostat-suggestions-delegate-impl.cpp:264-269 at 6170af84) and
+// timer (thermostat-suggestions-delegate-impl.cpp:264-269 at 043d5633) and
 // this server's removal of the expired suggestion when it fires: the list
 // empties and the current suggestion turns null, the active preset stays.
 func TestSuggestionExpiresOnTheTimer(t *testing.T) {
@@ -230,7 +230,7 @@ func TestSetpointOfTheOtherOccupancyIsNoOverride(t *testing.T) {
 
 // TestDeviceReasonsKeepTheThermostatOffTheSuggestion pins the device's own
 // reasons (the reference delegate's SetThermostatSuggestionNotFollowingReason,
-// thermostat-suggestions-delegate-impl.cpp:91-103 at 6170af84) and the hold
+// thermostat-suggestions-delegate-impl.cpp:91-103 at 043d5633) and the hold
 // the device reports itself: the reason is served while a suggestion is
 // current, the active preset stays, and the thermostat follows once both
 // are gone.

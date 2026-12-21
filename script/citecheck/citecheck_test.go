@@ -748,11 +748,11 @@ func TestOccurrencesLooseAndStrict(t *testing.T) {
 }
 
 func TestRunWithoutTheClone(t *testing.T) {
-	code, err := run(filepath.Join("..", ".."), filepath.Join(t.TempDir(), "none"), filepath.Join(t.TempDir(), "none"), t.TempDir(), "")
+	code, err := run(filepath.Join("..", ".."), filepath.Join(t.TempDir(), "none"), filepath.Join(t.TempDir(), "none"), "", t.TempDir(), "")
 	if code != 2 || err == nil {
 		t.Errorf("run without a clone = %d, %v; want exit 2", code, err)
 	}
-	if code, _ := run(t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir(), ""); code != 2 {
+	if code, _ := run(t.TempDir(), t.TempDir(), t.TempDir(), "", t.TempDir(), ""); code != 2 {
 		t.Errorf("run without parity/schema.json = %d, want 2", code)
 	}
 }
@@ -818,7 +818,7 @@ func TestCitecheckSecondTree(t *testing.T) {
 	good := fmt.Sprintf("package a\n\n// Mirrors matter.js Bar"+ts+":3.\n\n// After matterjs-server at %s, packages/ws-controller/src/Foo"+ts+":5.\n", sha[:8])
 	root := module(good)
 	out := t.TempDir()
-	if code, err := run(root, matter, server, out, ""); code != 0 {
+	if code, err := run(root, matter, server, "", out, ""); code != 0 {
 		t.Fatalf("run = %d, %v; want 0", code, err)
 	}
 	sum, err := os.ReadFile(filepath.Join(out, "summary.md"))
@@ -831,13 +831,13 @@ func TestCitecheckSecondTree(t *testing.T) {
 		}
 	}
 
-	if code, err := run(root, matter, filepath.Join(t.TempDir(), "none"), t.TempDir(), ""); code != 2 || err == nil {
+	if code, err := run(root, matter, filepath.Join(t.TempDir(), "none"), "", t.TempDir(), ""); code != 2 || err == nil {
 		t.Errorf("run without the matterjs-server clone = %d, %v; want exit 2", code, err)
 	}
 
 	noSha := module("package a\n\n// After matterjs-server, packages/ws-controller/src/Foo" + ts + ":5.\n")
 	out = t.TempDir()
-	if code, _ := run(noSha, matter, server, out, ""); code != 1 {
+	if code, _ := run(noSha, matter, server, "", out, ""); code != 1 {
 		t.Errorf("run with a matterjs-server citation naming no commit = %d, want 1", code)
 	}
 	if sum, _ := os.ReadFile(filepath.Join(out, "summary.md")); !strings.Contains(string(sum), errNoServerCommit) {
@@ -845,7 +845,7 @@ func TestCitecheckSecondTree(t *testing.T) {
 	}
 
 	wrongTree := module(fmt.Sprintf("package a\n\n// After matterjs-server at %s, packages/a/src/Bar"+ts+":3.\n", sha[:8]))
-	if code, _ := run(wrongTree, matter, server, t.TempDir(), ""); code != 1 {
+	if code, _ := run(wrongTree, matter, server, "", t.TempDir(), ""); code != 1 {
 		t.Errorf("a matter.js path cited as matterjs-server's = %d, want 1 (not found in the second tree)", code)
 	}
 }
@@ -907,7 +907,7 @@ func TestCitecheckOffPinCounts(t *testing.T) {
 		return root
 	}
 	dir := t.TempDir()
-	if code, err := run(module(true), matter, filepath.Join(t.TempDir(), "none"), dir, ""); code != 0 {
+	if code, err := run(module(true), matter, filepath.Join(t.TempDir(), "none"), "", dir, ""); code != 0 {
 		t.Fatalf("run = %d, %v; want 0: a bare part beyond the file is no hard error", code, err)
 	}
 	sum, err := os.ReadFile(filepath.Join(dir, "summary.md"))
@@ -924,7 +924,7 @@ func TestCitecheckOffPinCounts(t *testing.T) {
 		"| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 3 |",
 		"| … checked at another matter.js commit | 3 |",
 		"| … with a hard error at the commit it was checked at | 1 |",
-		"| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 2 |",
+		"| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2 |",
 		"| … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 1 |",
 		"| `645b267a` | 1 |",
 		"| **Hard errors** | 0 |",
@@ -938,7 +938,7 @@ func TestCitecheckOffPinCounts(t *testing.T) {
 	}
 
 	dir = t.TempDir()
-	if code, err := run(module(false), matter, filepath.Join(t.TempDir(), "none"), dir, ""); code != 0 {
+	if code, err := run(module(false), matter, filepath.Join(t.TempDir(), "none"), "", dir, ""); code != 0 {
 		t.Fatalf("run without a Makefile = %d, %v", code, err)
 	}
 	if sum, _ := os.ReadFile(filepath.Join(dir, "summary.md")); !strings.Contains(string(sum), "not measured: the Makefile names no CHIP_TEST_IMAGE_COMMIT") {
@@ -1044,7 +1044,7 @@ func TestCitecheckRegisters(t *testing.T) {
 	write("notes/other/unread.md", "Gone"+ts+":7 is outside the registers.\n")
 
 	out := t.TempDir()
-	if code, err := run(root, matter, filepath.Join(t.TempDir(), "none"), out, ""); code != 0 {
+	if code, err := run(root, matter, filepath.Join(t.TempDir(), "none"), "", out, ""); code != 0 {
 		t.Fatalf("run = %d, %v; want 0: a register's failure is not a hard error of the run", code, err)
 	}
 	data, err := os.ReadFile(filepath.Join(out, "registers.json"))
@@ -1113,3 +1113,160 @@ type nopWriteCloser struct{}
 
 func (nopWriteCloser) Write(p []byte) (int, error) { return len(p), nil }
 func (nopWriteCloser) Close() error                { return nil }
+
+// TestChipBoundPerFile: a Go file that cites connectedhomeip in one
+// sentence binds every chip file its prose names (certification wave F1),
+// also in a sentence without "chip"; a file of this repository, a file on
+// a line of code outside a literal and a file of a Go file without any
+// chip sentence are not bound. The names are spelt in pieces, so the
+// guard does not read them as this file's own.
+func TestChipBoundPerFile(t *testing.T) {
+	const cpp, py, jsn = ".c" + "pp", ".p" + "y", ".js" + "on"
+	root := t.TempDir()
+	files := map[string]string{
+		"a/a.go": "package a\n\n" +
+			"// As connectedhomeip's Bound" + cpp + ":10 at 043d5633.\n\n" +
+			"// The refusal follows Unkeyed" + cpp + ":20-24 at 043d5633.\n\n" +
+			"// The vectors are testdata/vectors" + jsn + ", ours.\n\n" +
+			"// The golden is chip-cases" + jsn + ".\n\n" +
+			"var x = m.Load(\"Lit" + py + "\") + Code" + py + "\n",
+		"a/testdata/vectors" + jsn: "{}",
+		"b/b.go":                   "package b\n\n// The refusal follows Other" + cpp + ":5.\n",
+	}
+	for name, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, ments, err := collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range ments {
+		if m.Kind == mentionChip {
+			got = append(got, fmt.Sprintf("%s:%d %s %v byFile=%v", m.File, m.Line, m.Text, m.Shas, m.ByFile))
+		}
+	}
+	sort.Strings(got)
+	want := []string{
+		"a/a.go:11 Lit" + py + " [] byFile=true",
+		"a/a.go:3 Bound" + cpp + ":10 [043d5633] byFile=false",
+		"a/a.go:5 Unkeyed" + cpp + ":20-24 [043d5633] byFile=true",
+		"a/a.go:9 chip-cases" + jsn + " [] byFile=true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("chip citations:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestCitecheckChipTree: chip citations are resolved and checked in a
+// connectedhomeip clone at the Makefile's harness commit — a line beyond
+// the file and a name away from the cited lines are counted (chip.json),
+// a file bound by the Go file that the tree lacks is dropped unless a chip
+// sentence names it, a citation at another chip commit is not checked —
+// and a clone without the harness commit is exit 2. Spelt in pieces, as
+// in TestCitecheckSecondTree.
+func TestCitecheckChipTree(t *testing.T) {
+	const cpp = ".c" + "pp"
+	body := strings.Repeat("// line\n", 34) + "void HandleFoo() {}\n" + strings.Repeat("// line\n", 5)
+	chip, harness := gitInit(t, map[string]string{"src/app/Foo" + cpp: body})
+	root := t.TempDir()
+	files := map[string]string{
+		"Makefile": "CHIP_TEST_IMAGE_COMMIT ?= " + harness + "\n",
+		"a.go": "package a\n\n" +
+			"// chip's Foo" + cpp + ":35 (`HandleFoo`) at " + harness[:8] + ".\n\n" +
+			"// chip's Foo" + cpp + ":2 (`HandleFoo`).\n\n" +
+			"// chip's Foo" + cpp + ":99.\n\n" +
+			"// chip: Short" + cpp + " is our name for it.\n\n" +
+			"// As Short" + cpp + ":1 says.\n\n" +
+			"// The vectors follow Gone" + cpp + ":3.\n\n" +
+			"// chip at 6170af84: Foo" + cpp + ":5.\n\n" +
+			"// The old server is Gone" + cpp + ":7 at 6170af84.\n",
+	}
+	for name, b := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(b), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, ments, err := collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := func(string) string { return "" }
+	kept, sum, err := checkChip(chip, readHarness(root), ments, none)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts []string
+	for _, m := range kept {
+		if m.Kind == mentionChip {
+			texts = append(texts, m.Text)
+		}
+	}
+	if slices.Contains(texts, "Gone"+cpp+":3") || !slices.Contains(texts, "Short"+cpp+":1") || !slices.Contains(texts, "Gone"+cpp+":7") {
+		t.Errorf("kept chip citations %q: want Gone:3 dropped, Short:1 and Gone:7 (a chip commit of the file) kept", texts)
+	}
+	if sum.dropped != 1 || sum.offHarness != 2 || sum.checked != 5 || sum.driftChecked != 2 || sum.noLine != 0 {
+		t.Errorf("summary %+v: want 1 dropped, 2 off the harness, 5 checked, 2 drift-checked", sum)
+	}
+	hard := make([]string, 0, len(sum.hard))
+	for _, h := range sum.hard {
+		hard = append(hard, h.Citation+" "+h.Kind)
+	}
+	wantHard := []string{"Foo" + cpp + ":99 " + errLine, "Short" + cpp + " " + errNotFound, "Short" + cpp + ":1 " + errNotFound}
+	sort.Strings(hard)
+	sort.Strings(wantHard)
+	if !slices.Equal(hard, wantHard) {
+		t.Errorf("chip hard errors %q, want %q", hard, wantHard)
+	}
+	if len(sum.drift) != 1 || sum.drift[0].Citation != "Foo"+cpp+":2" || sum.drift[0].Tree != chipTreeName || sum.drift[0].Nearest != 35 {
+		t.Errorf("chip drift %+v: want Foo:2 drifted, nearest 35", sum.drift)
+	}
+	other, _ := gitInit(t, map[string]string{"x": "y"})
+	if _, _, err := checkChip(other, harness, ments, none); !errors.Is(err, errEnv) {
+		t.Errorf("a clone without the harness commit: %v, want errEnv", err)
+	}
+	if _, s, err := checkChip("", harness, ments, none); err != nil || s.why == "" {
+		t.Errorf("no clone: %v, %+v; want the check skipped with its reason", err, s)
+	}
+}
+
+// The chip ratchets: chip.json's hard errors and drift at the harness
+// commit (certification wave F1). Not hard errors of the run; a rise needs
+// its justification in the commit, a drop lowers the ratchet in the same
+// commit.
+const (
+	citecheckChipHardRatchet  = 304
+	citecheckChipDriftRatchet = 112
+)
+
+func TestCitecheckChipOnRatchet(t *testing.T) {
+	data, err := os.ReadFile("chip.json")
+	if err != nil {
+		t.Fatalf("read the committed chip.json: %v (regenerate with make cite-report)", err)
+	}
+	var a chipArtefact
+	if err := json.Unmarshal(data, &a); err != nil {
+		t.Fatalf("chip.json does not parse: %v", err)
+	}
+	if len(a.Hard) != citecheckChipHardRatchet {
+		t.Errorf("chip.json lists %d chip hard errors, the ratchet is %d", len(a.Hard), citecheckChipHardRatchet)
+	}
+	if len(a.Drift) != citecheckChipDriftRatchet {
+		t.Errorf("chip.json lists %d drifted chip citations, the ratchet is %d", len(a.Drift), citecheckChipDriftRatchet)
+	}
+	sum, err := os.ReadFile("summary.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for row, n := range map[string]int{chipHardRow: len(a.Hard), chipDriftRow: len(a.Drift)} {
+		if !strings.Contains(string(sum), fmt.Sprintf("| %s | %d |", row, n)) {
+			t.Errorf("summary.md's %s row does not say %d, chip.json's count", row, n)
+		}
+	}
+}

@@ -81,7 +81,7 @@ var (
 	// :612-615).
 	ErrTariffUpdatePending = errors.New("energy: CommodityTariff: a delayed update is pending")
 	// ErrNoTime: the node has no time, the update and the sync need one
-	// (commodity-tariff-server.cpp:928-934 at 6170af84, CHIP_ERROR_INVALID_TIME).
+	// (commodity-tariff-server.cpp:928-934 at 043d5633, CHIP_ERROR_INVALID_TIME).
 	ErrNoTime = errors.New("energy: CommodityTariff: no valid time")
 )
 
@@ -167,7 +167,7 @@ type CommodityTariffConfig struct {
 	// inside a node too, ahead of the node's Matter time, as the
 	// energy-gateway app's TestTimeManager is the time the tariff reads
 	// (commodity-tariff/src/CommodityTariffEventTriggers.cpp:42-195 at
-	// 6170af84). The node's time stays untouched; false reads the node's
+	// 043d5633). The node's time stays untouched; false reads the node's
 	// time once attached (issue 445).
 	ClockDeclared bool
 	// SyncInterval is the time sync's period: every interval the server
