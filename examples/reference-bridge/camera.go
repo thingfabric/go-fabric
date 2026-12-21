@@ -88,20 +88,21 @@ import (
 // AvAnalysis cluster in the matter.js snapshot), so it is logged and
 // dropped.
 
-// The camera-app's capabilities (camera-device.h:41-88 at the pin).
+// The camera-app's capabilities (camera-device.h at 043d5633:
+// kMinResolutionHeight :55, kMinBitRateBps :65, kMaxBitRateBps :66).
 const (
 	camMaxContentBufferSize   uint32 = 4096
 	camMaxNetworkBandwidthBps uint32 = 128000000
 	camMaxConcurrentEncoders  uint8  = 1
 	camMaxEncodedPixelRate    uint32 = 248832000
-	camMinWidth, camMinHeight uint16 = 640, 480
+	camMinWidth, camMinHeight uint16 = 640, 360
 	cam720Width, cam720Height uint16 = 1280, 720
 	camMaxWidth, camMaxHeight uint16 = 1920, 1080
 	camSnapshotFrameRate      uint16 = 30
 	camMaxVideoFrameRate      uint16 = 120
 	cam60fps, cam30fps        uint16 = 60, 30
 	camMinVideoFrameRate      uint16 = 15
-	camMinBitRate             uint32 = 10000
+	camMinBitRate             uint32 = 500000
 	camMaxBitRate             uint32 = 2000000
 	camKeyFrameInterval       uint16 = 4000
 	camSpeakerMinLevel        uint8  = 1
@@ -328,7 +329,8 @@ func (c *demoCamera) build(ctx context.Context) error {
 	maxHDR := cam30fps
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: camMaxWidth, SensorHeight: camMaxHeight, MaxFps: camMaxVideoFrameRate, MaxHdrfps: &maxHDR}
 	minViewport := csdef.VideoResolutionStruct{Width: camMinWidth, Height: camMinHeight}
-	rdt := []csdef.RateDistortionTradeOffPointsStruct{{Codec: csdef.VideoCodecH264, Resolution: minViewport, MinBitRate: 10000}}
+	// The rate-distortion point at the minimum bit rate (camera-device.cpp:2498 at 043d5633).
+	rdt := []csdef.RateDistortionTradeOffPointsStruct{{Codec: csdef.VideoCodecH264, Resolution: minViewport, MinBitRate: camMinBitRate}}
 	audioCaps := csdef.AudioCapabilitiesStruct{
 		MaxNumberOfChannels:  camMaxChannelCount,
 		SupportedCodecs:      []csdef.AudioCodecEnum{csdef.AudioCodecOpus, csdef.AudioCodecAacLc},
@@ -646,7 +648,7 @@ type camSnapshotPort struct{ c *demoCamera }
 // checked, then a new stream with the next id (AddSnapshotStream).
 func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.SnapshotStreamStruct) (uint16, error) {
 	c := p.c
-	// InitializeSnapshotStreams' stream: JPEG, 30 fps, 640x480 to 1080p.
+	// InitializeSnapshotStreams' stream: JPEG, 30 fps, the minimum resolution to 1080p.
 	compatible := args.ImageCodec == csdef.ImageCodecJpeg && camSnapshotFrameRate <= args.FrameRate &&
 		camMinWidth <= args.MinResolution.Width && camMinHeight <= args.MinResolution.Height &&
 		camMaxWidth >= args.MaxResolution.Width && camMaxHeight >= args.MaxResolution.Height
@@ -1103,7 +1105,7 @@ func (p camPushPort) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bo
 // camPTZ is the camera-app's PTZ manager: a mechanical move completes two
 // seconds after it starts, as the camera-app's timer mimics the physical
 // movement (camera-avsettingsuserlevel-manager.cpp:75, :93, :111,
-// onTimerExpiry :300-306); a preset save or removal and a digital move
+// onTimerExpiry :338-344 at 043d5633); a preset save or removal and a digital move
 // take effect at once.
 type camPTZ struct{ c *demoCamera }
 
@@ -1134,22 +1136,43 @@ func (p camPTZ) MptzMoveToPreset(ctx context.Context, _ uint8, _ avdef.MPTZStruc
 func (camPTZ) MptzSavePreset(context.Context, uint8) error   { return nil }
 func (camPTZ) MptzRemovePreset(context.Context, uint8) error { return nil }
 
-// DptzSetViewport sets an allocated stream's viewport: no smaller than
-// the minimum viewport, no larger than the sensor, at the stream's aspect
-// ratio to two places, CONSTRAINT_ERROR otherwise
-// (camera-avsettingsuserlevel-manager.cpp:131-175).
+// camViewportLimits is the camera-app's GetViewportLimits
+// (camera-avsettingsuserlevel-manager.cpp:144-163 at 043d5633): the
+// smallest and largest viewport at a stream's aspect ratio, from the
+// minimum viewport and the sensor, in integer arithmetic with
+// ceil(a/b) as (a+b-1)/b.
+func camViewportLimits(stream csdef.VideoResolutionStruct) (minW, minH, maxW, maxH int) {
+	sw, sh := int(stream.Width), int(stream.Height)
+	ceil := func(a, b int) int { return (a + b - 1) / b }
+	minW = max(int(camMinWidth), ceil(int(camMinHeight)*sw, sh))
+	minH = ceil(minW*sh, sw)
+	maxW = min(int(camMaxWidth), int(camMaxHeight)*sw/sh)
+	maxH = ceil(maxW*sh, sw)
+	return min(minW, maxW), min(minH, maxH), maxW, maxH
+}
+
+// camAspect is the camera-app's aspect ratio to two places, in float.
+func camAspect(w, h uint16) float32 {
+	return float32(math.Floor(float64(float32(w)/float32(h)*100))) / 100
+}
+
+// DptzSetViewport sets an allocated stream's viewport: inside the
+// stream's viewport limits, at the stream's aspect ratio to two places,
+// CONSTRAINT_ERROR otherwise
+// (camera-avsettingsuserlevel-manager.cpp:167-214 at 043d5633; the size
+// check :180-190, the aspect check :194-206).
 func (p camPTZ) DptzSetViewport(_ context.Context, id uint16, vp avdef.ViewportStruct) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
-	ratio := func(w, h uint16) float32 { return float32(math.Floor(float64(float32(w)/float32(h)*100))) / 100 }
 	for i := range p.c.videos {
 		v := &p.c.videos[i]
 		if v.params.VideoStreamId == id && v.allocated {
 			w, h := vp.X2-vp.X1, vp.Y2-vp.Y1
-			if w < camMinWidth || h < camMinHeight || w > camMaxWidth || h > camMaxHeight {
+			minW, minH, maxW, maxH := camViewportLimits(v.params.MaxResolution)
+			if int(w) < minW || int(h) < minH || int(w) > maxW || int(h) > maxH {
 				return statusErr(contract.StatusConstraintError, "viewport %dx%d", w, h)
 			}
-			if ratio(w, h) != ratio(v.params.MaxResolution.Width, v.params.MaxResolution.Height) {
+			if camAspect(w, h) != camAspect(v.params.MaxResolution.Width, v.params.MaxResolution.Height) {
 				return statusErr(contract.StatusConstraintError, "viewport %dx%d has not the stream's aspect ratio", w, h)
 			}
 			v.viewport = vp
@@ -1160,11 +1183,14 @@ func (p camPTZ) DptzSetViewport(_ context.Context, id uint16, vp avdef.ViewportS
 }
 
 // DptzRelativeMove is the camera-app's DPTZRelativeMove
-// (camera-avsettingsuserlevel-manager.cpp:182-290): the deltas clamped at
-// the sensor's left and top edges, the zoom scaling the area by the
-// percentage at the viewport's aspect ratio, then no smaller than the
-// minimum viewport and no larger than the sensor — in its uint16
-// arithmetic.
+// (camera-avsettingsuserlevel-manager.cpp:216-311 at 043d5633), in its
+// int arithmetic: the size clamped to the viewport limits (:252-253),
+// the deltas added to the origin (:255-262), a zoom that shrinks the area
+// by the percentage for a positive delta and grows it for a negative one
+// (:272) at the stream's aspect ratio to two places, about the centre
+// (:264-292), then the origin clamped so the viewport stays on the sensor
+// with its size kept (:296-297). A stream not allocated is NOT_FOUND
+// (:309-310).
 func (p camPTZ) DptzRelativeMove(_ context.Context, req avdef.DptzRelativeMoveRequest) (avdef.ViewportStruct, error) {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -1173,49 +1199,37 @@ func (p camPTZ) DptzRelativeMove(_ context.Context, req avdef.DptzRelativeMoveRe
 		if v.params.VideoStreamId != req.VideoStreamId || !v.allocated {
 			continue
 		}
-		vp := v.viewport
-		move := func(lo, hi *uint16, d int16) {
-			if d == 0 {
-				return
-			}
-			m := func(edge uint16) uint16 {
-				if d < 0 && int(-d) > int(edge) {
-					return 0
-				}
-				return uint16(int(edge) + int(d)) //nolint:gosec // chip's uint16 arithmetic
-			}
-			*lo, *hi = m(*lo), m(*hi)
-		}
+		st := v.params.MaxResolution
+		minW, minH, maxW, maxH := camViewportLimits(st)
+		x1, y1 := int(v.viewport.X1), int(v.viewport.Y1)
+		width, height := int(v.viewport.X2)-x1, int(v.viewport.Y2)-y1
+		streamAR := camAspect(st.Width, st.Height)
+		width, height = min(max(width, minW), maxW), min(max(height, minH), maxH)
 		if req.DeltaX != nil {
-			move(&vp.X1, &vp.X2, *req.DeltaX)
+			x1 += int(*req.DeltaX)
 		}
 		if req.DeltaY != nil {
-			move(&vp.Y1, &vp.Y2, *req.DeltaY)
+			y1 += int(*req.DeltaY)
 		}
 		if req.ZoomDelta != nil && *req.ZoomDelta != 0 {
 			z := int(*req.ZoomDelta)
-			w, h := vp.X2-vp.X1, vp.Y2-vp.Y1
-			size := uint32(w) * uint32(h)
-			delta := size * uint32(max(z, -z)) / 100 //nolint:gosec // |z| ≤ 100
-			newSize := size + delta
+			orig := uint32(width) * uint32(height) //nolint:gosec // the limits keep both inside the sensor
+			d := orig * uint32(max(z, -z)) / 100   //nolint:gosec // |z| ≤ 100
+			area := orig - d
 			if z < 0 {
-				newSize = size - delta
+				area = orig + d
 			}
-			if minSize := uint32(camMinWidth) * uint32(camMinHeight); newSize < minSize {
-				newSize = minSize
-			}
-			ar := math.Floor(float64(float32(w)/float32(h)*100)) / 100
-			nw := uint16(math.Round(math.Sqrt(float64(newSize) * ar)))
-			nh := uint16(float64(nw) / ar)
-			vp.X1, vp.X2 = vp.X1-(nw-w), vp.X2+(nw-w)
-			vp.Y1, vp.Y2 = vp.Y1-(nh-h), vp.Y2+(nh-h)
+			newW := int(math.Round(float64(float32(math.Sqrt(float64(float32(area) * streamAR))))))
+			newH := int(float32(newW) / streamAR)
+			newW, newH = min(max(newW, minW), maxW), min(max(newH, minH), maxH)
+			cx, cy := x1+width/2, y1+height/2
+			x1, y1 = cx-newW/2, cy-newH/2
+			width, height = newW, newH
 		}
-		// The bounds compare in int, as C++ promotes the uint16 operands.
-		if int(vp.X2)-int(vp.X1) < int(camMinWidth) || int(vp.Y2)-int(vp.Y1) < int(camMinHeight) {
-			vp.X2, vp.Y2 = vp.X1+camMinWidth, vp.Y1+camMinHeight
-		}
-		if int(vp.X2)-int(vp.X1) > int(camMaxWidth) || int(vp.Y2)-int(vp.Y1) > int(camMaxHeight) {
-			vp = avdef.ViewportStruct{X1: 0, Y1: 0, X2: camMaxWidth - 1, Y2: camMaxHeight - 1}
+		x1 = min(max(x1, 0), int(camMaxWidth)-width)
+		y1 = min(max(y1, 0), int(camMaxHeight)-height)
+		vp := avdef.ViewportStruct{
+			X1: uint16(x1), Y1: uint16(y1), X2: uint16(x1 + width), Y2: uint16(y1 + height), //nolint:gosec // clamped to the sensor
 		}
 		v.viewport = vp
 		return vp, nil

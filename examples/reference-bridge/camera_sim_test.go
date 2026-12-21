@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"math"
 	"runtime"
 	"slices"
 	"sync"
@@ -117,7 +118,7 @@ func wantStatus(t *testing.T, what string, err error, want contract.Status) {
 }
 
 // simVideoRequest asks for a stream inside the camera-app's stream 1
-// (640x480 to 720p, 15 to 60 fps; camera-device.cpp InitializeVideoStreams).
+// (640x360 to 720p, 15 to 60 fps; camera-device.cpp InitializeVideoStreams).
 func simVideoRequest() csdef.VideoStreamAllocateRequest {
 	off := false
 	return csdef.VideoStreamAllocateRequest{
@@ -224,7 +225,7 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	snap := csdef.SnapshotStreamAllocateRequest{
 		WatermarkEnabled: &off, OsdEnabled: &off,
 		ImageCodec: csdef.ImageCodecJpeg, MaxFrameRate: camSnapshotFrameRate, Quality: 90,
-		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480},
+		MinResolution: csdef.VideoResolutionStruct{Width: camMinWidth, Height: camMinHeight}, MaxResolution: csdef.VideoResolutionStruct{Width: camMinWidth, Height: camMinHeight},
 	}
 	resp, status = simInvoke(avsm, csdef.CmdSnapshotStreamAllocate, snap)
 	if status != contract.StatusSuccess || resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId != 1 {
@@ -856,10 +857,11 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 	}
 	ptz := camPTZ{c}
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp:131-180 at 6170af84:
-	// no smaller than the minimum viewport, no larger than the sensor, at
-	// the stream's aspect ratio to two places; an unallocated stream is
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp:167-214 at 043d5633:
+	// inside the stream's viewport limits (:180-190), at the stream's
+	// aspect ratio to two places (:194-206); an unallocated stream is
 	// NOT_FOUND.
+	wantStatus(t, "a 630x354 viewport under the limits", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 630, Y2: 354}), contract.StatusConstraintError)
 	wantStatus(t, "a 100x100 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 100, Y2: 100}), contract.StatusConstraintError)
 	wantStatus(t, "a 2000x1200 viewport", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 2000, Y2: 1200}), contract.StatusConstraintError)
 	wantStatus(t, "a 4:3 viewport on a 16:9 stream", ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X2: 640, Y2: 480}), contract.StatusConstraintError)
@@ -869,40 +871,191 @@ func TestCameraSimDigitalPTZ(t *testing.T) {
 		t.Fatalf("DPTZSetViewport 1280x720: %v", status)
 	}
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp:182-290 at 6170af84,
-	// in its uint16 arithmetic: a move, each edge clamped at the left and
-	// top of the sensor (:198-229); a zoom out that scales the area at the
-	// viewport's aspect ratio to two places and is then raised to the
-	// minimum viewport from x1, y1 (:231-271); a zoom in past the sensor
-	// that resets the viewport to the sensor (:273-281).
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp:216-311 at 043d5633:
+	// a stream not allocated is NOT_FOUND (:309-310).
 	i16 := func(v int16) *int16 { return &v }
-	i8 := func(v int8) *int8 { return &v }
-	steps := []struct {
-		name string
-		req  avdef.DptzRelativeMoveRequest
-		want avdef.ViewportStruct
-	}{
-		{"a move right and down", avdef.DptzRelativeMoveRequest{DeltaX: i16(100), DeltaY: i16(50)}, avdef.ViewportStruct{X1: 100, Y1: 50, X2: 1380, Y2: 770}},
-		{"a move past the left edge", avdef.DptzRelativeMoveRequest{DeltaX: i16(-200), DeltaY: i16(0)}, avdef.ViewportStruct{X1: 0, Y1: 50, X2: 1180, Y2: 770}},
-		{"a 50 % zoom out", avdef.DptzRelativeMoveRequest{ZoomDelta: i8(-50)}, avdef.ViewportStruct{X1: 348, Y1: 260, X2: 988, Y2: 740}},
-		{"a 100 % zoom in", avdef.DptzRelativeMoveRequest{ZoomDelta: i8(100)}, avdef.ViewportStruct{X1: 84, Y1: 61, X2: 1252, Y2: 939}},
-	}
-	for _, s := range steps {
-		s.req.VideoStreamId = 1
-		got, err := ptz.DptzRelativeMove(ctx, s.req)
-		if err != nil || got != s.want {
-			t.Fatalf("%s: %+v, %v; want %+v", s.name, got, err, s.want)
-		}
-	}
-	if err := ptz.DptzSetViewport(ctx, 1, avdef.ViewportStruct{X1: 600, Y1: 400, X2: 1880, Y2: 1120}); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := ptz.DptzRelativeMove(ctx, avdef.DptzRelativeMoveRequest{VideoStreamId: 1, ZoomDelta: i8(100)}); err != nil ||
-		got != (avdef.ViewportStruct{X2: camMaxWidth - 1, Y2: camMaxHeight - 1}) {
-		t.Fatalf("a zoom in past the sensor: %+v, %v; want the sensor", got, err)
-	}
 	_, err := ptz.DptzRelativeMove(ctx, avdef.DptzRelativeMoveRequest{VideoStreamId: 2, DeltaX: i16(1)})
 	wantStatus(t, "a relative move of stream 2", err, contract.StatusNotFound)
+}
+
+// TestCameraSimViewportLimits: the camera-app's GetViewportLimits
+// (camera-avsettingsuserlevel-manager.cpp:144-163 at 043d5633) for the
+// stream sizes the AVSUM/2.8 fact note computed
+// (notes/reads/2026-12-21-avsum28-fact.md §5 item 5).
+func TestCameraSimViewportLimits(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		stream                 csdef.VideoResolutionStruct
+		minW, minH, maxW, maxH int
+	}{
+		{csdef.VideoResolutionStruct{Width: 1920, Height: 1080}, 640, 360, 1920, 1080},
+		{csdef.VideoResolutionStruct{Width: 1280, Height: 720}, 640, 360, 1920, 1080},
+	} {
+		minW, minH, maxW, maxH := camViewportLimits(tc.stream)
+		if minW != tc.minW || minH != tc.minH || maxW != tc.maxW || maxH != tc.maxH {
+			t.Errorf("limits of %dx%d = %dx%d..%dx%d, want %dx%d..%dx%d", tc.stream.Width, tc.stream.Height,
+				minW, minH, maxW, maxH, tc.minW, tc.minH, tc.maxW, tc.maxH)
+		}
+	}
+}
+
+// TestCameraSimAVSUM28 runs the sequence of chip
+// src/python_testing/TC_AVSUM_2_8.py at 043d5633 through the server
+// against the camera-app's DPTZRelativeMove, with its assertions, and
+// pins the viewports the AVSUM/2.8 fact note computed
+// (notes/reads/2026-12-21-avsum28-fact.md §5 item 5) for a stream of
+// 1080p and one of 720p.
+func TestCameraSimAVSUM28(t *testing.T) {
+	t.Parallel()
+	vp := func(x1, y1, x2, y2 uint16) avdef.ViewportStruct {
+		return avdef.ViewportStruct{X1: x1, Y1: y1, X2: x2, Y2: y2}
+	}
+	for _, tc := range []struct {
+		name                        string
+		maxRes                      csdef.VideoResolutionStruct
+		id                          uint16
+		step5, step7, step9, step15 avdef.ViewportStruct
+		step16, step18, step21      avdef.ViewportStruct
+	}{
+		{
+			"1080p stream",
+			csdef.VideoResolutionStruct{Width: 1920, Height: 1080},
+			3,
+			vp(960, 0, 1920, 540), vp(0, 0, 960, 540), vp(960, 540, 1920, 1080), vp(100, 100, 1060, 640),
+			vp(1120, 630, 1760, 990), vp(0, 0, 1920, 1080), vp(0, 0, 1920, 1080),
+		},
+		{
+			"720p stream",
+			csdef.VideoResolutionStruct{Width: 1280, Height: 720},
+			1,
+			vp(1280, 0, 1920, 360), vp(0, 0, 640, 360), vp(1280, 720, 1920, 1080), vp(100, 100, 740, 460),
+			vp(1280, 720, 1920, 1080), vp(0, 0, 1920, 1080), vp(0, 0, 1920, 1080),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, _, _ := simCamera(t, cameraOptions{})
+			ctx := context.Background()
+			avsum := c.camera.CameraAvSettingsUserLevelManagement()
+			sw, sh := int(camMaxWidth), int(camMaxHeight)
+			i16 := func(v int) *int16 { n := int16(v); return &n } //nolint:gosec // the case's deltas fit
+			i8 := func(v int8) *int8 { return &v }
+			move := func(step string, req avdef.DptzRelativeMoveRequest, want contract.Status) {
+				t.Helper()
+				if _, status := simInvoke(avsum.Underlying(), avdef.CmdDptzRelativeMove, req); status != want {
+					t.Fatalf("step %s: DPTZRelativeMove %+v: %v, want %v", step, req, status, want)
+				}
+			}
+			viewport := func() avdef.ViewportStruct {
+				for _, s := range avsum.Get(ctx).DptzStreams {
+					if s.VideoStreamId == tc.id {
+						return s.Viewport
+					}
+				}
+				t.Fatalf("stream %d not in DPTZStreams", tc.id)
+				return avdef.ViewportStruct{}
+			}
+			at := func(step string, want avdef.ViewportStruct) {
+				t.Helper()
+				if got := viewport(); got != want {
+					t.Fatalf("step %s: viewport %+v, want %+v", step, got, want)
+				}
+			}
+
+			// Step 2 (:99-103): an unknown stream.
+			move("2", avdef.DptzRelativeMoveRequest{VideoStreamId: 5, ZoomDelta: i8(50)}, contract.StatusNotFound)
+			// Step 3 (:107): allocate.
+			req := simVideoRequest()
+			req.MaxResolution = tc.maxRes
+			resp, status := simInvoke(c.camera.CameraAvStreamManagement().Underlying(), csdef.CmdVideoStreamAllocate, req)
+			if status != contract.StatusSuccess {
+				t.Fatalf("VideoStreamAllocate: %v", status)
+			}
+			if id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId; id != tc.id {
+				t.Fatalf("allocated stream %d, want %d", id, tc.id)
+			}
+			// Step 4 (:111): a zoom delta out of range.
+			move("4", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(101)}, contract.StatusConstraintError)
+
+			// Step 5 (:117-137): the viewport at the top right, half the
+			// stream's width, no smaller than the minimum viewport.
+			st, mw, mh := tc.maxRes, int(camMinWidth), int(camMinHeight)
+			w := max(int(st.Width)/2, mw)
+			h := int(math.Round(float64(w) * float64(st.Height) / float64(st.Width)))
+			if h < mh {
+				h = mh
+				w = int(math.Round(float64(h) * float64(st.Width) / float64(st.Height)))
+			}
+			start := vp(uint16(sw-w), 0, uint16(sw), uint16(h)) //nolint:gosec // inside the sensor
+			if _, status := simInvoke(avsum.Underlying(), avdef.CmdDptzSetViewport,
+				avdef.DptzSetViewportRequest{VideoStreamId: tc.id, Viewport: start}); status != contract.StatusSuccess {
+				t.Fatalf("step 5: DPTZSetViewport %+v: %v", start, status)
+			}
+			at("5", tc.step5)
+
+			// Steps 6-10 (:141-170): a move past an edge pins the
+			// viewport there with its size kept.
+			move("6", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-2 * (sw - w)), DeltaY: i16(-2 * h)}, contract.StatusSuccess)
+			at("7", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
+			at("7 (fact note)", tc.step7)
+			move("8", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(sw), DeltaY: i16(sh)}, contract.StatusSuccess)
+			at("9", vp(uint16(sw-w), uint16(sh-h), uint16(sw), uint16(sh))) //nolint:gosec // inside the sensor
+			at("9 (fact note)", tc.step9)
+			move("10", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-sw), DeltaY: i16(-sh)}, contract.StatusSuccess)
+			at("10", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
+
+			// Steps 11-15 (:173-195): a move inside the sensor shifts it.
+			prev := viewport()
+			dx := min(100, sw-int(prev.X2))
+			move("11", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx)}, contract.StatusSuccess)
+			at("13", vp(prev.X1+uint16(dx), prev.Y1, prev.X2+uint16(dx), prev.Y2)) //nolint:gosec // dx ≤ 100
+			prev = viewport()
+			dy := min(100, sh-int(prev.Y2))
+			move("14", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaY: i16(dy)}, contract.StatusSuccess)
+			at("15", vp(prev.X1, prev.Y1+uint16(dy), prev.X2, prev.Y2+uint16(dy))) //nolint:gosec // dy ≤ 100
+			at("15 (fact note)", tc.step15)
+
+			// Steps 16-17 (:201-222): to the bottom right, then a full
+			// zoom in, inside the sensor and no smaller than the minimum
+			// viewport; a second one changes nothing.
+			prev = viewport()
+			move("16", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(sw - int(prev.X2)), DeltaY: i16(sh - int(prev.Y2))}, contract.StatusSuccess)
+			move("16", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(100)}, contract.StatusSuccess)
+			in := viewport()
+			if int(in.X2-in.X1) < mw || int(in.Y2-in.Y1) < mh || int(in.X2) > sw || int(in.Y2) > sh {
+				t.Fatalf("step 16: viewport %+v", in)
+			}
+			at("16 (fact note)", tc.step16)
+			move("17", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(100)}, contract.StatusSuccess)
+			at("17", in)
+
+			// Step 18 (:227-242): full zooms out, at most 20, until the
+			// viewport stops changing, then the sensor's width or height.
+			out, stable := viewport(), false
+			for range 20 {
+				move("18", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(-100)}, contract.StatusSuccess)
+				next := viewport()
+				if next == out {
+					stable = true
+					break
+				}
+				out = next
+			}
+			if !stable || (int(out.X2-out.X1) != sw && int(out.Y2-out.Y1) != sh) || int(out.X2) > sw || int(out.Y2) > sh {
+				t.Fatalf("step 18: viewport %+v, stable %v", out, stable)
+			}
+			at("18 (fact note)", tc.step18)
+
+			// Steps 19-21 (:249-264): a tenth of the sensor, the origin
+			// clamped to the sensor, the size kept.
+			dx, dy = sw/10, sh/10
+			move("19", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx), DeltaY: i16(dy)}, contract.StatusSuccess)
+			ow, oh := int(out.X2-out.X1), int(out.Y2-out.Y1)
+			x1, y1 := min(int(out.X1)+dx, sw-ow), min(int(out.Y1)+dy, sh-oh)
+			at("21", vp(uint16(x1), uint16(y1), uint16(x1+ow), uint16(y1+oh))) //nolint:gosec // inside the sensor
+			at("21 (fact note)", tc.step21)
+		})
+	}
 }
 
 // simZone creates a triangle zone through the server.
