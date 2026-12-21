@@ -283,6 +283,20 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   block left to the run). Go-TH ports DGSW/3.2, CHANNEL/5.8, DGTHREAD/3.4 added in U3. Measured after the change: no case changes
   class at today's golden (U3 had misread `steps` as total; SU/2.2 passed 4 of 8 steps) — the rule guards
   the future, a negative control showed the test reacts. Cost: none.
+- **D29** (U3 run 50838531641, Q1) cases that commission themselves are taken from the test descriptor's
+  `startUncommissioned`, as matter.js's runner does, instead of hand entries in the family table's
+  `uncommissioned` map; ICDB's entries removed. Other rows keep the map until the next wave reads each against
+  the descriptor (one source, not two). Cost of reversing: re-add the entries.
+- **D30** (U3) SetTimeZone with more than two entries answers RESOURCE_EXHAUSTED as chip does (a clustergen
+  relaxation; the feature is Ahead of matter.js, chip is the authority); BD-chip-TimeSynchronization-Features
+  amended. Cost: drop the relaxation row, regenerate.
+- **D31** (U3) the camera sim answers SolicitOffer with an Offer as chip's camera-app does; FAN/3.5 runs on
+  the air purifier (the case's CI subject has no OnOff) instead of changing the ceiling fan's OnOff gate;
+  ACS/2.1 class (c) pending Fable's verdict; TC-CNET-4.23 stays a BLE pass row, the leg now prints both
+  verdicts so the next run decides fix or (c). A fixed case without a measurement stays unclassified (no
+  guessed class).
+- **D32** (U3 Q3) saveGolden writes without HTML escaping, as the committed golden file and prefixes_test.go
+  do, so an update run moves only the entries that changed. Cost: none.
 
 ## Owner-Entscheidungen
 
