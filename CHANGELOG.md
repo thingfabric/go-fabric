@@ -21,6 +21,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `transition`: `Transition.OnEnd` (runs on reach, cancel, replace and Stop), `Engine.Command` (a command scope with `Start`, `Cancel`, `CancelAll`, `Conclude`) and `Engine.ReportNow`.
 - `client/interaction`: `WriteStatus.Received` (also on `controller/client.WriteStatus`), false for an ADD the client did not send because its list's REPLACE failed.
 - `transport/btp`: `MinimumBTPSegmentSize` (6).
+- `transport/message`: `CheckFixedHeader`, the rules of a message header its first four bytes decide (version, session type, control flag, destination and source presence), which `UnmarshalHeader` applies first and a group receiver applies before any key.
 - `modebase`: `Config.Logger`.
 - `transition`: `Engine.Mark`, `Engine.CancelAllAt` and `Engine.TryCancelAllAt`, a cancel bound to what ran at a mark: it ends no transition a later command started, and nothing after `Close`.
 - `onoff`: `Server.Switch(ctx, on)` runs the On or Off command's logic whatever the features, as matter.js's `OnOffServer.on()` and `off()` methods; the device layer falls back to it for a "with On/Off" LevelControl command on an OFFONLY server.
