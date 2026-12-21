@@ -228,6 +228,19 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   command responses unfiltered (U0(f) covers the attributes only). Exclusions of TLSCERT/2.2, 2.9 in
   `families_table_test.go:1220-1221` → U3 drops them at the fixture run and classifies what the run shows.
 
+- **D17** (U7) the reachability job's "lost runner" was the analyzer's live heap (16.4 GB peak, measured;
+  `Killed` after "RTA complete" in job 156713546944) → fixed in the tool (RTA without a call graph, `rtaEdges`;
+  10.3 GB, inventory byte-identical), no runner change, no retry-on-loss; an equivalence test pins `rtaEdges`
+  against x/tools' graph walk. Cost of reversing: one commit.
+- **D18** (U2) D-U2-1..7 accepted: NTPS not declared (no NTP server); ACS as HostServer on the Hall Motion
+  OccupancySensor (0x0150 absent from the snapshot); WIFINM on a simulated border router without radio; no
+  PowerTopology on the PowerSource endpoint; camera battery PowerSource on the root (the cases read ep 0);
+  `node.Config.HeapWatermarks bool` instead of a host reporter (the watermark must come from the node's own
+  heap reading); Cooktop/CookSurface carry OFFONLY and TL. Cost: per item one composition change.
+- **D19** (U2 Q1) `node.BasicInformation` gains ProductAppearance (public API addition) for BINFO/3.1.
+  (Q2) FAN/4.1 Fan↔OnOff coupling → Fable read, then U4. (Q3) ACS's provisional features flagged by DESC/IDM →
+  decided when the run shows it.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
