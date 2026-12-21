@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package node_test
+
+import (
+	"bytes"
+	"context"
+	"testing"
+
+	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
+)
+
+// TestFabricUpdateMovesTheGroupSenderToTheNewNodeID: after an UpdateNOC
+// whose NOC carries another node id (the fabric row rewritten, then the
+// node's fabric-updated hook), a group sender made before it sends as the
+// new node id. matter.js resolves the session's fabric, and with it the
+// node id, through the fabric manager on every read
+// (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at
+// effbe2151).
+func TestFabricUpdateMovesTheGroupSenderToTheNewNodeID(t *testing.T) {
+	t.Parallel()
+	ctx := parityCtx(t)
+	site := tcpSite(t)
+	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}}})
+	n := p.Device.Node()
+	idx := oneFabric(t, p.Device).FabricIndex
+	st := n.Store()
+	if err := st.UpsertGroupKeySet(ctx, store.GroupKeySet{FabricIndex: idx, GroupKeySetID: 0x0042, EpochKey0: bytes.Repeat([]byte{0x5C}, 16), EpochStart0: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: 0x0101, GroupKeySetID: 0x0042}); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Groups().Reload(ctx, idx); err != nil {
+		t.Fatal(err)
+	}
+	s, err := n.Groups().Sender(ctx, idx, 0x0101)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newID := s.NodeID() + 1
+	if err := st.UpdateFabricNodeID(ctx, idx, newID); err != nil {
+		t.Fatal(err)
+	}
+	node.FabricUpdated(ctx, n, idx)
+	if got := s.NodeID(); got != newID {
+		t.Fatalf("group sender node id %#x after the update, want %#x", got, newID)
+	}
+}

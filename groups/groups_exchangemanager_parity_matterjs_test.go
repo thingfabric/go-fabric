@@ -299,6 +299,40 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		})
 	}
 
+	t.Run("sends as the current node ID through an exchange opened before the fabric's node ID changed", func(t *testing.T) {
+		t.Parallel()
+		// ExchangeManagerTest.ts:812-838 at effbe2151: a sender made
+		// before an UpdateNOC with a new node id (store row rewritten,
+		// the node reloading the fabric) sends as the new one, and a
+		// received message names it as the local node.
+		m, st, tr := secureSessionGroupFabric(t)
+		s, err := m.Sender(ctx, 1, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.mu.Lock()
+		rec := st.fabrics[1]
+		rec.NodeID = 2
+		st.fabrics[1] = rec
+		st.mu.Unlock()
+		if err := m.Reload(ctx, 1); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.NodeID(); got != 2 {
+			t.Fatalf("Sender.NodeID = %d, want 2", got)
+		}
+		if err := s.Send(ctx, []byte{0x15}, 0x0001, 0x05); err != nil {
+			t.Fatal(err)
+		}
+		msg, err := m.Decode(ctx, tr.last(t).payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if msg.SourceNodeID != 2 || msg.LocalNodeID != 2 {
+			t.Fatalf("source node %d, local node %d; want 2 for both", msg.SourceNodeID, msg.LocalNodeID)
+		}
+	})
+
 	t.Run("tries the keys of a privacy group message with message extensions", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)
