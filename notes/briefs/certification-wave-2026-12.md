@@ -203,6 +203,16 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   re-sums the testparity ratchets. Reason: five full `make ci` runs in parallel cost hours of CPU and say
   nothing the integrated run does not. Cost: a conflict found at merge instead of in the agent.
 
+- **D9** (U1 question) citecheck resolves chip names against the harness tree → yes, from the source the
+  ci-net chip guards already use; not-chip names drop out, chip line drift becomes measurable, ratcheted at
+  the measured values (no failure on existing drift in this wave). Alternative: count only (77 false
+  positives, drift invisible). Reason: a citation the guard cannot check is a convention, not a measurement.
+  Cost of reversing: the resolver is one function.
+- **D10** (U1 question) the 94 newly bound `6170af84` labels → relabelled to 043d5633 only where the file is
+  byte-identical at both commits (lift rule D1); the rest listed. Cost: none.
+- **D11** (F6 agent) `Evaluate`'s Orphan check shares `keepsCovered` and had the same defect → fixed with it,
+  so `Evaluate` and `PlanRemoval` agree. Cost: one line.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
