@@ -92,7 +92,7 @@ random at each start unless `--pbkdf-salt` names one.
 | 5 | ModeSelect `0x0027` | `demoSelector`, the host port behind `cluster/modeselect` (ModeSelect `0x0050`) |
 | 6 | Speaker `0x0022` | `dimmer`, the host port behind `cluster/levelcontrol` (LevelControl `0x0008`), with the default OnOff its "with On/Off" commands drive |
 | 7 | ColorTemperatureLight `0x010C` | the same `dimmer` with the Lighting surface (`fleet_lighting.go`): the default LT OnOff, the module's LevelControl extended by the LT attributes, `cluster/light` ColorControl |
-| 8 | Fan `0x002B` | `demoFan`, host port of `cluster/fan` (MultiSpeed, Auto, Step) |
+| 8 | Fan `0x002B` | `demoFan`, host port of `cluster/fan` (MultiSpeed, Auto, Step, Rocking) plus OnOff, which powers the motor: Off zeroes PercentCurrent and SpeedCurrent and keeps the settings, On restores the currents (the coupling is the daemon's, as in chip's example app; TC-FAN-4.1) |
 | 9, 10 | SmokeCoAlarm `0x0076` | `demoSmokeAlarm`, host port of `cluster/alarm` with every optional attribute; its battery is the PowerSource part (10) |
 | 11 | Pump `0x0303` | `demoPump`: the default OnOff, `cluster/pump`, and a FlowMeasurement |
 | 12 | FlowSensor `0x0306` | a `demoReading` (`fleet_sensors.go`) |
@@ -101,11 +101,15 @@ random at each start unless `--pbkdf-salt` names one.
 | 15 | Thermostat `0x0301` | `cluster/thermo` Thermostat and ThermostatUserInterfaceConfiguration |
 | 16 | WindowCovering `0x0202` | `cluster/cover` |
 | 17 | DoorLock `0x000A` | `demoLock`, host port of `cluster/lock` |
-| 18-20 | Humidity, Occupancy, Contact sensors | `demoReading` / `demoBinary` measurement sources; the contact sensor adds BooleanStateConfiguration |
+| 18-20 | Humidity, Occupancy, Contact sensors | `demoReading` / `demoBinary` measurement sources; the contact sensor adds BooleanStateConfiguration, the occupancy sensor AmbientContextSensing (`cluster/sensing`, HA, OC, OI, AUD; `fleet_acs.go`) |
 | 21 | GenericSwitch `0x000F` | `demoButton`, a momentary press source with long-press |
 | 22 | AirPurifier `0x002D` | `demoAirPurifier`: the fan's FanControl plus `cluster/filter` HEPA and activated-carbon filter monitoring |
 | 23 | Closure `0x0230` | `demoGarage`: `cluster/closure` ClosureControl (Positioning, Ventilation) with a simulated drive (`fleet_closure.go`) |
 | 39 | ClosurePanel `0x0231` | `demoPanel`: `cluster/closure` ClosureDimension as connectedhomeip's closure-app panel serves it, with its simulated motion (`fleet_closure.go`) |
+| 45 | LightSensor `0x0106` | a `demoReading` in lux: IlluminanceMeasurement (`fleet_cert.go`) |
+| 46 | PressureSensor `0x0305` | a `demoReading` in kPa: PressureMeasurement without Extended (`fleet_cert.go`) |
+| 47, 48 | Cooktop `0x0078` | `demoCooktop`: OnOff with OffOnly, and its zone, a CookSurface part (48) with TemperatureControl TemperatureLevel (`fleet_kitchen.go`) |
+| 49 | NetworkInfrastructureManager `0x0090` | `demoNetworkManager`: `cluster/netinfra` WiFiNetworkManagement with the shared network's credentials and ThreadNetworkDirectory; ThreadBorderRouterManagement and ThreadNetworkDiagnostics on a simulated border router with no radio (`fleet_nim.go`) |
 
 The root endpoint carries the node's own clusters, TimeSynchronization,
 DiagnosticLogs and the OTA requestor among them — the node builds them
@@ -132,8 +136,13 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   `SetBooleanState`, `SetOccupancy`, `OperationalStateChange`,
   `ErrorEvent`, `Docked`, `Reset`, `ChargerFound`, `Charging`, `Charged`,
   `UserIntentCommissioningStart` (opens the node's own commissioning
-  window, see `--custom-flow`), plus this fleet's own (`SetSensorValue`,
-  `SetLocalTemperature`, `SetLockJammed`, `PumpEvent`, …). The CHIP Python
+  window, see `--custom-flow`), `ModeChange` (the dishwasher's
+  `ToggleFailTransition`, after CHIP's all-clusters app), the ambient
+  context sensor's `SetAmbientContextSupport`, `AddAmbientContextDetect`
+  and `SetObjectCount` (after CHIP's all-devices app; `fleet_acs.go`),
+  plus this fleet's own (`SetSensorValue` — `humidity`, `flow`,
+  `illuminance`, `pressure` —, `SetLocalTemperature`, `SetLockJammed`,
+  `PumpEvent`, …). The CHIP Python
   certification cases drive a device through exactly this pipe. The pipe
   is owner- and group-writable only (0660); a pipe already at the path is
   reused only when it is the daemon user's own (its mode is then set to
@@ -209,6 +218,15 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   without terms-and-conditions support cannot pair the daemon. Without the
   flag the composition is unchanged.
 
+- `--timesync-full` serves the root TimeSynchronization with the
+  TimeZone, NTPClient and TimeSyncClient features
+  (`node.TimeSynchronizationFeatures`, `timesync.go`) and enables the
+  extension `BD-chip-TimeSynchronization-Features`, for the TIMESYNC
+  certification cases. The node's UTC stays the host clock, offset by
+  SetUTCTime: no time source is simulated and no NTP server runs, so
+  NTPServer is not declared. Without the flag the root serves UTCTime and
+  Granularity alone.
+
 - `--unit-testing` (TESTING ONLY) serves CHIP's UnitTesting cluster
   (`0xFFF1FC05`, `unit_testing.go`) on the Aggregator, endpoint 1, as
   matter.js's all-clusters test app serves it: the four attributes the
@@ -270,7 +288,10 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
   `--camera-deferred-offer` (SolicitOffer answers DeferredOffer true),
   `--camera-test-videosrc` (CaptureSnapshot returns a generated JPEG;
   without it the camera has no video device and the capture fails) and
-  `--camera-test-audiosrc` (accepted, nothing observable). The app pipe
+  `--camera-test-audiosrc` (accepted, nothing observable). The root then
+  also serves a simulated PowerSource with the Battery feature
+  (`fleet_cert.go` rootBattery): CHIP's WebRTC provider cases run only
+  against a node whose root PowerSource has it. The app pipe
   takes the camera-app's `{"Name": "SetHardPrivacyModeOn", "Value": bool}`
   and `{"Name": "ZoneTriggered", "ZoneId": id | [ids]}` (the zone
   manager's trigger timing: ZoneTriggered, augmentation, ZoneStopped,

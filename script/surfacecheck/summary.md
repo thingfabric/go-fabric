@@ -10,12 +10,12 @@ without endpoint numbers, so a change of that encoding moves it as well.
 
 | Metric | Value |
 |---|---|
-| Effective surface digest | `ee9f387e3a333d7991e7a5c48df146607194699e9e20d55133c2900318dd85fc` |
+| Effective surface digest | `3b8c3a54ff4866b98d6c2dee6088812a9553595ff040f7d602ca66d87a462d85` |
 | Policies digest | `fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24` |
 | Specification level | 1.6.1 |
-| Endpoints (the root included) | 45 |
-| Clusters | 240 |
-| Decisions | 602 |
+| Endpoints (the root included) | 50 |
+| Clusters | 264 |
+| Decisions | 646 |
 | Withheld | 0 |
 
 ## Clusters per endpoint
@@ -30,7 +30,9 @@ without endpoint numbers, so a change of that encoding moves it as well.
 | `demo:ceiling:1` | 0x010C r5, 0x0013 r3 | 8 |
 | `demo:colorlight:1` | 0x010D r5, 0x0013 r3 | 8 |
 | `demo:contact:1` | 0x0015 r2, 0x0013 r3 | 5 |
-| `demo:dishwasher:1` | 0x0075 r2, 0x0013 r3 | 5 |
+| `demo:cooktop:1` | 0x0078 r1, 0x0013 r3 | 4 |
+| `demo:cooktop:zone` | 0x0077 r2 | 2 |
+| `demo:dishwasher:1` | 0x0075 r2, 0x0013 r3 | 6 |
 | `demo:dryer:1` | 0x007C r2, 0x0013 r3 | 5 |
 | `demo:electricalmeter:1` | 0x0514 r1, 0x0013 r3 | 6 |
 | `demo:electricalmeter:sensor` | 0x0510 r1 | 4 |
@@ -39,20 +41,23 @@ without endpoint numbers, so a change of that encoding moves it as well.
 | `demo:evse:dem` | 0x050D r3 | 3 |
 | `demo:evse:meter` | 0x0510 r1 | 4 |
 | `demo:evse:power` | 0x0011 r1 | 2 |
-| `demo:fan:1` | 0x002B r5, 0x0013 r3 | 5 |
+| `demo:fan:1` | 0x002B r5, 0x0013 r3 | 6 |
 | `demo:flow:1` | 0x0306 r3, 0x0013 r3 | 4 |
 | `demo:fridge:1` | 0x0070 r3, 0x0013 r3 | 5 |
 | `demo:fridge:cabinet` | 0x0071 r6 | 3 |
 | `demo:garage:1` | 0x0230 r1, 0x0013 r3 | 4 |
 | `demo:humidity:1` | 0x0307 r3, 0x0013 r3 | 4 |
 | `demo:light:1` | 0x0100 r4, 0x0013 r3 | 7 |
+| `demo:lightsensor:1` | 0x0106 r4, 0x0013 r3 | 4 |
 | `demo:lock:1` | 0x000A r4, 0x0013 r3 | 4 |
 | `demo:meter:1` | 0x0511 r1, 0x0013 r3 | 4 |
 | `demo:microwave:1` | 0x0079 r2, 0x0013 r3 | 6 |
-| `demo:occupancy:1` | 0x0107 r4, 0x0013 r3 | 4 |
+| `demo:nim:1` | 0x0090 r2, 0x0013 r3 | 7 |
+| `demo:occupancy:1` | 0x0107 r4, 0x0013 r3 | 5 |
 | `demo:oven:1` | 0x007B r2, 0x0013 r3 | 3 |
 | `demo:oven:cavity` | 0x0071 r6 | 4 |
 | `demo:panel:1` | 0x0231 r1, 0x0013 r3 | 4 |
+| `demo:pressure:1` | 0x0305 r3, 0x0013 r3 | 4 |
 | `demo:pump:1` | 0x0303 r4, 0x0013 r3 | 6 |
 | `demo:purifier:1` | 0x002D r3, 0x0013 r3 | 6 |
 | `demo:selector:1` | 0x0027 r1, 0x0013 r3 | 4 |

@@ -271,6 +271,7 @@ here without the owner's wizard decision.
 | Entry | matter.js marker | Certification case | Specification section |
 | --- | --- | --- | --- |
 | BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
+| BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence (Fable, U0(f)) | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
 
 ---
 
@@ -2953,6 +2954,45 @@ that long is a timed-out exchange at the controller, while the outcome —
 one query, the announced provider first — is the same (phase 19, brief
 BR).
 
+### BD-Matter-OTARequestor-NoApplyWithoutProceed — an image is applied only after the provider's Proceed; a failed ApplyUpdateRequest drops it and the update starts over
+
+matter.js resets to Idle after a failed `applyUpdateRequest` and keeps the
+downloaded file
+(`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:795-798`
+at `effbe2151`); the next query finds the valid file and applies it without
+asking any provider (`:600-618`, "We already have a file … apply it"). In
+TC-SU-2.5's sequence that is one ApplyUpdateRequest answered
+AwaitNextAction and one failed retry before the image is applied
+unreleased; the case waits for a new download instead
+(`TC_SU_2_5.py:519-537` at `043d5633`) and finds SoftwareVersion unchanged
+(`:590-594`, `:655-658`). connectedhomeip at `043d5633` returns to Idle
+with Failure on a failed or unknown-action ApplyUpdateRequest
+(`DefaultOTARequestor.cpp:286-299`, `:720-739`, the default reason
+`DefaultOTARequestor.h:247`), applies only on Proceed (`DefaultOTARequestor.cpp:275-277`;
+`DefaultOTARequestorDriver.cpp:245-249`, `:192-201`), has no path that
+applies an image found at start (`DefaultOTARequestorDriver.cpp:92-96`) and
+downloads an offered update again (`:204-211`). It does not delete the
+image at the failure in these files (an Abort only on Discontinue,
+`:263-266`, and from the watchdog, `:412-421`); what the platform image
+processor does with the old bytes was not read (unverified).
+`core.OTASoftwareUpdateRequestor` reaches the same effect by its own means:
+an ApplyUpdateRequest that fails — no answer, no decodable answer, an
+unknown action — deletes the image (`dropDownloadedImage`) and returns to
+Idle with Failure, so the next query asks the provider and downloads again;
+and a file found in the download location when a query begins is deleted,
+not applied (`queryForUpdate`, `validateApplyUpdate` in
+`cluster/core/ota_requestor_query.go`). An image is therefore applied only
+after the provider's Proceed. The specification does not require this:
+Core §11.20.3.6 makes the re-query a SHOULD and allows the unapproved apply
+as a MAY after at least 3 attempts or 24 hours, so this is no ADR 0037
+instance but an owner-decided divergence on a security path (wizard W1b,
+2026-12-21), stricter than the specification's MAY. Reason: a requestor
+never runs an image its provider has not released. Cost: an answer lost in
+transit costs a new download, and an image downloaded before a restart is
+downloaded again. Pinned by `TestOTARequestor_FailedApplyRequestDropsTheImage`
+and `TestOTARequestor_FileAlreadyDownloaded` (`cluster/core`), the latter
+changed from matter.js's behaviour.
+
 ### BD-Daemon-OTA-HarnessAppliesInPlace — the reference daemon's `--ota-harness` applies an image in place, after a 2 s Applying hold, with the requestor on the root
 
 matter.js's certification requestor
@@ -3489,6 +3529,39 @@ with a colour other than the one it was given keeps the device's colour
 stored and the command answers SUCCESS — the device accepted the command
 and reported what it did. Recorded because issue #66 assumed matter.js
 stops the transition; it does not.
+
+### BD-Matter-Transitions-NoFeedbackWait — a transition that reached its target ends after its step, without waiting for the device's feedback
+
+matter.js's `Transitions` finishes a transition whose timer step reached the
+target only once the committed state equals the target
+(`packages/node/src/behavior/Transitions.ts:823-854` `settleReachedTargets`,
+`:835-836`, at `effbe2151`); otherwise it sets `awaitingFeedback` (`:847`),
+takes no more steps (`:662-665`), stops the timer and reports RemainingTime 0
+(`:463-474`, `:487-492`, `:851-853`), and keeps the transition active until a
+write from outside the timer sets the exact target (`#instrumentProperty`
+`:946-956` → `finish` `:497-505`, which emits the held quiet value `:503` and
+runs `onEnd` `:504`) or a command, stop, cancel or finish ends it — usage
+mode 4 of the class doc (`:73-82`, an `applyUpdates` override that sends the
+steps to hardware). The module's engine does not observe the attribute: a
+transition that reached its target ends after the step's Apply — settled,
+`OnEnd` run, RemainingTime 0 — whatever the host's state then holds, and a
+value someone else writes is not noticed until the next step
+(`cluster/transition/transition.go:53-59`); every step already goes to the
+host (`cluster/levelcontrol/transitions.go` `applyLevel` →
+`LevelSource.MoveToLevel`), so the module is always in matter.js's mode 4,
+without its wait. Both report RemainingTime 0 once the last step is out;
+matter.js withholds the end-of-transition value report and `onEnd` until the
+state holds the target and keeps the transition visible to Stop and a new
+command, the module emits the end report at once with the value the host
+holds, and the host's own change notification reports the final value
+afterwards. Pinned by the testparity register: the five cases of
+`LevelControlServerTest.ts:414-511` "LevelControl with hardware feedback"
+and ColorControlServerTest.ts "sends nothing more for a property that waits
+while another one still moves", left by-design. The host owns the value and
+reports its changes through its notifier, so the module does not keep a
+second, waiting copy of a transition whose end only the device knows.
+Retire when a host needs the end report tied to device feedback; the engine
+then observes the property's `contract.AttributeChangeNotifier` changes.
 
 ### BD-Matter-ColorControl-DeviceSetConverts — `Set` converts the other modes as `switchColorMode` does, without its stop
 
@@ -6866,6 +6939,57 @@ Fable fact note U0(f), 2026-12-21. Pinned by
 (`bridge`). Following the specification here also removes the one place
 the module preferred matter.js's generated default over chip for an
 *Ahead of matter.js* cluster.
+
+### BD-Spec-OTARequestor-BDXIdleTimeOut — a BDX download whose provider falls silent is held for the idle window and ends in TimeOut
+
+*Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21). Core
+§11.20.3.5 lists BDX constraints that SHALL be followed, among them an idle
+time-out of no less than 5 minutes before a transfer is aborted; the bullet
+names no role, so it binds the requestor too. `TC_SU_2_2.py` at `043d5633`
+kills the provider (`:877-880`), asserts at least 300 s until Idle (`:898`),
+a DownloadError with BytesDownloaded above 0 (`:947`) and a StateTransition
+Downloading → Idle with reason TimeOut (`:957-964`);
+chip's requestor times out 5 minutes after a message gets no response
+(`DefaultOTARequestor.cpp:54`, `:849-857`). matter.js keeps the 5-minute
+timer (`BdxMessenger.ts:38`) but ends an attempt on any error of
+`bdx.processTransfer()`, a transport error included, and gives up after the
+third attempt with no wait (`OtaSoftwareUpdateRequestorServer.ts:968-1029`,
+`++downloadTryCount >= 3` at `:1010`), then reports Idle with reason Failure
+(`:931-939`) — 123 s in run 50727187584. No ecosystem adaptation is shown:
+the lines come from matter.js's initial OTA commit `f3e595b7d`, whose only
+comment is "We try up to 3 times". **Borderline on condition 1, medium
+confidence:** by the bare letter a delivery failure is not an "idle
+time-out"; the violation is established through the case's and chip's
+reading that a peer that answers nothing may not cost the transfer before
+5 minutes. Not a security path. `core.OTASoftwareUpdateRequestor`
+(`handleBdxDownload`, `otaProviderSilent` in
+`cluster/core/ota_requestor_query.go`) keeps the three attempts and holds a
+silent provider to `bdx.TransferIdleTimeout`. The window opens at the first
+attempt that ends with the provider silent — no BDX status from either
+side, no local storage failure — after the last block received (so after
+the provider's end, which keeps the case's ≥ 300 s independent of how long
+the last attempt takes), and a block received later closes it again. The
+second attempt starts half the window, the third the whole window after it
+opened; a silent last attempt waits out what is left of the window, also
+when the earlier attempts ended on a provider status, and then gives up
+with TimeOut. The DownloadError of that give-up counts the bytes of the
+attempt that last received a block, since the three attempts are one
+transfer in one Downloading state (Core §11.20.7, DownloadError's
+BytesDownloaded; matter.js reports the last attempt's, `:1021-1024`). The
+window runs on the clock's monotonic reading, and no wait is longer than
+the window. A provider's BDX status or this node's own still retries at
+once and ends in Failure, as in matter.js. chip makes no re-attempt: one
+transfer whose response timeout is 5 minutes plus the MRP round trip
+(`DefaultOTARequestor.cpp:849-858`), the reason TimeOut at
+`BDXDownloader.cpp:328`, `:552`. Verdict: Fable fact notes U0(f) and the
+diff read SU-fable, 2026-12-21. Pinned by
+`TestOTARequestor_BDXSilentProviderRetriedWithinIdleWindow`,
+`TestOTARequestor_BDXIdleTimeOutReportsTimeOut`,
+`TestOTARequestor_BDXIdleTimeOutCountsTheBytesReceived`,
+`TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow`,
+`TestOTARequestor_BDXIdleWindowOnTheMonotonicClock` and
+`TestOTARequestor_BDXProviderStatusRetriedAtOnce` (`cluster/core`). Whether
+the case's later steps pass afterwards is unmeasured.
 
 ### BD-chip-TlsClientManagement-RulesInServer — endpoint provisioning follows connectedhomeip; an endpoint in use answers the model's EndpointInUse
 

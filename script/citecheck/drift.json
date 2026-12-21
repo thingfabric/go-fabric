@@ -2374,7 +2374,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 591,
+    "line": 607,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "identifier": "CanConsent",
@@ -2775,7 +2775,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 348,
+    "line": 360,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -2832,7 +2832,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 759,
+    "line": 795,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db91886c",

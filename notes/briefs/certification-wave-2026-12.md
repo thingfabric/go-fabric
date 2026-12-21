@@ -252,6 +252,29 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   matter.js (drop before the counter) tightens a security property and is no divergence, so under D7 it is a
   fix, not a wizard — unless Fable shows matter.js and chip disagree. Cost: none.
 
+- **D23** (U1 part 2) chip citations resolved at the harness commit (`CHIP_ROOT`, as chipdm/chipcases): 304
+  hard errors and 112 drifts measured, held exactly by `citecheckChipHardRatchet`/`citecheckChipDriftRatchet`,
+  reported in `chip.json`, not failing; their repair is a reference read → next wave. The 128 ambiguous bare
+  basenames stay hard errors (as matter.js resolution). The 7 dropped real citations of files gone at 043d5633
+  (U1.md) → next wave with the repair. Agent's widened drop rule and "chip in a file name is no chip sentence"
+  accepted. Cost of reversing: one condition each.
+- **D24** (F4) "completed" without association-start is accepted only at the deadline via a live State read
+  (b), because a stale godbus signal can arrive after the drain (v5.2.4 default_handler.go:316-333); chip's
+  instant Success (:419-434) is the recorded difference. Cost: one branch.
+
+- **D25** (U2 round 2) D-U2-8..10 accepted: one shared ProductAppearance value for root and Desk Lamp; the
+  fan's OnOff starts off, gate read from the OnOff server at build time (as chip at start-up); the air purifier
+  gets no OnOff. PS/2.3 stays not declarable (no PowerTopology on the PowerSource endpoint, D18).
+- **D26** U3 split into a static part (rows, PICS, families, prose — checkable on macOS) started now, and the
+  classification of one full `update_fixtures` run started after U4's remaining fixes (U5/U6 findings, SU
+  round 2) are merged, so the run measures the final composition once. Cost: none.
+
+- **D27** (Fable batch read) u6fix merges after round 2: F3's refresh narrowed to the node id (no Groupcast
+  observers under the NOC lock, no DataVersion bump per UpdateNOC — Fable: "optional", taken as the better
+  shape); CheckFixedHeader names the callers holding the unicast-privacy rule (no receive-path gap: Fable,
+  bridge/receive.go:142-144); SU's silent window reopens after a provider status. `identify.go:225, :470,
+  :490, :680, :787` stale db91886c lines → the next wave's citation run (with D23). Cost: none.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo

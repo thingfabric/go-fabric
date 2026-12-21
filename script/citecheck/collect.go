@@ -52,6 +52,9 @@ type citation struct {
 	// kept out of drift.json, the hard errors and the off-pin ratchet
 	// (R2-P6-test-3202, decision 123: printed, not ratcheted).
 	Bare bool
+	// Chip is set for a connectedhomeip citation checked at the harness
+	// commit (chipcheck.go): its drift row names that tree.
+	Chip bool
 	// Idents are the names of the sentence nearer to this citation than
 	// to any other reference of the sentence, nearest first; the stems of
 	// the files the sentence cites are not among them. Attached are those
@@ -114,8 +117,11 @@ var (
 )
 
 // The chip citations the summary counts (decision 123): a file of a chip
-// language, with or without a line part, in a sentence that names chip or
-// connectedhomeip. The forms are the cite unit's (review II, phase 6b).
+// language, with or without a line part, bound to connectedhomeip per Go
+// file (certification wave F1): a Go file with a sentence that names chip
+// or connectedhomeip beside such a file binds every such file its prose
+// names (a comment or a string literal), whatever its own sentence says.
+// The forms are the cite unit's (review II, phase 6b).
 var (
 	chipWordRE = regexp.MustCompile(`(?i)\b(chip|connectedhomeip)\b`)
 	chipFileRE = regexp.MustCompile(`(?:[A-Za-z0-9_.@-]+/)*[A-Za-z0-9_@-]+\.(?:cpp|h|hpp|cc|c|mm|py|yaml|gni|gn|zapt|zap|xml|java|kt|sh|txt|json|matter|ipp)(?::\d+(?:[-–]\d+)?)?`)
@@ -172,6 +178,18 @@ type mention struct {
 	// Shas are the sentence's commits, nearest first, as a citation's.
 	Shas   []string
 	Server bool
+	// ByFile is set on a chip citation whose own sentence names neither
+	// chip nor connectedhomeip: the file binds it (chipMentions), and
+	// collect drops it when it names a file of this repository.
+	ByFile bool
+	// A chip citation's path as written without its line part, the lines
+	// it cites (HasLine false when it cites none) and the names of its
+	// sentence nearer to it than to any other reference, nearest first,
+	// as a citation's Idents: what the chip check reads (chipcheck.go).
+	Path    string
+	HasLine bool
+	Lo, Hi  int
+	Idents  []string
 }
 
 // Mention kinds.
@@ -362,7 +380,7 @@ type span struct {
 // references the summary counts beside them.
 func collectFile(file, src string) ([]citation, []mention) {
 	var out []citation
-	var ments []mention
+	var ments, unkeyed []mention
 	for _, seg := range segments(src) {
 		matches := citeMatches(seg.text)
 		paths := filesWithoutLine(seg.text)
@@ -396,9 +414,25 @@ func collectFile(file, src string) ([]citation, []mention) {
 			ments = append(ments, m...)
 			i = j
 		}
-		ments = append(ments, chipMentions(file, seg)...)
+		chip, byFile := chipMentions(file, seg)
+		ments = append(ments, chip...)
+		unkeyed = append(unkeyed, byFile...)
+	}
+	if anyChip(ments) {
+		ments = append(ments, unkeyed...)
 	}
 	return out, ments
+}
+
+// anyChip reports whether ments holds a chip citation its own sentence
+// binds: the evidence that the Go file cites connectedhomeip.
+func anyChip(ments []mention) bool {
+	for i := range ments {
+		if ments[i].Kind == mentionChip && !ments[i].ByFile {
+			return true
+		}
+	}
+	return false
 }
 
 // sentenceAt is the sentence of seg around [lo, hi): on a line of code the
@@ -431,10 +465,15 @@ func filesWithoutLine(text string) [][2]int {
 }
 
 // chipMentions returns the chip citations of seg: a file of a chip
-// language, with or without a line part, in a sentence that names chip or
-// connectedhomeip (and not matterjs-server).
-func chipMentions(file string, seg segment) []mention {
-	var out []mention
+// language, with or without a line part. bound are those in a sentence that
+// names chip or connectedhomeip; byFile those in a sentence that names
+// neither, which the Go file binds when it has a bound one (collectFile).
+// A file named on a line of code outside a string literal is no citation
+// of the prose, and a sentence naming matterjs-server cites that tree:
+// neither is bound by the file.
+func chipMentions(file string, seg segment) (bound, byFile []mention) {
+	type hit struct{ lo, hi, s, e int }
+	var hits []hit
 	for _, m := range chipFileRE.FindAllStringIndex(seg.text, -1) {
 		if m[0] > 0 && (isWordByte(seg.text[m[0]-1]) || seg.text[m[0]-1] == '.') {
 			continue
@@ -443,14 +482,97 @@ func chipMentions(file string, seg segment) []mention {
 			continue // a name such as "Server.commitAll", not a file
 		}
 		s, e := sentenceAt(seg, m[0], m[1])
+		hits = append(hits, hit{m[0], m[1], s, e})
+	}
+	// The hits of one sentence stand together: matches and sentences run
+	// in text order.
+	for i := 0; i < len(hits); {
+		j := i + 1
+		for j < len(hits) && hits[j].s == hits[i].s && hits[j].e == hits[i].e {
+			j++
+		}
+		s, e := hits[i].s, hits[i].e
 		sentence := seg.text[s:e]
-		if !chipWordRE.MatchString(sentence) || strings.Contains(sentence, serverName) {
+		if strings.Contains(sentence, serverName) {
+			i = j
 			continue
 		}
-		out = append(out, mention{
-			File: file, Line: seg.lines[m[1]-1], Kind: mentionChip, Text: seg.text[m[0]:m[1]],
-			Shas: nearestShas(sentence, m[0]-s, m[1]-s),
-		})
+		spans := make([][2]int, 0, j-i)
+		for _, h := range hits[i:j] {
+			spans = append(spans, [2]int{h.lo - s, h.hi - s})
+		}
+		keyed := chipWordRE.MatchString(blankSpans(sentence, spans))
+		idents := chipIdents(sentence, spans)
+		for k, h := range hits[i:j] {
+			if !keyed && seg.code {
+				if _, _, ok := literalBounds(seg.text, h.lo, h.hi); !ok {
+					continue
+				}
+			}
+			text := seg.text[h.lo:h.hi]
+			ment := mention{
+				File: file, Line: seg.lines[h.hi-1], Kind: mentionChip, Text: text,
+				Shas: nearestShas(sentence, h.lo-s, h.hi-s), Path: text, Idents: idents[k],
+			}
+			if lp := lineSuffixRE.FindString(text); lp != "" {
+				ment.Path = strings.TrimSuffix(text, lp)
+				ment.Lo, ment.Hi = lineRange(lp[1:])
+				ment.HasLine = true
+			}
+			if keyed {
+				bound = append(bound, ment)
+				continue
+			}
+			ment.ByFile = true
+			byFile = append(byFile, ment)
+		}
+		i = j
+	}
+	return bound, byFile
+}
+
+// blankSpans returns text with spans replaced by spaces: a chip word inside
+// a file's own name ("chip-cases.golden.json") names no tree.
+func blankSpans(text string, spans [][2]int) string {
+	b := []byte(text)
+	for _, sp := range spans {
+		for k := sp[0]; k < sp[1]; k++ {
+			b[k] = ' '
+		}
+	}
+	return string(b)
+}
+
+// chipIdents gives each chip file of sentence (spans) the names nearer to
+// it than to any other reference of the sentence — its other chip files,
+// its .ts citations, its bare line parts — nearest first, without the
+// stems of the chip files it names: the names a chip citation's drift
+// check reads, assigned as a .ts citation's are (assignNames).
+func chipIdents(sentence string, chip [][2]int) [][]string {
+	all := make([]span, 0, len(chip))
+	stems := map[string]bool{}
+	for _, c := range chip {
+		all = append(all, span{start: c[0], end: c[1], kind: spanCite})
+		base := path.Base(lineSuffixRE.ReplaceAllString(sentence[c[0]:c[1]], ""))
+		stems[strings.TrimSuffix(base, path.Ext(base))] = true
+	}
+	for _, m := range citeMatches(sentence) {
+		all = append(all, span{start: m[0], end: m[1], kind: spanOther})
+	}
+	for _, m := range bareLineRE.FindAllStringSubmatchIndex(sentence, -1) {
+		all = append(all, span{start: m[2], end: m[3], kind: spanBare})
+	}
+	own := assignNames(sentence, all, stems)
+	out := make([][]string, len(chip))
+	for k := range chip {
+		sort.SliceStable(own[k], func(a, b int) bool { return own[k][a].dist < own[k][b].dist })
+		seen := map[string]bool{}
+		for _, o := range own[k] {
+			if !seen[o.name] {
+				seen[o.name] = true
+				out[k] = append(out[k], o.name)
+			}
+		}
 	}
 	return out
 }
@@ -734,6 +856,7 @@ func lineRange(part string) (lo, hi int) {
 func collect(root string) ([]citation, []mention, error) {
 	var out []citation
 	var ments []mention
+	var repo []string // every file of the walk, slash-separated, relative to root
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -744,6 +867,9 @@ func collect(root string) ([]citation, []mention, error) {
 				return filepath.SkipDir
 			}
 			return nil
+		}
+		if rel, err := filepath.Rel(root, p); err == nil {
+			repo = append(repo, filepath.ToSlash(rel))
 		}
 		if !strings.HasSuffix(p, ".go") {
 			return nil
@@ -761,5 +887,42 @@ func collect(root string) ([]citation, []mention, error) {
 		ments = append(ments, m...)
 		return nil
 	})
-	return out, ments, err
+	if err != nil {
+		return out, ments, err
+	}
+	return out, dropRepoFiles(root, repo, ments), nil
 }
+
+// dropRepoFiles drops the chip citations the Go file binds (ByFile) that
+// name a file of this repository: the path, without its line part, exists
+// under root or under the citing file's directory, or is the tail of a
+// path the walk saw. A file the sentence binds to chip by name stays as it
+// was.
+func dropRepoFiles(root string, repo []string, ments []mention) []mention {
+	out := ments[:0]
+	for i := range ments {
+		if m := &ments[i]; m.ByFile && isRepoFile(root, repo, m.File, m.Text) {
+			continue
+		}
+		out = append(out, ments[i])
+	}
+	return out
+}
+
+func isRepoFile(root string, repo []string, citing, text string) bool {
+	p := strings.TrimPrefix(lineSuffixRE.ReplaceAllString(text, ""), "./")
+	for _, cand := range []string{p, path.Join(path.Dir(citing), p)} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(cand))); err == nil {
+			return true
+		}
+	}
+	for _, f := range repo {
+		if f == p || strings.HasSuffix(f, "/"+p) {
+			return true
+		}
+	}
+	return false
+}
+
+// lineSuffixRE is a chip citation's line part.
+var lineSuffixRE = regexp.MustCompile(`:\d+(?:[-–]\d+)?$`)

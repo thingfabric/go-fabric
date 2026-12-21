@@ -192,16 +192,19 @@ func newDemoLock(name string) *demoLock { return &demoLock{name: name, locked: t
 func (l *demoLock) declaration() device.Declaration {
 	users, pinUsers, perUser := uint16(10), uint16(10), uint8(5)
 	rules, maxPIN, minPIN := lockdef.CredentialRulesSingle, uint8(8), uint8(4)
+	rfidUsers, maxRFID, minRFID := uint16(10), uint8(20), uint8(8)
 	weekDay, yearDay, holiday := uint8(10), uint8(10), uint8(10)
 	wrongCodes, disable, relock := uint8(3), uint8(10), uint32(60)
 	return lockdef.Declare{
-		Features: lockdef.FeatureUser | lockdef.FeaturePinCredential | lockdef.FeatureFaceCredentials | lockdef.FeatureCredentialOverTheAirAccess |
+		Features: lockdef.FeatureUser | lockdef.FeaturePinCredential | lockdef.FeatureRfidCredential | lockdef.FeatureFingerCredentials |
+			lockdef.FeatureFaceCredentials | lockdef.FeatureCredentialOverTheAirAccess |
 			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules |
 			lockdef.FeatureUnbolting,
 		StateSource: l,
 		AuthStore:   l.auth,
 		Initial: lockdef.Patch{
 			NumberOfTotalUsersSupported: &users, NumberOfPinUsersSupported: &pinUsers,
+			NumberOfRfidUsersSupported: &rfidUsers, MaxRfidCodeLength: &maxRFID, MinRfidCodeLength: &minRFID,
 			NumberOfCredentialsSupportedPerUser: &perUser, CredentialRulesSupport: &rules,
 			MaxPinCodeLength: &maxPIN, MinPinCodeLength: &minPIN,
 			NumberOfWeekDaySchedulesSupportedPerUser: &weekDay, NumberOfYearDaySchedulesSupportedPerUser: &yearDay,

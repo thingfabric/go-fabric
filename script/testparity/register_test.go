@@ -305,9 +305,17 @@ const testparityPlannedRatchet = 2
 // Certification wave U6 (protocol): BlenoBleServerTest.ts ported;
 // DnssdNamesTest.ts, MdnsSocketTest.ts, ExchangeManagerTest.ts and
 // MdnsServerTest.ts lose their ported and left cases: 187 ported, 876 missing.
+// Certification wave U4 (U5 findings): IdentifyServerTest.ts ported (the
+// close before the start commits), LevelControlServerTest.ts's off() once
+// and two ExecuteIfOff speaker cases ported and its five hardware-feedback
+// cases left by-design (BD-Matter-Transitions-NoFeedbackWait): 188 ported,
+// 867 missing (summed with U6).
+// Certification wave U4 (U6 findings): ExchangeManagerTest.ts 4,
+// MdnsServerTest.ts 1 and MdnsSocketTest.ts 1 ported, MdnsSocketTest.ts 2
+// left by-design (BD-mDNS-Send-JoinedFailures): 859 missing.
 const (
-	testparityPortedRatchet  = 187
-	testparityMissingRatchet = 868
+	testparityPortedRatchet  = 188
+	testparityMissingRatchet = 859
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -442,7 +450,13 @@ const (
 // Certification wave U6 (protocol): BlenoBleServerTest.ts 1 (by-design),
 // ExchangeManagerTest.ts 2 and MdnsServerTest.ts 5 (js-runtime-only),
 // MdnsServerTest.ts 11 (by-design): 873.
-const testparityLeftRatchet = 875
+// Certification wave U4 (U5 findings): LevelControlServerTest.ts's five
+// hardware-feedback cases (by-design, BD-Matter-Transitions-NoFeedbackWait;
+// ColorControlServerTest.ts's waiting case moves from js-runtime-only to the
+// same entry, no count change): 878 (summed with U6).
+// Certification wave U4 (U6 findings): MdnsSocketTest.ts 2 (by-design,
+// BD-mDNS-Send-JoinedFailures): 880.
+const testparityLeftRatchet = 880
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

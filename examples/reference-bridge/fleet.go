@@ -12,6 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	binfodef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
@@ -113,7 +116,10 @@ func (d *demoLight) device(ctx context.Context, opts device.Options) (*device.On
 	labels := []fixedlabeldef.LabelStruct{{Label: "room", Value: "demo"}}
 	dev, err := device.NewOnOffLight(ctx, opts,
 		onoffdef.Declare{Initial: onoffdef.Patch{GlobalSceneControl: new(true)}},
-		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}})
+		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}},
+		// What the lamp looks like (BridgedDeviceBasicInformation
+		// ProductAppearance, TC-BRBINFO-3.1): a satin white finish.
+		bdbidef.Declare{Initial: bdbidef.Patch{ProductAppearance: satinWhite()}})
 	if err != nil {
 		return nil, err
 	}
@@ -1059,6 +1065,14 @@ type fleet struct {
 	vacuumArea *vacuumArea
 	panel      *demoPanel
 	soil       *demoSoilSensor
+	// The certification wave's devices (fleet_cert.go).
+	lightLevel *demoReading
+	barometer  *demoReading
+	cooktop    *demoCooktop
+	nim        *demoNetworkManager
+	// ambient is the hall motion sensor's AmbientContextSensing
+	// (fleet_acs.go); nil until endpoints builds it.
+	ambient *demoAmbient
 	// actions is the Aggregator's Actions host (fleet_node.go).
 	actions *demoActions
 	// endpointOf resolves a StableKey to its live endpoint id
@@ -1098,6 +1112,9 @@ type fleet struct {
 	// camera is the camera and chime of --camera-sim (camera.go); nil
 	// without.
 	camera *demoCamera
+	// rootBattery tells that the root serves a PowerSource (--camera-sim,
+	// fleet_cert.go), which PowerSourceConfiguration lists.
+	rootBattery bool
 	// jointFabric is the administrator of --jointfabric-sim
 	// (jointfabric.go); nil without.
 	jointFabric *demoJointFabric
@@ -1149,6 +1166,10 @@ func newFleet() *fleet {
 		vacuumArea: newVacuumArea(vacuum),
 		panel:      newDemoPanel("Patio Door Panel"),
 		soil:       newDemoSoilSensor("Garden Soil"),
+		lightLevel: newDemoReading("Patio Light Sensor", 500),
+		barometer:  newDemoReading("Barometer", 101.3),
+		cooktop:    newDemoCooktop("Cooktop"),
+		nim:        newDemoNetworkManager("Network Manager"),
 		actions:    newDemoActions(light),
 
 		energyTariff:    newDemoEnergyTariff("Energy Tariff"),
@@ -1285,7 +1306,7 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(f.speaker.device(ctx, f.bridged("speaker", f.speaker.name)))
 
 	add(f.ceiling.device(ctx, f.bridged("ceiling", f.ceiling.name)))
-	add(device.NewFan(ctx, f.bridged("fan", f.fan.name), f.fan.declaration()))
+	add(f.fan.device(ctx, f.bridged("fan", f.fan.name)))
 	add(f.smokeDevice(ctx))
 	add(f.pump.device(ctx, f.bridged("pump", f.pump.name)))
 	add(f.flow.flowSensor(ctx, f.bridged("flow", f.flow.name)))
@@ -1295,7 +1316,13 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(f.blind.device(ctx, f.bridged("blind", f.blind.name)))
 	add(device.NewDoorLock(ctx, f.bridged("lock", f.lock.name), f.lock.declaration()))
 	add(f.humidity.humiditySensor(ctx, f.bridged("humidity", f.humidity.name)))
-	add(f.occupancy.occupancySensor(ctx, f.bridged("occupancy", f.occupancy.name)))
+	// The hall motion sensor also senses ambient context (fleet_acs.go).
+	if ambient, err := newDemoAmbient(); err != nil { //nolint:contextcheck // the server is built before any request: no caller's context applies
+		errs = append(errs, err)
+	} else {
+		f.ambient = ambient
+		add(f.occupancy.occupancySensor(ctx, f.bridged("occupancy", f.occupancy.name), ambient.declaration()))
+	}
 	add(f.contact.device(ctx, f.bridged("contact", f.contact.name)))
 	add(f.button.device(ctx, f.bridged("button", f.button.name)))
 	add(device.NewAirPurifier(ctx, f.bridged("purifier", f.purifier.name), f.purifier.declarations()...))
@@ -1321,6 +1348,12 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(f.energyTariff.device(ctx, f.bridged("tariff", f.energyTariff.name)))
 	add(f.electricalMeter.device(ctx, f.bridged("electricalmeter", f.electricalMeter.name)))
 	add(f.esa.device(ctx, f.bridged("esa", f.esa.name)))
+	// The certification wave's devices (fleet_cert.go).
+	add(f.lightLevel.lightSensor(ctx, f.bridged("lightsensor", f.lightLevel.name)))
+	add(f.barometer.pressureSensor(ctx, f.bridged("pressure", f.barometer.name)))
+	// The cooktop's zone is a part of its endpoint (fleet_kitchen.go).
+	add(f.cooktop.device(ctx, f.bridged("cooktop", f.cooktop.name)))
+	add(f.nim.device(ctx, f.bridged("nim", f.nim.name)))
 	// The media pair (--media, TESTING ONLY) comes last, so every device
 	// above keeps its number with or without it.
 	if f.media != nil {
@@ -1362,4 +1395,11 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 		return nil, fmt.Errorf("fleet: %w", err)
 	}
 	return out, nil
+}
+
+// satinWhite is the ProductAppearance the daemon serves on the root
+// (BasicInformation, TC-BINFO-3.1) and on the Desk Lamp
+// (BridgedDeviceBasicInformation, TC-BRBINFO-3.1): a satin white finish.
+func satinWhite() *binfodef.ProductAppearanceStruct {
+	return &binfodef.ProductAppearanceStruct{Finish: binfodef.ProductFinishSatin, PrimaryColor: spec.ValueOf(binfodef.ColorWhite)}
 }
