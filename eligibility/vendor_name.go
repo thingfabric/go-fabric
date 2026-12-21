@@ -15,7 +15,7 @@ import (
 // The table is embedded rather than fetched. matter.js resolves vendor
 // names from the Distributed Compliance Ledger over HTTPS
 // (packages/protocol/src/dcl/DclVendorInfoService.ts), which is the
-// right shape for a tool that runs anywhere; it is the wrong shape for a
+// fitting shape for a tool that runs anywhere; it does not fit a
 // daemon on a home network. It would need the internet to render a list
 // the operator can already see in their own app, and it would tell a
 // third party which controllers this house is paired with.

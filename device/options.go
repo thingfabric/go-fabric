@@ -410,7 +410,7 @@ func mountServer(srv contract.ClusterServer) Declaration {
 
 // checkServedIDs refuses a host server whose cluster id, or any attribute,
 // command or event id it lists, is illegal, every one named: the endpoint
-// hosting it does not come up, as matter.js fails an endpoint's
+// hosting it does not come up, as matter.js aborts an endpoint's
 // initialization with the ClusterImplementationError of
 // ValidatedElements (packages/node/src/behavior/cluster/
 // ValidatedElements.ts:190-222 at effbe2151; ValidatedElementsTest.ts:655-668

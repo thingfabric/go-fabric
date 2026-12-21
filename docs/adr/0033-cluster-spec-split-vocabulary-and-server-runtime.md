@@ -347,19 +347,20 @@ go-fabric-server's exception (`internal/arch/arch_test.go:100-110`) becomes
 an ordinary facade entry: `cluster/spec` then *is* vocabulary. The impact
 measures the migration; it decides nothing.
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
-- **Better than matter.js.** Equal on the line that matters (`@matter/types`
+- **Compared with matter.js.** Equal on the line that matters (`@matter/types`
   | `@matter/node`). Coarser on purpose where matter.js separates model and
   types: its cluster types are built from the model (`ClusterType(model)`,
   `ClusterType.ts:108`); ours are generated Go values, so model and codec
-  have one reader. Better for the host: one import per cluster carries
+  have one reader. For the host: one import per cluster carries
   definition, typed state and typed server, where matter.js's server imports
-  two (`OnOffServer.ts:14-15`). Not better: matter.js's separation reaches
-  the per-cluster artefacts; ours stops at the root package (decision 5).
-- **Better than matterjs-server and chip:** not read for this decision; no
+  two (`OnOffServer.ts:14-15`). Where matter.js goes further: its separation
+  reaches the per-cluster artefacts; ours stops at the root package
+  (decision 5).
+- **Compared with matterjs-server and chip:** not read for this decision; no
   claim.
-- **Better than before.** The path states the role. The client and
+- **Compared with before.** The path states the role. The client and
   controller machinery stop importing a package with `contract`, `clock` and
   `cluster` behind it. A host guard allows `cluster/spec` and refuses
   `cluster/specserver` without an exception; openccu-loom's two reaches into

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package switchserver is the Matter Switch cluster server (0x003B): a
-// semantic port of matter.js SwitchBaseServer
+// port of matter.js SwitchBaseServer
 // (packages/node/src/behaviors/switch/SwitchServer.ts at 862ad75f), the
 // server that derives every Switch event from one stream of switch
 // positions. The directory is cluster/switch; `switch` is a Go keyword, so
