@@ -185,8 +185,23 @@ Skipped, with reason: schema regeneration (the snapshot does not move), a CHIP i
 
 ## Angenommene Entscheidungen
 
-(empty — the coordinator records D1-D7 and every further decision here: question, options, choice, reason,
-cost of reversing.)
+Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; cost of reversing.
+
+- **D1** one fact note, Sonnet map first → taken, split into three reads: U0a (Sonnet, the PICS-false map),
+  U0(b-e) (Fable, chip/matter.js at the pins), U0(f) (Fable, the specification). Reason: (f) reads the PDFs
+  (extracted to text in the session scratchpad, never into the repo), disjoint from (b-e); parallel. Cost: none.
+- **D2** served-but-uncomposed clusters join the default fleet as devices → taken as recommended (U2). Cost:
+  one more composition change.
+- **D3** a second device where the PICS is endpoint-scoped, a variant flag only where node-wide → taken. Cost: low.
+- **D4** testparity cut = the 9 files + 4 planned of U5/U6 → taken; a port that disagrees with matter.js is a
+  finding, not a production change in U5/U6 (fixes go through U4). Cost: none.
+- **D5** F6 is a fix → taken; started at once in parallel (plan order "F6 at once"). Cost: none.
+- **D6** F1 by file → taken (U1). Cost: a revert of the collector change.
+- **D7** a red case → fix / wizard on a security divergence / finding → taken. Cost: none.
+- **D8** U5/U6/U1/U4-F6/U7 each in an agent worktree from the wave tip `48a288717`, guards per package and
+  the ratchets each needs; the coordinator runs `make ci` + `make ci-net` once on the integrated branch and
+  re-sums the testparity ratchets. Reason: five full `make ci` runs in parallel cost hours of CPU and say
+  nothing the integrated run does not. Cost: a conflict found at merge instead of in the agent.
 
 ## Owner-Entscheidungen
 
