@@ -213,6 +213,21 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
 - **D11** (F6 agent) `Evaluate`'s Orphan check shares `keepsCovered` and had the same defect → fixed with it,
   so `Evaluate` and `PlanRemoval` agree. Cost: one line.
 
+- **D12** (U5 question 1) OtaTest's 66 controller update-manager cases (`controller/internal/updates`) → next
+  wave, stay `missing` with that note; not this wave's cut (§3 named OtaTest for the server side). Cost: none.
+- **D13** (U5 question 3) U5's four Go ≠ matter.js findings → Fable reads first; confirmed ones are fixed in
+  this wave under D7 (not a security path), the rest go to the findings register. Cost: none.
+- **D14** (F4, Fable F4-fable.md) the Wi-Fi driver mirrors chip 043d5633 fully: five association-start
+  states, "completed" → Success, connect time-out and ConnectMaxTimeSeconds 20 → 30 s (chip DRV:60-61; matter.js
+  does not model it). Moves an advertised attribute of the reference daemon — covered by the full fixture run.
+  Cost: one constant.
+- **D15** generated snapshots (reachability, citecheck summary) are regenerated once on the integrated branch,
+  not per merge. Cost: none.
+- **D16** TLSCERT (agent): report transport judged per report from its route, not frozen at Subscribe; NULL
+  ClientCertificate omitted over non-Large; new by_design prefix `BD-Spec-`; FindRoot/ClientCertificate
+  command responses unfiltered (U0(f) covers the attributes only). Exclusions of TLSCERT/2.2, 2.9 in
+  `families_table_test.go:1220-1221` → U3 drops them at the fixture run and classifies what the run shows.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
