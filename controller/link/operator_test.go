@@ -318,6 +318,27 @@ func TestApplyRefusesAStalePlan(t *testing.T) {
 	if after := s.read(t); !reflect.DeepEqual(after, before) {
 		t.Errorf("the stale plan wrote:\n%+v\nwant\n%+v", after, before)
 	}
+
+	// A removal whose ACL write is refused as stale — the grant went in
+	// between — leaves the Binding removed and names the grant standing
+	// as it was planned.
+	removal, err := link.PlanRemoval(s.read(t), link.Link{Source: s.source, Target: s.light, Cluster: new(onOff)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.UpdateFabricScopedList(s.ctx, s.lt, client.AttributeAt(0, acldef.ClusterID, acldef.AttrAcl), func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
+		return es[:1], nil // the administrator's entry only
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.op.Apply(s.ctx, removal, nil)
+	ae, ok := errors.AsType[*link.ApplyError](err)
+	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageACL || ae.Binding != link.BindingWritten || len(ae.Grants) != 1 || !ae.Grants[0].Stands {
+		t.Fatalf("stale removal: %v (%+v), want ErrStalePlan at the ACL with the Binding written", err, ae)
+	}
+	if got := s.read(t).Bindings[s.swEP]; len(got) != 0 {
+		t.Errorf("switch Binding %+v, want the binding removed", got)
+	}
 }
 
 // TestApplyAwaitsASleepingSource: a write to a source that sleeps reports

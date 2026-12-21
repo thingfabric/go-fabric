@@ -53,6 +53,15 @@ func TestCASEGrant(t *testing.T) {
 			e.Targets = []contract.ACLTarget{{DeviceType: &light}}
 			return e
 		}, 0x11, nil, level, noDeviceType, datatype.PrivilegeOperate, false},
+		{"Manage brings Operate", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeManage; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeOperate, true},
+		{"ProxyView brings View", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeProxyView; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeView, true},
+		{"View is View only", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeView; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeOperate, false},
+		{"CAT of another identifier, a zero CAT, a CAT without version", func(e contract.ACLEntry) contract.ACLEntry { e.Subjects = []uint64{cat}; return e }, 0x99, []uint32{0, 0x0002_0005, 0x0001_0000}, onOff, noDeviceType, datatype.PrivilegeOperate, false},
+		{"another target endpoint", func(e contract.ACLEntry) contract.ACLEntry {
+			other := datatype.EndpointNumber(2)
+			e.Targets = []contract.ACLTarget{{Endpoint: &other}}
+			return e
+		}, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeOperate, false},
 		{"ProxyView beside the hierarchy", func(e contract.ACLEntry) contract.ACLEntry { e.Privilege = datatype.PrivilegeAdminister; return e }, 0x11, nil, onOff, noDeviceType, datatype.PrivilegeProxyView, false},
 	}
 	for _, tc := range cases {

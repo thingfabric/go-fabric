@@ -385,3 +385,41 @@ func TestPlanRefusals(t *testing.T) {
 		t.Errorf("removal on the source node: %v", err)
 	}
 }
+
+// TestNames: every kind, stage and outcome has its name, and the errors
+// name what they concern.
+func TestNames(t *testing.T) {
+	t.Parallel()
+	var names []string
+	for k := link.Covered; k <= link.Unread; k++ {
+		names = append(names, k.String())
+	}
+	for k := link.StepAwaitWake; k <= link.StepWithdraw; k++ {
+		names = append(names, "step "+k.String())
+	}
+	for o := link.BindingUnchanged; o <= link.BindingUnknown; o++ {
+		names = append(names, "binding "+o.String())
+	}
+	names = append(names, "stage "+link.StageACL.String(), "stage "+link.StageBinding.String())
+	seen := map[string]bool{}
+	for _, n := range names {
+		if n == "" || seen[n] {
+			t.Errorf("a value without a name of its own among %v", names)
+		}
+		seen[n] = true
+	}
+	if link.FindingKind(0).String() != "unknown" || link.StepKind(0).String() != "unknown" || link.Stage(0).String() != "unknown" || link.BindingOutcome(0).String() != "unset" {
+		t.Error("the zero values are named")
+	}
+	r := &link.Refusal{Node: lightNode, Needed: 5, Limit: 4, Err: link.ErrACLEntriesExhausted}
+	if msg := r.Error(); msg != "link: the target's access-control entries are exhausted: node 0x0000000000000022 needs 5, allows 4" {
+		t.Errorf("refusal %q", msg)
+	}
+	if msg := (&link.Refusal{Node: lightNode, Err: link.ErrUnknownNode}).Error(); msg != "link: unknown node: node 0x0000000000000022" {
+		t.Errorf("refusal %q", msg)
+	}
+	ae := &link.ApplyError{Stage: link.StageBinding, Node: switchNode, Err: link.ErrBindingTableFull, Binding: link.BindingPartial, Grants: []link.GrantOutcome{{Stands: true}, {}}}
+	if msg := ae.Error(); msg != "link: Binding write on node 0x0000000000000011: link: the source's binding table is full; binding partial; 1 grant(s) stand" {
+		t.Errorf("apply error %q", msg)
+	}
+}
