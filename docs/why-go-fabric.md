@@ -8,9 +8,7 @@ came from, and why it exists beside matter.js.
 ## What go-fabric takes from matter.js
 
 The relation is a dependency, and the module states it plainly. Four things
-come from matter.js, each with a fixed word for it (the package doc comments
-still say "semantic port" in a few places until the header unit after the
-certification wave aligns them):
+come from matter.js, each with a fixed word for it:
 
 | What | Word | Where it is visible |
 | --- | --- | --- |
