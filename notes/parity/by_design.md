@@ -2294,10 +2294,10 @@ requesting session, Exhausted when the log fits the response, Denied on
 a provider failure, Busy during a transfer, InvalidCommand without a
 designator, ConstraintError above 32 characters, the oldest entry's
 timestamps on Success. `core.DiagnosticLogs` mirrors it line by line
-with two differences: `EndLogCollection` is called once at the end of
+with one difference: `EndLogCollection` is called once at the end of
 the transfer where chip calls it twice (`BDXDiagnosticLogsProvider.cpp:194`,
-`:282`), and the one DLOG case was manual until the automated
-`TC_DLOG_2_1.py` arrived with the harness pin `043d5633`. Report AQ.
+`:282`). The DLOG case was manual until `TC_DLOG_2_1.py` arrived with
+the harness pin `043d5633`. Report AQ.
 RetrieveLogsRequest's Intent and RequestedProtocol are the server's to
 judge (`script/clustergen/relaxed.go`): a value outside the enum answers
 INVALID_COMMAND as chip's handler does (`DiagnosticLogsCluster.cpp:194-197`

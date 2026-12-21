@@ -77,7 +77,9 @@ const (
 // over BLE-Wi-Fi in the test (each script must exist in the image, or the
 // leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
-// the Ethernet one, F02, do not apply to a Wi-Fi node). No other case at
+// the Ethernet one, F02, do not apply to a Wi-Fi node), except
+// TC_CNET_4_11_provisional.py, which needs a second access point and a TH
+// host with Wi-Fi (families_table_test.go, CNETWIFI 4.11.provisional). No other case at
 // the pin commissions over BLE: the DD and SC cases that discover over BLE
 // are manual YAML cases, and the Python DD cases read NFC or QR payloads.
 var bleCases = []bleCase{

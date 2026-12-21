@@ -1002,7 +1002,7 @@ var chipFamilies = []family{
 	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
 	{name: "FAN", deviceType: dtFan, exclude: map[string]gap{
-		"3.5.provisional": runPending("FAN/3.5.provisional", "TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:952 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125"),
+		"3.5.provisional": runPending("FAN/3.5.provisional", "TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:973 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125"),
 	}},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
 	{
@@ -1139,7 +1139,7 @@ var chipFamilies = []family{
 		// TC_TSTAT_4_5 gates on its PICS with @pics on the class
 		// (TC_TSTAT_4_5.py:92-93 at chip 043d5633). The decorator sets _pics
 		// on the object it decorates (matter_testing_infrastructure/matter/
-		// testing/decorators.py:410-415) and get_test_pics reads it from the
+		// testing/decorators.py:411-415) and get_test_pics reads it from the
 		// test method (matter_testing.py:2125-2126), which the generator
 		// writes into the descriptor (matter.js support/chip/support/
 		// generate-test-descriptor:415-417 at effbe2151): the class's gate

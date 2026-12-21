@@ -704,7 +704,7 @@ func sameFanState(a, b fanState) bool {
 // above Off, as connectedhomeip's fan delegate steps 0 to 1 whatever
 // LowestOff is
 // (examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:116-125
-// at 043d5633; TC_FAN_3_5_provisional.py:952 expects it).
+// at 043d5633; TC_FAN_3_5_provisional.py:973 expects it).
 func stepValue(current uint8, req stepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)
 	if req.lowestOff {

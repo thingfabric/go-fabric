@@ -621,7 +621,7 @@ func invokeWire(ctx context.Context, srv *fan.Server, cmd datatype.CommandID, fi
 // TestDefaultStepAlongSpeed: the default Step moves SpeedSetting one unit,
 // with Wrap and LowestOff; an Increase from 0 lands on 1 whatever LowestOff
 // is, as TC-FAN-3.5.provisional step 14 expects
-// (TC_FAN_3_5_provisional.py:952 at connectedhomeip 043d5633).
+// (TC_FAN_3_5_provisional.py:973 at connectedhomeip 043d5633).
 func TestDefaultStepAlongSpeed(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
