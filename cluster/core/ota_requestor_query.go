@@ -210,13 +210,17 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 
 	r.updateState(ctx, otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, nil)
 
-	outcome := outcomeFinished
+	outcome, reason := outcomeFinished, otadef.ChangeReasonSuccess
 	sess, err := r.connect(ctx, *provider)
 	if err == nil {
 		outcome, err = r.queryOtaProvider(ctx, sess, *provider)
 	}
 	if err != nil {
-		// :632-637: handled as no update available.
+		// :641-646 at effbe2151: handled as no update available, but
+		// reported for what it is — matter.js returns to Idle with reason
+		// Success (:648-650), this requestor with Failure
+		// (BD-Spec-OTARequestor-QueryFailureReason).
+		reason = otadef.ChangeReasonFailure
 		r.logger.WarnContext(ctx, "matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
 		r.signal(pairsignal.Event{
 			Kind: pairsignal.OTARequestorQuery, FabricIndex: uint8(provider.FabricIndex), PeerNodeID: uint64(provider.ProviderNodeId),
@@ -225,7 +229,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 		r.markActiveOtaProviderNoUpdate(ctx, *provider)
 	}
 	if outcome == outcomeFinished {
-		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
+		r.resetStateToIdle(ctx, reason)
 	}
 }
 

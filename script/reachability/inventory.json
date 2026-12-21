@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12156,
+  "entry_points": 12159,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29528,
+    "total_exported": 29531,
     "reachable": 22748,
-    "whitelisted": 6761,
+    "whitelisted": 6764,
     "unreachable": 19
   },
   "by_package": [
@@ -14861,14 +14861,14 @@
       "identifier": "TestOTARequestorHTTPS_BDXOfferStillWorks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 505
+      "line": 506
     },
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestorHTTPS_Config",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 546
+      "line": 547
     },
     {
       "package": "cluster/core",
@@ -14882,7 +14882,7 @@
       "identifier": "TestOTARequestorHTTPS_FetchRejected",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_https_test.go",
-      "line": 484
+      "line": 485
     },
     {
       "package": "cluster/core",
@@ -15153,6 +15153,13 @@
     {
       "package": "cluster/core",
       "identifier": "TestOTARequestor_FailedApplyRequestDropsTheImage",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_requestor_cert_test.go",
+      "line": 316
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestOTARequestor_FailedQueryReportsFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_requestor_cert_test.go",
       "line": 283
@@ -37870,7 +37877,7 @@
       "identifier": "TestCertifiabilityDocument",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 80
+      "line": 83
     },
     {
       "package": "internal/chiptool",
@@ -37902,10 +37909,24 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestEvalConformance",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/conformance_eval_test.go",
+      "line": 199
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestFailedFamilyCaseIsRecorded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/golden_test.go",
+      "line": 152
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestFamilyDeviceTypesResolve",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 651
+      "line": 705
     },
     {
       "package": "internal/chiptool",
@@ -37940,14 +37961,14 @@
       "identifier": "TestNotPortedYetRowsAreHeld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/notported_test.go",
-      "line": 195
+      "line": 193
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestOtaPlumbing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/otaplumbing_test.go",
-      "line": 209
+      "line": 231
     },
     {
       "package": "internal/chiptool",
@@ -37961,7 +37982,7 @@
       "identifier": "TestRecordedFailuresAreExcluded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 185
+      "line": 193
     },
     {
       "package": "internal/chiptool",
@@ -37989,7 +38010,7 @@
       "identifier": "TestUnmeasuredGoCertPortDoesNotPass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 689
+      "line": 743
     },
     {
       "package": "internal/chiptool",
@@ -38108,7 +38129,7 @@
       "identifier": "TestWorkflowRunsEveryFamily",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 563
+      "line": 617
     },
     {
       "package": "internal/commissionbound",

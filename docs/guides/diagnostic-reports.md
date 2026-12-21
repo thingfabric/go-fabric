@@ -481,7 +481,7 @@ protocol's goroutine.
 | `ota-not-applicable` | newer versions are published, none applies to the running version |
 | `ota-consent-missing` | the update waits for a consent, was denied one, or the device cannot give one |
 | `ota-device-not-querying` | likely: announced, and the device did not query |
-| `ota-provider-unreachable` | the requestor's query reached no provider (a requestor answers this with Idle and reason Success, like NotAvailable) |
+| `ota-provider-unreachable` | the requestor's query reached no provider (this module's requestor then goes to Idle with reason Failure; a matter.js requestor with Success, as after NotAvailable) |
 | `ota-provider-busy` | four consecutive Busy answers: the requestor's three retries exhausted |
 | `ota-download-stalled` | no block within the 5 min idle bound, or the manager's stall reset |
 | `ota-transfer-aborted` | the transfer ended with a BDX status or without one |

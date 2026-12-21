@@ -274,6 +274,39 @@ func TestOTARequestor_BDXProviderStatusRetriedAtOnce(t *testing.T) {
 	}
 }
 
+// TestOTARequestor_FailedQueryReportsFailure follows TC-SU-2.2 step 6
+// (TC_SU_2_2.py:1236-1252 at 043d5633): the provider does not answer the
+// QueryImage, and the one transition back is Querying → Idle for reason
+// Failure. matter.js reports Success (OtaSoftwareUpdateRequestorServer.ts:
+// 641-650 at effbe2151). The control is a provider that answers
+// NotAvailable: that query succeeded.
+func TestOTARequestor_FailedQueryReportsFailure(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		answer func(int) (provdef.QueryImageResponse, error)
+		want   string
+	}{
+		"no answer": {func(int) (provdef.QueryImageResponse, error) { return provdef.QueryImageResponse{}, errNoAck }, "2>1/2"},
+		"control: not available": {func(int) (provdef.QueryImageResponse, error) {
+			return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
+		}, "2>1/1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newOtaHarness(t, nil)
+			loc := h.addActive(t)
+			h.provider.answer = c.answer
+			h.r.performUpdateQuery(context.Background())
+			if want, got := []string{"1>2/1", c.want}, states(h.events.transitions()); !slices.Equal(got, want) {
+				t.Errorf("transitions %v, want %v", got, want)
+			}
+			if h.r.active[h.r.activeIndexLocked(loc)].PreviousQueryTimestamp == nil {
+				t.Error("provider not marked as without update")
+			}
+		})
+	}
+}
+
 // TestOTARequestor_FailedApplyRequestDropsTheImage follows TC-SU-2.5
 // step 2: AwaitNextAction, then an ApplyUpdateRequest that fails. The
 // downloaded image is dropped and never applied; the next query asks the

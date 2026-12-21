@@ -874,8 +874,8 @@ func TestOTARequestor_InvalidAnswers(t *testing.T) {
 	if h.r.active[h.r.activeIndexLocked(loc)].PreviousQueryTimestamp == nil || h.state() != otadef.UpdateStateIdle {
 		t.Fatal("unreachable provider")
 	}
-	if got := states(h.events.transitions()); !slices.Equal(got, []string{"1>2/1", "2>1/1"}) {
-		t.Fatalf("transitions %v (matter.js resets with Success, :639-641)", got)
+	if got := states(h.events.transitions()); !slices.Equal(got, []string{"1>2/1", "2>1/2"}) {
+		t.Fatalf("transitions %v, want Idle with Failure (BD-Spec-OTARequestor-QueryFailureReason)", got)
 	}
 }
 
