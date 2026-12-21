@@ -12,7 +12,7 @@
 // module's generated ones on bridged endpoints. Where matter.js sets a
 // behavior's state and expects a ConstraintError naming the constraint, the
 // Go server's Set returns a spec.StatusError of CONSTRAINT_ERROR whose
-// message names it; where matter.js fails to add the endpoint, the Go
+// message names it; where matter.js does not add the endpoint, the Go
 // server refuses to be built (specserver.New, through the device layer).
 package node_test
 

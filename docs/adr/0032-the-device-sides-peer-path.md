@@ -122,7 +122,7 @@ decided after Review II under its own ADR; the next step towards it is the
 client manager on the bridge's socket with one session-id space (design
 note `peer`, Shape 2).
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
 - **Than matter.js**: equal in behaviour on the path — reuse across openers,
   TCP required for a Large Message command, newest by the peer's activity,

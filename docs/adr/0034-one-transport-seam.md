@@ -174,7 +174,7 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    in it; only the persistence ports the store implements keep
    `store.ACLEntry`.
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
 - **Than matter.js**: equal in behaviour on the StatusReport, the session
   intervals, the resolver's order, the carrier per session and the

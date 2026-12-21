@@ -11,8 +11,8 @@
 
 ## Context
 
-Milestone 4 of the roadmap makes a claim about embedding, not about Matter
-semantics: ahead of matter.js in embedding and operation, equal in
+Milestone 4 of the roadmap sets a goal about embedding, not about Matter
+semantics: simpler to embed and operate, with the same Matter
 semantics. The semantics have a gold standard (matter.js at the pin) and
 guards that hold it. The embedding has had none: ADR 0018 named the three
 packages (`node/`, `device/`, `contract/`) and a target shape, `README.md`

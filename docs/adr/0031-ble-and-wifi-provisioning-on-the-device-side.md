@@ -106,7 +106,7 @@ radio at all. The Wi-Fi credential arrives inside the PASE session, is
 stored once, in the node's store, and is handed to wpa_supplicant only
 to join; it is never logged.
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
 - **Than matter.js**: no native build and no exclusive HCI channel — the
   adapter stays bluetoothd's and is shared with the host's other uses; a

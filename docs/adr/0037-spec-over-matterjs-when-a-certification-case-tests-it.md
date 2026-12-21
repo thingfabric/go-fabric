@@ -13,7 +13,7 @@
 Two goals stood side by side without a rule for their conflict: matter.js
 HEAD as the executable specification ("where the spec text and matter.js's
 behaviour diverge, matter.js wins") and certifiability
-([ADR 0011](./0011-certifiability-is-a-goal.md)). When matter.js violates a
+([ADR 0011](./0011-certifiability-is-a-goal.md)). When matter.js departs from a
 mandatory requirement of the specification and a CSA certification case
 checks exactly that requirement, following matter.js means a product built on
 this module fails that case. The order of authority did not decide that case.
@@ -61,7 +61,7 @@ a behaviour open, the specification is the frame both are read against.
   exists: `script/aheadcheck` (or a sibling) is extended to check its
   markers at the pin and the ref, as for the *Ahead of matter.js* register.
 
-## Better than the comparison targets, better than before, the right cut
+## Compared with the comparison targets and with before, the right cut
 
 - **matter.js** has no such rule — it is the reference, not a consumer of
   one. **chip's apps** follow the specification by construction. This module

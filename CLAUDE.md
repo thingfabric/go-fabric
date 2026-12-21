@@ -12,7 +12,7 @@ Set by the owner 2026-10-20, reaffirmed 2026-10-24 and 2026-11-04
 bar for every design decision in this module and its family (go-fabric-ui,
 go-fabric-server, the hosts).
 
-- **Outstanding, not adequate.** Every layer — facade, servers, protocol,
+- **The best design we can state.** Every layer — facade, servers, protocol,
   transport, test harness, UI contract — is the best design we can state,
   coherent with the others, judged as API design: one shape, no convenience
   seam, the developer's view (`node`, `device`, `contract` are the product).
@@ -20,10 +20,11 @@ go-fabric-server, the hosts).
   the ecosystems and the consumers are going, not only today's need; going
   ahead of matter.js is allowed and recorded (the *Ahead of matter.js*
   register), copying a limitation is not.
-- **Better than others, better than before, the right cut.** Every concept
-  has an explicit section answering: better than matter.js, matterjs-server,
-  chip's apps? better than the state before? is the split between module,
-  host, UI and server right? Without it a concept is not finished.
+- **Compared with the others and with before, the right cut.** Every
+  concept has an explicit section answering: how does it compare with
+  matter.js, matterjs-server, chip's apps? with the state before? is the
+  split between module, host, UI and server right? Without it a concept is
+  not finished.
 - **The check is stated, not assumed.** A recommendation to the owner says
   whether it is the best architecture and why; when the owner's choice is
   not the best architecture in the assistant's judgement, the assistant says

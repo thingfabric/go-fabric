@@ -787,7 +787,7 @@ func gitInit(t *testing.T, files map[string]string) (dir, sha string) {
 
 // TestCitecheckSecondTree pins the routing of brief M9-module §1: a
 // sentence naming matterjs-server is checked against the second clone at
-// its own `at <sha>` (a file matter.js lacks resolves), never at the
+// its own `at <sha>` (a file absent from matter.js resolves), never at the
 // matter.js pin; one naming no commit of it is a hard error; and without
 // the clone the run is exit 2, as without matter.js.
 func TestCitecheckSecondTree(t *testing.T) {

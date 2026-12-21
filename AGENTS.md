@@ -192,7 +192,7 @@ The order of authority:
 
 **The one exception: spec over matter.js**
 ([ADR 0037](./docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md),
-owner 2026-12-09). Where matter.js violates a mandatory requirement of the
+owner 2026-12-09). Where matter.js departs from a mandatory requirement of the
 specification (Mandatory conformance, required status code, mandatory
 attribute) and a CSA certification case checks exactly that requirement,
 the module follows the specification. The case is the one in
@@ -248,6 +248,8 @@ enforces.
    verbatim from matter.js. A gap that is *not* deliberate goes into
    `notes/parity/matter_behaviour_findings.md`; closing it removes it there.
 5. **Ahead of matter.js is allowed — documented, then reconciled.**
+   "Ahead" means implemented before matter.js implements it, and
+   reconciled when matter.js catches up; it is not a ranking.
    matter.js is the reference for what it models, never a veto on what it
    does not. Where it leaves a behaviour unimplemented (a feature its server
    declines, a cluster without server logic) this module may implement it,
