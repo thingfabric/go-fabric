@@ -264,7 +264,9 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07):
 	// readSubject.LocalNodeID.
-	readSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	// It states whether the session carries Large Messages, as the
+	// invoke path's subject does ([Bridge.sessionSubjectOn]).
+	readSubject := b.sessionSubjectOn(requestHdr.SessionID, req.FabricFiltered, src)
 	trace := b.imTraceOf(ctx)
 	trace.noteSubject(readSubject)
 	b.signalEndpointsNamed(pairsignal.OpRead, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })

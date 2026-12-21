@@ -459,7 +459,7 @@ func (b *Bridge) subscriptionAttributeReports(ctx context.Context, dispatcher im
 	// keep receiving attributes it is not permitted to read (or another
 	// fabric's fabric-scoped rows). Mirrors the subCtx stamping the
 	// initial read applies in handleSubscribeRequest.
-	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, b.reportSubject(target)), dispatcher)
 	var reports []im.AttributeReport
 	for _, path := range b.unskippedChangedPaths(readCtx, dispatcher, sub, paths) {
 		for _, rr := range b.readAuthorizedResults(readCtx, dispatcher, path) {
@@ -1128,6 +1128,20 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 		peerInitiator:       proto.Initiator,
 		subject:             b.sessionSubject(requestHdr.SessionID, fabricFiltered),
 	})
+}
+
+// reportSubject is target's subject as one report of its subscription reads
+// it: the identity captured at Subscribe time, with LargeMessage for the
+// route this report goes out on ([Bridge.currentPeerAddr], the route
+// [Bridge.reportSubscription] sends to). The transport is judged per
+// report, not once at Subscribe: a session's route can move, and a server
+// whose answer depends on the transport (TlsCertificateManagement's
+// certificate fields, Core §14.4.5.2) must answer for the transport that
+// carries it, as a Read is answered for its own.
+func (b *Bridge) reportSubject(target subTarget) contract.Subject {
+	s := target.subject
+	s.LargeMessage = routeCarriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
+	return s
 }
 
 // nextOutboundExchangeID allocates the exchange identifier of a
