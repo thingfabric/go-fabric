@@ -781,9 +781,6 @@ var chipFamilies = []family{
 	{name: "TIMESYNC"},
 	{
 		name: "TIMESYNCFULL", cases: "TIMESYNC", variant: variantTimeSyncFull,
-		exclude: map[string]gap{
-			"2.4": runPending("TIMESYNCFULL/2.4", "step 16 sends SetTimeZone with three entries and expects RESOURCE_EXHAUSTED (TC_TIMESYNC_2_4.py:154-162 at 043d5633); in run 50838531641 the generated decoder refused the list with CONSTRAINT_ERROR (the field's \"1 to 2\"), and the field is now relaxed for the server, which answers RESOURCE_EXHAUSTED as chip's SetTimeZone and HandleSetTimeZone do (TimeSynchronizationCluster.cpp:621-634, :1164-1179 at 043d5633)"),
-		},
 	},
 	{
 		// TC-DLOG-2.1 is a Python case since chip 043d5633 (TC_DLOG_2_1.py,
@@ -1085,9 +1082,6 @@ var chipFamilies = []family{
 		// (TC_FAN_3_5_provisional.py:1173-1178) and stays on the fan.
 		name: "FAN", deviceType: dtFan,
 		endpoints: map[string]uint32{"3.5": dtAirPurifier},
-		exclude: map[string]gap{
-			"3.5": runPending("FAN/3.5", "the case writes PercentSetting 50 and sends Step Increase, and step 2d expects PercentCurrent to rise (TC_FAN_3_5.py:106-107, :114-115, :119-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25)"),
-		},
 	},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
 	{

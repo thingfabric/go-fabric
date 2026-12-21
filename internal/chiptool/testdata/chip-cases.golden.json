@@ -1174,6 +1174,11 @@
       "steps": 9,
       "stepsSkipped": 18
     },
+    "FAN/3.5": {
+      "tests": 1,
+      "steps": 29,
+      "stepsSkipped": 0
+    },
     "FAN/3.5.provisional": {
       "tests": 1,
       "steps": 49,
@@ -1275,6 +1280,31 @@
       "stepsSkipped": 0
     },
     "ICDB/1.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.1": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.3": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.4": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
+    },
+    "ICDB/2.5": {
       "tests": 1,
       "steps": 6,
       "stepsSkipped": 0
@@ -1978,6 +2008,11 @@
       "steps": 26,
       "stepsSkipped": 34
     },
+    "OVENOPSTATE/2.6": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 8
+    },
     "OZCONC/2.1": {
       "steps": 6,
       "stepsSkipped": 6
@@ -2527,6 +2562,11 @@
       "steps": 7,
       "stepsSkipped": 0
     },
+    "TIMESYNCFULL/2.4": {
+      "tests": 1,
+      "steps": 20,
+      "stepsSkipped": 0
+    },
     "TIMESYNCFULL/2.5": {
       "tests": 1,
       "steps": 22,
@@ -2680,6 +2720,10 @@
       "tests": 1,
       "steps": 19,
       "stepsSkipped": 4
+    },
+    "TSTATMSCH/2.1": {
+      "steps": 40,
+      "stepsSkipped": 37
     },
     "TSTATMSCH/2.2": {
       "tests": 1,

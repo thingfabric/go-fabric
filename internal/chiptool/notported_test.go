@@ -34,12 +34,10 @@ type pendingRun struct {
 // this kind, passed in the family run of 2026-11-15 and are cases of the
 // golden file; DLOG/2.1, FAN/3.5.provisional and SC/5.1, the module fixes of
 // the CHIP harness lift to 043d5633 (brief chip-image-lift-043d5633,
-// decisions E1-E3), passed in fixture run 50762851822. Pending now: the
-// fixes of fixture run 50838531641.
+// decisions E1-E3), passed in fixture run 50762851822; TIMESYNCFULL/2.4
+// and FAN/3.5, fixes of fixture run 50838531641, passed in 50879775811.
 var runPendingEvidence = map[string]pendingRun{
-	"TIMESYNCFULL/2.4": {dir: "cluster/core", test: "TestTimeSyncSetTimeZoneThreeEntriesDecode"},
-	"FAN/3.5":          {dir: "examples/reference-bridge", test: "TestPurifierFanFollowsTheSetting"},
-	"WEBRTCP/2.11":     {dir: "examples/reference-bridge", test: "TestCameraSimSolicitOfferSendsOffer"},
+	"WEBRTCP/2.11": {dir: "examples/reference-bridge", test: "TestCameraSimSolicitOfferSendsOffer"},
 }
 
 // runPending is the exclude row of a family case whose fix is in the tree
