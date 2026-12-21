@@ -212,6 +212,49 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		emWantReport(t, r, TestResultFailedAuth)
 	})
 
+	// ExchangeManagerTest.ts:728-758: a group data message with the R or
+	// the A flag is dropped unreported before the reception window takes
+	// its counter (SessionManager.ts:917-925 at effbe2151).
+	for _, tc := range []struct {
+		flag  string
+		proto message.ProtocolHeader
+	}{
+		{"R", message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: 0x50, ExchangeID: 0x1234}},
+		{"A", message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: 0x1000, Opcode: 0x50, ExchangeID: 0x1234}},
+	} {
+		t.Run("drops a group data message with the "+tc.flag+" flag before it creates a session", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, tc.proto))
+			if msg != nil || err == nil {
+				t.Fatalf("Decode = %+v, %v; want the message dropped", msg, err)
+			}
+			var rejected *DecodeError
+			if errors.As(err, &rejected) {
+				t.Fatalf("Decode err = %v is a *DecodeError: the drop would be reported", err)
+			}
+			if n := emWindows(m); n != 0 {
+				t.Fatalf("%d reception windows, want none", n)
+			}
+		})
+
+		t.Run("does not commit the counter of a group data message with the "+tc.flag+" flag", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			if msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, tc.proto)); msg != nil || err == nil {
+				t.Fatalf("flagged Decode = %+v, %v; want the message dropped", msg, err)
+			}
+			// The same counter without the flag is no replay.
+			msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, checkIn))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if msg.Duplicate {
+				t.Fatal("the clean message under the flagged one's counter is a replay: the counter was committed")
+			}
+		})
+	}
+
 	t.Run("tries the keys of a privacy group message with message extensions", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)

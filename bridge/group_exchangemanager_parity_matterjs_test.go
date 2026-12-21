@@ -120,6 +120,56 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 		})
 	})
 
+	// ExchangeManagerTest.ts:728-758 at effbe2151 through the receive
+	// path: a group Toggle with the R or A flag runs nothing and is not
+	// reported to Groupcast testing; a clean Toggle under its counter runs.
+	for _, tc := range []struct {
+		flag string
+		set  func(*message.ProtocolHeader)
+	}{
+		{"R", func(p *message.ProtocolHeader) { p.NeedsAck = true }},
+		{"A", func(p *message.ProtocolHeader) { p.HasAck, p.AckCounter = true, 0x1000 }},
+	} {
+		t.Run("does not run a group Toggle with the "+tc.flag+" flag and accepts its counter afterwards", func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				gh := newGroupcastHarness(t, 1)
+				gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
+				lamps := gh.lampIDs()
+				key := bytes.Repeat([]byte{0x5B}, 16)
+				if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+					t.Fatalf("JoinGroup: %v", st)
+				}
+				if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {
+					t.Fatalf("GroupcastTesting: %v", st)
+				}
+				mark := gh.lastEventNumber()
+				sender := newGroupSender(t, key)
+				toggle := groupInvoke(t, 0x0006, 0x02, nil)
+				src := &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}
+				proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x4100, ProtocolID: im.InteractionModelProtocolID}
+				flagged := proto
+				tc.set(&flagged)
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, flagged, toggle), src)
+				if got := gh.counts(); got[uint16(lamps[0])] != 0 {
+					t.Fatalf("the %s-flagged Toggle ran: %v", tc.flag, got)
+				}
+				if evs := gh.groupcastTestingEvents(uint64(mark + 1)); len(evs) != 0 {
+					t.Fatalf("GroupcastTesting events %+v, want none for the dropped message", evs)
+				}
+				sender.counter-- // the clean message reuses the counter
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, proto, toggle), src)
+				if got := gh.counts(); got[uint16(lamps[0])] != 1 {
+					t.Fatalf("lamp counts %v, want the clean Toggle run once", got)
+				}
+				evs := gh.groupcastTestingEvents(uint64(mark + 1))
+				if len(evs) != 1 || evs[0].GroupcastTestResult != groups.TestResultSuccess {
+					t.Fatalf("GroupcastTesting events %+v, want one Success", evs)
+				}
+			})
+		})
+	}
+
 	t.Run("drops a group message for an unsupported protocol at debug level", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {

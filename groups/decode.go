@@ -172,7 +172,9 @@ type candidate struct {
 // opens the message still fails when GroupKeyMap does not map the
 // message's group to a key set holding its key (:426-434), or when its
 // payload's protocol header does not parse (:436-443), and the next one
-// is tried; the first that passes wins. Only then does the message
+// is tried; the first that passes wins. A message whose protocol header
+// carries the R or the A flag is then dropped without a report and
+// without touching the reception window. Only then does the message
 // counter pass the per-key, per-sender reception window (matter.js
 // MessagingState.receptionStateFor, an encrypted-with-rollover window).
 // When none passes, the error is a [*DecodeError] with the candidate
@@ -237,8 +239,23 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 		// (src/transport/SessionManager.cpp:1148-1151, :1213-1230;
 		// src/transport/SecureMessageCodec.cpp:91-93 at 6170af84). Review
 		// II, F-db021da0-35.
-		if _, _, err := message.UnmarshalProtocolHeader(msg.Payload); err != nil {
+		proto, _, err := message.UnmarshalProtocolHeader(msg.Payload)
+		if err != nil {
 			continue
+		}
+		// A group data message with the R or the A flag is dropped
+		// before the reception window takes its counter, unreported
+		// (errReliabilityFlags is no *DecodeError); the first candidate
+		// that passes decides, no other is tried. Spec §4.12.5.2
+		// (group messages carry no reliability) drops it; matter.js does
+		// so before counter processing
+		// (packages/protocol/src/session/SessionManager.ts:917-925 at
+		// effbe2151), as connectedhomeip does for the R flag
+		// (src/transport/SessionManager.cpp:1303-1308 at 043d5633, before
+		// the group counter is verified and committed); whether chip
+		// drops an A-flagged group message elsewhere is unverified.
+		if proto.NeedsAck || proto.HasAck {
+			return nil, fmt.Errorf("%w: R %v, A %v, group %#04x", errReliabilityFlags, proto.NeedsAck, proto.HasAck, msg.Header.DestGroupID)
 		}
 		if err := m.completeMessage(msg, c); err != nil {
 			return nil, err
@@ -394,6 +411,14 @@ func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	}
 	return nil
 }
+
+// errReliabilityFlags drops a group data message whose protocol header
+// carries the R (needs ack) or the A (ack counter) flag; it is no
+// [*DecodeError], so the bridge reports nothing to Groupcast testing, as
+// matter.js SessionManager.groupSessionFromPacket returns without a
+// report (packages/protocol/src/session/SessionManager.ts:917-925 at
+// effbe2151).
+var errReliabilityFlags = errors.New("groups: group message with the R or A flag")
 
 // errFabricChanged drops a message whose candidate's fabric was forgotten
 // or reloaded while the message was being decrypted: the reception window
