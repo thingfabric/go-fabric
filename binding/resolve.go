@@ -22,7 +22,7 @@ import (
 // Everything in this file runs on the worker goroutine.
 
 // record returns (creating) the record of a source endpoint — matter.js
-// #record (BindingManager.ts:125-133).
+// #record (BindingManager.ts:109-117).
 func (m *Manager) record(source datatype.EndpointNumber) *record {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
@@ -37,7 +37,7 @@ func (m *Manager) record(source datatype.EndpointNumber) *record {
 	return rec
 }
 
-// forgetIfEmptyLocked drops an empty record (#forgetIfEmpty, :159-163).
+// forgetIfEmptyLocked drops an empty record (#forgetIfEmpty, :143-147).
 // Called with stateMu held.
 func (m *Manager) forgetIfEmptyLocked(source datatype.EndpointNumber) {
 	if rec := m.records[source]; rec != nil && rec.empty() {
@@ -65,17 +65,17 @@ func (m *Manager) info(msg, reason string, it *item, extra ...any) {
 
 // resolveAndEmit resolves one entry and emits established for it, or
 // drops it with a warning, or leaves it waiting — matter.js
-// #resolveAndEmit (BindingManager.ts:255-353), in its order.
+// #resolveAndEmit (BindingManager.ts:239-337), in its order.
 func (m *Manager) resolveAndEmit(it *item) {
 	clients, isOurNode, ok := m.admit(it)
-	if !ok || m.parkUnlessListened(it) { // :303-305
+	if !ok || m.parkUnlessListened(it) { // :287-289
 		return
 	}
 	e := it.entry
 	topo := m.cfg.Topology
 	res := Resolution{Entry: e, SourceEndpoint: it.source, Clients: clients}
 	switch {
-	case e.Group != nil: // :308-321
+	case e.Group != nil: // :292-305
 		if !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			m.info("binding.group.waiting", reasonGroupWaitsForKey, it)
 			return
@@ -86,7 +86,7 @@ func (m *Manager) resolveAndEmit(it *item) {
 		}
 		res.Kind, res.Group, res.Endpoint = KindGroup, target, it.source
 		// An unregister or a withdrawn key may have come in meanwhile
-		// (:348-351).
+		// (:332-335).
 		if !m.isRegisteredGroup(it) || !topo.HasGroupKey(e.FabricIndex, valueOf(e.Group)) {
 			return
 		}
@@ -94,7 +94,7 @@ func (m *Manager) resolveAndEmit(it *item) {
 	case isOurNode: // :306-311
 		res.Kind, res.Endpoint = KindServer, valueOf(e.Endpoint)
 		m.emitEstablished(it, res)
-	default: // :329-345
+	default: // :313-329
 		if m.cfg.Peers == nil {
 			m.drop(reasonClientStackDisabled, it)
 			return
@@ -123,26 +123,26 @@ func (m *Manager) resolveAndEmit(it *item) {
 }
 
 // admit holds an entry to the checks before its resolution and drops it
-// with matter.js's reason where one fails (BindingManager.ts:258-301): it
+// with matter.js's reason where one fails (BindingManager.ts:242-285): it
 // returns the clients the entry directs and whether it names our own
 // node.
 func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok bool) {
 	e := it.entry
 	topo := m.cfg.Topology
 	hasNode, hasGroup := e.Node != nil, e.Group != nil
-	if hasNode == hasGroup { // :258-263
+	if hasNode == hasGroup { // :242-247
 		m.drop(reasonNodeXorGroup, it)
 		return nil, false, false
 	}
-	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // :265-272
+	clients, unbindable := selectClientClusters(topo.ClientClusters(it.source), e) // :249-256
 	if len(clients) == 0 {
 		m.drop(ignoredEntryReason(it.source, valueOf(e.Cluster), e.Cluster != nil, unbindable), it)
 		return nil, false, false
 	}
 	ourID, fabricKnown := topo.NodeID(e.FabricIndex)
-	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // :274, :645-650
+	isOurNode = hasNode && fabricKnown && ourID == valueOf(e.Node) // :258, :629-634
 	switch {
-	case hasGroup: // :275-282
+	case hasGroup: // :259-266
 		if !fabricKnown {
 			m.drop(reasonGroupFabricUnknown, it)
 			return nil, false, false
@@ -150,7 +150,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 		if !m.isRegisteredGroup(it) {
 			return nil, false, false
 		}
-	case isOurNode: // :283-297
+	case isOurNode: // :267-281
 		if e.Endpoint == nil || !topo.HasEndpoint(valueOf(e.Endpoint)) {
 			m.drop(reasonSelfNoEndpoint, it)
 			return nil, false, false
@@ -159,7 +159,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 			m.drop(reasonSelfNoServer, it)
 			return nil, false, false
 		}
-	case e.Endpoint == nil: // :298-301
+	case e.Endpoint == nil: // :282-285
 		m.drop(reasonClientNoEndpoint, it)
 		return nil, false, false
 	}
@@ -169,7 +169,7 @@ func (m *Manager) admit(it *item) (clients []datatype.ClusterID, isOurNode, ok b
 // selectClientClusters are the declared clients an entry directs: those
 // of the cluster the entry names, or all without one, split into the
 // bindable ones and those left out as not bindable — matter.js
-// #selectClientClusters (BindingManager.ts:556-577).
+// #selectClientClusters (BindingManager.ts:540-561).
 func selectClientClusters(declared []datatype.ClusterID, e bindingdef.TargetStruct) (clients, unbindable []datatype.ClusterID) {
 	for _, c := range declared {
 		if e.Cluster != nil && c != valueOf(e.Cluster) {
@@ -194,7 +194,7 @@ func (m *Manager) observed() bool {
 // parkUnlessListened keeps an entry dormant while nothing observes
 // established, so no peer is registered and no CASE session opened; it
 // reports whether it parked the entry — matter.js #parkUnlessListened
-// (BindingManager.ts:385-424), the info logged once per entry.
+// (BindingManager.ts:369-408), the info logged once per entry.
 func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
 		return false
@@ -211,7 +211,7 @@ func (m *Manager) parkUnlessListened(it *item) bool {
 }
 
 // wakeAll resolves every dormant entry once something observes
-// established — matter.js #wake (BindingManager.ts:426-438), for every
+// established — matter.js #wake (BindingManager.ts:410-422), for every
 // record.
 func (m *Manager) wakeAll() {
 	m.stateMu.Lock()
@@ -239,7 +239,7 @@ func (m *Manager) wakeAll() {
 	}
 }
 
-// clearDormant forgets a dormant entry (#clearDormant, :440-450).
+// clearDormant forgets a dormant entry (#clearDormant, :424-434).
 func (m *Manager) clearDormant(source datatype.EndpointNumber, key string) bool {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
@@ -264,7 +264,7 @@ var (
 )
 
 // resolveGroup is a group entry's sender — matter.js #resolveGroup
-// (BindingManager.ts:452-474).
+// (BindingManager.ts:436-458).
 func (m *Manager) resolveGroup(it *item) (GroupTarget, bool) {
 	if m.cfg.Groups == nil {
 		m.drop(reasonGroupPeerFailed, it, slog.Any("err", errNoGroupSender))
@@ -305,7 +305,7 @@ func (m *Manager) isRegisteredGroup(it *item) bool {
 
 // recheckGroups resolves the registered group entries of a fabric whose
 // group now holds a key; an established one stays — matter.js
-// #recheckGroups (BindingManager.ts:522-541).
+// #recheckGroups (BindingManager.ts:506-525).
 func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	var items []*item
@@ -330,7 +330,7 @@ func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 
 // establishClientKind connects to the bound peer in the background and
 // emits established once it has a session — matter.js
-// #establishClientKind (BindingManager.ts:585-627), the peer's session
+// #establishClientKind (BindingManager.ts:569-611), the peer's session
 // standing in for the client node's lifecycle.online: immediately when it
 // has one, else on the next SessionAdded.
 func (m *Manager) establishClientKind(it *item, res Resolution) {
@@ -382,7 +382,7 @@ func (m *Manager) onClientOnline(it *item, res Resolution, pe *pendingEntry) {
 }
 
 // clearPending cancels a pending client entry — matter.js #clearPending
-// (BindingManager.ts:629-643); with only set, only that one.
+// (BindingManager.ts:613-627); with only set, only that one.
 func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only *pendingEntry) bool {
 	m.stateMu.Lock()
 	rec := m.records[source]
@@ -406,7 +406,7 @@ func (m *Manager) clearPending(source datatype.EndpointNumber, key string, only 
 
 // emitEstablished records a resolution and emits established for it, or
 // parks the entry again when nothing observes established any more —
-// matter.js #emitEstablished (BindingManager.ts:355-383).
+// matter.js #emitEstablished (BindingManager.ts:339-367).
 func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {
 		return
@@ -425,7 +425,7 @@ func (m *Manager) emitEstablished(it *item, res Resolution) {
 }
 
 // dropEstablished removes an established entry and emits removed for it
-// (#dropEstablished, :165-205).
+// (#dropEstablished, :149-189).
 func (m *Manager) dropEstablished(source datatype.EndpointNumber, key string) {
 	m.stateMu.Lock()
 	rec := m.records[source]
@@ -457,7 +457,7 @@ func (m *Manager) emitRemoved(res Resolution, failLevel slog.Level) {
 }
 
 // call runs one handler; a panic is logged with reason, not raised —
-// matter.js catches a handler's error and logs it (:374-382, :196-204).
+// matter.js catches a handler's error and logs it (:358-366, :180-188).
 func (m *Manager) call(h *handler, res Resolution, reason string, it *item, level slog.Level) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -470,7 +470,7 @@ func (m *Manager) call(h *handler, res Resolution, reason string, it *item, leve
 
 // disposeServer forgets a source endpoint's entries and emits removed for
 // each established one — matter.js disposeServer (BindingManager.ts:
-// 207-244), whose handler failures log as errors.
+// 191-228), whose handler failures log as errors.
 func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 	m.stateMu.Lock()
 	rec := m.records[source]
@@ -638,7 +638,7 @@ type peerLink interface {
 }
 
 // realLink is [peerLink] over client/peer: PeerSet.for(addr).connect()
-// (BindingManager.ts:600-601) and the peer's session set.
+// (BindingManager.ts:584-585) and the peer's session set.
 type realLink struct{}
 
 func (realLink) connect(ctx context.Context, p *peer.Peer) error {

@@ -71,12 +71,12 @@ type Resolution struct {
 	Group GroupTarget
 	// Clients are the source endpoint's declared client clusters the entry
 	// directs, bindable ones only — what matter.js installs on the
-	// resolution's endpoint (BindingManager.ts:339, :472, :579-583).
+	// resolution's endpoint (BindingManager.ts:323, :456, :563-567).
 	Clients []datatype.ClusterID
 }
 
 // Peers is where the manager takes the peer of a node entry from —
-// matter.js `node.peers.forAddress` (BindingManager.ts:333);
+// matter.js `node.peers.forAddress` (BindingManager.ts:317);
 // client/peer.Set satisfies it. A Peers that also reports whether it holds
 // a peer (`Has(exchange.PeerAddress) bool`, as client/peer.Set does) lets
 // the manager release the peers it created once no entry names their node
@@ -103,7 +103,7 @@ type GroupTarget interface {
 
 // GroupSender gives the [GroupTarget] of a fabric's group — matter.js's
 // group peer `peers.forAddress({fabricIndex, NodeId.fromGroupId(group)})`
-// (BindingManager.ts:458-461).
+// (BindingManager.ts:442-445).
 type GroupSender interface {
 	Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (GroupTarget, error)
 }
@@ -122,18 +122,18 @@ func (f GroupSenderFunc) Sender(ctx context.Context, fabricIndex datatype.Fabric
 type Topology interface {
 	// NodeID is our node id on the fabric; false when the fabric is not
 	// ours — matter.js `fabrics.has` / `fabrics.for(index).nodeId`
-	// (BindingManager.ts:276, :645-650).
+	// (BindingManager.ts:260, :629-634).
 	NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
-	// HasEndpoint reports whether the endpoint exists (:284).
+	// HasEndpoint reports whether the endpoint exists (:268).
 	HasEndpoint(endpoint datatype.EndpointNumber) bool
 	// HasServer reports whether the endpoint serves the cluster
-	// (#endpointHasClusterServer, :550-554).
+	// (#endpointHasClusterServer, :534-538).
 	HasServer(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool
 	// ClientClusters are the endpoint's declared client clusters — its
-	// type's clientClusters (:566).
+	// type's clientClusters (:550).
 	ClientClusters(endpoint datatype.EndpointNumber) []datatype.ClusterID
 	// HasGroupKey reports whether the fabric maps the group to a key set
-	// it holds (#holdsGroupKey, :482-490).
+	// it holds (#holdsGroupKey, :466-474).
 	HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool
 }
 
@@ -158,7 +158,7 @@ var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 
 // item is one registered entry — matter.js QueueItem
 // (BindingManager.ts:23). Its address is its identity
-// (#isRegisteredGroup compares items, :543-548); seq orders a wake.
+// (#isRegisteredGroup compares items, :527-532); seq orders a wake.
 type item struct {
 	source datatype.EndpointNumber
 	entry  bindingdef.TargetStruct
@@ -167,7 +167,7 @@ type item struct {
 }
 
 // pendingEntry is a client entry waiting for its peer's session; its
-// address identifies it (BindingManager.ts:30, :623-626). peer is the
+// address identifies it (BindingManager.ts:30, :607-610). peer is the
 // peer it waits for.
 type pendingEntry struct {
 	cancel func()
@@ -509,7 +509,7 @@ func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
 
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
 // background, emitting removed when it was established — matter.js
-// BindingManager.unregister (BindingManager.ts:147-157).
+// BindingManager.unregister (BindingManager.ts:131-141).
 func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
 	key := mattercore.BindingKey(entry)
 	// The group entry is no longer registered from now on, also for a
@@ -529,7 +529,7 @@ func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindi
 // on — matter.js BindingServer.events.established (BindingServer.ts:
 // 166-197) — and returns the function that removes it. Entries are
 // dormant while no handler is registered; the first one wakes them
-// (BindingManager.ts:391-438).
+// (BindingManager.ts:375-422).
 func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	if fn == nil {
 		return func() {}
@@ -541,7 +541,7 @@ func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	m.mu.Unlock()
 	if first {
 		// The listener attached: the dormant entries resolve
-		// (BindingManager.ts:407-416, #wake :427-438).
+		// (BindingManager.ts:391-400, #wake :411-422).
 		m.post(m.wakeAll)
 	}
 	return func() {
@@ -588,7 +588,7 @@ func (m *Manager) Established() []Resolution {
 // GroupKeysChanged tells the manager that a fabric's group key map or key
 // sets changed: the group entries of the fabric that now hold a key
 // resolve. Calls coalesce into one recheck, run after the change is
-// complete — matter.js #scheduleGroupRecheck (BindingManager.ts:513-520).
+// complete — matter.js #scheduleGroupRecheck (BindingManager.ts:497-504).
 func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	if m.closing || m.rechecks[fabricIndex] {
@@ -606,7 +606,7 @@ func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 }
 
 // Close detaches every Binding server, emitting removed for each
-// established binding (BindingManager.disposeServer, :207-244, as on the
+// established binding (BindingManager.disposeServer, :191-228, as on the
 // node's shutdown — BindingServer.ts:52), stops the worker and the
 // background connections, and waits for them. Work asked for before Close
 // runs first; work asked for after it is dropped. Idempotent; not to be
