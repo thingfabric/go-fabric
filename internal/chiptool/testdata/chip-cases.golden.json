@@ -4664,6 +4664,11 @@
       "source": "TC-DD-3.5.test.ts",
       "role": "dut"
     },
+    "DGSW/3.2": {
+      "steps": 2,
+      "stepsSkipped": 0,
+      "source": "TC-DGSW-3.2.test.ts"
+    },
     "DGWIFI/3.2": {
       "steps": 2,
       "stepsSkipped": 0,

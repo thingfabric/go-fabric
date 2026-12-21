@@ -686,6 +686,7 @@ expectations are what the daemon has to satisfy (`internal/chiptool` TestGoCerti
 | DD/3.18 | 9 | 0 | Go controller as TH, after matter.js `TC-DD-3.18.test.ts` |
 | DD/3.20 | 8 | 0 | Go controller as TH, after matter.js `TC-DD-3.20.test.ts` |
 | DD/3.21 | 5 | 0 | Go controller as TH, after matter.js `TC-DD-3.21.test.ts` |
+| DGSW/3.2 | 2 | 0 | Go controller as TH, after matter.js `TC-DGSW-3.2.test.ts` |
 | DGWIFI/3.2 | 2 | 0 | Go controller as TH, after matter.js `TC-DGWIFI-3.2.test.ts` |
 | DRLK/3.2 | 20 | 0 | Go controller as TH, after matter.js `TC-DRLK-3.2.test.ts` |
 | G/3.2 | 5 | 0 | Go controller as TH, after matter.js `TC-G-3.2.test.ts` |
@@ -758,6 +759,7 @@ with the Go controller as TH and is counted in no family.
 | CC/6.4 | 10 | 0 | after matter.js `TC-CC-6.4.test.ts` |
 | CC/7.5 | 11 | 0 | after matter.js `TC-CC-7.5.test.ts` |
 | CC/9.4 | 7 | 0 | after matter.js `TC-CC-9.4.test.ts` |
+| DGSW/3.2 | 2 | 0 | after matter.js `TC-DGSW-3.2.test.ts` |
 | DGWIFI/3.2 | 2 | 0 | after matter.js `TC-DGWIFI-3.2.test.ts` |
 | OO/3.2 | 7 | 0 | after matter.js `TC-OO-3.2.test.ts` |
 | SU/2.7 | 6 | 2 | after matter.js `TC-SU-2.7.test.ts` |
@@ -811,7 +813,7 @@ the harness image lists; those a family lists carry the same reason on their row
 
 matter.js automates 121 certification cases at `effbe215178f50e654c72b67f8f1df3b32d4b258` (`support/chip-testing/test/cert/TC-*.test.ts`,
 the snapshot's pin, listed in `internal/chiptool/testdata/matterjs-cert-cases.json`). The Go controller
-runs 102 of them, as TH or as DUT (above); 10 controller-role cases carry their reason under "Controller role",
+runs 103 of them, as TH or as DUT (above); 10 controller-role cases carry their reason under "Controller role",
 and 8 are not run yet: the module is unmeasured against them, and each names what a port needs. 0 of them
 are not ported yet: the module could run them now. The others wait for what their row names. Those a family
 lists carry the same row under "Cases not run"; this table lists the others.
