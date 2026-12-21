@@ -1721,31 +1721,31 @@
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 322,
+      "line": 334,
       "citation": "lib/test-descriptor.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 540,
+      "line": 573,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 590,
+      "line": 623,
       "citation": "src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528",
       "kind": "line beyond end of file"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 769,
+      "line": 837,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/familyrun_test.go",
-      "line": 212,
+      "line": 218,
       "citation": "testdata/gen_pics.py",
       "kind": "file not found"
     },
@@ -2930,7 +2930,7 @@
     {
       "file": "internal/chiptool/blecases_test.go",
       "tree": "connectedhomeip",
-      "line": 95,
+      "line": 103,
       "citation": "TC_CNET_4_23.py:392-394",
       "resolved": "src/python_testing/TC_CNET_4_23.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2941,7 +2941,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 268,
+      "line": 280,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2952,7 +2952,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 670,
+      "line": 703,
       "citation": "src/credentials/GroupDataProviderImpl.cpp:1492",
       "resolved": "src/credentials/GroupDataProviderImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2963,7 +2963,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 746,
+      "line": 793,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2974,7 +2974,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 789,
+      "line": 862,
       "citation": "TC_SU_2_5.py:519-537",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2985,7 +2985,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 986,
+      "line": 1059,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2996,7 +2996,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1306,
+      "line": 1438,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
