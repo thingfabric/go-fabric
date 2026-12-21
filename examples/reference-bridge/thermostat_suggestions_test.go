@@ -10,7 +10,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/device"
@@ -19,8 +18,8 @@ import (
 // TestDemoThermostatServesSuggestions: the demo thermostat serves
 // ThermostatSuggestions by default, without --extensions (owner decision
 // 336), and a suggestion of one of its presets is taken and followed on
-// the node's Matter time, which the node hands the server as the device
-// joins its topology (attached here as the node attaches it).
+// the device's clock, the system clock here, as matter.js's default
+// hasSynchronizedTime reads the host clock.
 func TestDemoThermostatServesSuggestions(t *testing.T) {
 	t.Parallel()
 	opts := device.Options{StableKey: device.StringKey("demo-thermostat"), Name: "Thermostat"}
@@ -36,13 +35,6 @@ func TestDemoThermostatServesSuggestions(t *testing.T) {
 		t.Errorf("MaxThermostatSuggestions %d, want 5", got)
 	}
 	handle := []byte("UserDef")
-	participant, ok := srv.Underlying().(interface {
-		AttachMatterTime(clock.MatterTime)
-	})
-	if !ok {
-		t.Fatal("the demo thermostat takes no Matter time")
-	}
-	participant.AttachMatterTime(clock.MatterTimeOf(nil)) // the host clock, as a host attaches it
 	if _, err := srv.Underlying().MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), thermostatdef.CmdAddThermostatSuggestion,
 		thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30}); err != nil {
 		t.Fatal(err)

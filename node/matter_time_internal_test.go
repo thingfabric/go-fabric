@@ -4,7 +4,6 @@
 package node
 
 import (
-	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 )
 
@@ -12,6 +11,5 @@ import (
 // signature that drifts from the interface fails here, not silently at
 // the type assertion in attachMatterTime.
 var (
-	_ matterTimeParticipant = (*thermo.ThermostatServer)(nil)
 	_ matterTimeParticipant = (*valve.Server)(nil)
 )

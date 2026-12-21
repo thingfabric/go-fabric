@@ -64,8 +64,10 @@ func TestThermostatMatterCloseStopsItsTimers(t *testing.T) {
 		t.Errorf("changes %v reported after MatterClose", got)
 	}
 
-	// Usable again: a moved Matter time re-evaluates and arms anew.
-	srv.MatterTimeChanged()
+	// Usable again: a re-evaluation arms anew.
+	if err := srv.ReevaluateSuggestions(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	clk.Advance(0)
 	if got := srv.ActivePresetHandle(); !bytes.Equal(got, handleB) {
 		t.Errorf("ActivePresetHandle %q after a re-evaluation following MatterClose, want %q", got, handleB)

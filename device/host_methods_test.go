@@ -167,10 +167,12 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](wrapseam.Wrap[h_switch.Server, *h_switch.Server]), covered: []string{"CurrentPosition", "Endpoint"}},
 	uint32(h_lock.ClusterID):    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](wrapseam.Wrap[h_lock.Server, *h_lock.Server]), covered: []string{"ReportAlarm", "SetLockState", "User"}},
 	uint32(h_wc.ClusterID):      {kit: kitOf[*cover.WindowCoveringServer](), covered: []string{"SetCurrentPosition", "SetOperationalStatus", "SetTargetPosition"}},
-	// Thermostat and Valve: AttachMatterTime and RequiresMatterTime are the
-	// node's wiring.
+	// Valve: AttachMatterTime and RequiresMatterTime are the node's wiring.
+	// Thermostat: ReevaluateSuggestions is the host's call for its own
+	// time source (ThermostatConfig.SuggestionTime), which a declared
+	// device leaves at the host clock.
 	uint32(h_thermostat.ClusterID): {kit: kitOf[*thermo.ThermostatServer](), host: hostOf[h_thermostat.Host](wrapseam.Wrap[h_thermostat.Server, *h_thermostat.Server]), covered: []string{
-		"ActivePresetHandle", "ActiveScheduleHandle", "AttachMatterTime", "CurrentSuggestion", "Presets", "RequiresMatterTime", "Schedules",
+		"ActivePresetHandle", "ActiveScheduleHandle", "CurrentSuggestion", "Presets", "ReevaluateSuggestions", "Schedules",
 		"SetAbsoluteSetpointLimit", "SetActivePresetHandle", "SetActiveScheduleHandle", "SetLocalTemperature",
 		"SetOccupiedCoolingSetpoint", "SetOccupiedHeatingSetpoint", "SetPresets", "SetSchedules",
 		"SetSystemMode", "SetTemperatureSetpointHold", "SetThermostatRunningMode", "SetThermostatRunningState",

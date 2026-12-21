@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -84,17 +85,20 @@ func (c *suggestClock) setSynced(synced bool) {
 // epoch is nowS() (ThermostatSuggestionsTest.ts:135-137).
 func (c *suggestClock) epoch() uint32 { v, _ := c.matterTime(); return v }
 
-// newTSUGGEST builds a server of cfg and attaches the Matter time of its
-// suggestClock, as a node attaches its own.
+// newTSUGGEST builds a server of cfg on the time of its suggestClock
+// (ThermostatConfig.SuggestionTime, ClockServer's override of
+// hasSynchronizedTime) unless cfg names its own, and stamps its endpoint,
+// as a bridge assembles it: the node coming online.
 func newTSUGGEST(t *testing.T, cfg thermo.ThermostatConfig) *thermo.ThermostatServer {
 	t.Helper()
+	if c, ok := cfg.Clock.(*suggestClock); ok && cfg.SuggestionTime == nil {
+		cfg.SuggestionTime = c.matterTime
+	}
 	srv, err := thermo.NewThermostat(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, ok := cfg.Clock.(*suggestClock); ok {
-		srv.AttachMatterTime(c.matterTime)
-	}
+	srv.SetEndpoint(1)
 	return srv
 }
 
@@ -202,6 +206,16 @@ func suggestionPresets() []tdef.PresetStruct {
 	}
 }
 
+// hostClockSuggestions is newTSUGGEST on matter.js's default time source,
+// the host clock (ThermostatConfig.SuggestionTime nil): the plain fake
+// clock of clk as Clock, SuggestionsServer without ClockServer.
+func hostClockSuggestions(t *testing.T, clk *suggestClock) *thermo.ThermostatServer {
+	t.Helper()
+	cfg := suggestionsConfig(clk)
+	cfg.Clock = clk.Fake
+	return newTSUGGEST(t, cfg)
+}
+
 // suggestionsConfig is ThermostatSuggestionsTest.ts:61-78 on
 // SuggestionsServer (:40, Heating, Cooling, AutoMode, Presets,
 // ThermostatSuggestions): thermostatConfig's CoolingAndHeating, Auto and
@@ -295,9 +309,12 @@ func (c *suggestCase) hold(on bool) {
 }
 
 // reevaluate is ctx.reevaluate (reevaluateThermostatSuggestions): the Go
-// server's MatterTimeChanged, settled.
+// server's ReevaluateSuggestions, settled.
 func (c *suggestCase) reevaluate() {
-	c.srv.MatterTimeChanged()
+	c.t.Helper()
+	if err := c.srv.ReevaluateSuggestions(context.Background()); err != nil {
+		c.t.Fatal(err)
+	}
 	c.settle()
 }
 
@@ -665,10 +682,38 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c.wantCurrent(id)
 		})
 
-		t.Run("uses the UTCTime of a TimeSynchronization cluster on the node", func(t *testing.T) {
-			// The node attaches the root TimeSynchronization's UTC and calls
-			// MatterTimeChanged when it moves; here the attached time is the
-			// test's own.
+		t.Run("does not trust a host clock before 2025", func(t *testing.T) {
+			// The default time source, the host clock (SuggestionTime nil),
+			// its wall clock stepped to 2024-07-01 (MockTime.stepWallClock).
+			clk := newSuggestClock()
+			clk.StepWall(time.Date(2024, time.July, 1, 0, 0, 0, 0, time.UTC).Sub(clk.Now()))
+			c := &suggestCase{t: t, clk: clk, srv: hostClockSuggestions(t, clk)}
+			_, err := c.add(presetA, nil, 0)
+			c.wantStatus(err, contract.StatusInvalidInState)
+			c.wantIDs()
+		})
+
+		t.Run("uses the host clock also when a TimeSynchronization cluster on the node has no UTCTime", func(t *testing.T) {
+			// The server reads no TimeSynchronization cluster: on the host
+			// clock (SuggestionTime nil) at 2026 the suggestion is accepted
+			// and current, whatever a node's UTCTime holds. The node's side
+			// — a commissioned node whose UTCTime is null — is
+			// node:TestThermostatSuggestionsOnTheHostClock.
+			clk := newSuggestClock()
+			clk.Set(time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC))
+			c := &suggestCase{t: t, clk: clk, srv: hostClockSuggestions(t, clk)}
+			id := c.mustAdd(presetB, nil, 0)
+			c.wantCurrent(id)
+			if sg, _ := readCurrent(t, c.srv); sg.EffectiveTime != c.clk.epoch() {
+				t.Errorf("EffectiveTime %d, want the host clock's %d", sg.EffectiveTime, c.clk.epoch())
+			}
+		})
+
+		t.Run("uses the configured time source and re-evaluates on ReevaluateSuggestions", func(t *testing.T) {
+			// matter.js's override of hasSynchronizedTime with a call of
+			// reevaluateThermostatSuggestions (ThermostatServer.ts:673-683):
+			// here ThermostatConfig.SuggestionTime and ReevaluateSuggestions.
+			// A step of the source re-evaluates on the call.
 			c := onlineSuggestions(t)
 			c.clk.setSynced(false)
 			_, err := c.add(presetB, nil, 0)
@@ -683,7 +728,6 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c.clk.setSynced(true)
 			c.reevaluate()
 			c.wantCurrent(id)
-			// A step of the time re-evaluates on MatterTimeChanged.
 			c.clk.StepWall(31 * time.Minute)
 			c.reevaluate()
 			c.wantIDs()
@@ -713,6 +757,14 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c.mustAdd(presetA, c.at(600), 0)
 			c.wantActive(presetB)
 			c.wantHeating(2150)
+		})
+
+		t.Run("cannot re-evaluate without the ThermostatSuggestions feature", func(t *testing.T) {
+			cfg := suggestionsConfig(newSuggestClock(), func(cfg *thermo.ThermostatConfig) { cfg.Features &^= tdef.FeatureThermostatSuggestions })
+			srv := newTSUGGEST(t, cfg)
+			if err := srv.ReevaluateSuggestions(context.Background()); !errors.Is(err, specserver.ErrNotServed) {
+				t.Errorf("ReevaluateSuggestions without TSUGGEST: %v, want specserver.ErrNotServed", err)
+			}
 		})
 	})
 
@@ -1470,13 +1522,15 @@ func (r *activePresetEvents) taken() []tdef.ActivePresetChangeEvent {
 }
 
 // commissionedSuggestions is MockSite.addCommissionedPair with the
-// suggestions thermostat; the Matter time is the test's, attached after
-// the node attached its own.
+// suggestions thermostat on the test's time (ThermostatConfig.SuggestionTime).
 func commissionedSuggestions(t *testing.T, edit ...func(*thermo.ThermostatConfig)) (*thermostatPair, *suggestClock) {
 	t.Helper()
 	clk := newSuggestClock()
-	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return suggestionsConfig(clk, edit...) })
-	p.srv.AttachMatterTime(clk.matterTime)
+	p := commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig {
+		cfg := suggestionsConfig(clk, edit...)
+		cfg.SuggestionTime = clk.matterTime
+		return cfg
+	})
 	return p, clk
 }
 
@@ -1587,8 +1641,8 @@ func (r *restartable) at(d int64) *uint32 {
 	return &v
 }
 
-// online starts a server on the shared clock and log, attaches the Matter
-// time as a node does and settles its start.
+// online starts a server on the shared clock and log, assembles it as a
+// node does and settles its start.
 func (r *restartable) online(edit ...func(*thermo.ThermostatConfig)) *suggestCase {
 	r.t.Helper()
 	cfg := suggestionsConfig(r.clk, edit...)

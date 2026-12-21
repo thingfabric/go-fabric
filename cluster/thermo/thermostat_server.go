@@ -16,8 +16,8 @@
 // #5044 (no forward gate at db91886c), with a [tdef.SchedulePort]
 // (schedules.go); and ThermostatSuggestions (the presets a
 // controller suggests for a span of time, the one the thermostat follows)
-// after connectedhomeip's ThermostatSuggestions, on the node's Matter time
-// ([ThermostatServer.AttachMatterTime], suggestions.go).
+// after connectedhomeip's ThermostatSuggestions, on the host clock or the
+// host's own time source ([ThermostatConfig.SuggestionTime], suggestions.go).
 //
 // The server holds its own state. Without a host port it answers every
 // write and command without forwarding it anywhere — the reference daemon
@@ -55,7 +55,6 @@ import (
 	"reflect"
 	"slices"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
@@ -250,7 +249,19 @@ type ThermostatConfig struct {
 	LocalTemperatureChangeThreshold *int16
 	// Clock times the atomic writes, the ThermostatSuggestions timer and
 	// the 60 s window of LocalTemperatureChange; nil is the system clock.
+	// It is also the suggestions' time while SuggestionTime is nil.
 	Clock clock.Clock
+	// SuggestionTime is the time the ThermostatSuggestions are judged
+	// against, in Matter epoch seconds, and whether it is synchronised:
+	// without it AddThermostatSuggestion answers INVALID_IN_STATE and no
+	// suggestion is current. nil is the host clock, Clock, trusted once it
+	// reads 2025-01-01T00:00:00Z or later — matter.js's default, which
+	// reads no TimeSynchronization cluster (ThermostatServer.ts:67,
+	// :689-691 at effbe2151). A host with its own time source sets it and
+	// calls [ThermostatServer.ReevaluateSuggestions] whenever the source
+	// becomes synchronised or moves, as matter.js's override of
+	// hasSynchronizedTime calls reevaluateThermostatSuggestions (:673-683).
+	SuggestionTime clock.MatterTime
 	// Sink is the optional host port; nil keeps the server self-contained.
 	Sink Sink
 	// Logger receives the server's diagnostics; nil is slog.Default().
@@ -384,11 +395,10 @@ type ThermostatServer struct {
 	// while it is set (R3-store-3253).
 	presetsBehind bool
 	features      tdef.Feature
-	// matterTime is the Matter time TSUGGEST reads
-	// ([ThermostatServer.AttachMatterTime]); nil without one.
-	matterTime atomic.Pointer[clock.MatterTime]
-	inst       *specserver.Elements
-	sink       Sink
+	// suggestTime is the time TSUGGEST reads ([ThermostatConfig.SuggestionTime]).
+	suggestTime clock.MatterTime
+	inst        *specserver.Elements
+	sink        Sink
 
 	localTemp      *int16 // nullable per Matter §4.3.6.1
 	localTempCalib int16
@@ -530,6 +540,10 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 		occupied:            true,
 		clk:                 clock.Or(cfg.Clock),
 		persist:             make(chan struct{}, 1),
+	}
+	s.suggestTime = cfg.SuggestionTime
+	if s.suggestTime == nil {
+		s.suggestTime = hostSuggestionTime(s.clk)
 	}
 	if err := s.initLocalTemperatureChange(cfg.LocalTemperatureChangeThreshold); err != nil {
 		return nil, err
@@ -1984,7 +1998,7 @@ func (s *ThermostatServer) MatterDescribe() contract.ClusterDescription {
 // timer (ThermostatEventsTest.ts:795-812 at db91886c, "generates no event
 // after the node closed"). The server stays usable: the
 // next
-// command or MatterTimeChanged arms the suggestion timer again, and so
+// command or ReevaluateSuggestions arms the suggestion timer again, and so
 // does the [ThermostatServer.SetEndpoint] of a reassembly that puts the
 // server back.
 func (s *ThermostatServer) MatterClose(ctx context.Context) error {

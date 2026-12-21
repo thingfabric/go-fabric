@@ -4893,13 +4893,9 @@
     },
     {
       "path": "packages/node/test/behaviors/thermostat/ThermostatSuggestionsTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/thermo:TestParityMatterJS_ThermostatSuggestionsTest"
-      ],
-      "missing": [
-        "uses the host clock also when a TimeSynchronization cluster on the node has no UTCTime",
-        "accepts a change of UTCTime while a transaction holds the thermostat"
       ],
       "left": [
         {
@@ -4943,6 +4939,11 @@
           "reason": "matter.js's transaction: the re-evaluations of one transaction counted through selectThermostatSuggestion; the Go server has no transaction around a change"
         },
         {
+          "it": "accepts a change of UTCTime while a transaction holds the thermostat",
+          "class": "js-runtime-only",
+          "reason": "matter.js's transaction: a TimeSynchronization write while another transaction holds the thermostat; the Go server reads no TimeSynchronization and has no transaction around a change (that a SetUTCTime leaves the current suggestion is node:TestThermostatSuggestionsOnTheHostClock)"
+        },
+        {
           "it": "follows no suggestion and reports ConflictingSuggestions when the selection finds none",
           "class": "by-design",
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: no selectThermostatSuggestion seam; the earliest EffectiveTime is fixed behaviour"
@@ -4963,11 +4964,6 @@
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: no retry back-off; a failed follow is logged and the next re-evaluation tries again"
         },
         {
-          "it": "does not trust a host clock before 2025",
-          "class": "by-design",
-          "reason": "BD-Matter-Thermostat-Suggestions-Seams: the time is the node's Matter time (AttachMatterTime), not the host clock"
-        },
-        {
           "it": "activates the preset through an application's handleSetActivePresetRequest",
           "class": "by-design",
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: no override seam for handleSetActivePresetRequest; the host hears the setpoints through the Sink"
@@ -4978,17 +4974,12 @@
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: the case's reason comes from an overridden suggestionNotFollowingReason that reads the presets; a Go host restates its reasons through SetAttributes (the re-evaluation on a presets change itself is ported in \"presets\")"
         },
         {
-          "it": "cannot re-evaluate without the ThermostatSuggestions feature",
-          "class": "by-design",
-          "reason": "BD-Matter-Thermostat-Suggestions-Seams: no public reevaluateThermostatSuggestions; MatterTimeChanged does nothing without the feature"
-        },
-        {
           "it": "uses whole seconds when the wall clock is between two seconds",
           "class": "by-design",
           "reason": "BD-Matter-Thermostat-Suggestions-Seams: the Matter time port carries whole epoch seconds, so the timer fires within the due second, under one second late and never early (coordinator decision C-10)"
         }
       ],
-      "reason": "The server runs on the fake clock with the Matter time attached as a node attaches its own: matter.js's application `set` is SetAttributes, `reevaluate` MatterTimeChanged, a `command: true` call MatterInvoke; the two controller describes run over a commissioned fabrictest pair. overriddenSuggestionId is not served, so the cases read the override through ThermostatSuggestionNotFollowingReason. The templated its run once per expansion; the two orders of one transaction are one SetAttributes (a Go map has no order). 74 of 91 cases ported (P1-E, #4993; P2-G: the stored list and override through ThermostatConfig.SuggestionStore over a memstore shared across the restart, the application's write through SetAttributes, its activation through ActivatePreset; chip's suggestions_chip_test.go retired, its chip-only cases kept in suggestions_tc_tstat_4_3_test.go). The restart cases read overriddenSuggestionId from the store; \"sets up the endpoint when it is added to a node that is online\" attaches the Matter time as the node does for each topology (node/matter_time.go) and does not assert LocalTemperature, which the Go start does not take. Pin lift effbe2151: 2 case(s) added, missing until the lift's P0 (Thermostat) unit ports them; matter.js removed or renamed \"uses the UTCTime of a TimeSynchronization cluster on the node\".",
+      "reason": "The server runs on the fake clock with its time source ThermostatConfig.SuggestionTime (ClockServer's hasSynchronizedTime; the host-clock cases leave it nil): matter.js's application `set` is SetAttributes, `reevaluate` ReevaluateSuggestions, a `command: true` call MatterInvoke; the two controller describes run over a commissioned fabrictest pair. overriddenSuggestionId is not served, so the cases read the override through ThermostatSuggestionNotFollowingReason. The templated its run once per expansion; the two orders of one transaction are one SetAttributes (a Go map has no order). 74 of 91 cases ported (P1-E, #4993; P2-G: the stored list and override through ThermostatConfig.SuggestionStore over a memstore shared across the restart, the application's write through SetAttributes, its activation through ActivatePreset; chip's suggestions_chip_test.go retired, its chip-only cases kept in suggestions_tc_tstat_4_3_test.go). The restart cases read overriddenSuggestionId from the store; \"sets up the endpoint when it is added to a node that is online\" stamps the endpoint as the bridge's assembly does (SetEndpoint, which re-evaluates the restored entries) and does not assert LocalTemperature, which the Go start does not take. Pin lift effbe2151: matter.js removed \"uses the UTCTime of a TimeSynchronization cluster on the node\" and added two cases; the follow-up of 2026-12-21 (the host clock as the time base, the SuggestionTime seam) ports \"uses the host clock also when a TimeSynchronization cluster on the node has no UTCTime\" (also over a commissioned node, node:TestThermostatSuggestionsOnTheHostClock), \"does not trust a host clock before 2025\" and \"cannot re-evaluate without the ThermostatSuggestions feature\", and leaves \"accepts a change of UTCTime while a transaction holds the thermostat\".",
       "snapshotSha": "c42cae33866f34b09baebdc0072958aee86914a6"
     },
     {

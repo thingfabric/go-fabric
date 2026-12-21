@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
@@ -39,10 +40,12 @@ import (
 // suggestions of a removed preset (#reevaluateOnPresetsChange, :2548-2557).
 // Ours, with matter.js's protected defaults as the model: the host's own
 // not-following reasons arrive through SetAttributes (matter.js's
-// overridable suggestionNotFollowingReason, :750-757), the Matter time
-// through [ThermostatServer.AttachMatterTime] (matter.js's
-// hasSynchronizedTime, :701-707 at b25ed960; since effbe2151 the host
-// clock alone, :689-691 — BD-Matter-Thermostat-Suggestions-Seams (1)).
+// overridable suggestionNotFollowingReason, :750-757), the time from the
+// host clock, synchronised from 2025 on, or from
+// [ThermostatConfig.SuggestionTime] with
+// [ThermostatServer.ReevaluateSuggestions] (matter.js's overridable
+// hasSynchronizedTime and public reevaluateThermostatSuggestions,
+// :666-691 at effbe2151 — BD-Matter-Thermostat-Suggestions-Seams (1)).
 // Not ported: matter.js's
 // selectThermostatSuggestion seam (:727-733; the earliest EffectiveTime,
 // which this server applies), and the retry back-off after a
@@ -149,9 +152,13 @@ type suggestions struct {
 	saved         []byte
 	savedOverride *uint8
 	// restored marks stored entries or an override the start loaded: the
-	// first AttachMatterTime re-evaluates them, matter.js's re-evaluation
-	// as the node comes online (#nodeOnline, ThermostatServer.ts:393-403
-	// at db91886c).
+	// first SetEndpoint — the server's assembly into a topology —
+	// re-evaluates them, matter.js's re-evaluation as the node comes
+	// online (#nodeOnline, ThermostatServer.ts:393-403 at effbe2151):
+	// expired entries leave, the current one is followed or stays
+	// overridden. matter.js re-evaluates there unconditionally (:399-402);
+	// Go skips the evaluation of an empty list without an override, which
+	// changes nothing.
 	restored bool
 }
 
@@ -286,71 +293,55 @@ func equalOverride(a, b *uint8) bool {
 	return *a == *b
 }
 
-// AttachMatterTime hands the server the Matter time its suggestions
-// (TSUGGEST) are judged against — the server's only input of it. A node
-// calls it as the server joins its topology, with the root
-// TimeSynchronization's UTC in epoch seconds
-// (core.TimeSynchronization.MatterEpochSeconds, false while the node has
-// no time): connectedhomeip gates every suggestion on the one system clock
-// SetUTCTime sets (ThermostatClusterSuggestions.cpp:173-178,
-// TimeSynchronizationCluster.cpp:856-872 at 6170af84). A server outside a
-// node has no Matter time until its host attaches one: every
-// AddThermostatSuggestion answers INVALID_IN_STATE, as chip's does while
-// GetClock_MatterEpochS fails. nil leaves the time unchanged.
-//
-// The first call after a start that restored stored suggestions or an
-// override re-evaluates them, as matter.js does when the node comes online
-// (#nodeOnline, ThermostatServer.ts:393-403 at db91886c): expired entries
-// leave, the current one is followed or stays overridden. matter.js
-// re-evaluates there unconditionally (:399-402); Go skips the evaluation
-// of an empty list without an override, which changes nothing.
-func (s *ThermostatServer) AttachMatterTime(matterTime clock.MatterTime) {
-	if matterTime == nil {
-		return
-	}
-	s.matterTime.Store(&matterTime)
-	s.mu.Lock()
-	restored := s.suggest.restored
-	s.suggest.restored = false
-	s.mu.Unlock()
-	if restored {
-		s.scheduleSuggestionReevaluation(context.Background()) // no request: the node attaches its time at assembly
+// earliestSynchronizedTime is the host clock's first trusted instant: one
+// before it is assumed unset. Mirrors matter.js ThermostatServer.ts:67 at
+// effbe2151 (EARLIEST_SYNCHRONIZED_TIME_MS = Date.UTC(2025, 0, 1)).
+var earliestSynchronizedTime = time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+
+// hostSuggestionTime is the suggestions' default time source, the host
+// clock c: synchronised once it reads 2025 or later, its value in Matter
+// epoch seconds ([clock.MatterTimeOf]). Mirrors matter.js
+// ThermostatServer.ts:689-691 at effbe2151 (hasSynchronizedTime: "Time.nowMs
+// >= EARLIEST_SYNCHRONIZED_TIME_MS"), which reads no TimeSynchronization
+// cluster; the node's UTCTime has no part in it.
+func hostSuggestionTime(c clock.Clock) clock.MatterTime {
+	matter := clock.MatterTimeOf(c)
+	return func() (uint32, bool) {
+		if c.Now().Before(earliestSynchronizedTime) {
+			return 0, false
+		}
+		return matter()
 	}
 }
 
-// MatterTimeChanged re-evaluates the suggestions on the moved Matter time,
-// on the command queue: a suggestion whose ExpirationTime the new time
-// has passed leaves the list, one whose EffectiveTime it reached becomes
-// current, and the timer is armed anew from the new time. A node calls it
-// whenever it adopts a time; the host of a server outside a node calls it
-// when its time does. Beyond connectedhomeip, whose suggestion timer runs
-// on the monotonic clock and does not see a change of UTC
-// (thermostat-suggestions-delegate-impl.cpp:264-269 at 6170af84): the
-// times a controller wrote are Matter epoch seconds, so a moved time
-// moves what is due.
+// ReevaluateSuggestions re-evaluates the suggestions (TSUGGEST) on the
+// command queue, off the caller's goroutine: a suggestion whose
+// ExpirationTime the time has passed leaves the list, one whose
+// EffectiveTime it reached becomes current, and the timer is armed anew.
+// A host calls it when something the suggestions depend on changed that
+// the server does not see: its [ThermostatConfig.SuggestionTime] became
+// synchronised or moved, or the host clock stepped. Without the
+// ThermostatSuggestions feature it changes nothing and is
+// [specserver.ErrNotServed]. ctx is the host's, entered as
+// [ThermostatServer.SetLocalTemperature] enters it; the re-evaluation runs
+// under it.
 //
-// A time change has no request behind it: the re-evaluation runs under
-// the background context.
-func (s *ThermostatServer) MatterTimeChanged() {
-	s.scheduleSuggestionReevaluation(context.Background())
+// Mirrors matter.js ThermostatServer.ts:666-671 at effbe2151
+// (reevaluateThermostatSuggestions, an ImplementationError without the
+// feature); matter.js re-evaluates synchronously, Go on the queue, as
+// every host-side trigger of a re-evaluation here does.
+func (s *ThermostatServer) ReevaluateSuggestions(ctx context.Context) error {
+	if s.features&tdef.FeatureThermostatSuggestions == 0 {
+		return fmt.Errorf("%w: thermo: ReevaluateSuggestions without the ThermostatSuggestions feature", specserver.ErrNotServed)
+	}
+	s.scheduleSuggestionReevaluation(hostcall.Enter(ctx))
+	return nil
 }
 
-// RequiresMatterTime is false: the Thermostat serves TSUGGEST without the
-// node's time, each suggestion refused with INVALID_IN_STATE while there
-// is none — connectedhomeip's thermostat has no TimeSynchronization
-// dependency and gates each AddThermostatSuggestion on
-// GetClock_MatterEpochS (ThermostatClusterSuggestions.cpp:173-178 at
-// 6170af84).
-func (s *ThermostatServer) RequiresMatterTime() bool { return false }
-
-// matterNow is the Matter time in epoch seconds; false while it is not
-// synchronised — always before [ThermostatServer.AttachMatterTime].
+// matterNow is the suggestions' time in Matter epoch seconds; false while
+// it is not synchronised ([ThermostatConfig.SuggestionTime]).
 func (s *ThermostatServer) matterNow() (uint32, bool) {
-	f := s.matterTime.Load()
-	if f == nil {
-		return 0, false
-	}
-	return (*f)()
+	return s.suggestTime()
 }
 
 // readSuggestionLocked reads the four TSUGGEST attributes; false for any
@@ -463,7 +454,7 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	}
 	now, synced := s.matterNow()
 	if !synced {
-		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the node's Matter time is not synchronised")
+		return nil, spec.Errorf(contract.StatusInvalidInState, "thermo: the time is not synchronised")
 	}
 	s.op.Lock()
 	defer s.op.Unlock()

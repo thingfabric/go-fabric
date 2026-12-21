@@ -50,33 +50,20 @@ func (timedValve) Open(context.Context, valvedef.OpenRequest) error { return nil
 func (timedValve) Close(context.Context) error                      { return nil }
 
 // TestOneMatterTimePerNode (#428): the node hands the root
-// TimeSynchronization's UTC to the Thermostat's suggestions and the
-// Valve's AutoCloseTime as their endpoints join the topology, so a
-// controller reads one time from the node — connectedhomeip's servers read
-// the one system clock SetUTCTime sets (SystemClock.cpp:284-306,
-// TimeSynchronizationCluster.cpp:856-872 at 6170af84). While the node has
-// no time (its host clock is no source) a suggestion answers
-// INVALID_IN_STATE and an Open leaves AutoCloseTime null; SetUTCTime moves
-// the root's UTCTime, and the suggestion's EffectiveTime and the
-// AutoCloseTime follow it, not the host clock — twice; the opening made
-// before the time arrived gets its AutoCloseTime without a new Open, and
-// it moves again with the second SetUTCTime.
+// TimeSynchronization's UTC to the Valve's AutoCloseTime as its endpoint
+// joins the topology, so a controller reads one time from the node —
+// connectedhomeip's servers read the one system clock SetUTCTime sets
+// (SystemClock.cpp:284-306, TimeSynchronizationCluster.cpp:856-872 at
+// 6170af84). While the node has no time (its host clock is no source) an
+// Open leaves AutoCloseTime null; SetUTCTime moves the root's UTCTime, and
+// the AutoCloseTime follows it, not the host clock — twice; the opening
+// made before the time arrived gets its AutoCloseTime without a new Open,
+// and it moves again with the second SetUTCTime. The Thermostat's
+// suggestions are on the host clock instead
+// ([TestThermostatSuggestionsOnTheHostClock]).
 func TestOneMatterTimePerNode(t *testing.T) {
 	t.Parallel()
 	rows := surface.NewExtensions(append([]string{"BD-chip-TimeSynchronization-Features"}, valve.Ahead.IDs()...)...)
-	handle := []byte("Home")
-	heat := int16(2100)
-	count := uint8(1)
-	types := []thermostatdef.PresetTypeStruct{{PresetScenario: thermostatdef.PresetScenarioOccupied, NumberOfPresets: 1}}
-	presets := []thermostatdef.PresetStruct{{PresetHandle: spec.ValueOf(handle), PresetScenario: thermostatdef.PresetScenarioOccupied, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(true)}}
-	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Extensions: rows}},
-		thermostatdef.Declare{
-			Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets | thermostatdef.FeatureThermostatSuggestions,
-			Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
-		})
-	if err != nil {
-		t.Fatal(err)
-	}
 	waterValve, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "Valve", Surface: surface.Policies{Extensions: rows}},
 		valvedef.Declare{Features: valvedef.FeatureTimeSync, StateSource: timedValve{}})
 	if err != nil {
@@ -84,7 +71,7 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{Clock: clock.System{}})
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
-		Bridged: []node.Endpoint{thermostat, waterValve},
+		Bridged: []node.Endpoint{waterValve},
 		Configure: func(cfg *node.Config) {
 			cfg.TimeSynchronization = node.TimeSynchronizationFeatures{
 				PlatformTime: func() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
@@ -96,13 +83,8 @@ func TestOneMatterTimePerNode(t *testing.T) {
 	}})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	tstatEP, _ := thermostat.EndpointNumber()
 	valveEP, _ := waterValve.EndpointNumber()
 
-	suggest := func() (contract.Status, error) {
-		res, err := fabrictest.Invoke(ctx, pair, tstatEP, thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
-		return res.Status, err
-	}
 	autoClose := func() tlv.Element {
 		t.Helper()
 		v, err := fabrictest.Read(ctx, pair, client.AttributeAt(valveEP, valvedef.ClusterID, valvedef.AttrAutoCloseTime))
@@ -131,12 +113,9 @@ func TestOneMatterTimePerNode(t *testing.T) {
 		return d > -60 && d < 60
 	}
 
-	// No time: UTCTime null, the suggestion refused, AutoCloseTime null.
+	// No time: UTCTime null, AutoCloseTime null.
 	if v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, tsdef.AttrUtcTime)); err != nil || v.Value.El.Type != tlv.TypeNull {
 		t.Fatalf("UTCTime before SetUTCTime %+v %v, want null", v.Value, err)
-	}
-	if st, err := suggest(); st != contract.StatusInvalidInState {
-		t.Errorf("a suggestion without the node's time: %v %v, want INVALID_IN_STATE", st, err)
 	}
 	if el := autoCloseAfterOpen(); el.Type != tlv.TypeNull {
 		t.Errorf("AutoCloseTime without the node's time %+v, want null", el)
@@ -160,21 +139,83 @@ func TestOneMatterTimePerNode(t *testing.T) {
 		if el := autoCloseAfterOpen(); el.Type == tlv.TypeNull || !near(el.Uint/1_000_000, at.Add(600*time.Second)) {
 			t.Errorf("#%d: AutoCloseTime %+v, want the node's UTC %v plus 600 s", i, el, at)
 		}
-		if i > 0 {
-			continue
-		}
-		if st, err := suggest(); err != nil || st != contract.StatusSuccess {
-			t.Fatalf("a suggestion on the node's time: %v %v", st, err)
-		}
+	}
+}
+
+// TestThermostatSuggestionsOnTheHostClock: the Thermostat's suggestions
+// read no TimeSynchronization cluster — matter.js's hasSynchronizedTime is
+// the host clock from 2025 on (ThermostatServer.ts:67, :689-691 at
+// effbe2151; its ThermostatSuggestionsTest.ts "uses the host clock also
+// when a TimeSynchronization cluster on the node has no UTCTime"). On a
+// commissioned node whose UTCTime is null a suggestion is accepted, current
+// and effective at the host clock; a SetUTCTime 30 days ahead leaves it
+// current and effective where it was.
+func TestThermostatSuggestionsOnTheHostClock(t *testing.T) {
+	t.Parallel()
+	rows := surface.NewExtensions("BD-chip-TimeSynchronization-Features")
+	handle := []byte("Home")
+	heat := int16(2100)
+	count := uint8(1)
+	types := []thermostatdef.PresetTypeStruct{{PresetScenario: thermostatdef.PresetScenarioOccupied, NumberOfPresets: 1}}
+	presets := []thermostatdef.PresetStruct{{PresetHandle: spec.ValueOf(handle), PresetScenario: thermostatdef.PresetScenarioOccupied, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(true)}}
+	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Extensions: rows}},
+		thermostatdef.Declare{
+			Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets | thermostatdef.FeatureThermostatSuggestions,
+			Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := fabrictest.NewSite(t, fabrictest.Options{Clock: clock.System{}})
+	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{
+		Bridged: []node.Endpoint{thermostat},
+		Configure: func(cfg *node.Config) {
+			cfg.TimeSynchronization = node.TimeSynchronizationFeatures{
+				PlatformTime: func() (tsdef.TimeSourceEnum, tsdef.GranularityEnum) {
+					return tsdef.TimeSourceNone, tsdef.GranularityNoTimeGranularity
+				},
+			}
+			cfg.Surface.Extensions = rows
+		},
+	}})
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	tstatEP, _ := thermostat.EndpointNumber()
+	near := func(epochS uint64, at time.Time) bool {
+		d := int64(epochS) - (at.Unix() - 946684800) //nolint:gosec // epoch seconds of this century
+		return d > -60 && d < 60
+	}
+	wantCurrent := func(when string, at time.Time) {
+		t.Helper()
 		values, err := fabrictest.ReadCluster(ctx, pair, tstatEP, thermostatdef.ClusterID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		state, _ := thermostatdef.StateFrom(values)
 		if len(state.ThermostatSuggestions) != 1 || !near(uint64(state.ThermostatSuggestions[0].EffectiveTime), at) {
-			t.Errorf("ThermostatSuggestions %+v, want one effective at the node's UTC %v", state.ThermostatSuggestions, at)
+			t.Errorf("%s: ThermostatSuggestions %+v, want one effective at the host clock %v", when, state.ThermostatSuggestions, at)
+		}
+		if cur := state.CurrentThermostatSuggestion; len(state.ThermostatSuggestions) == 1 && (cur == nil || cur.UniqueId != state.ThermostatSuggestions[0].UniqueId) {
+			t.Errorf("%s: CurrentThermostatSuggestion %+v, want the one entry", when, cur)
 		}
 	}
+
+	if v, err := fabrictest.Read(ctx, pair, client.AttributeAt(0, tsdef.ClusterID, tsdef.AttrUtcTime)); err != nil || v.Value.El.Type != tlv.TypeNull {
+		t.Fatalf("UTCTime %+v %v, want null", v.Value, err)
+	}
+	added := time.Now()
+	res, err := fabrictest.Invoke(ctx, pair, tstatEP, thermostatdef.AddThermostatSuggestionRequest{PresetHandle: handle, EffectiveTime: spec.Nullable[uint32]{Null: true}, ExpirationInMinutes: 30})
+	if err != nil || res.Status != contract.StatusSuccess {
+		t.Fatalf("a suggestion while UTCTime is null: %+v %v, want SUCCESS", res, err)
+	}
+	wantCurrent("UTCTime null", added)
+
+	later := time.Now().Add(30 * 24 * time.Hour)
+	res, err = fabrictest.Invoke(ctx, pair, 0, tsdef.SetUtcTimeRequest{UtcTime: uint64(later.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity}) //nolint:gosec // after the epoch
+	if err != nil || res.Status != contract.StatusSuccess {
+		t.Fatalf("SetUTCTime: %+v %v", res, err)
+	}
+	wantCurrent("after SetUTCTime", added)
 }
 
 // TestTimeSyncValveNeedsTheNodesTime: a Valve with TimeSync on a node with
@@ -183,9 +224,8 @@ func TestOneMatterTimePerNode(t *testing.T) {
 // joins the set, so the next change goes through: the node's fail-closed
 // form of connectedhomeip's Startup, which refuses TS without a time
 // tracker (ValveConfigurationAndControlCluster.cpp:46-50 at 6170af84). A
-// valve without TS and a Thermostat with TSUGGEST (chip gates each
-// suggestion, ThermostatClusterSuggestions.cpp:173-178) are served
-// without the time.
+// valve without TS and a Thermostat with TSUGGEST (on the host clock, not
+// the node's time) are served without the time.
 func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

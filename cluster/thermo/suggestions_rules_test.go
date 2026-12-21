@@ -346,25 +346,13 @@ func TestSuggestionConfiguration(t *testing.T) {
 		t.Error("the removed suggestion is current")
 	}
 
-	never, err := thermo.NewThermostat(tsuggestConfig(clk)) // no Matter time attached
+	never, err := thermo.NewThermostat(tsuggestConfig(clk)) // the host clock, before 2025
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != contract.StatusInvalidInState {
-		t.Errorf("no Matter time: %v, want INVALID_IN_STATE", err)
+		t.Errorf("a host clock before 2025: %v, want INVALID_IN_STATE", err)
 	}
-	// The time arrives with AttachMatterTime, a node's as the server joins
-	// its topology; nil leaves it as it is.
-	never.AttachMatterTime(nil)
-	if _, err := addSuggestion(never, handleB, nil, 30); statusOfErr(t, err) != contract.StatusInvalidInState {
-		t.Errorf("no Matter time after a nil attach: %v, want INVALID_IN_STATE", err)
-	}
-	never.AttachMatterTime(clk.matterTime)
-	clk.setSynced(true)
-	if _, err := addSuggestion(never, handleB, nil, 30); err != nil {
-		t.Errorf("the node's attached time: %v, want success", err)
-	}
-	clk.setSynced(false)
 	if _, err := never.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdAddThermostatSuggestion, "junk"); statusOfErr(t, err) != contract.StatusInvalidCommand {
 		t.Errorf("a junk payload: %v, want INVALID_COMMAND", err)
 	}
@@ -387,7 +375,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 }
 
 // TestSuggestionsFollowAMovedMatterTime: when the Matter time moves
-// (MatterTimeChanged, a node's on every move of its UTC) the suggestions
+// (ReevaluateSuggestions, a host's on every move of its time source) the suggestions
 // are re-evaluated against the new time — a jump past the current
 // suggestion's ExpirationTime removes it and leaves no current one, ahead
 // of connectedhomeip, whose expiration timer runs on the monotonic clock
@@ -396,25 +384,27 @@ func TestSuggestionConfiguration(t *testing.T) {
 func TestSuggestionsFollowAMovedMatterTime(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	var jump uint32
-	srv.AttachMatterTime(func() (uint32, bool) {
-		v, ok := clk.matterTime()
-		return v + jump, ok
-	})
+	var srv *thermo.ThermostatServer
+	srv = newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
+		cfg.SuggestionTime = func() (uint32, bool) {
+			v, ok := clk.matterTime()
+			return v + jump, ok
+		}
+	}))
 	if _, err := addSuggestion(srv, handleB, nil, 30); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := srv.CurrentSuggestion(); !ok {
 		t.Fatal("the suggestion is not current")
 	}
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	if _, ok := srv.CurrentSuggestion(); !ok {
 		t.Error("an unmoved time dropped the current suggestion")
 	}
 	jump = 31 * 60
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	if c, ok := srv.CurrentSuggestion(); ok {
 		t.Errorf("current suggestion %+v after the time passed its expiry", c)
@@ -432,26 +422,28 @@ func TestSuggestionsFollowAMovedMatterTime(t *testing.T) {
 func TestAMovedMatterTimeDuringAReevaluationIsKept(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	var jump uint32
 	trigger := false
-	srv.AttachMatterTime(func() (uint32, bool) {
-		v, ok := clk.matterTime()
-		old := v + jump
-		if trigger {
-			// The time moves after this read: the change is told while the
-			// re-evaluation that read the old time still runs.
-			trigger = false
-			jump = 31 * 60
-			srv.MatterTimeChanged()
+	var srv *thermo.ThermostatServer
+	srv = newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
+		cfg.SuggestionTime = func() (uint32, bool) {
+			v, ok := clk.matterTime()
+			old := v + jump
+			if trigger {
+				// The time moves after this read: the change is told while the
+				// re-evaluation that read the old time still runs.
+				trigger = false
+				jump = 31 * 60
+				reevaluate(t, srv)
+			}
+			return old, ok
 		}
-		return old, ok
-	})
+	}))
 	if _, err := addSuggestion(srv, handleB, nil, 30); err != nil {
 		t.Fatal(err)
 	}
 	trigger = true
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	clk.Advance(0)
 	if c, ok := srv.CurrentSuggestion(); ok {
@@ -468,12 +460,14 @@ func TestAMovedMatterTimeDuringAReevaluationIsKept(t *testing.T) {
 func TestSuggestionsFollowAMovedMatterTimeBothWays(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
-	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	var jump uint32
-	srv.AttachMatterTime(func() (uint32, bool) {
-		v, ok := clk.matterTime()
-		return v + jump, ok
-	})
+	var srv *thermo.ThermostatServer
+	srv = newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
+		cfg.SuggestionTime = func() (uint32, bool) {
+			v, ok := clk.matterTime()
+			return v + jump, ok
+		}
+	}))
 	effective := clk.epoch() + 2*60*60
 	if _, err := addSuggestion(srv, handleB, &effective, 30); err != nil {
 		t.Fatal(err)
@@ -482,7 +476,7 @@ func TestSuggestionsFollowAMovedMatterTimeBothWays(t *testing.T) {
 		t.Fatalf("a suggestion effective in 2 h is current: %+v", c)
 	}
 	jump = 2*60*60 + 60
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	if _, ok := srv.CurrentSuggestion(); !ok {
 		t.Fatal("the jump to its EffectiveTime did not make the suggestion current")
@@ -491,7 +485,7 @@ func TestSuggestionsFollowAMovedMatterTimeBothWays(t *testing.T) {
 		t.Errorf("ActivePresetHandle %q after the jump, want %q", got, handleB)
 	}
 	jump = 0
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	if c, ok := srv.CurrentSuggestion(); ok {
 		t.Errorf("current suggestion %+v after the jump back before its EffectiveTime", c)
@@ -595,7 +589,7 @@ func TestSuggestionsSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	saves := st.saves
-	srv.MatterTimeChanged()
+	reevaluate(t, srv)
 	clk.Advance(0)
 	if st.saves != saves {
 		t.Errorf("a re-evaluation that changed nothing saved")
@@ -648,5 +642,14 @@ func TestSuggestionsSetAttributesAnnouncesCurrentOnce(t *testing.T) {
 	}
 	if cur, ok := srv.CurrentSuggestion(); !ok || cur.UniqueId != 2 {
 		t.Errorf("CurrentSuggestion %+v, %v, want 2", cur, ok)
+	}
+}
+
+// reevaluate is [thermo.ThermostatServer.ReevaluateSuggestions], which a
+// server with TSUGGEST accepts.
+func reevaluate(t *testing.T, srv *thermo.ThermostatServer) {
+	t.Helper()
+	if err := srv.ReevaluateSuggestions(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }
