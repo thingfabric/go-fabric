@@ -7,6 +7,7 @@ package chiptool
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -614,11 +615,16 @@ func writeGolden(t *testing.T, h *harness) {
 // saveGolden writes g to testdata/chip-cases.golden.json.
 func saveGolden(t *testing.T, g *goldenFile) {
 	t.Helper()
-	data, err := json.MarshalIndent(g, "", "  ")
-	if err != nil {
+	// The committed file keeps '&', '<' and '>' literal (no HTML escaping),
+	// so an update run rewrites only the entries that moved.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(g); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join("testdata", chipCasesGoldenFile), append(data, '\n'), 0o644); err != nil { //nolint:gosec // a committed fixture
+	if err := os.WriteFile(filepath.Join("testdata", chipCasesGoldenFile), buf.Bytes(), 0o644); err != nil { //nolint:gosec // a committed fixture
 		t.Fatal(err)
 	}
 }
