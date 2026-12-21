@@ -419,7 +419,10 @@ const citecheckDriftRatchet = 369
 // rewritten to effbe2151 where Go now does what matter.js does, and the
 // stale LevelControl citations of native.go and transitions.go re-read and
 // relabelled at effbe2151 (measured by make cite-check).
-const citecheckOffPinRatchet = 4908
+// 4906 with the ThermostatSuggestions host-clock follow-up: two db91886c
+// citations of the removed AttachMatterTime doc (#nodeOnline, the
+// package doc) rewritten at effbe2151.
+const citecheckOffPinRatchet = 4906
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -613,6 +614,13 @@ func (rec *pairRecorder) stepData(ev *commissioner.StepData) *diagreport.StepDat
 		NetworkCommand: ev.NetworkCommand, NetworkErrorValue: ev.NetworkErrorValue, NetworkDebugText: rec.scrub(ev.NetworkDebugText),
 		ScanResults: ev.ScanResults, ScanMatched: ev.ScanMatched, NOCCommand: ev.NOCCommand, NOCStatus: ev.NOCStatus,
 		CommissionedFabrics: ev.CommissionedFabrics, SupportedFabrics: ev.SupportedFabrics, ReconnectProbe: rec.scrub(ev.ReconnectProbe),
+		DatasetChannel: ev.DatasetChannel, ScanExtPANIDMatched: ev.ScanExtPANIDMatched, ScanChannels: slices.Clone(ev.ScanChannels),
+	}
+	if rs := ev.Reconnect; rs != nil {
+		d.Reconnect = &diagreport.ReconnectState{
+			ThreadRole: rs.ThreadRole, ThreadChannel: rs.ThreadChannel, Connected: rs.Connected,
+			RoutableAddresses: rs.RoutableAddresses, MeshLocalAddresses: rs.MeshLocalAddresses,
+		}
 	}
 	if ev.NetworkingStatus != nil {
 		s := uint8(*ev.NetworkingStatus)

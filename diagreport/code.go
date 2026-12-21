@@ -31,6 +31,7 @@ const (
 	CodeNetworkConnectFailed     Code = "network-connect-failed"
 	CodeOperationalNotDiscovered Code = "operational-not-discovered"
 	CodeOperationalNoResponse    Code = "operational-no-response"
+	CodeThreadIsolatedPartition  Code = "thread-isolated-partition"
 	CodeFailsafeExpired          Code = "failsafe-expired"
 	CodeCommissioningTimeout     Code = "commissioning-timeout"
 	CodeFabricTableFull          Code = "fabric-table-full"
@@ -148,6 +149,8 @@ var (
 	hintDHCP              = StepHint{"dhcp", "Check that the network hands out addresses (DHCP / IPv6 SLAAC)."}
 	hintRestartDeviceAP   = StepHint{"restart-device-ap", "Restart the device and the access point, then retry."}
 	hintMDNS              = StepHint{"mdns", "Check that mDNS passes between the device's network and the host; for Thread, check the border router."}
+	hintThreadDataset     = StepHint{"thread-dataset", "The Thread dataset handed to the device does not match the border routers' active dataset (channel, active timestamp, network key): the device formed a network of its own."}
+	hintCompareDataset    = StepHint{"compare-dataset", "Compare the dataset this controller holds with the border router's active dataset, take the border router's current one, then pair again."}
 	hintIPv6Routing       = StepHint{"ipv6-routing", "Check IPv6 routing between the host and the device's network (for Thread: the border router's route)."}
 	hintRestartDevice     = StepHint{"restart-device", "Restart the device, keep it close, and pair again."}
 	hintRetry             = StepHint{"retry", "Retry the pairing; restart the device first if it is still in a half-finished state."}
@@ -247,6 +250,10 @@ var catalogue = map[Code]entry{
 	CodeOperationalNoResponse: {
 		ResponsibilityEnvironment, "", "The device was found on its network but did not answer the secure connection.",
 		[]StepHint{hintIPv6Routing},
+	},
+	CodeThreadIsolatedPartition: {
+		ResponsibilityEnvironment, ResponsibilityUser, "The device joined no border router's Thread network: it leads a partition of its own, likely from a stale dataset.",
+		[]StepHint{hintThreadDataset, hintCompareDataset},
 	},
 	CodeFailsafeExpired: {
 		ResponsibilityDevice, ResponsibilityEnvironment, "The device gave up the pairing (its fail-safe expired) before it was finished.",
@@ -358,7 +365,7 @@ func Codes(k Kind) []Code {
 		CodeDeviceBusy, CodeAttestationTestDevice, CodeAttestationUntrusted, CodeAttestationRevoked,
 		CodeAttestationInvalid, CodeAttestationUnverifiable, CodeNetworkAuthFailed, CodeNetworkNotFound,
 		CodeNetworkUnsupported, CodeNetworkIPFailed, CodeNetworkConnectFailed, CodeOperationalNotDiscovered,
-		CodeOperationalNoResponse, CodeFailsafeExpired, CodeCommissioningTimeout, CodeFabricTableFull,
+		CodeOperationalNoResponse, CodeThreadIsolatedPartition, CodeFailsafeExpired, CodeCommissioningTimeout, CodeFabricTableFull,
 		CodeAlreadyOnThisFabric, CodeTermsRequired, CodeHostNoIPv6, CodeHostNoBLE, CodeCancelled, CodeInternal,
 		CodeControllerNeverConnected, CodeBLETransportFailed, CodePASEAbandoned, CodePasscodeAttempts,
 		CodeWindowClosedAfterFailures, CodeControllerStoppedEarly, CodeControllerStoppedAfterAttestation,

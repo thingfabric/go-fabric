@@ -1094,8 +1094,11 @@ func keySetWriteFields(fields any) (gks GroupKeySetStruct, start1Set, start2Set,
 // disableMaxEpochSlots applies the MAX_64BIT_TIME rule to gks: a slot
 // whose start time is MAX_64BIT_TIME is disabled, its start time and key
 // null (0 and nil; start1Set and start2Set cleared for slots 1 and 2).
-// Mirrors matter.js GroupKeyManagementServer.ts:keySetWrite (:437-448 at
-// effbe2151).
+// It applies the rule matter.js's GroupKeyManagementServer.ts:keySetWrite
+// states (:437-448 at effbe2151) to the wire value; matter.js compares
+// after decoding adds the epoch offset, so on the wire its comparison does
+// not hold and the command is refused (see notes/parity/by_design.md
+// BD-Matter-GKM-MaxEpochStartDisablesSlot).
 func disableMaxEpochSlots(gks *GroupKeySetStruct, start1Set, start2Set *bool) {
 	if gks.EpochStartTime0 == max64BitTime {
 		gks.EpochStartTime0, gks.EpochKey0 = 0, nil
@@ -1297,8 +1300,10 @@ var groupKeyMgmtDescription = contract.ClusterDescription{
 
 // max64BitTime mirrors matter.js MAX_64BIT_TIME
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:33
-// at effbe2151). An EpochStartTime that carries it disables its slot
-// before the checks: start time and key are null (:437-448). On
+// at effbe2151). An EpochStartTime that carries it on the wire disables
+// its slot before the checks: start time and key are null — the rule of
+// matter.js's handler (:437-448), not its wire behaviour (see
+// notes/parity/by_design.md BD-Matter-GKM-MaxEpochStartDisablesSlot). On
 // EpochStartTime0 that leaves the key set without EpochKey0, which the
 // checks refuse with INVALID_COMMAND (:461-463;
 // [GroupKeyManagement.handleKeySetWrite]).

@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12025,
+  "entry_points": 12031,
   "initializers": 412,
   "entry_packages": [
     ".",
@@ -329,9 +329,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29371,
-    "reachable": 22671,
-    "whitelisted": 6681,
+    "total_exported": 29376,
+    "reachable": 22672,
+    "whitelisted": 6685,
     "unreachable": 19
   },
   "by_package": [
@@ -22573,14 +22573,14 @@
       "identifier": "TestCaptureAcrossAttempts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 115
+      "line": 116
     },
     {
       "package": "controller",
       "identifier": "TestCaptureRedactsAtTheSource",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 24
+      "line": 25
     },
     {
       "package": "controller",
@@ -22720,7 +22720,7 @@
       "identifier": "TestRecorderMessages",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagreport_internal_test.go",
-      "line": 72
+      "line": 73
     },
     {
       "package": "controller",
@@ -22763,6 +22763,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
       "line": 25
+    },
+    {
+      "package": "controller",
+      "identifier": "TestStepDataCarriesThreadComparison",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/diagreport_internal_test.go",
+      "line": 148
     },
     {
       "package": "controller",
@@ -26262,7 +26269,7 @@
       "identifier": "TestBLERearmInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 533
+      "line": 627
     },
     {
       "package": "controller/commissioner",
@@ -26290,7 +26297,7 @@
       "identifier": "TestChannelDropFallback",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 483
+      "line": 577
     },
     {
       "package": "controller/commissioner",
@@ -26521,14 +26528,14 @@
       "identifier": "TestDecodeIPv6Prefix",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 808
+      "line": 839
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestDecodeNetworksReadsAReportedValueByShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 567
+      "line": 661
     },
     {
       "package": "controller/commissioner",
@@ -26682,7 +26689,7 @@
       "identifier": "TestFlowRearmsBeforeNetworkStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 515
+      "line": 609
     },
     {
       "package": "controller/commissioner",
@@ -26759,49 +26766,63 @@
       "identifier": "TestNetworkStepsRegistration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 452
+      "line": 546
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadConfiguresAndConnects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 329
+      "line": 330
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 353
+      "line": 447
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestNetworkThreadScanComparesDataset",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/network_test.go",
+      "line": 367
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestNetworkThreadScanDatasetWithoutExtPANID",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/network_test.go",
+      "line": 428
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiConfiguresAndConnects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 207
+      "line": 208
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiConnectFailsAndMissingIndex",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 270
+      "line": 271
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiScanRejectedThenAddFails",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 249
+      "line": 250
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkWiFiSkips",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 295
+      "line": 296
     },
     {
       "package": "controller/commissioner",
@@ -26913,7 +26934,7 @@
       "identifier": "TestReconnectProbeArmedWithTransition",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 746
+      "line": 777
     },
     {
       "package": "controller/commissioner",
@@ -26927,7 +26948,7 @@
       "identifier": "TestReconnectProbeFailureNamesAddresses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 646
+      "line": 677
     },
     {
       "package": "controller/commissioner",
@@ -26955,35 +26976,35 @@
       "identifier": "TestReconnectProbeMeshLocalOmitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 763
+      "line": 794
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbeNotConcurrent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 712
+      "line": 743
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbePathsFollowServerList",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 731
+      "line": 762
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbeRLOCWithoutPrefix",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 788
+      "line": 819
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbeReadInFlightAtSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 855
+      "line": 886
     },
     {
       "package": "controller/commissioner",
@@ -26997,21 +27018,28 @@
       "identifier": "TestReconnectProbeSessionClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 694
+      "line": 725
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbeSilentDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 665
+      "line": 696
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestReconnectProbeStateIsData",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/reconnect_probe_test.go",
+      "line": 649
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestReconnectProbeUnsupportedAttribute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reconnect_probe_test.go",
-      "line": 829
+      "line": 860
     },
     {
       "package": "controller/commissioner",
@@ -27032,7 +27060,7 @@
       "identifier": "TestResolveThreadNetworkName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 393
+      "line": 487
     },
     {
       "package": "controller/commissioner",
@@ -27221,7 +27249,7 @@
       "identifier": "TestValidateNetwork",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 423
+      "line": 517
     },
     {
       "package": "controller/commissioner",
@@ -29895,7 +29923,7 @@
       "identifier": "TestEveryKitServerHasItsHostDecided",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 379
+      "line": 381
     },
     {
       "package": "device",
@@ -29986,7 +30014,7 @@
       "identifier": "TestHostIsTheKitServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 417
+      "line": 419
     },
     {
       "package": "device",
@@ -32989,7 +33017,7 @@
       "identifier": "TestDemoThermostatServesSuggestions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/thermostat_suggestions_test.go",
-      "line": 24
+      "line": 23
     },
     {
       "package": "examples/reference-bridge",

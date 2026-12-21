@@ -5,9 +5,13 @@ package commissioner
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -383,7 +387,10 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	if err != nil {
 		return 0, err
 	}
-	hint, err := f.threadScanHint(ctx, name, scanMax)
+	// A dataset that does not decode was logged by the name resolution
+	// and is compared by name only.
+	ds, _ := thread.DecodeDataset(tn.OperationalDataset)
+	hint, err := f.threadScanHint(ctx, name, ds, scanMax)
 	if err != nil {
 		return 0, err
 	}
@@ -428,10 +435,15 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	return stepSuccess, nil
 }
 
-// threadScanHint is the Thread scan of :1822-1859: only with a network
+// threadScanHint is the Thread scan of ControllerCommissioningFlow.ts:
+// 1935-1970 at effbe2151: only with a network
 // name on a concurrent device; its failures, and a scan without the
-// network, are a hint.
-func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Duration) (string, error) {
+// network, are a hint. matter.js compares the scan results by network
+// name only (ControllerCommissioningFlow.ts:1957-1958 at effbe2151);
+// beside it, the module's own diagnosis compares them with the dataset ds
+// (nil when it did not decode) by Extended PAN ID and channel
+// (datasetScan), and a network found on another channel is a hint too.
+func (f *flow) threadScanHint(ctx context.Context, name string, ds *thread.OperationalDataset, scanMax time.Duration) (string, error) {
 	if name == "" {
 		f.log.InfoContext(ctx, "matter.controller.commissioning.thread_scan_skipped", slog.String("reason", "no network name"))
 		return "", nil
@@ -461,6 +473,15 @@ func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Dur
 		if !found {
 			hint = "network \"" + name + "\" not found in scan results"
 		}
+		c := datasetScan(*scan.ThreadScanResults, ds)
+		f.noteScanDataset(c)
+		switch {
+		case c.matched == nil:
+		case !*c.matched && found:
+			hint = "network \"" + name + "\" found in scan results, but not with the dataset's Extended PAN ID"
+		case c.moved():
+			hint = joinHint(hint, "network found on channel "+channelList(c.channels)+", dataset says "+strconv.Itoa(int(*c.datasetChannel)))
+		}
 	}
 	if scan != nil {
 		n, matched := 0, false
@@ -476,6 +497,73 @@ func (f *flow) threadScanHint(ctx context.Context, name string, scanMax time.Dur
 		f.log.WarnContext(ctx, "matter.controller.commissioning.thread_scan", slog.String("network_name", name), slog.String("hint", hint))
 	}
 	return hint, nil
+}
+
+// datasetScanComparison is a Thread scan compared with the dataset to be
+// provisioned (StepData.DatasetChannel, ScanExtPANIDMatched,
+// ScanChannels).
+type datasetScanComparison struct {
+	datasetChannel *uint16
+	// matched is whether a result carries the dataset's Extended PAN ID,
+	// nil when the dataset carries none; channels are those results'
+	// channels, each once, in scan order.
+	matched  *bool
+	channels []uint16
+}
+
+// moved reports whether the dataset's network was found, but not on the
+// dataset's channel: the network moved channel, the dataset is stale.
+func (c datasetScanComparison) moved() bool {
+	return c.matched != nil && *c.matched && c.datasetChannel != nil && !slices.Contains(c.channels, *c.datasetChannel)
+}
+
+// datasetScan compares Thread scan results with the dataset ds by
+// Extended PAN ID and channel. A scan result carries the Extended PAN ID
+// as a uint64 the device reads big-endian from the eight bytes
+// (connectedhomeip src/platform/OpenThread/GenericThreadStackManagerImpl_OpenThread.hpp:668
+// at 6170af84, Encoding::BigEndian::Get64 of mExtendedPanId; this module's
+// Thread server encodes it the same, cluster/core/network_commissioning_thread.go
+// scanResult); a dataset without an eight-byte Extended PAN ID is not
+// compared.
+func datasetScan(results []netcomm.ThreadInterfaceScanResultStruct, ds *thread.OperationalDataset) datasetScanComparison {
+	var c datasetScanComparison
+	if ds == nil {
+		return c
+	}
+	c.datasetChannel = ds.Channel
+	if len(ds.ExtPANID) != thread.ExtPANIDLen {
+		return c
+	}
+	xp := binary.BigEndian.Uint64(ds.ExtPANID)
+	matched := false
+	for _, r := range results {
+		if r.ExtendedPanId != xp {
+			continue
+		}
+		matched = true
+		if !slices.Contains(c.channels, r.Channel) {
+			c.channels = append(c.channels, r.Channel)
+		}
+	}
+	c.matched = &matched
+	return c
+}
+
+// channelList is channels as "25" or "25, 26".
+func channelList(channels []uint16) string {
+	s := make([]string, len(channels))
+	for i, ch := range channels {
+		s[i] = strconv.Itoa(int(ch))
+	}
+	return strings.Join(s, ", ")
+}
+
+// joinHint appends b to the hint a.
+func joinHint(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a + "; " + b
 }
 
 func debugSuffix(sep string, text *string) string {

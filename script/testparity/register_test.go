@@ -290,9 +290,12 @@ const testparityPlannedRatchet = 6
 // and NumberTest.ts (excluded → ported, addValueWithOverflow has a Go
 // counterpart); LevelControlScenesTest.ts and ColorControlScenesTest.ts are
 // partial: 182 ported, 1154 missing.
+// The effbe2151 follow-up (ThermostatSuggestions on the host clock) ports
+// the file's two missing cases, one of them as left, and completes
+// ThermostatSuggestionsTest.ts: 183 ported, 1152 missing.
 const (
-	testparityPortedRatchet  = 182
-	testparityMissingRatchet = 1154
+	testparityPortedRatchet  = 183
+	testparityMissingRatchet = 1152
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -414,7 +417,11 @@ const (
 // matter.js's multi-command transaction and its veto (js-runtime-only), and
 // NumberTest.ts leaves its six helper cases over JavaScript numbers and
 // bigints (js-runtime-only): 804.
-const testparityLeftRatchet = 804
+// The effbe2151 follow-up ports two left ThermostatSuggestionsTest.ts cases
+// (the host clock before 2025, ReevaluateSuggestions without the feature)
+// and leaves one missing case (a UTCTime change inside a transaction,
+// js-runtime-only): 803.
+const testparityLeftRatchet = 803
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

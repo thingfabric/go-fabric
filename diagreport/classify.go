@@ -5,6 +5,8 @@ package diagreport
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -255,6 +257,7 @@ func classifyData(r *Report, st *Step, note func(string, ...any)) (Code, bool) {
 			if d.ScanMatched != nil && !*d.ScanMatched {
 				note("The network was not among the device's scan results (a hint, not a verdict).")
 			}
+			scanDatasetNote(d, note)
 			switch s {
 			case ncAuthFailure:
 				return CodeNetworkAuthFailed, true
@@ -395,6 +398,22 @@ func classifyOperational(r *Report, errs []*StepError, note func(string, ...any)
 		note("Sigma1 was answered; the operational CASE handshake failed after it.")
 		return CodeInternal
 	}
+	if rs := reconnectState(r); isolatedPartition(rs) {
+		note("The reconnect probe read the device as Thread Leader with no routable address (%d mesh-local addresses): it leads a partition no border router serves.", rs.MeshLocalAddresses)
+		if rs.ThreadChannel != nil {
+			note("The device's Thread channel is %d.", *rs.ThreadChannel)
+		}
+		for i := range r.Steps {
+			if d := r.Steps[i].Data; d != nil {
+				scanDatasetNote(d, note)
+			}
+		}
+		if sigma.sent {
+			note("Sigma1 was sent %d time(s) and not answered.", sigma.count)
+		}
+		note("A Thread network without a border router that advertises an off-mesh-routable prefix reads the same.")
+		return CodeThreadIsolatedPartition
+	}
 	for _, e := range errs {
 		if e.Has(KindPeerUnresponsive) {
 			note("The device did not answer the operational CASE handshake.")
@@ -407,6 +426,52 @@ func classifyOperational(r *Report, errs []*StepError, note func(string, ...any)
 	}
 	note("No operational CASE answer was observed after AddNOC: no Sigma1 was sent.")
 	return CodeOperationalNotDiscovered
+}
+
+// reconnectState is the last reconnect probe state a step recorded, nil
+// for none.
+func reconnectState(r *Report) *ReconnectState {
+	for i := len(r.Steps) - 1; i >= 0; i-- {
+		if d := r.Steps[i].Data; d != nil && d.Reconnect != nil {
+			return d.Reconnect
+		}
+	}
+	return nil
+}
+
+// isolatedPartition reports whether the device read as the Leader of a
+// Thread partition with no address the operational connection can use:
+// RoutingRole Leader (RoutingRoleEnum value 6, named by the generated
+// threadnetworkdiagnostics.RoutingRoleEnumDef the commissioner reads it
+// by) and its operational interfaces read with no routable,
+// non-mesh-local address. A device that joined a border router's
+// partition holds the off-mesh-routable address the border router's
+// prefix gives it.
+func isolatedPartition(rs *ReconnectState) bool {
+	return rs != nil && rs.ThreadRole == "Leader" && rs.RoutableAddresses != nil && *rs.RoutableAddresses == 0
+}
+
+// scanDatasetNote notes what a Thread scan's comparison with the
+// dataset found: the dataset's Extended PAN ID on another channel, or a
+// network of the dataset's name with another Extended PAN ID.
+func scanDatasetNote(d *StepData, note func(string, ...any)) {
+	if d.ScanExtPANIDMatched == nil {
+		return
+	}
+	if !*d.ScanExtPANIDMatched {
+		if d.ScanMatched != nil && *d.ScanMatched {
+			note("The scan found a network of the dataset's name, but none with the dataset's Extended PAN ID (a hint, not a verdict).")
+		}
+		return
+	}
+	if d.DatasetChannel == nil || slices.Contains(d.ScanChannels, *d.DatasetChannel) {
+		return
+	}
+	chs := make([]string, len(d.ScanChannels))
+	for i, ch := range d.ScanChannels {
+		chs[i] = strconv.Itoa(int(ch))
+	}
+	note("The scan found the dataset's network on channel %s, the dataset says %d: the dataset is likely stale (a hint, not a verdict).", strings.Join(chs, ", "), *d.DatasetChannel)
 }
 
 // classifyReach reads a failure to find or reach the device: no

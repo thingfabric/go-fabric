@@ -136,9 +136,9 @@ func utcOf(c clock.Clock) (time.Time, bool) {
 // System::Clock::GetClock_MatterEpochS (src/system/SystemClock.cpp:284-306
 // at 6170af84), the clock SetUTCTime sets (TimeSynchronizationCluster.cpp:
 // 856-872, UpdateUTCTime :74-86 at 6170af84). Its method value is the
-// MatterTime the node hands its participants at attach — the Thermostat's
-// suggestions (thermo.ThermostatServer.AttachMatterTime) and the Valve's
-// AutoCloseTime (valve.Server.AttachMatterTime).
+// MatterTime the node hands its participants at attach — the Valve's
+// AutoCloseTime (valve.Server.AttachMatterTime), ResourceMonitoring's
+// LastChangedTime and the energy servers.
 func (t *TimeSynchronization) MatterEpochSeconds() (epochS uint32, synced bool) {
 	now, ok := t.UTC()
 	if !ok {

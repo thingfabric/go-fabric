@@ -17,11 +17,12 @@ import (
 )
 
 // matterTimeParticipant is a cluster server of an endpoint that reads the
-// node's Matter time: the Thermostat with ThermostatSuggestions (TSUGGEST,
-// cluster/thermo), the Valve with TimeSync (TS, cluster/valve),
+// node's Matter time: the Valve with TimeSync (TS, cluster/valve),
 // ResourceMonitoring's LastChangedTime (cluster/filter) and the energy
 // servers — DeviceEnergyManagement, CommodityTariff, EnergyEVSE
-// (cluster/energy, issue 445). The root's readers take the UTC directly:
+// (cluster/energy, issue 445). The Thermostat's suggestions are none: they
+// read the host clock or the host's own source, as matter.js's
+// (thermo.ThermostatConfig.SuggestionTime). The root's readers take the UTC directly:
 // the event log's EpochTimestamp (im.EventLog.SetUTCClock),
 // GeneralDiagnostics' TimeSnapshot and DiagnosticLogs' UTCTimeStamp
 // (SetUTCClock). The node hands each participant the root
@@ -38,8 +39,7 @@ type matterTimeParticipant interface {
 	// AttachMatterTime hands the server the node's Matter time.
 	AttachMatterTime(matterTime clock.MatterTime)
 	// MatterTimeChanged tells the server the node adopted a time: the Valve sets
-	// AutoCloseTime anew from RemainingDuration, the Thermostat
-	// re-evaluates its suggestions.
+	// AutoCloseTime anew from RemainingDuration.
 	MatterTimeChanged()
 	// RequiresMatterTime reports whether the server cannot be served
 	// without the node's time: the Valve with TS, which connectedhomeip's

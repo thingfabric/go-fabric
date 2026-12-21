@@ -1579,8 +1579,8 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	f.stopArmInterval()
 	last := probe.stop()
 	if last != nil {
-		summary := last.summary()
-		f.noteData(func(e *StepData) { e.ReconnectProbe = summary })
+		summary, state := last.summary(), last.state()
+		f.noteData(func(e *StepData) { e.ReconnectProbe, e.Reconnect = summary, state })
 	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"

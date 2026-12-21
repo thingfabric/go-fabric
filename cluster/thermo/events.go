@@ -274,7 +274,11 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 // new topology. A server [ThermostatServer.MatterClose] stopped comes
 // back here — a reassembly that puts the same object back — and its
 // suggestions are re-evaluated and the timer armed from the state, as a
-// moved Matter time does (review II, R2-P1-dr-rest-03).
+// [ThermostatServer.ReevaluateSuggestions] does (review II,
+// R2-P1-dr-rest-03). The first call
+// also re-evaluates the suggestions or the override a start restored, as
+// matter.js does when the node comes online (#nodeOnline,
+// ThermostatServer.ts:391-400 at effbe2151).
 //
 // The first call starts the server for its events: the events its
 // construction produced are emitted on the endpoint now, and a later change
@@ -286,6 +290,8 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	back := s.suggest.quiesced
 	s.suggest.quiesced = false
+	restored := s.suggest.restored
+	s.suggest.restored = false
 	startup := s.startupEvents
 	s.startupEvents = nil
 	s.ltEvent.started = true
@@ -298,7 +304,7 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	for _, e := range startup {
 		s.emit(ctx, e.id, e.data)
 	}
-	if back {
+	if back || restored {
 		s.scheduleSuggestionReevaluation(ctx)
 	}
 }

@@ -585,15 +585,24 @@ The offset lives in memory: after a restart the node serves its host clock
 again, where chip's node keeps the time its system clock was set to. GeneralDiagnostics'
 TimeSnapshot reads the same UTC. The reference daemon turns no feature on.
 
-The node's UTC is also the Matter time of the Thermostat's suggestions
-(TSUGGEST) and the Valve's AutoCloseTime (TS): the node hands it to them
-as their endpoints join the topology (`AttachMatterTime`) and tells them
-whenever it adopts a time — a valve still counting down sets AutoCloseTime
-anew, the Thermostat re-evaluates its suggestions. A move of the host clock
-or of `PlatformTime` tells nobody. With `TimeSynchronizationOff` the node
-has no UTC: suggestions answer INVALID_IN_STATE, and `Aggregator.Add` and
-`Replace` refuse a Valve with TimeSync, naming the endpoint and the
-cluster, as connectedhomeip's valve refuses TimeSync without the cluster.
+The node's UTC is also the Matter time of the Valve's AutoCloseTime (TS):
+the node hands it to the valve as its endpoint joins the topology
+(`AttachMatterTime`) and tells it whenever it adopts a time — a valve
+still counting down sets AutoCloseTime anew. A move of the host clock or
+of `PlatformTime` tells nobody. With `TimeSynchronizationOff` the node has
+no UTC: `Aggregator.Add` and `Replace` refuse a Valve with TimeSync,
+naming the endpoint and the cluster, as connectedhomeip's valve refuses
+TimeSync without the cluster.
+
+The Thermostat's suggestions (TSUGGEST) do not read the node's UTC: as in
+matter.js they are judged on the host clock — the device's clock —, which
+counts as synchronised once it reads 2025-01-01 or later; before that
+AddThermostatSuggestion answers INVALID_IN_STATE. A host with its own
+time source sets `thermo.ThermostatConfig.SuggestionTime` and calls
+`ThermostatServer.ReevaluateSuggestions` whenever that source becomes
+synchronised or moves; a host on the default clock calls it when it steps
+the host clock, since a step otherwise shows only at the next timer or
+command.
 Other device-side timestamps (event EpochTimestamp, ResourceMonitoring's
 LastChangedTime, DiagnosticLogs, the energy servers) still read the host
 clock ([issue 445](https://github.com/thingfabric/go-fabric/issues/445)).
