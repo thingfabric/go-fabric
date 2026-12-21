@@ -84,6 +84,9 @@ node/
 # reset (2.1 :84-87, :310-313, :347-350, :584-587; :516-519).
 store/
 endpoint/
+# The access check every CASE request passes (endpoint CheckACL decides
+# with internal/aclrule).
+internal/aclrule/
 # UpTime and the operational-hours tick.
 clock/
 internal/clockvar/
