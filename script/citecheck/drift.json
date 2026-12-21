@@ -2491,7 +2491,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 178,
+    "line": 196,
     "citation": "SessionManager.ts:712-744",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "groupSessionForAddress",
@@ -2500,7 +2500,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 259,
+    "line": 277,
     "citation": "GroupSession.ts:104-105",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "addSession",
@@ -2509,7 +2509,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 275,
+    "line": 293,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:729-743",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2518,7 +2518,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 302,
+    "line": 320,
     "citation": "GroupSession.ts:173-179",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "usePrivacy",
@@ -2527,7 +2527,7 @@
   },
   {
     "file": "groups/sender_test.go",
-    "line": 346,
+    "line": 348,
     "citation": "ExchangeManager.ts:736-741",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2823,7 +2823,7 @@
   },
   {
     "file": "node/resumption_update_internal_parity_matterjs_test.go",
-    "line": 24,
+    "line": 25,
     "citation": "SessionManager.ts:537",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecordsForFabric",

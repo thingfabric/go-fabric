@@ -196,7 +196,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	// (tryDecrypt masks from offset 4). A datagram that breaks one is
 	// malformed and dropped before any key, unreported: matter.js
 	// MessageCodec.decodeFixedHeader throws (packages/protocol/src/codec/
-	// MessageCodec.ts:220-259 at effbe2151) and ExchangeManager drops the
+	// MessageCodec.ts:197-259 at effbe2151) and ExchangeManager drops the
 	// datagram with a debug line before the group session is looked up
 	// (packages/protocol/src/protocol/ExchangeManager.ts:289-293 at effbe2151).
 	// Spec §4.7.2 step 1 (validity checks first).

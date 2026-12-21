@@ -369,7 +369,7 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 // These bytes are never under the privacy mask, so a receiver can apply
 // the rules before any key; [UnmarshalHeader] applies them first.
 // Mirrors matter.js MessageCodec.decodeFixedHeader
-// (packages/protocol/src/codec/MessageCodec.ts:220-259 at effbe2151).
+// (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151).
 func CheckFixedHeader(buf []byte) error {
 	const fixed = 1 + 2 + 1 // flags + session + secflags
 	if len(buf) < fixed {

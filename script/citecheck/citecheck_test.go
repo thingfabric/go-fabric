@@ -425,7 +425,10 @@ const citecheckDriftRatchet = 362
 // 4906 with the ThermostatSuggestions host-clock follow-up: two db91886c
 // citations of the removed AttachMatterTime doc (#nodeOnline, the
 // package doc) rewritten at effbe2151.
-const citecheckOffPinRatchet = 4906
+// 4905 with cert wave U4 (U6 findings): the fixed-header rules of
+// transport/message (MessageCodec.ts, cited at db91886c) re-ranged at
+// effbe2151 when they moved into CheckFixedHeader.
+const citecheckOffPinRatchet = 4905
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
