@@ -924,6 +924,11 @@
       "steps": 5,
       "stepsSkipped": 0
     },
+    "DLOG/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 6
+    },
     "DRLK/2.1": {
       "steps": 75,
       "stepsSkipped": 115
@@ -1123,6 +1128,11 @@
     "FAN/3.5": {
       "tests": 1,
       "steps": 29,
+      "stepsSkipped": 0
+    },
+    "FAN/3.5.provisional": {
+      "tests": 1,
+      "steps": 49,
       "stepsSkipped": 0
     },
     "FLABEL/2.1": {
@@ -2077,6 +2087,11 @@
       "steps": 14,
       "stepsSkipped": 0
     },
+    "SC/5.1": {
+      "tests": 1,
+      "steps": 106,
+      "stepsSkipped": 56
+    },
     "SC/5.2": {
       "tests": 1,
       "steps": 178,
@@ -2429,11 +2444,6 @@
       "tests": 1,
       "steps": 19,
       "stepsSkipped": 4
-    },
-    "TSTAT/4.5": {
-      "tests": 1,
-      "steps": 46,
-      "stepsSkipped": 88
     },
     "TSUIC/2.1": {
       "steps": 3,
@@ -3071,7 +3081,9 @@
       "1.7",
       "1.8",
       "1.9",
+      "1.10",
       "1.11",
+      "1.12",
       "1.13"
     ],
     "DD": [
@@ -3469,7 +3481,8 @@
       "3.5",
       "3.6",
       "3.7",
-      "3.8"
+      "3.8",
+      "3.9"
     ],
     "OPSTATE": [
       "2.1",
@@ -3921,7 +3934,9 @@
     "CONTENTLAUNCHER/10.10": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.A0003",
     "CONTENTLAUNCHER/10.8": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.F05",
     "CONTENTLAUNCHER/10.9": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.F06 \u0026 CONTENTLAUNCHER.S.C01.Rsp",
+    "DA/1.10": "MCORE.ROLE.COMMISSIONEE \u0026 OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
     "DA/1.11": "MCORE.ROLE.COMMISSIONER",
+    "DA/1.12": "MCORE.ROLE.COMMISSIONEE \u0026 OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C00.Rsp \u0026 OPCREDS.S.C01.Tx \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
     "DA/1.13": "MCORE.ROLE.COMMISSIONER",
     "DA/1.9": "MCORE.ROLE.COMMISSIONER",
     "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
@@ -3964,6 +3979,7 @@
     "MOD/3.4": "MOD.S.A0004 \u0026 MOD.S.A0005 \u0026 OO.S.A4003",
     "OO/2.6": "OO.S \u0026 OO.S.F02",
     "OO/3.2.Simulated": "OO.C",
+    "OPCREDS/3.9": "OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
     "OVENOPSTATE/2.6": "OVENOPSTATE.S \u0026 OVENOPSTATE.S.A0002",
     "PS/2.3": "PWRTL.S",
     "REFALM/2.3": "REFALM.S \u0026 REFALM.S.M.LocalSuppress",
@@ -3988,6 +4004,7 @@
     "TIMESYNC/2.9": "TIMESYNC.S.F00",
     "TSTAT/2.3": "TSTAT.S \u0026 TSTAT.S.F05",
     "TSTAT/4.4": "TSTAT.S \u0026 TSTAT.S.F0b",
+    "TSTAT/4.5": "TSTAT.S \u0026 TSTAT.S.F07",
     "WEBRTCP/2.11": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01",
     "WEBRTCP/2.17": "WEBRTCP.S \u0026 WEBRTCP.S.C02.Rsp \u0026 WEBRTCP.S.C03.Tx \u0026 WEBRTCR.C.C01.Tx \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
     "WEBRTCP/2.18": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 WEBRTCR.S.C04.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",

@@ -704,9 +704,7 @@ var chipFamilies = []family{
 	{
 		name:      "SC",
 		multicast: map[string]bool{"5.2": true, "5.3": true},
-		exclude: map[string]gap{
-			"5.1": runPending("SC/5.1", "TC-SC-5.1 step 12b expects the GroupTable entry of a group Groupcast JoinGroup created without a GroupName (TC_SC_5_1.py:350-351 at 043d5633); the daemon sent groupName '' (run 50727187584), and the entry now leaves the field out, as matter.js GroupKeyManagementServer.ts:610-615 at effbe2151"),
-		},
+		exclude:   map[string]gap{},
 		// TC-SC-4.1 and TC-SC-4.3 follow the SRV target with a bare
 		// host-name AAAA query; the daemon's mDNS responder answers it
 		// (mdns/answer.go). Both run unconditionally: they failed
@@ -739,10 +737,8 @@ var chipFamilies = []family{
 		// TC-DLOG-2.1 is a Python case since chip 043d5633 (TC_DLOG_2_1.py,
 		// the manual YAML before it) and runs in full: DLOG.S and
 		// MCORE.BDX.Initiator are true (testdata/reference-bridge.pics).
-		name: "DLOG",
-		exclude: map[string]gap{
-			"2.1": runPending("DLOG/2.1", "TC-DLOG-2.1 step 11 sends RetrieveLogsRequest with Intent 3 and expects INVALID_COMMAND (TC_DLOG_2_1.py:387-390 at 043d5633), step 12 RequestedProtocol 2 likewise (:396-397); the request gate answered CONSTRAINT_ERROR before the server ran (run 50727187584), and the two fields are now the server's to judge (script/clustergen/relaxed.go), which answers INVALID_COMMAND as chip's DiagnosticLogsCluster.cpp:194-197"),
-		},
+		name:    "DLOG",
+		exclude: map[string]gap{},
 		dropArgs: map[string][]droppedArg{
 			// chip's CI starts its app with three log files and hands the TH
 			// the same paths; the TH then writes random content there and
@@ -1001,9 +997,7 @@ var chipFamilies = []family{
 	// 043d5633); the edit that patched it here went with the image lift.
 	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
-	{name: "FAN", deviceType: dtFan, exclude: map[string]gap{
-		"3.5.provisional": runPending("FAN/3.5.provisional", "TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:973 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125"),
-	}},
+	{name: "FAN", deviceType: dtFan, exclude: map[string]gap{}},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
 	{
 		name: "FLW", deviceType: dtFlowSensor,

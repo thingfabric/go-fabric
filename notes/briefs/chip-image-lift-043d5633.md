@@ -307,3 +307,18 @@ Taken by the coordinator (E1–E8) and the U3 implementer (E3a–E8a) on the fac
   construction; a `picsEdits` row supplies `TSTAT.S & TSTAT.S.F07`, and an empty `old` now holds only
   while the descriptor gives no expression. Reason: the run then files the case notApplicable (generated),
   as TSTAT/2.3; a selfSkip row would fail (the case runs one test). Reversal: drop the row.
+
+## Angenommene Entscheidungen (Koordinator)
+
+- **D1–D5** as recommended in §6 (citation rule by file identity; new cases classified honestly; PS/2.3 stays
+  not applicable; `${ALL_DEVICES_APP}` as TH fails loud; mirrored chip behaviour stays cited at 6170af84).
+  Cost of reversing: per decision as §6 states.
+- **K1 fixture merge.** Each family group's artifact rewrites only the cases and PICS slices it ran; the groups
+  were merged three-way against the committed files (a file or golden key taken from the one group that changed
+  it, a conflict fails the merge; none occurred), output byte-identical in format to the generator's. Options:
+  one group's artifact wholesale (loses the other groups) / a full local run (Linux only). Cost of reversing: none.
+- **K2 targeted second run.** After the fixes, the fixture run took only the families they touch (ACE, G, RR,
+  S, SC, GRPKEY, DLOG, FAN, TSTAT, DA, OPCREDS; the cases reading GroupTable found by grep at 043d5633), not
+  every group (saves the 3 h `long` group); the pull request's own run covers every group but `long`.
+- **K3 SU/2.2, SU/2.5** kept at matter.js (E4, E5): keeping the reference is no divergence, so no wizard.
+

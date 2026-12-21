@@ -32,13 +32,10 @@ type pendingRun struct {
 //
 // TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2, the first rows of
 // this kind, passed in the family run of 2026-11-15 and are cases of the
-// golden file. The three below are the module fixes of the CHIP harness
-// lift to 043d5633 (brief chip-image-lift-043d5633, decisions E1-E3).
-var runPendingEvidence = map[string]pendingRun{
-	"DLOG/2.1":            {dir: "cluster/core", test: "TestDiagLogsWire_UnknownEnumIsInvalidCommand"},
-	"FAN/3.5.provisional": {dir: "cluster/fan", test: "TestDefaultStepAlongSpeed"},
-	"SC/5.1":              {dir: "cluster/core", test: "TestParityMatterJS_GroupTableNameOfAJoinedGroup"},
-}
+// golden file; DLOG/2.1, FAN/3.5.provisional and SC/5.1, the module fixes of
+// the CHIP harness lift to 043d5633 (brief chip-image-lift-043d5633,
+// decisions E1-E3), passed in fixture run 50762851822.
+var runPendingEvidence = map[string]pendingRun{}
 
 // runPending is the exclude row of a family case whose fix is in the tree
 // and whose certification run is pending: what is the step, the answer it

@@ -257,7 +257,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CGENTC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | CNET | 27 | 3 | 0 | 0 | 0 | 20 | 4 | 0 |
 | CNETWIFI | 27 | 6 | 0 | 0 | 0 | 13 | 8 | 0 |
-| DA | 11 | 4 | 0 | 0 | 0 | 3 | 4 | 0 |
+| DA | 13 | 4 | 0 | 0 | 0 | 5 | 4 | 0 |
 | DD | 30 | 16 | 0 | 0 | 0 | 1 | 13 | 0 |
 | DESC | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | DGGEN | 7 | 6 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -266,12 +266,12 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | GC | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
 | GRPKEY | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | IDM | 33 | 28 | 0 | 0 | 0 | 0 | 5 | 0 |
-| OPCREDS | 8 | 6 | 0 | 0 | 0 | 0 | 2 | 0 |
+| OPCREDS | 9 | 6 | 0 | 0 | 0 | 1 | 2 | 0 |
 | RR | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| SC | 34 | 19 | 0 | 1 | 0 | 3 | 11 | 0 |
+| SC | 34 | 20 | 0 | 0 | 0 | 3 | 11 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
-| DLOG | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| DLOG | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ICDM | 7 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
 | SU | 12 | 10 | 0 | 0 | 0 | 0 | 2 | 0 |
 | BDX | 11 | 4 | 0 | 0 | 0 | 0 | 7 | 0 |
@@ -320,7 +320,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DEMM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSE | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSEM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| FAN | 13 | 7 | 0 | 1 | 0 | 5 | 0 | 0 |
+| FAN | 13 | 8 | 0 | 0 | 0 | 5 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
 | I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -351,7 +351,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SMOKECO | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | SWTCH | 7 | 5 | 0 | 0 | 0 | 2 | 0 | 0 |
 | TMP | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| TSTAT | 8 | 6 | 0 | 0 | 0 | 2 | 0 | 0 |
+| TSTAT | 8 | 5 | 0 | 0 | 0 | 3 | 0 | 0 |
 | TSUIC | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | VALCC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WHM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -385,7 +385,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **863** | **602** | **0** | **3** | **2** | **149** | **107** | **0** |
+| **all** | **866** | **604** | **0** | **0** | **2** | **153** | **107** | **0** |
 
 ### Cases not run
 
@@ -488,7 +488,9 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CONTENTLAUNCHER/10.10 | (b) not supported | not applicable: the case's PICS `CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.A0003` is false for the reference DUT |
 | CONTENTLAUNCHER/10.8 | (b) not supported | not applicable: the case's PICS `CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F05` is false for the reference DUT |
 | CONTENTLAUNCHER/10.9 | (b) not supported | not applicable: the case's PICS `CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F06 & CONTENTLAUNCHER.S.C01.Rsp` is false for the reference DUT |
+| DA/1.10 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | DA/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
+| DA/1.12 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C00.Rsp & OPCREDS.S.C01.Tx & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | DA/1.13 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
 | DA/1.3 | (c) harness | matter.js automates it at the snapshot's pin (TC-DA-1.3.test.ts:101); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT commissioning the daemon twice, each AttestationNonce observable: matter.js reads it from its TH's log; the daemon logs none, and the controller's nonce reaches only controller/attestation's validation input (validate.go:40-41) |
 | DA/1.4 | (c) harness | matter.js automates it at the snapshot's pin (TC-DA-1.4.test.ts:458); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :279): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`) |
@@ -526,7 +528,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DISHALM/3.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DISHALM/3.5 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DISHALM/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DLOG/2.1 | not ported yet | run pending: TC-DLOG-2.1 step 11 sends RetrieveLogsRequest with Intent 3 and expects INVALID_COMMAND (TC_DLOG_2_1.py:387-390 at 043d5633), step 12 RequestedProtocol 2 likewise (:396-397); the request gate answered CONSTRAINT_ERROR before the server ran (run 50727187584), and the two fields are now the server's to judge (script/clustergen/relaxed.go), which answers INVALID_COMMAND as chip's DiagnosticLogsCluster.cpp:194-197. `TestDiagLogsWire_UnknownEnumIsInvalidCommand` (cluster/core) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | DRLK/2.10 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DRLK/2.11 | (b) not supported | not applicable: the case's PICS `DRLK.S & DRLK.S.F00 & DRLK.S.F01 & DRLK.S.F02` is false for the reference DUT |
 | DRLK/2.13 | (b) not supported | not applicable: the case's PICS `DRLK.S.F0d` is false for the reference DUT |
@@ -538,7 +539,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | FAN/2.3 | (b) not supported | not applicable: the case's PICS `FAN.S.F02` is false for the reference DUT |
 | FAN/2.4 | (b) not supported | not applicable: the case's PICS `FAN.S.F03` is false for the reference DUT |
 | FAN/2.5 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
-| FAN/3.5.provisional | not ported yet | run pending: TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:973 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125. `TestDefaultStepAlongSpeed` (cluster/fan) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | FAN/3.6 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
 | FAN/4.1 | (b) not supported | not applicable: the case's PICS `FAN.S & OO.S` is false for the reference DUT |
 | FLW/2.2 | (c) harness | TC-FLW-2.2 has an operator change the measured value between two reads (a UserPrompt under FLW.M.FlowChange); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
@@ -586,6 +586,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | OO/3.2.Simulated | (b) not supported | not applicable: the case's PICS `OO.C` is false for the reference DUT |
 | OPCREDS/3.3 | (c) harness | matter.js automates it at the snapshot's pin (TC-OPCREDS-3.3.test.ts:455); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, the CSRResponse and AddNOC fields observable on the TH (steps 5b and 7b, :510, :543): matter.js reads them from its TH's log; the daemon logs the command names only (`matter.opcreds.cmd` in `cluster/core/operational_credentials.go`). The controller's UpdateNOC for a node it commissioned (step 11, :703-758) exists: `client.Registry.UpdateOperationalCertificate` over `controller/commissioner/noc_update.go` |
 | OPCREDS/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| OPCREDS/3.9 | (b) not supported | not applicable: the case's PICS `OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | OVENOPSTATE/2.6 | (b) not supported | not applicable: the case's PICS `OVENOPSTATE.S & OVENOPSTATE.S.A0002` is false for the reference DUT |
 | PAVST/2.15 | (b) not supported | TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at db91886c lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND |
 | PAVST/2.8 | (c) harness | TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message ("L") command, push-av-stream-transport.element.ts:130 at db91886c — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, TC_PAVSTTestBase.py:352-368, matter_testing.py:3105 at 6170af84); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:281-285). chip's engine carries the same gate (InteractionModelEngine.cpp:1875-1884), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:62; PushAvStreamTransport Metadata.h:79-81): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1576-1585) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced (runs, and fails as recorded) |
@@ -610,7 +611,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC/4.6 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| SC/5.1 | not ported yet | run pending: TC-SC-5.1 step 12b expects the GroupTable entry of a group Groupcast JoinGroup created without a GroupName (TC_SC_5_1.py:350-351 at 043d5633); the daemon sent groupName '' (run 50727187584), and the entry now leaves the field out, as matter.js GroupKeyManagementServer.ts:610-615 at effbe2151. `TestParityMatterJS_GroupTableNameOfAJoinedGroup` (cluster/core) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | SEPR/2.3 | (b) not supported | not applicable: the case's PICS `SEPR.S & SEPR.F00` is false for the reference DUT |
 | SU/2.2 | (c) harness | TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check |
 | SU/2.5 | (c) harness | TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584) |
@@ -637,6 +637,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TMP/2.2 | (c) harness | TC-TMP-2.2 has an operator change the measured value between two reads (a UserPrompt under TMP.M.ManuallyControlled); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
 | TSTAT/2.3 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F05` is false for the reference DUT |
 | TSTAT/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
+| TSTAT/4.5 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F07` is false for the reference DUT |
 | WEBRTCP/2.11 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & AVSM.S & AVSM.S.F00 & AVSM.S.F01 & PS.S.F01` is false for the reference DUT |
 | WEBRTCP/2.17 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.18 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |

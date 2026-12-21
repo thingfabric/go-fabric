@@ -37,6 +37,32 @@ feature selection the snapshot does not carry. Owner's work (Fable
 row); the reading map behind each section is a Sonnet `read-*.md` under
 `notes/reference/`, verified line by line before anything landed here.
 
+## CHIP harness 6170af84 → 043d5633 (2026-12-21, wave plan `notes/briefs/chip-image-lift-043d5633.md`)
+
+The first lift of the harness commit on its own (the matter.js pin stays effbe2151). Base image
+`ghcr.io/matter-js/chip@sha256:85ca8edc…`, the module's image `go-fabric-chip@sha256:b29ace8e…`
+(`chip-image.yml` run 50719777689); `CHIP_TEST_IMAGE_COMMIT` and both Dockerfile `CHIP_COMMIT`s at
+043d5633. Fixture runs 50727187584 (every group) and 50762851822 (the families the fixes touch).
+What it means here (Fable's verdicts: `notes/reads/2026-12-21-chip-043d5633-fact.md`, `-u3-fact.md`,
+`-u3-textread.md`):
+
+- Module fixes the new cases showed: DiagnosticLogs RetrieveLogsRequest answers INVALID_COMMAND for an
+  Intent/RequestedProtocol outside its enum (TC-DLOG-2.1, now a Python case); FanControl Step Increase from
+  below the lowest speed lands on it (TC-FAN-3.5.provisional); a GroupTable entry of a group Groupcast
+  JoinGroup created carries no GroupName, as matter.js (TC-SC-5.1; store schema v13). The reference daemon's
+  camera follows camera-app's new minimum viewport, bit rate and DPTZ clamp (TC-AVSUM-2.8).
+- Kept at matter.js, class (c): TC-SU-2.2 step 4 (Idle no earlier than 5 min after the provider is gone; the
+  requestor's three BDX attempts end sooner, as matter.js's) and TC-SU-2.5 (a valid downloaded image applied at
+  the next query, as matter.js's) — ADR 0037 is not shown to apply.
+- Harness: TC-DA-1.10, TC-DA-1.12 and TC-OPCREDS-3.9 run as `ml-dsa-*` runs whose header names no first run —
+  kept with the PICS the runs share, not applicable here; TC-TSTAT-4.5's class-level `@pics` (F07) is applied
+  by a PICS edit; TC-CNET-4.4 over BLE passes (chip's Wi-Fi mock serves a BSS now); a BLE case whose script is
+  gone fails the leg up front.
+- Citations (rule D1): a file's chip labels moved to 043d5633 only where every chip file it cites is
+  byte-identical between the commits (102 files); 412 files keep `6170af84`, their "harness pin" phrases name
+  it (51), and 32 mentions of chip files gone at 043d5633 carry it explicitly. `script/citecheck/summary.md`'s
+  off-harness count is that set.
+
 ## db91886c → effbe2151 (2026-12-20, owner "setz den Pin-Lift vollständig um")
 
 94 commits; 56 skipped (11 `[CHIP BUILD]`, 7 version bumps, 10 dependency bumps, the release #5160, the changelog #5159, 12 `ci:` commits, the docs #5111, `matter-shell` #5141, and the test-infrastructure commits fact note C classifies n/a), 38 classified. The trigger was the weekly `ahead-markers` job, red since 2026-12-07 on five rows. The verdicts are three Fable fact notes, read-only (`notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md`, `-fact-B-device.md`, `-fact-C-harness.md`), matter.js read at effbe2151, the old side with `git show db91886c:`, connectedhomeip at the harness commit 6170af84 where a row names it; the implementers' own reads beyond the notes were read again by Fable before the merge (security paths, the protocol, BDX/OTA and device-rest units) or are listed in the wave plan (`notes/briefs/pin-lift-effbe215.md`). One combined pull request, as at the last lift.

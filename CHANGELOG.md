@@ -27,6 +27,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- Certification harness: the chip-tool and CSA case harness runs at connectedhomeip `043d5633` (was `6170af84`); the harness image (`CHIP_TEST_IMAGE`) is `sha256:b29ace8e…`, on matter.js's base image `sha256:85ca8edc…`. `docs/certifiability.md` and the recorded golden come from that commit's cases.
 - **Breaking:** `parity`, `schema`: the matter.js pin moves db91886c → effbe2151 (`parity/schema.json` `matter.sourceCommit`); `schema.SchemaSnapshotSHA256` changes with the snapshot. The model's one change is the Thermostat atomic types (below); the generated cluster definitions otherwise change only in their source line.
 - **Break:** `bdx.Messenger` is no longer comparable: it holds the cancellation state of `Messenger.Cancel` (a mutex). Compare pointers instead of values.
 - **Break:** `cluster/levelcontrol.ColorTemperatureCoupling.ReportColorTemperatureNow` is a new method of the interface: an implementation outside this module adds it (report the coupled colour temperature at once; `light.ColorControlServer` implements it).
