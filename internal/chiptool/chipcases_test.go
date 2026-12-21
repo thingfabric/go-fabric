@@ -109,9 +109,6 @@ type descriptorNode struct {
 	Subpath string           `json:"subpath"`
 	Config  map[string]any   `json:"config"`
 	Members []descriptorNode `json:"members"`
-	// unchosen carries a case's UnchosenRuns from unnumberedRuns to
-	// addCase; the descriptor has no such field.
-	unchosen []string
 }
 
 // loadChipCases reads the descriptor out of the image and flattens it to
@@ -199,8 +196,13 @@ func parseChipCases(raw []byte) (map[string][]chipCase, error) {
 							run.PICS = m.PICS
 						}
 						addCase(out, trail[0], run)
-					} else if c, ok := unnumberedRuns(m); ok {
+					} else if c, runs, ok := unnumberedRuns(m); ok {
 						addCase(out, trail[0], c)
+						for i := range out[trail[0]] {
+							if out[trail[0]][i].Name == c.Name {
+								out[trail[0]][i].UnchosenRuns = runs
+							}
+						}
 					}
 					continue
 				}
@@ -254,17 +256,18 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping
 // it on one run's expression.
-func unnumberedRuns(suite descriptorNode) (descriptorNode, bool) {
+func unnumberedRuns(suite descriptorNode) (c descriptorNode, runs []string, ok bool) {
 	if len(suite.Members) == 0 {
-		return descriptorNode{}, false
+		return descriptorNode{}, nil, false
 	}
 	first := suite.Members[0]
-	c := descriptorNode{Kind: first.Kind, Name: suite.Name, Path: suite.Path, Subpath: first.Subpath, PICS: first.PICS, Members: first.Members}
+	c = descriptorNode{Kind: first.Kind, Name: suite.Name, Path: suite.Path, Subpath: first.Subpath, PICS: first.PICS, Members: first.Members}
 	if c.PICS == "" {
 		c.PICS = suite.PICS
 	}
-	for _, run := range suite.Members {
-		c.unchosen = append(c.unchosen, run.Name)
+	for i := range suite.Members {
+		run := &suite.Members[i]
+		runs = append(runs, run.Name)
 		if run.Kind != first.Kind || run.Subpath != first.Subpath {
 			c.Subpath = ""
 		}
@@ -275,7 +278,7 @@ func unnumberedRuns(suite descriptorNode) (descriptorNode, bool) {
 			c.Members = nil
 		}
 	}
-	return c, true
+	return c, runs, true
 }
 
 // runUnchosen fails an applicable case whose run the header leaves open
@@ -299,7 +302,7 @@ func addCase(out map[string][]chipCase, fam string, n descriptorNode) {
 	}
 	c := chipCase{
 		ID: fam + "/" + n.Name, Family: fam, Name: n.Name, Kind: n.Kind,
-		Path: n.Path, Subpath: n.Subpath, PICS: n.PICS, UnchosenRuns: n.unchosen,
+		Path: n.Path, Subpath: n.Subpath, PICS: n.PICS,
 	}
 	c.Args = descriptorArgs(n.Config["script-args"])
 	c.AppArgs = descriptorArgs(n.Config["app-args"])

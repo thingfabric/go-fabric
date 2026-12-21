@@ -307,7 +307,8 @@ func TestChipToolBLECases(t *testing.T) {
 func bleCaseScriptsMissing(ctx context.Context, t *testing.T, image string) []string {
 	t.Helper()
 	probe := "cd /src/python_testing && for f in \"$@\"; do test -f \"$f\" || echo \"$f\"; done"
-	argv := []string{"run", "--rm", "--entrypoint", "sh", image, "-c", probe, "sh"}
+	argv := make([]string, 0, 8+len(bleCases))
+	argv = append(argv, "run", "--rm", "--entrypoint", "sh", image, "-c", probe, "sh")
 	for _, c := range bleCases {
 		argv = append(argv, c.script)
 	}
