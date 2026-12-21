@@ -2430,9 +2430,19 @@
       "steps": 7,
       "stepsSkipped": 0
     },
+    "SU/2.2": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 2
+    },
     "SU/2.4": {
       "tests": 1,
       "steps": 2,
+      "stepsSkipped": 0
+    },
+    "SU/2.5": {
+      "tests": 1,
+      "steps": 4,
       "stepsSkipped": 0
     },
     "SU/4.1": {

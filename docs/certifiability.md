@@ -722,10 +722,10 @@ expectations are what the daemon has to satisfy (`internal/chiptool` TestGoCerti
 | SC/8.7 | 2 | 0 | Go controller as TH, after matter.js `TC-SC-8.7.test.ts`; passes with chip-tool as TH too |
 | SU/1.1 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-1.1.test.ts` |
 | SU/2.1 | 3 | 1 | Go controller as TH, after matter.js `TC-SU-2.1.test.ts` |
-| SU/2.2 | 4 | 4 | Go controller as TH, after matter.js `TC-SU-2.2.test.ts` |
+| SU/2.2 | 4 | 4 | Go controller as TH, after matter.js `TC-SU-2.2.test.ts`; passes with chip-tool as TH too |
 | SU/2.3 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.3.test.ts` |
 | SU/2.4 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-2.4.test.ts`; passes with chip-tool as TH too |
-| SU/2.5 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.5.test.ts` |
+| SU/2.5 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.5.test.ts`; passes with chip-tool as TH too |
 | SU/2.6 | 2 | 1 | Go controller as TH, after matter.js `TC-SU-2.6.test.ts` |
 | SU/2.7 | 6 | 2 | Go controller as TH, after matter.js `TC-SU-2.7.test.ts` |
 | SU/3.1 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-3.1.test.ts` |
@@ -998,13 +998,11 @@ wants the return to Idle with reason Failure; matter.js reports Success
 TC-SU-2.5 step 3 looks for the image at `/tmp/test.bin`, the default
 download path of chip's requestor app; the suite points the case at the
 daemon's own download directory. The family run of 2026-12-21 (CI run
-50838531641) failed on these two steps. With both changed, the two cases
-passed in full on 2026-12-21 in a local run of the harness image (2.2 with
-step 7 skipped, since LocalConfigDisabled is not served). No CI family run
-has measured them yet, so until the next fixture run the status block counts
-both on the Go-TH ports of matter.js's cases of the same ids (four steps run
-and four skipped; three and three). A family case that ran and failed no
-longer passes on such a port: a fixture run records the failure in the
+50838531641) failed on these two steps. With both changed, both cases pass
+in the family run 50897324818 of the same day (2.2 with two of its eleven
+steps skipped).
+A family case that ran and failed does not
+pass on the Go-TH port of matter.js's case of the same id: a fixture run records the failure in the
 golden file, the page lists the case under "Cases that ran and failed", and
 `TestCertifiabilityDocument` fails on it until it passes or is classified.
 

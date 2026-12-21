@@ -338,14 +338,14 @@ Measured in the CI runs, in no unit report and not classified; the coordinator d
 
 - **TC-SU-2.2 step 6 and TC-SU-2.5 step 3** failed in family run 50838531641: closed. 2.2 was the module (a
   failed query reported Success, `BD-Spec-OTARequestor-QueryFailureReason`), 2.5 the case's fixed
-  `/tmp/test.bin` (case edit). Both cases passed in full in a local run of the harness image; the CI run is owed.
+  `/tmp/test.bin` (case edit). Both cases pass in run 50897324818.
   The guard gap beside them is closed too: an update run records a failed family case (`failed` in
   `chip-cases.golden.json`), and a Go-TH port no longer covers it.
 - **`TestChipToolSuite/datamodel`** (AmbientContextSensing ep 19, ThreadNetworkDiagnostics ep 49): closed. The
   check departed from matter.js, not the composition: it read "P" as disallowed, matter.js makes it optional under the
   condition after it (`Conformance.ts:923-959` at `effbe2151`).
-- **Runs still owed:** SU and the chip-tool suite's data-model sweep. WEBRTCP/2.11 (case edit) and TC-CNET-4.23
-  over BLE (in-test commissioning) passed in run 50886669957.
+- **Runs:** none owed. SU and the chip-tool suite's data-model sweep passed in run 50897324818, WEBRTCP/2.11
+  (case edit) and TC-CNET-4.23 over BLE (in-test commissioning) in run 50886669957.
 
 ## Nächste Welle
 

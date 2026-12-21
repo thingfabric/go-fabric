@@ -72,12 +72,12 @@ stand as written at the lift):
   (`BD-Spec-OTARequestor-BDXIdleTimeOut`, ADR 0037) and applies no image without the provider's Proceed
   (`BD-Matter-OTARequestor-NoApplyWithoutProceed`). The run passed the steps concerned (2.2 step 4, 2.5 step 2)
   and failed 2.2 at step 6 (the reason of a failed query, now `BD-Spec-OTARequestor-QueryFailureReason`) and 2.5
-  at step 3 (chip's `/tmp/test.bin`, now a case edit); both cases pass in a local run of the harness image, the CI
-  run is owed.
+  at step 3 (chip's `/tmp/test.bin`, now a case edit); both cases pass
+  in run 50897324818.
 - TC-TLSCERT-2.2 and 2.9 follow the specification (`BD-Spec-TlsCertificateManagement-LargeMessageFields`) and pass.
 - TC-IDM-10.5, whose re-read this lift owed, was read at 043d5633; Messages is back on the default player and the case passes.
 - The Wi-Fi driver's failure statuses and its 30 s connect deadline follow 043d5633; TC-CNET-4.23 over BLE passes in run 50886669957.
-- Fixture runs 50838531641 (every group but `long`) and 50879775811 (TIMESYNCFULL, ICDB, FAN, OVENOPSTATE,
+- Fixture runs 50838531641 (every group; `long` moved nothing) and 50879775811 (TIMESYNCFULL, ICDB, FAN, OVENOPSTATE,
   TSTATMSCH, WEBRTCP). Both ended red; WEBRTCP/2.11 passes with a case edit in run 50886669957.
 - `make cite-check` resolves chip citations at the harness commit and holds what it found by ratchet: 303 hard
   errors, 112 drifted. Their repair is the next wave's.
