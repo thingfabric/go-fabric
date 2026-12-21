@@ -107,7 +107,7 @@ flowchart TD
   L6["roles (23)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (167)"]
+  L3["model-and-protocol (168)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
   L0["foundation (27)"]
@@ -133,7 +133,7 @@ flowchart TD
   L6 -->|20| L1
   L6 -->|64| L0
   L5 -->|32| L4
-  L5 -->|154| L3
+  L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
   L4 -->|282| L3
@@ -141,7 +141,7 @@ flowchart TD
   L4 -->|118| L0
   L3 -->|22| L2
   L3 -->|12| L1
-  L3 -->|459| L0
+  L3 -->|460| L0
   L2 -->|7| L1
   L2 -->|34| L0
   L1 -->|11| L0
@@ -311,7 +311,7 @@ flowchart TD
 
 ### model-and-protocol
 
-167 packages.
+168 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -467,6 +467,7 @@ flowchart TD
 | `groups` | Package groups is the node's operational view of group communication: for every fabric, the group key sets in derived form (operational group keys, privacy keys, group session ids), the GroupKeyMap that binds a group to a key set, the group table that names the local endpoints of each group, the Groupcast cluster's per-group properties (multicast address policy, auxiliary-ACL flag), and the replay-protection state of received group messages. |
 | `im` | Package im implements the Matter Interaction Model per Matter Core Specification §10.6. |
 | `im/subscription` | Package subscription implements the Matter subscription state machine layered on top of the \[im\] message codecs. |
+| `internal/aclrule` | Package aclrule is the access-control covering rule: whether an access-control entry's subjects name a requester, whether its targets cover an (endpoint, cluster) and which privileges its privilege grants. |
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
 | `internal/changetx` | Package changetx is the call-scoped collector of one host set: the notifications a cluster server's SetAttributes makes while it applies one host set are collected in a \[Tx\] the call created on its own stack and passed to the setters it calls, and told once when the call closes it — one \[contract.Change\] to the change listeners, then one to the report listeners — so the bridge, which advances a cluster's DataVersion once per Change, advances it once for the set (F-db91886c-10). |
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
