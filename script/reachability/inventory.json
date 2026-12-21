@@ -37511,21 +37511,21 @@
       "identifier": "TestChipPyCaseID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 278
+      "line": 283
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestChipPythonCasesCovered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 159
+      "line": 164
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestChipPythonCoverageSeeded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 247
+      "line": 252
     },
     {
       "package": "internal/chiptool",
@@ -37581,7 +37581,7 @@
       "identifier": "TestOtaPlumbing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/otaplumbing_test.go",
-      "line": 208
+      "line": 209
     },
     {
       "package": "internal/chiptool",
