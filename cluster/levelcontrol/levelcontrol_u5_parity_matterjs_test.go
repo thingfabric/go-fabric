@@ -136,7 +136,7 @@ func isNull(t *testing.T, srv *levelcontrol.Server) bool {
 }
 
 // TestParityMatterJS_LevelControlTransitionTimes ports the timing cases of
-// describe "LevelControlServer" (LevelControlServerTest.ts:115-275 at
+// describe "LevelControlServer" (LevelControlServerTest.ts at
 // effbe2151).
 func TestParityMatterJS_LevelControlTransitionTimes(t *testing.T) {
 	t.Run("takes the requested time moving up", func(t *testing.T) {
