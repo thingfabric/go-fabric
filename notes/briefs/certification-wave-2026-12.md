@@ -241,6 +241,17 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   (Q2) FAN/4.1 Fan↔OnOff coupling → Fable read, then U4. (Q3) ACS's provisional features flagged by DESC/IDM →
   decided when the run shows it.
 
+- **D20** (FAN/4.1, Fable FAN-fable.md) Fan↔OnOff coupling → host behaviour in the reference daemon, no
+  module change: matter.js has none (FanControlServer.ts:13-19), chip implements it in the app delegate, not
+  the cluster server (LoggingFanDelegate.cpp:55-80), the Device Library text has no SHALL. Rich model, dumb
+  bridge: the currents are the host's `StateSource`. Cost: none.
+- **D21** testparity ratchets re-summed after U5+U6 (measured by `go test ./script/testparity`): planned 2,
+  ported 187, missing 876, left 873 — D4's target ≤ 760 missing is not reached (U5 left 66 controller OTA
+  cases for the next wave, D12). Cost: none.
+- **D22** U6's group R/A finding (F1, security path) → Fable reads it and chip/spec first; aligning with
+  matter.js (drop before the counter) tightens a security property and is no divergence, so under D7 it is a
+  fix, not a wizard — unless Fable shows matter.js and chip disagree. Cost: none.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
