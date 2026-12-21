@@ -133,7 +133,7 @@ func eraseCase(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.ReplaceACL(ctx, idx, []store.ACLEntry{{FabricIndex: idx, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE}}))
 	must(t, p.UpsertGroupKeySet(ctx, keySet(idx, 1)))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: 0x20, GroupKeySetID: 1}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: idx, GroupID: 0x20, GroupName: "g", Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: idx, GroupID: 0x20, GroupName: ptr("g"), Endpoints: []datatype.EndpointNumber{1}}))
 	must(t, p.UpsertGroupcastGroup(ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: 0x20}))
 	rec := resumptionRec(idx, 5, 1)
 	must(t, p.UpsertResumption(ctx, rec))
@@ -601,16 +601,29 @@ func groupsCase(ctx context.Context, t *testing.T, p store.Port) {
 	if err := p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 1}); err == nil {
 		t.Fatal("UpsertGroupTableEntry without endpoints succeeded")
 	}
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []datatype.EndpointNumber{3, 2}}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "four", Endpoints: []datatype.EndpointNumber{1}}))
-	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []datatype.EndpointNumber{1, 5}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 9, GroupName: ptr("nine"), Endpoints: []datatype.EndpointNumber{3, 2}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: ptr("four"), Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 4, GroupName: ptr("vier"), Endpoints: []datatype.EndpointNumber{1, 5}}))
+	// A GroupName of "" and no GroupName are two entries: the Groups
+	// cluster names a group "" without GroupNames, Groupcast JoinGroup
+	// creates one without a name (TC-SC-5.1 step 12b), and a rewrite moves
+	// an entry from one to the other.
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 6, GroupName: ptr(""), Endpoints: []datatype.EndpointNumber{1}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 7, Endpoints: []datatype.EndpointNumber{2}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 8, GroupName: ptr("eight"), Endpoints: []datatype.EndpointNumber{2}}))
+	must(t, p.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: f, GroupID: 8, Endpoints: []datatype.EndpointNumber{2}}))
 	table, err := p.ListGroupTable(ctx, f)
 	must(t, err)
 	wantEqual(t, "ListGroupTable", table, []store.GroupTableEntry{
-		{FabricIndex: f, GroupID: 4, GroupName: "vier", Endpoints: []datatype.EndpointNumber{1, 5}},
-		{FabricIndex: f, GroupID: 9, GroupName: "nine", Endpoints: []datatype.EndpointNumber{3, 2}},
+		{FabricIndex: f, GroupID: 4, GroupName: ptr("vier"), Endpoints: []datatype.EndpointNumber{1, 5}},
+		{FabricIndex: f, GroupID: 6, GroupName: ptr(""), Endpoints: []datatype.EndpointNumber{1}},
+		{FabricIndex: f, GroupID: 7, Endpoints: []datatype.EndpointNumber{2}},
+		{FabricIndex: f, GroupID: 8, Endpoints: []datatype.EndpointNumber{2}},
+		{FabricIndex: f, GroupID: 9, GroupName: ptr("nine"), Endpoints: []datatype.EndpointNumber{3, 2}},
 	})
-	must(t, p.RemoveGroupTableEntry(ctx, f, 9))
+	for _, id := range []datatype.GroupID{6, 7, 8, 9} {
+		must(t, p.RemoveGroupTableEntry(ctx, f, id))
+	}
 	must(t, p.RemoveGroupTableEntry(ctx, f, 9))
 	if table, err = p.ListGroupTable(ctx, f); err != nil || len(table) != 1 {
 		t.Fatalf("ListGroupTable after the remove = %+v, %v", table, err)

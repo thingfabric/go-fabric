@@ -1278,7 +1278,7 @@ func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	t.Run("keeps the feature-aware mcastAddrPolicy default on a legacy-only group", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		if err := f.mgr.AddEndpointForGroup(context.Background(), 1, 0x0400, 1, "Legacy"); err != nil {
+		if err := f.mgr.AddEndpointForGroup(context.Background(), 1, 0x0400, 1, new("Legacy")); err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := f.gcProps(t, 1)[0x0400]; ok {
@@ -1335,7 +1335,7 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
 		f.writeKeyMap(t, 1, gkmdef.GroupKeyMapStruct{GroupId: 0x0300, GroupKeySetId: 5})
-		if err := f.mgr.AddEndpointForGroup(ctx, 1, 0x0300, 1, "Legacy"); err != nil {
+		if err := f.mgr.AddEndpointForGroup(ctx, 1, 0x0300, 1, new("Legacy")); err != nil {
 			t.Fatal(err)
 		}
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
@@ -1348,8 +1348,8 @@ func TestGroupcastGKMMirrorParityMatterJS(t *testing.T) {
 		}
 		name := func() string {
 			for _, e := range f.groupTable(t, 1) {
-				if e.GroupID == 0x0300 {
-					return e.GroupName
+				if e.GroupID == 0x0300 && e.GroupName != nil {
+					return *e.GroupName
 				}
 			}
 			return "<absent>"
@@ -2018,7 +2018,7 @@ func TestGroupcastDerivedMembershipParityMatterJS(t *testing.T) {
 	t.Run("legacy-only group appears in Membership with default flags", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
-		if err := f.mgr.AddEndpointForGroup(context.Background(), 1, 0x0201, 1, "Legacy"); err != nil {
+		if err := f.mgr.AddEndpointForGroup(context.Background(), 1, 0x0201, 1, new("Legacy")); err != nil {
 			t.Fatal(err)
 		}
 		f.writeKeyMap(t, 1, gkmdef.GroupKeyMapStruct{GroupId: 0x0201, GroupKeySetId: 5})

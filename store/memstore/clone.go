@@ -64,6 +64,10 @@ func cloneKeySet(k store.GroupKeySet) store.GroupKeySet {
 
 func cloneGroupEntry(e store.GroupTableEntry) store.GroupTableEntry {
 	e.Endpoints = slices.Clone(e.Endpoints)
+	if e.GroupName != nil {
+		name := *e.GroupName
+		e.GroupName = &name
+	}
 	return e
 }
 

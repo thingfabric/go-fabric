@@ -890,7 +890,9 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 	case []mattercore.GroupInfoMapStruct:
 		// GroupKeyManagement.GroupTable (Matter §11.2.10.5.2).
 		// fabric-sensitive list of struct{ GroupId u16, Endpoints
-		// list<u16>, GroupName string, FabricIndex u8 }, every integer
+		// list<u16>, GroupName string (optional: left out when nil, as
+		// matter.js leaves it out for a group without a name), FabricIndex
+		// u8 }, every integer
 		// at its smallest width as matter.js writes it (group_table
 		// fixture).
 		enc.StartArray(tag)
@@ -902,7 +904,9 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 				enc.PutUint(tlv.AnonymousTag(), uint64(ep))
 			}
 			_ = enc.EndContainer()
-			enc.PutUTF8(tlv.ContextTag(3), m.GroupName)
+			if m.GroupName != nil {
+				enc.PutUTF8(tlv.ContextTag(3), *m.GroupName)
+			}
 			enc.PutUint(tlv.ContextTag(254), uint64(m.FabricIndex))
 			_ = enc.EndContainer()
 		}

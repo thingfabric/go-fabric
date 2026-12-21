@@ -29,7 +29,7 @@ func TestGroupcastMembershipDerivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Legacy group: table only.
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, "Kitchen"); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("Kitchen")); err != nil {
 		t.Fatal(err)
 	}
 	// Groupcast group without a binding.
@@ -98,10 +98,10 @@ func TestGroupcastPolicyMovesTheMulticastMembership(t *testing.T) {
 	m, _ := newTestManager(t)
 	var rebinds int
 	m.OnMembershipChanged(func() { rebinds++ })
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0102, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0102, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 	rebinds = 0
@@ -155,10 +155,10 @@ func TestGroupLeavingTheTableLosesItsProperties(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, _ := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 4, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 4, new("")); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.SetGroupProperties(ctx, 1, 0x0101, ptr(PolicyIanaAddr), ptr(true)); err != nil {
@@ -188,7 +188,7 @@ func TestGroupRetainedSenderOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, _ := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, "kitchen"); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("kitchen")); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.SetGroupProperties(ctx, 1, 0x0101, ptr(PolicyPerGroup), ptr(true)); err != nil {
@@ -211,7 +211,7 @@ func TestGroupRetainedSenderOnly(t *testing.T) {
 		t.Errorf("group table: %+v", table)
 	}
 	// Re-added, then removed without the mark: deleted (kDeleteGroupIfEmpty).
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 4, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 4, new("")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.RemoveEndpoint(ctx, 1, 4, 0x0101, false); err != nil {
@@ -242,7 +242,7 @@ func TestAuxiliaryACLEntries(t *testing.T) {
 		{2, 0x0101, []datatype.EndpointNumber{7}, true},
 	} {
 		for _, ep := range step.eps {
-			if err := m.AddEndpointForGroup(ctx, step.fabric, datatype.GroupID(step.gid), ep, ""); err != nil {
+			if err := m.AddEndpointForGroup(ctx, step.fabric, datatype.GroupID(step.gid), ep, new("")); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -291,7 +291,7 @@ func TestGroupcastChangeSignal(t *testing.T) {
 			t.Errorf("signal for fabric %d", fabric)
 		}
 	})
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.SetGroupProperties(ctx, 1, 0x0101, nil, ptr(true)); err != nil {

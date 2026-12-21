@@ -253,3 +253,57 @@ Coordinator (recorded under "Angenommene Entscheidungen"):
    report its own numbers.
 8. arm64 fallback `CHIP_CERT_BINS_IMAGE` (`Makefile:365`, commit 6feac778) is a different commit already and
    stays; say so in U5 rather than leave it implied.
+
+## Angenommene Entscheidungen (U3)
+
+Taken by the coordinator (E1–E8) and the U3 implementer (E3a–E8a) on the fact note
+`notes/reads/2026-12-21-chip-043d5633-u3-fact.md`; the owner reviews before the merge.
+
+- **E1 DLOG/2.1 unknown enum.** Q: how RetrieveLogsRequest answers an Intent/RequestedProtocol outside its
+  enum. Options: whole-command `relaxRefusal` / a refusal limited to the unknown-enum error / the gate
+  leaving the two fields to the server. Choice: the last, as two `relaxRequestField` entries
+  (`script/clustergen/relaxed.go`, regenerated). Reason: the existing seam the Identify and Groups fields
+  use; the server already answers INVALID_COMMAND (`cluster/core/diagnostic_logs.go`), so no new mechanism,
+  and the designator keeps its constraint (step 14 CONSTRAINT_ERROR); `relaxRefusal` would rewrite that
+  too (`cluster/spec/model.go:441-449`). Reversal: drop two table rows, regenerate.
+- **E2 FAN/3.5.provisional Step from 0.** Q: Increase from SpeedSetting 0 without LowestOff. Options: 2
+  (clamp first) / 1 (chip `LoggingFanDelegate.cpp:116-125`). Choice: 1. Reason: chip is the authority for
+  this Ahead server; matter.js has no Step. Reversal: one branch in `stepValue`.
+- **E3 SC/5.1 GroupName absent.** Q: the GroupTable entry of a group JoinGroup created. Choice: no
+  GroupName, carried over for an existing entry, as matter.js (`GroupKeyManagementServer.ts:610-615`,
+  `:639-644`; `GroupcastServer.ts:317`, `:326`). Reason: closes a gap towards matter.js.
+- **E3a (U3) the shape of "absent".** Options: `GroupName *string` in store, groups and core / a
+  `Named bool` beside the string / derive absence at encode time. Choice: `*string` end to end, schema v13
+  (`matter_group_table.group_name_absent INTEGER NOT NULL DEFAULT 0`, an ADD COLUMN as v12). Reason: Go's
+  form of `groupName?: string`, as the generated optional fields; absence must survive a restart, so the
+  store carries it; ADD COLUMN keeps rows of earlier releases named, as they were reported. Not a nullable
+  `group_name`: that needs a table rebuild (as v3) for no gain the API sees. Cost of reversing: a v14 and
+  an API break back; no consumer of the four uses the three types (grep in the U3 report).
+- **E4 SU/2.2.** Keep matter.js (three attempts, no five-minute wait); exclude row class (c) citing
+  `TC_SU_2_2.py:898` and `OtaSoftwareUpdateRequestorServer.ts:1007-1027`; ADR 0037 not shown to apply (the
+  specification section is not available to the check). The two step-3 edits stay: steps 0-3 pass with them
+  and the note does not call them dead. Reversal: drop the row once a spec read shows the wait mandatory.
+- **E5 SU/2.5.** Keep matter.js (apply a valid downloaded image at the next query); exclude row class (c)
+  citing `TC_SU_2_5.py:519-537` and `OtaSoftwareUpdateRequestorServer.ts:600-618`, `:795-798`. The note
+  flags the path as security-relevant (an image applied without the provider's Proceed); an owner wizard
+  question if the specification read says otherwise.
+- **E3b/E1b/E2b (U3) run pending.** DLOG/2.1, FAN/3.5.provisional and SC/5.1 are `runPending` exclude rows
+  with their unit tests in `runPendingEvidence` until the next family run measures them. Reason: the table's
+  own status for a fix in the tree without a run (owner decision 82). Reversal: the run removes them.
+- **E6 BLE leg.** TC-CNET-4.4 → `bleCasePass`, reason dropped. TC-CNET-4.11's row removed (its file is gone
+  at 043d5633) and the leg now fails before the first case when a listed script is missing
+  (`bleCaseScriptsMissing`): the harness had no mechanism for a removed case, and exit 2 on both legs read
+  as a (c) row. TC-CNET-4.23's reasons left as they are: the note states the new mock validates SSID/PSK
+  but not at which step the case now fails — open. TC_CNET_4_11_provisional.py over BLE is not in the list
+  — open (needs a read of its lines).
+- **E7 unnumbered runs.** A multi-run case without run<N> names (DA/1.10, DA/1.12, OPCREDS/3.9: runs
+  ml-dsa-44, ml-dsa-65) enters its family with the PICS its runs share and no run's arguments
+  (`unnumberedRuns`); an applicable one fails (`runUnchosen`). Reason: the header names no run the first,
+  so choosing one is not performable; the generator copies one method's PICS into every run
+  (generate-test-descriptor:393-462), so applicability is decidable without a choice. The golden moves on
+  the next fixture run; `TestChipPythonCasesCovered` stays red until then.
+- **E8 TSTAT/4.5.** The class-level `@pics` does not reach the descriptor (decorators.py:410-415,
+  matter_testing.py:2125-2126 read the method's `_pics`), so the harness's reader cannot see it by
+  construction; a `picsEdits` row supplies `TSTAT.S & TSTAT.S.F07`, and an empty `old` now holds only
+  while the descriptor gives no expression. Reason: the run then files the case notApplicable (generated),
+  as TSTAT/2.3; a selfSkip row would fail (the case runs one test). Reversal: drop the row.

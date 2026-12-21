@@ -105,7 +105,9 @@ func (v RetrieveLogsRequestRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *RetrieveLogsRequestRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RetrieveLogsRequest",
+		// Intent: the constraint "" is the server's to judge (connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)).
 		spec.Bind(0, "Intent", true, &v.Intent, spec.DecodeUint[IntentEnum](8)),
+		// RequestedProtocol: the constraint "" is the server's to judge (connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)).
 		spec.Bind(1, "RequestedProtocol", true, &v.RequestedProtocol, spec.DecodeUint[TransferProtocolEnum](8)),
 		spec.Bind(2, "TransferFileDesignator", false, &v.TransferFileDesignator, spec.DecodeOptional(spec.DecodeStringIn(0, 32))),
 	)
@@ -212,8 +214,8 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: IntentEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferProtocolEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Intent", Type: spec.Type{Name: "IntentEnum", Kind: spec.KindEnum, Bits: 8, Enum: IntentEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
+				{ID: 1, Name: "RequestedProtocol", Type: spec.Type{Name: "TransferProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferProtocolEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Relaxed: "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"},
 				{ID: 2, Name: "TransferFileDesignator", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 			},
 			Decode: decodeRetrieveLogsRequestRequest,

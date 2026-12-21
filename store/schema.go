@@ -154,6 +154,9 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //   - matter_resumption gains migration v12's initiator, with v12's
 //     statement; the records it holds did not record their role and take
 //     0, the responder's, so they stay under the per-fabric cap.
+//   - matter_group_table gains migration v13's group_name_absent, with
+//     v13's statement; the entries it holds were written with their name
+//     and take 0.
 //   - matter_icd_registrations' icd_key, stored in clear before v0.12.1,
 //     is sealed under the store's ICD key ([SettingICDKey]); the schema is
 //     unchanged, so the step has no migration of its own. It runs last,
@@ -194,6 +197,9 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 	if err := addMigrationColumns(ctx, db, "v12"); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
 	}
+	if err := addMigrationColumns(ctx, db, "v13"); err != nil {
+		return fmt.Errorf("store: upgrade: %w", err)
+	}
 	// After v10: the ICD key's setting is read with its seal mark.
 	if err := sealClearICDKeys(ctx, db); err != nil {
 		return fmt.Errorf("store: upgrade: %w", err)
@@ -209,7 +215,7 @@ func Upgrade(ctx context.Context, db *sql.DB) error {
 // database stamped higher ([ErrSchemaNewer]). A release that changes the
 // schema adds a migration and moves the version with it
 // (TestSchemaVersionCountsTheMigrations).
-const SchemaVersion = 12
+const SchemaVersion = 13
 
 // metadataKeySchemaVersion is the matter_metadata key of the stamp.
 const metadataKeySchemaVersion = "store.schema_version"

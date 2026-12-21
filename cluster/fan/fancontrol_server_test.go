@@ -618,6 +618,10 @@ func invokeWire(ctx context.Context, srv *fan.Server, cmd datatype.CommandID, fi
 	return srv.MatterInvoke(ctx, cmd, fields)
 }
 
+// TestDefaultStepAlongSpeed: the default Step moves SpeedSetting one unit,
+// with Wrap and LowestOff; an Increase from 0 lands on 1 whatever LowestOff
+// is, as TC-FAN-3.5.provisional step 14 expects
+// (TC_FAN_3_5_provisional.py:952 at connectedhomeip 043d5633).
 func TestDefaultStepAlongSpeed(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -637,7 +641,10 @@ func TestDefaultStepAlongSpeed(t *testing.T) {
 		{"down stops at 1 without LowestOff", u8(1), 0, step(fandef.StepDirectionDecrease, false, false), 1},
 		{"down at bottom wraps", u8(0), 0, step(fandef.StepDirectionDecrease, true, true), 10},
 		{"null setting steps from SpeedCurrent", nil, 6, step(fandef.StepDirectionIncrease, false, true), 7},
-		{"off without LowestOff starts at 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, false), 2},
+		{"up from off without LowestOff lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, false), 1},
+		{"up from off with LowestOff lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, true), 1},
+		{"up from off without LowestOff, with Wrap, lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, true, false), 1},
+		{"down from off without LowestOff stays at 1", u8(0), 0, step(fandef.StepDirectionDecrease, false, false), 1},
 	}
 	for _, c := range cases {
 		d := &device{st: fandef.State{SpeedSetting: c.from, SpeedCurrent: c.cur}}

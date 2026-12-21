@@ -177,7 +177,7 @@ func writerCaseSamples() []any {
 		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4, 1}, VendorID: 0xF1, FabricID: 1, NodeID: 2, Label: "x", FabricIndex: 1}},
 		[]mattercore.NOCStruct{{NOC: []byte{1}, ICAC: []byte{2}, FabricIndex: 1}},
 		[]mattercore.NetworkInfoStruct{{NetworkID: []byte("eth0"), Connected: true}},
-		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: "g", FabricIndex: 1}},
+		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: new("g"), FabricIndex: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminNodeID: ptr[datatype.NodeID](1), AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AuxiliaryAccessUpdatedEvent{AdminNodeID: ptr[datatype.NodeID](1), FabricIndex: 1},

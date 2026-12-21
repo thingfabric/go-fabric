@@ -584,7 +584,12 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	if err != nil {
 		return fmt.Errorf("core: Groupcast.JoinGroup: %w", err)
 	}
-	name, inTable := "", false
+	// The entry's name carries over; a new group has none (nil), which
+	// leaves GroupName out of its GroupTable entry. Mirrors matter.js
+	// packages/node/src/behaviors/groupcast/GroupcastServer.ts:317, :326 at
+	// effbe2151 (existing?.groupName into addEndpointForGroup).
+	var name *string
+	inTable := false
 	for _, e := range table {
 		if e.GroupID == req.GroupID {
 			name, inTable = e.GroupName, true
@@ -703,7 +708,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 // empty list does empty it, and keeps it sender-only: matter.js marks it
 // retainedSenderOnly (GroupcastServer.ts:269, :290-292) so the
 // groupTable$Changed prune spares its properties.
-func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name string) error {
+func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name *string) error {
 	for _, ep := range req.Endpoints {
 		if err := g.groups.AddEndpointForGroup(ctx, fabric, req.GroupID, ep, name); err != nil {
 			return g.groupStateErr("JoinGroup", err)

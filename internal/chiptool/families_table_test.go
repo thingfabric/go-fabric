@@ -704,6 +704,9 @@ var chipFamilies = []family{
 	{
 		name:      "SC",
 		multicast: map[string]bool{"5.2": true, "5.3": true},
+		exclude: map[string]gap{
+			"5.1": runPending("SC/5.1", "TC-SC-5.1 step 12b expects the GroupTable entry of a group Groupcast JoinGroup created without a GroupName (TC_SC_5_1.py:350-351 at 043d5633); the daemon sent groupName '' (run 50727187584), and the entry now leaves the field out, as matter.js GroupKeyManagementServer.ts:610-615 at effbe2151"),
+		},
 		// TC-SC-4.1 and TC-SC-4.3 follow the SRV target with a bare
 		// host-name AAAA query; the daemon's mDNS responder answers it
 		// (mdns/answer.go). Both run unconditionally: they failed
@@ -737,6 +740,9 @@ var chipFamilies = []family{
 		// the manual YAML before it) and runs in full: DLOG.S and
 		// MCORE.BDX.Initiator are true (testdata/reference-bridge.pics).
 		name: "DLOG",
+		exclude: map[string]gap{
+			"2.1": runPending("DLOG/2.1", "TC-DLOG-2.1 step 11 sends RetrieveLogsRequest with Intent 3 and expects INVALID_COMMAND (TC_DLOG_2_1.py:387-390 at 043d5633), step 12 RequestedProtocol 2 likewise (:396-397); the request gate answered CONSTRAINT_ERROR before the server ran (run 50727187584), and the two fields are now the server's to judge (script/clustergen/relaxed.go), which answers INVALID_COMMAND as chip's DiagnosticLogsCluster.cpp:194-197"),
+		},
 		dropArgs: map[string][]droppedArg{
 			// chip's CI starts its app with three log files and hands the TH
 			// the same paths; the TH then writes random content there and
@@ -775,11 +781,17 @@ var chipFamilies = []family{
 	// FIFOs of the TH's provider, which step 8 starts with them
 	// (:1293-1303) and which creates both itself
 	// (examples/ota-provider-app/linux/main.cpp:423-430); otaArgs passes
-	// them on. No recorded failure: a
-	// recordedFailure is the output and step count of a run, and SU/2.2 has
-	// not run at 043d5633 — the family run classifies it.
+	// them on. Fixture run 50727187584 at 043d5633 ran SU/2.2 to step 4 and
+	// SU/2.5 to step 2; both stop where the requestor behaves as matter.js
+	// does and the case as chip's requestor does (fact note
+	// notes/reads/2026-12-21-chip-043d5633-u3-fact.md §4, §5; brief
+	// chip-image-lift-043d5633 decisions E4, E5).
 	{
 		name: "SU",
+		exclude: map[string]gap{
+			"2.2": {classHarness, "TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check", false},
+			"2.5": {classHarness, "TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584)", false},
+		},
 		edits: map[string][]edit{
 			// Step 3 guards the 180 s DelayedActionTime on the UpdateState
 			// subscription and then waits for Downloading on the same
@@ -989,7 +1001,9 @@ var chipFamilies = []family{
 	// 043d5633); the edit that patched it here went with the image lift.
 	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
-	{name: "FAN", deviceType: dtFan},
+	{name: "FAN", deviceType: dtFan, exclude: map[string]gap{
+		"3.5.provisional": runPending("FAN/3.5.provisional", "TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:952 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125"),
+	}},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
 	{
 		name: "FLW", deviceType: dtFlowSensor,
@@ -1120,7 +1134,24 @@ var chipFamilies = []family{
 			"2.2": {classHarness, "TC-TMP-2.2 has an operator change the measured value between two reads (a UserPrompt under TMP.M.ManuallyControlled); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in", false},
 		},
 	},
-	{name: "TSTAT", deviceType: dtThermostat},
+	{
+		name: "TSTAT", deviceType: dtThermostat,
+		// TC_TSTAT_4_5 gates on its PICS with @pics on the class
+		// (TC_TSTAT_4_5.py:92-93 at chip 043d5633). The decorator sets _pics
+		// on the object it decorates (matter_testing_infrastructure/matter/
+		// testing/decorators.py:410-415) and get_test_pics reads it from the
+		// test method (matter_testing.py:2125-2126), which the generator
+		// writes into the descriptor (matter.js support/chip/support/
+		// generate-test-descriptor:415-417 at effbe2151): the class's gate
+		// does not reach the descriptor, and the case ran to a pass that
+		// skipped steps 2b-8d itself on the FeatureMap (:656-663; run
+		// 50727187584, 46 of 88 steps skipped). The expression is the
+		// class's, so the run files the case not applicable on a thermostat
+		// without MSCH, as TSTAT/2.3 on F05.
+		picsEdits: map[string]edit{
+			"4.5": {"", "TSTAT.S & TSTAT.S.F07", "TC_TSTAT_4_5's gate is @pics on the class (TC_TSTAT_4_5.py:92-93 at 043d5633), which the descriptor does not carry"},
+		},
+	},
 	{name: "TSUIC", deviceType: dtThermostat},
 	{
 		// 3.2 and 3.3 run against the garden tap's Level feature and

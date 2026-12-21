@@ -49,9 +49,23 @@ type Store interface {
 // TableEntry is one group of a fabric with the local endpoints that are
 // members of it — one GroupInfoMapStruct of GroupKeyManagement.GroupTable.
 type TableEntry struct {
-	GroupID   datatype.GroupID
-	GroupName string
+	GroupID datatype.GroupID
+	// GroupName is the name the Groups cluster last wrote for the group,
+	// "" included; nil for a group that has none, such as one Groupcast
+	// JoinGroup created (matter.js GroupKeyManagementServer.ts:610-615 at
+	// effbe2151, groupName?: string).
+	GroupName *string
 	Endpoints []datatype.EndpointNumber
+}
+
+// cloneName returns a copy of name, nil for nil, so an entry handed out
+// shares no pointer with the table.
+func cloneName(name *string) *string {
+	if name == nil {
+		return nil
+	}
+	n := *name
+	return &n
 }
 
 // epochKey is one epoch of an operational key set: the operational group
@@ -354,7 +368,7 @@ func (m *Manager) loadFabric(ctx context.Context, idx datatype.FabricIndex) (*fa
 		return nil, fmt.Errorf("groups: load group table of fabric %d: %w", idx, err)
 	}
 	for _, e := range table {
-		f.table[e.GroupID] = &TableEntry{GroupID: e.GroupID, GroupName: e.GroupName, Endpoints: slices.Clone(e.Endpoints)}
+		f.table[e.GroupID] = &TableEntry{GroupID: e.GroupID, GroupName: cloneName(e.GroupName), Endpoints: slices.Clone(e.Endpoints)}
 	}
 	props, err := m.st.ListGroupcastGroups(ctx, idx)
 	if err != nil {
@@ -1029,17 +1043,19 @@ func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricInd
 	out := make([]TableEntry, 0, len(ids))
 	for _, id := range ids {
 		e := f.table[id]
-		out = append(out, TableEntry{GroupID: e.GroupID, GroupName: e.GroupName, Endpoints: slices.Clone(e.Endpoints)})
+		out = append(out, TableEntry{GroupID: e.GroupID, GroupName: cloneName(e.GroupName), Endpoints: slices.Clone(e.Endpoints)})
 	}
 	return out, nil
 }
 
 // AddEndpointForGroup makes endpoint a member of groupID on the fabric and
-// sets the group's name. A new group beyond MaxGroupsPerFabric is refused
-// with [ErrResourceExhausted]. Mirrors matter.js
-// GroupKeyManagementServer.addEndpointForGroup: an existing group gains
-// the endpoint (once) and always takes the new name.
-func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name string) error {
+// sets the group's name; a nil name leaves the entry without one. A new
+// group beyond MaxGroupsPerFabric is refused with [ErrResourceExhausted].
+// Mirrors matter.js GroupKeyManagementServer.addEndpointForGroup
+// (GroupKeyManagementServer.ts:615-644 at effbe2151): an existing group
+// gains the endpoint (once) and always takes the new name, nil included.
+func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name *string) error {
+	name = cloneName(name)
 	// The entry is computed under mu, written to the store under storeMu
 	// alone, and installed under mu again.
 	m.storeMu.Lock()
@@ -1076,9 +1092,14 @@ func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.
 	f.table[groupID] = &next
 	m.mu.Unlock()
 	m.storeMu.Unlock()
-	m.logger.Info("groups.endpoint_added",
+	attrs := []any{
 		slog.Int("fabric_index", int(fabricIndex)), slog.Int("group_id", int(groupID)),
-		slog.Int("endpoint", int(endpoint)), slog.String("name", name))
+		slog.Int("endpoint", int(endpoint)),
+	}
+	if name != nil {
+		attrs = append(attrs, slog.String("name", *name))
+	}
+	m.logger.Info("groups.endpoint_added", attrs...)
 	m.notifyTable(fabricIndex)
 	m.notifyGroupcast(ctx, fabricIndex)
 	if !exists {

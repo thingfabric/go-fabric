@@ -99,7 +99,7 @@ unit removes the line with the row.
 | Entry | matter.js marker | marker file | marker text | Behaviour source | surface |
 | --- | --- | --- | --- | --- | --- |
 | BD-Matter-SmokeCoAlarmRulesInServer | `SmokeCoAlarmServer.ts:18-42` at `db91886c` seeds the initial state only (absence: the whole body of `SmokeCoAlarmBaseServer`, :18-42) | `packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts` | `class SmokeCoAlarmBaseServer` | specification text in `smoke-co-alarm-cluster.resource.ts` | no |
-| BD-Matter-FanControlCouplingInServer | `FanControlServer.ts:13-19` defaults FanMode only (absence: the whole class body) | `packages/node/src/behaviors/fan-control/FanControlServer.ts` | `"export class FanControlServer extends FanControlBehavior {\n    override initialize() {\n        if (this.state.fanMode === undefined) {\n            this.state.fanMode = FanControl.FanMode.Off;\n        }\n    }\n}"` | `fan-control.resource.ts`, connectedhomeip `src/app/clusters/fan-control-server/FanControlCluster.cpp` at `6170af84` | no |
+| BD-Matter-FanControlCouplingInServer | `FanControlServer.ts:13-19` defaults FanMode only (absence: the whole class body) | `packages/node/src/behaviors/fan-control/FanControlServer.ts` | `"export class FanControlServer extends FanControlBehavior {\n    override initialize() {\n        if (this.state.fanMode === undefined) {\n            this.state.fanMode = FanControl.FanMode.Off;\n        }\n    }\n}"` | `fan-control.resource.ts`, connectedhomeip `src/app/clusters/fan-control-server/FanControlCluster.cpp` at `6170af84`, the Step default `examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp` at `043d5633` | no |
 | BD-Matter-OperationalStateRulesInServer | `OperationalStateServer.ts`, `RvcOperationalStateServer.ts` implement no command (absence: the whole body of each class, `OperationalStateServer.ts:17-89`, `RvcOperationalStateServer.ts:26-98`) | `packages/node/src/behaviors/operational-state/OperationalStateServer.ts`<br>`packages/node/src/behaviors/rvc-operational-state/RvcOperationalStateServer.ts` | `class OperationalStateServer`<br>`class RvcOperationalStateServer` | `operational-state.resource.ts`, `rvc-operational-state.resource.ts` | no |
 | BD-Matter-ModeBaseRulesInServer | the mode servers' default `changeToMode` accepts every supported mode (presence: each of the four servers the entry cites sets CurrentMode on ModeUtils' Success, `RvcRunModeServer.ts:75-81`, `RvcCleanModeServer.ts:57-63`, `LaundryWasherModeServer.ts:55-61`, `DishwasherModeServer.ts:55-61` at `effbe2151`) | `packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts`<br>`packages/node/src/behaviors/rvc-clean-mode/RvcCleanModeServer.ts`<br>`packages/node/src/behaviors/laundry-washer-mode/LaundryWasherModeServer.ts`<br>`packages/node/src/behaviors/dishwasher-mode/DishwasherModeServer.ts` | `"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"` | `mode-base.resource.ts`; RvcRunMode's DIRECTMODECH rule: `rvc-run-mode.resource.ts:24-28` at `db91886c` (`BD-chip-RvcRunMode-InvalidInMode`) | no |
 | BD-Matter-TemperatureControl-RulesInServer | `TemperatureControlServer.ts` adds nothing to the generated behaviour (18 lines at the pin; absence: the empty class body) | `packages/node/src/behaviors/temperature-control/TemperatureControlServer.ts` | `"export class TemperatureControlServer extends TemperatureControlBehavior {}"` | connectedhomeip `TemperatureControlCluster.cpp` | no |
@@ -335,7 +335,10 @@ speed-oriented write into one `fan.Settings` before the host sees it:
   Smart to Auto or High, as connectedhomeip does (`FanControlCluster.cpp:401-411`).
 - Step goes to a host `Stepper` when there is one; otherwise the server
   steps one unit of SpeedSetting (MultiSpeed) or one rung of the
-  sequence's speed modes, honouring Wrap and LowestOff. The resource calls
+  sequence's speed modes, honouring Wrap and LowestOff; an Increase from
+  SpeedSetting 0 lands on 1 whatever LowestOff is, as connectedhomeip's fan
+  delegate steps (`examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:116-125`
+  at `043d5633`, which `TC_FAN_3_5_provisional.py` runs against). The resource calls
   the interpretation "implementation specific" (:214-215); the mode ladder
   is its own example (:219-224).
 
@@ -2293,8 +2296,16 @@ designator, ConstraintError above 32 characters, the oldest entry's
 timestamps on Success. `core.DiagnosticLogs` mirrors it line by line
 with two differences: `EndLogCollection` is called once at the end of
 the transfer where chip calls it twice (`BDXDiagnosticLogsProvider.cpp:194`,
-`:282`), and the one DLOG case stays manual because the automated
-`TC_DLOG_2_1.py` exists only after the pinned image. Report AQ.
+`:282`), and the one DLOG case was manual until the automated
+`TC_DLOG_2_1.py` arrived with the harness pin `043d5633`. Report AQ.
+RetrieveLogsRequest's Intent and RequestedProtocol are the server's to
+judge (`script/clustergen/relaxed.go`): a value outside the enum answers
+INVALID_COMMAND as chip's handler does (`DiagnosticLogsCluster.cpp:194-197`
+at `043d5633`, which `TC_DLOG_2_1.py:387-390`, `:396-397` expect), where
+matter.js's generic invoke gate answers an undefined enum value with
+CONSTRAINT_ERROR (`packages/node/src/node/integration/ProtocolService.ts:684-691`
+at `effbe2151`); the designator keeps the model's constraint, so one over
+32 characters stays CONSTRAINT_ERROR (`TC_DLOG_2_1.py:416-418`).
 
 By design (ADR 0021). The second EndLogCollection is a chip quirk with
 no observable effect; the pin moves on its own schedule.
