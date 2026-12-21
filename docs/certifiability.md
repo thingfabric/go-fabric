@@ -887,13 +887,12 @@ peer's read of ProvisionedRootCertificates and ProvisionedClientCertificates
 omits the certificate fields over a session without Large Messages, as both
 cases expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR
 0037, a *Spec over matter.js* instance that reverses the owner decision of
-2026-10-28); their steps that read the certificates over a large-payload
-session need that read to reach the daemon over TCP, which the next family
-run measures. TC-SU-2.2 and 2.5 run without an exclusion for the same
-reason: by the owner's decisions of that wave the requestor holds the BDX
-idle timeout of Core §11.20.3.5 (ADR 0037) and, after a failed
-ApplyUpdateRequest, does not apply the image and downloads anew, as
-connectedhomeip's requestor does. TC-PAVST-2.3, 2.4, 2.6,
+2026-10-28); both passed with no step skipped in the family run of
+2026-12-21. TC-SU-2.2 and 2.5 run without an exclusion as well: by the
+owner's decisions of that wave the requestor holds the BDX idle timeout of
+Core §11.20.3.5 (ADR 0037) and, after a failed ApplyUpdateRequest, does not
+apply the image and downloads anew, as connectedhomeip's requestor does.
+What that run measured of the two is below. TC-PAVST-2.3, 2.4, 2.6,
 2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
 servers answer as connectedhomeip does since owner decision 69 —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned
@@ -906,7 +905,7 @@ lifted from `6170af84` with the CHIP image of matter.js `effbe2151`); the
 status block above is that commit's family run. The commit added 15 Python
 case ids (CNET/4.11.provisional, 4.12.provisional, 4.28, 4.30; DD/1.11,
 3.25-3.27; DGSW/2.3; DGWIFI/2.2; DLOG/2.1; FAN/3.5.provisional; TSTAT/2.3,
-4.5; ZONEMGMT/2.5), each a row of the block.
+4.5; ZONEMGMT/2.5), each accounted for in the block.
 
 It removes three: CNET/4.11 and 4.12 as Python ids (the `.provisional` ones
 above; 4.11 and 4.12 are YAML cases again, 4.11 gated on `CNET.S.F00`, 4.12
@@ -994,8 +993,16 @@ new download after a failed ApplyUpdateRequest: the requestor drops the
 image and starts over, and applies an image only after the provider's
 Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`, an owner decision
 on a security path; Core §11.20.3.6 asks no more than a SHOULD here, so it
-is no ADR 0037 instance). Whether both cases pass end to end is measured by
-the next harness run, not yet by this change.
+is no ADR 0037 instance). In the family run of 2026-12-21 (CI run
+50838531641) both cases got past these steps and failed at a later one:
+TC-SU-2.2 passed step 4 and failed at step 6 (no StateTransition event to
+Idle with reason Failure after a query the provider does not answer),
+TC-SU-2.5 passed step 2 and failed at step 3 (the downloaded file the case
+looks for did not exist). Neither failure is classified yet. The status
+block counts both as passed on the Go-TH ports of matter.js's cases of the
+same ids, which ran four steps and skipped four (2.2) and ran three and
+skipped three (2.5); it does not show the failed Python cases. They are
+open findings (below).
 
 DGWIFI runs against a Wi-Fi link the daemon simulates: the harness starts
 every daemon with `--wifi` (TESTING ONLY), which serves WiFiNetworkDiagnostics
@@ -1017,8 +1024,8 @@ own: connectedhomeip's TC-IDM-10.5 at `6170af84` judged a device type's
 reported the cluster disallowed on a revision-2 player; at `043d5633` it
 reads the endpoint's declared revision (`conformance.py:329-336`,
 `device_conformance_tests.py:421-424`). The image lists the media cases whose every step is disabled as
-manual, recorded as class (c) — those matter.js automates are not ported
-yet, with a row that names what a port needs; TC-MEDIAPLAYBACK-6.8 expects an inactive
+manual; those matter.js automates run in the Go-TH leg, except
+TC-CHANNEL-5.8, whose row names what a port needs; TC-MEDIAPLAYBACK-6.8 expects an inactive
 text track to read as a track with an empty ID, which the model at the pin
 cannot carry (null is its inactive track), and is excluded as class (c);
 the Python media cases gate on PICS codes the model at the pin
@@ -1031,7 +1038,8 @@ product's host implements the ports over its own player.
 
 `make chiptool-ble-cases` (`internal/chiptool/blecases_test.go`) runs
 connectedhomeip's Python cases whose TH commissions the DUT over BLE onto
-Wi-Fi inside the case (`--commissioning-method ble-wifi`) against
+Wi-Fi inside the case (`--commissioning-method ble-wifi`; TC-CNET-4.23
+`--in-test-commissioning-method ble-wifi`) against
 `examples/ble-wifi-light`, one fresh environment per case: chip's network
 namespaces, BlueZ mock (bluezoo) and wpa_supplicant mock, as for
 `make chiptool-ble-wifi`. The TH is the harness image's second Python
@@ -1051,7 +1059,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.4 | passes | |
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
-| TC-CNET-4.23 | expected to pass, not run | a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
+| TC-CNET-4.23 | expected to pass, not measured | the runs of 2026-12-21 failed on the light and on the control alike, because the leg commissioned before the case did; the leg now leaves the commissioning to the case, and no run has measured that yet. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
 | TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 
@@ -1088,4 +1096,5 @@ product and is out of this module's reach:
 Class (a) gaps that are not fixed yet are listed by TC id in
 [`notes/parity/matter_behaviour_findings.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/matter_behaviour_findings.md)
 under *Certification harness — open certifiability findings*; each excluded
-case in the status block names its finding.
+case in the status block names its finding. TC-SU-2.2 and TC-SU-2.5 are
+listed there too, failed in the family run and not classified yet.

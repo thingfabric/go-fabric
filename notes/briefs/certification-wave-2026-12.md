@@ -318,3 +318,28 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   after a failed ApplyUpdateRequest the image is dropped and the download starts over, never applied without
   the provider's Proceed (no Mandatory requirement: an ordinary owner-decided divergence from matter.js on a
   security path, `by_design.md`, not *Spec over matter.js*).
+
+## Offen in dieser Welle
+
+Measured in the CI runs, in no unit report and not classified; the coordinator decides:
+
+- **TC-SU-2.2 step 6 and TC-SU-2.5 step 3** failed in family run 50838531641 (job 156904564873), while the
+  status block shows SU 12 of 12 on the Go-TH ports: `matter_behaviour_findings.md` §Certification harness.
+  D28's rule does not catch it, because the golden file carries no failed case.
+- **`TestChipToolSuite/datamodel`** is red in both runs (jobs 156904564356, 157048262199) on
+  AmbientContextSensing (ep 19) and ThreadNetworkDiagnostics (ep 49): attributes with a provisional
+  conformance ("P, HA", "P, M") judged "disallowed" (`internal/chiptool/datamodel_test.go:407`). Whether the
+  check or the composition is wrong was not read.
+- **Runs still owed:** WEBRTCP/2.11 (case edit) and TC-CNET-4.23 over BLE (in-test commissioning).
+
+## Nächste Welle
+
+- The chip citation ratchets: 303 hard errors, 112 drifted (`script/citecheck/chip.json`, D23), with the 7
+  citations of files gone at 043d5633.
+- The stale `db91886c` lines in `cluster/core/identify.go` (D27).
+- The 66 controller update-manager cases of matter.js's OtaTest (D12).
+- P5, the harness capability wave (§3).
+- F-effbe2151-1: LevelControl's OnOffTransitionTime and DefaultMoveRate, still open.
+- The family table's remaining `uncommissioned` entries, each read against the test descriptor's
+  `startUncommissioned` (D29).
+- Upstream candidates: the cases TC-ACS-2.1 (step 9) and TC-WEBRTCP-2.11 (the originating endpoint).
