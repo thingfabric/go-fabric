@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
@@ -139,5 +140,27 @@ func TestCaptureAcrossAttempts(t *testing.T) {
 	}
 	if strings.Contains(string(b1), "matter.test.grouped") || !strings.Contains(string(b2), "matter.test.grouped") {
 		t.Fatal("the grouped binding was not honoured")
+	}
+}
+
+// TestStepDataCarriesThreadComparison (#831): the commissioner's probe
+// state and Thread scan comparison reach the report's step data as data.
+func TestStepDataCarriesThreadComparison(t *testing.T) {
+	t.Parallel()
+	c, _ := traced()
+	rec := c.newPairRecorder("pair")
+	ch, matched, routable, connected := uint16(11), true, 0, true
+	rec.mu.Lock()
+	d := rec.stepData(&commissioner.StepData{
+		DatasetChannel: &ch, ScanExtPANIDMatched: &matched, ScanChannels: []uint16{25},
+		Reconnect: &commissioner.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3},
+	})
+	rec.mu.Unlock()
+	if d.DatasetChannel == nil || *d.DatasetChannel != 11 || d.ScanExtPANIDMatched == nil || !*d.ScanExtPANIDMatched || len(d.ScanChannels) != 1 || d.ScanChannels[0] != 25 {
+		t.Fatalf("scan comparison %+v", d)
+	}
+	want := diagreport.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3}
+	if d.Reconnect == nil || *d.Reconnect != want {
+		t.Fatalf("reconnect %+v", d.Reconnect)
 	}
 }

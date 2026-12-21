@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -347,6 +348,98 @@ func TestNetworkThreadConfiguresAndConnects(t *testing.T) {
 	}
 	if got := fmt.Sprint(withoutArms(d.calls)); got != "[scan addThread connect]" {
 		t.Fatalf("calls %s", got)
+	}
+}
+
+// threadDatasetXP is a MeshCoP dataset on channel 11 with a network
+// name and the Extended PAN ID 00 11 22 33 44 55 66 77.
+func threadDatasetXP(name string) []byte {
+	b := []byte{0x00, 0x03, 0x00, 0x00, 0x0b, 0x02, 0x08, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77}
+	return append(append(b, meshCopNetworkName, byte(len(name))), name...)
+}
+
+// TestNetworkThreadScanComparesDataset (#831): the Thread scan is
+// compared with the dataset by Extended PAN ID and channel — the
+// dataset's network found on another channel, and a network of the
+// dataset's name with another Extended PAN ID, are hints the step data
+// and a failure name; a match on both is none.
+func TestNetworkThreadScanComparesDataset(t *testing.T) {
+	t.Parallel()
+	const xp = 0x0011223344556677 // big-endian, as the scan result carries it
+	cases := []struct {
+		name     string
+		results  []netcomm.ThreadInterfaceScanResultStruct
+		matched  bool
+		channels []uint16
+		hint     string
+	}{
+		{"moved channel", []netcomm.ThreadInterfaceScanResultStruct{
+			{NetworkName: "MyHome", ExtendedPanId: xp, Channel: 25},
+		}, true, []uint16{25}, "network found on channel 25, dataset says 11"},
+		{"other extended PAN id", []netcomm.ThreadInterfaceScanResultStruct{
+			{NetworkName: "MyHome", ExtendedPanId: 0x7766554433221100, Channel: 11},
+		}, false, nil, `network "MyHome" found in scan results, but not with the dataset's Extended PAN ID`},
+		{"renamed and moved", []netcomm.ThreadInterfaceScanResultStruct{
+			{NetworkName: "Other", ExtendedPanId: xp, Channel: 25}, {NetworkName: "Other", ExtendedPanId: xp, Channel: 26},
+		}, true, []uint16{25, 26}, `network "MyHome" not found in scan results; network found on channel 25, 26, dataset says 11`},
+		{"matches", []netcomm.ThreadInterfaceScanResultStruct{
+			{NetworkName: "MyHome", ExtendedPanId: xp, Channel: 25}, {NetworkName: "MyHome", ExtendedPanId: xp, Channel: 11},
+		}, true, []uint16{25, 11}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			d := &netDevice{connect: netcomm.NetworkCommissioningStatusNetworkNotFound, scan: func(netcomm.ScanNetworksRequest) ([]byte, bool) {
+				path := im.ConcreteCommandPath{Cluster: netcomm.ClusterID, Command: netcomm.CmdScanNetworksResponse}
+				res := slices.Clone(c.results)
+				for i := range res {
+					res[i].ExtendedAddress = make([]byte, 8)
+				}
+				return invokeResponseOf(path, netcomm.ScanNetworksResponse{ThreadScanResults: &res}), true
+			}}
+			f := netFlow(t, d, netcomm.FeatureThreadNetworkInterface, func(o *Options) {
+				o.ThreadNetwork = &ThreadNetwork{OperationalDataset: threadDatasetXP("MyHome")}
+			})
+			_, err := f.configureNetworkThread(context.Background())
+			if !errors.Is(err, ErrThreadNetworkSetupFailed) {
+				t.Fatalf("err = %v", err)
+			}
+			if c.hint == "" {
+				if strings.Contains(err.Error(), "verify network name") {
+					t.Fatalf("a hint without a mismatch: %v", err)
+				}
+			} else if !strings.Contains(err.Error(), "("+c.hint+" - verify network name and availability)") {
+				t.Fatalf("err = %v, want the hint %q", err, c.hint)
+			}
+			ev := f.takeData()
+			if ev == nil || ev.DatasetChannel == nil || *ev.DatasetChannel != 11 {
+				t.Fatalf("dataset channel: %+v", ev)
+			}
+			if ev.ScanExtPANIDMatched == nil || *ev.ScanExtPANIDMatched != c.matched || !slices.Equal(ev.ScanChannels, c.channels) {
+				t.Fatalf("matched %v channels %v, want %v %v", ev.ScanExtPANIDMatched, ev.ScanChannels, c.matched, c.channels)
+			}
+		})
+	}
+}
+
+// TestNetworkThreadScanDatasetWithoutExtPANID: a dataset without an
+// Extended PAN ID is compared by name only.
+func TestNetworkThreadScanDatasetWithoutExtPANID(t *testing.T) {
+	t.Parallel()
+	d := &netDevice{scan: func(netcomm.ScanNetworksRequest) ([]byte, bool) {
+		path := im.ConcreteCommandPath{Cluster: netcomm.ClusterID, Command: netcomm.CmdScanNetworksResponse}
+		res := []netcomm.ThreadInterfaceScanResultStruct{{NetworkName: "MyHome", ExtendedPanId: 1, Channel: 25, ExtendedAddress: make([]byte, 8)}}
+		return invokeResponseOf(path, netcomm.ScanNetworksResponse{ThreadScanResults: &res}), true
+	}}
+	f := netFlow(t, d, netcomm.FeatureThreadNetworkInterface, func(o *Options) {
+		o.ThreadNetwork = &ThreadNetwork{OperationalDataset: threadDataset("MyHome")}
+	})
+	if r, err := f.configureNetworkThread(context.Background()); r != stepSuccess || err != nil {
+		t.Fatalf("configureNetworkThread = %v, %v", r, err)
+	}
+	ev := f.takeData()
+	if ev == nil || ev.ScanExtPANIDMatched != nil || ev.ScanChannels != nil || ev.DatasetChannel == nil || *ev.DatasetChannel != 15 {
+		t.Fatalf("step data %+v", ev)
 	}
 }
 

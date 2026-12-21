@@ -641,6 +641,37 @@ func TestReconnectProbeFailureNamesReport(t *testing.T) {
 	}
 }
 
+// TestReconnectProbeStateIsData (#831): the last probe's state is the
+// step's data beside its summary — the Thread role by its enum name, the
+// channel, and the routable and mesh-local addresses counted — so the
+// diagnosis reads a Leader without a routable address from data, not
+// from the summary's text.
+func TestReconnectProbeStateIsData(t *testing.T) {
+	t.Parallel()
+	dev := &probedDevice{states: []probeState{{
+		status: ptr(netcomm.NetworkCommissioningStatusSuccess), connected: true, role: ptr(threaddiag.RoutingRoleLeader), name: "lab", channel: 11,
+		meshPrefix: []byte{64, 0xfd, 0xde, 0xad, 0x00, 0xbe, 0xef, 0x00, 0x00},
+		interfaces: []gendiag.NetworkInterface{iface(gendiag.InterfaceTypeThread, true, "fe80::1", "fdde:ad00:beef:0:1:2:3:4", "fdde:ad00:beef:0:0:ff:fe00:fc00")},
+	}}}
+	r := newProbeRig(t, dev, true)
+	r.probe(t, reconnectProbeFirst)
+	if err := r.finish(t, errors.New("peer: unreachable")); !errors.Is(err, ErrOperativeConnectionFailed) {
+		t.Fatalf("error %v", err)
+	}
+	ev := r.f.takeData()
+	if ev == nil || ev.Reconnect == nil {
+		t.Fatalf("step data %+v", ev)
+	}
+	got := ev.Reconnect
+	if got.ThreadRole != "Leader" || got.ThreadChannel == nil || *got.ThreadChannel != 11 || got.Connected == nil || !*got.Connected ||
+		got.RoutableAddresses == nil || *got.RoutableAddresses != 0 || got.MeshLocalAddresses != 2 {
+		t.Fatalf("reconnect state %+v", got)
+	}
+	if !strings.Contains(ev.ReconnectProbe, "Thread role=Leader") || !strings.Contains(ev.ReconnectProbe, "no routable address, 2 mesh-local addresses omitted") {
+		t.Fatalf("summary %q", ev.ReconnectProbe)
+	}
+}
+
 // TestReconnectProbeFailureNamesAddresses: the failure names the routable
 // addresses the device reported and the connection did not reach.
 func TestReconnectProbeFailureNamesAddresses(t *testing.T) {

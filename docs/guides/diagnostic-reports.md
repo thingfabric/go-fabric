@@ -22,7 +22,7 @@ refuses its arguments before any step (a malformed code,
 | `pairing.input` | the entry, the code's kind, discriminator, VID/PID and discovery capabilities, the transport, the network (Wi-Fi SSID, Thread channel and active timestamp), the bounds — never the passcode or the code itself |
 | `environment` | the interfaces with their address classes, whether one carries IPv6 with multicast, the DNS-SD stack, BLE, the clock, the host name |
 | `pairing.discovery` | every candidate tried (transport, instance, host, addresses, CM, TXT), its result and error, the winner |
-| `steps` | the commissioning steps under matter.js's names plus Discovery 2.1, PASE 2.2 and Subscribe 21.1: start, duration, result, typed error (error classes, Secure Channel status, IM and cluster status, GeneralCommissioning code, terms version, attestation check) and the step's data (NetworkingStatus and error value, scan result, NOC status, fabric counts, attestation verdict with DAC/PAI, the reconnect probe) |
+| `steps` | the commissioning steps under matter.js's names plus Discovery 2.1, PASE 2.2 and Subscribe 21.1: start, duration, result, typed error (error classes, Secure Channel status, IM and cluster status, GeneralCommissioning code, terms version, attestation check) and the step's data (NetworkingStatus and error value, scan result and its comparison with the Thread dataset by Extended PAN ID and channel, NOC status, fabric counts, attestation verdict with DAC/PAI, the reconnect probe as a sentence and as data) |
 | `messages` | the attempt's messages: time, direction, session kind, exchange, protocol and opcode, counters, acknowledgement, retransmission, size; the payload never, only the status of a StatusReport or StatusResponse |
 | `log` | every log record of the attempt at debug level, whatever the host's level |
 | `fabrics` | the controller's fabric with its vendor ids and ecosystem; what an ecosystem decides internally is not visible and the report says so |
@@ -213,6 +213,7 @@ OperationalCredentials codes, the attestation findings.
 | `network-connect-failed` | open | OtherConnectionFailure, UnknownError; the error value is kept. |
 | `operational-not-discovered` | environment | After AddNOC no Sigma1 was sent: the device was not found on the operational network. A Sigma1 answered with Sigma2 or another StatusReport is `internal`, with its evidence. |
 | `operational-no-response` | environment | Sigma1 sent, not answered. |
+| `thread-isolated-partition` | environment, user | No Sigma1 answered, and the reconnect probe read the device as Thread Leader with no routable address: it leads a partition of its own, likely from a stale dataset. Stated as likely; the evidence names the scan's channel mismatch when there was one. |
 | `failsafe-expired` | device, environment | NoFailSafe, FAILSAFE_REQUIRED, or CASE NoSharedRoot; the evidence names which. |
 | `commissioning-timeout` | environment | The commissioner's own budget or the caller's deadline ran out. |
 | `fabric-table-full` | user | AddNOC TableFull, or CommissionedFabrics ≥ SupportedFabrics. |

@@ -143,6 +143,17 @@ type StepData struct {
 	ScanStatus  *netcomm.NetworkCommissioningStatusEnum
 	ScanResults *int
 	ScanMatched *bool
+	// DatasetChannel, ScanExtPANIDMatched and ScanChannels compare a
+	// Thread scan with the operational dataset to be provisioned: the
+	// dataset's channel, whether a scan result carries the dataset's
+	// Extended PAN ID, and the channels those results are on, in scan
+	// order. ScanMatched compares the network name only (matter.js); a
+	// network found by its Extended PAN ID on another channel than the
+	// dataset's is a stale dataset (a hint, not a verdict). Each is nil
+	// when the dataset does not carry it or the scan returned no results.
+	DatasetChannel      *uint16
+	ScanExtPANIDMatched *bool
+	ScanChannels        []uint16
 	// NOCCommand and NOCStatus are an OperationalCredentials response's
 	// command ("addNoc", "updateFabricLabel", …) and StatusCode.
 	NOCCommand string
@@ -156,6 +167,29 @@ type StepData struct {
 	// ReconnectProbe is the device's last network state the reconnect
 	// probe read (reconnect_probe.go), "" when it read none.
 	ReconnectProbe string
+	// Reconnect is the same state as data, nil when the probe read none.
+	Reconnect *ReconnectState
+}
+
+// ReconnectState is the device's network state the reconnect probe read
+// last (step 18.1), each field unset when the device did not report it.
+type ReconnectState struct {
+	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
+	// ("Leader", "Router", …; "undefined" for a value the enum does not
+	// define), "" when not reported.
+	ThreadRole string
+	// ThreadChannel is ThreadNetworkDiagnostics Channel.
+	ThreadChannel *uint16
+	// Connected is whether any of the root's NetworkCommissioning
+	// Networks is connected.
+	Connected *bool
+	// RoutableAddresses counts the addresses of the device's operational
+	// interfaces the operational connection can use (routable, not Thread
+	// mesh-local — on Thread, an off-mesh-routable address);
+	// MeshLocalAddresses counts the Thread mesh-local ones left out. Nil
+	// when GeneralDiagnostics NetworkInterfaces was not read.
+	RoutableAddresses  *int
+	MeshLocalAddresses int
 }
 
 // AttestationData is the attestation step's verdict: the findings the
@@ -203,4 +237,12 @@ func (f *flow) noteNetwork(command string, status netcomm.NetworkCommissioningSt
 // noteScan records a ScanNetworks result.
 func (f *flow) noteScan(status netcomm.NetworkCommissioningStatusEnum, results int, matched *bool) {
 	f.noteData(func(e *StepData) { e.ScanStatus, e.ScanResults, e.ScanMatched = &status, &results, matched })
+}
+
+// noteScanDataset records a Thread scan's comparison with the dataset
+// (datasetScan).
+func (f *flow) noteScanDataset(c datasetScanComparison) {
+	f.noteData(func(e *StepData) {
+		e.DatasetChannel, e.ScanExtPANIDMatched, e.ScanChannels = c.datasetChannel, c.matched, c.channels
+	})
 }
