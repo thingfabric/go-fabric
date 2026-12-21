@@ -123,7 +123,7 @@ func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
 // An empty SetTimeZone list reaches the server off the wire too (the
 // relaxation removes the lower bound with the upper) and clears the time
 // zone to the default entry, as chip's SetTimeZone does
-// (TimeSynchronizationCluster.cpp:631-634 at 043d5633).
+// (TimeSynchronizationCluster.cpp:632-634 at 043d5633).
 func TestTimeSyncSetTimeZoneEmptyDecodeClears(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})

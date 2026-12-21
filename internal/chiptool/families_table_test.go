@@ -1086,7 +1086,7 @@ var chipFamilies = []family{
 		name: "FAN", deviceType: dtFan,
 		endpoints: map[string]uint32{"3.5": dtAirPurifier},
 		exclude: map[string]gap{
-			"3.5": runPending("FAN/3.5", "step 2d writes PercentSetting 50, sends Step Increase and expects PercentCurrent to rise (TC_FAN_3_5.py:114-115, :119-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25)"),
+			"3.5": runPending("FAN/3.5", "the case writes PercentSetting 50 and sends Step Increase, and step 2d expects PercentCurrent to rise (TC_FAN_3_5.py:106-107, :114-115, :119-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25)"),
 		},
 	},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
@@ -1138,7 +1138,7 @@ var chipFamilies = []family{
 	{
 		name: "ACS", deviceType: dtOccupancySensor,
 		exclude: map[string]gap{
-			"2.1": {classHarness, "TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), but nothing before it sets a count: the case's CI pipe commands set the supported contexts, sensor fusion and one detection, no count (:106-131). chip's CI sensor does not enable ObjectCount (LoggingAmbientContextSensor.cpp:34-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so in chip's CI step 9 is skipped (:310-311); the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.h:166), and TC-ACS-3.3 sets it through the pipe (TC_ACS_3_3.py:502-504)", false},
+			"2.1": {classHarness, "TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), but nothing before it sets a count: the case's CI pipe commands set the supported contexts, sensor fusion and one detection, no count (:106-131). chip's CI sensor does not enable ObjectCount (LoggingAmbientContextSensor.cpp:34-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so in chip's CI step 9 is skipped (TC_ACS_2_1.py:310-311); the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.h:166), and TC-ACS-3.3 sets it through the pipe (TC_ACS_3_3.py:502-504)", false},
 		},
 	},
 	// WIFINM: the network manager's WiFiNetworkManagement, with the
