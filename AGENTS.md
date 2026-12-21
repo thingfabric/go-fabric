@@ -172,9 +172,9 @@ control leg's bring-up, and each rejection is a grep-able line in
 `examples/chip-tool/`. Reading the tree beats inferring the contract from a
 CI log, and beats assuming a convention.
 
-[`home-assistant-matter-bridge`](https://github.com/Nabu-Casa/home-assistant-matter-bridge)
-(`../home-assistant-matter-bridge/`) is one consumer of matter.js — a helper
-for how a real bridge wires its Aggregator and bridged devices, **not** a
+[`home-assistant-matter-bridge`](https://github.com/SukramJ/home-assistant-matter-bridge)
+(`../home-assistant-matter-bridge/`; archived, succeeded by go-ha2fabric) is
+one consumer of matter.js — a helper for how a real bridge wires its Aggregator and bridged devices, **not** a
 gold standard: its Home-Assistant shims do not translate here. When in doubt,
 take the pattern from matter.js.
 
