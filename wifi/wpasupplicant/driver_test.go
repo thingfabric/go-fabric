@@ -310,9 +310,10 @@ func TestConnectCompletedNeedsAssociating(t *testing.T) {
 	}
 }
 
-// TestConnectDisconnected: a "disconnected" after "associating" is
-// UnknownError with the interface's DisconnectReason; a "disconnected"
-// before it (the Disconnect call's own) is not.
+// TestConnectDisconnected: a "disconnected" after "associating" fails
+// with the interface's DisconnectReason as errorValue — AuthFailure for
+// the locally generated -3 (DEAUTH_LEAVING, by its absolute value); a
+// "disconnected" before it (the Disconnect call's own) is not.
 func TestConnectDisconnected(t *testing.T) {
 	t.Parallel()
 	b := newFakeBus()
@@ -325,7 +326,7 @@ func TestConnectDisconnected(t *testing.T) {
 	}
 	d, logs := startDriver(t, b, Options{})
 	status, debug, errValue := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential))
-	if status != statusUnknown || errValue != -3 || !strings.Contains(debug, "-3") {
+	if status != statusAuthFailure || errValue != -3 || !strings.Contains(debug, "-3") {
 		t.Errorf("ConnectNetwork = %d %q %d", status, debug, errValue)
 	}
 	if strings.Contains(logs.String(), testCredential) || strings.Contains(debug, testCredential) {
@@ -344,7 +345,7 @@ func TestConnectAuthTimeoutRetry(t *testing.T) {
 		selects   int
 		status    uint8
 	}{
-		{"exhausted", 0, 1 + assocMaxRetries, statusUnknown},
+		{"exhausted", 0, 1 + assocMaxRetries, statusAuthFailure}, // reason 15
 		{"recovers", 5, 5, statusSuccess},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -379,7 +380,7 @@ func TestConnectAuthTimeoutRetry(t *testing.T) {
 }
 
 // TestConnectWithoutStatusProperties: a service that serves neither
-// DisconnectReason nor AssocStatusCode (connectedhomeip's mock) fails with
+// DisconnectReason nor AssocStatusCode fails with OtherConnectionFailure,
 // errorValue 0 and no retry.
 func TestConnectWithoutStatusProperties(t *testing.T) {
 	t.Parallel()
@@ -393,8 +394,58 @@ func TestConnectWithoutStatusProperties(t *testing.T) {
 	b.mu.Lock()
 	selects := b.selects
 	b.mu.Unlock()
-	if status != statusUnknown || errValue != 0 || selects != 1 {
+	if status != statusOtherFailure || errValue != 0 || selects != 1 {
 		t.Errorf("ConnectNetwork = %d %d after %d selects", status, errValue, selects)
+	}
+}
+
+// TestConnectFailureStatus: the NetworkingStatus of a failed join, as
+// connectedhomeip's driver at 043d5633 reports it and TC-CNET-4.23 reads
+// it from LastNetworkingStatus: a network wpa_supplicant never begins to
+// associate with (its mock stays "scanning" on a wrong SSID) is
+// NetworkNotFound at the timeout; a disconnect with reason 2, 3, 15, 16 or
+// 23 (the mock's wrong passphrase is -23) is AuthFailure; any other reason
+// is OtherConnectionFailure. errorValue is the reason as read.
+func TestConnectFailureStatus(t *testing.T) {
+	t.Parallel()
+	scans := func(b *fakeBus, _ int) { b.setStateLocked("scanning") }
+	disconnectsWith := func(reason int32) func(b *fakeBus) {
+		return func(b *fakeBus) {
+			b.props["DisconnectReason"] = dbus.MakeVariant(reason)
+			b.props["AssocStatusCode"] = dbus.MakeVariant(int32(0))
+			b.onSelect = func(b *fakeBus, _ int) {
+				b.setStateLocked("associating")
+				b.setStateLocked("associated")
+				b.setStateLocked(stateDisconnected)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name     string
+		setup    func(b *fakeBus)
+		status   uint8
+		errValue int32
+	}{
+		{"wrong ssid", func(b *fakeBus) { b.onSelect = scans }, statusNotFound, 0},
+		{"reason -23", disconnectsWith(-23), statusAuthFailure, -23},
+		{"reason 23", disconnectsWith(23), statusAuthFailure, 23},
+		{"reason 2", disconnectsWith(2), statusAuthFailure, 2},
+		{"reason 3", disconnectsWith(3), statusAuthFailure, 3},
+		{"reason 15", disconnectsWith(15), statusAuthFailure, 15},
+		{"reason 16", disconnectsWith(16), statusAuthFailure, 16},
+		{"reason 4", disconnectsWith(4), statusOtherFailure, 4},
+		{"reason 1", disconnectsWith(1), statusOtherFailure, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := newFakeBus()
+			tc.setup(b)
+			d, _ := startDriver(t, b, Options{ConnectTimeout: 50 * time.Millisecond})
+			status, debug, errValue := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential))
+			if status != tc.status || errValue != tc.errValue {
+				t.Errorf("ConnectNetwork = %d %q %d, want %d with errorValue %d", status, debug, errValue, tc.status, tc.errValue)
+			}
+		})
 	}
 }
 
@@ -411,15 +462,15 @@ func TestConnectInterfaceDisabled(t *testing.T) {
 	}
 }
 
-// TestConnectTimeoutAndOneAtATime: a join that never completes is
-// UnknownError with errorValue 0 at the timeout; a second join while one
-// waits is UnknownError; Close ends a waiting join.
+// TestConnectTimeoutAndOneAtATime: a join that associates and never
+// completes is OtherConnectionFailure with errorValue 0 at the timeout; a
+// second join while one waits is UnknownError; Close ends a waiting join.
 func TestConnectTimeoutAndOneAtATime(t *testing.T) {
 	t.Parallel()
 	b := newFakeBus()
 	b.onSelect = func(b *fakeBus, _ int) { b.setStateLocked("associating") }
 	d, _ := startDriver(t, b, Options{ConnectTimeout: 20 * time.Millisecond})
-	if status, debug, errValue := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != statusUnknown || errValue != 0 || !strings.Contains(debug, "in time") {
+	if status, debug, errValue := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != statusOtherFailure || errValue != 0 || !strings.Contains(debug, "in time") {
 		t.Errorf("timed-out connect = %d %q %d", status, debug, errValue)
 	}
 
@@ -543,7 +594,7 @@ func TestConnectIgnoresStatesBeforeSelect(t *testing.T) {
 	}
 	b.onSelect = func(*fakeBus, int) {}
 	d, _ = startDriver(t, b, Options{ConnectTimeout: 50 * time.Millisecond})
-	if status, debug, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != statusUnknown || !strings.Contains(debug, "in time") {
+	if status, debug, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != statusNotFound || !strings.Contains(debug, "in time") {
 		t.Errorf("ConnectNetwork = %d %q, want the timeout", status, debug)
 	}
 }
@@ -571,11 +622,18 @@ func TestConnectFailureRemovesNetwork(t *testing.T) {
 		{"select fails", func(b *fakeBus) {
 			b.fail[ifaceInterface+".SelectNetwork"] = dbus.NewError("fi.w1.wpa_supplicant1.UnknownError", nil)
 		}, Options{}, nil, statusUnknown, 1},
-		{"disconnected", func(b *fakeBus) { b.onSelect = disconnects }, Options{}, nil, statusUnknown, 1},
-		{"timeout", func(b *fakeBus) { b.onSelect = stalls }, Options{ConnectTimeout: 20 * time.Millisecond}, nil, statusUnknown, 1},
+		{"disconnected", func(b *fakeBus) { b.onSelect = disconnects }, Options{}, nil, statusOtherFailure, 1},
+		{"timeout", func(b *fakeBus) { b.onSelect = stalls }, Options{ConnectTimeout: 20 * time.Millisecond}, nil, statusNotFound, 1},
 		{"context", func(b *fakeBus) { b.onSelect = stalls }, Options{ConnectTimeout: time.Hour}, func(t *testing.T) context.Context {
 			t.Helper()
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+			t.Cleanup(cancel)
+			return ctx
+		}, statusNotFound, 1},
+		{"cancelled", func(b *fakeBus) { b.onSelect = stalls }, Options{ConnectTimeout: time.Hour}, func(t *testing.T) context.Context {
+			t.Helper()
+			ctx, cancel := context.WithCancel(t.Context())
+			time.AfterFunc(20*time.Millisecond, cancel)
 			t.Cleanup(cancel)
 			return ctx
 		}, statusUnknown, 1},
@@ -710,7 +768,7 @@ func TestSignalsOfOtherObjects(t *testing.T) {
 		b.sigs <- &dbus.Signal{Path: fakeIface, Name: ifaceInterface + ".PropertiesChanged", Body: []any{map[string]dbus.Variant{"State": dbus.MakeVariant(stateCompleted)}}}
 	}
 	d, _ := startDriver(t, b, Options{ConnectTimeout: 50 * time.Millisecond})
-	if status, _, _ := d.ConnectNetwork(t.Context(), []byte("lab"), nil); status != statusUnknown {
+	if status, _, _ := d.ConnectNetwork(t.Context(), []byte("lab"), nil); status != statusOtherFailure {
 		t.Errorf("status %d from a foreign signal", status)
 	}
 }
@@ -1019,8 +1077,8 @@ func TestTheRunLoopKeepsReadingWhileAJoinIsInACall(t *testing.T) {
 	if status != statusSuccess {
 		t.Errorf("a scan while the join is in a call = %d %q, want Success: the run loop waited on the join", status, debug)
 	}
-	if status := <-joined; status != statusUnknown {
-		t.Errorf("the join = %d, want UnknownError (disconnected)", status)
+	if status := <-joined; status != statusAuthFailure {
+		t.Errorf("the join = %d, want AuthFailure (disconnected, reason 3)", status)
 	}
 }
 

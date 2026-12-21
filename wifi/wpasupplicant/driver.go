@@ -82,10 +82,57 @@ const (
 	wlanStatusAuthTimeout = 16
 )
 
+// The IEEE 802.11 reason codes connectedhomeip reports as an
+// authentication failure (src/platform/Linux/WirelessDefs.h:127-128,
+// :140-141, :148 at 043d5633).
 const (
-	statusSuccess = uint8(netcommdef.NetworkCommissioningStatusSuccess)
-	statusUnknown = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
+	wlanReasonPrevAuthNotValid      = 2
+	wlanReasonDeauthLeaving         = 3
+	wlanReason4WayHandshakeTimeout  = 15
+	wlanReasonGroupKeyUpdateTimeout = 16
+	wlanReasonIEEE8021XAuthFailed   = 23
 )
+
+const (
+	statusSuccess      = uint8(netcommdef.NetworkCommissioningStatusSuccess)
+	statusUnknown      = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
+	statusNotFound     = uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound)
+	statusAuthFailure  = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
+	statusOtherFailure = uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure)
+)
+
+// disconnectStatus is the NetworkingStatus of a join that wpa_supplicant
+// ended with "disconnected" after its association started. Mirrors
+// connectedhomeip
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
+// at 043d5633 (_OnWpaPropertiesChanged): OtherConnectionFailure by
+// default (:332), AuthFailure for the reasons 2, 3, 15, 16 and 23 of the
+// reason's absolute value (:361, :371-379) — wpa_supplicant reports a
+// locally generated reason negated.
+func disconnectStatus(reason int32) uint8 {
+	if reason < 0 {
+		reason = -reason
+	}
+	switch reason {
+	case wlanReasonPrevAuthNotValid, wlanReasonDeauthLeaving, wlanReason4WayHandshakeTimeout,
+		wlanReasonGroupKeyUpdateTimeout, wlanReasonIEEE8021XAuthFailed:
+		return statusAuthFailure
+	}
+	return statusOtherFailure
+}
+
+// timeoutStatus is the NetworkingStatus of a join whose bound expired:
+// NetworkNotFound when the association never started, else
+// OtherConnectionFailure. Mirrors connectedhomeip
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
+// at 043d5633: the connect timer started per attempt (:922-925) and
+// OnWiFiConnectTimeout (:938-963), errorValue 0.
+func timeoutStatus(started bool) uint8 {
+	if started {
+		return statusOtherFailure
+	}
+	return statusNotFound
+}
 
 // Options configures [New]. The zero value is wlan0 with connectedhomeip's
 // maxima. The interface's D-Bus path is resolved once, at New: when
@@ -589,11 +636,15 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // errors ignored (:892-895) and SelectNetwork (:897-904). The verdict follows the
 // interface's State (_OnWpaPropertiesChanged, :287-418): "associating"
 // starts the attempt (:297-300); "completed" after it is Success
-// (:402-416); "disconnected" after it fails with UnknownError and the
-// interface's DisconnectReason as errorValue (:301-303, :378-379) — unless
-// AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the
-// network again (:324-348). The timeout, the call's context and Close end
-// it with UnknownError and errorValue 0.
+// (:402-416); "disconnected" after it fails with the interface's
+// DisconnectReason as errorValue (:301-303) — unless AssocStatusCode is
+// AUTH_TIMEOUT with retries left, which selects the network again
+// (:324-348). Its status is [disconnectStatus]'s, as connectedhomeip at
+// 043d5633 maps it (at 6170af84 UnknownError, :378-379). The join's bound
+// (the timeout or a deadline of the call's context) ends it with
+// [timeoutStatus]'s status and errorValue 0 — NetworkNotFound for a
+// network wpa_supplicant never began to associate with; the call's
+// context cancelled and Close end it with UnknownError and errorValue 0.
 //
 // The attempt follows the State changes from SelectNetwork on only
 // ([Driver.listen]). connectedhomeip removes a CurrentNetwork other than
@@ -1008,8 +1059,12 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 		if !ok {
 			select {
 			case <-ctx.Done():
-				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr)
-				return statusUnknown, "the connect did not complete in time", 0
+				if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					d.log.Info("wpasupplicant: connect cancelled", ssidAttr)
+					return statusUnknown, "the connect was cancelled", 0
+				}
+				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr, slog.Bool("association_started", started))
+				return timeoutStatus(started), "the connect did not complete in time", 0
 			case <-d.closed:
 				return statusUnknown, "the driver is closed", 0
 			case <-d.loopDone:
@@ -1044,7 +1099,7 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 				}
 			}
 			d.log.Info("wpasupplicant: connect failed", ssidAttr, slog.Int("code", int(reason)))
-			return statusUnknown, fmt.Sprintf("disconnected, reason %d", reason), reason
+			return disconnectStatus(reason), fmt.Sprintf("disconnected, reason %d", reason), reason
 		}
 	}
 }

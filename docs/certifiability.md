@@ -1054,7 +1054,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.4 | passes | |
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
-| TC-CNET-4.23 | (c) harness | step 3 expects a join to a wrong SSID to fail; the mock ignores the network's arguments and associates whatever is selected (`wifi.py`:415-440); the control fails at the same step |
+| TC-CNET-4.23 | expected to pass, not run | a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-473, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-446); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
 
 The leg is not a required check; the release gate includes it. Until the
