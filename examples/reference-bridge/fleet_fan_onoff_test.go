@@ -77,3 +77,19 @@ func TestFanOnOffGatesTheCurrents(t *testing.T) {
 	on(true)
 	currents("on again", 50, *st.SpeedSetting)
 }
+
+// TestPurifierFanFollowsTheSetting: the air purifier's fan has no OnOff,
+// as chip's fan-no-onoff device TC-FAN-3.5 runs on (TC_FAN_3_5.py:24-25):
+// a PercentSetting written moves PercentCurrent to it (TC_FAN_3_5.py
+// :106-121), which the ceiling fan holds at zero while its OnOff is off.
+func TestPurifierFanFollowsTheSetting(t *testing.T) {
+	t.Parallel()
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	p := newDemoAirPurifier("purifier")
+	if err := p.ApplyFanSettings(ctx, fandef.Patch{PercentSetting: new(spec.ValueOf(uint8(50)))}); err != nil {
+		t.Fatal(err)
+	}
+	if st := p.FanState(ctx); st.PercentCurrent != 50 {
+		t.Errorf("PercentCurrent %d after PercentSetting 50, want 50", st.PercentCurrent)
+	}
+}
