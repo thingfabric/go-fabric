@@ -59,7 +59,7 @@ func Evaluate(s State, source Endpoint) []Finding {
 					continue
 				}
 				seen = append(seen, p)
-				if candidate, _ := withoutTarget(entries, source.Node, p); !keepsCovered(candidate, source.Node, needed) {
+				if candidate, _ := withoutTarget(entries, source.Node, p); !keepsCovered(entries, candidate, source.Node, needed) {
 					continue // a needed pair rests on it
 				}
 				out = append(out, Finding{Kind: Orphan, Grant: p.grant(source.Node, node)})

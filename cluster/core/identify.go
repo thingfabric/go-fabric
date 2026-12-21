@@ -114,6 +114,18 @@ type Identify struct {
 	// in the stop it reports, which runs on a goroutine of its own that
 	// takes the slot with it (review II, R2-P0-rv-B04).
 	op atomic.Pointer[chan struct{}]
+	// awaitsStop is whether a start (an IdentifyTime above 0) was told
+	// and no stop (0) since — told to the host's handler, or to none when
+	// there was none. It changes only while op is held: a request sets it
+	// once the handler (if any) consented to a time above 0, and every
+	// stop clears it — a request's 0, the countdown's stop at zero,
+	// TriggerEffect's stop, MatterClose's and Close's stop. Close reports a stop iff it is set, so every start the
+	// host was told gets exactly one stop, also when Close lands between a
+	// request's host call and the countdown it starts. Mirrors matter.js
+	// IdentifyServer's internal awaitsStop
+	// (packages/node/src/behaviors/identify/IdentifyServer.ts:104-108,
+	// :118-123, :187-191 at effbe2151).
+	awaitsStop atomic.Bool
 	// timerMu guards run and closed, and puts the stores of IdentifyTime
 	// that must not interleave with a run's end one after the other: a
 	// request's store, a tick's decrement (checked against its run) and
@@ -231,12 +243,15 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // Close returns after its goroutine did — and no later write / command
 // starts a new one. Idempotent and safe for concurrent use.
 //
-// A countdown Close ends before it reached zero is reported to the host
-// as a stop: the [contract.IdentifyHandler] is called once with 0, on a
+// A start the host was told and not yet told to stop is reported as a
+// stop: the [contract.IdentifyHandler] is called once with 0, on a
 // goroutine of its own, after any request's or countdown's call in
 // flight (the IdentifyTime queue, as the countdown's own stop is
-// ordered). IdentifyTime is not changed and nothing is reported. A Close
-// with no countdown running, and every later Close, calls nothing.
+// ordered) — a countdown Close ends before it reached zero, and a
+// request whose host call is in flight, or has returned before its
+// countdown started, when Close lands. IdentifyTime is not changed and
+// nothing is reported. A Close after the host was told to stop, and every
+// later Close, calls nothing.
 //
 // Close does not wait for the host: a [contract.IdentifyHandler] call in
 // flight — a request's, the stop the countdown reported or the stop
@@ -246,15 +261,16 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // closing goroutine holds, cannot hold Close.
 //
 // Mirrors matter.js
-// packages/node/src/behaviors/identify/IdentifyServer.ts:117-120 at
-// db91886c ([Symbol.asyncDispose] → #stopIdentifying, :101-107), which
-// stops the identify timer when the behavior — and with it the endpoint —
-// is destroyed, and, only while the timer runs, clears isIdentifying and
-// emits stopIdentifying without touching identifyTime (F-db021da0-9).
+// packages/node/src/behaviors/identify/IdentifyServer.ts:134-138 at
+// effbe2151 ([Symbol.asyncDispose] → #emitStop, :118-123), which stops
+// the identify timer when the behavior — and with it the endpoint — is
+// destroyed and emits stopIdentifying iff a startIdentifying was emitted
+// without a stop (awaitsStop, lock-free so closing does not wait for an
+// unfinished transaction, :187-191), without touching identifyTime
+// (F-db021da0-9; IdentifyServerTest.ts "stops identifying at close when
+// the start has not finished its commit").
 func (i *Identify) Close() {
-	// The countdown's goroutine has returned: a tick that took
-	// IdentifyTime to zero has already told the host to stop.
-	if !i.endRun() || i.identifyTime.Load() == 0 {
+	if !i.endRun() {
 		return
 	}
 	h := i.hostHandler()
@@ -264,10 +280,15 @@ func (i *Identify) Close() {
 	op := i.opQueue()
 	// Not part of the run: Close does not wait for the host. The
 	// context is not one Close ends: it would cancel the call that tells
-	// the host to stop.
+	// the host to stop. Queued behind a request in flight, so the start
+	// that request tells the host is the one this stop answers; a tick
+	// that took IdentifyTime to zero has cleared awaitsStop already.
 	go func() {
 		op <- struct{}{}
 		defer func() { <-op }()
+		if !i.awaitsStop.Swap(false) {
+			return
+		}
 		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the server is closed
 	}()
 }
@@ -285,7 +306,8 @@ func (i *Identify) Close() {
 // [Identify.Close] tells it — the [contract.IdentifyHandler] called once
 // with 0, on a goroutine of its own, after any request's call in flight,
 // and not waited for — unless a request set a new IdentifyTime before
-// that call, which then stands. With no countdown running MatterClose
+// that call, which then stands, or the host was told to stop already
+// ([Identify.Close] first). With no countdown running MatterClose
 // changes and calls nothing.
 //
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
@@ -295,10 +317,11 @@ func (i *Identify) Close() {
 // (packages/node/src/endpoint/properties/Behaviors.ts:439, :465;
 // packages/node/src/behavior/internal/BehaviorBacking.ts:406) and with them
 // IdentifyServer, whose [Symbol.asyncDispose] stops the identify timer and
-// emits stopIdentifying
-// (packages/node/src/behaviors/identify/IdentifyServer.ts:101-107,
-// :117-120). matter.js leaves identifyTime at its last value there, its
-// state being destroyed; this server outlives the quiesce, hence the 0.
+// emits stopIdentifying iff one is awaited
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:118-123,
+// :134-138 at effbe2151). matter.js leaves identifyTime at its last
+// value there, its state being destroyed; this server outlives the
+// quiesce, hence the 0.
 func (i *Identify) MatterClose(ctx context.Context) error {
 	// The run ends and IdentifyTime goes to 0 in one step under timerMu,
 	// the lock a request's store takes ([Identify.setIdentifyTime]) and a
@@ -339,7 +362,7 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 	go func() {
 		op <- struct{}{}
 		defer func() { <-op }()
-		if i.identifyTime.Load() != 0 {
+		if i.identifyTime.Load() != 0 || !i.awaitsStop.Swap(false) {
 			return
 		}
 		_ = h.MatterIdentify(hctx, 0) //nolint:errcheck // nothing to refuse: the countdown has ended
@@ -352,11 +375,11 @@ func (i *Identify) MatterClose(ctx context.Context) error {
 func (*Identify) MatterStart(context.Context) error { return nil }
 
 // endRun closes the server for good and ends the countdown running, if
-// one is, and returns once its goroutine has; ended reports that one was
-// running. On a server already closed it does nothing. It is
+// one is, and returns once its goroutine has; first reports that this
+// call closed the server. On a server already closed it does nothing. It is
 // [Identify.Close]'s; [Identify.MatterClose] ends a run with the zero
 // of IdentifyTime in the same step instead.
-func (i *Identify) endRun() (ended bool) {
+func (i *Identify) endRun() (first bool) {
 	i.timerMu.Lock()
 	if i.closed {
 		i.timerMu.Unlock()
@@ -369,10 +392,9 @@ func (i *Identify) endRun() (ended bool) {
 		close(r.stop)
 	}
 	i.timerMu.Unlock()
-	if r == nil {
-		return false
+	if r != nil {
+		<-r.exited
 	}
-	<-r.exited
 	return true
 }
 
@@ -498,6 +520,8 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 			return false, err
 		}
 	}
+	// A start or a stop was told ([Identify.awaitsStop]).
+	i.awaitsStop.Store(t != 0)
 	return i.storeIdentifyTime(t), nil
 }
 
@@ -656,6 +680,7 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	// (IdentifyServer.ts:101-115, :122-128 at db91886c); 0 is the
 	// contract's "stops".
 	i.dataVersion.Bump()
+	i.awaitsStop.Store(false)
 	h := i.hostHandler()
 	if h == nil {
 		<-op
@@ -717,12 +742,16 @@ func (i *Identify) triggerEffect(ctx context.Context, fields any) error {
 	case identifydef.EffectIdentifierFinishEffect:
 		next = 1
 	case identifydef.EffectIdentifierStopEffect:
+		// Told, whatever the host returns: a stop the host was told of
+		// stands, as matter.js's emitted stopIdentifying does.
+		i.awaitsStop.Store(false)
 		if h != nil {
 			if err := h.MatterIdentify(ctx, 0); err != nil {
 				return err
 			}
 		}
 	default:
+		i.awaitsStop.Store(false)
 		if h != nil {
 			if err := h.MatterIdentify(ctx, 0); err != nil {
 				return err

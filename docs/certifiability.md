@@ -250,8 +250,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | ACE | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ACL | 11 | 10 | 0 | 0 | 0 | 1 | 0 | 0 |
-| BINFO | 4 | 2 | 0 | 0 | 0 | 2 | 0 | 0 |
-| BRBINFO | 5 | 1 | 0 | 0 | 0 | 3 | 1 | 0 |
+| BINFO | 4 | 3 | 0 | 0 | 0 | 1 | 0 | 0 |
+| BRBINFO | 5 | 2 | 0 | 0 | 0 | 2 | 1 | 0 |
 | CADMIN | 21 | 18 | 0 | 0 | 0 | 0 | 3 | 0 |
 | CGEN | 10 | 3 | 0 | 0 | 0 | 7 | 0 | 0 |
 | CGENTC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -271,9 +271,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC | 34 | 20 | 0 | 0 | 0 | 3 | 11 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
+| TIMESYNCFULL | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
 | DLOG | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ICDM | 7 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
-| SU | 12 | 10 | 0 | 0 | 0 | 0 | 2 | 0 |
+| ICDM | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ICDB | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
+| SU | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
 | BDX | 11 | 4 | 0 | 0 | 0 | 0 | 7 | 0 |
 | BIND | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | FLABEL | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -281,7 +283,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | LCFG | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LTIME | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | LUNIT | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| DGSW | 4 | 1 | 0 | 0 | 0 | 3 | 0 | 0 |
+| DGSW | 4 | 2 | 0 | 0 | 0 | 2 | 0 | 0 |
 | DGETH | 3 | 2 | 0 | 0 | 0 | 1 | 0 | 0 |
 | DGWIFI | 4 | 3 | 0 | 0 | 0 | 1 | 0 | 0 |
 | ACT | 3 | 1 | 0 | 0 | 0 | 0 | 2 | 0 |
@@ -305,7 +307,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CLCTRL | 12 | 7 | 0 | 0 | 0 | 5 | 0 | 0 |
 | CLDIM | 11 | 6 | 0 | 0 | 0 | 5 | 0 | 0 |
 | CC | 31 | 21 | 0 | 0 | 0 | 6 | 4 | 0 |
-| DRLK | 14 | 11 | 0 | 0 | 0 | 2 | 1 | 0 |
+| DRLK | 14 | 12 | 0 | 0 | 0 | 1 | 1 | 0 |
 | EPREF | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EWATERHTR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MTRID | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -320,7 +322,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DEMM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSE | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSEM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| FAN | 13 | 8 | 0 | 0 | 0 | 5 | 0 | 0 |
+| FAN | 13 | 10 | 0 | 0 | 0 | 3 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
 | I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -330,7 +332,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DRYERCTRL | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MOD | 8 | 3 | 0 | 0 | 0 | 5 | 0 | 0 |
 | OCC | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| OO | 8 | 4 | 0 | 0 | 0 | 2 | 2 | 0 |
+| ILL | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| PRS | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ACS | 4 | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
+| WIFINM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| OO | 8 | 5 | 0 | 0 | 0 | 1 | 2 | 0 |
 | OPSTATE | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
 | PCC | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | PS | 4 | 2 | 0 | 0 | 0 | 1 | 1 | 0 |
@@ -338,10 +344,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | RVCCLEANM | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | RVCOPSTATE | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TCCM | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| TCTL | 5 | 3 | 0 | 0 | 0 | 2 | 0 | 0 |
+| TCTL | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | DISHALM | 7 | 1 | 0 | 0 | 0 | 0 | 6 | 0 |
+| DISHM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | REFALM | 3 | 2 | 0 | 0 | 0 | 1 | 0 | 0 |
-| OVENOPSTATE | 5 | 4 | 0 | 0 | 0 | 1 | 0 | 0 |
+| OVENOPSTATE | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | OTCCM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MWOCTRL | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MWOM | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -351,7 +358,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SMOKECO | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | SWTCH | 7 | 5 | 0 | 0 | 0 | 2 | 0 | 0 |
 | TMP | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
-| TSTAT | 8 | 5 | 0 | 0 | 0 | 3 | 0 | 0 |
+| TSTAT | 8 | 6 | 0 | 0 | 0 | 2 | 0 | 0 |
+| TSTATMSCH | 8 | 6 | 0 | 0 | 0 | 1 | 1 | 0 |
 | TSUIC | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | VALCC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WHM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -370,10 +378,10 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TGTNAV | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WAKEONLAN | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | MESS | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
-| TLSCERT | 13 | 11 | 0 | 0 | 2 | 0 | 0 | 0 |
+| TLSCERT | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TLSCLIENT | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WEBRTCP | 19 | 8 | 0 | 0 | 0 | 8 | 3 | 0 |
-| WebRTCP | 13 | 12 | 0 | 0 | 0 | 1 | 0 | 0 |
+| WEBRTCP | 19 | 9 | 0 | 0 | 0 | 7 | 3 | 0 |
+| WebRTCP | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSM | 21 | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSUM | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ZONEMGMT | 5 | 4 | 0 | 0 | 0 | 1 | 0 | 0 |
@@ -385,13 +393,14 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **866** | **604** | **0** | **0** | **2** | **153** | **107** | **0** |
+| **all** | **909** | **668** | **0** | **0** | **0** | **134** | **107** | **0** |
 
 ### Cases not run
 
 | Case | Class | Reason |
 | --- | --- | --- |
 | ACL/2.11 | (b) not supported | not applicable: the case's PICS `ACL.S.F01` is false for the reference DUT |
+| ACS/2.1 | (c) harness | TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), but nothing before it sets a count: the case's CI pipe commands set the supported contexts, sensor fusion and one detection, no count (:106-131). chip's CI sensor does not enable ObjectCount (LoggingAmbientContextSensor.cpp:34-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so in chip's CI step 9 is skipped (TC_ACS_2_1.py:310-311); the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.h:166), and TC-ACS-3.3 sets it through the pipe (TC_ACS_3_3.py:502-504) |
 | ACT/2.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | ACT/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | ALOGIN/12.3 | (b) not supported | not applicable: the case's PICS `ALOGIN.S & ALOGIN.S.F00` is false for the reference DUT |
@@ -404,10 +413,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | BDX/2.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | BDX/2.5 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | BIND/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| BINFO/3.1 | (b) not supported | not applicable: the case's PICS `BINFO.S.A0014` is false for the reference DUT |
 | BINFO/3.2 | (b) not supported | not applicable: the case's PICS `BINFO.S & BINFO.S.M.DeviceConfigurationChange` is false for the reference DUT |
 | BRBINFO/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| BRBINFO/3.1 | (b) not supported | not applicable: the case's PICS `BRBINFO.S.A0014` is false for the reference DUT |
 | BRBINFO/3.2 | (b) not supported | not applicable: the case's PICS `BRBINFO.S & BRBINFO.S.A.A0018 & BRBINFO.S.M.DeviceConfigurationChange` is false for the reference DUT |
 | BRBINFO/4.1 | (b) not supported | TC-BRBINFO-4.1 exercises KeepActive of a bridged ICD (BridgedICDSupport, PICS BRBINFO.S.F00=0) against a LIT ICD test app the case starts itself (${LIT_ICD_APP}); the case carries no PICS gate, so it runs regardless (matter.js test/core/BRBINFO.test.ts excludes it for the same reason) |
 | CADMIN/1.12 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -476,7 +483,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | CNETWIFI/4.20 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | CNETWIFI/4.21 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | CNETWIFI/4.22 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
-| CNETWIFI/4.23 | (c) harness | TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi (make chiptool-ble-cases, the image's BLE controller, examples/ble-wifi-light) it stops at step 3 instead: chip's wpa_supplicant mock associates a wrong SSID (matter/testing/linux/wifi.py:415-440), and all-clusters-app-ble fails there too |
+| CNETWIFI/4.23 | (c) harness | TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi it runs in the BLE cases leg (make chiptool-ble-cases, blecases_test.go), classified there |
 | CNETWIFI/4.25 | (b) not supported | TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it (runs, and skips itself) |
 | CNETWIFI/4.26 | (b) not supported | TC-CNET-4.26 verifies QueryIdentity (per-device credentials); no PDC, the case skips itself (runs, and skips itself) |
 | CNETWIFI/4.27 | (b) not supported | TC-CNET-4.27 verifies Wi-Fi network client identities (per-device credentials); no PDC, the case skips itself (runs, and skips itself) |
@@ -517,7 +524,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DGETH/3.2.Simulated | (b) not supported | not applicable: the case's PICS `DGETH.C` is false for the reference DUT |
 | DGGEN/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DGSW/2.2 | (b) not supported | not applicable: the case's PICS `DGSW.S.E00` is false for the reference DUT |
-| DGSW/2.3 | (b) not supported | not applicable: the case's PICS `DGSW.S & DGSW.S.F00` is false for the reference DUT |
 | DGSW/3.2.Simulated | (b) not supported | not applicable: the case's PICS `DGSW.C` is false for the reference DUT |
 | DGTHREAD/2.5 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DGTHREAD/3.4.Simulated | (b) not supported | not applicable: the case's PICS `DGTHREAD.C` is false for the reference DUT |
@@ -529,30 +535,20 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DISHALM/3.5 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DISHALM/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DRLK/2.10 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DRLK/2.11 | (b) not supported | not applicable: the case's PICS `DRLK.S & DRLK.S.F00 & DRLK.S.F01 & DRLK.S.F02` is false for the reference DUT |
 | DRLK/2.13 | (b) not supported | not applicable: the case's PICS `DRLK.S.F0d` is false for the reference DUT |
 | ECOINFO/2.1 | (c) harness | TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT |
 | ECOINFO/2.2 | (c) harness | TC_ECOINFO_2_2.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT |
 | EEM/2.3 | (b) not supported | not applicable: the case's PICS `EEM.S & EEM.S.F02 & EEM.S.F01` is false for the reference DUT |
 | EEM/2.4 | (b) not supported | not applicable: the case's PICS `EEM.S & EEM.S.F03 & EEM.S.F00` is false for the reference DUT |
 | EEM/2.5 | (b) not supported | not applicable: the case's PICS `EEM.S & EEM.S.F03 & EEM.S.F01` is false for the reference DUT |
-| FAN/2.3 | (b) not supported | not applicable: the case's PICS `FAN.S.F02` is false for the reference DUT |
 | FAN/2.4 | (b) not supported | not applicable: the case's PICS `FAN.S.F03` is false for the reference DUT |
 | FAN/2.5 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
 | FAN/3.6 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
-| FAN/4.1 | (b) not supported | not applicable: the case's PICS `FAN.S & OO.S` is false for the reference DUT |
 | FLW/2.2 | (c) harness | TC-FLW-2.2 has an operator change the measured value between two reads (a UserPrompt under FLW.M.FlowChange); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
 | G/2.2 | (c) harness | TC-G-2.2 step 7a (the Groups revision 4 path) writes MaxGroupsPerFabric+1 GroupKeyMap entries and expects Success; chip's own GroupDataProviderImpl::SetGroupKeyAt refuses the entry beyond MaxGroupsPerFabric at the image commit (src/credentials/GroupDataProviderImpl.cpp:1492, CHIP_ERROR_INVALID_LIST_LENGTH), as does matter.js GroupKeyManagementServer #validateGroupKeyMap (ResourceExhausted) and this module |
 | G/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | GRPKEY/5.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | I/2.4 | (c) harness | TC-I-2.4 checks the Q-quality reporting of IdentifyTime added in Matter 1.4.2 against an expectation chip has not merged yet (connectedhomeip#42128); matter.js excludes it until then (test/app-slow/I.test.ts) |
-| ICDM/2.1 | (b) not supported | not applicable: the case's PICS `ICDM.S` is false for the reference DUT |
-| ICDM/3.1 | (b) not supported | not applicable: the case's PICS `ICDM.S` is false for the reference DUT |
-| ICDM/3.2 | (b) not supported | not applicable: the case's PICS `ICDM.S & ICDM.S.F00` is false for the reference DUT |
-| ICDM/3.3 | (b) not supported | not applicable: the case's PICS `ICDM.S & ICDM.S.F00` is false for the reference DUT |
-| ICDM/3.4 | (b) not supported | not applicable: the case's PICS `ICDM.S & ICDM.S.F00` is false for the reference DUT |
-| ICDM/4.1 | (b) not supported | not applicable: the case's PICS `ICDM.S & ICDM.S.F02` is false for the reference DUT |
-| ICDM/5.1 | (b) not supported | not applicable: the case's PICS `ICDM.S & ICDM.S.F02` is false for the reference DUT |
 | IDM/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | IDM/6.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | IDM/6.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -581,13 +577,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | MOD/3.3 | (b) not supported | not applicable: the case's PICS `MOD.S.A0004` is false for the reference DUT |
 | MOD/3.4 | (b) not supported | not applicable: the case's PICS `MOD.S.A0004 & MOD.S.A0005 & OO.S.A4003` is false for the reference DUT |
 | OO/2.4 | (c) harness | the case reboots the DUT and expects the light's StartUpOnOff / StartUpColorTemperatureMireds applied; matter.js applies the start-up attributes only on an endpoint no Aggregator owns (OnOffServer.ts and ColorControlServer.ts initialize: !endpoint.ownerOfType(AggregatorEndpoint)) — a bridge restart is not the bridged device's power cycle — and every light here is bridged |
-| OO/2.6 | (b) not supported | not applicable: the case's PICS `OO.S & OO.S.F02` is false for the reference DUT |
 | OO/2.8 | (c) harness | TC-OO-2.8 expects OnTime and OffWaitTime reported only on a change larger than 10 or to 0 — chip's OnOffLightingCluster.cpp SetOnTime/SetOffWaitTime (kValueDeltaReportTrigger), an SDK choice: Matter 1.6.1 gives neither attribute the Q quality (matter.js on-off.element.ts), and matter.js OnOffServer reports every countdown tick, as the daemon now does |
 | OO/3.2.Simulated | (b) not supported | not applicable: the case's PICS `OO.C` is false for the reference DUT |
 | OPCREDS/3.3 | (c) harness | matter.js automates it at the snapshot's pin (TC-OPCREDS-3.3.test.ts:455); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, the CSRResponse and AddNOC fields observable on the TH (steps 5b and 7b, :510, :543): matter.js reads them from its TH's log; the daemon logs the command names only (`matter.opcreds.cmd` in `cluster/core/operational_credentials.go`). The controller's UpdateNOC for a node it commissioned (step 11, :703-758) exists: `client.Registry.UpdateOperationalCertificate` over `controller/commissioner/noc_update.go` |
 | OPCREDS/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | OPCREDS/3.9 | (b) not supported | not applicable: the case's PICS `OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
-| OVENOPSTATE/2.6 | (b) not supported | not applicable: the case's PICS `OVENOPSTATE.S & OVENOPSTATE.S.A0002` is false for the reference DUT |
 | PAVST/2.15 | (b) not supported | TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at db91886c lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND |
 | PAVST/2.8 | (c) harness | TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message ("L") command, push-av-stream-transport.element.ts:130 at db91886c — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, TC_PAVSTTestBase.py:352-368, matter_testing.py:3105 at 6170af84); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:281-285). chip's engine carries the same gate (InteractionModelEngine.cpp:1875-1884), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:62; PushAvStreamTransport Metadata.h:79-81): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1576-1585) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced (runs, and fails as recorded) |
 | PS/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -612,15 +606,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SEPR/2.3 | (b) not supported | not applicable: the case's PICS `SEPR.S & SEPR.F00` is false for the reference DUT |
-| SU/2.2 | (c) harness | TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check |
-| SU/2.5 | (c) harness | TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584) |
 | SWTCH/2.2 | (b) not supported | TC-SWTCH-2.2 runs only on a latching switch (PICS SWTCH.S.F00=0: the daemon's switch is momentary) (runs, and skips itself) |
 | SWTCH/2.6 | (b) not supported | TC-SWTCH-2.6 runs only with ActionSwitch (PICS SWTCH.S.F05=0): the daemon's button serves MomentarySwitchRelease, which ActionSwitch excludes (MSR conformance "[MS & !AS]", switch.element.ts) (runs, and skips itself) |
 | TBRM/2.2 | (c) harness | TC-TBRM-2.2 step 13 compares the GetActiveDatasetRequest answer byte for byte with the dataset the case set (Test_TC_TBRM_2_2.yaml:158-166, PIXIT.TBRM.THREAD_ACTIVE_DATASET); an OpenThread border router serializes the dataset's TLVs in its own order (the virtual agent answers the Network Name TLV after the Mesh-Local Prefix), and the module answers the border router's bytes, as chip's TBRM server answers its Thread stack's; chip runs the case against network-manager-app's simulated stack, which keeps the bytes as set |
 | TBRM/3.1.Simulated | (b) not supported | not applicable: the case's PICS `TBRM.C` is false for the reference DUT |
 | TCCM/2.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| TCTL/2.3 | (b) not supported | not applicable: the case's PICS `TCTL.S & TCTL.S.F01` is false for the reference DUT |
-| TCTL/3.3 | (b) not supported | not applicable: the case's PICS `TCTL.S & TCTL.S.F01` is false for the reference DUT |
 | TIMESYNC/2.10 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.11 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.12 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
@@ -632,13 +622,11 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TIMESYNC/2.7 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.8 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.9 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
-| TLSCERT/2.2 | (a) defect | TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate |
-| TLSCERT/2.9 | (a) defect | TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED |
 | TMP/2.2 | (c) harness | TC-TMP-2.2 has an operator change the measured value between two reads (a UserPrompt under TMP.M.ManuallyControlled); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
-| TSTAT/2.3 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F05` is false for the reference DUT |
 | TSTAT/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
 | TSTAT/4.5 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F07` is false for the reference DUT |
-| WEBRTCP/2.11 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & AVSM.S & AVSM.S.F00 & AVSM.S.F01 & PS.S.F01` is false for the reference DUT |
+| TSTATMSCH/3.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| TSTATMSCH/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
 | WEBRTCP/2.17 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.18 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.19 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
@@ -651,7 +639,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | WEBRTCP/2.33 | (c) harness | TC-WEBRTCP-2.33 step 2 waits for the DUT's Answer, its ICE candidates, a connected peer and RTP video frames and audio packets from the DUT (TC_WEBRTCP_2_33.py:110, :127, :132, :160, :165 at 6170af84); the --camera-sim camera captures, encodes and sends nothing (see 2.22), and the case's PICS (:172-180) omit the Answer code 2.17 gates on |
 | WNCV/6.1.Simulated | (b) not supported | not applicable: the case's PICS `WNCV.C` is false for the reference DUT |
 | WNCV/7.1.Simulated | (b) not supported | not applicable: the case's PICS `WNCV.C` is false for the reference DUT |
-| WebRTCP/2.1 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.A0000 & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & AVSM.S & AVSM.S.F00 & AVSM.S.F01 & PS.S.F01` is false for the reference DUT |
 | ZONEMGMT/2.5 | (b) not supported | not applicable: the case's PICS `ZONEMGMT.S & ZONEMGMT.S.F04` is false for the reference DUT |
 
 ### Cases run with the Go controller as TH
@@ -696,6 +683,7 @@ expectations are what the daemon has to satisfy (`internal/chiptool` TestGoCerti
 | DD/3.18 | 9 | 0 | Go controller as TH, after matter.js `TC-DD-3.18.test.ts` |
 | DD/3.20 | 8 | 0 | Go controller as TH, after matter.js `TC-DD-3.20.test.ts` |
 | DD/3.21 | 5 | 0 | Go controller as TH, after matter.js `TC-DD-3.21.test.ts` |
+| DGSW/3.2 | 2 | 0 | Go controller as TH, after matter.js `TC-DGSW-3.2.test.ts` |
 | DGWIFI/3.2 | 2 | 0 | Go controller as TH, after matter.js `TC-DGWIFI-3.2.test.ts` |
 | DRLK/3.2 | 20 | 0 | Go controller as TH, after matter.js `TC-DRLK-3.2.test.ts` |
 | G/3.2 | 5 | 0 | Go controller as TH, after matter.js `TC-G-3.2.test.ts` |
@@ -734,10 +722,10 @@ expectations are what the daemon has to satisfy (`internal/chiptool` TestGoCerti
 | SC/8.7 | 2 | 0 | Go controller as TH, after matter.js `TC-SC-8.7.test.ts`; passes with chip-tool as TH too |
 | SU/1.1 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-1.1.test.ts` |
 | SU/2.1 | 3 | 1 | Go controller as TH, after matter.js `TC-SU-2.1.test.ts` |
-| SU/2.2 | 4 | 4 | Go controller as TH, after matter.js `TC-SU-2.2.test.ts` |
+| SU/2.2 | 4 | 4 | Go controller as TH, after matter.js `TC-SU-2.2.test.ts`; passes with chip-tool as TH too |
 | SU/2.3 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.3.test.ts` |
 | SU/2.4 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-2.4.test.ts`; passes with chip-tool as TH too |
-| SU/2.5 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.5.test.ts` |
+| SU/2.5 | 3 | 3 | Go controller as TH, after matter.js `TC-SU-2.5.test.ts`; passes with chip-tool as TH too |
 | SU/2.6 | 2 | 1 | Go controller as TH, after matter.js `TC-SU-2.6.test.ts` |
 | SU/2.7 | 6 | 2 | Go controller as TH, after matter.js `TC-SU-2.7.test.ts` |
 | SU/3.1 | 2 | 0 | Go controller as TH, after matter.js `TC-SU-3.1.test.ts` |
@@ -768,6 +756,7 @@ with the Go controller as TH and is counted in no family.
 | CC/6.4 | 10 | 0 | after matter.js `TC-CC-6.4.test.ts` |
 | CC/7.5 | 11 | 0 | after matter.js `TC-CC-7.5.test.ts` |
 | CC/9.4 | 7 | 0 | after matter.js `TC-CC-9.4.test.ts` |
+| DGSW/3.2 | 2 | 0 | after matter.js `TC-DGSW-3.2.test.ts` |
 | DGWIFI/3.2 | 2 | 0 | after matter.js `TC-DGWIFI-3.2.test.ts` |
 | OO/3.2 | 7 | 0 | after matter.js `TC-OO-3.2.test.ts` |
 | SU/2.7 | 6 | 2 | after matter.js `TC-SU-2.7.test.ts` |
@@ -821,17 +810,16 @@ the harness image lists; those a family lists carry the same reason on their row
 
 matter.js automates 121 certification cases at `effbe215178f50e654c72b67f8f1df3b32d4b258` (`support/chip-testing/test/cert/TC-*.test.ts`,
 the snapshot's pin, listed in `internal/chiptool/testdata/matterjs-cert-cases.json`). The Go controller
-runs 102 of them, as TH or as DUT (above); 10 controller-role cases carry their reason under "Controller role",
-and 9 are not run yet: the module is unmeasured against them, and each names what a port needs. 0 of them
+runs 103 of them, as TH or as DUT (above); 10 controller-role cases carry their reason under "Controller role",
+and 8 are not run yet: the module is unmeasured against them, and each names what a port needs. 0 of them
 are not ported yet: the module could run them now. The others wait for what their row names. Those a family
 lists carry the same row under "Cases not run"; this table lists the others.
 
 | Case | Class | Reason |
 | --- | --- | --- |
-| CHANNEL/5.8 | (b) not supported | matter.js automates it at the snapshot's pin (TC-CHANNEL-5.8.test.ts:24); the Go-TH leg does not run it, so the module is unmeasured here — needs Channel's ElectronicGuide and RecordProgram features (GetProgramGuide, RecordProgram, CancelRecordProgram): the module serves them to a host port that implements ChannelGuide and ChannelRecorder (`cluster/media/channel.go`: `ChannelGuide`, `ChannelRecorder`), the daemon's video player implements neither (CHANNEL.S.F02=0, CHANNEL.S.F03=0) |
+| CHANNEL/5.8 | (b) not supported | matter.js automates it at the snapshot's pin (TC-CHANNEL-5.8.test.ts:24); the Go-TH leg does not run it, so the module is unmeasured here — needs Channel's ElectronicGuide and RecordProgram features (GetProgramGuide, RecordProgram, CancelRecordProgram): the module serves them to a host port that implements ChannelGuide and ChannelRecorder (`cluster/media/channel.go`: `ChannelGuide`, `ChannelRecorder`), the daemon's video player implements neither (its Channel declares ChannelList and LineupInfo only, `examples/reference-bridge/media.go` newPlayer; CHANNEL.S.F02=0, CHANNEL.S.F03=0) |
 | DGETH/3.2 | (b) not supported | matter.js automates it at the snapshot's pin (TC-DGETH-3.2.test.ts:19); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetCounts, which the module's EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts (`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped |
-| DGSW/3.2 | (b) not supported | matter.js automates it at the snapshot's pin (TC-DGSW-3.2.test.ts:19); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetWatermarks: the module serves the Watermarks feature to a host that supplies a WatermarkReporter (`WatermarkReporter` in `cluster/core/software_diagnostics.go`), the reference daemon supplies none (DGSW.S.F00=0, DGSW.S.C00.Rsp=0) |
-| DGTHREAD/3.4 | (c) harness | matter.js automates it at the snapshot's pin (TC-DGTHREAD-3.4.test.ts:27); the Go-TH leg does not run it, so the module is unmeasured here — needs the daemon's Thread variant (`--otbr` against a live OTBR REST API, the DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start |
+| DGTHREAD/3.4 | (c) harness | matter.js automates it at the snapshot's pin (TC-DGTHREAD-3.4.test.ts:27); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetCounts and OverrunCount (the ErrorCounts feature, :22, :38-89): the daemon's Thread variant serves them (`--otbr` against a live OTBR REST API, the DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start; the default composition's network manager runs ThreadNetworkDiagnostics on a simulated border router without ErrorCounts (FeatureMap 0, no ResetCounts, no OverrunCount: script/surfacecheck/surface.json) |
 
 ### Cases the family run never reaches
 
@@ -869,19 +857,14 @@ whose family is not in that list is "not yet run", not "not supported".
 
 | Family | Why not | Class |
 | --- | --- | --- |
-| ILL, PRS, DISHM | the module serves the cluster (`cluster/measurement` Illuminance and Pressure; `cluster/modebase` DishwasherMode), but the reference daemon exposes no endpoint with it and the harness does not run the family | (c) not yet run |
 | CONCON | the module serves ContentControl (`cluster/media`), but chip has no case of the family at the harness pin | (c) no case |
-| ICDM, ICDB | not applicable to the reference daemon: it is mains-powered and sets no `node.Config.ICD`, so it serves no ICD Management (`ICDM.S` is false in its generated PICS). Applicable to a host that sets `Config.ICD`: the module then serves ICD Management and the Check-In protocol after matter.js ([ICD guide](./guides/icd.md)); the harness does not run the families against such a node. The daemon's `--icd-lit` (TESTING ONLY) is such a node for the ICD client cases the Go controller runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3, under "Controller role" above) | (b) not supported |
 | SC_TC (PASE over Thread MeshCoP, `TC_SC_TC_*.py`), the Thread cases of DD and SC | the device side has no Thread radio | (d) out of scope |
 | commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi since milestone 7 (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
-| TSTAT 4.5 (MatterScheduleConfiguration) | the module serves MSCH when the host declares the feature (matter.js released it, #5044) and the reference daemon serves it with `--thermostat-schedules`. `TC_TSTAT_4_5.py` is at the harness commit since `043d5633`; the TSTAT family runs it against the default composition, which declares no MSCH (`TSTAT.S.F07=0`), so its schedule steps skip; no family row runs it against `--thermostat-schedules` yet | (c) not yet run |
-| ACS, WIFINM | the module serves AmbientContextSensing (`cluster/sensing`, wave 26-C, a host server only: no device type at the pin lists it, `BD-chip-AmbientContextSensing-RulesInServer`) and WiFiNetworkManagement (`cluster/netinfra`, wave 26-B), but the reference daemon composes neither and the harness does not run their families | (c) not yet run |
 | CCTRL | the module serves CommissionerControl (`node.Config.CommissionerControl`, ADR 0020 stage 6), but the reference daemon mounts none, and chip runs the cases against its fabric-sync bridge (`TC_CCTRL_2_1.py` CI arguments: `app: examples/fabric-admin/scripts/fabric-sync-app.py`) | (c) not yet run |
-| AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `db021da0` (`parity/schema.json`; no `packages/model/src/standard/elements/<name>.element.ts` at the pin): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
+| AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `effbe2151` (re-measured 2026-12-21: no element of any of the eleven names in `parity/schema.json`): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
 | WEBRTC | `TC_WEBRTC_1_1` to `1_8` establish a WebRTC media session with the camera (`TC_WEBRTC_1_1.py`:77, "Verify the WebRTC session has been successfully established"); the module carries no media stack (`cluster/camera`: the host runs the peer connection), and the harness image's descriptor lists none of the cases | (c) harness |
 | WEBRTCR | controller role: the cases drive a camera controller (the image's descriptor: app `camera-controller`) through chip's prompt-driven Python runner with chip-camera-app as TH_SERVER; since phase 37 the controller serves the requestor (`controller.Config.Camera`) and `controller/camera` streams from a camera — the `CAMERA-GO/1.1` leg carries one session end to end against chip-camera-app (above) — so the cases wait only for the prompt-driven runner in the harness | (c) harness |
-| the TZ, NTPC, NTPS and TSC cases of TIMESYNC | the module serves the four features after connectedhomeip since wave 27-B (`node.Config.TimeSynchronization`); the reference daemon turns none on, so the cases stay not applicable in the status block above | (c) not yet run |
 
 CNET runs twice. The `CNET` row is the default composition, whose
 NetworkCommissioning is Ethernet-only; its Wi-Fi cases are not applicable or
@@ -897,8 +880,18 @@ and the simulated driver knows only the `--wifi-sim-ssid` networks. Cases
 that need a real driver, a second access point, a BLE-commissioning TH or
 per-device credentials stay classified in the table above. TC-EEVSE-2.3
 runs too: its eleventh ChargingTarget is the server's RESOURCE_EXHAUSTED,
-as chip answers (`BD-chip-EVSE-TargetsServerHeld`). Two cases are class
-(a) in the table above: TC-TLSCERT-2.2 and 2.9. TC-PAVST-2.3, 2.4, 2.6,
+as chip answers (`BD-chip-EVSE-TargetsServerHeld`). TC-TLSCERT-2.2 and
+2.9 run without an exclusion since the certification wave of 2026-12: a
+peer's read of ProvisionedRootCertificates and ProvisionedClientCertificates
+omits the certificate fields over a session without Large Messages, as both
+cases expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR
+0037, a *Spec over matter.js* instance that reverses the owner decision of
+2026-10-28); both passed with no step skipped in the family run of
+2026-12-21. TC-SU-2.2 and 2.5 run without an exclusion as well: by the
+owner's decisions of that wave the requestor holds the BDX idle timeout of
+Core §11.20.3.5 (ADR 0037) and, after a failed ApplyUpdateRequest, does not
+apply the image and downloads anew, as connectedhomeip's requestor does.
+What was measured of the two is below. TC-PAVST-2.3, 2.4, 2.6,
 2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
 servers answer as connectedhomeip does since owner decision 69 —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned
@@ -907,28 +900,11 @@ stood as not ported yet with their run pending until that run, are cases
 of the table above with their step counts.
 
 The harness commit is connectedhomeip `043d5633` (`CHIP_TEST_IMAGE_COMMIT`,
-lifted from `6170af84` with the CHIP image of matter.js `effbe2151`). Until
-the first family run at that commit rewrites the golden file, the status
-block above is the `6170af84` run, and `make chipcases-check` names the
-Python cases the commit adds that the golden file does not list yet. The
-commit adds 15 Python case ids; their status as read from the case files and
-the committed PICS, not yet from a run:
-
-| Case | Expected | Why |
-| --- | --- | --- |
-| CNET/4.11.provisional | not applicable; `CNETWIFI`: (c) harness | the Python TC-CNET-4.11 renamed (`CNET.S.F00`); with `--wifi-sim` it needs a second real access point |
-| CNET/4.12.provisional | not applicable | the Python TC-CNET-4.12 renamed, Thread (`CNET.S.F01`) |
-| CNET/4.28 | not applicable | Wi-Fi per-device credentials (`CNET.S.F03`) |
-| CNET/4.30 | not applicable | the DUT as a commissioner (`CNET.C.F00`, `CNET.C.F03`) |
-| DD/1.11 | not applicable | the DUT as a commissioner (`MCORE.DD.CTRL_CONCATENATED_QR_CODE_1`); a manual YAML case before |
-| DD/3.25, 3.26, 3.27 | absent | NFC commissioning: the files import `matter.testing.nfc`, as DD/3.23 and 3.24 do ("Cases the family run never reaches") |
-| DGSW/2.3 | not applicable | watermarks (`DGSW.S.F00`); a manual YAML case before |
-| DGWIFI/2.2 | runs | a manual YAML case before; its event steps 3-5 skip (`DGWIFI.S.E00`-`E02` false) |
-| DLOG/2.1 | runs | a manual YAML case before; the first automated DLOG case, run without the three TH log-file arguments chip's CI passes (family table `dropArgs`) |
-| FAN/3.5.provisional | runs | the Step command with report-based checks; FAN/3.5 stays beside it |
-| TSTAT/2.3 | not applicable | AutoMode deadband (`TSTAT.S.F05`) |
-| TSTAT/4.5 | runs | without MSCH (`TSTAT.S.F07=0`) its schedule steps skip |
-| ZONEMGMT/2.5 | not applicable | remote zones (`ZONEMGMT.S.F04`) |
+lifted from `6170af84` with the CHIP image of matter.js `effbe2151`); the
+status block above is that commit's family run. The commit added 15 Python
+case ids (CNET/4.11.provisional, 4.12.provisional, 4.28, 4.30; DD/1.11,
+3.25-3.27; DGSW/2.3; DGWIFI/2.2; DLOG/2.1; FAN/3.5.provisional; TSTAT/2.3,
+4.5; ZONEMGMT/2.5), each accounted for in the block.
 
 It removes three: CNET/4.11 and 4.12 as Python ids (the `.provisional` ones
 above; 4.11 and 4.12 are YAML cases again, 4.11 gated on `CNET.S.F00`, 4.12
@@ -971,10 +947,17 @@ image (`internal/chiptool/image`, built by `.github/workflows/chip-image.yml`).
 page: every prefix with three cases or more at the harness commit is a
 family row or a row of the table above.
 
-Some families run but have nothing the daemon can be tested on. The
-default daemon is no ICD, so its root mounts no IcdManagement (`node/root.go`
-buildRoot; the `--icd-lit` daemon above is the ICD variant), and the ICDM
-cases are not applicable through its own PICS (`ICDM.S=0`).
+The default daemon is no ICD, so its root mounts no IcdManagement
+(`node/root.go` buildRoot); the ICDM and ICDB families run against the
+`--icd-lit` daemon (TESTING ONLY, `examples/reference-bridge/icd.go`) at the
+cadence chip's CI starts its lit-icd app with for the ICDB cases (idle 10 s,
+active 10 000 ms), with chip's test enable key for the cases that drive
+TestEventTrigger. TIMESYNC runs twice, as CGEN does: the `TIMESYNC` row is
+the default composition (UTCTime and Granularity alone), the `TIMESYNCFULL`
+row runs the same cases against `--timesync-full` (TimeZone, NTPClient and
+TimeSyncClient; no NTPServer, the daemon runs none). TSTAT runs twice too:
+`TSTATMSCH` against `--thermostat-schedules`, where TC-TSTAT-4.5 runs its
+schedule steps.
 The OTA Software Update Requestor is mounted since #49 (ADR 0019) and its
 automated SU cases run, against a daemon in harness mode: the suite starts
 every daemon with `--ota-harness` (TESTING ONLY, `internal/chiptool/bridge_test.go`
@@ -986,18 +969,42 @@ SoftwareVersion and the VersionApplied event pass on. Without the flag the
 applier keeps the old version running and the requestor reports a failed
 update after the next restart; a product's applier and its restart into the
 new image are the product's, and these cases do not test them. The image lists
-the DLOG case, the BIND cases and the SU YAML cases as manual. The status
-block records BIND/2.2 and DLOG/2.1 as class (c); BIND/2.1, BIND/2.3 and the
-SU cases run in the Go-TH leg with the module's controller as TH (the table
+the BIND cases and the SU YAML cases as manual. The status block records
+BIND/2.2 as class (c); DLOG/2.1 is a Python case since `043d5633` and runs
+in the DLOG family; BIND/2.1, BIND/2.3 and the SU cases run in the Go-TH leg with the module's controller as TH (the table
 above). On substance BIND tests the binding client (`BIND.C`, a
 controller-side role, proven in-repo since wave 21), and the SU provider
 cases an OTA provider (built in wave 23, ADR 0021; the in-repo proof is the
-module's requestor downloading from the module's provider); the DLOG case
-stays manual at the pinned image although the server now transfers over
-BDX. BDX shipped with the OTA requestor in `v0.3.0` (ADR 0019) as the
+module's requestor downloading from the module's provider). BDX shipped with the OTA requestor in `v0.3.0` (ADR 0019) as the
 receiving side; the sending side came with ADR 0021 in `v0.4.0`, and a
 RetrieveLogsRequest that asks for BDX with a `TransferFileDesignator` is
 now served over BDX as chip does (`BD-chip-DiagLogs-BDX`).
+
+Two SU cases decided the requestor's behaviour where matter.js's differs.
+TC-SU-2.2 step 4 waits at least five minutes from the provider's end to Idle and
+wants reason TimeOut: a download whose provider falls silent spaces its
+three attempts over the BDX idle window, which opens at the first silent
+failure after the last block, and then reports TimeOut with the bytes it
+had received (Core
+§11.20.3.5, ADR 0037, `BD-Spec-OTARequestor-BDXIdleTimeOut`); matter.js
+gives up after three immediate attempts with Failure. TC-SU-2.5 waits for a
+new download after a failed ApplyUpdateRequest: the requestor drops the
+image and starts over, and applies an image only after the provider's
+Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`, an owner decision
+on a security path; Core §11.20.3.6 asks no more than a SHOULD here, so it
+is no ADR 0037 instance). TC-SU-2.2 step 6 lets a query go unanswered and
+wants the return to Idle with reason Failure; matter.js reports Success
+(Core §11.20.7, ADR 0037, `BD-Spec-OTARequestor-QueryFailureReason`).
+TC-SU-2.5 step 3 looks for the image at `/tmp/test.bin`, the default
+download path of chip's requestor app; the suite points the case at the
+daemon's own download directory. The family run of 2026-12-21 (CI run
+50838531641) failed on these two steps. With both changed, both cases pass
+in the family run 50897324818 of the same day (2.2 with two of its eleven
+steps skipped).
+A family case that ran and failed does not
+pass on the Go-TH port of matter.js's case of the same id: a fixture run records the failure in the
+golden file, the page lists the case under "Cases that ran and failed", and
+`TestCertifiabilityDocument` fails on it until it passes or is classified.
 
 DGWIFI runs against a Wi-Fi link the daemon simulates: the harness starts
 every daemon with `--wifi` (TESTING ONLY), which serves WiFiNetworkDiagnostics
@@ -1011,17 +1018,16 @@ The media families (ADR 0022) run against the daemon's `--media` pair
 and a ContentApp that simulate connectedhomeip's tv-app — its transport,
 channels, inputs, outputs, targets and the test suite's content app —
 behind the `cluster/media` servers, and which every daemon of the suite
-carries. Messages joins the player only with `--media-messages` (the MESS
-family's variant): connectedhomeip's TC-IDM-10.5 at the harness pin
-evaluates a device type's cluster conformance with
-`EmptyClusterGlobalAttributes`, whose revision is 1
-(`matter/testing/conformance.py:139-147`, `:277-294`;
-`device_conformance_tests.py:404-414` at 6170af84), so the Casting Video
-Player's `[Rev >= v2]` term for Messages is false and the cluster is
-reported disallowed on a revision-2 player — the tv-app's own composition
-(`tv-app.matter:4385`, `:4407`, revision 3) would be judged the same. The image lists the media cases whose every step is disabled as
-manual, recorded as class (c) — those matter.js automates are not ported
-yet, with a row that names what a port needs; TC-MEDIAPLAYBACK-6.8 expects an inactive
+carries, with Messages on the player (`--media-messages`, the MESS family).
+Until the harness commit `043d5633` Messages sat behind a variant of its
+own: connectedhomeip's TC-IDM-10.5 at `6170af84` judged a device type's
+`[Rev >= v2]` term against a placeholder revision 1
+(`matter/testing/conformance.py:139-147`, `:277-294` at `6170af84`) and
+reported the cluster disallowed on a revision-2 player; at `043d5633` it
+reads the endpoint's declared revision (`conformance.py:329-336`,
+`device_conformance_tests.py:421-424`). The image lists the media cases whose every step is disabled as
+manual; those matter.js automates run in the Go-TH leg, except
+TC-CHANNEL-5.8, whose row names what a port needs; TC-MEDIAPLAYBACK-6.8 expects an inactive
 text track to read as a track with an empty ID, which the model at the pin
 cannot carry (null is its inactive track), and is excluded as class (c);
 the Python media cases gate on PICS codes the model at the pin
@@ -1034,7 +1040,8 @@ product's host implements the ports over its own player.
 
 `make chiptool-ble-cases` (`internal/chiptool/blecases_test.go`) runs
 connectedhomeip's Python cases whose TH commissions the DUT over BLE onto
-Wi-Fi inside the case (`--commissioning-method ble-wifi`) against
+Wi-Fi inside the case (`--commissioning-method ble-wifi`; TC-CNET-4.23
+`--in-test-commissioning-method ble-wifi`) against
 `examples/ble-wifi-light`, one fresh environment per case: chip's network
 namespaces, BlueZ mock (bluezoo) and wpa_supplicant mock, as for
 `make chiptool-ble-wifi`. The TH is the harness image's second Python
@@ -1054,8 +1061,9 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.4 | passes | |
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
-| TC-CNET-4.23 | (c) harness | step 3 expects a join to a wrong SSID to fail; the mock ignores the network's arguments and associates whatever is selected (`wifi.py`:415-440); the control fails at the same step |
+| TC-CNET-4.23 | passes | run 50886669957 (2026-12-21); the two runs before it failed on the light and on the control alike, because the leg commissioned before the case did, and the leg now leaves the commissioning to the case. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
+| TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 
 The leg is not a required check; the release gate includes it. Until the
 pinned image carries `/opt/matter-ble` it skips, naming why.

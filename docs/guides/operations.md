@@ -156,7 +156,7 @@ cfg.Network.WiFi = &node.WiFi{Driver: wifi}
 | --- | --- |
 | ScanNetworks | an active scan; the results carry SSID, BSSID, channel, band, RSSI and the security bitmap. The node advertises ScanMaxTimeSeconds 10, as connectedhomeip; the driver waits for wpa_supplicant's end of the scan up to 30 s (`DefaultScanTimeout`), since a scan while the interface is associated can take about 10 s |
 | AddOrUpdateWiFiNetwork | the cluster stages the network (one) and its credential, nothing reaches the radio |
-| ConnectNetwork | the driver hands the network to wpa_supplicant and waits for the interface's `completed` state, at most 20 s; on success the node re-announces its DNS-SD records at once |
+| ConnectNetwork | the driver hands the network to wpa_supplicant and waits for the interface's `completed` state, at most 30 s; on success the node re-announces its DNS-SD records at once |
 | CommissioningComplete | the cluster commits the network into the node's store |
 | `Node.Start` | the committed network is rejoined before the fabrics' records go out, which the start sequence then publishes |
 
@@ -248,7 +248,8 @@ interface refuses, or that reaches only one of its address families, logs
 one `mdns.responder.multicast_not_sent` or
 `mdns.responder.multicast_some_families` line at Info per outage; the
 following misses log at Debug until a multicast reaches every family
-again.
+again. While the responder closes (its goodbyes included) every miss logs
+at Debug.
 
 The responder answers a query only from a source on the link of the
 interface the query arrived on: an IPv6 link-local address (`fe80::/10`),

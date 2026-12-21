@@ -15,6 +15,7 @@ import (
 	epdef "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -33,12 +34,30 @@ import (
 //
 // The fan has no spin-up time: the current values follow the settings
 // inside the write.
+//
+// The ceiling fan also serves OnOff (device), which powers the motor
+// without touching the settings: Off (also at startup) zeroes
+// PercentCurrent and SpeedCurrent and keeps FanMode, PercentSetting and
+// SpeedSetting; a setting written while off follows the cluster's rules,
+// but the currents stay zero; On brings the currents back to the settings,
+// a null setting leaving its current as it is. This is chip's example
+// delegate (connectedhomeip 043d5633
+// examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:55-80
+// ApplyOnOffToFan, :233-237 a settings change while off, :260-276 the
+// startup and change hooks), which TC-FAN-4.1 checks
+// (src/python_testing/TC_FAN_4_1.py:201-312). The coupling is the
+// device's, not the cluster server's: matter.js has none
+// (FanControlServer.ts:13-19 at effbe2151) and chip's FanControl server
+// leaves the currents to the application (FanControlCluster.h:199-200).
 type demoFan struct {
 	name string
 	notifier
 
 	mu    sync.Mutex
 	state fandef.State
+	// off is the OnOff gate: true while the endpoint's OnOff is off. A
+	// fan without OnOff (the air purifier's) is never off.
+	off bool
 }
 
 var (
@@ -49,22 +68,27 @@ var (
 // fanSpeedMax is SpeedMax: ten speeds, so one speed is ten percent.
 const fanSpeedMax uint8 = 10
 
+// fanRockSupport are the rocking motions the fan has (RockSupport).
+const fanRockSupport = fandef.RockRockLeftRight | fandef.RockRockUpDown | fandef.RockRockRound
+
 func newDemoFan(name string) *demoFan {
 	zero := uint8(0)
 	return &demoFan{name: name, state: fandef.State{
-		FanMode: fandef.FanModeOff, PercentSetting: &zero, SpeedSetting: &zero,
+		FanMode: fandef.FanModeOff, PercentSetting: &zero, SpeedSetting: &zero, RockSupport: fanRockSupport,
 	}}
 }
 
-// declaration declares the fan's FanControl: MultiSpeed, Auto and Step,
-// the Off/Low/Med/High/Auto sequence, ten speeds, the fan as the kit's
-// server's StateSource.
+// declaration declares the fan's FanControl: MultiSpeed, Auto, Step and
+// Rocking (left-right, up-down and round), the Off/Low/Med/High/Auto
+// sequence, ten speeds, the fan as the kit's server's StateSource.
+//
+// The OnOff server and its coupling are added by device.
 func (f *demoFan) declaration() device.Declaration {
-	sequence, speeds := fandef.FanModeSequenceOffLowMedHighAuto, fanSpeedMax
+	sequence, speeds, rock := fandef.FanModeSequenceOffLowMedHighAuto, fanSpeedMax, fanRockSupport
 	return fandef.Declare{
-		Features:    fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+		Features:    fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep | fandef.FeatureRocking,
 		StateSource: f,
-		Initial:     fandef.Patch{FanModeSequence: &sequence, SpeedMax: &speeds},
+		Initial:     fandef.Patch{FanModeSequence: &sequence, SpeedMax: &speeds, RockSupport: &rock},
 	}
 }
 
@@ -89,6 +113,16 @@ var fanModePercent = map[fandef.FanModeEnum]uint8{
 func (f *demoFan) ApplyFanSettings(ctx context.Context, s fandef.Patch) error {
 	f.mu.Lock()
 	st := &f.state
+	if s.RockSetting != nil {
+		// A RockSetting write (the kit's server let only motions of
+		// RockSupport through) moves nothing else.
+		st.RockSetting = *s.RockSetting
+		rock := st.RockSetting
+		f.mu.Unlock()
+		slog.Info("fan.rock", slog.String("device", f.name), slog.Int("rock", int(rock)))
+		f.notify(ctx)
+		return nil
+	}
 	if s.FanMode != nil {
 		st.FanMode = *s.FanMode
 		if p, ok := fanModePercent[*s.FanMode]; ok {
@@ -104,17 +138,59 @@ func (f *demoFan) ApplyFanSettings(ctx context.Context, s fandef.Patch) error {
 	if s.FanMode == nil && st.PercentSetting != nil && *st.PercentSetting > 0 {
 		st.FanMode = percentToMode(*st.PercentSetting)
 	}
+	f.followSettingsLocked()
+	mode, percent := st.FanMode, st.PercentCurrent
+	f.mu.Unlock()
+	slog.Info("fan.set", slog.String("device", f.name), slog.Int("mode", int(mode)), slog.Int("percent", int(percent)))
+	f.notify(ctx)
+	return nil
+}
+
+// device builds the ceiling fan: Fan with an OnOff server (off at the
+// start, as the fan) that powers the motor (the coupling on demoFan).
+func (f *demoFan) device(ctx context.Context, opts device.Options) (*device.Fan, error) {
+	dev, err := device.NewFan(ctx, opts, f.declaration(), onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}})
+	if err != nil {
+		return nil, err
+	}
+	f.setPower(ctx, dev.OnOff().Get(ctx).OnOff)
+	followOnOff(dev.Device, dev.OnOff(), func(on bool) {
+		f.setPower(ctx, on)
+		slog.Info("fan.power", slog.String("device", f.name), slog.Bool("on", on))
+	})
+	return dev, nil
+}
+
+// setPower is the OnOff gate (chip's ApplyOnOffToFan,
+// LoggingFanDelegate.cpp:55-80 at 043d5633): off zeroes
+// the currents, on sets each current to its setting unless the setting is
+// null; the settings stay as they are either way.
+func (f *demoFan) setPower(ctx context.Context, on bool) {
+	f.mu.Lock()
+	f.off = !on
+	if f.off {
+		f.state.PercentCurrent, f.state.SpeedCurrent = 0, 0
+	} else {
+		f.followSettingsLocked()
+	}
+	f.mu.Unlock()
+	f.notify(ctx)
+}
+
+// followSettingsLocked sets the currents after a change: zero while the
+// fan is off (LoggingFanDelegate.cpp:233-237), else each non-null setting.
+func (f *demoFan) followSettingsLocked() {
+	st := &f.state
+	if f.off {
+		st.PercentCurrent, st.SpeedCurrent = 0, 0
+		return
+	}
 	if st.PercentSetting != nil {
 		st.PercentCurrent = *st.PercentSetting
 	}
 	if st.SpeedSetting != nil {
 		st.SpeedCurrent = *st.SpeedSetting
 	}
-	mode, percent := st.FanMode, st.PercentCurrent
-	f.mu.Unlock()
-	slog.Info("fan.set", slog.String("device", f.name), slog.Int("mode", int(mode)), slog.Int("percent", int(percent)))
-	f.notify(ctx)
-	return nil
 }
 
 // settingOf is the setting after a patch: null when the patch sets the
@@ -259,7 +335,9 @@ func (t *demoThermostat) device(ctx context.Context, opts device.Options) (*devi
 	priorities := []epdef.EnergyPriorityEnum{epdef.EnergyPriorityEfficiency, epdef.EnergyPriorityComfort}
 	balance := uint8(1)
 	decl := thermostatdef.Declare{
-		Features:    thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeaturePresets,
+		// AutoMode beside Heating and Cooling, which it requires
+		// (TC-TSTAT-2.3): the kit's server holds the setpoint deadband.
+		Features:    thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureAutoMode | thermostatdef.FeaturePresets,
 		PresetStore: t.presets,
 		Initial: thermostatdef.Patch{
 			NumberOfPresets: &count, PresetTypes: &presetTypes, Presets: &presets, LocalTemperature: new(spec.ValueOf(room)),

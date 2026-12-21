@@ -115,11 +115,11 @@ flowchart TD
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
-  L8 -->|9| L4
-  L8 -->|171| L3
+  L8 -->|10| L4
+  L8 -->|178| L3
   L8 -->|12| L2
   L8 -->|17| L1
-  L8 -->|34| L0
+  L8 -->|35| L0
   L7 -->|3| L6
   L7 -->|4| L5
   L7 -->|7| L4
@@ -276,7 +276,7 @@ flowchart TD
 
 | Package | Synopsis |
 | --- | --- |
-| `binding` | Package binding resolves the entries of the node's Binding servers into the peers they direct: matter.js's BindingManager (packages/node/src/behaviors/binding/BindingManager.ts at 0ceb202d), the node-scoped service its BindingServer registers every entry with. |
+| `binding` | Package binding resolves the entries of the node's Binding servers into the peers they direct: matter.js's BindingManager (packages/node/src/behaviors/binding/BindingManager.ts at effbe2151), the node-scoped service its BindingServer registers every entry with. |
 | `cluster/alarm` | Package alarm contains the Matter SmokeCoAlarm cluster server (0x005C), the one mandatory application cluster of the SmokeCoAlarm device type (0x0076). |
 | `cluster/alarmbase` | Package alarmbase contains one server for the Matter AlarmBase cluster family, instantiated for its three derivations: DishwasherAlarm (0x005D), RefrigeratorAlarm (0x0057) and TemperatureAlarm (0x0064). |
 | `cluster/appliance` | Package appliance contains the servers of the appliance control clusters a device of the laundry, kitchen or oven families carries beside its OperationalState and ModeBase servers: MicrowaveOvenControl (0x005F), LaundryWasherControls (0x0053) and LaundryDryerControls (0x004A). |

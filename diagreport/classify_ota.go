@@ -253,8 +253,10 @@ func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 	if q.Status == nil {
 		if q.Error != "" && b.Side == OTASideRequestor {
 			note("At %s this node's query could not reach the provider: %s.", at(q.At), q.Error)
-			// matter.js OtaSoftwareUpdateRequestorServer.ts:628-640 at db91886c.
-			note("This node's requestor goes Idle with reason Success after it, as matter.js's does, the same as after NotAvailable; only the query's error tells them apart.")
+			// BD-Spec-OTARequestor-QueryFailureReason; matter.js reports
+			// Success (OtaSoftwareUpdateRequestorServer.ts:641-650 at
+			// effbe2151).
+			note("This node's requestor goes Idle with reason Failure after it, which a NotAvailable answer does not; a matter.js requestor reports Success for both.")
 			return CodeOTAProviderUnreachable
 		}
 		return ""

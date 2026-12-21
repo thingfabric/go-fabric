@@ -188,10 +188,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 	}
 	s.forwarding.Add(-1)
 	s.observeLevel(ctx, nil, contract.OriginCommand)
-	s.mu.Lock()
-	c := s.coupling
-	s.mu.Unlock()
-	return s.commit(ctx, c)
+	return s.commit(ctx)
 }
 
 // observeLevel is the one place a change of CurrentLevel is reported,
@@ -343,10 +340,20 @@ func (*Server) MatterStart(context.Context) error { return nil }
 
 // effectiveOptions is matter.js #calculateEffectiveOptions: per bit, a set
 // OptionsMask bit takes OptionsOverride's, a clear one the Options
-// attribute's; CoupleColorTempToLevel only under Lighting. Options is read
-// under ctx.
+// attribute's; CoupleColorTempToLevel only under Lighting. ExecuteIfOff is
+// taken whatever the features — the gate follows the On/Off cluster's
+// presence, not the OO feature ([Server.executes]) — so an override is
+// honoured on a featureless LevelControl beside an On/Off cluster (a
+// Speaker). [Server.optionsMask] stays the Options attribute's
+// conformance, not this. Options is read under ctx. Mirrors matter.js
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:846-863
+// at effbe2151 (#calculateEffectiveOptions, #optionsAllowExecution).
 func (s *Server) effectiveOptions(ctx context.Context, mask, override uint8) uint8 {
-	return ((s.src.Options(ctx) &^ mask) | (override & mask)) & s.optionsMask()
+	eff := ((s.src.Options(ctx) &^ mask) | (override & mask)) & (OptionExecuteIfOff | OptionCoupleColorTempToLevel)
+	if !s.lighting {
+		eff &^= OptionCoupleColorTempToLevel
+	}
+	return eff
 }
 
 // executes is matter.js #optionsAllowExecution.
@@ -477,8 +484,7 @@ func (s *Server) transitionAndInvalidate(ctx context.Context, target, rate float
 // derives it from the current level (MoveToLevel).
 func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom func(current float64) float64, withOnOff bool, options uint8) error {
 	gen := s.nextCoupling()
-	c, err := s.couple(ctx, gen, withOnOff, options, target)
-	if err != nil {
+	if err := s.couple(ctx, gen, withOnOff, options, target); err != nil {
 		return err
 	}
 	// A rate derived from the level (MoveToLevel, a scene recall) is not
@@ -505,7 +511,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 	if err := s.engine.Start(t); err != nil {
 		return err
 	}
-	return s.commit(ctx, c)
+	return s.commit(ctx)
 }
 
 // nextCoupling starts a command's coupling: the generation its
@@ -561,7 +567,7 @@ func (s *Server) couplesColorTemperature(options uint8) bool {
 // [Server.nextCoupling]: a step of a transition a newer command replaced
 // records nothing, so the coupling the newer command's immediate level
 // commits with is its own (R2-P6-conc-1409).
-func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options uint8, target float64) (coupling, error) {
+func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options uint8, target float64) error {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()
 	if gen == s.couplingGen {
@@ -572,11 +578,11 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		// Moving towards on takes effect at once, which the CHIP tests
 		// require (matter.js #turnOnForLevel).
 		if err := s.switchOnOff(ctx, true); err != nil {
-			return c, fmt.Errorf("levelcontrol: switch on: %w", err)
+			return fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
 		s.observeLevel(ctx, nil, contract.OriginCommand)
 	}
-	return c, nil
+	return nil
 }
 
 // switchOnOff is a level command's switch of the On/Off cluster (matter.js
@@ -603,13 +609,28 @@ func switchIndex(on bool) int {
 
 // commit is matter.js #coupleOnCommit: the device switches off once a
 // transition that turns it off has reached the minimum, and the colour
-// temperature follows the level.
-func (s *Server) commit(ctx context.Context, c coupling) error {
+// temperature follows the level. It reads the running transition's
+// coupling ([Server.coupling]), which both callers share — a transition
+// applied at once commits from its step ([Server.applyLevel]) and again
+// from [Server.transition] — and consumes turnsOff at the minimum, so the
+// host's SetOnOff(false) is called at most once even when it leaves OnOff
+// true (a device that reports the switch by feedback). Mirrors matter.js
+// #turnOffAtMinLevel, which clears coupling.turnsOff before it calls
+// off() (packages/node/src/behaviors/level-control/LevelControlServer.ts:744-757
+// at effbe2151; doc :738-741, "at most once per transaction").
+func (s *Server) commit(ctx context.Context) error {
 	level, known := s.src.CurrentLevel(ctx)
 	if !known {
 		return nil
 	}
-	if c.turnsOff && level == s.minLevel() && s.onOff.OnOff() {
+	s.mu.Lock()
+	c := s.coupling
+	turnsOff := c.turnsOff && level == s.minLevel()
+	if turnsOff {
+		s.coupling.turnsOff = false
+	}
+	s.mu.Unlock()
+	if turnsOff && s.onOff.OnOff() {
 		if err := s.switchOnOff(ctx, false); err != nil {
 			return fmt.Errorf("levelcontrol: switch off: %w", err)
 		}

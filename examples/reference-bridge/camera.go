@@ -770,9 +770,12 @@ const camMaxWebRTCSessions = 5
 // cameraDeferredOffer at :220; AcquireAudioVideoStreams at :301), so a stream a
 // solicited session names cannot be deallocated while the session lives.
 // EndSession releases them, as for a ProvideOffer's session (issue #596 C).
+// The camera's offer follows the response as the Offer command
+// (offerSolicited).
 func (p camProviderPort) SolicitOffer(ctx context.Context, args wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, bool, error) {
 	s := camSession(args)
 	p.c.acquireStreams(ctx, s.Id, args.VideoStreams, args.AudioStreams)
+	p.c.offerSolicited(ctx, s.Id)
 	return s, p.c.opts.deferredOffer, nil
 }
 

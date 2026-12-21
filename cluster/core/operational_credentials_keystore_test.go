@@ -761,7 +761,7 @@ func TestOpcredsKeystore_KeyCommittedWithItsRow(t *testing.T) {
 // TestOpcredsKeystore_NoCommitWithoutAKey is review W2 B5 (i): a keystore
 // that holds no key for the fail-safe's fabric fails CommissioningComplete
 // before the store commits the row (FabricTable.cpp:1905-1912 at
-// 6170af84): the row stays pending for the fail-safe's end.
+// 043d5633): the row stays pending for the fail-safe's end.
 func TestOpcredsKeystore_NoCommitWithoutAKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -187,6 +187,7 @@ func simCheckAnswer(t *testing.T, offer, answer string) {
 type simSignals struct {
 	mu      sync.Mutex
 	answers []wrdef.AnswerRequest
+	offers  []wrdef.OfferRequest
 	ends    []wrdef.EndRequest
 }
 
@@ -202,12 +203,22 @@ func (s *simSignals) Invoke(_ context.Context, _ datatype.EndpointNumber, _ data
 		if command == wrdef.CmdAnswer {
 			s.answers = append(s.answers, req)
 		}
+	case wrdef.OfferRequest:
+		if command == wrdef.CmdOffer {
+			s.offers = append(s.offers, req)
+		}
 	case wrdef.EndRequest:
 		if command == wrdef.CmdEnd {
 			s.ends = append(s.ends, req)
 		}
 	}
 	return nil, nil
+}
+
+func (s *simSignals) sentOffers() []wrdef.OfferRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.offers)
 }
 
 func (s *simSignals) sent() ([]wrdef.AnswerRequest, []wrdef.EndRequest) {

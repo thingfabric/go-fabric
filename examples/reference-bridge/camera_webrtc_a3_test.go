@@ -99,3 +99,41 @@ func TestCameraSimAnswerLogsEachStepA3(t *testing.T) {
 		at = i
 	}
 }
+
+// TestCameraSimSolicitOfferSendsOffer: a session SolicitOffer opened gets
+// the camera's offer as the Offer command, deferred or not, as the
+// camera-app's HandleSolicitOffer creates one (webrtc-provider-manager.cpp:
+// 323-339 at 043d5633), with the audio and video sections its tracks
+// describe (webrtc-transport.h:116-119). TC-WEBRTCP-2.11 waits for it
+// (TC_WEBRTCP_2_11.py:149-163).
+func TestCameraSimSolicitOfferSendsOffer(t *testing.T) {
+	t.Parallel()
+	for _, deferred := range []bool{false, true} {
+		c, _, _ := simCamera(t, cameraOptions{deferredOffer: deferred})
+		provider := c.camera.WebRtcTransportProvider().Underlying()
+		sig := &simSignals{}
+		provider.(*camera.Provider).AttachPeerConnector(sig)
+		video, audio := simStreams(t, c)
+		nv, na := spec.Nullable[uint16]{Value: video}, spec.Nullable[uint16]{Value: audio}
+		resp, status := simInvoke(provider, wpdef.CmdSolicitOffer, wpdef.SolicitOfferRequest{
+			StreamUsage: wpdef.StreamUsageLiveView, OriginatingEndpointId: 1, VideoStreamId: &nv, AudioStreamId: &na,
+		})
+		if status != contract.StatusSuccess {
+			t.Fatalf("deferred %v: SolicitOffer: %v", deferred, status)
+		}
+		r := resp.(wpdef.SolicitOfferResponse)
+		if r.DeferredOffer != deferred {
+			t.Fatalf("DeferredOffer %v, want %v", r.DeferredOffer, deferred)
+		}
+		waitFor(t, "the Offer", func() bool { return len(sig.sentOffers()) == 1 })
+		o := sig.sentOffers()[0]
+		if o.WebRtcSessionId != r.WebRtcSessionId {
+			t.Fatalf("Offer for session %d, want %d", o.WebRtcSessionId, r.WebRtcSessionId)
+		}
+		for _, line := range []string{"m=audio 9 UDP/TLS/RTP/SAVPF 111", "m=video 9 UDP/TLS/RTP/SAVPF 96", "a=setup:actpass", "a=fingerprint:sha-256 ", "a=ice-ufrag:"} {
+			if !strings.Contains(o.Sdp, line) {
+				t.Fatalf("offer lacks %q:\n%s", line, o.Sdp)
+			}
+		}
+	}
+}

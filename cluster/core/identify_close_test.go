@@ -302,3 +302,66 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 		t.Errorf("a Close without a countdown told the host %v", got)
 	}
 }
+
+// TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits ports
+// matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
+// "stops identifying at close when the start has not finished its commit"
+// at effbe2151: a Close while the Identify command's host call is in
+// flight — the start told, its countdown not yet running — reports the
+// stop once the call returned, as matter.js's [Symbol.asyncDispose]
+// emits stopIdentifying for a start it emitted
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:118-123,
+// :134-138). The host's MatterIdentify stands for start (10) and stop (0).
+func TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits(t *testing.T) {
+	t.Parallel()
+	t.Run("stops identifying at close when the start has not finished its commit", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		clk := clocktest.New(time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC))
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
+		h := newGatedIdentify(10)
+		id.SetHandler(h)
+
+		requested := make(chan error, 1)
+		go func() {
+			_, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(10))
+			requested <- err
+		}()
+		await(ctx, t, h.entered, "the request reaching the host's handler")
+
+		closed := make(chan struct{})
+		go func() {
+			id.Close()
+			close(closed)
+		}()
+		await(ctx, t, closed, "Close while the start's host call is in flight")
+
+		close(h.release)
+		select {
+		case err := <-requested:
+			if err != nil {
+				t.Fatalf("the request: %v", err)
+			}
+		case <-ctx.Done():
+			t.Fatal("the request did not return once its handler did")
+		}
+		for len(h.handled()) < 2 && ctx.Err() == nil {
+			clk.Yield()
+		}
+		if got := h.handled(); !slices.Equal(got, []uint16{10, 0}) {
+			t.Errorf("the host handled %v, want [10 0]", got)
+		}
+		if n := clk.Pending(); n != 0 {
+			t.Errorf("%d timers armed after Close, want 0", n)
+		}
+		// One stop: a later Close reports none.
+		id.Close()
+		for range 20 {
+			clk.Yield()
+		}
+		if got := h.handled(); len(got) != 2 {
+			t.Errorf("the host handled %v after a second Close, want [10 0]", got)
+		}
+	})
+}

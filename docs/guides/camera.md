@@ -544,9 +544,11 @@ with node-wide ids, refuses a duplicate (`ALREADY_EXISTS`), a full
 fabric (`RESOURCE_EXHAUSTED`) and a certificate the port judges invalid
 (`DYNAMIC_CONSTRAINT_ERROR`), and keeps a certificate an endpoint names
 (`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`)
-is not removed (EndpointInUse). Reads of the certificate lists serve the
-full certificates, as matter.js's generated behaviour; chip's id-only
-encoding outside a large-payload transport is not mirrored. The fingerprint of `Lookup…Certificate` is the
+is not removed (EndpointInUse). A peer reads the certificate lists with
+the certificates only over a session that carries Large Messages (TCP);
+over UDP or BLE each entry carries its id and fabric alone, as the
+specification requires and chip encodes it
+(`BD-Spec-TlsCertificateManagement-LargeMessageFields`). The fingerprint of `Lookup…Certificate` is the
 certificate's SHA-256. A removed fabric takes its entries along
 (`MatterDropFabric`, `contract.FabricScopedState`). The tables persist through any `store.Settings`
 (the node's store) under the device's key.

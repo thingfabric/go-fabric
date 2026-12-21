@@ -10,9 +10,11 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dwadef "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	dwmdef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
 	ldcdef "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	mwocdef "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	mwomdef "thingfabric.dev/go-fabric/cluster/spec/microwaveovenmode"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	ovenmdef "thingfabric.dev/go-fabric/cluster/spec/ovenmode"
@@ -143,15 +145,50 @@ const (
 	dishwasherLatch  = dwadef.AlarmInflowError | dwadef.AlarmDrainError
 )
 
-// demoDishwasher is a dishwasher: OperationalState runs the programme, and
-// DishwasherAlarm reports its faults (with Reset and ModifyEnabledAlarms).
+// demoDishwasher is a dishwasher: OperationalState runs the programme,
+// DishwasherAlarm reports its faults (with Reset and ModifyEnabledAlarms),
+// and DishwasherMode selects the programme.
 type demoDishwasher struct {
 	name string
 	dev  *device.Device
 	ops  *opdef.Server
+
+	// failModeChange makes every ChangeToMode fail; the app pipe's
+	// ModeChange ToggleFailTransition toggles it (TC-DISHM-2.1).
+	mu             sync.Mutex
+	failModeChange bool
 }
 
-var _ dwadef.Delegate = (*demoDishwasher)(nil)
+var (
+	_ dwadef.Delegate    = (*demoDishwasher)(nil)
+	_ dwmdef.ModeChanger = (*demoDishwasher)(nil)
+)
+
+// The dishwasher's programmes (DishwasherMode SupportedModes), as
+// connectedhomeip's all-clusters app serves them
+// (examples/all-clusters-app/all-clusters-common/include/dishwasher-mode.h:32-55
+// at the harness commit 043d5633): Normal, Heavy and Light.
+const (
+	dishwasherNormal uint8 = 0
+	dishwasherHeavy  uint8 = 1
+	dishwasherLight  uint8 = 2
+)
+
+// dishwasherModes are the dishwasher's SupportedModes.
+func dishwasherModes() *[]dwmdef.ModeOptionStruct {
+	tags := func(t ...dwmdef.ModeTag) []dwmdef.ModeTagStruct {
+		out := make([]dwmdef.ModeTagStruct, 0, len(t))
+		for _, v := range t {
+			out = append(out, dwmdef.ModeTagStruct{Value: v})
+		}
+		return out
+	}
+	return &[]dwmdef.ModeOptionStruct{
+		{Label: "Normal", Mode: dishwasherNormal, ModeTags: tags(dwmdef.ModeTagNormal)},
+		{Label: "Heavy", Mode: dishwasherHeavy, ModeTags: tags(dwmdef.ModeTagMax, dwmdef.ModeTagHeavy)},
+		{Label: "Light", Mode: dishwasherLight, ModeTags: tags(dwmdef.ModeTagLight, dwmdef.ModeTagNight, dwmdef.ModeTagQuiet)},
+	}
+}
 
 func newDemoDishwasher(name string) *demoDishwasher { return &demoDishwasher{name: name} }
 
@@ -159,6 +196,7 @@ func newDemoDishwasher(name string) *demoDishwasher { return &demoDishwasher{nam
 func (d *demoDishwasher) device(ctx context.Context, opts device.Options) (*device.Dishwasher, error) {
 	stopped := opdef.OperationalStateStopped
 	supported, latch, mask := dishwasherAlarms, dishwasherLatch, dishwasherAlarms
+	normal := dishwasherNormal
 	dev, err := device.NewDishwasher(ctx, opts,
 		opdef.Declare{
 			CommandHandler: opCycleOn(ctx, d.name, &d.ops),
@@ -168,12 +206,39 @@ func (d *demoDishwasher) device(ctx context.Context, opts device.Options) (*devi
 		dwadef.Declare{
 			Features: dwadef.FeatureReset, Delegate: d, Commands: dwadef.Commands{ModifyEnabledAlarms: true},
 			Initial: dwadef.Patch{Supported: &supported, Latch: &latch, Mask: &mask},
-		})
+		},
+		dwmdef.Declare{ModeChanger: d, Initial: dwmdef.Patch{SupportedModes: dishwasherModes(), CurrentMode: &normal}})
 	if err != nil {
 		return nil, err
 	}
 	d.dev, d.ops = dev.Device, dev.OperationalState()
 	return dev, nil
+}
+
+// ChangeToMode implements [dwmdef.ModeChanger]: the dishwasher takes every
+// programme the server lets through, unless the app pipe made mode
+// changes fail — then InvalidInMode with connectedhomeip's text
+// (examples/all-clusters-app/all-clusters-common/src/dishwasher-mode.cpp:37-46
+// at 043d5633).
+func (d *demoDishwasher) ChangeToMode(_ context.Context, newMode uint8) (status dwmdef.ModeChangeStatus, text string, err error) {
+	d.mu.Lock()
+	fail := d.failModeChange
+	d.mu.Unlock()
+	if fail {
+		return dwmdef.ModeChangeStatusInvalidInMode, "Mode change not allowed due to device state", nil
+	}
+	slog.Info("dishwasher.mode", slog.String("device", d.name), slog.Int("mode", int(newMode)))
+	return dwmdef.ModeChangeStatusSuccess, "", nil
+}
+
+// toggleFailModeChange is the app pipe's ModeChange ToggleFailTransition:
+// mode changes fail from now on, or no longer.
+func (d *demoDishwasher) toggleFailModeChange() {
+	d.mu.Lock()
+	d.failModeChange = !d.failModeChange
+	fail := d.failModeChange
+	d.mu.Unlock()
+	slog.Info("dishwasher.fail_mode_change", slog.String("device", d.name), slog.Bool("fail", fail))
 }
 
 // ModifyEnabledAlarms implements [dwadef.Delegate]: the dishwasher
@@ -282,6 +347,9 @@ func (c *demoOvenCavity) declarations(ctx context.Context) []device.Declaration 
 			Commands:       ovendef.Commands{Start: true, Stop: true},
 			Initial: ovendef.Patch{
 				OperationalStateList: ovenCavityStates(), OperationalState: &stopped, PhaseList: new(spec.ValueOf(phases)), CurrentPhase: new(spec.ValueOf(phase)),
+				// CountdownTime is served, null: the cavity knows no
+				// cycle length (TC-OVENOPSTATE-2.6 reads it).
+				CountdownTime: new(spec.NullOf[uint32]()),
 			},
 		},
 		tcdef.Declare{
@@ -569,4 +637,58 @@ func (d *demoDryer) device(ctx context.Context, opts device.Options) (*device.La
 	}
 	d.dev, d.ops = dev.Device, dev.OperationalState()
 	return dev, nil
+}
+
+// --- device: a cooktop ------------------------------------------------------
+
+// demoCooktop is a cooktop: its own endpoint serves OnOff with the
+// OffOnly feature the Cooktop device type mandates — a controller may
+// switch it off, never on — and its one cooking zone, a CookSurface part,
+// serves TemperatureControl with TemperatureLevel (Low, Medium, High).
+// The two features exclude ones the default fleet declares elsewhere
+// (OnOff Lighting on the lights, TemperatureControl TemperatureNumber on
+// the fridge and the oven), so the certification cases that test them
+// (TC-OO-2.6, TC-TCTL-2.3 and 3.3) are scoped to these endpoints.
+type demoCooktop struct {
+	name string
+}
+
+// The cooking zone's levels (TemperatureControl SupportedTemperatureLevels).
+var cookSurfaceLevels = []string{"Low", "Medium", "High"}
+
+var _ tcdef.TemperatureSetter = (*demoCooktop)(nil)
+
+func newDemoCooktop(name string) *demoCooktop { return &demoCooktop{name: name} }
+
+// device builds the cooktop, off, with its cooking zone as a part.
+func (c *demoCooktop) device(ctx context.Context, opts device.Options) (*device.Cooktop, error) {
+	cooktop, err := device.NewCooktop(ctx, opts,
+		onoffdef.Declare{Features: onoffdef.FeatureOffOnly, Initial: onoffdef.Patch{OnOff: new(false)}})
+	if err != nil {
+		return nil, err
+	}
+	levels, medium := cookSurfaceLevels, uint8(1)
+	zone, err := device.NewCookSurface(ctx, partOf(opts, "demo:cooktop:zone"),
+		tcdef.Declare{
+			Features: tcdef.FeatureTemperatureLevel, TemperatureSetter: c,
+			Initial: tcdef.Patch{SupportedTemperatureLevels: &levels, SelectedTemperatureLevel: &medium},
+		})
+	if err != nil {
+		return nil, err
+	}
+	if err := cooktop.AddPart(zone.Device); err != nil {
+		return nil, err
+	}
+	return cooktop, nil
+}
+
+// SetTemperature implements [tcdef.TemperatureSetter]: the zone takes
+// every level the server lets through.
+func (c *demoCooktop) SetTemperature(_ context.Context, _ *int16, level *uint8) error {
+	v := -1
+	if level != nil {
+		v = int(*level)
+	}
+	slog.Info("cooktop.level", slog.String("device", c.name), slog.Int("level", v))
+	return nil
 }

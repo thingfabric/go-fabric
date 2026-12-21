@@ -241,18 +241,18 @@ var matterJSCasesNotRun = map[string]gap{
 	"CHANNEL/5.8": notPorted(classNotSupported, "TC-CHANNEL-5.8.test.ts:24", "needs Channel's ElectronicGuide and RecordProgram "+
 		"features (GetProgramGuide, RecordProgram, CancelRecordProgram): the module serves them to a host port that implements "+
 		"ChannelGuide and ChannelRecorder (`cluster/media/channel.go`: `ChannelGuide`, `ChannelRecorder`), the daemon's video player implements neither "+
-		"(CHANNEL.S.F02=0, CHANNEL.S.F03=0)"),
+		"(its Channel declares ChannelList and LineupInfo only, `examples/reference-bridge/media.go` newPlayer; CHANNEL.S.F02=0, CHANNEL.S.F03=0)"),
 
 	// Client cases of a device cluster: the DUT invokes the TH's server,
 	// read mirrored as TC-IDM-1.1's and TC-LVL-8.1's ports are.
 	"DGETH/3.2": notPorted(classNotSupported, "TC-DGETH-3.2.test.ts:19", "needs ResetCounts, which the module's "+
 		"EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts "+
 		"(`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped"),
-	"DGSW/3.2": notPorted(classNotSupported, "TC-DGSW-3.2.test.ts:19", "needs ResetWatermarks: the module serves the Watermarks "+
-		"feature to a host that supplies a WatermarkReporter (`WatermarkReporter` in `cluster/core/software_diagnostics.go`), the reference daemon "+
-		"supplies none (DGSW.S.F00=0, DGSW.S.C00.Rsp=0)"),
-	"DGTHREAD/3.4": notPorted(classHarness, "TC-DGTHREAD-3.4.test.ts:27", "needs the daemon's Thread variant (`--otbr` against "+
-		"a live OTBR REST API, the DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start"),
+	"DGTHREAD/3.4": notPorted(classHarness, "TC-DGTHREAD-3.4.test.ts:27", "needs ResetCounts and OverrunCount "+
+		"(the ErrorCounts feature, :22, :38-89): the daemon's Thread variant serves them (`--otbr` against a live OTBR REST API, the "+
+		"DGTHREAD family's composition, run by otbr-virtual.yml), which the Go-TH leg does not start; the default composition's "+
+		"network manager runs ThreadNetworkDiagnostics on a simulated border router without ErrorCounts (FeatureMap 0, no "+
+		"ResetCounts, no OverrunCount: script/surfacecheck/surface.json)"),
 	"CNET/4.21": notPorted(classHarness, "TC-CNET-4.21.test.ts:9", "needs a daemon composition with Thread "+
 		"NetworkCommissioning (`core.ThreadNetworkCommissioning`, ADR 0027), which the reference daemon does not mount"),
 

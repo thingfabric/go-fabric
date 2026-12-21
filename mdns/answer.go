@@ -708,13 +708,14 @@ func (r *Responder) sendLocked(msgs []*dns.Msg, l link, dst *net.UDPAddr, answer
 // multicastMissedLocked logs a multicast that failed or reached only some
 // address families. Both are one outage of the interface, which only a
 // multicast that reached every family ends: the first miss logs at Info,
-// later ones — and every one while closing or on an interface the listing
-// no longer has — at Debug (#multicastMissed, :671-692 at db91886c). A
+// later ones — and every one while closing (from the start of Close, its
+// goodbyes included) or on an interface the listing no longer has — at
+// Debug (#multicastMissed, InterfaceResponder.ts:714-721 at effbe2151). A
 // peer that makes the reach change between some and none cannot repeat
 // the line. Caller holds r.mu.
 func (r *Responder) multicastMissedLocked(st *linkState, l link, msg string, err error) {
 	attrs := []any{slog.String("iface", l.name), slog.Any("err", err)}
-	if st.outage || r.closed || !l.listed {
+	if st.outage || r.closing || r.closed || !l.listed {
 		r.logger().Debug(msg, attrs...)
 		return
 	}

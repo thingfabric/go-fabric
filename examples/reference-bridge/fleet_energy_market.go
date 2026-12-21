@@ -61,7 +61,7 @@ const (
 	triggerMeteringAttributesClear  = energy.TriggerCommodityMeteringAttributesValueUpdateClear // :50
 	// The EnergyReporting triggers (src/app/clusters/
 	// electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h
-	// at 6170af84), in the ElectricalEnergyMeasurement cluster id's space.
+	// at 043d5633), in the ElectricalEnergyMeasurement cluster id's space.
 	triggerFakeReadingsStop      = measurement.TriggerEnergyReportingFakeReadingsStop           // EnergyReportingTestEventTriggerHandler.h:47
 	triggerFakeReadingsLoadStart = measurement.TriggerEnergyReportingFakeReadingsLoadStart1kW2s // :49, 1 kW load, 2 s updates
 	triggerFakeReadingsGenStart  = measurement.TriggerEnergyReportingFakeReadingsGenStart3kW5s  // :51, 3 kW generator, 5 s updates

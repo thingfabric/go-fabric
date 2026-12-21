@@ -95,7 +95,7 @@ type ActionsConfig struct {
 //
 // Mirrors matter.js packages/node/src/behaviors/actions/ActionsServer.ts
 // :14, `export class ActionsServer extends ActionsBehavior {}`: no server
-// logic. The rules are ActionsCluster.cpp's at 6170af84:
+// logic. The rules are ActionsCluster.cpp's at 043d5633:
 //
 //   - ActionList and EndpointLists are the host's, read on every read
 //     (:70-77, :83-115).

@@ -333,8 +333,37 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/matter-js/matterjs-server.git "$MATTERJS_SERVER_DIR"
           git -C "$MATTERJS_SERVER_DIR" sparse-checkout set packages/ws-controller packages/ws-client
           git -C "$MATTERJS_SERVER_DIR" -c advice.detachedHead=false checkout -q 0bd06f22
+      # The third tree (certification wave F1): connectedhomeip at the
+      # harness commit, the Makefile's CHIP_TEST_IMAGE_COMMIT, where every
+      # chip citation is resolved and, with a line part, checked; its hard
+      # errors and drift are counted in chip.json and held by ratchets. The
+      # same blob-filtered depth-1 fetch as the chipdm job's and
+      # script/chiptool-setup.sh's; checked out sparse on src and examples,
+      # where the cited files live, so their blobs arrive in one fetch (the
+      # few elsewhere are fetched lazily).
+      - name: read the CHIP pin
+        id: chip-pin
+        run: echo "commit=$(sed -n 's/^CHIP_TEST_IMAGE_COMMIT *?= *//p' Makefile)" >> "$GITHUB_OUTPUT"
+      - name: cache the connectedhomeip checkout
+        id: chip-cite-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/connectedhomeip
+          key: citecheck-chip-${{ steps.chip-pin.outputs.commit }}
+      - name: fetch connectedhomeip at the harness commit
+        if: steps.chip-cite-cache.outputs.cache-hit != 'true'
+        env:
+          CHIP_DIR: ${{ runner.temp }}/connectedhomeip
+          PIN: ${{ steps.chip-pin.outputs.commit }}
+        run: |
+          git init -q "$CHIP_DIR"
+          git -C "$CHIP_DIR" remote add origin https://github.com/project-chip/connectedhomeip.git
+          git -C "$CHIP_DIR" sparse-checkout set --cone src examples
+          git -C "$CHIP_DIR" fetch -q --depth 1 --filter=blob:none origin "$PIN"
+          git -C "$CHIP_DIR" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          du -sh "$CHIP_DIR"
       - name: cite-check
-        run: make cite-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server"
+        run: make cite-check MATTERJS_DIR="$RUNNER_TEMP/matter.js" MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server" CHIP_ROOT="$RUNNER_TEMP/connectedhomeip"
       # The test-porting snapshots (script/testparity) regenerated from the
       # same two clones: testparity-check holds the register to the committed
       # snapshots, this step the snapshots to the pinned trees.

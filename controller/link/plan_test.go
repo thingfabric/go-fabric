@@ -273,6 +273,52 @@ func TestPlanRemovalRestores(t *testing.T) {
 	}
 }
 
+// TestDropBesideAnUncoveredPair (F6): a pair still bound but already
+// uncovered before a drop blocks nothing — the removal drops its grant and
+// Evaluate names an unneeded grant an orphan; a drop that would uncover a
+// pair covered before stays refused, however many others are uncovered.
+func TestDropBesideAnUncoveredPair(t *testing.T) {
+	t.Parallel()
+	subject := []uint64{uint64(switchNode)}
+	onOffLink := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1)), Cluster: ptr(onOff)}
+	levelLink := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1)), Cluster: ptr(level)}
+
+	// Level is bound and Missing; removing the OnOff link drops its grant.
+	s := state([]bindingdef.TargetStruct{onOffLink, levelLink}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))))
+	p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: ptr(onOff)})
+	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
+		t.Fatalf("removal beside a Missing pair: %+v %v, want the binding and the grant dropped", p, err)
+	}
+	if got := applied(t, s, p).ACL[lightNode].Entries; !reflect.DeepEqual(got, []acldef.AccessControlEntryStruct{administer()}) {
+		t.Errorf("ACL after the removal %+v, want the administrator's entry alone", got)
+	}
+
+	// The same grant with only the Missing Level binding is an orphan.
+	orphan := state([]bindingdef.TargetStruct{levelLink}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))))
+	f := link.Evaluate(orphan, source)
+	kinds := make([]link.FindingKind, 0, len(f))
+	for _, x := range f {
+		kinds = append(kinds, x.Kind)
+	}
+	if want := []link.FindingKind{link.Missing, link.Orphan}; !reflect.DeepEqual(kinds, want) {
+		t.Errorf("findings %v, want %v", kinds, want)
+	}
+
+	// Least privilege the other way: an endpoint-wide grant an OnOff link on
+	// endpoint 1 rests on stays when the endpoint-wide link is removed, even
+	// beside a Missing pair on endpoint 2.
+	ep2 := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(2)), Cluster: ptr(onOff)}
+	wideLink := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1))}
+	wide := state([]bindingdef.TargetStruct{wideLink, onOffLink, ep2}, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, nil)))
+	p, err = link.PlanRemoval(wide, link.Link{Source: source, Target: light})
+	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
+		t.Fatalf("removal of the endpoint-wide link beside a Missing pair: %+v %v, want its binding only", p, err)
+	}
+	if f := link.Evaluate(wide, source); slices.ContainsFunc(f, func(x link.Finding) bool { return x.Kind == link.Orphan }) {
+		t.Errorf("findings %+v, want no orphan: the OnOff link rests on the endpoint-wide grant", f)
+	}
+}
+
 // TestCovering (#834 acceptance): View and ProxyView do not cover; Operate,
 // Manage and Administer do; wildcard subjects and targets do; an entry
 // naming several subjects does; an endpoint-wide link is covered only by

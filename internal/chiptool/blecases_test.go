@@ -52,10 +52,15 @@ const bleCasesProbeMissing = 3
 
 // bleCase is one Python case of the leg and what it does on ours.
 type bleCase struct {
-	id     string   // TC-CNET-4.1
-	script string   // TC_CNET_4_1.py under /src/python_testing
-	args   []string // beyond the commissioning, network and PICS arguments
-	want   string   // bleCasePass, bleCaseSkips, bleCaseHarness or bleCaseDefect
+	id     string // TC-CNET-4.1
+	script string // TC_CNET_4_1.py under /src/python_testing
+	// args go beyond the commissioning, network and PICS arguments. A
+	// case whose CI arguments commission inside the test names
+	// --in-test-commissioning-method here, and the leg then leaves out
+	// --commissioning-method: with it chip's runner commissions first
+	// (matter/testing/runner.py:467-468 at 043d5633).
+	args []string
+	want string // bleCasePass, bleCaseSkips, bleCaseHarness or bleCaseDefect
 	// reason is the evidence of a case that does not pass, as
 	// docs/certifiability.md carries it.
 	reason string
@@ -78,8 +83,16 @@ const (
 // leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
 // the Ethernet one, F02, do not apply to a Wi-Fi node), except
-// TC_CNET_4_11_provisional.py, which needs a second access point and a TH
-// host with Wi-Fi (families_table_test.go, CNETWIFI 4.11.provisional). No other case at
+// TC_CNET_4_11_provisional.py, a (c) harness row of docs/certifiability.md
+// that the leg does not run: it moves the DUT between two access points on
+// distinct networks and has the TH re-associate its own Wi-Fi with them
+// (TC_CNET_4_11_provisional.py:1056-1108, connect_wifi_linux :406; on
+// Linux setup_class removes the LAN default route, :1018-1040, at
+// 043d5633), BLE covers only its step 0, and chip's wpa_supplicant mock has
+// one network (matter/testing/linux/wifi.py:896, :489); chip runs it in
+// Cirque with two APs (test_metadata.yaml:46-48). Running it would measure
+// the environment, not the node (families_table_test.go, CNETWIFI
+// 4.11.provisional). No other case at
 // the pin commissions over BLE: the DD and SC cases that discover over BLE
 // are manual YAML cases, and the Python DD cases read NFC or QR payloads.
 var bleCases = []bleCase{
@@ -89,8 +102,16 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.9", script: "TC_CNET_4_9.py", want: bleCasePass},
 	{id: "TC-CNET-4.15", script: "TC_CNET_4_15.py", want: bleCasePass},
 	{
-		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCaseHarness,
-		reason: "step 3 expects ConnectNetwork to a wrong SSID to fail; chip's wpa_supplicant mock ignores the network's arguments (AddNetwork returns its one network) and associates whatever is selected (SelectNetwork, matter/testing/linux/wifi.py:415-440 at 6170af84), so the join succeeds; all-clusters-app-ble fails at the same step",
+		// Expected to pass, not yet measured with the in-test
+		// commissioning. Its CI arguments commission in step 0 alone
+		// (TC_CNET_4_23.py:30, :335-340 at 043d5633): job 157048267035 (c4be64cbb)
+		// added --commissioning-method, so the runner commissioned the
+		// node onto Wi-Fi first, step 0's BLE discovery timed out on ours
+		// and on the control alike, and step 3's ConnectNetwork went over
+		// CASE on the Wi-Fi it takes down.
+		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCasePass,
+		args:   []string{"--in-test-commissioning-method", "ble-wifi"},
+		reason: "module gap, closed by the wpasupplicant driver's failure statuses: chip's wpa_supplicant mock validates the network's SSID and passphrase (AddNetwork stores them, matter/testing/linux/wifi.py:458-474 at 043d5633; a wrong SSID stays scanning, :489-498; a wrong passphrase disconnects with reason -23, :500-513); step 4 wants LastNetworkingStatus kNetworkNotFound (TC_CNET_4_23.py:392-394) and step 10 kAuthFailure or kOtherConnectionFailure (TC_CNET_4_23.py:440-445), which the driver reported as UnknownError until it mapped the join's failure as chip's Linux driver at 043d5633 does",
 	},
 	{id: "TC-CNET-4.25", script: "TC_CNET_4_25.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.26", script: "TC_CNET_4_26.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
@@ -196,8 +217,12 @@ func TestChipToolBLECases(t *testing.T) {
 			_ = exec.Command("docker", "rm", "-f", name).Run() //nolint:gosec,noctx // our own container
 		})
 		argv, readyLine := app(out)
-		caseArgs := slices.Concat([]string{
-			"--commissioning-method", "ble-wifi", "--ble-controller", "1",
+		method := []string{"--commissioning-method", "ble-wifi"}
+		if slices.Contains(args, "--in-test-commissioning-method") {
+			method = nil
+		}
+		caseArgs := slices.Concat(method, []string{
+			"--ble-controller", "1",
 			"--discriminator", "3840", "--passcode", "20202021",
 			"--wifi-ssid", "MatterAP", "--wifi-passphrase", bleWiFiPassphrase,
 			"--paa-trust-store-path", chipPAATrustStore,
@@ -268,11 +293,13 @@ func TestChipToolBLECases(t *testing.T) {
 			switch c.want {
 			case bleCasePass:
 				if !pass || skipped {
-					// The control tells ours from the environment.
-					clog, _, cready := run(t, c.script+"-control", script, args, control)
+					// The control tells ours from the environment; its own
+					// verdict lines and app tail say why it failed, so a
+					// failing control can be classified from the run.
+					clog, cappLog, cready := run(t, c.script+"-control", script, args, control)
 					_, cpass := parsePython(clog)
-					t.Errorf("%s does not pass on examples/ble-wifi-light (skipped itself: %v; control all-clusters-app-ble: ready %v, pass %v):\n%s\n--- the light ---\n%s",
-						c.id, skipped, cready, cpass, tail(log, 60), tail(appLog, 30))
+					t.Errorf("%s does not pass on examples/ble-wifi-light (skipped itself: %v; control all-clusters-app-ble: ready %v, pass %v):\n--- verdict lines ---\n%s\n--- tail ---\n%s\n--- the light ---\n%s\n--- the control's verdict lines ---\n%s\n--- the control app ---\n%s",
+						c.id, skipped, cready, cpass, verdictLines(log), tail(log, 60), tail(appLog, 30), verdictLines(clog), tail(cappLog, 30))
 				}
 			case bleCaseSkips:
 				if !skipped {

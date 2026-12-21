@@ -58,7 +58,8 @@
 #     release pull request reads its result on the base commit instead
 #     (long-on-base below), unless the pull request itself changes code.
 #     The groups are cut by measured duration so that no group outlasts the
-#     longest single case (TC-SU-2.2, about 19 min): the job a run waits for
+#     longest single case (TC-SU-2.2, about 31 min since connectedhomeip
+#     043d5633): the job a run waits for
 #     is the slowest group. A group an event does not run gets no job.
 #   - long-on-base: a release pull request that changes documentation only
 #     — `long`'s result on the pull request's base commit, or on an ancestor
@@ -333,13 +334,13 @@ jobs:
             "core-su=SU"
             "core-idm=IDM"
             "core-ace=ACE,ACL,OPCREDS,CGEN"
-            "core-rest=DESC,BINFO,BRBINFO,GRPKEY,DT,RR,SM,TIMESYNC,DLOG,ICDM,BDX,BIND,FLABEL,ULABEL,LCFG,LTIME,LUNIT,DGSW,DGETH,DGWIFI,ACT,PSCFG,ECOINFO,MESS"
+            "core-rest=DESC,BINFO,BRBINFO,GRPKEY,DT,RR,SM,TIMESYNC,TIMESYNCFULL,DLOG,ICDM,ICDB,BDX,BIND,FLABEL,ULABEL,LCFG,LTIME,LUNIT,DGSW,DGETH,DGWIFI,ACT,PSCFG,ECOINFO,MESS"
             "commissioning=SC,DA,DD,CNET,CNETWIFI,CGENTC,G,GC"
             "commissioning-cadmin=CADMIN"
-            "app-lights=OO,LVL,I,S,SWTCH,BOOL,BOOLCFG,OCC,TMP,RH,FLW,CDOCONC,CMOCONC,FLDCONC,NDOCONC,OZCONC,PMHCONC,RNCONC,TVOCCONC,AIRQUAL,PMICONC,PMKCONC,SOIL"
+            "app-lights=OO,LVL,I,S,SWTCH,BOOL,BOOLCFG,OCC,ILL,PRS,ACS,TMP,RH,FLW,CDOCONC,CMOCONC,FLDCONC,NDOCONC,OZCONC,PMHCONC,RNCONC,TVOCCONC,AIRQUAL,PMICONC,PMKCONC,SOIL"
             "app-lights-cc=CC"
             "app-appliances=DRLK,FAN,OPSTATE,VALCC,WNCV"
-            "app-appliances-rest=LWM,WASHERCTRL,DRYERCTRL,MOD,PCC,PS,RVCCLEANM,RVCOPSTATE,RVCRUNM,SMOKECO,TSTAT,HEPAFREMON,ACFREMON,CLCTRL,TCCM,TCTL,EPREF,EWATERHTR,WHM,MTRID,DISHALM,REFALM,OVENOPSTATE,OTCCM,MWOCTRL,MWOM,SEAR,CLDIM,TSUIC"
+            "app-appliances-rest=LWM,WASHERCTRL,DRYERCTRL,MOD,PCC,PS,RVCCLEANM,RVCOPSTATE,RVCRUNM,SMOKECO,TSTAT,TSTATMSCH,HEPAFREMON,ACFREMON,CLCTRL,TCCM,TCTL,EPREF,EWATERHTR,WHM,MTRID,DISHALM,REFALM,OVENOPSTATE,OTCCM,MWOCTRL,MWOM,SEAR,CLDIM,TSUIC,DISHM,WIFINM"
             "app-energy=DEM,DEMM,EEVSE,EEVSEM,SETRF,COMMTR,EGC,SEPR,EEM,EPM,PWRTL"
             "app-media=ALOGIN,APBSC,APPLAUNCHER,APPOBSERVER,AUDIOOUTPUT,CHANNEL,CONTENTLAUNCHER,KEYPADINPUT,LOWPOWER,MEDIAINPUT,MEDIAPLAYBACK,TGTNAV,WAKEONLAN"
             "app-tls=TLSCERT,TLSCLIENT"

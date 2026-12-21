@@ -54,7 +54,7 @@ func findByKey(devices []node.BridgedDevice, key device.StringKey) (datatype.End
 }
 
 // attachNodeProviders points PowerSourceConfiguration's Sources at the EV
-// charger's PowerSource endpoint, the demo actions at the desk lamp's and
+// charger's PowerSource endpoint (and the root's battery under --camera-sim), the demo actions at the desk lamp's and
 // the fleet's endpoint lookup at the live topology. Attached after Start,
 // as the PartsList providers are.
 func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerSourceConfigurationServer, f *fleet) {
@@ -62,11 +62,17 @@ func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerS
 	f.endpointOf = resolve
 	actions := f.actions
 	if pscfg != nil {
+		rootBattery := f.rootBattery
 		pscfg.SetSourcesProvider(func(context.Context) []datatype.EndpointNumber {
+			var sources []datatype.EndpointNumber
 			if id, ok := resolve(evsePowerKey); ok {
-				return []datatype.EndpointNumber{id}
+				sources = append(sources, id)
 			}
-			return nil
+			if rootBattery {
+				// --camera-sim's root battery (fleet_cert.go).
+				sources = append(sources, 0)
+			}
+			return sources
 		})
 	}
 	if actions != nil {

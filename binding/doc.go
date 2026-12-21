@@ -3,7 +3,7 @@
 
 // Package binding resolves the entries of the node's Binding servers into
 // the peers they direct: matter.js's BindingManager
-// (packages/node/src/behaviors/binding/BindingManager.ts at 0ceb202d), the
+// (packages/node/src/behaviors/binding/BindingManager.ts at effbe2151), the
 // node-scoped service its BindingServer registers every entry with.
 //
 // A controller writes a Binding entry on one of our endpoints — "talk to
@@ -24,13 +24,13 @@
 //
 // The host observes the outcome with [Manager.OnEstablished] and
 // [Manager.OnRemoved]. Entries stay dormant — no peer, no CASE session —
-// until something observes OnEstablished (BindingManager.ts:385-438).
+// until something observes OnEstablished (BindingManager.ts:369-422).
 //
 // An entry the manager cannot use is dropped with a warning whose reason
 // attribute is matter.js's message, verbatim; the write that brought it
 // already succeeded. The manager never closes a CASE session when a
 // binding goes: matter.js's reference counts of bound peers have no
-// consumer (BindingManager.ts:656-677) and are not ported. A peer the
+// consumer (BindingManager.ts:640-661) and are not ported. A peer the
 // manager itself created for an entry — the [Peers] set held none for the
 // node — is released each time the last entry naming the node goes: the
 // entries' Connect calls end, then its connection process stops; the peer

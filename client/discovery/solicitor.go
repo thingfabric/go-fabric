@@ -387,13 +387,22 @@ func (s *Solicitor) emit() {
 		return
 	}
 	// A query too large for one message is split as matter.js's
-	// MdnsSocket.send splits it (mdns.PackDNSQueries).
+	// MdnsSocket.send splits it (mdns.PackDNSQueries), and every message
+	// is sent, also after one failed: the first failure is the Warn, a
+	// later one is logged at Debug (MdnsSocket.ts:125, :400-413 at
+	// effbe2151).
 	msgs, err := mdns.PackDNSQueries(questions, answers)
-	for _, msg := range msgs {
-		if err != nil || s.names.conn == nil {
-			break
+	if err == nil && s.names.conn != nil {
+		for _, msg := range msgs {
+			sendErr := s.names.conn.Send(msg)
+			switch {
+			case sendErr == nil:
+			case err == nil:
+				err = sendErr
+			default:
+				s.names.logger.Debug("matter.discovery.solicit", slog.Any("err", sendErr))
+			}
 		}
-		err = s.names.conn.Send(msg)
 	}
 	if err != nil {
 		s.names.logger.Warn("matter.discovery.solicit", slog.Any("err", err))

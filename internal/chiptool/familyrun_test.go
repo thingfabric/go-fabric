@@ -114,11 +114,17 @@ var daemonVariants = map[string][]string{
 	// The camera's PushAvStreamTransport reaches its TLS endpoints
 	// through the root's TLS clusters (node.Config.TLS), as chip's
 	// camera-app serves both on its root (camera-app.matter endpoint 0).
-	variantCamera:      {"--camera-sim", "--tls-sim"},
-	variantJointFabric: {"--jointfabric-sim"},
-	variantMessages:    {"--media-messages"},
-	variantThread:      {"--otbr", otbrURL},
-	variantTC:          {"--tc-required"},
+	variantCamera:       {"--camera-sim", "--tls-sim"},
+	variantJointFabric:  {"--jointfabric-sim"},
+	variantThread:       {"--otbr", otbrURL},
+	variantTC:           {"--tc-required"},
+	variantTimeSyncFull: {"--timesync-full"},
+	// The cadence of the ICDB cases' lit-icd app (TC_ICDB_1_1.py:21-44 at
+	// 043d5633: --icdIdleModeDuration 10 --icdActiveModeDurationMs 10000);
+	// the ICDM cases start it without, and read only bounds the two
+	// values meet (TC_ICDM_2_1.py:149-191, :286-294).
+	variantICD:                 {"--icd-lit", "--icd-idle-mode-duration", "10", "--icd-active-mode-duration-ms", "10000"},
+	variantThermostatSchedules: {"--thermostat-schedules"},
 }
 
 // otbrURL is the virtual OTBR agent's REST API the thread variant's daemon
@@ -456,7 +462,7 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 				c.PICS = pics
 			}
 		}
-		t.Run(c.Name, func(t *testing.T) {
+		ok := t.Run(c.Name, func(t *testing.T) {
 			if c.Kind == "manual" {
 				if _, ok := goCertCases[c.ID]; ok {
 					t.Skipf("a manual case of the CHIP harness, run by the Go-TH leg instead (TestGoCertificationCases, %s)", goCertEnv)
@@ -517,6 +523,13 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			}
 			t.Logf("%s: %s", c.ID, time.Since(start).Round(100*time.Millisecond))
 		})
+		// An update run records what failed: the case then neither keeps an
+		// older pass nor passes on a Go-TH port of its id.
+		if !ok {
+			goldenMu.Lock()
+			failUpdates[c.ID] = reachedCounts[c.ID]
+			goldenMu.Unlock()
+		}
 	}
 }
 
@@ -650,7 +663,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	skipNotApplicable(t, c, id, ep)
 	runUnchosen(t, c, id)
 	work := newCaseWork(t, h)
-	if !fam.uncommissioned[c.Name] {
+	if !fam.uncommissioned[c.Name] && !c.StartUncommissioned {
 		restoreSnapshot(t, commissionedSnapshot(ctx, t, h, bin, flags, "py"), work)
 	}
 	br := startBridgeWith(t, bin, flags, bridgeOptions{
@@ -697,11 +710,25 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		// No provider and no provider store from an earlier case may be
 		// left when this one starts (see otaCleanupCommand).
 		_, _ = h.exec(ctx, otaCleanupCommand()...)
+		// TC-SU-2.5 looks for the downloaded image itself.
+		if out, err := h.exec(ctx, otaDownloadLinkCommand(work)...); err != nil {
+			t.Fatalf("%s: link the daemon's OTA download directory: %v\n%s", id, err, out)
+		}
 	}
 	// A factory-fresh case whose descriptor supplies the onboarding code
 	// (TC-SC-7.1) commissions in its own steps; one without (TC-ACL-2.6)
 	// has the runner commission it in its commissioning step.
-	if fam.uncommissioned[c.Name] && !fam.labPath[c.Name] && !slices.Contains(args, "--qr-code") && !slices.Contains(args, "--manual-code") {
+	// A case the descriptor marks StartUncommissioned commissions in its
+	// setup_class and is handed the setup code alone; a runner commissioning
+	// first would close the window it opens PASE on (matter.js
+	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151;
+	// chip's runner commissions first only for --commissioning-method,
+	// matter/testing/runner.py:467-468 at 043d5633).
+	hasSetupCode := slices.Contains(args, "--qr-code") || slices.Contains(args, "--manual-code")
+	switch {
+	case c.StartUncommissioned && !hasSetupCode:
+		args = append(args, "--qr-code", br.info.qrCode)
+	case fam.uncommissioned[c.Name] && !fam.labPath[c.Name] && !hasSetupCode:
 		args = append(args, "--commissioning-method", "on-network", "--qr-code", br.info.qrCode)
 		args = append(args, tcCommissioningArgs("py")...)
 	}
@@ -734,6 +761,9 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		saveOtaProviderLogs(t, h, otaCaseClass(fam.name, c.Name), id)
 	}
 	counts, pass := parsePython(out)
+	goldenMu.Lock()
+	reachedCounts[id] = counts
+	goldenMu.Unlock()
 	logFile := saveCaseLog(id, out)
 	if g, ok := fam.gapFor(c.Name); ok && g.selfSkip {
 		if counts.Tests != 0 || counts.TestsSkipped == 0 {
@@ -775,7 +805,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 func runYamlCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, c.ID, ep)
-	if fam.uncommissioned[c.Name] {
+	if fam.uncommissioned[c.Name] || c.StartUncommissioned {
 		t.Fatalf("%s: uncommissioned YAML cases are not supported by this runner", c.ID)
 	}
 	work := newCaseWork(t, h)

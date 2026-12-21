@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -42,7 +43,11 @@ func TestUpdateNOCDropsResumptionRecordsParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := &Node{st: st, logger: logger, caseIDs: newCaseIdentities(logger, nil), br: br}
+	gm, err := groups.NewManager(st, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &Node{st: st, logger: logger, caseIDs: newCaseIdentities(logger, nil), br: br, groups: gm}
 
 	n.fabricUpdated(ctx, idx)
 

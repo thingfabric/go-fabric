@@ -107,7 +107,6 @@ type Sender struct {
 	key         []byte
 	privacyKey  []byte
 	address     net.IP
-	nodeID      datatype.NodeID
 }
 
 // FabricIndex is the fabric the sender sends on.
@@ -126,9 +125,28 @@ func (s *Sender) KeySetID() uint16 { return s.keySetID }
 // Address is the IPv6 multicast address the sender sends to (port 5540).
 func (s *Sender) Address() net.IP { return slices.Clone(s.address) }
 
-// NodeID is this node's node id on the fabric: the source node id of the
-// messages.
-func (s *Sender) NodeID() datatype.NodeID { return s.nodeID }
+// NodeID is this node's node id on the fabric as the manager holds it
+// now: the source node id of the next message. An UpdateNOC with another
+// node id moves it once the node id is re-read ([Manager.ReloadNodeID]); 0 when
+// the fabric is gone. Mirrors matter.js GroupSession, whose nodeId is
+// read from the fabric the manager resolves on every access
+// (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at
+// effbe2151).
+func (s *Sender) NodeID() datatype.NodeID {
+	id, _ := s.liveNodeID()
+	return id
+}
+
+// liveNodeID reads the fabric's node id under the manager's read lock.
+func (s *Sender) liveNodeID() (datatype.NodeID, error) {
+	s.m.mu.RLock()
+	defer s.m.mu.RUnlock()
+	f, ok := s.m.fabrics[s.fabricIndex]
+	if !ok {
+		return 0, fmt.Errorf("%w: %d", ErrNoFabric, s.fabricIndex)
+	}
+	return f.nodeID, nil
+}
 
 // currentKey selects the key a sender uses for groupID: the key set
 // GroupKeyMap maps the group to, and of it the epoch key with the latest
@@ -210,7 +228,7 @@ func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 		m.mu.RUnlock()
 		return nil, err
 	}
-	address, nodeID := f.multicastAddress(groupID), f.nodeID
+	address := f.multicastAddress(groupID)
 	m.mu.RUnlock()
 
 	key := senderKey{fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, key: hex.EncodeToString(ek.key)}
@@ -230,7 +248,7 @@ func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	}
 	s := &Sender{
 		m: m, fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, keySetID: keySetID,
-		key: slices.Clone(ek.key), privacyKey: slices.Clone(ek.privacy), address: address, nodeID: nodeID,
+		key: slices.Clone(ek.key), privacyKey: slices.Clone(ek.privacy), address: address,
 	}
 	m.senders[key] = s
 	m.logger.Debug("matter.groups.sender_created",
@@ -348,9 +366,13 @@ func (s *Sender) seal(ctx context.Context, payload []byte, protocol uint16, opco
 // encode frames, seals and obfuscates one group message with the given
 // message counter and exchange id.
 func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.ExchangeID, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
+	nodeID, err := s.liveNodeID()
+	if err != nil {
+		return nil, err
+	}
 	hdr := message.Header{
 		SessionID: s.sessionID, MessageCounter: messageID,
-		HasSourceNodeID: true, SourceNodeID: uint64(s.nodeID),
+		HasSourceNodeID: true, SourceNodeID: uint64(nodeID),
 		DestSize: message.DestGroup, DestGroupID: uint16(s.groupID),
 		SessionType: message.SessionGroup, Privacy: true,
 	}
@@ -360,7 +382,7 @@ func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.E
 		return nil, err
 	}
 	plain = append(plain, payload...)
-	headerBytes, ciphertext, err := channel.EncryptGroup(s.key, s.nodeID, hdr, plain)
+	headerBytes, ciphertext, err := channel.EncryptGroup(s.key, nodeID, hdr, plain)
 	if err != nil {
 		return nil, err
 	}

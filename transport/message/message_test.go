@@ -661,3 +661,25 @@ func TestUnmarshalHeaderEdges(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFixedHeader: the rules of the first four header bytes, which a
+// group receiver applies before any key (groups Decode).
+func TestCheckFixedHeader(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		buf  []byte
+		want error
+	}{
+		{"short", []byte{0x06, 0x01, 0x00}, ErrTruncated},
+		{"group", []byte{0x06, 0x01, 0x00, 0x01}, nil},
+		{"group to a node", []byte{0x05, 0x01, 0x00, 0x01}, ErrGroupSessionHeader},
+		{"group without source", []byte{0x02, 0x01, 0x00, 0x01}, ErrGroupSessionHeader},
+		{"group control", []byte{0x06, 0x01, 0x00, 0x41}, ErrControlMessage},
+		{"version 1", []byte{0x16, 0x01, 0x00, 0x01}, ErrUnsupportedVersion},
+	} {
+		if err := CheckFixedHeader(tc.buf); !errors.Is(err, tc.want) || (tc.want == nil) != (err == nil) {
+			t.Errorf("%s: CheckFixedHeader = %v, want %v", tc.name, err, tc.want)
+		}
+	}
+}

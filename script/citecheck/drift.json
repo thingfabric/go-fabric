@@ -45,60 +45,6 @@
     "occurrences": 3
   },
   {
-    "file": "binding/manager.go",
-    "line": 79,
-    "citation": "BindingManager.ts:333",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "forAddress",
-    "nearest": 317,
-    "occurrences": 2
-  },
-  {
-    "file": "binding/manager.go",
-    "line": 512,
-    "citation": "BindingManager.ts:147-157",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "sourceEndpoint",
-    "nearest": 120,
-    "occurrences": 5
-  },
-  {
-    "file": "binding/manager.go",
-    "line": 591,
-    "citation": "BindingManager.ts:513-520",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "#scheduleGroupRecheck",
-    "nearest": 497,
-    "occurrences": 2
-  },
-  {
-    "file": "binding/resolve.go",
-    "line": 68,
-    "citation": "BindingManager.ts:255-353",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "#resolveAndEmit",
-    "nearest": 239,
-    "occurrences": 5
-  },
-  {
-    "file": "binding/resolve.go",
-    "line": 333,
-    "citation": "BindingManager.ts:585-627",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "#establishClientKind",
-    "nearest": 569,
-    "occurrences": 2
-  },
-  {
-    "file": "binding/resolve.go",
-    "line": 385,
-    "citation": "BindingManager.ts:629-643",
-    "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
-    "identifier": "#clearPending",
-    "nearest": 613,
-    "occurrences": 3
-  },
-  {
     "file": "ble/bluez/central_linux.go",
     "line": 498,
     "citation": "NobleBleChannel.ts:299-440",
@@ -284,7 +230,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 672,
+    "line": 674,
     "citation": "InteractionMessenger.ts:432-461",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db91886c",
@@ -294,7 +240,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 754,
+    "line": 756,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "db91886c",
@@ -1209,20 +1155,12 @@
   {
     "file": "cluster/core/groupcast.go",
     "line": 581,
-    "citation": "GroupcastServer.ts:268-277",
+    "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 45,
     "occurrences": 4
-  },
-  {
-    "file": "cluster/core/groupcast.go",
-    "line": 709,
-    "citation": "GroupcastServer.ts:269",
-    "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
-    "identifier": "retainedSenderOnly",
-    "nearest": 341,
-    "occurrences": 6
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
@@ -2436,7 +2374,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 591,
+    "line": 607,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "identifier": "CanConsent",
@@ -2553,7 +2491,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 178,
+    "line": 196,
     "citation": "SessionManager.ts:712-744",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "groupSessionForAddress",
@@ -2562,7 +2500,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 259,
+    "line": 277,
     "citation": "GroupSession.ts:104-105",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "addSession",
@@ -2571,7 +2509,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 275,
+    "line": 293,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:729-743",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2580,7 +2518,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 302,
+    "line": 320,
     "citation": "GroupSession.ts:173-179",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "usePrivacy",
@@ -2589,7 +2527,7 @@
   },
   {
     "file": "groups/sender_test.go",
-    "line": 346,
+    "line": 348,
     "citation": "ExchangeManager.ts:736-741",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2837,7 +2775,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 348,
+    "line": 360,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "db91886c",
@@ -2885,7 +2823,7 @@
   },
   {
     "file": "node/resumption_update_internal_parity_matterjs_test.go",
-    "line": 24,
+    "line": 25,
     "citation": "SessionManager.ts:537",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecordsForFabric",
@@ -2894,7 +2832,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 759,
+    "line": 795,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db91886c",
@@ -2923,7 +2861,7 @@
   },
   {
     "file": "script/clustergen/relaxed.go",
-    "line": 199,
+    "line": 209,
     "citation": "ThermostatServer.ts:1367-1375",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetWriteRequest",

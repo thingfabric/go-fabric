@@ -65,6 +65,23 @@ What it means here (Fable's verdicts: `notes/reads/2026-12-21-chip-043d5633-fact
   it (51), and 32 mentions of chip files gone at 043d5633 carry it explicitly. `script/citecheck/summary.md`'s
   off-harness count is that set.
 
+Since then (certification wave, 2026-12-21, `notes/briefs/certification-wave-2026-12.md`; the bullets above
+stand as written at the lift):
+
+- TC-SU-2.2 and TC-SU-2.5 are no longer kept at matter.js (owner W1b): the requestor holds the BDX idle window
+  (`BD-Spec-OTARequestor-BDXIdleTimeOut`, ADR 0037) and applies no image without the provider's Proceed
+  (`BD-Matter-OTARequestor-NoApplyWithoutProceed`). The run passed the steps concerned (2.2 step 4, 2.5 step 2)
+  and failed 2.2 at step 6 (the reason of a failed query, now `BD-Spec-OTARequestor-QueryFailureReason`) and 2.5
+  at step 3 (chip's `/tmp/test.bin`, now a case edit); both cases pass
+  in run 50897324818.
+- TC-TLSCERT-2.2 and 2.9 follow the specification (`BD-Spec-TlsCertificateManagement-LargeMessageFields`) and pass.
+- TC-IDM-10.5, whose re-read this lift owed, was read at 043d5633; Messages is back on the default player and the case passes.
+- The Wi-Fi driver's failure statuses and its 30 s connect deadline follow 043d5633; TC-CNET-4.23 over BLE passes in run 50886669957.
+- Fixture runs 50838531641 (every group; `long` moved nothing) and 50879775811 (TIMESYNCFULL, ICDB, FAN, OVENOPSTATE,
+  TSTATMSCH, WEBRTCP). Both ended red; WEBRTCP/2.11 passes with a case edit in run 50886669957.
+- `make cite-check` resolves chip citations at the harness commit and holds what it found by ratchet: 303 hard
+  errors, 112 drifted. Their repair is the next wave's.
+
 ## db91886c → effbe2151 (2026-12-20, owner "setz den Pin-Lift vollständig um")
 
 94 commits; 56 skipped (11 `[CHIP BUILD]`, 7 version bumps, 10 dependency bumps, the release #5160, the changelog #5159, 12 `ci:` commits, the docs #5111, `matter-shell` #5141, and the test-infrastructure commits fact note C classifies n/a), 38 classified. The trigger was the weekly `ahead-markers` job, red since 2026-12-07 on five rows. The verdicts are three Fable fact notes, read-only (`notes/reads/2026-12-20-pin-effbe215-fact-A-protocol.md`, `-fact-B-device.md`, `-fact-C-harness.md`), matter.js read at effbe2151, the old side with `git show db91886c:`, connectedhomeip at the harness commit 6170af84 where a row names it; the implementers' own reads beyond the notes were read again by Fable before the merge (security paths, the protocol, BDX/OTA and device-rest units) or are listed in the wave plan (`notes/briefs/pin-lift-effbe215.md`). One combined pull request, as at the last lift.
@@ -104,6 +121,11 @@ Classified, by area (the units of the wave plan; each "gap" closed in this lift)
 - Two reference statements that did not hold at either pin were corrected: PWRTL/2.2 and CNET (`families_table_test.go`, `docs/certifiability.md`).
 
 Citations: `make cite-check` — no hard error after the lift's fixes. The labels `at db91886c` were relabelled `at effbe2151` by script in every Go file whose every citation and file mention labelled db91886c binds a matter.js file byte-identical between the pins (decision 309's rule, at file granularity; 793 labels), generated files from their generators; a file with a bare line part bound to no file, or a citation of a changed file, keeps db91886c, which stays checked at db91886c. The citations the pin's move left drifting were re-ranged or relabelled db91886c where the behaviour moved. The matter.js test register (`make testparity-snapshot`): 49 test files changed, 10 new; every case the units ported is mapped, the rest stay `missing` with the unit named. Certification cases: no `TC-*.test.ts` added, removed or modified under `support/chip-testing/test/cert`; `matterjs-cert-cases.json` moves its `commit`.
+
+Since then (certification wave, 2026-12-21): the test register moved from 183 ported, 1152 missing cases, 803
+left and 6 planned files to 188, 859, 880 and 2 (`script/testparity/register_test.go`). The ports found one gap that
+stays open, F-effbe2151-1 (LevelControl's OnOffTransitionTime and DefaultMoveRate, `matter_behaviour_findings.md`).
+The `binding/` and `groupcast.go` citations of `BindingManager.ts` and `GroupcastServer.ts` are at effbe2151.
 
 ## b25ed960 → db91886c (2026-11-27, review II phase 9)
 

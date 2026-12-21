@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -175,7 +176,7 @@ const (
 	outcomeApplyPrepared
 )
 
-// queryForUpdate mirrors #queryForUpdate (:584-642).
+// queryForUpdate mirrors #queryForUpdate (:591-651).
 func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	r.mu.Lock()
 	applying := r.state == otadef.UpdateStateApplying
@@ -185,19 +186,12 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 		return
 	}
 
-	// :591-610: a valid file already downloaded is applied without asking.
-	path := r.downloadPath()
-	if _, err := os.Stat(path); err == nil {
-		header, verr := r.validateUpdateFile(nil)
-		if verr != nil {
-			r.logger.InfoContext(ctx, "matter.ota.file_invalid", slog.Any("err", verr))
-			_ = os.Remove(path)
-		} else {
-			r.logger.InfoContext(ctx, "matter.ota.file_ready", slog.Uint64("version", uint64(header.SoftwareVersion)))
-			r.prepareApplyUpdate(ctx, header.SoftwareVersion, path, nil, nil)
-			return
-		}
-	}
+	// matter.js applies a valid file already downloaded without asking a
+	// provider (:600-618 at effbe2151); this requestor never applies an
+	// image without the provider's Proceed (BD-Matter-OTARequestor-
+	// NoApplyWithoutProceed): a file left over is dropped and the update
+	// asked for again.
+	r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
 
 	r.mu.Lock()
 	r.progress = nil
@@ -216,13 +210,17 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 
 	r.updateState(ctx, otadef.UpdateStateQuerying, otadef.ChangeReasonSuccess, nil)
 
-	outcome := outcomeFinished
+	outcome, reason := outcomeFinished, otadef.ChangeReasonSuccess
 	sess, err := r.connect(ctx, *provider)
 	if err == nil {
 		outcome, err = r.queryOtaProvider(ctx, sess, *provider)
 	}
 	if err != nil {
-		// :632-637: handled as no update available.
+		// :641-646 at effbe2151: handled as no update available, but
+		// reported for what it is — matter.js returns to Idle with reason
+		// Success (:648-650), this requestor with Failure
+		// (BD-Spec-OTARequestor-QueryFailureReason).
+		reason = otadef.ChangeReasonFailure
 		r.logger.WarnContext(ctx, "matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
 		r.signal(pairsignal.Event{
 			Kind: pairsignal.OTARequestorQuery, FabricIndex: uint8(provider.FabricIndex), PeerNodeID: uint64(provider.ProviderNodeId),
@@ -231,7 +229,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 		r.markActiveOtaProviderNoUpdate(ctx, *provider)
 	}
 	if outcome == outcomeFinished {
-		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
+		r.resetStateToIdle(ctx, reason)
 	}
 }
 
@@ -370,7 +368,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 }
 
 // sleep waits d unless ctx ends first (matter.js Time.sleep with the
-// cancellable internal.updateDelayPromise, :807-812, :1307).
+// cancellable internal.updateDelayPromise, :816-821, :1351).
 func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration) error {
 	done := make(chan struct{})
 	stop := r.clock.AfterFunc(d, func() { close(done) })
@@ -409,7 +407,11 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 	}
 	r.signal(applied)
 	if err != nil {
+		// matter.js keeps the file (:795-798 at effbe2151) and applies it at
+		// the next query; this requestor drops it, so the next query asks
+		// and downloads again (BD-Matter-OTARequestor-NoApplyWithoutProceed).
 		r.logger.InfoContext(ctx, "matter.ota.apply_request_failed", slog.Any("err", err))
+		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -431,6 +433,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 	case provdef.ApplyUpdateActionProceed:
 	default:
 		r.logger.InfoContext(ctx, "matter.ota.apply_action_unknown", slog.Int("action", int(resp.Action)))
+		r.dropDownloadedImage(ctx, "matter.ota.file_dropped")
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return false
 	}
@@ -498,7 +501,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 	var rejected *otaFetchRejected
 	if errors.As(err, &rejected) {
 		// fetch rejects with a TypeError, no MatterError: MatterError.accept
-		// rethrows it (:925) to #queryForUpdate's handler (:632-637), which
+		// rethrows it (:934) to #queryForUpdate's handler (:641-646), which
 		// treats the provider as having no update.
 		return outcomeFinished, err
 	}
@@ -508,7 +511,13 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 		if errors.As(err, &de) {
 			r.emitDownloadErrorEvent(ctx, details.softwareVersion, de.bytesTransferred, de.code)
 		}
-		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
+		reason := otadef.ChangeReasonFailure
+		if de != nil && de.timedOut {
+			// BD-Spec-OTARequestor-BDXIdleTimeOut: a transfer the
+			// provider stopped answering ends in TimeOut, not Failure.
+			reason = otadef.ChangeReasonTimeOut
+		}
+		r.resetStateToIdle(ctx, reason)
 		if err := os.Remove(r.downloadPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 			r.logger.WarnContext(ctx, "matter.ota.partial_delete_failed", slog.Any("err", err))
 		}
@@ -545,6 +554,9 @@ type otaDownloadError struct {
 	msg              string
 	bytesTransferred uint64
 	cause            error
+	// timedOut: the provider stopped answering and the BDX idle window
+	// ran out before the attempts did (BD-Spec-OTARequestor-BDXIdleTimeOut).
+	timedOut bool
 }
 
 func (e *otaDownloadError) Error() string {
@@ -768,24 +780,67 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // larger than MaxDownloadSize — this node's own BDX LengthTooLarge, which
 // it reports to the provider — fails the same way on every attempt and
 // ends them at once (:1007-1010); a provider's status, LengthTooLarge too,
-// is retried. The last failure becomes an otaDownloadError with this
-// node's BDX status code, the provider's protocol status, or no code for
-// any other error, and with the bytes the attempt transferred
+// is retried at once. The last failure becomes an otaDownloadError with
+// this node's BDX status code, the provider's protocol status, or no code
+// for any other error, and with the bytes the attempt transferred
 // (:1011-1026).
+//
+// One departure, BD-Spec-OTARequestor-BDXIdleTimeOut (Core §11.20.3.5,
+// the BDX idle time-out of no less than five minutes; ADR 0037): matter.js
+// gives up after the third attempt whatever ended it (:1007-1027), so a
+// provider that stops answering costs the transfer in the time three
+// unacknowledged messages take. Here the idle window
+// ([bdx.TransferIdleTimeout]) opens at the first attempt that ends with the
+// provider silent — no BDX status from either side, no local storage
+// failure, the context still live — after the last block received, and a
+// block or a provider status received later closes it again. Inside it the next attempt waits
+// for its share of the window: the second half the window after it
+// opened, the third the whole window. A silent last attempt waits out what
+// is left of the window and then gives up with the idle time-out, reported
+// as TimeOut; its DownloadError counts the bytes of the attempt that last
+// received a block. The window is measured on the clock's monotonic
+// reading, and no wait is longer than the window.
 func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) error {
+	// heard is the monotonic reading of the last block received; silentSince
+	// that of the silent failure that opened the window, -1 while it is closed.
+	var heard atomic.Int64
+	heard.Store(int64(r.clock.Monotonic()))
+	silentSince := int64(-1)
+	var heardBytes uint64 // the bytes of the attempt that last received a block
+	// waitUntil sleeps until the window's offset d, at most the window.
+	waitUntil := func(d time.Duration) error {
+		wait := min(time.Duration(silentSince)+d-r.clock.Monotonic(), bdx.TransferIdleTimeout)
+		if wait <= 0 {
+			return nil
+		}
+		return r.sleep(ctx, wait)
+	}
 	for attempt := 1; ; attempt++ {
 		zero := uint8(0)
 		r.setProgress(ctx, &zero)
-		transferred, err := r.bdxAttempt(ctx, sess, fd)
+		transferred, err := r.bdxAttempt(ctx, sess, fd, func() { heard.Store(int64(r.clock.Monotonic())) })
 		if err == nil {
 			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "finished"})
 			return nil
+		}
+		if transferred > 0 {
+			heardBytes = transferred
 		}
 		r.logger.InfoContext(ctx, "matter.ota.bdx_attempt_failed", slog.Int("attempt", attempt), slog.Any("err", err))
 		r.signalDownload(attempt, err)
 		own, isOwn := bdx.AsError(err)
 		exceedsMaxDownloadSize := isOwn && own.Code == bdx.StatusLengthTooLarge
-		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || exceedsMaxDownloadSize {
+		silent := ctx.Err() == nil && otaProviderSilent(err)
+		var spoke *bdx.StatusResponseError
+		if errors.As(err, &spoke) {
+			// The provider answered with a status: it is not silent, so a
+			// later silence opens a window of its own.
+			silentSince = -1
+		}
+		if silent && (silentSince < 0 || heard.Load() > silentSince) {
+			silentSince = int64(r.clock.Monotonic())
+		}
+		failed := func(timedOut bool) error {
 			var code *int64
 			var sre *bdx.StatusResponseError
 			switch {
@@ -794,14 +849,47 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 			case errors.As(err, &sre):
 				code = otaCode(int64(sre.ProtocolStatus))
 			}
-			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: transferred, cause: err}
+			bytes := transferred
+			if timedOut && heardBytes > 0 {
+				bytes = heardBytes
+			}
+			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: bytes, cause: err, timedOut: timedOut}
+		}
+		if silent {
+			// Attempt n+1 starts n/(attempts-1) of the window after it
+			// opened; the last waits out the window, then gives up.
+			share := bdx.TransferIdleTimeout * time.Duration(min(attempt, otaBdxDownloadAttempts-1)) / (otaBdxDownloadAttempts - 1)
+			if waitUntil(share) != nil {
+				return failed(false)
+			}
+			if attempt < otaBdxDownloadAttempts {
+				continue
+			}
+			return failed(true)
+		}
+		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || exceedsMaxDownloadSize {
+			return failed(false)
 		}
 	}
 }
 
+// otaProviderSilent reports whether a failed BDX attempt ended because the
+// provider did not answer: neither side's BDX status (the provider spoke;
+// this node refused), nor this node's storage failing, but the transport or
+// the wait for the provider's next message.
+func otaProviderSilent(err error) bool {
+	if _, own := bdx.AsError(err); own {
+		return false
+	}
+	var sre *bdx.StatusResponseError
+	var pe *fs.PathError
+	return !errors.As(err, &sre) && !errors.As(err, &pe)
+}
+
 // bdxAttempt is one attempt of handleBdxDownload; it returns the bytes the
 // transfer moved, also when it failed (BdxSession.transferredBytes).
-func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) (uint64, error) {
+// heard runs on every block the provider sends.
+func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator, heard func()) (uint64, error) {
 	ex, err := sess.OpenExchange(ctx)
 	if err != nil {
 		return 0, err
@@ -813,7 +901,10 @@ func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaPro
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
 		MaxBlockSize:           bdxMaxBlockSize(ex),
 		MaxTransferSize:        uint64(r.cfg.MaxDownloadSize), //nolint:gosec // positive, defaulted in the constructor
-		Progress:               func(pctx context.Context, n uint64, total *uint64) { r.updateProgress(pctx, n, total) },
+		Progress: func(pctx context.Context, n uint64, total *uint64) {
+			heard()
+			r.updateProgress(pctx, n, total)
+		},
 	})
 	return res.Transferred, err
 }
@@ -1012,6 +1103,20 @@ func changeReasonName(r otadef.ChangeReasonEnum) string {
 		return "unknown"
 	}
 	return "unknown"
+}
+
+// dropDownloadedImage deletes the downloaded image, if there is one: an
+// image the provider has not released with Proceed is never applied
+// (BD-Matter-OTARequestor-NoApplyWithoutProceed). msg is logged when a
+// file was there.
+func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context, msg string) {
+	err := os.Remove(r.downloadPath())
+	switch {
+	case err == nil:
+		r.logger.InfoContext(ctx, msg)
+	case !errors.Is(err, os.ErrNotExist):
+		r.logger.WarnContext(ctx, "matter.ota.file_delete_failed", slog.Any("err", err))
+	}
 }
 
 // prepareApplyUpdate mirrors #prepareApplyUpdate (:1240-1260): the update

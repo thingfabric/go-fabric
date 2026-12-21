@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"net"
+
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -37,6 +39,24 @@ import (
 // context carries the values it read (RemoteActorContext.ts:207, :211); a
 // step that finds none reads the zero subject and refuses.
 func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered bool) contract.Subject {
+	return b.sessionSubjectOn(sessionID, fabricFiltered, nil)
+}
+
+// sessionSubjectOn is [Bridge.sessionSubject] for a request that came on
+// route: LargeMessage states whether the route carries Large Messages
+// ([routeCarriesLargeMessages]) — the fact a server whose read answer
+// depends on the transport reads (TlsCertificateManagement's certificate
+// fields, Core §14.4.5.2). A nil route states false.
+func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered bool, route net.Addr) contract.Subject {
+	s := b.describedSubject(sessionID, fabricFiltered)
+	if s.AuthMode != datatype.AuthModeNone {
+		s.LargeMessage = routeCarriesLargeMessages(route)
+	}
+	return s
+}
+
+// describedSubject is the subject the session descriptor resolves to.
+func (b *Bridge) describedSubject(sessionID datatype.SessionID, fabricFiltered bool) contract.Subject {
 	d, ok := b.describeSession(sessionID)
 	if !ok {
 		// Session 0, a lookup without a wired resolver ([Bridge.Start]

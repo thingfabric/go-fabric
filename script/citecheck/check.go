@@ -48,7 +48,10 @@ type tree interface {
 // gitRepo reads a matter.js clone through git plumbing only: rev-parse,
 // ls-tree and cat-file. It never looks at the working tree.
 type gitRepo struct {
-	dir   string
+	dir string
+	// whole lists the whole tree at a commit, not the matter.js tree
+	// roots: connectedhomeip's citations name any directory of it.
+	whole bool
 	trees map[string]*gitTree
 	batch *catFile
 }
@@ -82,7 +85,11 @@ func (r *gitRepo) at(sha string) (*gitTree, error) {
 	if t, ok := r.trees[full]; ok {
 		return t, nil
 	}
-	out, err := r.git(append([]string{"ls-tree", "-r", "--name-only", full, "--"}, treeRoots...)...)
+	args := []string{"ls-tree", "-r", "--name-only", full}
+	if !r.whole {
+		args = append(append(args, "--"), treeRoots...)
+	}
+	out, err := r.git(args...)
 	if err != nil {
 		return nil, err
 	}
@@ -382,6 +389,13 @@ func check(t tree, c citation) result {
 		}
 		return r
 	}
+	return checkLines(t, r, resolved)
+}
+
+// checkLines checks the lines and names of r.cite in the file resolved of
+// t, which resolution found: the hard line check, then the drift check.
+func checkLines(t tree, r result, resolved string) result {
+	c := r.cite
 	r.resolved = resolved
 	lines, err := t.content(resolved)
 	if errors.Is(err, errEnv) {
@@ -393,7 +407,7 @@ func check(t tree, c citation) result {
 		return r
 	}
 	r.length = len(lines)
-	stem := strings.TrimSuffix(path.Base(resolved), ".ts")
+	stem := strings.TrimSuffix(path.Base(resolved), path.Ext(resolved))
 
 	// The names of the citation the cited file contains, nearest first.
 	var found []string
@@ -470,8 +484,11 @@ func abs(n int) int {
 
 // treeName is the drift row's tree: empty for matter.js.
 func treeName(c citation) string {
-	if c.Server {
+	switch {
+	case c.Server:
 		return serverName
+	case c.Chip:
+		return chipTreeName
 	}
 	return ""
 }

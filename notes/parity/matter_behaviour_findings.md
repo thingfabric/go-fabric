@@ -491,6 +491,16 @@ F-db91886c-19, found in the device-side pairing report (PR-B), closed
 - **F-db91886c-20: a stated default the base gives without operational support keeps it, where matter.js takes the SelectDefaultValue fallback.** Found in the #822 citation read (Fable, `fable-822-blocks-2.md`, block `device/defaults_fallback.go:20`, 2026-12-18); recorded, not fixed. At the pin matter.js's ClusterDerivation takes an explicitly given default first, then a known default when the base states none, and otherwise SelectDefaultValue not only when no base default states a value but also when one does and the scope has no operational support for the attribute (`packages/node/src/behavior/internal/ClusterDerivation.ts:166-180`, the choice `:176-179`, at db91886c). The kit's fallback gives SelectDefaultValue only to an attribute the generated server holds no value for (`fillSelectDefaults`, `device/defaults_fallback.go:98-117` at 1edae214a), so a default the definition states is kept whatever the scope's support. Unverified: which attributes a generated server lists without operational support in matter.js's sense, the only case in which the two differ. The note's second change at the pin — a nullable struct or bitmap without a stated default is null (`packages/model/src/logic/SelectDefaultValue.ts:144-152`) — the kit already follows (`selectDefault`, `:121-124`, null for every nullable attribute without a value). Triage: the next device-kit wave.
 
 
+## matter.js pin effbe2151 — open items (certification wave 2026-12)
+
+Gaps found by the certification wave's testparity units. matter.js lines are
+at effbe2151, Go lines at c69d2dfad. Closed entries move to
+`matter_behaviour_findings_closed.md`, same section.
+
+- **F-effbe2151-1: LevelControl: the optional OnOffTransitionTime and DefaultMoveRate are not offered.** matter.js's `moveToLevelLogic` takes `transitionTime ?? transitionTimeOf(this.state.onOffTransitionTime ?? null)` (`packages/node/src/behaviors/level-control/LevelControlServer.ts:389-406`, `:395`; tenths to ms `:995`): missing or 0 moves at once (`:398`, doc `:375-376`), and so does a null CurrentLevel (doc `:379-380`); `#assertRateValue` falls back to `this.state.defaultMoveRate` for a null Rate the same way (`:335-342`). Both attributes are optional ("O", OnOffTransitionTime default 0, `packages/model/src/standard/elements/level-control.element.ts:48`, `:61-64`) and present when the application's state sets them (`packages/node/test/behaviors/level-control/LevelControlServerTest.ts:143`, `:1219-1223`). The Go server neither serves nor configures them (`cluster/levelcontrol/levelcontrol_server.go:47-51`) and behaves as matter.js with the state unset. matter.js implements it, so it is in scope; no reason is on record for leaving it out, so it is a gap, not a `by_design` entry. Pinned by the testparity register: `LevelControlServerTest.ts:140-161` "takes the OnOffTransitionTime where the command gives no transition time" and `:1219-1234` "sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null" stay missing against this row. Fix: optional configuration values that add the two attributes to the server's selection and are read where matter.js reads them (`:395`, `:340`). Not required for certification by this reading (optional attributes; no TC_LVL case was read, unverified). OnTransitionTime and OffTransitionTime are not read by matter.js's server, so there is nothing to mirror for them. Found in the certification wave, U5 (Fable fact note on B2).
+- **F-effbe2151-2: OTA requestor: a rejected HTTPS fetch ends the download without a DownloadError event.** The state is Downloading by then and returns to Idle with reason Failure, but no DownloadError is emitted (the `otaFetchRejected` branch of `cluster/core/ota_requestor_query.go`), as matter.js rethrows the error to the query's handler (`OtaSoftwareUpdateRequestorServer.ts:934`, `:641-646` at `effbe2151`). Core §11.20.7.7 asks for the event on an error during a download. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it. Found in the certification wave (Fable verdict on SU/2.2).
+- **F-effbe2151-3: OTA requestor: DownloadProtocolNotSupported returns to Idle with reason Success.** As matter.js (`OtaSoftwareUpdateRequestorServer.ts:700-707` at `effbe2151`); connectedhomeip reports Failure (the default branch of its QueryImage response handler) and Core §11.20.3.2 names the status an error. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it and matter.js's answer stays. Found in the certification wave (Fable verdict on SU/2.2).
+
 ## Tier 3 — LOW
 
 
@@ -544,40 +554,6 @@ wherever it has. TC-SC-4.1 and TC-SC-4.3 were wrongly listed here as such an
 environment matter; they failed on an IPv6-capable runner because the node
 did not answer an AAAA query for its own host name, and run unconditionally
 since that was fixed.
-
-### TC-TLSCERT-2.2, TC-TLSCERT-2.9 — the TLS certificate lists over a transport without large payloads
-
-`cluster/tls` serves ProvisionedRootCertificates and
-ProvisionedClientCertificates with the certificates on every transport
-(`BD-chip-TlsCertificateManagement-RulesInServer`, owner decision
-2026-10-28: matter.js's generated behaviour). connectedhomeip encodes the
-ids alone when the read did not come over a large-payload transport
-(`TLSCertificateManagementCluster.cpp:108`, `:136-166` at `6170af84`), and
-both cases read over MRP expecting no certificate (`TC_TLSCERT_2_2.py`
-step 5, `TC_TLSCERT_2_9.py:174-181`); in 2.9 two client certificates with
-their intermediates exceed one message, and the read answers
-RESOURCE_EXHAUSTED. Closing it needs the read path to know the session's
-transport (no such flag reaches a cluster server today) and an owner
-decision to depart from rule 1 here. Phase 34.
-
-### TC-IDM-10.5 — a device type's revision term is judged against revision 1
-
-connectedhomeip's device-type conformance check (`TC_IDM_10_5`,
-`matter/testing/device_conformance_tests.py:404-414` at `6170af84`)
-evaluates each cluster requirement with `EMPTY_CLUSTER_GLOBAL_ATTRIBUTES`,
-whose `cluster_revision` is 1 (`conformance.py:139-147`), and the
-`revision` term's "current" reads that field (`:277-294`). The Casting
-Video Player's Messages conformance is `[Rev >= v2]`
-(`data_model/1.6.1/device_types/CastingVideoPlayer.xml`; matter.js
-`casting-video-player.element.ts`, the generated `device` requirement
-"[Rev >= v2]"), so the case reports Messages disallowed on a revision-2
-player — CI run 41967709504 on PR #403 — though the device type is at
-revision 2 and chip's own tv-app serves Messages on a revision-3 player.
-A TH limitation, not a gap of the module: the daemon's Messages moved
-behind `--media-messages` (the MESS family's variant) so the default
-composition passes the case. Route: re-read at the next harness pin
-lift; when the check reads the endpoint's declared revision, Messages
-returns to the default player. Phase 34.
 
 ### CHIP data model cross-check — class (ii)
 

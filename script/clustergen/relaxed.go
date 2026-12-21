@@ -158,6 +158,16 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "DiagnosticLogs.RetrieveLogsRequest.Intent", ref: diagLogsEnums},
 		{kind: relaxRequestField, key: "DiagnosticLogs.RetrieveLogsRequest.RequestedProtocol", ref: diagLogsEnums},
 	}},
+	{"cluster/core TimeSynchronization", []relaxation{
+		// matter.js's server is the empty subclass; its generic gate would
+		// answer a TimeZone list outside the model's "1 to 2" with
+		// CONSTRAINT_ERROR. chip's handler counts the entries and answers
+		// RESOURCE_EXHAUSTED over its list size and clears the time zone
+		// for an empty list, which TC-TIMESYNC-2.4 step 16 expects
+		// (TC_TIMESYNC_2_4.py:154-162). The server's check is
+		// cluster/core/time_synchronization_features.go's setTimeZoneLocked.
+		{kind: relaxRequestField, key: "TimeSynchronization.SetTimeZone.TimeZone", ref: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, :1164-1179 at 043d5633 (BD-chip-TimeSynchronization-Features)"},
+	}},
 	{"cluster/energy EvseServer", []relaxation{
 		// matter.js answers more than ten targets with the model's "max 10"
 		// (CONSTRAINT_ERROR); chip's handler counts them and answers

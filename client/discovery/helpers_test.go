@@ -24,6 +24,10 @@ type fakeConn struct {
 	out    chan mdns.QueryResponse
 	closed bool
 	onSend func(msg []byte)
+	// fail, when set, makes the send of the attempt-th message (from 0)
+	// fail with the error it returns; the message is still recorded.
+	fail     func(attempt int) error
+	attempts int
 }
 
 func newFakeConn() *fakeConn { return &fakeConn{out: make(chan mdns.QueryResponse, 256)} }
@@ -32,11 +36,16 @@ func (f *fakeConn) Send(msg []byte) error {
 	f.mu.Lock()
 	f.sent = append(f.sent, slices.Clone(msg))
 	cb := f.onSend
+	var err error
+	if f.fail != nil {
+		err = f.fail(f.attempts)
+	}
+	f.attempts++
 	f.mu.Unlock()
 	if cb != nil {
 		cb(msg)
 	}
-	return nil
+	return err
 }
 
 // queries decodes every sent message.

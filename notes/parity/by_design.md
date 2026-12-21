@@ -266,10 +266,13 @@ marker (the line at the pin that shows the violation), the certification case
 verdict is a Fable fact note with the lines of all three. Every pin lift
 re-reads the rows; a marker that no longer holds closes the row and the code
 is reconciled onto matter.js. A conflict on a security path is never a row
-here without the owner's wizard decision. The register is empty.
+here without the owner's wizard decision.
 
 | Entry | matter.js marker | Certification case | Specification section |
 | --- | --- | --- | --- |
+| BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
+| BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence (Fable, U0(f)) | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
+| BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
 
 ---
 
@@ -858,6 +861,37 @@ node stays reachable for the controllers that commission and operate over
 IPv4 (chip-tool and the ecosystems do), and the log names the degraded
 state; an all-or-nothing start would turn a host misconfiguration into a
 silent absence from the network.
+
+### BD-mDNS-Close-Goodbye — Responder.Close says goodbye to every service
+
+matter.js `MdnsServer.close()` stops answering and announcing without a
+goodbye of its own (`packages/protocol/src/mdns/MdnsServer.ts:431-452` at
+`effbe2151`); the goodbye of a service is its registration's `withdraw()`,
+which the advertisement calls when it closes
+(`packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:109-116`,
+`:147-149`). `mdns.Responder.Close` withdraws every service itself — one
+goodbye per interface — before the sockets close (`mdns/responder.go`
+`Close`, `publishEverywhereLocked(nil, false)`); a goodbye that fails then
+logs at Debug, as matter.js logs a miss while closing
+(`InterfaceResponder.ts:309`, `:714-721`; U6 F4). Reasoning: the Responder
+is the module's public advertiser and has no advertisement layer above it
+that is certain to withdraw first, so a Close without goodbyes would leave
+peers with records until their TTL (RFC 6762 §10.1); for a host that
+withdraws first the wire is the same.
+
+### BD-mDNS-Send-JoinedFailures — one joined error for the failures of a send
+
+matter.js's `MdnsSocket.send` reports the first failure of a message and
+logs every further one at debug
+(`packages/general/src/net/dns-sd/MdnsSocket.ts:133-134`, `:400-413` at
+`effbe2151`). Go joins the failures of the address families and datagrams
+of one send into one error (`mdns/socket.go:372`, `mdns/answer.go:683`)
+that the one log line carries; callers act on the reach, not on the error.
+The `MdnsSocketTest.ts` cases on the first failure carried are `left`
+rows of the test register under this entry. Reasoning: `errors.Join` is
+the Go idiom for it and loses nothing — the reach, which decides
+behaviour, is combined as in matter.js; the extra debug lines have no Go
+counterpart to mirror.
 
 ### BD-Matter-AESCCMMatterOnly — AES-CCM with Matter's parameters only, and no AES-CMAC
 
@@ -2921,6 +2955,45 @@ that long is a timed-out exchange at the controller, while the outcome —
 one query, the announced provider first — is the same (phase 19, brief
 BR).
 
+### BD-Matter-OTARequestor-NoApplyWithoutProceed — an image is applied only after the provider's Proceed; a failed ApplyUpdateRequest drops it and the update starts over
+
+matter.js resets to Idle after a failed `applyUpdateRequest` and keeps the
+downloaded file
+(`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:795-798`
+at `effbe2151`); the next query finds the valid file and applies it without
+asking any provider (`:600-618`, "We already have a file … apply it"). In
+TC-SU-2.5's sequence that is one ApplyUpdateRequest answered
+AwaitNextAction and one failed retry before the image is applied
+without the provider's release; the case waits for a new download instead
+(`TC_SU_2_5.py:519-537` at `043d5633`) and finds SoftwareVersion unchanged
+(`:590-594`, `:655-658`). connectedhomeip at `043d5633` returns to Idle
+with Failure on a failed or unknown-action ApplyUpdateRequest
+(`DefaultOTARequestor.cpp:286-299`, `:720-739`, the default reason
+`DefaultOTARequestor.h:247`), applies only on Proceed (`DefaultOTARequestor.cpp:275-277`;
+`DefaultOTARequestorDriver.cpp:245-249`, `:192-201`), has no path that
+applies an image found at start (`DefaultOTARequestorDriver.cpp:92-96`) and
+downloads an offered update again (`:204-211`). It does not delete the
+image at the failure in these files (an Abort only on Discontinue,
+`:263-266`, and from the watchdog, `:412-421`); what the platform image
+processor does with the old bytes was not read (unverified).
+`core.OTASoftwareUpdateRequestor` reaches the same effect by its own means:
+an ApplyUpdateRequest that fails — no answer, no decodable answer, an
+unknown action — deletes the image (`dropDownloadedImage`) and returns to
+Idle with Failure, so the next query asks the provider and downloads again;
+and a file found in the download location when a query begins is deleted,
+not applied (`queryForUpdate`, `validateApplyUpdate` in
+`cluster/core/ota_requestor_query.go`). An image is therefore applied only
+after the provider's Proceed. The specification does not require this:
+Core §11.20.3.6 makes the re-query a SHOULD and allows the unapproved apply
+as a MAY after at least 3 attempts or 24 hours, so this is no ADR 0037
+instance but an owner-decided divergence on a security path (wizard W1b,
+2026-12-21), stricter than the specification's MAY. Reason: a requestor
+never runs an image its provider has not released. Cost: an answer lost in
+transit costs a new download, and an image downloaded before a restart is
+downloaded again. Pinned by `TestOTARequestor_FailedApplyRequestDropsTheImage`
+and `TestOTARequestor_FileAlreadyDownloaded` (`cluster/core`), the latter
+changed from matter.js's behaviour.
+
 ### BD-Daemon-OTA-HarnessAppliesInPlace — the reference daemon's `--ota-harness` applies an image in place, after a 2 s Applying hold, with the requestor on the root
 
 matter.js's certification requestor
@@ -3457,6 +3530,39 @@ with a colour other than the one it was given keeps the device's colour
 stored and the command answers SUCCESS — the device accepted the command
 and reported what it did. Recorded because issue #66 assumed matter.js
 stops the transition; it does not.
+
+### BD-Matter-Transitions-NoFeedbackWait — a transition that reached its target ends after its step, without waiting for the device's feedback
+
+matter.js's `Transitions` finishes a transition whose timer step reached the
+target only once the committed state equals the target
+(`packages/node/src/behavior/Transitions.ts:823-854` `settleReachedTargets`,
+`:835-836`, at `effbe2151`); otherwise it sets `awaitingFeedback` (`:847`),
+takes no more steps (`:662-665`), stops the timer and reports RemainingTime 0
+(`:463-474`, `:487-492`, `:851-853`), and keeps the transition active until a
+write from outside the timer sets the exact target (`#instrumentProperty`
+`:946-956` → `finish` `:497-505`, which emits the held quiet value `:503` and
+runs `onEnd` `:504`) or a command, stop, cancel or finish ends it — usage
+mode 4 of the class doc (`:73-82`, an `applyUpdates` override that sends the
+steps to hardware). The module's engine does not observe the attribute: a
+transition that reached its target ends after the step's Apply — settled,
+`OnEnd` run, RemainingTime 0 — whatever the host's state then holds, and a
+value someone else writes is not noticed until the next step
+(`cluster/transition/transition.go:53-59`); every step already goes to the
+host (`cluster/levelcontrol/transitions.go` `applyLevel` →
+`LevelSource.MoveToLevel`), so the module is always in matter.js's mode 4,
+without its wait. Both report RemainingTime 0 once the last step is out;
+matter.js withholds the end-of-transition value report and `onEnd` until the
+state holds the target and keeps the transition visible to Stop and a new
+command, the module emits the end report at once with the value the host
+holds, and the host's own change notification reports the final value
+afterwards. Pinned by the testparity register: the five cases of
+`LevelControlServerTest.ts:414-511` "LevelControl with hardware feedback"
+and ColorControlServerTest.ts "sends nothing more for a property that waits
+while another one still moves", left by-design. The host owns the value and
+reports its changes through its notifier, so the module does not keep a
+second, waiting copy of a transition whose end only the device knows.
+Retire when a host needs the end report tied to device feedback; the engine
+then observes the property's `contract.AttributeChangeNotifier` changes.
 
 ### BD-Matter-ColorControl-DeviceSetConverts — `Set` converts the other modes as `switchColorMode` does, without its stop
 
@@ -6777,7 +6883,22 @@ detections nor re-checks ObjectCountConfig: chip's
 `SetAmbientContextTypeSupported` checks the list, copies it and notifies
 (`:190-203`) (R2-C2-fsm-1458).
 
-### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`; reads serve the full certificate
+ObjectCount idles at 0 although the model constrains it to at least 1:
+matter.js's model pairs `constraint: "min 1"` with `default: 0`
+(`ambient-context-sensing.element.ts:57-58` at `effbe2151`, `parity/schema.json`
+alike), and with no server logic there (`AmbientContextSensingServer.ts:14`,
+the empty subclass) connectedhomeip decides. At `043d5633` chip's cluster
+starts the count at 0 (`AmbientContextSensingCluster.h:166`), its
+`SetObjectCount` refuses a count below 1 (`AmbientContextSensingCluster.cpp:393`),
+so the minimum applies to a count being reported, and the count returns to 0
+when the hold time ends (`:832-835`). The server holds the same: the count
+starts at its zero value and expiry resets it (`cluster/sensing/ambient.go`,
+the hold-time timer). TC-ACS-2.1 step 9 requires at least 1 on a sensor
+nothing has counted on (`TC_ACS_2_1.py:308-309`), a step chip's CI skips
+because its subject does not serve the attribute (:310-311); the family table
+classes it as a case defect (`internal/chiptool/families_table_test.go`, ACS).
+
+### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`
 
 matter.js's `TlsCertificateManagementServer.ts:14` at `862ad75f` is the
 empty subclass. `cluster/tls.CertificateManagement` follows connectedhomeip's
@@ -6787,27 +6908,136 @@ the fabric-scoped tables) and its example delegate's table rules
 (`CertificateTableImpl.cpp`, `IncrementingIdHelper.h`: ids shared across
 fabrics, from 0). The keys and the CSR are the host's behind the
 `CertificatePort`; the tables persist as one settings record per server.
-Two deliberate differences: the reads of ProvisionedRootCertificates and
-ProvisionedClientCertificates serve the full certificates, as matter.js's
-generated behaviour does (rule 1) — chip's id-only encoding outside a
-large-payload transport (:136-166) is not mirrored (owner decision
-2026-10-28); and `ClientCSR` publishes a change notification for the new
-entry. The consequence over a UDP-sized message: a list entry that does
-not fit a report chunk on its own turns the whole attribute into an
-AttributeStatusIB(RESOURCE_EXHAUSTED) (`bridge/reply.go:497-503`,
-`chunkReportData`; the cap is `udp.MaxDatagramSize - 200` = 1848 bytes,
-`bridge/reply.go:435`, `transport/udp/listener.go:39`), and a certificate
-may be 3000 bytes (`cluster/tls/certificates.go:40`) — the case chip's
-id-only encoding avoids (`TLSCertificateManagementCluster.cpp:139-150`,
-`:158-169` at `6170af84`: "Drop the certificate payload if transport
-doesn't support large payload"). The findings register holds it as
-TC-TLSCERT-2.2 / TC-TLSCERT-2.9 (review II, W3-club1-09). The node mounts
+One deliberate difference: `ClientCSR` publishes a change notification for
+the new entry. The reads of ProvisionedRootCertificates and
+ProvisionedClientCertificates omit the certificate fields outside a
+Large-Message transport, as chip does — the specification over the
+generated default since 2026-12-21 (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, which
+reverses the owner decision of 2026-10-28). The node mounts
 both TLS servers on endpoint 0 through
 `node.Config.TLS`, as chip serves them on the root endpoint only. Pinned
 by `tls/*_chip_test.go` (17 + 16 of chip's cases) and the fuzz target
 `FuzzCertificateUpserts` (chip's three `FUZZ_TEST`).
 
 Review II, phase 6a (R2-P6-conc-1109): a removal that will be refused because the certificate is in use hides the certificate for the length of its dependency check, so a concurrent ProvisionEndpoint naming it answers RootCertificateNotFound / ClientCertificateNotFound once — fail closed, and gone with the check. This module's own; the dependency check runs across the two servers.
+
+### BD-Spec-TlsCertificateManagement-LargeMessageFields — the certificate fields of the two lists travel over a Large-Message transport only
+
+*Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21, reversing
+the decision of 2026-10-28 to serve the full certificates on every read).
+Core §14.4.4.3 and §14.4.5.2 say the Certificate field of a TLSCertStruct
+read over a transport that is not Large-Message capable "SHALL NOT be
+included"; §14.4.4.4 and §14.4.5.4 say the same of ClientCertificate and
+IntermediateCertificates in TLSClientCertificateDetailStruct.
+`TC_TLSCERT_2_2.py:126-132` (step 5; again at step 8, :141-147) and
+`TC_TLSCERT_2_9.py:174-181` (step 13) at `043d5633` assert the field
+absent over a non-Large-Message session; chip encodes the id-only struct
+(`TLSCertificateManagementCluster.cpp:114`, `:151-155`, `:170-171` at
+`043d5633`). matter.js has no server logic for the cluster
+(`TlsCertificateManagementServer.ts:14` at `effbe2151`, the empty generated
+subclass; the requirement is documentation text only,
+`tls-certificate-management.resource.ts:33`, `:274-275`), so no ecosystem
+adaptation is in play. `cluster/tls.CertificateManagement.readScoped`
+(`cluster/tls/certificates.go`, `rootStructOver`, `clientStructOver`) gives
+a peer each entry's id and fabric alone unless `contract.Subject.LargeMessage`
+is set; a NULL ClientCertificate (CSR pending), which the SHALL NOT does not
+cover, is omitted too, as chip omits it. The bridge sets `LargeMessage` on
+the subject of a Read and of a subscription's priming report from the route
+the request came on, and on every later report from the route that report
+goes out on (`bridge/receive_dispatch.go` `dispatchReadRequest`,
+`bridge/subscribe.go`, `Bridge.reportSubject` in
+`bridge/subscribe_report.go`), as the invoke path already did. Verdict:
+Fable fact note U0(f), 2026-12-21. Pinned by
+`TestProvisionedCertificatesOverNonLargeMessageTransport`,
+`TestProvisionedCertificatesOverLargeMessageTransport` (`cluster/tls`),
+`TestReadStatesWhetherTheSessionCarriesLargeMessages` and
+`TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages`
+(`bridge`). Following the specification here also removes the one place
+the module preferred matter.js's generated default over chip for an
+*Ahead of matter.js* cluster.
+
+### BD-Spec-OTARequestor-BDXIdleTimeOut — a BDX download whose provider falls silent is held for the idle window and ends in TimeOut
+
+*Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21). Core
+§11.20.3.5 lists BDX constraints that SHALL be followed, among them an idle
+time-out of no less than 5 minutes before a transfer is aborted; the bullet
+names no role, so it binds the requestor too. `TC_SU_2_2.py` at `043d5633`
+kills the provider (`:877-880`), asserts at least 300 s until Idle (`:898`),
+a DownloadError with BytesDownloaded above 0 (`:947`) and a StateTransition
+Downloading → Idle with reason TimeOut (`:957-964`);
+chip's requestor times out 5 minutes after a message gets no response
+(`DefaultOTARequestor.cpp:54`, `:849-857`). matter.js keeps the 5-minute
+timer (`BdxMessenger.ts:38`) but ends an attempt on any error of
+`bdx.processTransfer()`, a transport error included, and gives up after the
+third attempt with no wait (`OtaSoftwareUpdateRequestorServer.ts:968-1029`,
+`++downloadTryCount >= 3` at `:1010`), then reports Idle with reason Failure
+(`:931-939`) — 123 s in run 50727187584. No ecosystem adaptation is shown:
+the lines come from matter.js's initial OTA commit `f3e595b7d`, whose only
+comment is "We try up to 3 times". **Borderline on condition 1, medium
+confidence:** by the bare letter a delivery failure is not an "idle
+time-out"; the violation is established through the case's and chip's
+reading that a peer that answers nothing may not cost the transfer before
+5 minutes. Not a security path. `core.OTASoftwareUpdateRequestor`
+(`handleBdxDownload`, `otaProviderSilent` in
+`cluster/core/ota_requestor_query.go`) keeps the three attempts and holds a
+silent provider to `bdx.TransferIdleTimeout`. The window opens at the first
+attempt that ends with the provider silent — no BDX status from either
+side, no local storage failure — after the last block received (so after
+the provider's end, which keeps the case's ≥ 300 s independent of how long
+the last attempt takes), and a block or a provider status received later
+closes it again. The
+second attempt starts half the window, the third the whole window after it
+opened; a silent last attempt waits out what is left of the window, also
+when the earlier attempts ended on a provider status, and then gives up
+with TimeOut. The DownloadError of that give-up counts the bytes of the
+attempt that last received a block, since the three attempts are one
+transfer in one Downloading state (Core §11.20.7, DownloadError's
+BytesDownloaded; matter.js reports the last attempt's, `:1021-1024`). The
+window runs on the clock's monotonic reading, and no wait is longer than
+the window. A provider's BDX status or this node's own still retries at
+once and ends in Failure, as in matter.js. chip makes no re-attempt: one
+transfer whose response timeout is 5 minutes plus the MRP round trip
+(`DefaultOTARequestor.cpp:849-858`), the reason TimeOut at
+`BDXDownloader.cpp:328`, `:552`. Verdict: Fable fact notes U0(f) and the
+diff read SU-fable, 2026-12-21. Pinned by
+`TestOTARequestor_BDXSilentProviderRetriedWithinIdleWindow`,
+`TestOTARequestor_BDXIdleTimeOutReportsTimeOut`,
+`TestOTARequestor_BDXIdleTimeOutCountsTheBytesReceived`,
+`TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow`,
+`TestOTARequestor_BDXIdleWindowOnTheMonotonicClock` and
+`TestOTARequestor_BDXProviderStatusRetriedAtOnce` (`cluster/core`).
+
+### BD-Spec-OTARequestor-QueryFailureReason — a query that fails returns to Idle with reason Failure
+
+*Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21: on TC-SU-2.2
+the requestor follows the specification). The StateTransition event's Reason
+SHALL be the reason the event was generated for, and Success is defined as
+the success, Failure as the failure of a prior operation (Core §11.20.7.4,
+§11.20.7.7); the two together, no single sentence, require Failure here.
+`TC_SU_2_2.py` step 6 at `043d5633` kills the provider before the
+announcement (`:1213-1214`) and requires a StateTransition Querying → Idle
+with reason Failure (`:1236-1252`). matter.js catches every error of the
+query — no connection, no answer, an undecodable answer, an invalid BDX URI,
+a rejected HTTPS fetch —, treats the provider as having no update and resets
+to Idle with the default reason Success
+(`OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`). No ecosystem
+adaptation is shown: the catch dates from the initial OTA commit
+`f3e595b7d`, its only comment is "Handle same as Update unavailable", and
+the same file resets other failed operations with Failure. connectedhomeip
+reports Failure for a QueryImage that fails and for a provider it cannot
+connect to (`DefaultOTARequestor.cpp:248-264`, `:511-526`, `:720-739`, the
+default reason `DefaultOTARequestor.h:247`). Not a security path.
+`core.OTASoftwareUpdateRequestor` (`queryForUpdate` in
+`cluster/core/ota_requestor_query.go`) keeps the rest of matter.js's
+handling — the provider is marked as without an update, the next query is
+scheduled at the regular interval — and resets with Failure. An answer that
+offers nothing (NotAvailable, a version not newer) is a query that succeeded
+and still ends in Success. chip records a DownloadError event beside it
+(`:720-739`); neither the case nor the specification asks for one after a
+failed query, and none is emitted. The rejected HTTPS fetch is in state
+Downloading and lacks its DownloadError event: F-effbe2151-2. Pinned by
+`TestOTARequestor_FailedQueryReportsFailure` and
+`TestOTARequestorHTTPS_FetchRejected` (`cluster/core`).
 
 ### BD-chip-TlsClientManagement-RulesInServer — endpoint provisioning follows connectedhomeip; an endpoint in use answers the model's EndpointInUse
 
@@ -7244,10 +7474,12 @@ handlers with their statuses and events (`HandleSetTrustedTimeSource`
 :1216-1243, `HandleSetDefaultNTP` :1246-1275), LocalTime, fabric removal
 and persistence through `store.Settings` (chip's `TimeSyncDataProvider.h:58-75`).
 The features are off by default and `FeatureMap` is the host's selection.
-Two edges: a SetTimeZone list over two entries answers CONSTRAINT_ERROR
-from the request constraint before chip's RESOURCE_EXHAUSTED check
-(:1168-1171) can; an IPv4 NTP address counts as a domain, as in chip's
-default delegate.
+A SetTimeZone list over two entries answers chip's RESOURCE_EXHAUSTED
+(`SetTimeZone` :621-634, `HandleSetTimeZone` :1164-1179 at `043d5633`),
+which TC-TIMESYNC-2.4 step 16 expects (`TC_TIMESYNC_2_4.py:154-162`): the
+field's "1 to 2" is relaxed in the generated decoder
+(`script/clustergen/relaxed.go`) and judged by the server. One edge: an
+IPv4 NTP address counts as a domain, as in chip's default delegate.
 
 DSTTableEmpty at start follows chip (decision A42,
 `notes/review/fact-w4-b6.md` §A42). chip's `Startup` clears the DST list

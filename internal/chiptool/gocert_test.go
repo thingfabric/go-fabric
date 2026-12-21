@@ -235,20 +235,6 @@ func (e errGoSkip) Error() string { return "skipped: " + e.reason }
 
 func goSkip(format string, args ...any) error { return errGoSkip{reason: fmt.Sprintf(format, args...)} }
 
-// goCertCounts is a passing Go-TH case's counts in the golden file, with
-// the matter.js file it mirrors.
-type goCertCounts struct {
-	Steps        int    `json:"steps"`
-	StepsSkipped int    `json:"stepsSkipped"`
-	Source       string `json:"source"`
-	// Findings are the steps that fail with a recorded daemon defect,
-	// "<step>: <finding id>".
-	Findings []string `json:"findings,omitempty"`
-	// Role is "dut" for a case the Go controller runs as the DUT
-	// (roleDUT); empty is the TH.
-	Role string `json:"role,omitempty"`
-}
-
 // goCertCases is the leg's case registry, keyed by the family runner's
 // case id ("IDM/1.1", familyrun_test.go:411). Each entry builds a fresh
 // case, so a case's closure state starts empty on every run.

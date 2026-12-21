@@ -91,7 +91,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 		t.Fatalf("FeatureMap %v", fm)
 	}
 	for attr, want := range map[datatype.AttributeID]any{
-		netcommAttrMaxNetworks: uint8(1), netcommAttrScanMaxTimeSeconds: uint8(10), netcommAttrConnectMaxTimeSeconds: uint8(20),
+		netcommAttrMaxNetworks: uint8(1), netcommAttrScanMaxTimeSeconds: uint8(10), netcommAttrConnectMaxTimeSeconds: uint8(30),
 		netcommAttrInterfaceEnabled: true, netcommAttrLastNetworkingStatus: nil, netcommAttrLastNetworkID: nil, netcommAttrLastConnectErrorValue: nil,
 	} {
 		if v, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != want {

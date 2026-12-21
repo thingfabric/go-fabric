@@ -5,7 +5,6 @@ package mdns
 
 import (
 	"cmp"
-	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -281,9 +280,6 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 	answers = append(answers, goodbye...)
 	answers = append(answers, sendable(announced, complete, false)...)
 	rc := r.sendLocked(splitResponse(0, answers, nil), l, nil, nil)
-	if rc != reachAll && len(goodbye) > 0 {
-		r.logger().Debug("mdns.responder.goodbye_not_sent", slog.Int("iface", l.index))
-	}
 	if r.observing() {
 		st.published = ipStrings(l.addrs)
 		r.observePublishLocked(l, services, all, len(goodbye) > 0, len(announced) > 0, rc)

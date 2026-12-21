@@ -480,14 +480,15 @@ func TestOTARequestorHTTPS_Refused(t *testing.T) {
 // TestOTARequestorHTTPS_FetchRejected: a GET that gets no response is no
 // OtaDownloadError — fetch rejects, MatterError.accept rethrows (:925) to
 // #queryForUpdate, which treats the provider as without update and returns
-// to Idle with Success (:632-640); no DownloadError.
+// to Idle, for reason Failure where matter.js reports Success
+// (BD-Spec-OTARequestor-QueryFailureReason); no DownloadError.
 func TestOTARequestorHTTPS_FetchRejected(t *testing.T) {
 	t.Parallel()
 	s := newOtaHTTPSServer(t, http.NotFound)
 	h := newHTTPSHarness(t, s, nil)
 	s.srv.Close()
 	h.r.performUpdateQuery(context.Background())
-	if want, got := []string{"1>2/1", "2>4/1", "4>1/1"}, states(h.events.transitions()); !slices.Equal(got, want) {
+	if want, got := []string{"1>2/1", "2>4/1", "4>1/2"}, states(h.events.transitions()); !slices.Equal(got, want) {
 		t.Fatalf("transitions %v, want %v", got, want)
 	}
 	if len(h.downloadErrors()) != 0 {

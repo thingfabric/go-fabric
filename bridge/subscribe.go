@@ -411,7 +411,10 @@ func (b *Bridge) subscribeWith(
 	// OnlineContext.forFabricFilteredRead.
 	// A path naming a node is answered for this node's id on the
 	// session's fabric only (review II, R2-P2-alloc-07).
-	subSubject := b.sessionSubject(requestHdr.SessionID, req.FabricFiltered)
+	// The priming report is read for the transport it goes out on, as a
+	// Read is ([Bridge.sessionSubjectOn]); every later report reads it
+	// again for its own route ([Bridge.reportSubject]).
+	subSubject := b.sessionSubjectOn(requestHdr.SessionID, req.FabricFiltered, src)
 	b.imTraceOf(ctx).noteSubject(subSubject)
 	b.signalEndpointsNamed(pairsignal.OpSubscribe, requestHdr.SessionID, func() []uint16 { return attributeEndpoints(req.AttributeRequests) })
 	subFabricIndex, subSubjectNodeID := subSubject.Fabric, subSubject.NodeID

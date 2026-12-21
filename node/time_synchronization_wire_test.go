@@ -46,12 +46,12 @@ func TestTimeSynchronizationFeaturesOnTheWire(t *testing.T) {
 	}
 	h := uint64(time.Hour / time.Microsecond)
 	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTimeZone)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTimeZone)).Cluster, Command: cmd(uint32(tsdef.CmdSetTimeZone)).Command, Fields: tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: h}, {ValidAt: 2 * h}}}})
-	// The request's own constraint ("1 to 2", time-synchronization.element.ts)
-	// refuses the list before the handler, CONSTRAINT_ERROR; chip's handler
-	// answers RESOURCE_EXHAUSTED for it (:1168-1171), which the server's
-	// own check keeps for a host-side caller.
-	if res.Status != contract.StatusConstraintError {
-		t.Fatalf("three time zones answered %+v %v, want ConstraintError", res, err)
+	// The field's "1 to 2" is relaxed for the server (script/clustergen
+	// relaxed.go), which answers RESOURCE_EXHAUSTED as chip's handler does
+	// (TimeSynchronizationCluster.cpp:621-634, :1164-1179 at 043d5633) and
+	// TC-TIMESYNC-2.4 step 16 expects (TC_TIMESYNC_2_4.py:154-162).
+	if res.Status != contract.StatusResourceExhausted {
+		t.Fatalf("three time zones answered %+v %v, want ResourceExhausted", res, err)
 	}
 	res, err = fabrictest.Invoke(ctx, pair, cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Endpoint, spec.CustomRequest{Cluster: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Cluster, Command: cmd(uint32(tsdef.CmdSetTrustedTimeSource)).Command, Fields: tsdef.SetTrustedTimeSourceRequest{
 		TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: pair.Controller.Fabric().RootNodeID, Endpoint: 0}),

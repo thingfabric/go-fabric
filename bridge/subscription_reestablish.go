@@ -305,7 +305,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 
-	readCtx := withReadAuthority(contract.WithSubject(ctx, target.subject), dispatcher)
+	readCtx := withReadAuthority(contract.WithSubject(ctx, b.reportSubject(target)), dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,

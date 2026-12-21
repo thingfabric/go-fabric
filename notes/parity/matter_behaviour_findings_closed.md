@@ -1303,3 +1303,77 @@ Deleted from the open register in `28c6890a5` (2026-12-08) without the move; ent
   (R2-P6-doc-1019): still true; the floor is
   `cluster/core/general_commissioning.go:327-334` at `1a0d8ba9`.
   **Closed in PR D (review K7, finding 117, `28c6890a5`):** `NewGeneralCommissioning` seeds `FailSafeExpiryLengthSeconds` 60 and `MaxCumulativeFailsafeSeconds` 900 only where they are unset (0) and raises or refuses no other value, as matter.js's `initialize` does (`GeneralCommissioningServer.ts:40-43`, `:45-48` at `db91886c`; the entry's `:39-41` and `:44-46` are lines at `862ad75f`); a cumulative limit below the expiry length is refused with `core.ErrFailSafeLimitsContradict`, after connectedhomeip's `static_assert` (`GeneralCommissioningCluster.cpp:186-187` at `6170af84`; `notes/parity/by_design.md` BD-chip-GeneralCommissioning-FailSafeLimitsConsistent). The ValueOutsideRange answer to a longer ArmFailSafe had gone before (review 2026-11, W3-clusec-05). Pinned by `cluster/core:TestGencommBasicCommissioningInfoParityMatterJS` (60/900) and `TestGencomm_CumulativeBelowExpiryRefused`.
+
+## Closed in the certification wave 2026-12 (U4)
+
+Moved from the open register on 2026-12-21, text verbatim, the closing note appended.
+
+### TC-TLSCERT-2.2, TC-TLSCERT-2.9 — the TLS certificate lists over a transport without large payloads
+
+`cluster/tls` serves ProvisionedRootCertificates and
+ProvisionedClientCertificates with the certificates on every transport
+(`BD-chip-TlsCertificateManagement-RulesInServer`, owner decision
+2026-10-28: matter.js's generated behaviour). connectedhomeip encodes the
+ids alone when the read did not come over a large-payload transport
+(`TLSCertificateManagementCluster.cpp:108`, `:136-166` at `6170af84`), and
+both cases read over MRP expecting no certificate (`TC_TLSCERT_2_2.py`
+step 5, `TC_TLSCERT_2_9.py:174-181`); in 2.9 two client certificates with
+their intermediates exceed one message, and the read answers
+RESOURCE_EXHAUSTED. Closing it needs the read path to know the session's
+transport (no such flag reaches a cluster server today) and an owner
+decision to depart from rule 1 here. Phase 34.
+
+**Closed in the certification wave 2026-12 (unit U4, owner wizard W1b
+2026-12-21, reversing the decision of 2026-10-28):** the specification is
+followed (ADR 0037, `BD-Spec-TlsCertificateManagement-LargeMessageFields`,
+a *Spec over matter.js* row). The entry's "no such flag reaches a cluster
+server today" no longer held for invokes when it was closed —
+`contract.Subject.LargeMessage` was set on the invoke path — and was still
+true for reads; the Read subject, a subscription's priming report and its
+later reports now carry it too, and `cluster/tls.CertificateManagement`
+omits Certificate, ClientCertificate and IntermediateCertificates for a peer
+whose session does not carry Large Messages. The family's exclusions of 2.2
+and 2.9 (`internal/chiptool/families_table_test.go`) go with the next
+fixture run.
+
+## Closed in the certification wave 2026-12 (U3)
+
+Moved from the open register on 2026-12-21, text verbatim, the closing note appended.
+
+### TC-IDM-10.5 — a device type's revision term is judged against revision 1
+
+connectedhomeip's device-type conformance check (`TC_IDM_10_5`,
+`matter/testing/device_conformance_tests.py:404-414` at `6170af84`)
+evaluates each cluster requirement with `EMPTY_CLUSTER_GLOBAL_ATTRIBUTES`,
+whose `cluster_revision` is 1 (`conformance.py:139-147`), and the
+`revision` term's "current" reads that field (`:277-294`). The Casting
+Video Player's Messages conformance is `[Rev >= v2]`
+(`data_model/1.6.1/device_types/CastingVideoPlayer.xml`; matter.js
+`casting-video-player.element.ts`, the generated `device` requirement
+"[Rev >= v2]"), so the case reports Messages disallowed on a revision-2
+player — CI run 41967709504 on PR #403 — though the device type is at
+revision 2 and chip's own tv-app serves Messages on a revision-3 player.
+A TH limitation, not a gap of the module: the daemon's Messages moved
+behind `--media-messages` (the MESS family's variant) so the default
+composition passes the case. Route: re-read at the next harness pin
+lift; when the check reads the endpoint's declared revision, Messages
+returns to the default player. Phase 34.
+
+**Closed in the certification wave 2026-12 (unit U3, 2026-12-21), as read,
+not yet run:** at the harness commit `043d5633` the device-type check reads
+the endpoint's declared revision. `ConformanceAssessmentData` carries a
+`device_type_revision` beside `cluster_revision` (`matter/testing/conformance.py:162-167`),
+the "current" of a device type's `Rev` term returns it (`:329-336`), a
+`<revision>` tag in a device-type requirement parses to it (`:640-647`), and
+`check_device_type` evaluates every cluster requirement with
+`EmptyClusterGlobalAttributes(device_type_revision=uint(device_type.revision))`,
+the endpoint's own DeviceTypeList entry (`device_conformance_tests.py:396-399`,
+`:421-424`); a revision-2 Casting Video Player evaluates `[Rev >= v2]` as true
+(Fable fact note `notes/reads/2026-12-21-cert-wave-fact.md` §d). The route is
+taken: every suite daemon runs `--media` with `--media-messages`
+(`internal/chiptool/bridge_test.go` startBridgeWith), Messages is on the
+default player, and the MESS family runs on the default composition; the
+next fixture run measures TC-IDM-10.5 with it. The same case now also runs
+`check_device_type_revisions`, which compares each declared DeviceTypeList
+revision with chip's data model (`device_conformance_tests.py:338-360`), so a
+declared revision that differs from chip's fails TC-IDM-10.5 by itself.

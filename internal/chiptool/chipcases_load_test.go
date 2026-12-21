@@ -176,3 +176,22 @@ func TestApplyPICSEdit(t *testing.T) {
 		}
 	}
 }
+
+// TestParseChipCasesStartUncommissioned: the descriptor's
+// startUncommissioned (TC-ICDB-2.1 in the harness image's descriptor, read
+// 2026-12-21; matter.js support/chip/support/generate-test-descriptor:421-422
+// at effbe2151) reaches the case, so the runner starts it factory-fresh and
+// hands it the setup code alone.
+func TestParseChipCasesStartUncommissioned(t *testing.T) {
+	cases, err := parseChipCases([]byte(`{"name": "chip", "format": 2, "kind": "suite", "members": [
+ {"name": "ICDB", "kind": "suite", "members": [
+  {"kind": "py", "name": "2.1", "path": "/src/python_testing/TC_ICDB_2_1_2_2.py", "subpath": "test_TC_ICDB_2_1", "startUncommissioned": true},
+  {"kind": "py", "name": "3.1", "path": "/src/python_testing/TC_ICDB_3_1.py", "subpath": "test_TC_ICDB_3_1"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := cases["ICDB"]
+	if len(got) != 2 || !got[0].StartUncommissioned || got[1].StartUncommissioned {
+		t.Fatalf("ICDB = %+v, want 2.1 StartUncommissioned and 3.1 not", got)
+	}
+}
