@@ -220,9 +220,36 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 		c.logger.Info("camerasim.answer", slog.Uint64("session", uint64(id)), slog.Any("err", err))
 		return
 	}
+	c.sendSDP(ctx, id, "answer", func(ctx context.Context, provider wpdef.Host) error { return provider.Answer(ctx, id, answer) })
+}
+
+// offerSolicited builds the camera's offer for a session SolicitOffer
+// opened and sends it to the requestor as the Offer command, as
+// answerOffer sends an answer: the camera-app creates the offer whether
+// or not the response deferred it (HandleSolicitOffer,
+// webrtc-provider-manager.cpp:323-339 at 043d5633: AddAudioTrack,
+// AddVideoTrack, CreateOffer; OnLocalDescription → ScheduleOfferSend
+// :946, SendOfferCommand :1208). TC-WEBRTCP-2.11 waits 30 s for it
+// (TC_WEBRTCP_2_11.py:149-163).
+func (c *demoCamera) offerSolicited(ctx context.Context, id uint16) {
+	fingerprint, err := c.dtlsFingerprint()
+	if err != nil {
+		c.logger.Info("camerasim.offer", slog.Uint64("session", uint64(id)), slog.Any("err", err))
+		return
+	}
+	sig := c.sessionSignal(id)
+	offer := camOfferSDP(fingerprint, sig.ufrag, sig.pwd)
+	c.sendSDP(ctx, id, "offer", func(ctx context.Context, provider wpdef.Host) error { return provider.Offer(ctx, id, offer) })
+}
+
+// sendSDP sends the session's offer or answer (what) from its own
+// goroutine once the session is in CurrentSessions, retrying a NOT_FOUND
+// of the requestor (camAnswerAttempts, camAnswerRetry).
+func (c *demoCamera) sendSDP(ctx context.Context, id uint16, what string, send func(context.Context, wpdef.Host) error) {
+	sig := c.sessionSignal(id)
 	srv, provider, ok := c.provider()
 	if !ok {
-		c.logger.Debug("camerasim.answer.stopped", slog.Uint64("session", uint64(id)), slog.String("reason", "no WebRtcTransportProvider kit server"))
+		c.logger.Debug("camerasim."+what+".stopped", slog.Uint64("session", uint64(id)), slog.String("reason", "no WebRtcTransportProvider kit server"))
 		return
 	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -244,44 +271,44 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 			if _, ok := c.currentSession(id); !ok {
 				// Not yet in CurrentSessions: the server stores it when the
 				// port has returned.
-				c.logger.Debug("camerasim.answer.waiting", session)
+				c.logger.Debug("camerasim."+what+".waiting", session)
 				select {
 				case <-changed:
 					continue
 				case <-sig.ended:
-					c.logger.Debug("camerasim.answer.stopped", session, slog.String("reason", "session ended while waiting for it"))
+					c.logger.Debug("camerasim."+what+".stopped", session, slog.String("reason", "session ended while waiting for it"))
 					return
 				case <-ctx.Done():
-					c.logger.Debug("camerasim.answer.stopped", session, slog.String("reason", "daemon stopping while waiting for the session"))
+					c.logger.Debug("camerasim."+what+".stopped", session, slog.String("reason", "daemon stopping while waiting for the session"))
 					return
 				}
 			}
 			if !seen {
 				seen = true
-				c.logger.Debug("camerasim.answer.session_seen", session)
+				c.logger.Debug("camerasim."+what+".session_seen", session)
 			}
-			c.logger.Debug("camerasim.answer.attempt", session, slog.Int("attempt", attempt))
-			err := provider.Answer(ctx, id, answer)
+			c.logger.Debug("camerasim."+what+".attempt", session, slog.Int("attempt", attempt))
+			err := send(ctx, provider)
 			if err == nil {
-				c.logger.Debug("camerasim.answer.sent", session, slog.Int("attempt", attempt))
+				c.logger.Debug("camerasim."+what+".sent", session, slog.Int("attempt", attempt))
 				return
 			}
 			if specserver.StatusOf(err) != contract.StatusNotFound || attempt >= camAnswerAttempts {
-				c.logger.Info("camerasim.answer", session, slog.Int("attempt", attempt), slog.Any("err", err))
+				c.logger.Info("camerasim."+what, session, slog.Int("attempt", attempt), slog.Any("err", err))
 				return
 			}
-			c.logger.Debug("camerasim.answer.retry", session, slog.Int("attempt", attempt), slog.Any("err", err))
+			c.logger.Debug("camerasim."+what+".retry", session, slog.Int("attempt", attempt), slog.Any("err", err))
 			attempt++
 			t := c.clk.NewTimer(camAnswerRetry)
 			select {
 			case <-t.C():
 			case <-sig.ended:
 				t.Stop()
-				c.logger.Debug("camerasim.answer.stopped", session, slog.String("reason", "session ended before the retry"))
+				c.logger.Debug("camerasim."+what+".stopped", session, slog.String("reason", "session ended before the retry"))
 				return
 			case <-ctx.Done():
 				t.Stop()
-				c.logger.Debug("camerasim.answer.stopped", session, slog.String("reason", "daemon stopping before the retry"))
+				c.logger.Debug("camerasim."+what+".stopped", session, slog.String("reason", "daemon stopping before the retry"))
 				return
 			}
 		}
@@ -369,6 +396,42 @@ type camOfferSection struct {
 	// values.
 	rtpmaps map[string]string
 	fmtps   map[string][]string
+}
+
+// camOfferSDP is the camera's offer, the session the camera-app's peer
+// connection describes after AddAudioTrack and AddVideoTrack
+// (webrtc-provider-manager.cpp:324-325 at 043d5633): an audio section
+// "audio" sending and receiving opus at payload type 111 and a video
+// section "video" sending H264 at 96 (webrtc-transport.h:116-119;
+// webrtc-libdatachannel.cpp:31, :36, :472-484), each with the ICE
+// credentials, the fingerprint and a=setup:actpass, the offerer's role.
+// The session lines are camAnswerSDP's.
+func camOfferSDP(fingerprint, ufrag, pwd string) string {
+	const eol = "\r\n"
+	var b strings.Builder
+	b.WriteString("v=0" + eol)
+	b.WriteString("o=rtc " + strconv.FormatUint(uint64(time.Now().UnixNano()&0x7fffffff), 10) + " 0 IN IP4 127.0.0.1" + eol)
+	b.WriteString("s=-" + eol)
+	b.WriteString("t=0 0" + eol)
+	b.WriteString("a=group:BUNDLE audio video" + eol)
+	b.WriteString("a=msid-semantic:WMS *" + eol)
+	b.WriteString("a=fingerprint:sha-256 " + fingerprint + eol)
+	for _, m := range []struct{ kind, mid, dir, pt, rtpmap, fmtp string }{
+		{"audio", "audio", "sendrecv", "111", "opus/48000/2", "minptime=10;maxaveragebitrate=96000;stereo=1;sprop-stereo=1;useinbandfec=1"},
+		{"video", "video", "sendonly", "96", "H264/90000", "profile-level-id=42e01f;packetization-mode=1;level-asymmetry-allowed=1"},
+	} {
+		b.WriteString("m=" + m.kind + " 9 UDP/TLS/RTP/SAVPF " + m.pt + eol)
+		b.WriteString("c=IN IP4 0.0.0.0" + eol)
+		b.WriteString("a=mid:" + m.mid + eol)
+		b.WriteString("a=" + m.dir + eol)
+		b.WriteString("a=rtcp-mux" + eol)
+		b.WriteString("a=rtpmap:" + m.pt + " " + m.rtpmap + eol)
+		b.WriteString("a=fmtp:" + m.pt + " " + m.fmtp + eol)
+		b.WriteString("a=setup:actpass" + eol)
+		b.WriteString("a=ice-ufrag:" + ufrag + eol)
+		b.WriteString("a=ice-pwd:" + pwd + eol)
+	}
+	return b.String()
 }
 
 // camAnswerSDP is the answer to offer, shaped to what the harness's peer
