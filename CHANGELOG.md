@@ -65,6 +65,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller/link`: `PlanRemoval` dropped no grant at all, and `Evaluate` reported no `Orphan`, while any other link of the source toward the same node was `Missing`; a drop is now judged per pair against the coverage before it — refused only when it uncovers a link that was covered, so a grant a covered link rests on still stays.
 - FanControl's default Step (no host `Stepper`): an Increase from SpeedSetting 0 without LowestOff goes to 1; it went to 2 (TC-FAN-3.5.provisional).
 - The OTA provider lets a requestor read only the image it was offered and releases the BDX scope when the attempt ends; a query cancels a transfer left without an attempt.
 - BDX: a start offset at or past the blob is answered StartOffsetNotSupported; an indefinite length is the size less the offset.
