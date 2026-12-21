@@ -1604,7 +1604,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 271,
+    "line": 282,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1085",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db91886c",
@@ -1614,7 +1614,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 323,
+    "line": 334,
     "citation": "ThermostatServer.ts:440-441",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db91886c",
@@ -1624,7 +1624,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1282,
+    "line": 1293,
     "citation": "ThermostatServer.ts:1096",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db91886c",
@@ -1634,7 +1634,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1714,
+    "line": 1725,
     "citation": "ThermostatServer.ts:440-441",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db91886c",

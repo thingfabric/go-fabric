@@ -298,6 +298,15 @@ func equalOverride(a, b *uint8) bool {
 // effbe2151 (EARLIEST_SYNCHRONIZED_TIME_MS = Date.UTC(2025, 0, 1)).
 var earliestSynchronizedTime = time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
 
+// suggestionTimeOf is the suggestions' time source: configured, else the
+// host clock c ([hostSuggestionTime]).
+func suggestionTimeOf(configured clock.MatterTime, c clock.Clock) clock.MatterTime {
+	if configured != nil {
+		return configured
+	}
+	return hostSuggestionTime(c)
+}
+
 // hostSuggestionTime is the suggestions' default time source, the host
 // clock c: synchronised once it reads 2025 or later, its value in Matter
 // epoch seconds ([clock.MatterTimeOf]). Mirrors matter.js

@@ -143,9 +143,10 @@ func TestOneMatterTimePerNode(t *testing.T) {
 }
 
 // TestThermostatSuggestionsOnTheHostClock: the Thermostat's suggestions
-// read no TimeSynchronization cluster — matter.js's hasSynchronizedTime is
-// the host clock from 2025 on (ThermostatServer.ts:67, :689-691 at
-// effbe2151; its ThermostatSuggestionsTest.ts "uses the host clock also
+// read no TimeSynchronization cluster — matter.js trusts the host clock
+// from 2025 on (EARLIEST_SYNCHRONIZED_TIME_MS, ThermostatServer.ts:67 at
+// effbe2151; hasSynchronizedTime, :689-691; its
+// ThermostatSuggestionsTest.ts "uses the host clock also
 // when a TimeSynchronization cluster on the node has no UTCTime"). On a
 // commissioned node whose UTCTime is null a suggestion is accepted, current
 // and effective at the host clock; a SetUTCTime 30 days ahead leaves it

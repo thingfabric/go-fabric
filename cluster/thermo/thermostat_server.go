@@ -541,10 +541,7 @@ func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
 		clk:                 clock.Or(cfg.Clock),
 		persist:             make(chan struct{}, 1),
 	}
-	s.suggestTime = cfg.SuggestionTime
-	if s.suggestTime == nil {
-		s.suggestTime = hostSuggestionTime(s.clk)
-	}
+	s.suggestTime = suggestionTimeOf(cfg.SuggestionTime, s.clk)
 	if err := s.initLocalTemperatureChange(cfg.LocalTemperatureChangeThreshold); err != nil {
 		return nil, err
 	}

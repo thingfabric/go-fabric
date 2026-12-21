@@ -385,8 +385,7 @@ func TestSuggestionsFollowAMovedMatterTime(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
 	var jump uint32
-	var srv *thermo.ThermostatServer
-	srv = newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
+	srv := newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
 		cfg.SuggestionTime = func() (uint32, bool) {
 			v, ok := clk.matterTime()
 			return v + jump, ok
@@ -461,8 +460,7 @@ func TestSuggestionsFollowAMovedMatterTimeBothWays(t *testing.T) {
 	t.Parallel()
 	clk := newSuggestClock()
 	var jump uint32
-	var srv *thermo.ThermostatServer
-	srv = newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
+	srv := newTSUGGEST(t, tsuggestConfig(clk, func(cfg *thermo.ThermostatConfig) {
 		cfg.SuggestionTime = func() (uint32, bool) {
 			v, ok := clk.matterTime()
 			return v + jump, ok
