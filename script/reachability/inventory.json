@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12127,
+  "entry_points": 12128,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29506,
+    "total_exported": 29507,
     "reachable": 22747,
-    "whitelisted": 6740,
+    "whitelisted": 6741,
     "unreachable": 19
   },
   "by_package": [
@@ -46719,6 +46719,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/message/fuzz_message_test.go",
       "line": 101
+    },
+    {
+      "package": "transport/message",
+      "identifier": "TestCheckFixedHeader",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/message/message_test.go",
+      "line": 667
     },
     {
       "package": "transport/message",
