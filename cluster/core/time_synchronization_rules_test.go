@@ -24,6 +24,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/tlv"
 )
 
 const tzAll = tsdef.FeatureTimeZone | tsdef.FeatureNtpClient | tsdef.FeatureNtpServer | tsdef.FeatureTimeSyncClient
@@ -100,6 +101,41 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 		if ids, _ := rec.take(); !slices.Contains(ids, tsdef.EventDstTableEmpty) {
 			t.Errorf("%s: events %v, want DSTTableEmpty", label, ids)
 		}
+	}
+}
+
+// A SetTimeZone list of three entries reaches the server off the wire: the
+// decoder holds the list to its type only (the relaxation, script/clustergen
+// relaxed.go), so the server's RESOURCE_EXHAUSTED answers it, as chip's
+// HandleSetTimeZone does (TimeSynchronizationCluster.cpp:621-634,
+// :1164-1179 at 043d5633), which TC-TIMESYNC-2.4 step 16 expects.
+func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
+	t.Parallel()
+	at := epochUs(tsNow.Add(time.Hour))
+	req := tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}}
+	enc := tlv.NewEncoder()
+	req.EncodeTLV(enc, tlv.AnonymousTag())
+	raw, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := tlv.NewDecoder(raw)
+	open, err := dec.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := spec.ReadContainer(dec, open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, err := tsdef.Definition.Command(tsdef.CmdSetTimeZone, spec.Request).Decode(n)
+	if err != nil {
+		t.Fatalf("three entries refused by the decoder: %v", err)
+	}
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, fields); tsStatus(err) != contract.StatusResourceExhausted {
+		t.Errorf("three entries: %v, want RESOURCE_EXHAUSTED", err)
 	}
 }
 
