@@ -78,8 +78,16 @@ const (
 // leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
 // the Ethernet one, F02, do not apply to a Wi-Fi node), except
-// TC_CNET_4_11_provisional.py, which needs a second access point and a TH
-// host with Wi-Fi (families_table_test.go, CNETWIFI 4.11.provisional). No other case at
+// TC_CNET_4_11_provisional.py, a (c) harness row of docs/certifiability.md
+// that the leg does not run: it moves the DUT between two access points on
+// distinct networks and has the TH re-associate its own Wi-Fi with them
+// (TC_CNET_4_11_provisional.py:1056-1108, connect_wifi_linux :406; on
+// Linux setup_class removes the LAN default route, :1018-1040, at
+// 043d5633), BLE covers only its step 0, and chip's wpa_supplicant mock has
+// one network (matter/testing/linux/wifi.py:896, :489); chip runs it in
+// Cirque with two APs (test_metadata.yaml:46-48). Running it would measure
+// the environment, not the node (families_table_test.go, CNETWIFI
+// 4.11.provisional). No other case at
 // the pin commissions over BLE: the DD and SC cases that discover over BLE
 // are manual YAML cases, and the Python DD cases read NFC or QR payloads.
 var bleCases = []bleCase{

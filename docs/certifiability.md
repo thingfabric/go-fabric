@@ -869,19 +869,14 @@ whose family is not in that list is "not yet run", not "not supported".
 
 | Family | Why not | Class |
 | --- | --- | --- |
-| ILL, PRS, DISHM | the module serves the cluster (`cluster/measurement` Illuminance and Pressure; `cluster/modebase` DishwasherMode), but the reference daemon exposes no endpoint with it and the harness does not run the family | (c) not yet run |
 | CONCON | the module serves ContentControl (`cluster/media`), but chip has no case of the family at the harness pin | (c) no case |
-| ICDM, ICDB | not applicable to the reference daemon: it is mains-powered and sets no `node.Config.ICD`, so it serves no ICD Management (`ICDM.S` is false in its generated PICS). Applicable to a host that sets `Config.ICD`: the module then serves ICD Management and the Check-In protocol after matter.js ([ICD guide](./guides/icd.md)); the harness does not run the families against such a node. The daemon's `--icd-lit` (TESTING ONLY) is such a node for the ICD client cases the Go controller runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3, under "Controller role" above) | (b) not supported |
 | SC_TC (PASE over Thread MeshCoP, `TC_SC_TC_*.py`), the Thread cases of DD and SC | the device side has no Thread radio | (d) out of scope |
 | commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi since milestone 7 (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
-| TSTAT 4.5 (MatterScheduleConfiguration) | the module serves MSCH when the host declares the feature (matter.js released it, #5044) and the reference daemon serves it with `--thermostat-schedules`. `TC_TSTAT_4_5.py` is at the harness commit since `043d5633`; the TSTAT family runs it against the default composition, which declares no MSCH (`TSTAT.S.F07=0`), so its schedule steps skip; no family row runs it against `--thermostat-schedules` yet | (c) not yet run |
-| ACS, WIFINM | the module serves AmbientContextSensing (`cluster/sensing`, wave 26-C, a host server only: no device type at the pin lists it, `BD-chip-AmbientContextSensing-RulesInServer`) and WiFiNetworkManagement (`cluster/netinfra`, wave 26-B), but the reference daemon composes neither and the harness does not run their families | (c) not yet run |
 | CCTRL | the module serves CommissionerControl (`node.Config.CommissionerControl`, ADR 0020 stage 6), but the reference daemon mounts none, and chip runs the cases against its fabric-sync bridge (`TC_CCTRL_2_1.py` CI arguments: `app: examples/fabric-admin/scripts/fabric-sync-app.py`) | (c) not yet run |
-| AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `db021da0` (`parity/schema.json`; no `packages/model/src/standard/elements/<name>.element.ts` at the pin): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
+| AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `effbe2151` (re-measured 2026-12-21: no element of any of the eleven names in `parity/schema.json`): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
 | WEBRTC | `TC_WEBRTC_1_1` to `1_8` establish a WebRTC media session with the camera (`TC_WEBRTC_1_1.py`:77, "Verify the WebRTC session has been successfully established"); the module carries no media stack (`cluster/camera`: the host runs the peer connection), and the harness image's descriptor lists none of the cases | (c) harness |
 | WEBRTCR | controller role: the cases drive a camera controller (the image's descriptor: app `camera-controller`) through chip's prompt-driven Python runner with chip-camera-app as TH_SERVER; since phase 37 the controller serves the requestor (`controller.Config.Camera`) and `controller/camera` streams from a camera — the `CAMERA-GO/1.1` leg carries one session end to end against chip-camera-app (above) — so the cases wait only for the prompt-driven runner in the harness | (c) harness |
-| the TZ, NTPC, NTPS and TSC cases of TIMESYNC | the module serves the four features after connectedhomeip since wave 27-B (`node.Config.TimeSynchronization`); the reference daemon turns none on, so the cases stay not applicable in the status block above | (c) not yet run |
 
 CNET runs twice. The `CNET` row is the default composition, whose
 NetworkCommissioning is Ethernet-only; its Wi-Fi cases are not applicable or
@@ -898,14 +893,18 @@ that need a real driver, a second access point, a BLE-commissioning TH or
 per-device credentials stay classified in the table above. TC-EEVSE-2.3
 runs too: its eleventh ChargingTarget is the server's RESOURCE_EXHAUSTED,
 as chip answers (`BD-chip-EVSE-TargetsServerHeld`). TC-TLSCERT-2.2 and
-2.9 stand as class (a) in the table above until the next family run: since
-the certification wave of 2026-12 a peer's read of ProvisionedRootCertificates
-and ProvisionedClientCertificates omits the certificate fields over a
-session without Large Messages, as both cases expect
-(`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR 0037, a *Spec
-over matter.js* instance that reverses the owner decision of 2026-10-28);
-their steps that read the certificates over a large-payload session need
-that read to reach the daemon over TCP. TC-PAVST-2.3, 2.4, 2.6,
+2.9 run without an exclusion since the certification wave of 2026-12: a
+peer's read of ProvisionedRootCertificates and ProvisionedClientCertificates
+omits the certificate fields over a session without Large Messages, as both
+cases expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR
+0037, a *Spec over matter.js* instance that reverses the owner decision of
+2026-10-28); their steps that read the certificates over a large-payload
+session need that read to reach the daemon over TCP, which the next family
+run measures. TC-SU-2.2 and 2.5 run without an exclusion for the same
+reason: by the owner's decisions of that wave the requestor holds the BDX
+idle timeout of Core §11.20.3.5 (ADR 0037) and, after a failed
+ApplyUpdateRequest, does not apply the image and downloads anew, as
+connectedhomeip's requestor does. TC-PAVST-2.3, 2.4, 2.6,
 2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
 servers answer as connectedhomeip does since owner decision 69 —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned
@@ -914,28 +913,11 @@ stood as not ported yet with their run pending until that run, are cases
 of the table above with their step counts.
 
 The harness commit is connectedhomeip `043d5633` (`CHIP_TEST_IMAGE_COMMIT`,
-lifted from `6170af84` with the CHIP image of matter.js `effbe2151`). Until
-the first family run at that commit rewrites the golden file, the status
-block above is the `6170af84` run, and `make chipcases-check` names the
-Python cases the commit adds that the golden file does not list yet. The
-commit adds 15 Python case ids; their status as read from the case files and
-the committed PICS, not yet from a run:
-
-| Case | Expected | Why |
-| --- | --- | --- |
-| CNET/4.11.provisional | not applicable; `CNETWIFI`: (c) harness | the Python TC-CNET-4.11 renamed (`CNET.S.F00`); with `--wifi-sim` it needs a second real access point |
-| CNET/4.12.provisional | not applicable | the Python TC-CNET-4.12 renamed, Thread (`CNET.S.F01`) |
-| CNET/4.28 | not applicable | Wi-Fi per-device credentials (`CNET.S.F03`) |
-| CNET/4.30 | not applicable | the DUT as a commissioner (`CNET.C.F00`, `CNET.C.F03`) |
-| DD/1.11 | not applicable | the DUT as a commissioner (`MCORE.DD.CTRL_CONCATENATED_QR_CODE_1`); a manual YAML case before |
-| DD/3.25, 3.26, 3.27 | absent | NFC commissioning: the files import `matter.testing.nfc`, as DD/3.23 and 3.24 do ("Cases the family run never reaches") |
-| DGSW/2.3 | not applicable | watermarks (`DGSW.S.F00`); a manual YAML case before |
-| DGWIFI/2.2 | runs | a manual YAML case before; its event steps 3-5 skip (`DGWIFI.S.E00`-`E02` false) |
-| DLOG/2.1 | runs | a manual YAML case before; the first automated DLOG case, run without the three TH log-file arguments chip's CI passes (family table `dropArgs`) |
-| FAN/3.5.provisional | runs | the Step command with report-based checks; FAN/3.5 stays beside it |
-| TSTAT/2.3 | not applicable | AutoMode deadband (`TSTAT.S.F05`) |
-| TSTAT/4.5 | runs | without MSCH (`TSTAT.S.F07=0`) its schedule steps skip |
-| ZONEMGMT/2.5 | not applicable | remote zones (`ZONEMGMT.S.F04`) |
+lifted from `6170af84` with the CHIP image of matter.js `effbe2151`); the
+status block above is that commit's family run. The commit added 15 Python
+case ids (CNET/4.11.provisional, 4.12.provisional, 4.28, 4.30; DD/1.11,
+3.25-3.27; DGSW/2.3; DGWIFI/2.2; DLOG/2.1; FAN/3.5.provisional; TSTAT/2.3,
+4.5; ZONEMGMT/2.5), each a row of the block.
 
 It removes three: CNET/4.11 and 4.12 as Python ids (the `.provisional` ones
 above; 4.11 and 4.12 are YAML cases again, 4.11 gated on `CNET.S.F00`, 4.12
@@ -978,10 +960,17 @@ image (`internal/chiptool/image`, built by `.github/workflows/chip-image.yml`).
 page: every prefix with three cases or more at the harness commit is a
 family row or a row of the table above.
 
-Some families run but have nothing the daemon can be tested on. The
-default daemon is no ICD, so its root mounts no IcdManagement (`node/root.go`
-buildRoot; the `--icd-lit` daemon above is the ICD variant), and the ICDM
-cases are not applicable through its own PICS (`ICDM.S=0`).
+The default daemon is no ICD, so its root mounts no IcdManagement
+(`node/root.go` buildRoot); the ICDM and ICDB families run against the
+`--icd-lit` daemon (TESTING ONLY, `examples/reference-bridge/icd.go`) at the
+cadence chip's CI starts its lit-icd app with for the ICDB cases (idle 10 s,
+active 10 000 ms), with chip's test enable key for the cases that drive
+TestEventTrigger. TIMESYNC runs twice, as CGEN does: the `TIMESYNC` row is
+the default composition (UTCTime and Granularity alone), the `TIMESYNCFULL`
+row runs the same cases against `--timesync-full` (TimeZone, NTPClient and
+TimeSyncClient; no NTPServer, the daemon runs none). TSTAT runs twice too:
+`TSTATMSCH` against `--thermostat-schedules`, where TC-TSTAT-4.5 runs its
+schedule steps.
 The OTA Software Update Requestor is mounted since #49 (ADR 0019) and its
 automated SU cases run, against a daemon in harness mode: the suite starts
 every daemon with `--ota-harness` (TESTING ONLY, `internal/chiptool/bridge_test.go`
@@ -993,15 +982,13 @@ SoftwareVersion and the VersionApplied event pass on. Without the flag the
 applier keeps the old version running and the requestor reports a failed
 update after the next restart; a product's applier and its restart into the
 new image are the product's, and these cases do not test them. The image lists
-the DLOG case, the BIND cases and the SU YAML cases as manual. The status
-block records BIND/2.2 and DLOG/2.1 as class (c); BIND/2.1, BIND/2.3 and the
-SU cases run in the Go-TH leg with the module's controller as TH (the table
+the BIND cases and the SU YAML cases as manual. The status block records
+BIND/2.2 as class (c); DLOG/2.1 is a Python case since `043d5633` and runs
+in the DLOG family; BIND/2.1, BIND/2.3 and the SU cases run in the Go-TH leg with the module's controller as TH (the table
 above). On substance BIND tests the binding client (`BIND.C`, a
 controller-side role, proven in-repo since wave 21), and the SU provider
 cases an OTA provider (built in wave 23, ADR 0021; the in-repo proof is the
-module's requestor downloading from the module's provider); the DLOG case
-stays manual at the pinned image although the server now transfers over
-BDX. BDX shipped with the OTA requestor in `v0.3.0` (ADR 0019) as the
+module's requestor downloading from the module's provider). BDX shipped with the OTA requestor in `v0.3.0` (ADR 0019) as the
 receiving side; the sending side came with ADR 0021 in `v0.4.0`, and a
 RetrieveLogsRequest that asks for BDX with a `TransferFileDesignator` is
 now served over BDX as chip does (`BD-chip-DiagLogs-BDX`).
@@ -1018,15 +1005,14 @@ The media families (ADR 0022) run against the daemon's `--media` pair
 and a ContentApp that simulate connectedhomeip's tv-app — its transport,
 channels, inputs, outputs, targets and the test suite's content app —
 behind the `cluster/media` servers, and which every daemon of the suite
-carries. Messages joins the player only with `--media-messages` (the MESS
-family's variant): connectedhomeip's TC-IDM-10.5 at the harness pin
-evaluates a device type's cluster conformance with
-`EmptyClusterGlobalAttributes`, whose revision is 1
-(`matter/testing/conformance.py:139-147`, `:277-294`;
-`device_conformance_tests.py:404-414` at 6170af84), so the Casting Video
-Player's `[Rev >= v2]` term for Messages is false and the cluster is
-reported disallowed on a revision-2 player — the tv-app's own composition
-(`tv-app.matter:4385`, `:4407`, revision 3) would be judged the same. The image lists the media cases whose every step is disabled as
+carries, with Messages on the player (`--media-messages`, the MESS family).
+Until the harness commit `043d5633` Messages sat behind a variant of its
+own: connectedhomeip's TC-IDM-10.5 at `6170af84` judged a device type's
+`[Rev >= v2]` term against a placeholder revision 1
+(`matter/testing/conformance.py:139-147`, `:277-294` at `6170af84`) and
+reported the cluster disallowed on a revision-2 player; at `043d5633` it
+reads the endpoint's declared revision (`conformance.py:329-336`,
+`device_conformance_tests.py:421-424`). The image lists the media cases whose every step is disabled as
 manual, recorded as class (c) — those matter.js automates are not ported
 yet, with a row that names what a port needs; TC-MEDIAPLAYBACK-6.8 expects an inactive
 text track to read as a track with an empty ID, which the model at the pin
@@ -1063,6 +1049,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.15 | passes | |
 | TC-CNET-4.23 | expected to pass, not run | a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
+| TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 
 The leg is not a required check; the release gate includes it. Until the
 pinned image carries `/opt/matter-ble` it skips, naming why.

@@ -114,11 +114,17 @@ var daemonVariants = map[string][]string{
 	// The camera's PushAvStreamTransport reaches its TLS endpoints
 	// through the root's TLS clusters (node.Config.TLS), as chip's
 	// camera-app serves both on its root (camera-app.matter endpoint 0).
-	variantCamera:      {"--camera-sim", "--tls-sim"},
-	variantJointFabric: {"--jointfabric-sim"},
-	variantMessages:    {"--media-messages"},
-	variantThread:      {"--otbr", otbrURL},
-	variantTC:          {"--tc-required"},
+	variantCamera:       {"--camera-sim", "--tls-sim"},
+	variantJointFabric:  {"--jointfabric-sim"},
+	variantThread:       {"--otbr", otbrURL},
+	variantTC:           {"--tc-required"},
+	variantTimeSyncFull: {"--timesync-full"},
+	// The cadence of the ICDB cases' lit-icd app (TC_ICDB_1_1.py:21-44 at
+	// 043d5633: --icdIdleModeDuration 10 --icdActiveModeDurationMs 10000);
+	// the ICDM cases start it without, and read only bounds the two
+	// values meet (TC_ICDM_2_1.py:149-191, :286-294).
+	variantICD:                 {"--icd-lit", "--icd-idle-mode-duration", "10", "--icd-active-mode-duration-ms", "10000"},
+	variantThermostatSchedules: {"--thermostat-schedules"},
 }
 
 // otbrURL is the virtual OTBR agent's REST API the thread variant's daemon

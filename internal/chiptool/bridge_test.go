@@ -317,9 +317,18 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	}
 	// --media adds the video player and content app the media families run
 	// against (examples/reference-bridge/media.go, ADR 0022); every daemon
-	// carries it for the same reason it carries --wifi.
+	// carries it for the same reason it carries --wifi. --media-messages
+	// adds Messages to the player, as chip's tv-app serves it (the MESS
+	// family): chip's TC-IDM-10.5 at 043d5633 judges the player's
+	// `[Rev >= v2]` term against its declared revision
+	// (matter/testing/conformance.py:329-336,
+	// device_conformance_tests.py:421-424; notes/reads/2026-12-21-cert-
+	// wave-fact.md §d), so the cluster no longer needs a variant of its own.
 	if flags["media"] {
 		args = append(args, "--media")
+		if flags["media-messages"] {
+			args = append(args, "--media-messages")
+		}
 	}
 	// A family row's variant composition (familyrun_test.go
 	// daemonVariants: --wifi-sim for CNETWIFI).
