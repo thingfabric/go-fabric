@@ -2963,7 +2963,7 @@ at `effbe2151`); the next query finds the valid file and applies it without
 asking any provider (`:600-618`, "We already have a file … apply it"). In
 TC-SU-2.5's sequence that is one ApplyUpdateRequest answered
 AwaitNextAction and one failed retry before the image is applied
-unreleased; the case waits for a new download instead
+without the provider's release; the case waits for a new download instead
 (`TC_SU_2_5.py:519-537` at `043d5633`) and finds SoftwareVersion unchanged
 (`:590-594`, `:655-658`). connectedhomeip at `043d5633` returns to Idle
 with Failure on a failed or unknown-action ApplyUpdateRequest
@@ -6968,7 +6968,8 @@ silent provider to `bdx.TransferIdleTimeout`. The window opens at the first
 attempt that ends with the provider silent — no BDX status from either
 side, no local storage failure — after the last block received (so after
 the provider's end, which keeps the case's ≥ 300 s independent of how long
-the last attempt takes), and a block received later closes it again. The
+the last attempt takes), and a block or a provider status received later
+closes it again. The
 second attempt starts half the window, the third the whole window after it
 opened; a silent last attempt waits out what is left of the window, also
 when the earlier attempts ended on a provider status, and then gives up

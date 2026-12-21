@@ -315,7 +315,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		rec.NodeID = 2
 		st.fabrics[1] = rec
 		st.mu.Unlock()
-		if err := m.Reload(ctx, 1); err != nil {
+		if err := m.ReloadNodeID(ctx, 1); err != nil {
 			t.Fatal(err)
 		}
 		if got := s.NodeID(); got != 2 {
@@ -330,6 +330,21 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		}
 		if msg.SourceNodeID != 2 || msg.LocalNodeID != 2 {
 			t.Fatalf("source node %d, local node %d; want 2 for both", msg.SourceNodeID, msg.LocalNodeID)
+		}
+	})
+
+	t.Run("re-reads the node id of a stored fabric only", func(t *testing.T) {
+		t.Parallel()
+		m, st, _ := secureSessionGroupFabric(t)
+		if err := m.ReloadNodeID(ctx, 9); !errors.Is(err, ErrNoFabric) {
+			t.Fatalf("ReloadNodeID of an unknown fabric = %v, want ErrNoFabric", err)
+		}
+		readErr := errors.New("store down")
+		st.mu.Lock()
+		st.failGet = readErr
+		st.mu.Unlock()
+		if err := m.ReloadNodeID(ctx, 1); !errors.Is(err, readErr) {
+			t.Fatalf("ReloadNodeID with a failing store = %v, want its error", err)
 		}
 	})
 

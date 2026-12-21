@@ -789,7 +789,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // ([bdx.TransferIdleTimeout]) opens at the first attempt that ends with the
 // provider silent — no BDX status from either side, no local storage
 // failure, the context still live — after the last block received, and a
-// block received later closes it again. Inside it the next attempt waits
+// block or a provider status received later closes it again. Inside it the next attempt waits
 // for its share of the window: the second half the window after it
 // opened, the third the whole window. A silent last attempt waits out what
 // is left of the window and then gives up with the idle time-out, reported
@@ -827,6 +827,12 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 		own, isOwn := bdx.AsError(err)
 		exceedsMaxDownloadSize := isOwn && own.Code == bdx.StatusLengthTooLarge
 		silent := ctx.Err() == nil && otaProviderSilent(err)
+		var spoke *bdx.StatusResponseError
+		if errors.As(err, &spoke) {
+			// The provider answered with a status: it is not silent, so a
+			// later silence opens a window of its own.
+			silentSince = -1
+		}
 		if silent && (silentSince < 0 || heard.Load() > silentSince) {
 			silentSince = int64(r.clock.Monotonic())
 		}

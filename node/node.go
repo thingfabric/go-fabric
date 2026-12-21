@@ -1195,12 +1195,14 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// The groups manager holds the fabric's node id for the source node
 	// id of the group messages it sends and the local node id of those it
 	// receives; an UpdateNOC with another node id rewrote the fabric row
-	// (cluster/core UpdateFabricNodeID), so the manager reads the fabric
-	// again, whether or not the CASE identity loaded. matter.js reads the
-	// node id through the fabric manager on every access
+	// (cluster/core UpdateFabricNodeID), so the manager reads the node id
+	// again, whether or not the CASE identity loaded — only the node id:
+	// no group state moved, so no Groupcast observer runs under the NOC
+	// lock and no DataVersion moves. matter.js reads the node id through
+	// the fabric manager on every access
 	// (packages/protocol/src/session/GroupSession.ts:228-230 at effbe2151).
-	if err := n.groups.Reload(ctx, fabricIndex); err != nil {
-		n.logger.WarnContext(ctx, "groups.fabric.reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
+	if err := n.groups.ReloadNodeID(ctx, fabricIndex); err != nil {
+		n.logger.WarnContext(ctx, "groups.fabric.node_id_reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
 	if loadErr != nil {
 		// The new identity could not be read; what the update replaced is

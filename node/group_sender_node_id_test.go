@@ -51,8 +51,15 @@ func TestFabricUpdateMovesTheGroupSenderToTheNewNodeID(t *testing.T) {
 	if err := st.UpdateFabricNodeID(ctx, idx, newID); err != nil {
 		t.Fatal(err)
 	}
+	gc := n.Root().Groupcast
+	before := gc.MatterDataVersion()
 	node.FabricUpdated(ctx, n, idx)
 	if got := s.NodeID(); got != newID {
 		t.Fatalf("group sender node id %#x after the update, want %#x", got, newID)
+	}
+	// No membership moved: the update reports nothing to Groupcast's
+	// subscribers.
+	if got := gc.MatterDataVersion(); got != before {
+		t.Fatalf("Groupcast DataVersion %d after the update, want %d unchanged", got, before)
 	}
 }

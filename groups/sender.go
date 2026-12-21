@@ -127,7 +127,7 @@ func (s *Sender) Address() net.IP { return slices.Clone(s.address) }
 
 // NodeID is this node's node id on the fabric as the manager holds it
 // now: the source node id of the next message. An UpdateNOC with another
-// node id moves it once the fabric is reloaded ([Manager.Reload]); 0 when
+// node id moves it once the node id is re-read ([Manager.ReloadNodeID]); 0 when
 // the fabric is gone. Mirrors matter.js GroupSession, whose nodeId is
 // read from the fabric the manager resolves on every access
 // (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at

@@ -189,6 +189,46 @@ func TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow(t *testing.T) {
 	})
 }
 
+// TestOTARequestor_BDXProviderStatusClosesTheIdleWindow: the first attempt
+// ends silent (the window opens), the second on a provider status — the
+// provider spoke, so the window closes — and the third silent again: it
+// opens a new window and waits all of it, not what was left of the first.
+func TestOTARequestor_BDXProviderStatusClosesTheIdleWindow(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		h.provider.statusAt = func(n int) bdx.StatusCode {
+			if n == 1 {
+				return bdx.StatusTransferFailedUnknownError
+			}
+			return 0
+		}
+		h.provider.openErr = func(n int) error {
+			if n != 1 {
+				return errNoAck
+			}
+			return nil
+		}
+		done := runQuery(h)
+		synctest.Wait()
+		if got := h.clock.pending(); !slices.Contains(got, bdx.TransferIdleTimeout/2) || h.provider.transfers != 1 {
+			t.Fatalf("after the first silence: pending %v, %d transfers", got, h.provider.transfers)
+		}
+		h.clock.advance(bdx.TransferIdleTimeout / 2)
+		synctest.Wait()
+		if got := h.clock.pending(); !slices.Contains(got, bdx.TransferIdleTimeout) || h.provider.transfers != 3 || h.state() != otadef.UpdateStateDownloading {
+			t.Fatalf("after status then silence: pending %v, %d transfers, state %d; want a fresh whole window", got, h.provider.transfers, h.state())
+		}
+		h.clock.advance(bdx.TransferIdleTimeout)
+		<-done
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; l.Reason != otadef.ChangeReasonTimeOut {
+			t.Fatalf("last %+v", l)
+		}
+	})
+}
+
 // TestOTARequestor_BDXIdleWindowOnTheMonotonicClock: a wall-clock step
 // during the window neither shortens nor stretches it; the waits follow the
 // clock's monotonic reading.

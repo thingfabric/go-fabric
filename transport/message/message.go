@@ -369,7 +369,12 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 // These bytes are never under the privacy mask, so a receiver can apply
 // the rules before any key; [UnmarshalHeader] applies them first.
 // Mirrors matter.js MessageCodec.decodeFixedHeader
-// (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151).
+// (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
+// but one of its rules: a unicast message with the privacy flag, which
+// matter.js refuses there (:251-254), is refused by the callers before
+// the header is read — the device's receive path
+// (bridge/receive.go:142-144, refuseUnicastPrivacy) and the client's
+// (client/exchange/manager.go:960).
 func CheckFixedHeader(buf []byte) error {
 	const fixed = 1 + 2 + 1 // flags + session + secflags
 	if len(buf) < fixed {
