@@ -49,15 +49,9 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1270,
+    "line": 1271,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 1298,
-    "citation": "element.ts:568-573",
-    "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
@@ -67,19 +61,25 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1480,
+    "line": 1300,
+    "citation": "element.ts:568-573",
+    "error": "line beyond end of file"
+  },
+  {
+    "file": "notes/parity/by_design.md",
+    "line": 1481,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3038,
+    "line": 3039,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 4891,
+    "line": 4892,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
