@@ -1319,7 +1319,7 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(device.NewDoorLock(ctx, f.bridged("lock", f.lock.name), f.lock.declaration()))
 	add(f.humidity.humiditySensor(ctx, f.bridged("humidity", f.humidity.name)))
 	// The hall motion sensor also senses ambient context (fleet_acs.go).
-	if ambient, err := newDemoAmbient(); err != nil {
+	if ambient, err := newDemoAmbient(); err != nil { //nolint:contextcheck // the server is built before any request: no caller's context applies
 		errs = append(errs, err)
 	} else {
 		f.ambient = ambient

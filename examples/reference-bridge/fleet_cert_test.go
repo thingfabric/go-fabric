@@ -73,7 +73,7 @@ func TestDishwasherModeFailToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, text, _ := f.dishwasher.ChangeToMode(ctx, dishwasherLight)
-	if st != dwmdef.ModeChangeStatusInvalidInMode || len(text) == 0 || len(text) > 64 {
+	if st != dwmdef.ModeChangeStatusInvalidInMode || text == "" || len(text) > 64 {
 		t.Fatalf("after the toggle: status %d text %q, want InvalidInMode with a text of 1..64", st, text)
 	}
 	if err := f.applyPipeCommand(ctx, toggle); err != nil {
