@@ -511,7 +511,7 @@ func (o *Operator) withdraw(ctx context.Context, p Plan, written []NodePlan, pro
 
 func (o *Operator) withdrawOn(ctx context.Context, source datatype.NodeID, np NodePlan, n *client.Node, stands []bool, progress func(Step)) error {
 	var err error
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		o.await(np.Node, n, progress)
 		progress(Step{Kind: StepWithdraw, Node: np.Node})
 		err = client.UpdateFabricScopedList(ctx, n, aclPath, func(fresh []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {

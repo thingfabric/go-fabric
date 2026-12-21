@@ -6,6 +6,7 @@ package link_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -128,14 +129,15 @@ func TestPlanLeavesForeignEntries(t *testing.T) {
 		withAux,
 	}
 	limits := link.Limits{SubjectsPerEntry: 4, TargetsPerEntry: 3, EntriesPerFabric: 6}
-	s := state(nil, append(foreign, deviceType)...)
+	entries := slices.Concat(foreign, []acldef.AccessControlEntryStruct{deviceType})
+	s := state(nil, entries...)
 	s.ACL[lightNode] = link.NodeACL{Entries: s.ACL[lightNode].Entries, Limits: limits}
 	p := mustPlan(t, s, request(onOff))
 	if len(p.ACL) != 1 || len(p.ACL[0].Entries) != len(foreign)+2 {
 		t.Fatalf("plan %+v, want the foreign entries and one new", p.ACL)
 	}
 	got := p.ACL[0].Entries
-	for i, want := range append(foreign, deviceType) {
+	for i, want := range entries {
 		if !reflect.DeepEqual(got[i], want) {
 			t.Errorf("entry %d changed:\n got %+v\nwant %+v", i, got[i], want)
 		}
@@ -192,7 +194,7 @@ func TestPlanIsIdempotent(t *testing.T) {
 	s := state(nil, administer())
 	req := link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff, onOff, level}}}}
 	p := mustPlan(t, s, req)
-	if len(p.AddedBindings) != 2 || len(p.ACL) != 1 || len(p.ACL[0].Added) != 2 {
+	if p.Removal() || len(p.AddedBindings) != 2 || len(p.ACL) != 1 || len(p.ACL[0].Added) != 2 {
 		t.Fatalf("first plan %+v, want two bindings and two grants", p)
 	}
 	if again := mustPlan(t, applied(t, s, p), req); !again.Empty() {
@@ -216,7 +218,7 @@ func TestPlanRemovalRestores(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(p.RemovedBindings) != 1 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
+		if !p.Removal() || len(p.RemovedBindings) != 1 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
 			t.Fatalf("removal of 0x%04X: %+v", c, p)
 		}
 		s = applied(t, s, p)

@@ -192,7 +192,7 @@ func TestApplyRestoresAfterABindingFailure(t *testing.T) {
 	s := newLinkSite(t)
 	other := datatype.NodeID(0x77)
 	fill := func(n int) []bindingdef.TargetStruct {
-		var out []bindingdef.TargetStruct
+		out := make([]bindingdef.TargetStruct, 0, n)
 		for i := range n {
 			ep := datatype.EndpointNumber(i + 1)
 			out = append(out, bindingdef.TargetStruct{Node: &other, Endpoint: &ep})
