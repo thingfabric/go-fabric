@@ -44,7 +44,7 @@ func TestStoredGroupNameOverSixteenBytesIsServed(t *testing.T) {
 		t.Fatalf("device fabrics %v, %v; want the pair's one", fabrics, err)
 	}
 	name := strings.Repeat("é", 9)
-	if err := pair.Device.Node().Groups().AddEndpointForGroup(ctx, fabrics[0].FabricIndex, 0x0101, ep, name); err != nil {
+	if err := pair.Device.Node().Groups().AddEndpointForGroup(ctx, fabrics[0].FabricIndex, 0x0101, ep, &name); err != nil {
 		t.Fatal(err)
 	}
 

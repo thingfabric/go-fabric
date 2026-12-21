@@ -57,7 +57,7 @@ func TestGroupTableMarkFollowsTheLastChangeA1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mgr.AddEndpointForGroup(ctx, f, 0x202, 1, "g"); err != nil {
+	if err := mgr.AddEndpointForGroup(ctx, f, 0x202, 1, new("g")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -73,7 +73,7 @@ func TestGroupTableMarkFollowsTheLastChangeA1(t *testing.T) {
 	added := make(chan struct{})
 	go func() {
 		defer close(added)
-		if err := mgr.AddEndpointForGroup(ctx, f, 0x203, 1, "h"); err != nil {
+		if err := mgr.AddEndpointForGroup(ctx, f, 0x203, 1, new("h")); err != nil {
 			t.Error(err)
 		}
 	}()

@@ -144,7 +144,9 @@ CREATE TABLE IF NOT EXISTS matter_group_key_map (
 -- endpoints per fabric — the GroupKeyManagement GroupTable attribute
 -- (Matter §11.2.6.2, GroupInfoMapStruct) that the Groups cluster's
 -- AddGroup / RemoveGroup maintain. endpoints_json is the ordered endpoint
--- list as a JSON array. Mirrors matter.js GroupKeyManagementServer state
+-- list as a JSON array. group_name_absent (migration v13) is 1 for an
+-- entry without a GroupName (one Groupcast JoinGroup created), where
+-- group_name is ''. Mirrors matter.js GroupKeyManagementServer state
 -- `groupTable`, which is persisted (packages/node/src/behaviors/
 -- group-key-management/GroupKeyManagementServer.ts addEndpointForGroup /
 -- removeEndpoint).
@@ -153,6 +155,7 @@ CREATE TABLE IF NOT EXISTS matter_group_table (
     group_id            INTEGER NOT NULL CHECK(group_id BETWEEN 1 AND 65535),
     group_name          TEXT    NOT NULL DEFAULT '',
     endpoints_json      TEXT    NOT NULL,
+    group_name_absent INTEGER NOT NULL DEFAULT 0 CHECK(group_name_absent IN (0, 1)),
     PRIMARY KEY(fabric_index, group_id),
     FOREIGN KEY(fabric_index) REFERENCES matter_fabrics(fabric_index) ON DELETE CASCADE
 );

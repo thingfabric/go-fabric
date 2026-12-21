@@ -78,7 +78,7 @@ func TestGroupKeyManagementUnfilteredReadsCoverEveryFabric(t *testing.T) {
 		if err := gh.store.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: other, GroupID: 0x0202, GroupKeySetID: 0x0022}); err != nil {
 			t.Fatal(err)
 		}
-		if err := gh.groups.AddEndpointForGroup(ctx, other, 0x0202, lamps[1], "Other"); err != nil {
+		if err := gh.groups.AddEndpointForGroup(ctx, other, 0x0202, lamps[1], new("Other")); err != nil {
 			t.Fatal(err)
 		}
 

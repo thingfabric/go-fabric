@@ -335,7 +335,7 @@ func TestGKMStaleGroupStateIsRetriedOnTheClock(t *testing.T) {
 	if _, err := gkm.MatterWrite(fabricCtx(1), 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 7}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := mgr.AddEndpointForGroup(ctx, 1, 5, 1, ""); err != nil {
+	if err := mgr.AddEndpointForGroup(ctx, 1, 5, 1, new("")); err != nil {
 		t.Fatal(err)
 	}
 	if err := mgr.Load(ctx); err != nil {

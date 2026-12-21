@@ -238,7 +238,7 @@ func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, grou
 	if !mapped {
 		return AddGroupResponse{Status: contract.StatusUnsupportedAccess, GroupID: groupID}, nil
 	}
-	if err := s.groups.AddEndpointForGroup(ctx, fabric, groupID, s.endpoint, name); err != nil {
+	if err := s.groups.AddEndpointForGroup(ctx, fabric, groupID, s.endpoint, &name); err != nil {
 		if errors.Is(err, groups.ErrResourceExhausted) {
 			return AddGroupResponse{Status: contract.StatusResourceExhausted, GroupID: groupID}, nil
 		}
@@ -247,7 +247,9 @@ func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, grou
 	return AddGroupResponse{Status: contract.StatusSuccess, GroupID: groupID}, nil
 }
 
-// viewGroup mirrors GroupsServer.viewGroup.
+// viewGroup mirrors GroupsServer.viewGroup: a group without a name (one
+// Groupcast JoinGroup created) answers "" (GroupsServer.ts:148 at
+// effbe2151, groupEntry.groupName ?? "").
 func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
 		return ViewGroupResponse{Status: contract.StatusConstraintError, GroupID: groupID}, nil
@@ -258,7 +260,11 @@ func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, gro
 	}
 	for _, e := range table {
 		if e.GroupID == groupID && slices.Contains(e.Endpoints, s.endpoint) {
-			return ViewGroupResponse{Status: contract.StatusSuccess, GroupID: groupID, GroupName: e.GroupName}, nil
+			var name string
+			if e.GroupName != nil {
+				name = *e.GroupName
+			}
+			return ViewGroupResponse{Status: contract.StatusSuccess, GroupID: groupID, GroupName: name}, nil
 		}
 	}
 	return ViewGroupResponse{Status: contract.StatusNotFound, GroupID: groupID}, nil

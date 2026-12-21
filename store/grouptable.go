@@ -18,8 +18,11 @@ import (
 type GroupTableEntry struct {
 	FabricIndex datatype.FabricIndex
 	GroupID     datatype.GroupID
-	GroupName   string
-	Endpoints   []datatype.EndpointNumber
+	// GroupName is the name the Groups cluster last wrote for the group,
+	// "" included; nil for a group that has none, such as one Groupcast
+	// JoinGroup created. A backend stores the difference (migration v13).
+	GroupName *string
+	Endpoints []datatype.EndpointNumber
 }
 
 // UpsertGroupTableEntry inserts or replaces the row of (FabricIndex,
@@ -34,13 +37,18 @@ func (s *Store) UpsertGroupTableEntry(ctx context.Context, e GroupTableEntry) er
 	if err != nil {
 		return fmt.Errorf("store: encode group endpoints: %w", err)
 	}
+	name, absent := "", 1
+	if e.GroupName != nil {
+		name, absent = *e.GroupName, 0
+	}
 	if _, err := s.db.ExecContext(ctx, `
-INSERT INTO matter_group_table (fabric_index, group_id, group_name, endpoints_json)
-VALUES (?, ?, ?, ?)
+INSERT INTO matter_group_table (fabric_index, group_id, group_name, group_name_absent, endpoints_json)
+VALUES (?, ?, ?, ?, ?)
 ON CONFLICT(fabric_index, group_id) DO UPDATE SET
-    group_name     = excluded.group_name,
-    endpoints_json = excluded.endpoints_json`,
-		e.FabricIndex, e.GroupID, e.GroupName, string(eps)); err != nil {
+    group_name        = excluded.group_name,
+    group_name_absent = excluded.group_name_absent,
+    endpoints_json    = excluded.endpoints_json`,
+		e.FabricIndex, e.GroupID, name, absent, string(eps)); err != nil {
 		return fmt.Errorf("store: upsert group table entry: %w", err)
 	}
 	return nil
@@ -61,7 +69,7 @@ DELETE FROM matter_group_table WHERE fabric_index = ? AND group_id = ?`,
 // group id ascending.
 func (s *Store) ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupTableEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT fabric_index, group_id, group_name, endpoints_json
+SELECT fabric_index, group_id, group_name, group_name_absent, endpoints_json
 FROM matter_group_table WHERE fabric_index = ?
 ORDER BY group_id ASC`, fabricIndex)
 	if err != nil {
@@ -72,11 +80,16 @@ ORDER BY group_id ASC`, fabricIndex)
 	var out []GroupTableEntry
 	for rows.Next() {
 		var (
-			e   GroupTableEntry
-			eps string
+			e      GroupTableEntry
+			name   string
+			absent bool
+			eps    string
 		)
-		if err := rows.Scan(&e.FabricIndex, &e.GroupID, &e.GroupName, &eps); err != nil {
+		if err := rows.Scan(&e.FabricIndex, &e.GroupID, &name, &absent, &eps); err != nil {
 			return nil, fmt.Errorf("store: list group table: scan: %w", err)
+		}
+		if !absent {
+			e.GroupName = &name
 		}
 		if err := json.Unmarshal([]byte(eps), &e.Endpoints); err != nil {
 			return nil, fmt.Errorf("store: list group table: decode endpoints of %d/%d: %w", e.FabricIndex, e.GroupID, err)

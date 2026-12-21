@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -446,4 +447,50 @@ func TestParityMatterJS_FabricGroupsFollowTheCommittedState(t *testing.T) {
 			t.Fatalf("group state after the failed remove: %v, %v; want key set 7 still held", held, err)
 		}
 	})
+}
+
+// TestParityMatterJS_GroupTableNameOfAJoinedGroup: a GroupTable entry
+// Groupcast JoinGroup created has no GroupName; one the Groups cluster
+// named keeps its name, "" included, when JoinGroup adds an endpoint; an
+// unnamed group stays unnamed; ViewGroup answers "" for it. Mirrors matter.js
+// packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:610-615,
+// :639-644 (addEndpointForGroup stores the groupName it is given, undefined
+// included), packages/node/src/behaviors/groupcast/GroupcastServer.ts:317,
+// :326 (JoinGroup passes existing?.groupName) and
+// packages/node/src/behaviors/groups/GroupsServer.ts:148 (groupName ?? "")
+// at effbe2151; TC_SC_5_1.py:350-351 at connectedhomeip 043d5633 reads the
+// joined group's name as absent.
+func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
+	t.Parallel()
+	f := newGCFixture(t, 1)
+	admin := as(1, 5)
+	nameOf := func(gid datatype.GroupID) (*string, bool) {
+		for _, e := range f.groupTable(t, 1) {
+			if e.GroupID == gid {
+				return e.GroupName, true
+			}
+		}
+		return nil, false
+	}
+
+	f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{3}, true))
+	if name, ok := nameOf(0x0103); !ok || name != nil {
+		t.Errorf("joined group: in table %v, name %v; want an entry without a name", ok, name)
+	}
+	f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1}, false))
+	if name, ok := nameOf(0x0103); !ok || name != nil {
+		t.Errorf("joined group after a second JoinGroup: name %v, want none", name)
+	}
+	resp, err := f.ep3.MatterInvoke(admin, 0x01, groupsdef.ViewGroupRequest{GroupId: 0x0103})
+	if r, ok := resp.(core.ViewGroupResponse); err != nil || !ok || r.Status != contract.StatusSuccess || r.GroupName != "" {
+		t.Errorf("ViewGroup of the joined group = %+v, %v; want Success with \"\"", resp, err)
+	}
+
+	if err := f.mgr.AddEndpointForGroup(context.Background(), 1, 0x0104, 2, new("")); err != nil {
+		t.Fatal(err)
+	}
+	f.join(admin, t, ianaReq(0x0104, []datatype.EndpointNumber{1}, false))
+	if name, ok := nameOf(0x0104); !ok || name == nil || *name != "" {
+		t.Errorf("a group named \"\" after JoinGroup: name %v, want \"\"", name)
+	}
 }
