@@ -52,10 +52,15 @@ const bleCasesProbeMissing = 3
 
 // bleCase is one Python case of the leg and what it does on ours.
 type bleCase struct {
-	id     string   // TC-CNET-4.1
-	script string   // TC_CNET_4_1.py under /src/python_testing
-	args   []string // beyond the commissioning, network and PICS arguments
-	want   string   // bleCasePass, bleCaseSkips, bleCaseHarness or bleCaseDefect
+	id     string // TC-CNET-4.1
+	script string // TC_CNET_4_1.py under /src/python_testing
+	// args go beyond the commissioning, network and PICS arguments. A
+	// case whose CI arguments commission inside the test names
+	// --in-test-commissioning-method here, and the leg then leaves out
+	// --commissioning-method: with it chip's runner commissions first
+	// (matter/testing/runner.py:467-468 at 043d5633).
+	args []string
+	want string // bleCasePass, bleCaseSkips, bleCaseHarness or bleCaseDefect
 	// reason is the evidence of a case that does not pass, as
 	// docs/certifiability.md carries it.
 	reason string
@@ -97,9 +102,15 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.9", script: "TC_CNET_4_9.py", want: bleCasePass},
 	{id: "TC-CNET-4.15", script: "TC_CNET_4_15.py", want: bleCasePass},
 	{
-		// Expected to pass, not run: classified from the reads, the BLE leg
-		// measures it.
+		// Expected to pass, not yet measured with the in-test
+		// commissioning. Its CI arguments commission in step 0 alone
+		// (TC_CNET_4_23.py:30, :335-340 at 043d5633): job 157048267035 (c4be64cbb)
+		// added --commissioning-method, so the runner commissioned the
+		// node onto Wi-Fi first, step 0's BLE discovery timed out on ours
+		// and on the control alike, and step 3's ConnectNetwork went over
+		// CASE on the Wi-Fi it takes down.
 		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCasePass,
+		args:   []string{"--in-test-commissioning-method", "ble-wifi"},
 		reason: "module gap, closed by the wpasupplicant driver's failure statuses: chip's wpa_supplicant mock validates the network's SSID and passphrase (AddNetwork stores them, matter/testing/linux/wifi.py:458-474 at 043d5633; a wrong SSID stays scanning, :489-498; a wrong passphrase disconnects with reason -23, :500-513); step 4 wants LastNetworkingStatus kNetworkNotFound (TC_CNET_4_23.py:392-394) and step 10 kAuthFailure or kOtherConnectionFailure (TC_CNET_4_23.py:440-445), which the driver reported as UnknownError until it mapped the join's failure as chip's Linux driver at 043d5633 does",
 	},
 	{id: "TC-CNET-4.25", script: "TC_CNET_4_25.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
@@ -206,8 +217,12 @@ func TestChipToolBLECases(t *testing.T) {
 			_ = exec.Command("docker", "rm", "-f", name).Run() //nolint:gosec,noctx // our own container
 		})
 		argv, readyLine := app(out)
-		caseArgs := slices.Concat([]string{
-			"--commissioning-method", "ble-wifi", "--ble-controller", "1",
+		method := []string{"--commissioning-method", "ble-wifi"}
+		if slices.Contains(args, "--in-test-commissioning-method") {
+			method = nil
+		}
+		caseArgs := slices.Concat(method, []string{
+			"--ble-controller", "1",
 			"--discriminator", "3840", "--passcode", "20202021",
 			"--wifi-ssid", "MatterAP", "--wifi-passphrase", bleWiFiPassphrase,
 			"--paa-trust-store-path", chipPAATrustStore,
