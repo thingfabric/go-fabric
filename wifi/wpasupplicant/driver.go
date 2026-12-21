@@ -51,12 +51,15 @@ const (
 
 // Defaults of [Options]. DefaultInterface is connectedhomeip's
 // CHIP_DEVICE_CONFIG_WIFI_STATION_IF_NAME, DefaultConnectTimeout the
-// connect maximum its Linux driver advertises
-// (src/platform/Linux/NetworkCommissioningDriver.h:85-87 at 6170af84).
+// connect deadline its Linux driver advertises as ConnectMaxTimeSeconds
+// and enforces, kWiFiConnectNetworkTimeoutSeconds 30
+// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, :90 at
+// 043d5633; 20 at 6170af84, :87).
 //
 // DefaultScanTimeout is a safety net, not the advertised value: the
 // cluster keeps advertising ScanMaxTimeSeconds 10 (chip's
-// GetScanNetworkTimeoutSeconds, :86), but chip's driver sets no timer of
+// GetScanNetworkTimeoutSeconds, NetworkCommissioningDriver.h:86 at
+// 6170af84), but chip's driver sets no timer of
 // its own — it answers at wpa_supplicant's ScanDone — and a scan while the
 // station is associated took 10.008 s and 9.990 s on the ble-virtual job's
 // mac80211_hwsim radio (run 43137917486; 3.72 s unassociated). 30 s ends
@@ -64,7 +67,7 @@ const (
 const (
 	DefaultInterface      = "wlan0"
 	DefaultScanTimeout    = 30 * time.Second
-	DefaultConnectTimeout = 20 * time.Second
+	DefaultConnectTimeout = 30 * time.Second
 )
 
 // scanReadTimeout bounds reading a finished scan's BSSs: their own
@@ -82,10 +85,57 @@ const (
 	wlanStatusAuthTimeout = 16
 )
 
+// The IEEE 802.11 reason codes connectedhomeip reports as an
+// authentication failure (src/platform/Linux/WirelessDefs.h:127-128,
+// :140-141, :148 at 043d5633).
 const (
-	statusSuccess = uint8(netcommdef.NetworkCommissioningStatusSuccess)
-	statusUnknown = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
+	wlanReasonPrevAuthNotValid      = 2
+	wlanReasonDeauthLeaving         = 3
+	wlanReason4WayHandshakeTimeout  = 15
+	wlanReasonGroupKeyUpdateTimeout = 16
+	wlanReasonIEEE8021XAuthFailed   = 23
 )
+
+const (
+	statusSuccess      = uint8(netcommdef.NetworkCommissioningStatusSuccess)
+	statusUnknown      = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
+	statusNotFound     = uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound)
+	statusAuthFailure  = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
+	statusOtherFailure = uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure)
+)
+
+// disconnectStatus is the NetworkingStatus of a join that wpa_supplicant
+// ended with "disconnected" after its association started. Mirrors
+// connectedhomeip
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
+// at 043d5633 (_OnWpaPropertiesChanged): OtherConnectionFailure by
+// default (:332), AuthFailure for the reasons 2, 3, 15, 16 and 23 of the
+// reason's absolute value (:361, :371-379) — wpa_supplicant reports a
+// locally generated reason negated.
+func disconnectStatus(reason int32) uint8 {
+	if reason < 0 {
+		reason = -reason
+	}
+	switch reason {
+	case wlanReasonPrevAuthNotValid, wlanReasonDeauthLeaving, wlanReason4WayHandshakeTimeout,
+		wlanReasonGroupKeyUpdateTimeout, wlanReasonIEEE8021XAuthFailed:
+		return statusAuthFailure
+	}
+	return statusOtherFailure
+}
+
+// timeoutStatus is the NetworkingStatus of a join whose bound expired:
+// NetworkNotFound when the association never started, else
+// OtherConnectionFailure. Mirrors connectedhomeip
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
+// at 043d5633: the connect timer started per attempt (:922-925) and
+// OnWiFiConnectTimeout (:938-963), errorValue 0.
+func timeoutStatus(started bool) uint8 {
+	if started {
+		return statusOtherFailure
+	}
+	return statusNotFound
+}
 
 // Options configures [New]. The zero value is wlan0 with connectedhomeip's
 // maxima. The interface's D-Bus path is resolved once, at New: when
@@ -99,7 +149,7 @@ type Options struct {
 	Interface string
 	// ScanTimeout bounds the wait for a scan's end (0 is 30 s, see
 	// DefaultScanTimeout); ConnectTimeout bounds a join
-	// (0 is 20 s). The cluster's own bounds apply as well, through the
+	// (0 is 30 s). The cluster's own bounds apply as well, through the
 	// call's context.
 	ScanTimeout, ConnectTimeout time.Duration
 	// Logger receives the driver's diagnostics; nil is slog.Default(). The
@@ -586,14 +636,30 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // :932; the network {ssid, psk, key_mgmt "SAE WPA-PSK"}, :936-940) and
 // _ConnectWiFiNetworkAsync (:852-911): a disabled interface fails
 // (WpaSupplicantClient.cpp:209-214), then AddNetwork, Disconnect with its
-// errors ignored (:892-895) and SelectNetwork (:897-904). The verdict follows the
-// interface's State (_OnWpaPropertiesChanged, :287-418): "associating"
-// starts the attempt (:297-300); "completed" after it is Success
-// (:402-416); "disconnected" after it fails with UnknownError and the
-// interface's DisconnectReason as errorValue (:301-303, :378-379) — unless
+// errors ignored (:892-895) and SelectNetwork (:897-904). The verdict
+// follows the interface's State as _OnWpaPropertiesChanged does at
+// 043d5633: "authenticating", "associating", "4way_handshake",
+// "group_handshake" and "associated" start the attempt — wpa_supplicant
+// batches State changes, so any of them can be the first one seen
+// (:298-304, :409-411; at 6170af84 "associating" only); "completed" after
+// it is Success (:419-437); "disconnected" after it fails with the
+// interface's DisconnectReason as errorValue (:305-307, :395) — unless
 // AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the
-// network again (:324-348). The timeout, the call's context and Close end
-// it with UnknownError and errorValue 0.
+// network again (:334-359). Its status is [disconnectStatus]'s (at
+// 6170af84 UnknownError, :378-379). The join's bound (the timeout or a
+// deadline of the call's context) ends it with Success when the
+// interface's State then reads "completed" (OnWiFiConnectTimeout,
+// :944-951), else with [timeoutStatus]'s status, errorValue 0 —
+// NetworkNotFound for a network wpa_supplicant never began to associate
+// with. A "completed" signalled before the attempt started is not taken
+// as Success, where connectedhomeip at 043d5633 takes it (:419-434): a
+// signal of the network that was current can still arrive after the
+// hand-over ([Driver.run]: godbus delivers a signal that finds the
+// channel full from a goroutine of its own, default_handler.go:316-333
+// at v5.2.4), so such a join is decided by the State read at the bound.
+// The call's context cancelled and Close end it with UnknownError and
+// errorValue 0; connectedhomeip reports no result for a cancelled
+// attempt (CancelConnectWiFiNetwork, :929-936).
 //
 // The attempt follows the State changes from SelectNetwork on only
 // ([Driver.listen]). connectedhomeip removes a CurrentNetwork other than
@@ -1008,8 +1074,16 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 		if !ok {
 			select {
 			case <-ctx.Done():
+				if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					d.log.Info("wpasupplicant: connect cancelled", ssidAttr)
+					return statusUnknown, "the connect was cancelled", 0
+				}
+				if d.completedNow(ctx) {
+					d.log.Info("wpasupplicant: connected", ssidAttr)
+					return statusSuccess, "", 0
+				}
 				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr)
-				return statusUnknown, "the connect did not complete in time", 0
+				return timeoutStatus(started), "the connect did not complete in time", 0
 			case <-d.closed:
 				return statusUnknown, "the driver is closed", 0
 			case <-d.loopDone:
@@ -1021,7 +1095,7 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 			continue
 		}
 		switch state {
-		case stateAssociating:
+		case "authenticating", stateAssociating, "4way_handshake", "group_handshake", "associated":
 			started = true
 		case stateCompleted:
 			if started {
@@ -1044,9 +1118,26 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 				}
 			}
 			d.log.Info("wpasupplicant: connect failed", ssidAttr, slog.Int("code", int(reason)))
-			return statusUnknown, fmt.Sprintf("disconnected, reason %d", reason), reason
+			return disconnectStatus(reason), fmt.Sprintf("disconnected, reason %d", reason), reason
 		}
 	}
+}
+
+// completedNow reads the interface's State once a join's bound expired:
+// "completed" is a join that succeeded unseen. Mirrors connectedhomeip
+// src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
+// at 043d5633: OnWiFiConnectTimeout reports Success when the station is
+// connected (:944-951). The read has a bound of its own, the join's
+// context having ended.
+func (d *Driver) completedNow(ctx context.Context) bool {
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
+	defer cancel()
+	v, err := d.property(rctx, "State")
+	if err != nil {
+		return false
+	}
+	state, _ := v.Value().(string)
+	return state == stateCompleted
 }
 
 // selectNetwork selects network, logging a failure.

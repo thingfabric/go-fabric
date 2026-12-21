@@ -89,8 +89,10 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.9", script: "TC_CNET_4_9.py", want: bleCasePass},
 	{id: "TC-CNET-4.15", script: "TC_CNET_4_15.py", want: bleCasePass},
 	{
-		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCaseHarness,
-		reason: "step 3 expects ConnectNetwork to a wrong SSID to fail; chip's wpa_supplicant mock ignores the network's arguments (AddNetwork returns its one network) and associates whatever is selected (SelectNetwork, matter/testing/linux/wifi.py:415-440 at 6170af84), so the join succeeds; all-clusters-app-ble fails at the same step",
+		// Expected to pass, not run: classified from the reads, the BLE leg
+		// measures it.
+		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCasePass,
+		reason: "module gap, closed by the wpasupplicant driver's failure statuses: chip's wpa_supplicant mock validates the network's SSID and passphrase (AddNetwork stores them, matter/testing/linux/wifi.py:458-474 at 043d5633; a wrong SSID stays scanning, :489-498; a wrong passphrase disconnects with reason -23, :500-513); step 4 wants LastNetworkingStatus NetworkNotFound and step 10 AuthFailure or OtherConnectionFailure (TC_CNET_4_23.py:392-394, :440-445), which the driver reported as UnknownError until it mapped the join's failure as chip's Linux driver at 043d5633 does",
 	},
 	{id: "TC-CNET-4.25", script: "TC_CNET_4_25.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},
 	{id: "TC-CNET-4.26", script: "TC_CNET_4_26.py", want: bleCaseSkips, reason: "no per-device credentials (NetworkCommissioning PDC)"},

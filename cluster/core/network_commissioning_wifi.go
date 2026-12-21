@@ -152,7 +152,11 @@ type WiFiNetworkCommissioningConfig struct {
 	// Linux driver's (NetworkCommissioningDriver.h:85).
 	MaxNetworks uint8
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Linux
-	// driver's 10 and 20 (NetworkCommissioningDriver.h:86-87).
+	// driver's 10 (NetworkCommissioningDriver.h:86 at 6170af84) and 30,
+	// kWiFiConnectNetworkTimeoutSeconds, which connectedhomeip advertises
+	// as ConnectMaxTimeSeconds and enforces as the connect deadline
+	// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, :90 at
+	// 043d5633; matter.js's NetworkCommissioningServer does not model it).
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
 	// Store keeps the committed networks — SSID and credentials — across
 	// restarts, as chip's Linux driver keeps its network in the KVS
@@ -227,7 +231,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 		w.scanMax = 10
 	}
 	if w.connectMax == 0 {
-		w.connectMax = 20
+		w.connectMax = 30
 	}
 	w.committed, w.loadErr = w.loadCommitted(context.Background()) //nolint:contextcheck // the constructor takes no context; it reads the store once
 	w.networks = slices.Clone(w.committed)
