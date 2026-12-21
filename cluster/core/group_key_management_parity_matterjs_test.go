@@ -10,6 +10,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -472,14 +473,20 @@ func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 		}
 		return nil, false
 	}
+	show := func(n *string) string {
+		if n == nil {
+			return "<absent>"
+		}
+		return fmt.Sprintf("%q", *n)
+	}
 
 	f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{3}, true))
 	if name, ok := nameOf(0x0103); !ok || name != nil {
-		t.Errorf("joined group: in table %v, name %v; want an entry without a name", ok, name)
+		t.Errorf("joined group: in table %v, name %s; want an entry without a name", ok, show(name))
 	}
 	f.join(admin, t, ianaReq(0x0103, []datatype.EndpointNumber{1}, false))
 	if name, ok := nameOf(0x0103); !ok || name != nil {
-		t.Errorf("joined group after a second JoinGroup: name %v, want none", name)
+		t.Errorf("joined group after a second JoinGroup: name %s, want none", show(name))
 	}
 	resp, err := f.ep3.MatterInvoke(admin, 0x01, groupsdef.ViewGroupRequest{GroupId: 0x0103})
 	if r, ok := resp.(core.ViewGroupResponse); err != nil || !ok || r.Status != contract.StatusSuccess || r.GroupName != "" {
@@ -491,6 +498,6 @@ func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 	}
 	f.join(admin, t, ianaReq(0x0104, []datatype.EndpointNumber{1}, false))
 	if name, ok := nameOf(0x0104); !ok || name == nil || *name != "" {
-		t.Errorf("a group named \"\" after JoinGroup: name %v, want \"\"", name)
+		t.Errorf("a group named \"\" after JoinGroup: name %s, want \"\"", show(name))
 	}
 }

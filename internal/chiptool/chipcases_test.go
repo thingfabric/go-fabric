@@ -261,6 +261,13 @@ func unnumberedRuns(suite descriptorNode) (c descriptorNode, runs []string, ok b
 		return descriptorNode{}, nil, false
 	}
 	first := suite.Members[0]
+	// Every run is a plain case of one kind; a nested suite or runs of
+	// mixed kinds are no shape the generator writes for one method.
+	for i := range suite.Members {
+		if k := suite.Members[i].Kind; (k != "py" && k != "yaml") || k != first.Kind {
+			return descriptorNode{}, nil, false
+		}
+	}
 	c = descriptorNode{Kind: first.Kind, Name: suite.Name, Path: suite.Path, Subpath: first.Subpath, PICS: first.PICS, Members: first.Members}
 	if c.PICS == "" {
 		c.PICS = suite.PICS
@@ -268,7 +275,7 @@ func unnumberedRuns(suite descriptorNode) (c descriptorNode, runs []string, ok b
 	for i := range suite.Members {
 		run := &suite.Members[i]
 		runs = append(runs, run.Name)
-		if run.Kind != first.Kind || run.Subpath != first.Subpath {
+		if run.Subpath != first.Subpath {
 			c.Subpath = ""
 		}
 		if run.PICS != first.PICS {

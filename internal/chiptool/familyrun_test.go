@@ -406,6 +406,20 @@ func writeComposedPICS(t *testing.T, h *harness, name, base string, layers ...ma
 
 // --- the family leg ------------------------------------------------------------
 
+// applyPICSEdit applies one family.picsEdits row to a case's descriptor
+// PICS expression. An empty old supplies the expression of a case the
+// descriptor gives none; it holds only while the descriptor still gives
+// none. A row that no longer matches leaves the expression as it is.
+func applyPICSEdit(pics string, e edit) (string, error) {
+	switch {
+	case e.old == "" && pics != "":
+		return pics, fmt.Errorf("the descriptor now gives PICS %q; drop the supply row (new %q)", pics, e.new)
+	case !strings.Contains(pics, e.old):
+		return pics, fmt.Errorf("%q is not in the case's expression %q", e.old, pics)
+	}
+	return strings.Replace(pics, e.old, e.new, 1), nil
+}
+
 // runFamily runs every case of one family against fresh daemons.
 func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases []chipCase, pics *picsSet, bin string, flags map[string]bool) {
 	t.Helper()
@@ -435,12 +449,12 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			continue
 		}
 		if e, ok := fam.picsEdits[c.Name]; ok {
-			// An empty old supplies the expression of a case the descriptor
-			// gives none; it holds only while the descriptor still gives none.
-			if (e.old == "" && c.PICS != "") || !strings.Contains(c.PICS, e.old) {
-				t.Errorf("PICS edit of %s (%s): %q is not in the case's expression %q", c.ID, e.reason, e.old, c.PICS)
+			pics, err := applyPICSEdit(c.PICS, e)
+			if err != nil {
+				t.Errorf("PICS edit of %s (%s): %v", c.ID, e.reason, err)
+			} else {
+				c.PICS = pics
 			}
-			c.PICS = strings.Replace(c.PICS, e.old, e.new, 1)
 		}
 		t.Run(c.Name, func(t *testing.T) {
 			if c.Kind == "manual" {

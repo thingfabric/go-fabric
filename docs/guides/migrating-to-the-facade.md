@@ -42,6 +42,21 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Changed after v0.45.0: the group table's GroupName (schema v13)
+
+A group table entry records whether it carries a GroupName: nil is a group
+without a name. A group Groupcast JoinGroup creates has no name, and its
+GroupTable entry leaves GroupName out (was `""`), as matter.js does;
+JoinGroup on a group the Groups cluster named keeps the name, and ViewGroup
+answers `""` for an unnamed group (TC-SC-5.1 step 12b).
+
+| Before | Now |
+| --- | --- |
+| `store.GroupTableEntry.GroupName`, `groups.TableEntry.GroupName`, `core.GroupInfoMapStruct.GroupName` are `string` | they are `*string`; a caller that read the name checks for nil |
+| `groups.Manager.AddEndpointForGroup` takes the name as `string` | takes it as `*string`; a caller that passed a name passes `&name` (or `new("…")`) |
+| a host that carries the schema in its own migrations | applies `store/migrations/v13.up.sql` (`matter_group_table.group_name_absent`); `store.Migrations()` has 13 steps; the schema fingerprint after `store.Apply` is `bf16827a9dfeb74d7ba041e749ab5798211529d5a47d18c23940d2c4ec7daf23`; an entry stored before v13 keeps its name |
+| a host's own `store.Port` implementation | stores the difference between no name and `""` (storetest `groups`) |
+
 ## Changed after v0.35.0: typed identifiers, one transport seam, the generated vocabulary
 
 The wave released as v0.36.0 breaks signatures across the module; the

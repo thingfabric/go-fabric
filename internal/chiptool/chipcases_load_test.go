@@ -7,6 +7,7 @@ package chiptool
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -133,5 +134,45 @@ func TestParseChipCasesUnnumberedRuns(t *testing.T) {
 	}
 	if got := da[1]; got.PICS != "" || len(got.UnchosenRuns) != 2 {
 		t.Fatalf("DA/1.1 = %+v, want no PICS for runs that disagree", got)
+	}
+}
+
+// TestUnnumberedRunsRejectsNonPlainRuns: a suite is a case of unnumbered
+// runs only when every member is a plain case of one kind (py or yaml); a
+// nested suite or runs of mixed kinds is not one.
+func TestUnnumberedRunsRejectsNonPlainRuns(t *testing.T) {
+	for name, members := range map[string][]descriptorNode{
+		"nested suite": {{Kind: "py", Name: "a"}, {Kind: "suite", Name: "b", Members: []descriptorNode{{Kind: "py", Name: "c"}}}},
+		"mixed kinds":  {{Kind: "py", Name: "a"}, {Kind: "yaml", Name: "b"}},
+		"manual runs":  {{Kind: "manual", Name: "a"}, {Kind: "manual", Name: "b"}},
+	} {
+		if c, runs, ok := unnumberedRuns(descriptorNode{Kind: "suite", Name: "1.1", Path: "/x.py", Members: members}); ok {
+			t.Errorf("%s: unnumberedRuns = %+v, %q, true; want rejected", name, c, runs)
+		}
+	}
+	if _, runs, ok := unnumberedRuns(descriptorNode{Kind: "suite", Name: "1.1", Members: []descriptorNode{{Kind: "yaml", Name: "a"}, {Kind: "yaml", Name: "b"}}}); !ok || len(runs) != 2 {
+		t.Errorf("yaml runs: ok %v, runs %q; want accepted with both runs", ok, runs)
+	}
+}
+
+// TestApplyPICSEdit: a picsEdits row replaces its old in the expression; a
+// supply row (empty old) holds only while the descriptor gives no PICS, and
+// a row that no longer matches leaves the expression unchanged.
+func TestApplyPICSEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name, pics string
+		e          edit
+		want       string
+		wantErr    string
+	}{
+		{name: "replace", pics: "A.S && B.S", e: edit{old: "B.S", new: "C.S"}, want: "A.S && C.S"},
+		{name: "supply", pics: "", e: edit{new: "C.S"}, want: "C.S"},
+		{name: "supply, descriptor gives PICS", pics: "A.S", e: edit{new: "C.S"}, want: "A.S", wantErr: "drop the supply row"},
+		{name: "old gone", pics: "A.S", e: edit{old: "B.S", new: "C.S"}, want: "A.S", wantErr: "is not in the case's expression"},
+	} {
+		got, err := applyPICSEdit(tc.pics, tc.e)
+		if got != tc.want || (err == nil) != (tc.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: applyPICSEdit = %q, %v; want %q, error containing %q", tc.name, got, err, tc.want, tc.wantErr)
+		}
 	}
 }

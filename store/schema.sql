@@ -155,7 +155,7 @@ CREATE TABLE IF NOT EXISTS matter_group_table (
     group_id            INTEGER NOT NULL CHECK(group_id BETWEEN 1 AND 65535),
     group_name          TEXT    NOT NULL DEFAULT '',
     endpoints_json      TEXT    NOT NULL,
-    group_name_absent INTEGER NOT NULL DEFAULT 0 CHECK(group_name_absent IN (0, 1)),
+    group_name_absent   INTEGER NOT NULL DEFAULT 0 CHECK(group_name_absent IN (0, 1)),
     PRIMARY KEY(fabric_index, group_id),
     FOREIGN KEY(fabric_index) REFERENCES matter_fabrics(fabric_index) ON DELETE CASCADE
 );

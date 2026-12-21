@@ -537,13 +537,13 @@ func TestMigrationV13KeepsGroupNames(t *testing.T) {
 	}
 	table, err := s.ListGroupTable(ctx, 1)
 	if err != nil || len(table) != 3 {
-		t.Fatalf("ListGroupTable after Apply = %+v, %v", table, err)
+		t.Fatalf("ListGroupTable after Apply = %s, %v", groupRows(table), err)
 	}
 	if n := table[0].GroupName; n == nil || *n != "Kitchen" {
-		t.Errorf("the v12 entry 1 after Apply: name %v, want Kitchen", n)
+		t.Errorf("the v12 entry 1 after Apply: name %s, want Kitchen", groupName(n))
 	}
 	if n := table[1].GroupName; n == nil || *n != "" {
-		t.Errorf("the v12 entry 2 after Apply: name %v, want \"\"", n)
+		t.Errorf("the v12 entry 2 after Apply: name %s, want \"\"", groupName(n))
 	}
 	if n := table[2].GroupName; n != nil {
 		t.Errorf("an entry written without a name: name %q, want none", *n)

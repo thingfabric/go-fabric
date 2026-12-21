@@ -197,7 +197,7 @@ the command that writes it (the CASE identity, the operational record,
 the sessions and subscriptions, the group routing). Read; write only
 settings of the host's own.
 
-*Source: `node/node.go` (`Node.Store`, `openStores`), `store/settings.go`, `store/migrations/` (`v5.up.sql` … `v12.up.sql`), `store/migrations.go` (`migrationVersions`), `examples/reference-bridge/persist.go`.*
+*Source: `node/node.go` (`Node.Store`, `openStores`), `store/settings.go`, `store/migrations/` (`v5.up.sql` … `v13.up.sql`), `store/migrations.go` (`migrationVersions`), `examples/reference-bridge/persist.go`.*
 
 ## `mdns`
 
