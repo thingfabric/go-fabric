@@ -316,7 +316,10 @@ a CI job, fails when one of them is not named under `[Unreleased]` in
 Apache License 2.0 — see [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE)
 ([ADR 0023](./docs/adr/0023-apache-2-and-the-cla.md): the same licence as
 matter.js and connectedhomeip, with their patent grant; `v0.4.0` and earlier
-were released under MIT and stay so). Upstream notices and the dependency
+were released under MIT and stay so, except that what they contain from
+matter.js — the extracted data model and the code mirrored from it — stays
+under matter.js's Apache-2.0 licence and its NOTICE, which those versions
+carried too). Upstream notices and the dependency
 licences are recorded in
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). Contributions need
 the contributor licence agreement in [`CLA.md`](./CLA.md), agreed once per

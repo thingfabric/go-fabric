@@ -63,3 +63,12 @@ vocabulary — a Go implementation that follows matter.js as its reference
 implementation, with the derived portions named — in `NOTICE`,
 `THIRD-PARTY-NOTICES.md` and [Why go-fabric](../why-go-fabric.md). The
 decision is unchanged.
+
+## Note of 2026-12-21 — what the relicensing option covers
+
+Decision 3 keeps the option to license "the whole module" under other
+terms. That option covers this module's own work and the contributions
+made under the CLA. The portions derived from matter.js (listed in
+`NOTICE`) stay under matter.js's Apache-2.0 licence and its NOTICE under
+any terms go-fabric is distributed with; the same holds for the MIT
+releases `v0.2.0` to `v0.4.0`. The decision is unchanged.
