@@ -121,9 +121,11 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"hash/crc32"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"text/template"
@@ -132,6 +134,7 @@ import (
 	"golang.org/x/tools/go/packages"
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
+	"golang.org/x/tools/go/types/typeutil"
 )
 
 // modulePath is this module's import path. Every path-keyed decision below
@@ -227,7 +230,20 @@ var errNoProductionRoots = errors.New(
 		"See the package doc of script/reachability for the reasoning",
 )
 
+// defaultMemoryLimit is the soft heap limit the analyzer sets for itself when
+// GOMEMLIMIT is not in the environment. The live heap peaks at about 6.2 GB
+// (measured on this module 2026-12-21, gctrace, 1089 packages); left at GOGC's
+// default the heap goal doubles that and the peak RSS reached 12.8 GB, within
+// reach of a 16 GB CI runner again as the module grows. Measured with the
+// limit: 10 GiB held the peak RSS at 10.1 GB for 86 s of CPU against 70 s
+// without one; 8 GiB cost 309 s and 7 GiB 621 s, the collector running
+// continuously — the knee is here. GOMEMLIMIT in the environment overrides it.
+const defaultMemoryLimit = 10 << 30
+
 func main() {
+	if _, set := os.LookupEnv("GOMEMLIMIT"); !set {
+		debug.SetMemoryLimit(defaultMemoryLimit)
+	}
 	outPath := flag.String("out", "script/reachability/inventory.json", "output path for the inventory")
 	summaryPath := flag.String("summary", "script/reachability/summary.md", "output path for the markdown summary")
 	repoRoot := flag.String("root", ".", "module root (default: cwd)")
@@ -287,7 +303,9 @@ func run(logger *slog.Logger, repoRoot, outPath, summaryPath string) error {
 	}
 
 	logger.Info("running RTA")
-	rtaResult := rta.Analyze(append(append([]*ssa.Function(nil), entryFuncs...), inits...), true)
+	// No call graph: calledFrom resolves RTA's edges on demand (rtaEdges), see
+	// there for why the materialised graph does not fit a CI runner.
+	rtaResult := rta.Analyze(append(append([]*ssa.Function(nil), entryFuncs...), inits...), false)
 	logger.Info("RTA complete")
 
 	reachableFuncs := unifyReachableVariants(rtaResult, ssaPkgs)
@@ -426,9 +444,9 @@ func isTestRootName(name string) bool {
 // calledFrom is the set of functions a call path from the roots calls or takes
 // the value of, keyed by RelString so that every SSA package variant of one
 // function shares the verdict (and a generic function's instance reaches its
-// origin). It walks RTA's call graph — static, interface and dynamic call edges
-// — and adds every function an operand of a reached function names (a method
-// value's bound wrapper, a function value).
+// origin). It walks RTA's call relation — static, interface and dynamic call
+// edges, resolved by rtaEdges — and adds every function an operand of a reached
+// function names (a method value's bound wrapper, a function value).
 //
 // It is what a method's verdict rests on (R2-P6-test-2806), not RTA's Reachable:
 // RTA counts every exported method of every runtime type as reachable, since
@@ -436,6 +454,7 @@ func isTestRootName(name string) bool {
 // a method would read as reached once its type reached an interface value —
 // a test that only prints a value would reach every exported method of its type.
 func calledFrom(res *rta.Result, roots []*ssa.Function) map[string]bool {
+	edges := newRTAEdges(res, roots[0].Prog)
 	seen := make(map[*ssa.Function]bool)
 	queue := append([]*ssa.Function(nil), roots...)
 	for len(queue) > 0 {
@@ -445,11 +464,7 @@ func calledFrom(res *rta.Result, roots []*ssa.Function) map[string]bool {
 			continue
 		}
 		seen[fn] = true
-		if n := res.CallGraph.Nodes[fn]; n != nil {
-			for _, e := range n.Out {
-				queue = append(queue, e.Callee.Func)
-			}
-		}
+		queue = edges.appendCallees(queue, fn)
 		for _, b := range fn.Blocks {
 			for _, instr := range b.Instrs {
 				for _, op := range instr.Operands(nil) {
@@ -472,6 +487,199 @@ func calledFrom(res *rta.Result, roots []*ssa.Function) map[string]bool {
 		}
 	}
 	return called
+}
+
+// rtaEdges answers "which functions does RTA's call graph link fn to" from the
+// two sets RTA returns without a graph (Result.Reachable, Result.RuntimeTypes),
+// by the rules rta.go builds its graph with (golang.org/x/tools v0.54.0,
+// go/callgraph/rta/rta.go):
+//
+//   - a static call in a reachable function: an edge to its callee (visitFunc,
+//     :275);
+//   - an invoke-mode call through interface I: an edge to C's method for every
+//     concrete runtime type C that implements I (visitInvoke :246, addRuntimeType
+//     :454-460, addInvokeEdge :238 — prog.LookupMethod);
+//   - any other non-builtin call of signature S: an edge to every address-taken
+//     function of signature S (visitDynCall :220, visitAddrTakenFunc :171), a
+//     function being address-taken when it is an operand, the call position
+//     excepted, of an instruction in a reachable function (visitFunc :284-296);
+//   - (*reflect.Value).Call, when the program has it: an edge to every
+//     address-taken function, whatever its signature (visitAddrTakenFunc :205,
+//     Analyze :334-337).
+//
+// RTA visits every reachable function once and adds each edge whichever of its
+// two ends it meets first, so its final graph is exactly these products over the
+// final sets. Materialising them is what the graph costs: measured on this
+// module (2026-12-21) it held 102 million edges — 92 million of them dynamic,
+// 84 million for the signature func() alone, every func()-value call site times
+// every address-taken func() — and 5.0 GB of a 10.6 GB live heap, which put the
+// job's peak RSS at the 16 GB of a CI runner (#835's reachability job was killed
+// right after "RTA complete"). Resolving per signature and per interface method
+// once, as the walk meets them, reaches the same functions without the product.
+type rtaEdges struct {
+	prog             *ssa.Program
+	addrTaken        typeutil.Map // *types.Signature → []*ssa.Function
+	allAddrTaken     []*ssa.Function
+	concrete         []types.Type
+	concreteFprint   []uint64
+	reflectValueCall *ssa.Function
+
+	dynDone    typeutil.Map // *types.Signature → true once its targets are queued
+	invokeDone typeutil.Map // *types.Interface → map[*types.Func]bool
+	implsOf    typeutil.Map // *types.Interface → []types.Type
+	reflectRan bool
+}
+
+func newRTAEdges(res *rta.Result, prog *ssa.Program) *rtaEdges {
+	e := &rtaEdges{prog: prog}
+	hasher := typeutil.MakeHasher()
+	for _, m := range []*typeutil.Map{&e.addrTaken, &e.dynDone, &e.invokeDone, &e.implsOf} {
+		m.SetHasher(hasher)
+	}
+
+	// Address-taken functions, collected the way visitFunc does: every
+	// *ssa.Function operand of an instruction of a reachable function, the
+	// call-position operand of a call excepted (rta.go:280-296). Sorted, so
+	// the walk's order — and with it nothing but its order — is stable.
+	reachable := make([]*ssa.Function, 0, len(res.Reachable))
+	for fn := range res.Reachable {
+		reachable = append(reachable, fn)
+	}
+	sort.Slice(reachable, func(i, j int) bool { return reachable[i].String() < reachable[j].String() })
+	taken := make(map[*ssa.Function]bool)
+	var space [32]*ssa.Value
+	for _, fn := range reachable {
+		for _, b := range fn.Blocks {
+			for _, instr := range b.Instrs {
+				rands := instr.Operands(space[:0])
+				if _, ok := instr.(ssa.CallInstruction); ok {
+					rands = rands[1:]
+				}
+				for _, op := range rands {
+					g, ok := (*op).(*ssa.Function)
+					if !ok || taken[g] {
+						continue
+					}
+					taken[g] = true
+					e.allAddrTaken = append(e.allAddrTaken, g)
+					funcs, _ := e.addrTaken.At(g.Signature).([]*ssa.Function)
+					e.addrTaken.Set(g.Signature, append(funcs, g))
+				}
+			}
+		}
+	}
+
+	// The concrete runtime types: addRuntimeType registers every non-interface
+	// element it records as a candidate implementation (rta.go:433-460).
+	res.RuntimeTypes.Iterate(func(t types.Type, _ any) {
+		if !types.IsInterface(t) {
+			e.concrete = append(e.concrete, t)
+			e.concreteFprint = append(e.concreteFprint, methodFingerprint(prog.MethodSets.MethodSet(t)))
+		}
+	})
+
+	// (*reflect.Value).Call, looked up as Analyze does (rta.go:333-337), which
+	// asserts the member's kind and would have panicked before this point.
+	if reflectPkg := prog.ImportedPackage("reflect"); reflectPkg != nil {
+		if reflectValue, ok := reflectPkg.Members["Value"].(*ssa.Type); ok {
+			e.reflectValueCall = prog.LookupMethod(reflectValue.Object().Type(), reflectPkg.Pkg, "Call")
+		}
+	}
+	return e
+}
+
+// methodFingerprint is rta.go's fingerprint scheme (:468-484): one bit per
+// method id, parameter and result count, so that a concrete type lacking a bit of the
+// interface's mask is rejected before types.Implements — which, called for every
+// pair, took three quarters of this tool's CPU. It only prunes: a type that
+// passes is still decided by types.Implements, as rta.go's implements does
+// (:488-493).
+func methodFingerprint(mset *types.MethodSet) uint64 {
+	var space [64]byte
+	var mask uint64
+	for method := range mset.Methods() {
+		method := method.Obj()
+		sig, ok := method.Type().(*types.Signature)
+		if !ok || sig.TypeParams() != nil {
+			continue // generic methods: interfaces do not have them
+		}
+		sum := crc32.ChecksumIEEE(fmt.Appendf(space[:0], "%s/%d/%d",
+			method.Id(), sig.Params().Len(), sig.Results().Len()))
+		mask |= 1 << (sum % 64)
+	}
+	return mask
+}
+
+// appendCallees appends to queue every function RTA's call graph has an edge to
+// from fn, each group of targets once per walk: a signature's address-taken
+// functions and an interface method's implementations are the same for every
+// call site that shares them, and once queued they are seen.
+func (e *rtaEdges) appendCallees(queue []*ssa.Function, fn *ssa.Function) []*ssa.Function {
+	if fn == e.reflectValueCall && !e.reflectRan {
+		e.reflectRan = true
+		queue = append(queue, e.allAddrTaken...)
+	}
+	for _, b := range fn.Blocks {
+		for _, instr := range b.Instrs {
+			site, ok := instr.(ssa.CallInstruction)
+			if !ok {
+				continue
+			}
+			call := site.Common()
+			switch {
+			case call.IsInvoke():
+				queue = e.appendImplementations(queue, call)
+			case call.StaticCallee() != nil:
+				queue = append(queue, call.StaticCallee())
+			default:
+				if _, builtin := call.Value.(*ssa.Builtin); builtin {
+					continue
+				}
+				sig := call.Signature()
+				if e.dynDone.At(sig) != nil {
+					continue
+				}
+				e.dynDone.Set(sig, true)
+				funcs, _ := e.addrTaken.At(sig).([]*ssa.Function)
+				queue = append(queue, funcs...)
+			}
+		}
+	}
+	return queue
+}
+
+// appendImplementations queues the method every concrete runtime type that
+// implements the call's interface has for the called method — addInvokeEdge's
+// target, prog.LookupMethod(C, m.Pkg(), m.Name()) (rta.go:238-244).
+func (e *rtaEdges) appendImplementations(queue []*ssa.Function, call *ssa.CallCommon) []*ssa.Function {
+	iface, ok := call.Value.Type().Underlying().(*types.Interface)
+	if !ok {
+		return queue // an invoke-mode call is through an interface by definition
+	}
+	done, _ := e.invokeDone.At(iface).(map[*types.Func]bool)
+	if done == nil {
+		done = make(map[*types.Func]bool)
+		e.invokeDone.Set(iface, done)
+	}
+	if done[call.Method] {
+		return queue
+	}
+	done[call.Method] = true
+	impls, ok := e.implsOf.At(iface).([]types.Type)
+	if !ok {
+		impls = []types.Type{}
+		want := methodFingerprint(e.prog.MethodSets.MethodSet(iface))
+		for i, c := range e.concrete {
+			if want&^e.concreteFprint[i] == 0 && types.Implements(c, iface) {
+				impls = append(impls, c)
+			}
+		}
+		e.implsOf.Set(iface, impls)
+	}
+	for _, c := range impls {
+		queue = append(queue, e.prog.LookupMethod(c, call.Method.Pkg(), call.Method.Name()))
+	}
+	return queue
 }
 
 // collectInitializers returns the package initializer of every SSA package that
