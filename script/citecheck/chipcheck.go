@@ -189,7 +189,7 @@ func (sum *chipSummary) checkLines(t tree, m *mention, resolved, rule string) er
 }
 
 // chipNamed returns what the chip sentences of each Go file name: its chip
-// files — a short name the file defines there ("DataMgmt.cpp") stays bound
+// files — a short name the file defines there stays bound
 // — and its chip commits — a file bound by the Go file at such a commit is
 // a chip file the harness tree may no longer hold, not another project's.
 func chipNamed(ments []mention, matterCommit func(string) string) (named, commits map[string]map[string]bool) {

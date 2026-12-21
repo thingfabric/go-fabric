@@ -1125,6 +1125,7 @@ func TestChipBoundPerFile(t *testing.T) {
 			"// As connectedhomeip's Bound" + cpp + ":10 at 043d5633.\n\n" +
 			"// The refusal follows Unkeyed" + cpp + ":20-24 at 043d5633.\n\n" +
 			"// The vectors are testdata/vectors" + jsn + ", ours.\n\n" +
+			"// The golden is chip-cases" + jsn + ".\n\n" +
 			"var x = m.Load(\"Lit" + py + "\") + Code" + py + "\n",
 		"a/testdata/vectors" + jsn: "{}",
 		"b/b.go":                   "package b\n\n// The refusal follows Other" + cpp + ":5.\n",
@@ -1150,9 +1151,10 @@ func TestChipBoundPerFile(t *testing.T) {
 	}
 	sort.Strings(got)
 	want := []string{
+		"a/a.go:11 Lit" + py + " [] byFile=true",
 		"a/a.go:3 Bound" + cpp + ":10 [043d5633] byFile=false",
 		"a/a.go:5 Unkeyed" + cpp + ":20-24 [043d5633] byFile=true",
-		"a/a.go:9 Lit" + py + " [] byFile=true",
+		"a/a.go:9 chip-cases" + jsn + " [] byFile=true",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("chip citations:\n got %q\nwant %q", got, want)
@@ -1236,7 +1238,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // its justification in the commit, a drop lowers the ratchet in the same
 // commit.
 const (
-	citecheckChipHardRatchet  = 314
+	citecheckChipHardRatchet  = 304
 	citecheckChipDriftRatchet = 112
 )
 

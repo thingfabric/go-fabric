@@ -1852,18 +1852,6 @@
       "kind": "file not found"
     },
     {
-      "file": "internal/chiptool/prefixes_test.go",
-      "line": 59,
-      "citation": "testdata/chip-prefixes.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/prefixes_test.go",
-      "line": 67,
-      "citation": "chip-prefixes.json",
-      "kind": "file not found"
-    },
-    {
       "file": "internal/chiptool/subscription_proof_test.go",
       "line": 24,
       "citation": "ReportCommand.h",
@@ -1911,79 +1899,31 @@
     },
     {
       "file": "script/citecheck/chipcheck.go",
-      "line": 24,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/chipcheck.go",
-      "line": 127,
-      "citation": "DataMgmt.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/chipcheck.go",
-      "line": 232,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/chipcheck.go",
-      "line": 252,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/chipcheck.go",
-      "line": 262,
+      "line": 253,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1164,
+      "line": 1166,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1234,
+      "line": 1236,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1244,
+      "line": 1255,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1246,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1250,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1253,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1256,
-      "citation": "chip.json",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/citecheck/citecheck_test.go",
-      "line": 1264,
+      "line": 1258,
       "citation": "chip.json",
       "kind": "file not found"
     },

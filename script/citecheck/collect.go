@@ -497,11 +497,11 @@ func chipMentions(file string, seg segment) (bound, byFile []mention) {
 			i = j
 			continue
 		}
-		keyed := chipWordRE.MatchString(sentence)
 		spans := make([][2]int, 0, j-i)
 		for _, h := range hits[i:j] {
 			spans = append(spans, [2]int{h.lo - s, h.hi - s})
 		}
+		keyed := chipWordRE.MatchString(blankSpans(sentence, spans))
 		idents := chipIdents(sentence, spans)
 		for k, h := range hits[i:j] {
 			if !keyed && seg.code {
@@ -529,6 +529,18 @@ func chipMentions(file string, seg segment) (bound, byFile []mention) {
 		i = j
 	}
 	return bound, byFile
+}
+
+// blankSpans returns text with spans replaced by spaces: a chip word inside
+// a file's own name ("chip-cases.golden.json") names no tree.
+func blankSpans(text string, spans [][2]int) string {
+	b := []byte(text)
+	for _, sp := range spans {
+		for k := sp[0]; k < sp[1]; k++ {
+			b[k] = ' '
+		}
+	}
+	return string(b)
 }
 
 // chipIdents gives each chip file of sentence (spans) the names nearer to
