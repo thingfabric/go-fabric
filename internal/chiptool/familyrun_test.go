@@ -656,7 +656,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	skipNotApplicable(t, c, id, ep)
 	runUnchosen(t, c, id)
 	work := newCaseWork(t, h)
-	if !fam.uncommissioned[c.Name] {
+	if !fam.uncommissioned[c.Name] && !c.StartUncommissioned {
 		restoreSnapshot(t, commissionedSnapshot(ctx, t, h, bin, flags, "py"), work)
 	}
 	br := startBridgeWith(t, bin, flags, bridgeOptions{
@@ -707,7 +707,17 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	// A factory-fresh case whose descriptor supplies the onboarding code
 	// (TC-SC-7.1) commissions in its own steps; one without (TC-ACL-2.6)
 	// has the runner commission it in its commissioning step.
-	if fam.uncommissioned[c.Name] && !fam.labPath[c.Name] && !slices.Contains(args, "--qr-code") && !slices.Contains(args, "--manual-code") {
+	// A case the descriptor marks StartUncommissioned commissions in its
+	// setup_class and is handed the setup code alone; a runner commissioning
+	// first would close the window it opens PASE on (matter.js
+	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151;
+	// chip's runner commissions first only for --commissioning-method,
+	// matter/testing/runner.py:467-468 at 043d5633).
+	hasSetupCode := slices.Contains(args, "--qr-code") || slices.Contains(args, "--manual-code")
+	switch {
+	case c.StartUncommissioned && !hasSetupCode:
+		args = append(args, "--qr-code", br.info.qrCode)
+	case fam.uncommissioned[c.Name] && !fam.labPath[c.Name] && !hasSetupCode:
 		args = append(args, "--commissioning-method", "on-network", "--qr-code", br.info.qrCode)
 		args = append(args, tcCommissioningArgs("py")...)
 	}
@@ -781,7 +791,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 func runYamlCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, c.ID, ep)
-	if fam.uncommissioned[c.Name] {
+	if fam.uncommissioned[c.Name] || c.StartUncommissioned {
 		t.Fatalf("%s: uncommissioned YAML cases are not supported by this runner", c.ID)
 	}
 	work := newCaseWork(t, h)

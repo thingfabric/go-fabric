@@ -85,6 +85,13 @@ type chipCase struct {
 	// applicability; an applicable one fails (runUnchosen) instead of
 	// running a run the harness guessed.
 	UnchosenRuns []string
+	// StartUncommissioned is the descriptor's mark of a case that
+	// commissions the DUT itself in setup_class (commission_device or
+	// CommissionOnNetwork naming dut_node_id): it runs against a
+	// factory-fresh daemon and is handed the setup code only (matter.js
+	// support/chip/support/generate-test-descriptor:222-250, :421-422 and
+	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151).
+	StartUncommissioned bool
 }
 
 // The harness image's Python controller with chip's WebRTC bindings, and
@@ -109,6 +116,8 @@ type descriptorNode struct {
 	Subpath string           `json:"subpath"`
 	Config  map[string]any   `json:"config"`
 	Members []descriptorNode `json:"members"`
+	// StartUncommissioned: see chipCase.StartUncommissioned.
+	StartUncommissioned bool `json:"startUncommissioned"`
 }
 
 // loadChipCases reads the descriptor out of the image and flattens it to
@@ -310,6 +319,7 @@ func addCase(out map[string][]chipCase, fam string, n descriptorNode) {
 	c := chipCase{
 		ID: fam + "/" + n.Name, Family: fam, Name: n.Name, Kind: n.Kind,
 		Path: n.Path, Subpath: n.Subpath, PICS: n.PICS,
+		StartUncommissioned: n.StartUncommissioned,
 	}
 	c.Args = descriptorArgs(n.Config["script-args"])
 	c.AppArgs = descriptorArgs(n.Config["app-args"])

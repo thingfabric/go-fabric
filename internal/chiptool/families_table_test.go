@@ -814,15 +814,11 @@ var chipFamilies = []family{
 	// (mdns/service.go ICD); ICDB/2.3, 2.4 and 2.5 commission a second
 	// fabric themselves through an ECM window. No case uses an app-pipe.
 	{name: "ICDM", variant: variantICD},
-	{
-		// TC_ICDB_2_1_2_2.py, TC_ICDB_2_3.py and TC_ICDB_2_4.py pass no
-		// --commissioning-method and commission the DUT themselves in
-		// setup_class (TC_ICDB_2_1_2_2.py:21-41, :75-93; TC_ICDB_2_4.py
-		// registers both THs during commissioning, :108, :124), so they get
-		// the factory-fresh daemon.
-		name: "ICDB", variant: variantICD,
-		uncommissioned: map[string]bool{"2.1": true, "2.2": true, "2.3": true, "2.4": true},
-	},
+	// ICDB/2.1-2.5 commission the DUT themselves in setup_class
+	// (TC_ICDB_2_1_2_2.py:73-92, TC_ICDB_2_3.py:107, TC_ICDB_2_4.py:110-120,
+	// TC_ICDB_2_5.py:92-107); the descriptor marks them StartUncommissioned
+	// and the runner hands them a factory-fresh daemon and its setup code.
+	{name: "ICDB", variant: variantICD},
 	// SU and BDX: the software-update requestor cases take chip's OTA
 	// provider app and a staged image (TC_SU_2_2.py:39-41 at 6170af84:
 	// provider_app_path, ota_image, ota_provider_port), which the
