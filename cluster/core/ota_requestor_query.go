@@ -176,7 +176,7 @@ const (
 	outcomeApplyPrepared
 )
 
-// queryForUpdate mirrors #queryForUpdate (:584-642).
+// queryForUpdate mirrors #queryForUpdate (:591-651).
 func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	r.mu.Lock()
 	applying := r.state == otadef.UpdateStateApplying
@@ -368,7 +368,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 }
 
 // sleep waits d unless ctx ends first (matter.js Time.sleep with the
-// cancellable internal.updateDelayPromise, :807-812, :1307).
+// cancellable internal.updateDelayPromise, :816-821, :1351).
 func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration) error {
 	done := make(chan struct{})
 	stop := r.clock.AfterFunc(d, func() { close(done) })
@@ -501,7 +501,7 @@ func (r *OTASoftwareUpdateRequestor) queryOtaProvider(ctx context.Context, sess 
 	var rejected *otaFetchRejected
 	if errors.As(err, &rejected) {
 		// fetch rejects with a TypeError, no MatterError: MatterError.accept
-		// rethrows it (:925) to #queryForUpdate's handler (:632-637), which
+		// rethrows it (:934) to #queryForUpdate's handler (:641-646), which
 		// treats the provider as having no update.
 		return outcomeFinished, err
 	}

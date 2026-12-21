@@ -2963,7 +2963,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1485,
+      "line": 1484,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

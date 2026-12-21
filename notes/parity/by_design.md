@@ -272,7 +272,7 @@ here without the owner's wizard decision.
 | --- | --- | --- | --- |
 | BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
 | BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `effbe2151`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence (Fable, U0(f)) | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
-| BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7 (ChangeReasonEnum, StateTransition's Reason) |
+| BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
 
 ---
 
@@ -7012,7 +7012,8 @@ diff read SU-fable, 2026-12-21. Pinned by
 *Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21: on TC-SU-2.2
 the requestor follows the specification). The StateTransition event's Reason
 SHALL be the reason the event was generated for, and Success is defined as
-the success, Failure as the failure of a prior operation (Core §11.20.7).
+the success, Failure as the failure of a prior operation (Core §11.20.7.4,
+§11.20.7.7); the two together, no single sentence, require Failure here.
 `TC_SU_2_2.py` step 6 at `043d5633` kills the provider before the
 announcement (`:1213-1214`) and requires a StateTransition Querying → Idle
 with reason Failure (`:1236-1252`). matter.js catches every error of the
@@ -7020,9 +7021,9 @@ query — no connection, no answer, an undecodable answer, an invalid BDX URI,
 a rejected HTTPS fetch —, treats the provider as having no update and resets
 to Idle with the default reason Success
 (`OtaSoftwareUpdateRequestorServer.ts:641-650` at `effbe2151`). No ecosystem
-adaptation is shown: the handler dates from the initial OTA commit
-`f3e595b7d` and its only comment is "Handle same as Update unavailable".
-connectedhomeip
+adaptation is shown: the catch dates from the initial OTA commit
+`f3e595b7d`, its only comment is "Handle same as Update unavailable", and
+the same file resets other failed operations with Failure. connectedhomeip
 reports Failure for a QueryImage that fails and for a provider it cannot
 connect to (`DefaultOTARequestor.cpp:248-264`, `:511-526`, `:720-739`, the
 default reason `DefaultOTARequestor.h:247`). Not a security path.
@@ -7032,8 +7033,9 @@ handling — the provider is marked as without an update, the next query is
 scheduled at the regular interval — and resets with Failure. An answer that
 offers nothing (NotAvailable, a version not newer) is a query that succeeded
 and still ends in Success. chip records a DownloadError event beside it
-(`:720-739`); neither the case nor the specification asks for one where
-nothing was downloaded, and none is emitted. Pinned by
+(`:720-739`); neither the case nor the specification asks for one after a
+failed query, and none is emitted. The rejected HTTPS fetch is in state
+Downloading and lacks its DownloadError event: F-effbe2151-2. Pinned by
 `TestOTARequestor_FailedQueryReportsFailure` and
 `TestOTARequestorHTTPS_FetchRejected` (`cluster/core`).
 

@@ -306,6 +306,10 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
 - **D35** (U3) a family case that failed is recorded in the golden file (`failed`) by the update run and outranks
   every Go-TH port; the page lists it and `TestCertifiabilityDocument` fails until it passes or is classified.
   An update run with a red case therefore cannot be committed green. Reversing: drop the key.
+- **D36** (Fable verdict on SU/2.2) the ADR 0037 exception holds. Two neighbours it does not reach stay as
+  matter.js has them and are findings F-effbe2151-2 and -3 (no case found that checks them). The data-model
+  sweep reads "P" as matter.js does; chip's own reading for certification is stricter, and its check TC-IDM-10.2
+  passes on the daemon with endpoints 19 and 49 (run 50838531641). Reversing: one reason constant each.
 
 ## Owner-Entscheidungen
 
@@ -338,7 +342,7 @@ Measured in the CI runs, in no unit report and not classified; the coordinator d
   The guard gap beside them is closed too: an update run records a failed family case (`failed` in
   `chip-cases.golden.json`), and a Go-TH port no longer covers it.
 - **`TestChipToolSuite/datamodel`** (AmbientContextSensing ep 19, ThreadNetworkDiagnostics ep 49): closed. The
-  check was wrong, not the composition: it read "P" as disallowed, where matter.js makes it optional under the
+  check departed from matter.js, not the composition: it read "P" as disallowed, matter.js makes it optional under the
   condition after it (`Conformance.ts:923-959` at `effbe2151`).
 - **Runs still owed:** SU and the chip-tool suite's data-model sweep. WEBRTCP/2.11 (case edit) and TC-CNET-4.23
   over BLE (in-test commissioning) passed in run 50886669957.
