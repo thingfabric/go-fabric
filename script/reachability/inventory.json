@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12066,
+  "entry_points": 12068,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29466,
+    "total_exported": 29467,
     "reachable": 22746,
-    "whitelisted": 6701,
+    "whitelisted": 6702,
     "unreachable": 19
   },
   "by_package": [
@@ -33174,6 +33174,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/fleet_energy_reporting_test.go",
       "line": 250
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestFanOnOffGatesTheCurrents",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/fleet_fan_onoff_test.go",
+      "line": 23
     },
     {
       "package": "examples/reference-bridge",
