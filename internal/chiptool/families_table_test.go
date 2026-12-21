@@ -772,7 +772,7 @@ var chipFamilies = []family{
 	// daemon runs no NTP server). Every case hard-codes endpoint 0, and no
 	// case uses a time source other than the TH's own clock
 	// (notes/reads/2026-12-21-cert-wave-fact.md §b: TC_TIMESYNC_2_2.py
-	// :62-63, 2_4.py:76-77 at 043d5633). TC_TIMESYNC_2_1.py:162 calls
+	// :62-63, TC_TIMESYNC_2_4.py:76-77 at 043d5633). TC_TIMESYNC_2_1.py:162 calls
 	// abs() with two arguments, a TypeError if reached; it is reached only
 	// with UTCTime set and a non-empty DSTOffset list (:153-165), and the
 	// commissioned daemon starts with no stored DSTOffset
@@ -1110,12 +1110,13 @@ var chipFamilies = []family{
 	{name: "PRS", deviceType: dtPressureSensor},
 	// ACS: AmbientContextSensing on the hall occupancy sensor, a host
 	// server (no device type at the pin lists the cluster). The four cases
-	// drive detections through the app-pipe (SetAmbientContextSupport,
-	// AddAmbientContextDetect, SetObjectCount), which they take with the
-	// descriptor's --bool-arg simulate_ambientsensing:True
-	// (TC_ACS_2_1.py:20-35, :76 at 043d5633); the runner passes every
-	// case the daemon's --app-pipe. ci-pics-values has no ACS line at all;
-	// the cases' ACS.S comes from the device's generated slice.
+	// take the pipe path with the descriptor's --bool-arg
+	// simulate_ambientsensing:True (TC_ACS_2_1.py:20-35, :76 at 043d5633),
+	// and the runner passes every case the daemon's --app-pipe. The pipe
+	// commands are TC_ACS_2_1.py:108-112 and :126-130 and
+	// TC_ACS_3_3.py:501-505 (notes/reads/2026-12-21-cert-wave-fact.md §b).
+	// ci-pics-values has no ACS line at all; the cases' ACS.S comes from
+	// the device's generated slice.
 	{name: "ACS", deviceType: dtOccupancySensor},
 	// WIFINM: the network manager's WiFiNetworkManagement, with the
 	// network's SSID and passphrase set at start (TC-WIFINM-2.1 reads both,
