@@ -637,7 +637,10 @@ func TestDefaultStepAlongSpeed(t *testing.T) {
 		{"down stops at 1 without LowestOff", u8(1), 0, step(fandef.StepDirectionDecrease, false, false), 1},
 		{"down at bottom wraps", u8(0), 0, step(fandef.StepDirectionDecrease, true, true), 10},
 		{"null setting steps from SpeedCurrent", nil, 6, step(fandef.StepDirectionIncrease, false, true), 7},
-		{"off without LowestOff starts at 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, false), 2},
+		{"up from off without LowestOff lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, false), 1},
+		{"up from off with LowestOff lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, false, true), 1},
+		{"up from off without LowestOff, with Wrap, lands on 1", u8(0), 0, step(fandef.StepDirectionIncrease, true, false), 1},
+		{"down from off without LowestOff stays at 1", u8(0), 0, step(fandef.StepDirectionDecrease, false, false), 1},
 	}
 	for _, c := range cases {
 		d := &device{st: fandef.State{SpeedSetting: c.from, SpeedCurrent: c.cur}}

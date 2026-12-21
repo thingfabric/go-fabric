@@ -699,11 +699,19 @@ func sameFanState(a, b fanState) bool {
 		a.WindSetting == b.WindSetting && a.AirflowDirection == b.AirflowDirection
 }
 
-// stepValue moves current one unit along [lowest, ceiling].
+// stepValue moves current one unit along [lowest, ceiling]. An Increase
+// from below lowest (0 without LowestOff) lands on lowest, the first speed
+// above Off, as connectedhomeip's fan delegate steps 0 to 1 whatever
+// LowestOff is
+// (examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:116-125
+// at 043d5633; TC_FAN_3_5_provisional.py:952 expects it).
 func stepValue(current uint8, req stepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)
 	if req.lowestOff {
 		lowest = 0
+	}
+	if req.direction == fandef.StepDirectionIncrease && current < lowest {
+		return min(lowest, ceiling)
 	}
 	current = min(max(current, lowest), ceiling)
 	if req.direction == fandef.StepDirectionIncrease {
