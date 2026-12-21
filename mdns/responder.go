@@ -104,8 +104,12 @@ type Responder struct {
 
 	// mu guards everything below and serialises every send, so a goodbye
 	// cannot overtake an announcement of the same records.
-	mu       sync.Mutex
-	closed   bool
+	mu     sync.Mutex
+	closed bool
+	// closing is set when Close begins, before its goodbyes, so a goodbye
+	// that fails then logs at Debug (multicastMissedLocked), as matter.js
+	// sets #isClosing first (InterfaceResponder.ts:309 at effbe2151).
+	closing  bool
 	services map[string]*entry
 	// order is the publish order of the service keys — matter.js's
 	// generator Map iterates in insertion order.
@@ -497,6 +501,7 @@ func (r *Responder) Close() error {
 		r.unlock()
 		return nil
 	}
+	r.closing = true
 	for _, k := range r.order {
 		r.stopLocked(r.services[k])
 	}

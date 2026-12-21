@@ -22,6 +22,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -390,6 +391,31 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		withdrawKey(r, "window")
 		if n := len(warnings(logs)); n != 2 {
 			t.Fatalf("%d warnings, want one per outage (2)", n)
+		}
+	})
+	t.Run("logs a goodbye that fails while the server closes at debug level", func(t *testing.T) {
+		t.Parallel()
+		r, w, _ := newGoodbyeFixture(t)
+		logs := withLogs(r)
+		var attempted atomic.Bool
+		w.setFail(func(m *dns.Msg) reach {
+			if hasGoodbye(m) {
+				attempted.Store(true)
+				return reachFailed
+			}
+			return reachAll
+		})
+		if err := r.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if !attempted.Load() {
+			t.Fatal("Close sent no goodbye")
+		}
+		if logCount(logs) == 0 {
+			t.Fatal("the failed goodbye logged nothing")
+		}
+		if n := warnings(logs); len(n) != 0 {
+			t.Fatalf("levels above debug %v while closing, want none", n)
 		}
 	})
 	t.Run("sends the next packet of an answer after a failed multicast send and notices the outage once", func(t *testing.T) {
