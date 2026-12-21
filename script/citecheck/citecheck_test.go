@@ -422,7 +422,11 @@ const citecheckDriftRatchet = 369
 // 4906 with the ThermostatSuggestions host-clock follow-up: two db91886c
 // citations of the removed AttachMatterTime doc (#nodeOnline, the
 // package doc) rewritten at effbe2151.
-const citecheckOffPinRatchet = 4906
+// 4904 with the certification wave's U5 findings fixes: the Identify
+// Close and MatterClose docs' db91886c citations of [Symbol.asyncDispose]
+// rewritten at effbe2151 (awaitsStop, IdentifyServer.ts:118-123,
+// :134-138), measured by make cite-check.
+const citecheckOffPinRatchet = 4904
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
