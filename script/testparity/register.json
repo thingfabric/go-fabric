@@ -3856,8 +3856,8 @@
         },
         {
           "it": "sends nothing more for a property that waits while another one still moves",
-          "class": "js-runtime-only",
-          "reason": "A Transitions subclass (createTransitions override) whose applyUpdates leaves the state to hardware feedback; the Go engine has no such seam and no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-58)."
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: a Transitions subclass whose applyUpdates leaves the state to hardware feedback; the Go engine has no feedback wait, a reached target ends after its step (cluster/transition/transition.go:53-59)."
         },
         {
           "it": "reports a remaining time of zero when the last moving transition ends while a short one waits",
@@ -3880,7 +3880,7 @@
           "reason": "Needs a LevelControl and a ColorControl command in one matter.js transaction; the Go servers are separate and have no multi-command transaction (a command commits when it returns)."
         }
       ],
-      "reason": "The cyclic hue transition and the stop cases are ported locally, StopMoveStep leaving a running colour loop alone on a fabrictest extended colour light; the primaries case since phase 38, NumberOfPrimaries counting the supplied primaries (by_design BD-chip-ColorControl-NumberOfPrimaries). Missing: the application end time, by_design BD-Matter-LevelControl-NativeRamp (the Go server keeps no application-stated transitionEndTime). Pin lift effbe2151: 80 case(s) added; the loop direction default, hue move, rate move, cropped target, stop and color loop ownership cases are ported (cluster/light:TestColorControlLoopDirectionDefault, TestColorControlHueMove, TestColorControlRateMoves, TestColorControlCroppedTargets, TestColorControlStop, TestColorControlColorLoopOwnership); the renamed \"stops the saturation, reports zero and keeps a color loop running on StopMoveStep\" (was \"leaves the remaining time alone on StopMoveStep while a color loop runs\") is in TestParityMatterJS_ColorControlServerTest and TestStopMoveStepLeavesTheColorLoop; not ported: the stop hooks, the application end time, hardware feedback and step timing cases, and the idle Stop case over several commands. Certification wave U5: 31 cases ported (cluster/light/colorcontrol_u5_parity_matterjs_test.go: the hue paths and timing, the Stop and colour loop cases, the replacement reports, step timing — the hue paths read from the state, the Go light reporting CurrentHue at another phase than matter.js's quieter), 27 left (the application end time by-design BD-Matter-LevelControl-NativeRamp, the stop-hook and loop-hook subclasses and the hardware Transitions subclass js-runtime-only, the finish-on-target by-design BD-Matter-ColorControl-DeviceSetDoesNotStopMovement, the two-cluster transaction js-runtime-only); missing: \"reports the new hue before the end where MoveToHue replaces an enhanced hue transition\", the Go light reports the ended enhanced hue transition's held-back EnhancedCurrentHue 50 ms after the command (a finding).",
+      "reason": "The cyclic hue transition and the stop cases are ported locally, StopMoveStep leaving a running colour loop alone on a fabrictest extended colour light; the primaries case since phase 38, NumberOfPrimaries counting the supplied primaries (by_design BD-chip-ColorControl-NumberOfPrimaries). Missing: the application end time, by_design BD-Matter-LevelControl-NativeRamp (the Go server keeps no application-stated transitionEndTime). Pin lift effbe2151: 80 case(s) added; the loop direction default, hue move, rate move, cropped target, stop and color loop ownership cases are ported (cluster/light:TestColorControlLoopDirectionDefault, TestColorControlHueMove, TestColorControlRateMoves, TestColorControlCroppedTargets, TestColorControlStop, TestColorControlColorLoopOwnership); the renamed \"stops the saturation, reports zero and keeps a color loop running on StopMoveStep\" (was \"leaves the remaining time alone on StopMoveStep while a color loop runs\") is in TestParityMatterJS_ColorControlServerTest and TestStopMoveStepLeavesTheColorLoop; not ported: the stop hooks, the application end time, hardware feedback and step timing cases, and the idle Stop case over several commands. Certification wave U5: 31 cases ported (cluster/light/colorcontrol_u5_parity_matterjs_test.go: the hue paths and timing, the Stop and colour loop cases, the replacement reports, step timing — the hue paths read from the state, the Go light reporting CurrentHue at another phase than matter.js's quieter), 27 left (the application end time by-design BD-Matter-LevelControl-NativeRamp, the stop-hook and loop-hook subclasses and the hardware Transitions subclass js-runtime-only, the finish-on-target by-design BD-Matter-ColorControl-DeviceSetDoesNotStopMovement, the two-cluster transaction js-runtime-only); missing: \"reports the new hue before the end where MoveToHue replaces an enhanced hue transition\", open fixture question (fixture: quieter state at start, open): the Go light reports the ended enhanced hue transition's held-back EnhancedCurrentHue 50 ms after the command, and by reading matter.js's server path is the same (ColorControlServer.ts:1831-1832, Transitions.ts:430-442), so the case can pass there only if the quieter of enhancedCurrentHue emitted at the start; what sets it was not measured. Certification wave U4: \"sends nothing more for a property that waits while another one still moves\" is left by-design (BD-Matter-Transitions-NoFeedbackWait) instead of js-runtime-only.",
       "snapshotSha": "936e7f24792497afba8d7a7e17e8b3f637ead346"
     },
     {
@@ -4256,18 +4256,16 @@
     },
     {
       "path": "packages/node/test/behaviors/identify/IdentifyServerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "cluster/core:TestParityMatterJS_IdentifyServerTest",
         "cluster/core:TestParityMatterJS_IdentifyServerCountdown",
         "cluster/core:TestParityMatterJS_IdentifyServerLifecycle",
         "cluster/core:TestParityMatterJS_IdentifyServerEffectTriggered",
-        "cluster/core:TestIdentify_CloseDoesNotWaitForTheHostsHandler"
+        "cluster/core:TestIdentify_CloseDoesNotWaitForTheHostsHandler",
+        "cluster/core:TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits"
       ],
-      "missing": [
-        "stops identifying at close when the start has not finished its commit"
-      ],
-      "reason": "The supported cases run over the wire on fabrictest (AcceptedCommandList and the TriggerEffect status); two of them assert the support only. A bridged endpoint's Identify belongs to the endpoint layer (endpoint/materialize.go, core.Identify). Missing: \"is unsupported on a device type that does not require it\" and \"remains locally invocable when withdrawn\", by_design BD-Matter-Identify-TriggerEffectEverywhere (the endpoint's Identify accepts TriggerEffect on every device type, as Apple Home's HAP rebuild invokes it; the wire shows it in every AcceptedCommandList); \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\", M4: findings entry \"TriggerEffect has no host hook\" (their AcceptedCommandList and Success hold on the Go endpoint; the effectTriggered observation has no Go form). Pin lift effbe2151: 19 case(s) added; ten ported on the countdown (cluster/core:TestParityMatterJS_IdentifyServerCountdown), two left as transaction-layer cases, the rest missing. Certification wave U5: the effects == [EFFECT] observation of \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\" runs over the wire on the device's HandleTriggerEffect (cluster/core:TestParityMatterJS_IdentifyServerEffectTriggered; the findings entry the earlier sentence names is closed); the close, reset and startup cases run on the countdown (cluster/core:TestParityMatterJS_IdentifyServerLifecycle), the close past a lock-holding transaction is a request's handler in flight (cluster/core:TestIdentify_CloseDoesNotWaitForTheHostsHandler); the two withdrawal cases are left by-design; \"stops identifying at close when the start has not finished its commit\" stays missing as a finding: a Close while the Identify command's host call is in flight reports no stop and leaves IdentifyTime 10 without a countdown.",
+      "reason": "The supported cases run over the wire on fabrictest (AcceptedCommandList and the TriggerEffect status); two of them assert the support only. A bridged endpoint's Identify belongs to the endpoint layer (endpoint/materialize.go, core.Identify). Missing: \"is unsupported on a device type that does not require it\" and \"remains locally invocable when withdrawn\", by_design BD-Matter-Identify-TriggerEffectEverywhere (the endpoint's Identify accepts TriggerEffect on every device type, as Apple Home's HAP rebuild invokes it; the wire shows it in every AcceptedCommandList); \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\", M4: findings entry \"TriggerEffect has no host hook\" (their AcceptedCommandList and Success hold on the Go endpoint; the effectTriggered observation has no Go form). Pin lift effbe2151: 19 case(s) added; ten ported on the countdown (cluster/core:TestParityMatterJS_IdentifyServerCountdown), two left as transaction-layer cases, the rest missing. Certification wave U5: the effects == [EFFECT] observation of \"is supported on a device type that requires it\" and \"is supported when explicitly implemented\" runs over the wire on the device's HandleTriggerEffect (cluster/core:TestParityMatterJS_IdentifyServerEffectTriggered; the findings entry the earlier sentence names is closed); the close, reset and startup cases run on the countdown (cluster/core:TestParityMatterJS_IdentifyServerLifecycle), the close past a lock-holding transaction is a request's handler in flight (cluster/core:TestIdentify_CloseDoesNotWaitForTheHostsHandler); the two withdrawal cases are left by-design; Certification wave U4 (U5 findings): \"stops identifying at close when the start has not finished its commit\" is ported (cluster/core:TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits): Close reports a stop iff a start was told and not stopped, matter.js's awaitsStop (IdentifyServer.ts:118-123, :134-138), also while the Identify command's host call is in flight.",
       "snapshotSha": "a168a42c06b5b4c039c69ec3ee3ac99b86c2fc04",
       "left": [
         {
@@ -4346,18 +4344,11 @@
         "cluster/levelcontrol:TestParityMatterJS_LevelControlWithoutTheOnOffFeature",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlNullCurrentLevel",
         "cluster/levelcontrol:TestParityMatterJS_LevelControlStartUpCurrentLevel",
-        "cluster/levelcontrol:TestParityMatterJS_LevelControlAsynchronousApply"
+        "cluster/levelcontrol:TestParityMatterJS_LevelControlAsynchronousApply",
+        "cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce"
       ],
       "missing": [
         "takes the OnOffTransitionTime where the command gives no transition time",
-        "ends a transition when the feedback reaches the target",
-        "keeps waiting when the feedback differs from the target",
-        "ends a waiting transition on a command to the level the state holds",
-        "starts the timer again on a new command while waiting",
-        "ends a waiting transition on Stop",
-        "calls an off() override that leaves OnOff unchanged once",
-        "executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off",
-        "ignores Move, Step and Stop while the On/Off cluster of the endpoint is off",
         "sets the level at once on MoveToLevel with OnOffTransitionTime while CurrentLevel is null"
       ],
       "left": [
@@ -4370,9 +4361,34 @@
           "it": "reports the remaining time of a transition that starts in the transaction that stopped the last one",
           "class": "js-runtime-only",
           "reason": "Needs Stop and MoveToLevel in one matter.js transaction; the Go server has no multi-command transaction (each command commits and reports when it returns, cluster/levelcontrol/transitions.go:372-374, the command lock taken and released per command)."
+        },
+        {
+          "it": "ends a transition when the feedback reaches the target",
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
+        },
+        {
+          "it": "keeps waiting when the feedback differs from the target",
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
+        },
+        {
+          "it": "ends a waiting transition on a command to the level the state holds",
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
+        },
+        {
+          "it": "starts the timer again on a new command while waiting",
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
+        },
+        {
+          "it": "ends a waiting transition on Stop",
+          "class": "by-design",
+          "reason": "by_design BD-Matter-Transitions-NoFeedbackWait: the engine ends a transition that reached its target after the step's Apply, without waiting for the device's feedback (cluster/transition/transition.go:53-59); the HardwareTransitions fixture's waiting state has no Go form."
         }
       ],
-      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; ten stay missing: the two OnOffTransitionTime cases (the attribute is not served, cluster/levelcontrol/levelcontrol_server.go:47-51), the five hardware-feedback cases (the engine ends a transition after the step's Apply without awaiting feedback, cluster/transition/transition.go:53-58), the off() called once (findings: the Go commit calls SetOnOff(false) twice where the On/Off cluster keeps OnOff on) and the two speaker cases with an ExecuteIfOff override (findings: the Go server masks ExecuteIfOff out without LT and OO).",
+      "reason": "The six it cases are ported: the transition to off, RemainingTime on command changes and the two stop cases locally, the timer teardown on a fabrictest node's Stop (the server's own fake clock counts the transition and deferred-report timers) and the anonymous-class server on a fabrictest DimmableLight. Not counted (no `it` at the pin): the case matter.js keeps commented out as non-deterministic (:24-53); its vector reports the first CurrentLevel 300 ms after RemainingTime, the Go server at the first step (100 ms), so every later level is sampled at another phase of the quiet interval. Pin lift effbe2151: 53 case(s) added; the StepSize 0, null CurrentLevel (FAILURE even when the options check would skip it), start-up range and OnOff dependency cases are ported (cluster/levelcontrol:TestStepMoveAndStartup, TestOnOffCouplingOfTheLevel, TestOnOffWithoutTheOOFeature, TestNewServerCouplesToOnOffWithoutTheFeature); the null-level cases that name the error or take a null rate stay missing, as do the timing cases (TestStepCadenceRoundingAndFinish covers \"transitions to off with correct events\" only). Certification wave U5: 28 cases ported (cluster/levelcontrol/levelcontrol_u5_parity_matterjs_test.go: the transition times, the stop while off, the On/Off coupling edges, GlobalSceneControl and OnTime on the device kit's dimmable light, the speaker without OO, the null CurrentLevel cases, the asynchronous host write as the Go form of applyUpdates, StartUpCurrentLevel), two left as js-runtime-only; Certification wave U4 (U5 findings): the off() called once (cluster/levelcontrol:TestParityMatterJS_LevelControlOffOnce; commit consumes the coupling's turnsOff at the minimum, LevelControlServer.ts:744-757) and the two speaker cases with an ExecuteIfOff override (TestParityMatterJS_LevelControlWithoutTheOnOffFeature; ExecuteIfOff honoured without features, :846-863) are ported; the five hardware-feedback cases are left by-design (BD-Matter-Transitions-NoFeedbackWait); two stay missing: the OnOffTransitionTime cases, findings F-effbe2151-1 (the optional OnOffTransitionTime and DefaultMoveRate are not offered, cluster/levelcontrol/levelcontrol_server.go:47-51).",
       "snapshotSha": "35f1ce84d4fbc17700ec9dfbf97224daa5779b2a"
     },
     {
