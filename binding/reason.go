@@ -13,23 +13,23 @@ import (
 )
 
 // The reasons a binding entry is dropped or waits, matter.js's log
-// messages verbatim (BindingManager.ts at 0ceb202d, line of each).
+// messages verbatim (BindingManager.ts at effbe2151, line of each).
 const (
-	reasonNodeXorGroup        = "Binding entry must have exactly one of node/group"                          // :261
-	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                               // :277
-	reasonSelfNoEndpoint      = "Self-binding to non-existent endpoint"                                      // :285
-	reasonSelfNoServer        = "Self-binding references cluster not installed as server on target endpoint" // :293
-	reasonClientNoEndpoint    = "Client binding entry missing endpoint"                                      // :299
-	reasonGroupWaitsForKey    = "Group binding waits for the fabric to hold a key for the group"             // :312
-	reasonClientPeerFailed    = "Client binding peer registration failed"                                    // :335
-	reasonEstablishedFailed   = "Binding established handler failed"                                         // :378
-	reasonDormant             = "Binding entry waits until something observes binding.established"           // :404
-	reasonGroupPeerFailed     = "Group binding peer registration failed"                                     // :463
-	reasonInitiatingCASE      = "Initiating CASE session for bound peer"                                     // :593
-	reasonPeerSetLookupFailed = "PeerSet lookup failed"                                                      // :604
-	reasonRemovedFailed       = "Binding removed handler failed"                                             // :200, :238
-	reasonEstablished         = "Binding established"                                                        // :367
-	reasonRemoved             = "Binding removed"                                                            // :189, :227
+	reasonNodeXorGroup        = "Binding entry must have exactly one of node/group"                          // :245
+	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                               // :261
+	reasonSelfNoEndpoint      = "Self-binding to non-existent endpoint"                                      // :269
+	reasonSelfNoServer        = "Self-binding references cluster not installed as server on target endpoint" // :277
+	reasonClientNoEndpoint    = "Client binding entry missing endpoint"                                      // :283
+	reasonGroupWaitsForKey    = "Group binding waits for the fabric to hold a key for the group"             // :296
+	reasonClientPeerFailed    = "Client binding peer registration failed"                                    // :319
+	reasonEstablishedFailed   = "Binding established handler failed"                                         // :362
+	reasonDormant             = "Binding entry waits until something observes binding.established"           // :388
+	reasonGroupPeerFailed     = "Group binding peer registration failed"                                     // :447
+	reasonInitiatingCASE      = "Initiating CASE session for bound peer"                                     // :577
+	reasonPeerSetLookupFailed = "PeerSet lookup failed"                                                      // :588
+	reasonRemovedFailed       = "Binding removed handler failed"                                             // :184, :222
+	reasonEstablished         = "Binding established"                                                        // :351
+	reasonRemoved             = "Binding removed"                                                            // :173, :211
 	reasonClientStackDisabled = "client stack disabled"                                                      // Go-only: the node runs without its client stack
 )
 

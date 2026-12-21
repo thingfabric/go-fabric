@@ -455,6 +455,10 @@ type Controller struct {
 	armerObs    atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
 	// groups is the controller's group sender (groups.go).
 	groups *Groups
+	// links is the controller's link operation (links.go), built on the
+	// first [Controller.Links].
+	linksOnce sync.Once
+	links     *Links
 	// otaProvider is the OTA provider on the controller's identity
 	// (ota_provider.go), nil without Config.OTA.
 	otaProvider *otaProvider

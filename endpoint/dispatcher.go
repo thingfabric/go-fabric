@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/schema"
@@ -1900,8 +1901,8 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // an empty list match any subject on the fabric (wildcard); otherwise each
 // entry-subject is interpreted per chip src/lib/core/NodeId.h:
 // operational node IDs match equality, CAT subjects (range
-// 0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF) match via
-// [matchesCATSubject] against the requester's CAT set.
+// 0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF) match against the
+// requester's CAT set. The per-entry chain is [aclrule.CASEGrant].
 func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege) contract.Status {
 	switch subject.AuthMode {
 	case datatype.AuthModePASE:
@@ -1969,22 +1970,12 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		}
 		return checkGroupACL(entries, subject.Group, ep, endpoint, clusterID, requiredPrivilege, auxEnabled)
 	}
-	var granted privilegeSet
+	var granted aclrule.Privileges
+	hasDeviceType := hasDeviceTypeOn(ep)
 	for _, e := range entries {
-		// Operational unicast sessions are CASE-authenticated; only CASE
-		// entries apply (Group = multicast, PASE = commissioning).
-		if e.AuthMode != datatype.AuthModeCASE {
-			continue
-		}
-		if !aclSubjectMatches(e.Subjects, subject.NodeID, subject.CATs) {
-			continue
-		}
-		if !aclTargetMatches(e.Targets, ep, endpoint, clusterID) {
-			continue
-		}
-		granted |= grantedBy(e.Privilege)
+		granted |= aclrule.CASEGrant(e, subject.NodeID, subject.CATs, endpoint, clusterID, hasDeviceType)
 	}
-	if granted.grants(requiredPrivilege) {
+	if granted.Grants(requiredPrivilege) {
 		return contract.StatusSuccess
 	}
 	return contract.StatusUnsupportedAccess
@@ -2042,7 +2033,7 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 	if !group.HasValidMapping {
 		return contract.StatusUnsupportedAccess
 	}
-	var granted privilegeSet
+	var granted aclrule.Privileges
 	sawAdminister := false
 	for _, e := range entries {
 		if e.AuthMode != datatype.AuthModeGroup {
@@ -2060,103 +2051,15 @@ func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep 
 		if e.Privilege == datatype.PrivilegeAdminister {
 			sawAdminister = true
 		}
-		granted |= grantedBy(e.Privilege)
+		granted |= aclrule.GrantedBy(e.Privilege)
 	}
 	if sawAdminister {
 		return contract.StatusUnsupportedAccess
 	}
-	if granted.grants(requiredPrivilege) {
+	if granted.Grants(requiredPrivilege) {
 		return contract.StatusSuccess
 	}
 	return contract.StatusUnsupportedAccess
-}
-
-// aclSubjectMatches reports whether an ACL entry's Subjects list covers
-// the requesting (subjectNodeID, subjectCATs). An empty list means
-// "any subject on this fabric" (Matter §9.10.5.6).
-//
-// Mirrors connectedhomeip/src/access/AccessControl.cpp:463-509 — for each
-// listed subject:
-//   - operational node id (0x0000'0000'0000'0001..0xFFFF'FFEF'FFFF'FFFF):
-//     match when the requester's node id equals it exactly.
-//   - CAT (0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF): unpack to
-//     identifier+version per CASEAuthTag.h:46-49 and match via
-//     [matchesCATSubject] against the requester's CATs.
-//
-// A non-empty Subjects list that contains no covering entry denies the
-// request even when the target+privilege would otherwise grant.
-func aclSubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCATs []uint32) bool {
-	if len(subjects) == 0 {
-		return true
-	}
-	for _, s := range subjects {
-		if isCASEAuthTagSubject(s) {
-			if matchesCATSubject(uint32(s&kMaskCASEAuthTag), subjectCATs) {
-				return true
-			}
-			continue
-		}
-		// Operational node id: exact match. A subject of another kind
-		// under AuthMode=CASE (a group id, say) matches no one here and the
-		// check goes on to the entry's other subjects and the other
-		// entries. chip ends the whole check instead — its
-		// VerifyOrReturnError(..., CHIP_ERROR_INCORRECT_STATE) at
-		// src/access/AccessControl.cpp:475, :484, :493 (and :500-504 for
-		// any other subject) at 6170af84 returns an error out of CheckACL,
-		// so no later entry is consulted; the subject grants nothing in
-		// either (R2-P6-doc-0445). The ACL write validation should never
-		// store such an entry.
-		if subjectNodeID != 0 && s == uint64(subjectNodeID) {
-			return true
-		}
-	}
-	return false
-}
-
-// Matter CASEAuthTag NodeID encoding (chip src/lib/core/NodeId.h:47-49):
-// node IDs 0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF are reserved as
-// CASE Authenticated Tag subjects; the low 32 bits split into a 16-bit
-// identifier (upper) and a 16-bit version (lower) — see
-// src/lib/core/CASEAuthTag.h:32-34.
-const (
-	kMinCASEAuthTag    uint64 = 0xFFFFFFFD00000000
-	kMaxCASEAuthTag    uint64 = 0xFFFFFFFDFFFFFFFF
-	kMaskCASEAuthTag   uint64 = 0x00000000FFFFFFFF
-	kCATIdentifierMask uint32 = 0xFFFF0000
-	kCATVersionMask    uint32 = 0x0000FFFF
-)
-
-func isCASEAuthTagSubject(s uint64) bool {
-	return s >= kMinCASEAuthTag && s <= kMaxCASEAuthTag
-}
-
-// matchesCATSubject reports whether any CAT in subjectCATs is granted by
-// the entry's CAT subject. Mirrors
-// connectedhomeip/src/lib/core/CASEAuthTag.h:174-190
-// (CATValues::CheckSubjectAgainstCATs): identifiers must match exactly,
-// and the requester's CAT version must be present (>0) and at least the
-// entry's version (so a v1 grant covers a v1-NOC holder but a v2 grant
-// does not cover a v1-NOC holder).
-func matchesCATSubject(entryCAT uint32, subjectCATs []uint32) bool {
-	entryID := uint16(((entryCAT & kCATIdentifierMask) >> 16) & 0xFFFF)
-	entryVer := uint16((entryCAT & kCATVersionMask) & 0xFFFF)
-	for _, sub := range subjectCATs {
-		if sub == 0 {
-			continue
-		}
-		subID := uint16(((sub & kCATIdentifierMask) >> 16) & 0xFFFF)
-		subVer := uint16((sub & kCATVersionMask) & 0xFFFF)
-		if subID != entryID {
-			continue
-		}
-		if subVer == 0 {
-			continue // chip CASEAuthTag.h:184 — only present versions match
-		}
-		if subVer >= entryVer {
-			return true
-		}
-	}
-	return false
 }
 
 // endpointHasDeviceType reports whether ep advertises deviceType in
@@ -2215,64 +2118,17 @@ func attachedDescriptorDeviceTypes(ep *Endpoint) ([]descdef.DeviceTypeStruct, bo
 	return nil, false
 }
 
-// aclTargetMatches reports whether an ACL entry's target list covers
-// (endpoint, cluster). An empty list means "all targets" (Matter §9.10.4.5).
-// A DeviceType field restricts the target to endpoints hosting that
-// device type — chip AccessControl.cpp:529-530
-// `IsDeviceTypeOnEndpoint(target.deviceType, requestPath.endpoint)`;
-// ep may be nil (unknown endpoint), which conservatively fails any
-// device-type-restricted target.
+// aclTargetMatches is [aclrule.TargetMatches] on the endpoint ep, the
+// device-type lookup [endpointHasDeviceType]; ep may be nil (unknown
+// endpoint), which conservatively fails any device-type-restricted target.
 func aclTargetMatches(targets []contract.ACLTarget, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) bool {
-	if len(targets) == 0 {
-		return true
-	}
-	for _, t := range targets {
-		if t.Cluster != nil && *t.Cluster != clusterID {
-			continue
-		}
-		if t.Endpoint != nil && *t.Endpoint != endpoint {
-			continue
-		}
-		if t.DeviceType != nil && !endpointHasDeviceType(ep, *t.DeviceType) {
-			continue
-		}
-		return true
-	}
-	return false
+	return aclrule.TargetMatches(targets, endpoint, clusterID, hasDeviceTypeOn(ep))
 }
 
-// privilegeSet is the set of privileges an access check granted, one bit
-// per privilege value (datatype.PrivilegeView … datatype.PrivilegeAdminister).
-type privilegeSet uint8
-
-// grantedBy returns the privileges an entry of privilege p grants: each
-// one the privileges it subsumes, as a set rather than a rank because
-// ProxyView sits beside the hierarchy — it brings View, and Operate,
-// Manage and Administer do not bring it (R2-P6-acl-0408; matter.js
-// packages/protocol/src/interaction/FabricAccessControl.ts:148-173,
-// #addGrantedPrivilege). An unknown value grants nothing.
-func grantedBy(p datatype.Privilege) privilegeSet {
-	bit := func(q datatype.Privilege) privilegeSet { return 1 << q }
-	switch p {
-	case datatype.PrivilegeView:
-		return bit(datatype.PrivilegeView)
-	case datatype.PrivilegeProxyView:
-		return bit(datatype.PrivilegeProxyView) | bit(datatype.PrivilegeView)
-	case datatype.PrivilegeOperate:
-		return bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
-	case datatype.PrivilegeManage:
-		return bit(datatype.PrivilegeManage) | bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
-	case datatype.PrivilegeAdminister:
-		return bit(datatype.PrivilegeAdminister) | bit(datatype.PrivilegeManage) | bit(datatype.PrivilegeOperate) | bit(datatype.PrivilegeView)
-	default:
-		return 0
-	}
-}
-
-// grants reports whether the set holds the required privilege. A
-// requirement outside the five privileges is satisfied by nothing.
-func (s privilegeSet) grants(required datatype.Privilege) bool {
-	return required.IsValid() && s&(1<<required) != 0
+// hasDeviceTypeOn is the device-type lookup of [aclrule] on the endpoint
+// ep ([endpointHasDeviceType]).
+func hasDeviceTypeOn(ep *Endpoint) func(datatype.DeviceTypeID) bool {
+	return func(deviceType datatype.DeviceTypeID) bool { return endpointHasDeviceType(ep, deviceType) }
 }
 
 // CurrentDataVersion implements [im.DataVersionReader]. It looks up the

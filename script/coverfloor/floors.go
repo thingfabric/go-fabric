@@ -137,6 +137,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/internal/updateseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables controller/softwareupdate installs from its init, controller/internal/updates reads at its initialisation (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl/snapshot", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/controller/topology", min: 95},
+	{pkg: "thingfabric.dev/go-fabric/controller/link", min: 93, why: "#834: 93.5 measured; the rest are the applier's transport-error branches (a failed read of the source or a target, a withdrawal or restore whose write fails)"},
 	// 94.9-95.3 over six local runs, 94.8 in CI: eleven one-statement
 	// blocks of browse.go, loop.go, operational.go and service.go are the
 	// cache loop's close and select-order races (a caller's ctx against the
@@ -313,6 +314,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/commissionbound", min: 85},
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "#625: the two decoder-error returns of the one-element check are not reached by the tests; raised with P10S-test-7202"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 92},
 	{

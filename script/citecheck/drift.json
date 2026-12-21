@@ -2416,7 +2416,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 785,
+    "line": 786,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:250-258",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db91886c",
@@ -2426,7 +2426,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1393,
+    "line": 1394,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:426-460",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db91886c",

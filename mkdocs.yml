@@ -99,6 +99,7 @@ nav:
       - Diagnostic reports: guides/diagnostic-reports.md
       - Troubleshooting: guides/troubleshooting.md
       - Intermittently connected devices: guides/icd.md
+      - Linking a switch to a light: guides/linking.md
       - Limits: guides/limits.md
       - Operations: guides/operations.md
       - Testing in process: guides/testing-in-process.md

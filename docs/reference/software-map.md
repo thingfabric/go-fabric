@@ -74,6 +74,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Diagnostics: the event trace | `diagevent` | `Ring`, `Event` | none at pin (searched exported declarations named `*EventTrace*`, `*TraceRing*`, `*RingBuffer*`, `*EventRing*` across `packages/`) |
 | Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | none at pin (searched as for the report) |
 | Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
+| Links: a Binding and its grant (controller) | `controller/link` | `PlanLinks`, `Evaluate`, `Operator.Apply` | none at pin (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` for code writing Binding and ACL together found none) |
 | Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:237`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
 | Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
 | Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | `ServerNetworkRuntime` (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:68`) |
@@ -104,15 +105,15 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 flowchart TD
   L8["support (61)"]
   L7["facade (3)"]
-  L6["roles (23)"]
+  L6["roles (24)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
-  L3["model-and-protocol (167)"]
+  L3["model-and-protocol (168)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
   L0["foundation (27)"]
   L8 -->|7| L7
-  L8 -->|32| L6
+  L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|9| L4
   L8 -->|171| L3
@@ -128,12 +129,12 @@ flowchart TD
   L7 -->|13| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|261| L3
+  L6 -->|266| L3
   L6 -->|39| L2
   L6 -->|20| L1
-  L6 -->|64| L0
+  L6 -->|66| L0
   L5 -->|32| L4
-  L5 -->|154| L3
+  L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
   L4 -->|282| L3
@@ -141,7 +142,7 @@ flowchart TD
   L4 -->|118| L0
   L3 -->|22| L2
   L3 -->|12| L1
-  L3 -->|459| L0
+  L3 -->|460| L0
   L2 -->|7| L1
   L2 -->|34| L0
   L1 -->|11| L0
@@ -227,7 +228,7 @@ flowchart TD
 
 ### roles
 
-23 packages.
+24 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -247,6 +248,7 @@ flowchart TD
 | `controller/internal/clientseam` | Package clientseam carries the one-way seam through which the tests of the controller's other packages load a client node as a store holds it, without the registry a node otherwise exists only in (go-fabric#169). |
 | `controller/internal/updates` | Package updates is the controller's software-update manager: the consents, the update queue, the announcements and the OTA provider's update attempts. |
 | `controller/internal/updateseam` | Package updateseam carries the one-way seam through which the update manager, controller/internal/updates, reaches the unexported helpers of the value package it serves, controller/softwareupdate: the period of a check policy, the check of a policy, and the stored images applicable to a node. |
+| `controller/link` | Package link is the controller's link operation: a unicast Binding on a source endpoint together with the Operate grant on the target node that lets the bound client reach it, planned, checked and removed as one operation (go-fabric#834). |
 | `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at db91886c) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
 | `controller/topology` | Package topology is the network graph of the controller's commissioned nodes: a port of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
@@ -311,7 +313,7 @@ flowchart TD
 
 ### model-and-protocol
 
-167 packages.
+168 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -467,6 +469,7 @@ flowchart TD
 | `groups` | Package groups is the node's operational view of group communication: for every fabric, the group key sets in derived form (operational group keys, privacy keys, group session ids), the GroupKeyMap that binds a group to a key set, the group table that names the local endpoints of each group, the Groupcast cluster's per-group properties (multicast address policy, auxiliary-ACL flag), and the replay-protection state of received group messages. |
 | `im` | Package im implements the Matter Interaction Model per Matter Core Specification §10.6. |
 | `im/subscription` | Package subscription implements the Matter subscription state machine layered on top of the \[im\] message codecs. |
+| `internal/aclrule` | Package aclrule is the access-control covering rule: whether an access-control entry's subjects name a requester, whether its targets cover an (endpoint, cluster) and which privileges its privilege grants. |
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
 | `internal/changetx` | Package changetx is the call-scoped collector of one host set: the notifications a cluster server's SetAttributes makes while it applies one host set are collected in a \[Tx\] the call created on its own stack and passed to the setters it calls, and told once when the call closes it — one \[contract.Change\] to the change listeners, then one to the report listeners — so the bridge, which advances a cluster's DataVersion once per Change, advances it once for the set (F-db91886c-10). |
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |

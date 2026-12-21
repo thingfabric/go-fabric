@@ -1238,6 +1238,18 @@ operational dataset, as matter.js's `OperationalDataset.decode` does:
 line. The commissioner provisions the dataset as bytes
 (`commissioner.ThreadNetwork`).
 
+### Links: a binding and its grant
+
+`Controller.Links()` is the link operation (`controller/link`): a unicast
+Binding on a source endpoint together with the Operate grant on the target
+node it needs. `Read` reads the source's Binding lists and the targets'
+ACLs with their limits, `link.PlanLinks` and `link.PlanRemoval` plan without
+touching the network, `link.Evaluate` reports each link covered, missing or
+orphaned, and `Apply` and `Remove` write the grants before the Binding (the
+reverse on removal), rolling back a failed Binding write. The
+[linking guide](../guides/linking.md) describes the rules; `bind` in the
+reference controller uses it.
+
 ### Diagnostics
 
 `Controller.SessionDiagnostics()` is a snapshot of the controller's
@@ -1252,7 +1264,7 @@ and `Controller.DiagnoseMDNS()` its DNS-SD findings, among them
 [observability guide](../guides/observability.md#the-controllers-diagnostics)
 describes each.
 
-*Source: `controller/controller.go`, `controller/code.go`, `controller/client/window.go`, `controller/client/interact.go`, `controller/client/label.go`, `controller/commissioner/fabric.go`, `client/interaction/invoke_batch.go`, `controller/facade_test.go`, `controller/diagnostics.go`, `controller/metrics.go`.*
+*Source: `controller/controller.go`, `controller/code.go`, `controller/client/window.go`, `controller/client/interact.go`, `controller/client/label.go`, `controller/commissioner/fabric.go`, `client/interaction/invoke_batch.go`, `controller/facade_test.go`, `controller/links.go`, `controller/diagnostics.go`, `controller/metrics.go`.*
 
 ## What is not here yet
 

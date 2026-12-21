@@ -411,7 +411,9 @@ func TestReferenceController(t *testing.T) {
 	}
 	waitFor(t, "the group Toggle", func() bool { return onOff(h.plug) != before })
 
-	// Bind the switch to the plug on the same node, then to the group.
+	// Bind the switch to the plug on the same node — through
+	// Controller.Links(): a same-node link writes the Binding and no grant,
+	// the source dispatches it locally — then to the group.
 	if out := tl.run("bind", nid, strconv.Itoa(int(h.swEP)), "--to", fmt.Sprintf("%s/%d/OnOff", nid, h.plugEP)); !strings.Contains(out, "bound node 17185") {
 		t.Fatalf("bind:\n%s", out)
 	}

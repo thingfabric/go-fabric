@@ -13,10 +13,10 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -53,11 +53,13 @@ func listPath(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.Concret
 }
 
 // cmdBind writes a Binding entry on the source node's endpoint and what
-// the binding needs to work — the steps of TestLiveBinding
-// (node/binding_live_test.go): for a node target the ACL entry on the
-// target granting the source Operate on the endpoint (step 7), for a group
-// the group's key set and GroupKeyMap entry on the source (the group
-// entry's provisioning there).
+// the binding needs to work. A node target goes through the controller's
+// link operation (controller.Controller.Links, controller/link): the
+// Operate grant on the target first — into the source's entry when it has
+// one, no duplicate — then the Binding, rolled back when the Binding write
+// fails. A group target is the steps of TestLiveBinding
+// (node/binding_live_test.go): the group's key set and GroupKeyMap entry on
+// the source (the group entry's provisioning there), then the Binding.
 func cmdBind(e *env, args []string) error {
 	var to, groupArg string
 	pos, err := parseArgs(e, "bind", args, func(fs *flag.FlagSet) {
@@ -91,7 +93,7 @@ func cmdBind(e *env, args []string) error {
 		if len(parts) < 2 || len(parts) > 3 {
 			return fmt.Errorf("--to %q: want <node>/<endpoint>[/<Cluster>]", to)
 		}
-		dst, dstID, err := s.node(parts[0])
+		_, dstID, err := s.node(parts[0])
 		if err != nil {
 			return err
 		}
@@ -100,28 +102,28 @@ func cmdBind(e *env, args []string) error {
 		if err != nil {
 			return fmt.Errorf("--to endpoint %q", parts[1])
 		}
-		target := bindingdef.TargetStruct{Node: &dstID, Endpoint: &dstEP}
-		aclTarget := acldef.AccessControlTargetStruct{
-			Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(dstEP), DeviceType: spec.NullOf[datatype.DeviceTypeID](),
-		}
+		// Without a cluster the binding names none and the grant is
+		// endpoint-wide (link.Target.AllClusters).
+		target := link.Target{Endpoint: link.Endpoint{Node: dstID, Endpoint: dstEP}, AllClusters: true}
 		if len(parts) == 3 {
 			cid, _, err := lookupCluster(parts[2])
 			if err != nil {
 				return err
 			}
-			target.Cluster, aclTarget.Cluster = &cid, spec.ValueOf(cid)
+			target.Clusters, target.AllClusters = []datatype.ClusterID{cid}, false
 		}
-		if err := appendEntry(ctx, src, listPath(datatype.EndpointNumber(srcEP), bindingdef.ClusterID), target, nil); err != nil {
-			return fmt.Errorf("the Binding on node %d: %w", srcID, err)
+		source := link.Endpoint{Node: srcID, Endpoint: datatype.EndpointNumber(srcEP)}
+		links := s.ctl.Links()
+		st, err := links.Read(ctx, source, dstID)
+		if err != nil {
+			return err
 		}
-		// The operator entry of node/binding_live_test.go's aclList: the
-		// source node may Operate the target endpoint over CASE.
-		entry := acldef.AccessControlEntryStruct{
-			Privilege: acldef.AccessControlEntryPrivilegeOperate, AuthMode: acldef.AccessControlEntryAuthModeCase,
-			Subjects: spec.ValueOf([]uint64{uint64(srcID)}), Targets: spec.ValueOf([]acldef.AccessControlTargetStruct{aclTarget}),
+		plan, err := link.PlanLinks(st, link.Request{Source: source, Targets: []link.Target{target}})
+		if err != nil {
+			return err
 		}
-		if err := appendEntry(ctx, dst, listPath(0, acldef.ClusterID), entry, nil); err != nil {
-			return fmt.Errorf("ACL on node %d: %w", dstID, err)
+		if _, err := links.Apply(ctx, plan, nil); err != nil {
+			return err
 		}
 		e.printf("bound node %d endpoint %d to node %d endpoint %d\n", srcID, srcEP, dstID, dstEP)
 		return nil
