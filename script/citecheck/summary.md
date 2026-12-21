@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12344 |
-| Go files citing | 2007 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3595 |
+| Citations | 12357 |
+| Go files citing | 2008 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3600 |
 | Resolved: unique suffix | 278 |
-| Resolved: unique basename | 8471 |
-| Checked at their own `at <sha>`, the pin | 1086 |
+| Resolved: unique basename | 8479 |
+| Checked at their own `at <sha>`, the pin | 1096 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4906 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
-| Drift-checked (the sentence names a name the file contains) | 5596 |
-| Hard-checked only | 6748 |
+| Drift-checked (the sentence names a name the file contains) | 5603 |
+| Hard-checked only | 6754 |
 | **Hard errors** | 0 |
 | **Drift** | 369 |
 
@@ -41,15 +41,15 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 685 |
 | … checked at another matter.js commit | 338 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3365 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1938 |
-| … naming a commit that is no matter.js commit | 1063 |
-| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 926 |
+| A bare line part after a .ts citation or after no file (not checked) | 3370 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1959 |
+| … naming a commit that is no matter.js commit | 1076 |
+| … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 923 |
 
 | chip commit | chip citations |
 |---|---|
 | `443f6934` | 2 |
-| `6170af84` | 904 |
+| `6170af84` | 901 |
 | `6170af8461b10b1766044122ac83332c6d00ab20` | 17 |
 | `645b267a` | 2 |
 | `6feac778f196483b6355d35fc529f183b293b71f` | 1 |

@@ -1160,7 +1160,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1032,
+    "line": 1037,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db91886c",
@@ -1217,7 +1217,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 704,
+    "line": 709,
     "citation": "GroupcastServer.ts:269",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "identifier": "retainedSenderOnly",
@@ -2923,7 +2923,7 @@
   },
   {
     "file": "script/clustergen/relaxed.go",
-    "line": 189,
+    "line": 199,
     "citation": "ThermostatServer.ts:1367-1375",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetWriteRequest",
@@ -3313,7 +3313,7 @@
   },
   {
     "file": "store/storetest/storetest.go",
-    "line": 1106,
+    "line": 1119,
     "citation": "FabricManager.ts:262-271",
     "resolved": "packages/protocol/src/fabric/FabricManager.ts",
     "identifier": "clearAll",
