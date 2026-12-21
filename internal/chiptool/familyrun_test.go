@@ -462,7 +462,7 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 				c.PICS = pics
 			}
 		}
-		t.Run(c.Name, func(t *testing.T) {
+		ok := t.Run(c.Name, func(t *testing.T) {
 			if c.Kind == "manual" {
 				if _, ok := goCertCases[c.ID]; ok {
 					t.Skipf("a manual case of the CHIP harness, run by the Go-TH leg instead (TestGoCertificationCases, %s)", goCertEnv)
@@ -523,6 +523,13 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			}
 			t.Logf("%s: %s", c.ID, time.Since(start).Round(100*time.Millisecond))
 		})
+		// An update run records what failed: the case then neither keeps an
+		// older pass nor passes on a Go-TH port of its id.
+		if !ok {
+			goldenMu.Lock()
+			failUpdates[c.ID] = reachedCounts[c.ID]
+			goldenMu.Unlock()
+		}
 	}
 }
 
@@ -703,6 +710,10 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		// No provider and no provider store from an earlier case may be
 		// left when this one starts (see otaCleanupCommand).
 		_, _ = h.exec(ctx, otaCleanupCommand()...)
+		// TC-SU-2.5 looks for the downloaded image itself.
+		if out, err := h.exec(ctx, otaDownloadLinkCommand(work)...); err != nil {
+			t.Fatalf("%s: link the daemon's OTA download directory: %v\n%s", id, err, out)
+		}
 	}
 	// A factory-fresh case whose descriptor supplies the onboarding code
 	// (TC-SC-7.1) commissions in its own steps; one without (TC-ACL-2.6)
@@ -750,6 +761,9 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		saveOtaProviderLogs(t, h, otaCaseClass(fam.name, c.Name), id)
 	}
 	counts, pass := parsePython(out)
+	goldenMu.Lock()
+	reachedCounts[id] = counts
+	goldenMu.Unlock()
 	logFile := saveCaseLog(id, out)
 	if g, ok := fam.gapFor(c.Name); ok && g.selfSkip {
 		if counts.Tests != 0 || counts.TestsSkipped == 0 {

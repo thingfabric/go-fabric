@@ -423,18 +423,6 @@ func daemonAppArgs(appArgs []string, flags map[string]bool) []string {
 	return out
 }
 
-// caseCounts is what a run of one case did, pinned in the golden file.
-type caseCounts struct {
-	// Tests and TestsSkipped count Python test methods (mobly's summary);
-	// zero for YAML.
-	Tests        int `json:"tests,omitempty"`
-	TestsSkipped int `json:"testsSkipped,omitempty"`
-	// Steps and StepsSkipped count steps: "***** Test Step" / "**** Skipping"
-	// lines for Python, the runner's own summary for YAML.
-	Steps        int `json:"steps"`
-	StepsSkipped int `json:"stepsSkipped"`
-}
-
 var (
 	reYamlSummary = regexp.MustCompile(`Run finished in \d+ms with (\d+) steps runned and (\d+) steps skipped\.`)
 	rePySummary   = regexp.MustCompile(`Test results: Error (\d+), Executed (\d+), Failed (\d+), Passed (\d+), Requested (\d+), Skipped (\d+)`)
@@ -472,30 +460,6 @@ var rePyTestPass = regexp.MustCompile(`(?m)\[Test\]\s+\S+\s+PASS\s*$`)
 
 // --- the golden counts ------------------------------------------------------
 
-type goldenFile struct {
-	// Image is the harness the counts were taken with; a different image is
-	// a different case set and its counts are not comparable.
-	Image string                `json:"image"`
-	Cases map[string]caseCounts `json:"cases"`
-	// Families lists every case of each declared family in the image's
-	// descriptor — run, excluded or not — so docs/certifiability.md can be
-	// checked against the suite without the harness.
-	Families map[string][]string `json:"families"`
-	// NotApplicable maps a case to the descriptor PICS expression that is
-	// false for the DUT: the case does not apply and is not run, as the CHIP
-	// test harness and matter.js select cases (class (b)).
-	NotApplicable map[string]string `json:"notApplicable,omitempty"`
-	// HostSkipped maps a case to why it was not run — a manual case, or
-	// one the host that took the counts cannot carry (no IPv6 multicast):
-	// class (c).
-	HostSkipped map[string]string `json:"hostSkipped,omitempty"`
-	// GoCert holds the cases the Go-TH leg runs (gocert_test.go): the
-	// matter.js case files read mirrored, the reference daemon as DUT and
-	// the module's own controller as TH. A manual case of the families
-	// that the leg runs is here and not in HostSkipped.
-	GoCert map[string]goCertCounts `json:"goCert,omitempty"`
-}
-
 var (
 	goldenMu      sync.Mutex
 	goldenLoaded  *goldenFile
@@ -503,6 +467,10 @@ var (
 	familyUpdates = map[string][]string{}
 	naUpdates     = map[string]string{}
 	envUpdates    = map[string]string{}
+	failUpdates   = map[string]caseCounts{}
+	// reachedCounts is what each Python case of the run reached, passed or
+	// not.
+	reachedCounts = map[string]caseCounts{}
 )
 
 func loadGolden(t *testing.T) *goldenFile {
@@ -558,57 +526,10 @@ func writeGolden(t *testing.T, h *harness) {
 	g := loadGolden(t)
 	goldenMu.Lock()
 	defer goldenMu.Unlock()
-	g.Image = h.image
-	if g.Families == nil {
-		g.Families = map[string][]string{}
-	}
-	// A family that ran is rewritten whole: a case that no longer passes
-	// (now excluded, or failing) must not keep its old counts.
-	if g.NotApplicable == nil {
-		g.NotApplicable = map[string]string{}
-	}
-	if g.HostSkipped == nil {
-		g.HostSkipped = map[string]string{}
-	}
-	// A case this host cannot run keeps the counts a capable host (CI)
-	// recorded: host-skipping it here says nothing about what it executes.
-	kept := map[string]caseCounts{}
-	for id := range envUpdates {
-		if c, ok := g.Cases[id]; ok {
-			kept[id] = c
-		}
-	}
-	for fam, names := range familyUpdates {
-		for id := range g.HostSkipped {
-			if strings.HasPrefix(id, fam+"/") {
-				delete(g.HostSkipped, id)
-			}
-		}
-		g.Families[fam] = names
-		for id := range g.Cases {
-			if strings.HasPrefix(id, fam+"/") {
-				delete(g.Cases, id)
-			}
-		}
-		for id := range g.NotApplicable {
-			if strings.HasPrefix(id, fam+"/") {
-				delete(g.NotApplicable, id)
-			}
-		}
-	}
-	for id, expr := range naUpdates {
-		g.NotApplicable[id] = expr
-	}
-	for id, why := range envUpdates {
-		if c, ok := kept[id]; ok {
-			g.Cases[id] = c
-			continue
-		}
-		g.HostSkipped[id] = why
-	}
-	for id, c := range goldenUpdates {
-		g.Cases[id] = c
-	}
+	g.recordFamilyRun(familyRun{
+		image: h.image, families: familyUpdates, passed: goldenUpdates, failed: failUpdates,
+		notApplicable: naUpdates, hostSkipped: envUpdates,
+	})
 	saveGolden(t, g)
 }
 

@@ -42,6 +42,9 @@ type docGolden struct {
 	NotApplicable map[string]string          `json:"notApplicable"`
 	HostSkipped   map[string]string          `json:"hostSkipped"`
 	GoCert        map[string]docGoCert       `json:"goCert"`
+	// Failed are the cases the last family run ran and that failed
+	// (goldenFile.Failed).
+	Failed map[string]caseCounts `json:"failed"`
 }
 
 // docGoCert is a case of the Go-TH leg (gocert_test.go): its counts and the
@@ -111,6 +114,11 @@ func TestCertifiabilityDocument(t *testing.T) {
 			t.Errorf("Go-TH case %s also has a host-skipped row: a case the leg runs is not one nobody automates", id)
 		}
 	}
+	failed := failedUnclassified(g)
+	for _, id := range failed {
+		t.Errorf("%s ran and failed in the last family run (%s) and is not a classified gap (ADR 0011): fix it, or add it to "+
+			"the family's exclude with its class and reason. A Go-TH port of the same id does not cover it", id, failedAt(g.Failed[id]))
+	}
 	for _, fam := range chipFamilies {
 		names, ok := g.Families[fam.name]
 		if !ok {
@@ -128,7 +136,7 @@ func TestCertifiabilityDocument(t *testing.T) {
 			if _, hs := g.HostSkipped[fam.name+"/"+n]; hs {
 				continue
 			}
-			if !passedIn(g, fam.name+"/"+n) {
+			if id := fam.name + "/" + n; !passedIn(g, id) && !slices.Contains(failed, id) {
 				unclassified = append(unclassified, fam.name+"/"+n)
 			}
 		}
@@ -199,10 +207,43 @@ func TestRecordedFailuresAreExcluded(t *testing.T) {
 	}
 }
 
+// failedUnclassified are the cases of the declared families that the last
+// family run ran, that failed, and that no exclude row classifies, sorted.
+func failedUnclassified(g docGolden) []string {
+	var out []string
+	for i := range chipFamilies {
+		fam := &chipFamilies[i]
+		for _, n := range g.Families[fam.name] {
+			id := fam.name + "/" + n
+			if _, failed := g.Failed[id]; !failed {
+				continue
+			}
+			if _, ex := fam.gapFor(n); !ex {
+				out = append(out, id)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// failedAt says how far a failed case came: the count of a Python case's
+// started steps names the one it failed in; a YAML case has none.
+func failedAt(c caseCounts) string {
+	if c.Steps == 0 {
+		return "failed, step not recorded"
+	}
+	return fmt.Sprintf("failed in step %d", c.Steps)
+}
+
 // passedIn reports whether a case passed by measurement: the family run's
 // golden counts (for a per-endpoint case, those of its endpoint runs), else
-// a Go-TH port that passed at least one step (docGoCert.measured).
+// a Go-TH port that passed at least one step (docGoCert.measured). A case
+// the family run ran and that failed did not pass, whatever its port did.
 func passedIn(g docGolden, id string) bool {
+	if _, failed := g.Failed[id]; failed {
+		return false
+	}
 	if familyRunPassed(g, id) {
 		return true
 	}
@@ -247,7 +288,8 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 			// A pass of the family run ranks first (coordinator decision
 			// D28): the case is passed from its own measurement, whatever a
 			// Go-TH port of it shows.
-			if familyRunPassed(g, id) {
+			_, failed := g.Failed[id]
+			if !failed && familyRunPassed(g, id) {
 				passed++
 				if kp, ok := fam.knownProblems[n]; ok {
 					known++
@@ -268,7 +310,7 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 			// and the row the device role leaves (not applicable, manual)
 			// is about the daemon, not about the case. A port that passed no
 			// step measured nothing and passes nothing.
-			if gc, ok := g.GoCert[id]; ok && gc.dut() && gc.measured() {
+			if gc, ok := g.GoCert[id]; ok && !failed && gc.dut() && gc.measured() {
 				passed++
 				if len(gc.Findings) > 0 {
 					known++
@@ -311,6 +353,9 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 				if _, ok := fam.failsAs[n]; ok {
 					reason += " (runs, and fails as recorded)"
 				}
+				if failed {
+					reason += " (" + failedAt(g.Failed[id]) + " of the last family run)"
+				}
 				r.gaps = append(r.gaps, fmt.Sprintf("| %s | %s | %s |", id, gp.class, mdCell(reason)))
 				continue
 			}
@@ -352,6 +397,15 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 	slices.Sort(all)
 	for _, l := range all {
 		b.WriteString(l + "\n")
+	}
+	if failed := failedUnclassified(g); len(failed) > 0 {
+		b.WriteString("\n### Cases that ran and failed\n\n")
+		b.WriteString("Cases the last family run ran and that failed, not classified yet. They count as passed nowhere, a Go-TH\n")
+		b.WriteString("port of the same id included.\n\n")
+		b.WriteString("| Case | Class | Result |\n| --- | --- | --- |\n")
+		for _, id := range failed {
+			fmt.Fprintf(&b, "| %s | not classified | %s |\n", id, failedAt(g.Failed[id]))
+		}
 	}
 	b.WriteString("\n### Cases run with the Go controller as TH\n\n")
 	b.WriteString("matter.js's certification cases for the controller side, read mirrored: the reference daemon is the DUT,\n")

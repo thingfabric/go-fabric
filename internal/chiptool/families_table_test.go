@@ -881,6 +881,11 @@ var chipFamilies = []family{
 				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:792-797 at 043d5633)"},
 				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:792-797 at 043d5633)"},
 			},
+			// Step 3 looks at the image file itself, at the path chip's
+			// requestor app downloads to (otaDownloadLink).
+			"2.5": {
+				{"self.get_downloaded_ota_image_info()", "self.get_downloaded_ota_image_info(" + otaDownloadArg + ")", "look for the image in the daemon's download directory instead of chip's ota-requestor-app's /tmp/test.bin (TC_SU_2_5.py:746, :801 at 043d5633)"},
+			},
 		},
 	},
 	{name: "BDX"},

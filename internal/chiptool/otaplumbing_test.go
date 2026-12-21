@@ -149,6 +149,28 @@ func otaPayload() []byte {
 // teardown (TC_SUTestBase.py:405-423 at 6170af84, clear_kvs).
 const otaProviderKVS = "/tmp/chip_kvs_provider"
 
+// otaDownloadLink is where TC-SU-2.5 finds the image the daemon downloads.
+// The case looks at /tmp/test.bin, the default --otaDownloadPath of chip's
+// requestor app (su_support.py:406, examples/ota-requestor-app/linux/
+// main.cpp:110 at 043d5633), and expects a file of more than zero bytes
+// seconds into the download (TC_SU_2_5.py:739-749) and none after
+// Discontinue (:800-804). The daemon writes the image under its own name in
+// the ota directory beside --db: a ".part-*" file while the transfer runs
+// (bdx.FileSink), the final name after it. The link gives that directory a
+// path the case's edit can name (families_table_test.go).
+const otaDownloadLink = "/tmp/gofabric-ota"
+
+// otaDownloadArg is the ota_path argument the edit gives the case: the
+// image in the daemon's download directory, whichever name it has at that
+// moment, or a name that does not exist when there is none.
+const otaDownloadArg = `ota_path=next(iter(__import__("glob").glob("` + otaDownloadLink + `/ota-*")), "` + otaDownloadLink + `/none")`
+
+// otaDownloadLinkCommand points otaDownloadLink at the download directory
+// of the daemon whose database is in work.
+func otaDownloadLinkCommand(work string) []string {
+	return []string{"ln", "-sfn", filepath.Join(work, "ota"), otaDownloadLink}
+}
+
 // otaCleanupCommand stops the provider app an SU case started and removes
 // its store, in that order. The case starts the provider as its own child
 // (TC_SUTestBase.py at 6170af84, start_provider → OTAProviderSubprocess) and stops it
@@ -288,6 +310,13 @@ func TestOtaPlumbing(t *testing.T) {
 	}
 	if got := len(otaPayload()); got != otaPayloadSize || got < 1<<20 {
 		t.Errorf("otaPayload() is %d bytes, want %d (at least a MiB so a download is observable)", got, otaPayloadSize)
+	}
+	if got, want := strings.Join(otaDownloadLinkCommand("/run/case"), " "), "ln -sfn /run/case/ota /tmp/gofabric-ota"; got != want {
+		t.Errorf("otaDownloadLinkCommand = %q, want %q", got, want)
+	}
+	// The link names the daemon's default download directory.
+	if !strings.Contains(main, `filepath.Join(filepath.Dir(f.dbPath), "ota")`) {
+		t.Error("examples/reference-bridge/main.go no longer downloads to the ota directory beside --db; otaDownloadLinkCommand links it")
 	}
 	cleanup := otaCleanupCommand()
 	if len(cleanup) != 3 || cleanup[0] != "sh" || cleanup[1] != "-c" ||
