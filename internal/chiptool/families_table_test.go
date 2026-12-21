@@ -216,13 +216,25 @@ const (
 	// Camera and a Chime after chip's camera-app
 	// (examples/reference-bridge/camera.go).
 	variantCamera = "camera-sim"
-	// variantMessages is the --media daemon with --media-messages: Messages
-	// on the video player (examples/reference-bridge/media.go). Not the
-	// default composition: chip's TC-IDM-10.5 at 6170af84 judges the
-	// device type's `[Rev >= v2]` term against a placeholder revision 1
-	// (conformance.py EmptyClusterGlobalAttributes) and reports Messages
-	// disallowed on the player (docs/certifiability.md).
-	variantMessages = "media-messages"
+	// variantTimeSyncFull is the daemon with --timesync-full: the root's
+	// TimeSynchronization with TimeZone, NTPClient and TimeSyncClient
+	// (FeatureMap 0x0B, examples/reference-bridge/timesync.go), for the
+	// TIMESYNC cases the default composition (UTCTime and Granularity
+	// alone) leaves not applicable. A node-wide feature set, so a variant
+	// and not a second device (plan decision D3).
+	variantTimeSyncFull = "timesync-full"
+	// variantICD is the daemon with --icd-lit at the cadence the ICDB
+	// cases start chip's lit-icd app with (--icdIdleModeDuration 10
+	// --icdActiveModeDurationMs 10000, e.g. TC_ICDB_1_1.py:21-44 at
+	// 043d5633; notes/reads/2026-12-21-cert-wave-fact.md §b): ICD
+	// Management with CIP, UAT, LIT and DSLS on the root
+	// (examples/reference-bridge/icd.go). ICD is node-wide (D3).
+	variantICD = "icd"
+	// variantThermostatSchedules is the daemon with
+	// --thermostat-schedules: MatterScheduleConfiguration (TSTAT.S.F07) on
+	// the demo thermostat, which TC-TSTAT-4.5 needs; the default
+	// thermostat declares no MSCH (issue #273).
+	variantThermostatSchedules = "thermostat-schedules"
 	// variantJointFabric is the daemon with --jointfabric-sim: a
 	// JointFabricAdministrator endpoint
 	// (examples/reference-bridge/jointfabric.go).
@@ -433,6 +445,26 @@ const (
 	// endpoint that serves the PowerSource cluster, which the alarm's own
 	// endpoint does not.
 	dtPowerSource = 0x0011
+	// dtLightSensor and dtPressureSensor are the reference daemon's
+	// illuminance and pressure sensors (examples/reference-bridge/
+	// fleet_cert.go): IlluminanceMeasurement and PressureMeasurement.
+	dtLightSensor    = 0x0106
+	dtPressureSensor = 0x0305
+	// dtCooktop is the reference daemon's cooktop, whose OnOff is
+	// OffOnly (OO.S.F02, the device type mandates it), and dtCookSurface
+	// its cooking zone with TemperatureControl TemperatureLevel
+	// (TCTL.S.F01) (examples/reference-bridge/fleet_kitchen.go): the
+	// features the default light and cabinet exclude, on a device of their
+	// own (plan decision D3).
+	dtCooktop     = 0x0078
+	dtCookSurface = 0x0077
+	// dtNetworkInfrastructureManager is the reference daemon's network
+	// manager (examples/reference-bridge/fleet_nim.go):
+	// WiFiNetworkManagement, and ThreadBorderRouterManagement,
+	// ThreadNetworkDiagnostics and ThreadNetworkDirectory on a SIMULATED
+	// border router without radio; the Thread families run against
+	// --otbr (variantThread), never against this one.
+	dtNetworkInfrastructureManager = 0x0090
 )
 
 // endpointDeviceTypes are the device types the harness resolves to an
@@ -447,6 +479,7 @@ var endpointDeviceTypes = []uint32{
 	dtDoorLock, dtHumiditySensor, dtOccupancySensor, dtContactSensor, dtGenericSwitch, dtAirPurifier, dtClosure,
 	dtTempControlledCabinet, dtAirQualitySensor, dtWaterHeater, dtElectricalUtilityMeter, dtRefrigerator, dtDishwasher, dtMicrowaveOven, dtOven, dtEnergyEvse, dtDeviceEnergyManagement, dtClosurePanel, dtSoilSensor, dtElectricalEnergyTariff, dtElectricalMeter,
 	dtCastingVideoPlayer, dtContentApp, dtElectricalSensor, dtLaundryDryer, dtPowerSource,
+	dtLightSensor, dtPressureSensor, dtCooktop, dtCookSurface, dtNetworkInfrastructureManager,
 }
 
 // pseudoEndpoints are the keys that name an endpoint by its position: the
@@ -587,7 +620,7 @@ var chipFamilies = []family{
 			// chip's Linux driver keeps it: NetworkCommissioningWiFiDriver.cpp
 			// :77-128, :135-167 at 6170af84), so 4.1, 4.4 and 4.9 run;
 			// the simulated driver knows only --wifi-sim-ssid's network.
-			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi (make chiptool-ble-cases, the image's BLE controller, examples/ble-wifi-light) it stops at step 3 instead: chip's wpa_supplicant mock associates a wrong SSID (matter/testing/linux/wifi.py:415-440), and all-clusters-app-ble fails there too", false},
+			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi it runs in the BLE cases leg (make chiptool-ble-cases, blecases_test.go), classified there", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies QueryIdentity (per-device credentials); no PDC, the case skips itself", true},
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities (per-device credentials); no PDC, the case skips itself", true},
@@ -727,12 +760,26 @@ var chipFamilies = []family{
 	},
 	{name: "SM"},
 	// The root's optional clusters. TimeSynchronization and DiagnosticLogs
-	// are mounted; IcdManagement and the OTA Software Update Requestor are
-	// not (examples/reference-bridge/wiring.go buildRootClusters says why),
-	// so the ICDM and SU cases are not applicable through the device's own
-	// PICS. The BIND cases are manual in the image's descriptor; BIND tests
-	// the binding client (BIND.C), a role the module does not take.
+	// are mounted; IcdManagement only on the --icd-lit daemon (ICDM and
+	// ICDB below). The BIND cases are manual in the image's descriptor;
+	// BIND tests the binding client (BIND.C), a role the module does not
+	// take.
+	//
+	// TIMESYNC runs twice, as CGEN does. The default row is the certified
+	// composition (UTCTime and Granularity alone), where the TZ, NTPC and
+	// TSC cases are not applicable; TIMESYNCFULL runs the same cases
+	// against --timesync-full (TZ, NTPC, TSC; NTPS is not declared: the
+	// daemon runs no NTP server). Every case hard-codes endpoint 0, and no
+	// case uses a time source other than the TH's own clock
+	// (notes/reads/2026-12-21-cert-wave-fact.md §b: TC_TIMESYNC_2_2.py
+	// :62-63, TC_TIMESYNC_2_4.py:76-77 at 043d5633). TC_TIMESYNC_2_1.py:162 calls
+	// abs() with two arguments, a TypeError if reached; it is reached only
+	// with UTCTime set and a non-empty DSTOffset list (:153-165), and the
+	// commissioned daemon starts with no stored DSTOffset
+	// (cluster/core/time_synchronization_features.go:200-202) — if the run
+	// shows that branch reached, 2.1 is a (c) harness row citing :162.
 	{name: "TIMESYNC"},
+	{name: "TIMESYNCFULL", cases: "TIMESYNC", variant: variantTimeSyncFull},
 	{
 		// TC-DLOG-2.1 is a Python case since chip 043d5633 (TC_DLOG_2_1.py,
 		// the manual YAML before it) and runs in full: DLOG.S and
@@ -754,7 +801,28 @@ var chipFamilies = []family{
 			},
 		},
 	},
-	{name: "ICDM"},
+	// ICDM and ICDB: against the --icd-lit daemon (variantICD) at the
+	// cadence of the cases' lit-icd app (idle 10 s, active 10 000 ms). Read
+	// from the cases (notes/reads/2026-12-21-cert-wave-fact.md §b at chip
+	// 043d5633): the TestEventTrigger cases (ICDM/3.1, ICDB/1.2, 3.1, 3.2)
+	// take chip's enable key, which every family daemon is started with
+	// (chipTestEnableKey, the cases' --enable-key 000102…0f); the power
+	// cycles of ICDM/3.2 step 2c and ICDM/3.4 step 2a do nothing under
+	// PICS_SDK_CI_ONLY (TC_ICDM_3_2.py:189, :240-245; TC_ICDM_3_4.py:95,
+	// :114-118), which ci-pics-values sets; ICDM/5.1, ICDB/3.1 and 3.2
+	// browse the operational DNS-SD TXT key ICD, which the node publishes
+	// (mdns/service.go ICD); ICDB/2.3, 2.4 and 2.5 commission a second
+	// fabric themselves through an ECM window. No case uses an app-pipe.
+	{name: "ICDM", variant: variantICD},
+	{
+		// TC_ICDB_2_1_2_2.py, TC_ICDB_2_3.py and TC_ICDB_2_4.py pass no
+		// --commissioning-method and commission the DUT themselves in
+		// setup_class (TC_ICDB_2_1_2_2.py:21-41, :75-93; TC_ICDB_2_4.py
+		// registers both THs during commissioning, :108, :124), so they get
+		// the factory-fresh daemon.
+		name: "ICDB", variant: variantICD,
+		uncommissioned: map[string]bool{"2.1": true, "2.2": true, "2.3": true, "2.4": true},
+	},
 	// SU and BDX: the software-update requestor cases take chip's OTA
 	// provider app and a staged image (TC_SU_2_2.py:39-41 at 6170af84:
 	// provider_app_path, ota_image, ota_provider_port), which the
@@ -784,10 +852,15 @@ var chipFamilies = []family{
 	// chip-image-lift-043d5633 decisions E4, E5).
 	{
 		name: "SU",
-		exclude: map[string]gap{
-			"2.2": {classHarness, "TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check", false},
-			"2.5": {classHarness, "TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584)", false},
-		},
+		// TC-SU-2.2 and 2.5 run without an exclude since the owner's
+		// decisions of the certification wave (W1b, plan
+		// notes/briefs/certification-wave-2026-12.md "Owner-Entscheidungen"):
+		// on 2.2 the requestor follows the specification — the BDX idle
+		// timeout no shorter than five minutes and the TimeOut reason
+		// (Core §11.20.3.5, ADR 0037, U0(f)) —, on 2.5 it does not apply the
+		// image of a failed ApplyUpdateRequest and downloads anew, chip's
+		// behaviour, which the case waits for (TC_SU_2_5.py:519-537 at
+		// 043d5633; owner option (c)). The family run measures both.
 		edits: map[string][]edit{
 			// Step 3 guards the 180 s DelayedActionTime on the UpdateState
 			// subscription and then waits for Downloading on the same
@@ -1027,6 +1100,28 @@ var chipFamilies = []family{
 		},
 	},
 	{name: "OCC", deviceType: dtOccupancySensor},
+	// ILL and PRS: the illuminance and pressure sensors. ILL/2.2 and
+	// PRS/2.2 have an operator change the measured value, behind
+	// PICS_USER_PROMPT and PRS.M.PressureChange, both 0 in ci-pics-values,
+	// so an unattended run reads the range attributes only
+	// (Test_TC_ILL_2_2.yaml:55-66, :79; Test_TC_PRS_2_2.yaml:47, :66 at
+	// 043d5633; notes/reads/2026-12-21-cert-wave-fact.md §b).
+	{name: "ILL", deviceType: dtLightSensor},
+	{name: "PRS", deviceType: dtPressureSensor},
+	// ACS: AmbientContextSensing on the hall occupancy sensor, a host
+	// server (no device type at the pin lists the cluster). The four cases
+	// take the pipe path with the descriptor's --bool-arg
+	// simulate_ambientsensing:True (TC_ACS_2_1.py:20-35, :76 at 043d5633),
+	// and the runner passes every case the daemon's --app-pipe. The pipe
+	// commands are TC_ACS_2_1.py:108-112 and :126-130 and
+	// TC_ACS_3_3.py:501-505 (notes/reads/2026-12-21-cert-wave-fact.md §b).
+	// ci-pics-values has no ACS line at all; the cases' ACS.S comes from
+	// the device's generated slice.
+	{name: "ACS", deviceType: dtOccupancySensor},
+	// WIFINM: the network manager's WiFiNetworkManagement, with the
+	// network's SSID and passphrase set at start (TC-WIFINM-2.1 reads both,
+	// Test_TC_WIFINM_2_1.yaml:36-63 at 043d5633).
+	{name: "WIFINM", deviceType: dtNetworkInfrastructureManager},
 	{
 		name: "OO", deviceType: dtOnOffLight,
 		edits: map[string][]edit{
@@ -1038,6 +1133,10 @@ var chipFamilies = []family{
 				{"value: 30000", "value: 30500", "a 30 s wait measured to the millisecond (matter.js OO.test.ts)"},
 			},
 		},
+		// TC-OO-2.6 needs OffOnly (OO.S.F02), which excludes the light's
+		// Lighting feature: it runs on the cooktop, whose device type
+		// mandates OffOnly.
+		endpoints: map[string]uint32{"2.6": dtCooktop},
 		exclude: map[string]gap{
 			"2.4": {classHarness, startUpOnBridged, false},
 			"2.8": {classHarness, "TC-OO-2.8 expects OnTime and OffWaitTime reported only on a change larger than 10 or to 0 — chip's OnOffLightingCluster.cpp SetOnTime/SetOffWaitTime (kValueDeltaReportTrigger), an SDK choice: Matter 1.6.1 gives neither attribute the Q quality (matter.js on-off.element.ts), and matter.js OnOffServer reports every countdown tick, as the daemon now does", false},
@@ -1070,13 +1169,27 @@ var chipFamilies = []family{
 	// Test_TC_TCCM_2_1.yaml names PIXIT.TCCM.MODE_CHANGE_* only in its
 	// steps' verification text, not in its config.
 	{name: "TCCM", deviceType: dtTempControlledCabinet},
-	{name: "TCTL", deviceType: dtTempControlledCabinet},
+	{
+		// TC-TCTL-2.3 and 3.3 need TemperatureLevel (TCTL.S.F01), which
+		// excludes the cabinet's TemperatureNumber: they run on the
+		// cooktop's cooking zone.
+		name: "TCTL", deviceType: dtTempControlledCabinet,
+		endpoints: map[string]uint32{"2.3": dtCookSurface, "3.3": dtCookSurface},
+	},
 	// The kitchen appliances (examples/reference-bridge/fleet_kitchen.go,
 	// fleet_appliances.go): DishwasherAlarm on the dishwasher,
 	// RefrigeratorAlarm on the fridge, OvenCavityOperationalState and
 	// OvenMode on the oven's cavity, MicrowaveOvenControl and
 	// MicrowaveOvenMode on the microwave.
 	{name: "DISHALM", deviceType: dtDishwasher},
+	// DISHM: DishwasherMode on the dishwasher, modes 0 Normal, 1 Heavy,
+	// 2 Light. TC-DISHM-2.1's CI PIXITs MODE_CHANGE_OK 0 and
+	// MODE_CHANGE_FAIL 2 (TC_DISHM_2_1.py:18-42 at 043d5633) are modes of
+	// the daemon's, so the descriptor's script-args stand; the case toggles
+	// the failing transition through the app-pipe
+	// ({"Name":"ModeChange","Device":"DishWasher","Type":"ToggleFailTransition"},
+	// :187, :238), which the daemon answers as chip's all-clusters app does.
+	{name: "DISHM", deviceType: dtDishwasher},
 	{name: "REFALM", deviceType: dtRefrigerator},
 	{name: "OVENOPSTATE", deviceType: dtOvenCavity},
 	{name: "OTCCM", deviceType: dtOvenCavity},
@@ -1146,6 +1259,17 @@ var chipFamilies = []family{
 			"4.5": {"", "TSTAT.S & TSTAT.S.F07", "TC_TSTAT_4_5's gate is @pics on the class (TC_TSTAT_4_5.py:92-93 at 043d5633), which the descriptor does not carry"},
 		},
 	},
+	{
+		// TSTAT a second time, against --thermostat-schedules: TC-TSTAT-4.5
+		// runs its schedule steps 2b-8d only with MSCH (TC_TSTAT_4_5.py
+		// :656-662 at 043d5633), which the default thermostat does not
+		// declare (TSTAT.S.F07=0). The case commissions a second fabric for
+		// its BUSY and INVALID_IN_STATE steps itself (:1260-1271).
+		name: "TSTATMSCH", cases: "TSTAT", deviceType: dtThermostat, variant: variantThermostatSchedules,
+		picsEdits: map[string]edit{
+			"4.5": {"", "TSTAT.S & TSTAT.S.F07", "TC_TSTAT_4_5's gate is @pics on the class (TC_TSTAT_4_5.py:92-93 at 043d5633), which the descriptor does not carry"},
+		},
+	},
 	{name: "TSUIC", deviceType: dtThermostat},
 	{
 		// 3.2 and 3.3 run against the garden tap's Level feature and
@@ -1197,9 +1321,15 @@ var chipFamilies = []family{
 	{name: "WAKEONLAN", deviceType: dtCastingVideoPlayer},
 	// MESS: Messages (cluster/core) on the video player, after the
 	// tv-app's endpoint 1 (tv-app.matter:4407-4424; TC_MESS_1_1.py CI
-	// arguments: app ${TV_APP}, --endpoint 1).
+	// arguments: app ${TV_APP}, --endpoint 1). On the default composition
+	// since the certification wave: every suite daemon runs --media with
+	// --media-messages (bridge_test.go startBridgeWith), because chip's
+	// TC-IDM-10.5 at 043d5633 judges a device type's revision term against
+	// the endpoint's declared revision (matter/testing/conformance.py
+	// :329-336, device_conformance_tests.py:421-424;
+	// notes/reads/2026-12-21-cert-wave-fact.md §d).
 	{
-		name: "MESS", deviceType: dtCastingVideoPlayer, variant: variantMessages,
+		name: "MESS", deviceType: dtCastingVideoPlayer,
 		exclude: map[string]gap{
 			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50 at 6170af84); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
 		},
@@ -1213,13 +1343,15 @@ var chipFamilies = []family{
 	// all-clusters app's root (TC_TLSCERT_2_1.py and TC_TLSCLIENT_2_1.py
 	// CI arguments, --endpoint 0, at 6170af84).
 	{
+		// TC-TLSCERT-2.2 and 2.9 run without an exclude since the
+		// certification wave: a read of ProvisionedRootCertificates or
+		// ProvisionedClientCertificates omits the certificate fields over a
+		// session without Large Messages (Core §14.4.4.3, §14.4.4.4,
+		// §14.4.5.2, §14.4.5.4; ADR 0037,
+		// BD-Spec-TlsCertificateManagement-LargeMessageFields). Their steps
+		// that read the certificates over a large-payload session need that
+		// read to reach the daemon over TCP; the family run measures it.
 		name: "TLSCERT", variant: variantTLS,
-		exclude: map[string]gap{
-			// notes/parity/matter_behaviour_findings.md, "Certification
-			// harness": TC-TLSCERT-2.2, TC-TLSCERT-2.9.
-			"2.2": {classDefect, "TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate", false},
-			"2.9": {classDefect, "TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED", false},
-		},
 	},
 	{name: "TLSCLIENT", variant: variantTLS},
 	// The camera families: the --camera-sim Camera and Chime after chip's

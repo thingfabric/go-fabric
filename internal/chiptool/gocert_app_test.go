@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -38,7 +39,7 @@ import (
 // reference daemon's servers.
 
 func init() {
-	for _, c := range []func() goCertCase{caseCADMIN117, caseACT32, caseG32, caseLVL81, caseS31, caseSWTCH32} {
+	for _, c := range []func() goCertCase{caseCADMIN117, caseACT32, caseDGSW32, caseG32, caseLVL81, caseS31, caseSWTCH32} {
 		registerGoCert(c)
 	}
 }
@@ -434,6 +435,47 @@ func caseG32() goCertCase {
 					return fmt.Errorf("after AddGroupIfIdentifying the endpoint is in groups %s", describeNode(list))
 				}
 				th.note("Identify %ds, then AddGroupIfIdentifying %d: Success; the endpoint is in the group", identifyFor, identifying)
+				return nil
+			}},
+		},
+	}
+}
+
+// caseDGSW32 mirrors TC-DGSW-3.2 (identical at db91886c and effbe2151):
+// the DUT sends ResetWatermarks to the TH's root SoftwareDiagnostics
+// (ENDPOINT 0, :14-15) — sendCommand with no fields (:33-40), which must
+// succeed. Read mirrored, the Go TH sends it to the daemon's root, whose
+// SoftwareDiagnostics serves the Watermarks feature since the
+// certification wave (node.Config.HeapWatermarks; DGSW.S.F00,
+// DGSW.S.C00.Rsp). The TS's TH-log payload check has nothing beyond the
+// command itself: ResetWatermarks carries no field (:38).
+func caseDGSW32() goCertCase {
+	var (
+		ctrl *gocontroller.Controller
+		n    *client.Node
+	)
+	return goCertCase{
+		tc: "TC-DGSW-3.2", line: 19, pics: []string{"DGSW.C"},
+		finalize: func(th *goTH) {
+			if n != nil && ctrl != nil {
+				_ = ctrl.Registry().Decommission(th.ctx, n)
+			}
+		},
+		steps: []goStep{
+			{n: "1", line: 27, title: "Commission TH to DUT", run: func(th *goTH) error {
+				var err error
+				ctrl, n, err = th.commission("dut")
+				return err
+			}},
+			{n: "2", line: 30, title: "DUT sends ResetWatermarks to TH.", pics: "DGSW.C.C00.Tx", run: func(th *goTH) error {
+				if n == nil {
+					return errors.New("step 1 did not commission the daemon")
+				}
+				if _, err := th.invoke(n, cmdPath(0, softwarediagnostics.ClusterID, softwarediagnostics.CmdResetWatermarks),
+					softwarediagnostics.ResetWatermarksRequest{}, false, client.InvokeOptions{}); err != nil {
+					return err
+				}
+				th.note("ResetWatermarks on endpoint 0: Success")
 				return nil
 			}},
 		},
