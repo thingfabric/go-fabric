@@ -177,7 +177,8 @@ Still open after it:
   daemon's root ClientList. A write deadline on TCP sends has no matter.js
   source (report M) and is a Go choice.
 - **TC-SU-2.7**: follow matter.js or the case — decide when the case is
-  automated; upstream issue candidate.
+  automated; upstream finding
+  [UC-02](upstream/uc-02-ota-requestor-idle-after-failed-download.md).
 - Report M's open questions 1–5 were settled in #49 (TCP default on,
   `MCORE.SC.S.TCP=1`; binding never switches transport; the idle timer as
   matter.js; the in-package seam; `T=0` now a finding).

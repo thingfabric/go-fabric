@@ -113,7 +113,7 @@ compiler did not check.
    refused" sentinel) are shared internals, not seams; `internal/specbase`
    carries the module-internal map form of a patch (A69).
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
 - **Than matter.js and connectedhomeip**: not a comparison of shape.
   The seam answers Go's two visibility levels, a question of this

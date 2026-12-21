@@ -50,3 +50,25 @@ arrives without a rights grant.
 - `CLAUDE.md`, `CONTRIBUTING.md` and `README.md` §Licence name the
   licence and the agreement; the changelog announces the change as a
   consumer-visible one.
+
+## Note of 2026-12-21 — wording of the Context
+
+The Context calls go-fabric "a semantic port of matter.js" and says the
+module's value is "not the code, which anyone can obtain from matter.js".
+That sentence argued against a commercial-use restriction: the Matter
+behaviour is openly available in matter.js, so restricting this module's
+licence would have protected nothing. It is not a statement that the Go code
+is matter.js's code. The module's relation to matter.js is now stated in one
+vocabulary — a Go implementation that follows matter.js as its reference
+implementation, with the derived portions named — in `NOTICE`,
+`THIRD-PARTY-NOTICES.md` and [Why go-fabric](../why-go-fabric.md). The
+decision is unchanged.
+
+## Note of 2026-12-21 — what the relicensing option covers
+
+Decision 3 keeps the option to license "the whole module" under other
+terms. That option covers this module's own work and the contributions
+made under the CLA. The portions derived from matter.js (listed in
+`NOTICE`) stay under matter.js's Apache-2.0 licence and its NOTICE under
+any terms go-fabric is distributed with; the same holds for the MIT
+releases `v0.2.0` to `v0.4.0`. The decision is unchanged.

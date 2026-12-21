@@ -2,8 +2,9 @@
 // Copyright (C) 2026 SukramJ.
 
 // Package fabric is Matter in pure Go: the device and bridge side and a
-// full commissioner/controller, as an embeddable library. A semantic port
-// of matter.js; not certified by the Connectivity Standards Alliance.
+// full commissioner/controller, as an embeddable library. It follows
+// matter.js as its reference implementation; not certified by the
+// Connectivity Standards Alliance.
 // Subpackages:
 //
 //   - node/          the facade: one node (root, aggregator, persistence,

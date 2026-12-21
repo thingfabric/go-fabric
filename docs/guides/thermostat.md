@@ -1,7 +1,7 @@
 # Thermostat
 
 The kit's Thermostat server (`cluster/thermo`, cluster `0x0201`) is a
-semantic port of matter.js's `ThermostatServer`. A device declares it with
+port of matter.js's `ThermostatServer`. A device declares it with
 `thermostatdef.Declare` (or builds it with `thermo.NewThermostat`), and the host
 reaches it through the `Sink` and a set of inbound setters. The week
 programs (MatterScheduleConfiguration) add a second port, the

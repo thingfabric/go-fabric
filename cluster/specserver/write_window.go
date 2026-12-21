@@ -47,7 +47,7 @@ func (commitKey) ModuleRequestKey() {}
 // transaction re-enters a resource it holds (ResourceSet.ts:87-89); a
 // wait that would close a cycle of windows is refused ([errWriteCycle])
 // instead, as matter.js detects the deadlock (ResourceSet.ts:69, :146);
-// the answer differs — matter.js fails the whole request with one status,
+// the answer differs — matter.js answers the whole request with one status,
 // this module the path's attribute data, as for every non-status error
 // (notes/parity/by_design.md). The cycle check follows one nested write
 // per commit: a Sink that runs two nested writes at once is not covered.

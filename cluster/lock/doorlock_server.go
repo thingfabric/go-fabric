@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Package lock contains the DoorLock cluster server (0x0101): a semantic
-// port of matter.js DoorLockBaseServer (packages/node/src/behaviors/
+// Package lock contains the DoorLock cluster server (0x0101): a port of
+// matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
 // db91886c).
 //

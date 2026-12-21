@@ -12,8 +12,7 @@
 #
 # A release body is limited to 125000 characters (the GitHub API answers
 # 422 "body is too long"; v0.23.0's section was about 380000). Above
-# RELEASE_NOTES_MAX (default 120000, room for the sponsoring note
-# release.yml prepends) the body is the short form: the section's intro,
+# RELEASE_NOTES_MAX (default 120000, a margin below the limit) the body is the short form: the section's intro,
 # a link to the section at the tag, and its subsections with the number
 # of their entries — the form the v0.23.0 release was created with by hand
 # (owner decision 267 of review II). Relative links of the intro point at

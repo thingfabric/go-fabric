@@ -5,7 +5,7 @@
 # strict turns every warning (a broken link, a missing nav target, a
 # snippet path that does not exist) into a failed build.
 site_name: go-fabric
-site_description: Matter as an embeddable Go library — the device side and the controller role, a semantic port of matter.js.
+site_description: Matter as an embeddable Go library — the device side and the controller role, following matter.js as its reference implementation.
 site_url: https://docs.thingfabric.dev/
 repo_url: https://github.com/thingfabric/go-fabric
 repo_name: thingfabric/go-fabric
@@ -149,6 +149,7 @@ nav:
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md
       - Software map: reference/software-map.md
+      - Why go-fabric: why-go-fabric.md
       - matter.js comparison: matterjs-comparison.md
       - Parity contract: matter-parity-contract.md
       - Certifiability: certifiability.md

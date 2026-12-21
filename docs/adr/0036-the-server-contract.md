@@ -115,7 +115,7 @@ documented duty to stop it (ADR 0026 principle 5) and an optional
    `im.Dispatcher` embeds its required capabilities; a group message to a
    dispatcher without the group capability is a compile error (A52).
 
-## Better than the others, than before, the right cut
+## Compared with the others and with before, the right cut
 
 - **Than matter.js**: the subject carries the members of matter.js's
   `RemoteActorSession` — the accessing fabric, the subject, the fabric

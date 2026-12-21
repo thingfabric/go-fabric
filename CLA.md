@@ -6,7 +6,9 @@ Thank you for contributing to go-fabric. This agreement clarifies the
 rights you grant to the project's owner, SukramJ ("the Owner"), for every
 contribution you make, so the project can be licensed and relicensed as a
 whole. It does not change your rights to use your own contribution for any
-other purpose.
+other purpose. It covers contributions only: the portions of go-fabric
+derived from matter.js stay under matter.js's Apache-2.0 licence and its
+NOTICE under any terms go-fabric is distributed with (`NOTICE`).
 
 By submitting a contribution — a pull request, a patch, a file, a review
 comment that proposes code or text — you agree to the following for that

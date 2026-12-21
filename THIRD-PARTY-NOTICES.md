@@ -1,11 +1,12 @@
 # Third-Party Notices
 
 go-fabric is licensed under the Apache License 2.0 (see [`LICENSE`](./LICENSE)
-and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). It is a semantic port
-of `matter.js` for the Matter side and depends on a small set of Go modules.
-No third-party source is copied verbatim into this tree; the Go code is
-written from scratch and cites the upstream file + function it mirrors in a
-file-top or inline comment, so the lineage stays auditable.
+and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). On the Matter side it
+follows `matter.js` as its reference implementation, and it depends on a
+small set of Go modules. No matter.js source file is in this tree. The parts
+derived from matter.js are listed under its heading below; the Go files that
+mirror or port matter.js cite the upstream file and function in a file-top
+or inline comment, so the provenance stays auditable.
 
 This file records the upstream projects, their licenses, and the verbatim
 copyright notices they carry, so that the people behind them are credited and
@@ -23,10 +24,20 @@ alongside the reproduced upstream
 
 ### matter.js — Apache-2.0
 
-Everything in this module is a semantic port of matter.js HEAD: cluster IDs,
-revisions, attribute IDs, constraints, defaults, and wire shape are mirrored
-from it. Well over a hundred Go files cite the matter.js `path:function` they
-mirror.
+matter.js is the reference implementation this module follows
+([`docs/why-go-fabric.md`](./docs/why-go-fabric.md)). Derived from it:
+
+- **Extracted:** the Matter data model (cluster and device-type definitions,
+  ids, revisions, conformance, constraints, defaults, access), embedded as
+  `parity/schema.json`; `schema/`, `cluster/spec/` and `device/` are
+  generated from it.
+- **Mirrored:** behaviour, defaults, status codes and wire shape; the Go
+  files cite the matter.js `path:function` they mirror.
+- **Ported:** matter.js's tests, by meaning, in the `*parity_matterjs_test.go`
+  files; and several packages that are ports of named matter.js files,
+  function by function, with matter.js's comment sentences carried over where
+  they explain the same step. Each such package names its matter.js source in
+its package doc or file comments.
 
 - Source: <https://github.com/matter-js/matter.js>
 - Copyright: Copyright 2022-2026 Matter.js Authors (`LICENSE:189`).
@@ -37,10 +48,11 @@ mirror.
 - License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
 - Upstream `NOTICE`, reproduced verbatim as required by its own final line:
   [`licenses/NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt).
-- No matter.js source code is reproduced verbatim. What does ship inside every
-  binary built from this module is the parity schema snapshot — the matter.js
-  element model extracted from HEAD — embedded from `parity/schema.json`
-  (3,422,318 bytes) by the `//go:embed` in `parity/parity.go`.
+- No matter.js source file is reproduced. What does ship inside every binary
+  built from this module is the parity schema snapshot — the matter.js
+  element model extracted at the pinned commit — embedded from
+  `parity/schema.json` (3,893,995 bytes) by the `//go:embed` in
+  `parity/parity.go`.
 
 ### connectedhomeip — test vectors only, nothing distributed
 

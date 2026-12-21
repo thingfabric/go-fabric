@@ -12,7 +12,7 @@
 // setpoint or user limit with the server's MatterWrite — the validated
 // write path, the asserts and the reconcile matter.js's $Changing reactors
 // run — and an absolute limit with SetAbsoluteSetpointLimit, the device's
-// own change of a read-only attribute. A startup matter.js fails with an
+// own change of a read-only attribute. A startup matter.js aborts with an
 // ImplementationError is New's ErrSetpoints; an error matter.js matches by
 // its message is matched by the Go error's text, which is matter.js's.
 package thermo_test

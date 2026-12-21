@@ -23,7 +23,7 @@ server ([ADR 0017](./adr/0017-generated-default-cluster-server.md)), which
 is exactly as much as matter.js offers for it.
 
 **Beyond the standard: the embedding layer.** matter.js is the gold
-standard; this module is meant to be the diamond one — not a larger
+standard; this module adds an embedding layer to it — not a larger
 protocol surface, but a smaller distance between a host's device model and
 a paired, working Matter node. The consumers that set that bar:
 
@@ -205,14 +205,15 @@ repositories in phase 22.
 | 21 | observability and persistence as ports: `slog` attribute conventions, a metrics hook, the diagnostic event ring; the `Store` seam proved by a second implementation (in-memory, for tests and small daemons); hardening a daemon in the field needs (session and subscription limits documented, PASE attempt limit after §5.5, fuzz targets for the controller decoders) | the persistence and concurrency guides describe the ports; `make fuzz` covers the new targets |
 | 22 | the cookbook and the operations page: the "embed in a daemon" guide written against a `go-*2mqtt` project, `operations.md` (what a host daemon minds when it runs a node); the concept documents of go-ha2fabric and go-hamapping in their own repositories. Container image, systemd unit and arm64 build left this milestone on 2026-10-24 (concept v7 decision 0.9): they belong to `go-fabric-server`, the stand-alone daemon with a remote protocol planned after milestone 4, which also carries the item "a bridge operable out of the box" | a 2mqtt daemon exposes one device type end to end on the kit |
 
-**Value.** The diamond-standard claim lives here, and it is a claim about
-embedding and operation, not about Matter semantics: **ahead of matter.js
-in embedding and operation, equal in semantics** (owner, 2026-10-19).
-matter.js asks a host to learn behaviours, agents and transactions; this
+**Value.** The milestone's goal is about embedding and operation, not
+about Matter semantics: **simpler to embed and operate, with the same
+Matter semantics** (goal set 2026-10-19).
+matter.js's host model is behaviours, agents and transactions; this
 module should ask for a device type and a handful of callbacks, and ship
-as one static binary with a small footprint. On the wire it is a port of
-matter.js and can be as correct as its source, not more; the ecosystem
-exceptions stay matter.js's. Consumers: every one; the HA bridge and the
+as one static binary with a small footprint. On the wire it mirrors
+matter.js and claims no semantics beyond it, except the cases registered as
+ahead of matter.js or as spec over matter.js; the ecosystem exceptions stay
+matter.js's. Consumers: every one; the HA bridge and the
 2mqtt family cannot start before it.
 
 **Done when.** The comparison's "device model" and "runtime" sections have

@@ -99,7 +99,7 @@ committed key signs again (`:179-180`).
 - **Removing the key fields from the store**: a database format break for
   every host without a keystore. Rejected; the fields may be empty.
 
-## Better than the comparison targets, better than before, the right cut
+## Compared with the comparison targets and with before, the right cut
 
 - **Than matter.js:** a key the process cannot read becomes possible; in
   matter.js the key is a field of the fabric's persisted configuration.
