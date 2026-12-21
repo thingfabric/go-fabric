@@ -316,7 +316,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
-	{pkg: "thingfabric.dev/go-fabric/mdns", min: 92},
+	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
 	{
 		pkg: "thingfabric.dev/go-fabric/node",
 		min: 88,

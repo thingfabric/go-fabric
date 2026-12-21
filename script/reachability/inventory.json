@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12058,
+  "entry_points": 12100,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29458,
+    "total_exported": 29501,
     "reachable": 22746,
-    "whitelisted": 6693,
+    "whitelisted": 6736,
     "unreachable": 19
   },
   "by_package": [
@@ -4502,6 +4502,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/exchange_session_end_test.go",
       "line": 224
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestExchangeManagerGroupReceive",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/group_exchangemanager_parity_matterjs_test.go",
+      "line": 88
     },
     {
       "package": "bridge",
@@ -10336,6 +10343,97 @@
     },
     {
       "package": "client/discovery",
+      "identifier": "TestDnssdNamesCacheFlushParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 376
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesDiscoversParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 81
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesExpiresParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 142
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesFilteredSRVExpiresParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 237
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesFiltersParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 160
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 481
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesKeepsServiceOnUnavailableAnnouncementParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 288
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesReannouncedWithinGoodbyeDelayParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 352
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesSharedPTRIgnoresFlushParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 460
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesStagedSplitAddressSetParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 438
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesTXTParametersParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 301
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesUnavailableServiceHasNoAddressParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 257
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestDnssdNamesUnavailableServiceStagesNothingParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
+      "line": 275
+    },
+    {
+      "package": "client/discovery",
       "identifier": "TestImportsAreWhatTheDocSays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/imports_test.go",
@@ -11173,6 +11271,55 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchangemanager_parity_matterjs_test.go",
       "line": 45
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6Delivery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 515
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6DropsAtDebug",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 408
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6ExchangeIDs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 238
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6ExchangeLimit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 131
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6PeerLoss",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 109
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6Routing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 385
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestExchangeManagerU6UnsecuredExchanges",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchangemanager_u6_parity_matterjs_test.go",
+      "line": 305
     },
     {
       "package": "client/exchange",
@@ -34199,6 +34346,13 @@
     },
     {
       "package": "groups",
+      "identifier": "TestExchangeManagerInboundGroupMessages",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "groups/groups_exchangemanager_parity_matterjs_test.go",
+      "line": 90
+    },
+    {
+      "package": "groups",
       "identifier": "TestFabricGroupsManagerGroupIPv6AddressCalculation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/fabric_groups_manager_parity_matterjs_test.go",
@@ -38672,6 +38826,20 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestMdnsServerCloseStopsTruncatedQueries",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 548
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerCloseWithdrawQuiet",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 635
+    },
+    {
+      "package": "mdns",
       "identifier": "TestMdnsServerDuplicateQuestionSuppression",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
@@ -38683,6 +38851,62 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/publication_parity_matterjs_test.go",
       "line": 154
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeAnswersAroundWithdrawal",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_goodbye_parity_matterjs_test.go",
+      "line": 103
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_goodbye_parity_matterjs_test.go",
+      "line": 479
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeDeferredAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 67
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeHostAddressAfterReregistration",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 590
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeIgnoresQueryOnUnreadableInterface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 572
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeKnownAnswers",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 419
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeRegistrationAndClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 456
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerGoodbyeSendFailures",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_goodbye_parity_matterjs_test.go",
+      "line": 360
     },
     {
       "package": "mdns",
@@ -38700,6 +38924,34 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestMdnsServerHostNameInterfaces",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_interfaces_parity_matterjs_test.go",
+      "line": 77
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerHostNameReplacingAnnouncements",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_interfaces_parity_matterjs_test.go",
+      "line": 212
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerLastMulticastAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_hold_parity_matterjs_test.go",
+      "line": 105
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerRefusedPublishKeepsNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
+      "line": 659
+    },
+    {
+      "package": "mdns",
       "identifier": "TestMdnsServerRespondsAsUnicast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
@@ -38711,6 +38963,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
       "line": 52
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsServerSameAnyQueryOnceTheSecondPassed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_server_hold_parity_matterjs_test.go",
+      "line": 75
     },
     {
       "package": "mdns",
@@ -38742,10 +39001,45 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestMdnsSocketCloseParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_socket_receive_parity_matterjs_test.go",
+      "line": 189
+    },
+    {
+      "package": "mdns",
       "identifier": "TestMdnsSocketConstantsParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/socket_const_parity_matterjs_test.go",
       "line": 12
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsSocketIgnoresUnparseableParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_socket_receive_parity_matterjs_test.go",
+      "line": 177
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsSocketReachParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_socket_receive_parity_matterjs_test.go",
+      "line": 341
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsSocketReceivingParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_socket_receive_parity_matterjs_test.go",
+      "line": 125
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestMdnsSocketSendingParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/mdns_socket_receive_parity_matterjs_test.go",
+      "line": 285
     },
     {
       "package": "mdns",
@@ -45928,6 +46222,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/btp/accept_parity_matterjs_test.go",
       "line": 336
+    },
+    {
+      "package": "transport/btp",
+      "identifier": "TestBlenoBleServerClosesOnHandshakeWithoutSharedVersionParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/btp/bleno_ble_server_parity_matterjs_test.go",
+      "line": 45
     },
     {
       "package": "transport/btp",
