@@ -546,9 +546,12 @@ var chipFamilies = []family{
 		// composition, which declares no Wi-Fi feature; the Wi-Fi
 		// composition runs them as CNETWIFI below.
 		exclude: map[string]gap{
-			// Until the first family run at 043d5633 records the YAML 4.11
-			// as not applicable (the golden file's case is still the
-			// Python one, which had no gate); remove the row with that run.
+			// 4.11 has a gate since chip 043d5633 and would be not
+			// applicable through it. The row stays, with the class the PICS
+			// would give, so the case is classified the same across the
+			// lift: the golden file of the 6170af84 run holds the ungated
+			// Python case, and the runner skips an excluded case before it
+			// records a PICS verdict.
 			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0). At chip 6170af84 the case was Python without a PICS gate; at 043d5633 it is Test_TC_CNET_4_11.yaml with the PICS CNET.S.F00, and the Python case is 4.11.provisional", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.25, where it skips itself (no per-device credentials)", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies Wi-Fi QueryIdentity (per-device credentials); the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.26, where it skips itself (no per-device credentials)", true},
