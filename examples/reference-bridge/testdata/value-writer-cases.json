@@ -35,15 +35,27 @@
     },
     {
       "case": "default",
-      "type": "[]string",
-      "attributes": 4,
+      "type": "[]any",
+      "attributes": 1,
       "wire": {
-        "equal": 4
+        "equal": 1
+      },
+      "paths": [
+        "0x0035/0x003E"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]string",
+      "attributes": 5,
+      "wire": {
+        "equal": 5
       },
       "paths": [
         "0x002B/0x0001",
         "0x0048/0x0000",
         "0x0053/0x0000",
+        "0x0056/0x0005",
         "0x0060/0x0000"
       ]
     },
@@ -112,6 +124,17 @@
       },
       "paths": [
         "0x009F/0x0000"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "[]thingfabric.dev/go-fabric/cluster/spec/dishwashermode.ModeOptionStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0059/0x0000"
       ]
     },
     {
@@ -252,9 +275,9 @@
     {
       "case": "default",
       "type": "[]uint32",
-      "attributes": 285,
+      "attributes": 309,
       "wire": {
-        "equal": 285
+        "equal": 309
       },
       "paths": [
         "*/0xFFF8",
@@ -268,20 +291,22 @@
     {
       "case": "default",
       "type": "[]uint8",
-      "attributes": 1,
+      "attributes": 3,
       "wire": {
-        "equal": 1
+        "equal": 3
       },
       "paths": [
-        "0x0031/0x0006"
+        "0x0031/0x0006",
+        "0x0451/0x0000",
+        "0x0452/0x0001"
       ]
     },
     {
       "case": "default",
       "type": "bool",
-      "attributes": 19,
+      "attributes": 24,
       "wire": {
-        "equal": 19
+        "equal": 24
       }
     },
     {
@@ -295,9 +320,9 @@
     {
       "case": "default",
       "type": "int16",
-      "attributes": 20,
+      "attributes": 23,
       "wire": {
-        "equal": 20
+        "equal": 23
       }
     },
     {
@@ -311,17 +336,17 @@
     {
       "case": "default",
       "type": "int8",
-      "attributes": 1,
+      "attributes": 2,
       "wire": {
-        "equal": 1
+        "equal": 2
       }
     },
     {
       "case": "default",
       "type": "string",
-      "attributes": 10,
+      "attributes": 11,
       "wire": {
-        "equal": 10
+        "equal": 11
       }
     },
     {
@@ -422,6 +447,28 @@
       },
       "paths": [
         "0x0025/0x0001"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing.AmbientContextTypeStruct]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0431/0x0003"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing.Semtag]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0431/0x0004"
       ]
     },
     {
@@ -660,6 +707,39 @@
     },
     {
       "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics.NeighborTableStruct]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0035/0x0007"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics.RouteTableStruct]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0035/0x0008"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory.ThreadNetworkStruct]",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0453/0x0001"
+      ]
+    },
+    {
+      "case": "default",
       "type": "thingfabric.dev/go-fabric/cluster/spec.List[thingfabric.dev/go-fabric/cluster/spec/userlabel.LabelStruct]",
       "attributes": 1,
       "wire": {
@@ -667,6 +747,40 @@
       },
       "paths": [
         "0x0041/0x0000"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing.HoldTimeLimitsStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0431/0x000A"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing.ObjectCountConfigStruct",
+      "attributes": 1,
+      "wire": {
+        "equal": 1
+      },
+      "paths": [
+        "0x0431/0x0006"
+      ]
+    },
+    {
+      "case": "default",
+      "type": "thingfabric.dev/go-fabric/cluster/spec/basicinformation.ProductAppearanceStruct",
+      "attributes": 2,
+      "wire": {
+        "equal": 2
+      },
+      "paths": [
+        "0x0028/0x0014",
+        "0x0039/0x0014"
       ]
     },
     {
@@ -892,33 +1006,33 @@
     {
       "case": "default",
       "type": "uint16",
-      "attributes": 156,
+      "attributes": 173,
       "wire": {
-        "equal": 156
+        "equal": 173
       }
     },
     {
       "case": "default",
       "type": "uint32",
-      "attributes": 122,
+      "attributes": 130,
       "wire": {
-        "equal": 122
+        "equal": 130
       }
     },
     {
       "case": "default",
       "type": "uint64",
-      "attributes": 5,
+      "attributes": 7,
       "wire": {
-        "equal": 5
+        "equal": 7
       }
     },
     {
       "case": "default",
       "type": "uint8",
-      "attributes": 165,
+      "attributes": 175,
       "wire": {
-        "equal": 165
+        "equal": 175
       }
     },
     {

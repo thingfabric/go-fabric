@@ -249,6 +249,18 @@ type Config struct {
 	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db91886c).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
+	// HeapWatermarks serves the root SoftwareDiagnostics' Watermarks
+	// feature (WTRMRK): CurrentHeapHighWatermark and the ResetWatermarks
+	// command beside CurrentHeapFree and CurrentHeapUsed. The node
+	// measures all three on the same reading of the Go heap
+	// (runtime.MemStats HeapAlloc, at most one reading a second, taken
+	// when a controller reads a heap attribute), so the watermark is the
+	// highest use of those readings since the start or the last
+	// ResetWatermarks and never below the CurrentHeapUsed it serves; a
+	// peak between two readings is not seen. ResetWatermarks restarts it
+	// at the current reading. false, the default, serves the cluster
+	// without features.
+	HeapWatermarks bool
 	// TestEventTriggers arms the root GeneralDiagnostics' TestEventTrigger
 	// command ([TestEventTriggers]); the zero value arms none.
 	TestEventTriggers TestEventTriggers
@@ -786,6 +798,11 @@ type BasicInformation struct {
 	HardwareVersionString string
 	SoftwareVersion       uint32
 	SoftwareVersionString string
+	// ProductAppearance is the optional ProductAppearance attribute: the
+	// product's finish and primary colour (a null PrimaryColor is served
+	// as null). nil serves no ProductAppearance. A Finish or PrimaryColor
+	// outside its enum fails [Config.Validate].
+	ProductAppearance *basicdef.ProductAppearanceStruct
 }
 
 // basicInformationChecks holds a value to the generated BasicInformation
@@ -826,6 +843,11 @@ func (b BasicInformation) constraintErrors() []error {
 		}
 		if _, err := inst.CheckValue(f.attr, f.value, nil); err != nil {
 			errs = append(errs, fmt.Errorf("node: BasicInformation.%s (constraint %q): %w", basicdef.Definition.Attribute(f.attr).Name, basicdef.Definition.Attribute(f.attr).Constraint.Text, err))
+		}
+	}
+	if b.ProductAppearance != nil {
+		if _, err := inst.CheckValue(basicdef.AttrProductAppearance, *b.ProductAppearance, nil); err != nil {
+			errs = append(errs, fmt.Errorf("node: BasicInformation.ProductAppearance: %w", err))
 		}
 	}
 	return errs

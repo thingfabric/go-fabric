@@ -86,6 +86,12 @@ type pipeCommand struct {
 	// Command is SendOnOffToBindings' "on" or "off" (light_switch.go;
 	// matter.js backchannel.ts:182-186 at effbe2151).
 	Command string `json:"Command"`
+	// Type is ModeChange's (ToggleFailTransition, TC-DISHM-2.1).
+	Type string `json:"Type"`
+	// AmbientContextType and ObjectCount are the ACS commands'
+	// (fleet_acs.go).
+	AmbientContextType *[]ambientTag `json:"AmbientContextType"`
+	ObjectCount        *uint16       `json:"ObjectCount"`
 }
 
 // serveAppPipe creates the FIFO (when absent) and applies every command
@@ -305,6 +311,19 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 			return f.ovenOperation(ctx, cmd)
 		}
 		return f.washerOperation(ctx, cmd)
+	case "SetAmbientContextSupport", "AddAmbientContextDetect", "SetObjectCount", "SetSensorFusionSupported":
+		// CHIP's all-devices ambient-context-sensor (fleet_acs.go).
+		return f.applyAmbient(ctx, cmd)
+	case "ModeChange":
+		// CHIP's all-clusters app routes by Device and Type
+		// (AllClustersCommandDelegate.cpp:494-509, :883-935 at 043d5633);
+		// this daemon has the dishwasher's ToggleFailTransition
+		// (TC-DISHM-2.1).
+		if cmd.Device != "DishWasher" || cmd.Type != "ToggleFailTransition" {
+			return fmt.Errorf("ModeChange: Device %q Type %q is not one this daemon implements (DishWasher ToggleFailTransition)", cmd.Device, cmd.Type)
+		}
+		f.dishwasher.toggleFailModeChange()
+		return nil
 	case "ErrorEvent":
 		id, ok := rvcErrors[cmd.Error]
 		if !ok {
@@ -333,8 +352,12 @@ func (f *fleet) applyPipeCommand(ctx context.Context, cmd pipeCommand) error {
 			f.humidity.reportFromDevice(cmd.Value)
 		case "flow":
 			f.flow.reportFromDevice(cmd.Value)
+		case "illuminance":
+			f.lightLevel.reportFromDevice(cmd.Value)
+		case "pressure":
+			f.barometer.reportFromDevice(cmd.Value)
 		default:
-			return fmt.Errorf("SetSensorValue: no sensor %q (humidity, flow)", cmd.Device)
+			return fmt.Errorf("SetSensorValue: no sensor %q (humidity, flow, illuminance, pressure)", cmd.Device)
 		}
 		return nil
 	case "SetLocalTemperature":

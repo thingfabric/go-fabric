@@ -173,6 +173,15 @@
     {"cluster":"0x00000080","endpoint":"demo:contact:1","id":"0x00000002","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000080","endpoint":"demo:contact:1","id":"0x00000005","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000080","endpoint":"demo:contact:1","id":"0x00000006","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000000","endpoint":"demo:cooktop:1","id":"0x0078","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000006","endpoint":"demo:cooktop:1","id":"0x00000006","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000006","endpoint":"demo:cooktop:1","id":"0x00000004","kind":"feature","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000006","endpoint":"demo:cooktop:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000000","endpoint":"demo:cooktop:zone","id":"0x0077","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000056","endpoint":"demo:cooktop:zone","id":"0x00000056","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000056","endpoint":"demo:cooktop:zone","id":"0x00000002","kind":"feature","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000056","endpoint":"demo:cooktop:zone","id":"0x00000004","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000056","endpoint":"demo:cooktop:zone","id":"0x00000005","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:dishwasher:1","id":"0x0075","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000060","endpoint":"demo:dishwasher:1","id":"0x00000060","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000060","endpoint":"demo:dishwasher:1","id":"0x00000003","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -180,6 +189,9 @@
     {"cluster":"0x00000060","endpoint":"demo:dishwasher:1","id":"0x00000001","kind":"command","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000060","endpoint":"demo:dishwasher:1","id":"0x00000002","kind":"command","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000060","endpoint":"demo:dishwasher:1","id":"0x00000001","kind":"event","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000059","endpoint":"demo:dishwasher:1","id":"0x00000059","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000059","endpoint":"demo:dishwasher:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000059","endpoint":"demo:dishwasher:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x0000005d","endpoint":"demo:dishwasher:1","id":"0x0000005d","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x0000005d","endpoint":"demo:dishwasher:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x0000005d","endpoint":"demo:dishwasher:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -294,9 +306,13 @@
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000202","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000002","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000004","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000010","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000004","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000202","endpoint":"demo:fan:1","id":"0x00000007","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000006","endpoint":"demo:fan:1","id":"0x00000006","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000006","endpoint":"demo:fan:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:flow:1","id":"0x0306","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000404","endpoint":"demo:flow:1","id":"0x00000404","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000404","endpoint":"demo:flow:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -339,9 +355,18 @@
     {"cluster":"0x00000006","endpoint":"demo:light:1","id":"0x00004000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000040","endpoint":"demo:light:1","id":"0x00000040","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000040","endpoint":"demo:light:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000000","endpoint":"demo:lightsensor:1","id":"0x0106","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000400","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000002","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000003","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000400","endpoint":"demo:lightsensor:1","id":"0x00000004","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:lock:1","id":"0x000a","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000101","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000002","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000004","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000010","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000040","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000080","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -351,11 +376,14 @@
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00001000","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000011","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000012","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000013","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000014","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000015","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000016","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000017","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000018","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000019","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x0000001a","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x0000001b","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x0000001c","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000101","endpoint":"demo:lock:1","id":"0x00000023","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -384,6 +412,11 @@
     {"cluster":"0x0000005f","endpoint":"demo:microwave:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x0000005f","endpoint":"demo:microwave:1","id":"0x00000002","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x0000005f","endpoint":"demo:microwave:1","id":"0x00000001","kind":"command","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000000","endpoint":"demo:nim:1","id":"0x0090","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000035","endpoint":"demo:nim:1","id":"0x00000035","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000451","endpoint":"demo:nim:1","id":"0x00000451","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000452","endpoint":"demo:nim:1","id":"0x00000452","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000453","endpoint":"demo:nim:1","id":"0x00000453","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:occupancy:1","id":"0x0107","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000406","endpoint":"demo:occupancy:1","id":"0x00000406","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000406","endpoint":"demo:occupancy:1","id":"0x00000002","kind":"feature","mandatory":true,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -394,6 +427,7 @@
     {"cluster":"0x00000406","endpoint":"demo:occupancy:1","id":"0x00000003","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000406","endpoint":"demo:occupancy:1","id":"0x00000004","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000406","endpoint":"demo:occupancy:1","id":"0x00000010","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000431","endpoint":"demo:occupancy:1","id":"0x00000431","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:oven:1","id":"0x007b","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:oven:cavity","id":"0x0071","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000056","endpoint":"demo:oven:cavity","id":"0x00000056","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -407,6 +441,7 @@
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000048","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000002","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000003","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000004","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000048","endpoint":"demo:oven:cavity","id":"0x00000001","kind":"command","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -430,6 +465,12 @@
     {"cluster":"0x00000105","endpoint":"demo:panel:1","id":"0x00000008","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000105","endpoint":"demo:panel:1","id":"0x00000009","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000105","endpoint":"demo:panel:1","id":"0x0000000b","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000000","endpoint":"demo:pressure:1","id":"0x0305","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000403","endpoint":"demo:pressure:1","id":"0x00000403","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000403","endpoint":"demo:pressure:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000403","endpoint":"demo:pressure:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000403","endpoint":"demo:pressure:1","id":"0x00000002","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000403","endpoint":"demo:pressure:1","id":"0x00000003","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:pump:1","id":"0x0303","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000006","endpoint":"demo:pump:1","id":"0x00000006","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000200","endpoint":"demo:pump:1","id":"0x00000200","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -451,9 +492,11 @@
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000202","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000002","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000004","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000010","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000001","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000004","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000202","endpoint":"demo:purifier:1","id":"0x00000007","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000071","endpoint":"demo:purifier:1","id":"0x00000071","kind":"cluster","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000071","endpoint":"demo:purifier:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000071","endpoint":"demo:purifier:1","id":"0x00000002","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -530,8 +573,9 @@
     {"cluster":"0x00000402","endpoint":"demo:thermometer:1","id":"0x00000003","kind":"attribute","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000000","endpoint":"demo:thermostat:1","id":"0x0301","kind":"device-type","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000201","kind":"cluster","mandatory":true,"origin":"device-type","policy":"","reason":{},"reference":"","verdict":"keep"},
-    {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000001","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
-    {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000002","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000001","kind":"feature","mandatory":true,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000002","kind":"feature","mandatory":true,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
+    {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000020","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000100","kind":"feature","mandatory":true,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000400","kind":"feature","mandatory":false,"origin":"host-declared","policy":"","reason":{},"reference":"","verdict":"keep"},
     {"cluster":"0x00000201","endpoint":"demo:thermostat:1","id":"0x00000000","kind":"attribute","mandatory":true,"origin":"cluster-mandatory","policy":"","reason":{},"reference":"","verdict":"keep"},
@@ -728,8 +772,34 @@
       {
         "clusters": [
           {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
+          {"accepted":["0x00000000"],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000004","generated":[],"id":"0x00000006","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6}
+        ],
+        "deviceTypes": [
+          {"id":"0x0078","revision":1},
+          {"id":"0x0013","revision":3}
+        ],
+        "key": "demo:cooktop:1",
+        "number": 47
+      },
+      {
+        "clusters": [
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":["0x00000000"],"attributes":["0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000002","generated":[],"id":"0x00000056","revision":1}
+        ],
+        "deviceTypes": [
+          {"id":"0x0077","revision":2}
+        ],
+        "key": "demo:cooktop:zone",
+        "number": 48
+      },
+      {
+        "clusters": [
+          {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
+          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000001"],"id":"0x00000059","revision":3},
           {"accepted":["0x00000000","0x00000001"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000"],"featureMap":"0x00000001","generated":[],"id":"0x0000005d","revision":1},
           {"accepted":["0x00000001","0x00000002"],"attributes":["0x00000000","0x00000001","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001"],"featureMap":"0x00000000","generated":["0x00000004"],"id":"0x00000060","revision":3}
         ],
@@ -854,9 +924,10 @@
         "clusters": [
           {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
           {"accepted":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005"],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":["0x00000000","0x00000001","0x00000002","0x00000003"],"id":"0x00000004","revision":4},
+          {"accepted":["0x00000000","0x00000001","0x00000002"],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000006","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
-          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000013","generated":[],"id":"0x00000202","revision":6}
+          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000007","0x00000008","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000017","generated":[],"id":"0x00000202","revision":6}
         ],
         "deviceTypes": [
           {"id":"0x002b","revision":5},
@@ -940,7 +1011,7 @@
           {"accepted":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005"],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":["0x00000000","0x00000001","0x00000002","0x00000003"],"id":"0x00000004","revision":4},
           {"accepted":["0x00000000","0x00000001","0x00000002","0x00000040","0x00000041","0x00000042"],"attributes":["0x00000000","0x00004000","0x00004001","0x00004002","0x00004003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x00000006","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
-          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
+          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000014","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000040","revision":1},
           {"accepted":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000040"],"attributes":["0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000006","0x00000040"],"id":"0x00000062","revision":1}
         ],
@@ -956,7 +1027,21 @@
           {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
-          {"accepted":["0x00000000","0x00000001","0x00000003","0x0000000b","0x0000000c","0x0000000d","0x0000000e","0x0000000f","0x00000010","0x00000011","0x00000012","0x00000013","0x0000001a","0x0000001b","0x0000001d","0x00000022","0x00000024","0x00000026","0x00000027"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000011","0x00000012","0x00000014","0x00000015","0x00000016","0x00000017","0x00000018","0x0000001b","0x0000001c","0x00000023","0x00000025","0x00000026","0x00000030","0x00000031","0x00000033","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000002","0x00000003","0x00000004"],"featureMap":"0x00001dd1","generated":["0x0000000c","0x0000000f","0x00000012","0x0000001c","0x00000023","0x00000025"],"id":"0x00000101","revision":10}
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000400","revision":5}
+        ],
+        "deviceTypes": [
+          {"id":"0x0106","revision":4},
+          {"id":"0x0013","revision":3}
+        ],
+        "key": "demo:lightsensor:1",
+        "number": 45
+      },
+      {
+        "clusters": [
+          {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
+          {"accepted":["0x00000000","0x00000001","0x00000003","0x0000000b","0x0000000c","0x0000000d","0x0000000e","0x0000000f","0x00000010","0x00000011","0x00000012","0x00000013","0x0000001a","0x0000001b","0x0000001d","0x00000022","0x00000024","0x00000026","0x00000027"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000011","0x00000012","0x00000013","0x00000014","0x00000015","0x00000016","0x00000017","0x00000018","0x00000019","0x0000001a","0x0000001b","0x0000001c","0x00000023","0x00000025","0x00000026","0x00000030","0x00000031","0x00000033","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000002","0x00000003","0x00000004"],"featureMap":"0x00001dd7","generated":["0x0000000c","0x0000000f","0x00000012","0x0000001c","0x00000023","0x00000025"],"id":"0x00000101","revision":10}
         ],
         "deviceTypes": [
           {"id":"0x000a","revision":4},
@@ -999,8 +1084,26 @@
         "clusters": [
           {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000007","0x00000008","0x00000009","0x0000000a","0x0000000b","0x0000000c","0x0000000d","0x0000003b","0x0000003c","0x0000003d","0x0000003e","0x0000003f","0x00000040","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000035","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
-          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000010","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000"],"featureMap":"0x00000202","generated":[],"id":"0x00000406","revision":7}
+          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000001"],"id":"0x00000451","revision":1},
+          {"accepted":["0x00000000","0x00000001","0x00000003"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000002"],"id":"0x00000452","revision":1},
+          {"accepted":["0x00000000","0x00000001","0x00000002"],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000003"],"id":"0x00000453","revision":1}
+        ],
+        "deviceTypes": [
+          {"id":"0x0090","revision":2},
+          {"id":"0x0013","revision":3}
+        ],
+        "key": "demo:nim:1",
+        "number": 49
+      },
+      {
+        "clusters": [
+          {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000010","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000"],"featureMap":"0x00000202","generated":[],"id":"0x00000406","revision":7},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000007","0x00000008","0x00000009","0x0000000a","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001"],"featureMap":"0x0000000f","generated":[],"id":"0x00000431","revision":1}
         ],
         "deviceTypes": [
           {"id":"0x0107","revision":4},
@@ -1025,7 +1128,7 @@
       {
         "clusters": [
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
-          {"accepted":["0x00000001","0x00000002"],"attributes":["0x00000000","0x00000001","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001"],"featureMap":"0x00000000","generated":["0x00000004"],"id":"0x00000048","revision":2},
+          {"accepted":["0x00000001","0x00000002"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001"],"featureMap":"0x00000000","generated":["0x00000004"],"id":"0x00000048","revision":2},
           {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000001"],"id":"0x00000049","revision":2},
           {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x00000056","revision":1}
         ],
@@ -1052,6 +1155,20 @@
       {
         "clusters": [
           {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
+          {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
+          {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000403","revision":5}
+        ],
+        "deviceTypes": [
+          {"id":"0x0305","revision":3},
+          {"id":"0x0013","revision":3}
+        ],
+        "key": "demo:pressure:1",
+        "number": 46
+      },
+      {
+        "clusters": [
+          {"accepted":["0x00000000","0x00000040"],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000003","revision":6},
           {"accepted":["0x00000000","0x00000001","0x00000002"],"attributes":["0x00000000","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000006","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
@@ -1072,7 +1189,7 @@
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
           {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000007","generated":[],"id":"0x00000071","revision":1},
           {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000005","generated":[],"id":"0x00000072","revision":1},
-          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000013","generated":[],"id":"0x00000202","revision":6}
+          {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000007","0x00000008","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000017","generated":[],"id":"0x00000202","revision":6}
         ],
         "deviceTypes": [
           {"id":"0x002d","revision":3},
@@ -1185,7 +1302,7 @@
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
           {"accepted":[],"attributes":["0x00000005","0x00000011","0x00000012","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000039","revision":6},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x0000009b","revision":1},
-          {"accepted":["0x00000000","0x00000006","0x00000007","0x00000008","0x000000fe"],"attributes":["0x00000000","0x00000003","0x00000004","0x00000005","0x00000006","0x00000010","0x00000011","0x00000012","0x00000015","0x00000016","0x00000017","0x00000018","0x0000001b","0x0000001c","0x00000023","0x00000024","0x00000029","0x00000048","0x0000004a","0x0000004e","0x00000050","0x00000053","0x00000054","0x00000055","0x00000056","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000503","generated":["0x00000002","0x000000fd"],"id":"0x00000201","revision":11},
+          {"accepted":["0x00000000","0x00000006","0x00000007","0x00000008","0x000000fe"],"attributes":["0x00000000","0x00000003","0x00000004","0x00000005","0x00000006","0x00000010","0x00000011","0x00000012","0x00000015","0x00000016","0x00000017","0x00000018","0x00000019","0x0000001b","0x0000001c","0x00000023","0x00000024","0x00000029","0x00000048","0x0000004a","0x0000004e","0x00000050","0x00000053","0x00000054","0x00000055","0x00000056","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000523","generated":["0x00000002","0x000000fd"],"id":"0x00000201","revision":11},
           {"accepted":[],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000204","revision":2}
         ],
         "deviceTypes": [
@@ -1263,7 +1380,7 @@
       "clusters": [
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000001d","revision":3},
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000007","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001","0x00000003"],"featureMap":"0x00000005","generated":[],"id":"0x0000001f","revision":3},
-        {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000007","0x00000008","0x00000009","0x0000000a","0x0000000e","0x0000000f","0x00000011","0x00000012","0x00000013","0x00000015","0x00000016","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001","0x00000002","0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000028","revision":6},
+        {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000004","0x00000005","0x00000006","0x00000007","0x00000008","0x00000009","0x0000000a","0x0000000e","0x0000000f","0x00000011","0x00000012","0x00000013","0x00000014","0x00000015","0x00000016","0x00000018","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001","0x00000002","0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000028","revision":6},
         {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000000","0x00000001","0x00000002"],"featureMap":"0x00000000","generated":[],"id":"0x0000002a","revision":1},
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x0000002b","revision":1},
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x0000002c","revision":1},
@@ -1273,7 +1390,7 @@
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000004","0x00000005","0x00000006","0x00000007","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000004","generated":[],"id":"0x00000031","revision":2},
         {"accepted":["0x00000000"],"attributes":["0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":["0x00000001"],"id":"0x00000032","revision":1},
         {"accepted":["0x00000000","0x00000001","0x00000003"],"attributes":["0x00000000","0x00000001","0x00000002","0x00000003","0x00000008","0x0000000a","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000001","generated":["0x00000002","0x00000004"],"id":"0x00000033","revision":3},
-        {"accepted":[],"attributes":["0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000034","revision":1},
+        {"accepted":["0x00000000"],"attributes":["0x00000001","0x00000002","0x00000003","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x00000034","revision":1},
         {"accepted":[],"attributes":["0x00000000","0x00000001","0x00000007","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000000","generated":[],"id":"0x00000037","revision":1},
         {"accepted":["0x00000000"],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":["0x00000003"],"featureMap":"0x00000000","generated":[],"id":"0x00000038","revision":2},
         {"accepted":["0x00000000","0x00000001","0x00000002"],"attributes":["0x00000000","0x00000001","0x00000002","0x0000fff8","0x0000fff9","0x0000fffb","0x0000fffc","0x0000fffd"],"events":[],"featureMap":"0x00000001","generated":[],"id":"0x0000003c","revision":1},

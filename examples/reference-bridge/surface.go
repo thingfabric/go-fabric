@@ -25,7 +25,8 @@ import (
 // surfacePolicies are the daemon's surface policies, the node's and every
 // device's (node.Config.Surface, device.Options.Surface): the
 // "Ahead of matter.js" register rows --extensions names and
-// BD-chip-GeneralCommissioning-TermsAndConditions with --tc-required; the level
+// BD-chip-GeneralCommissioning-TermsAndConditions with --tc-required and
+// BD-chip-TimeSynchronization-Features with --timesync-full; the level
 // --spec-level names; the controller profiles --profile names. Every ID
 // must be one the module knows (node.AheadRows, the open rows only:
 // BD-chip-Thermostat-Schedules, whose row closed, is refused —
@@ -48,6 +49,9 @@ func surfacePolicies(f flags) (surface.Policies, error) {
 	}
 	if f.tcRequired {
 		ids = append(ids, termsAndConditionsRow)
+	}
+	if f.timeSyncFull {
+		ids = append(ids, timeSyncRow)
 	}
 	var p surface.Policies
 	if len(ids) > 0 {
