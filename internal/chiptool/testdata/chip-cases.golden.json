@@ -103,6 +103,21 @@
       "steps": 14,
       "stepsSkipped": 0
     },
+    "ACS/3.1": {
+      "tests": 1,
+      "steps": 11,
+      "stepsSkipped": 6
+    },
+    "ACS/3.2": {
+      "tests": 1,
+      "steps": 9,
+      "stepsSkipped": 0
+    },
+    "ACS/3.3": {
+      "tests": 1,
+      "steps": 28,
+      "stepsSkipped": 0
+    },
     "AIRQUAL/2.1": {
       "steps": 2,
       "stepsSkipped": 0
@@ -300,11 +315,16 @@
     "BINFO/2.1": {
       "tests": 1,
       "steps": 30,
-      "stepsSkipped": 20
+      "stepsSkipped": 18
     },
     "BINFO/2.2": {
       "tests": 1,
       "steps": 6,
+      "stepsSkipped": 0
+    },
+    "BINFO/3.1": {
+      "tests": 1,
+      "steps": 2,
       "stepsSkipped": 0
     },
     "BOOL/2.1": {
@@ -364,7 +384,12 @@
     "BRBINFO/2.1": {
       "tests": 1,
       "steps": 30,
-      "stepsSkipped": 50
+      "stepsSkipped": 48
+    },
+    "BRBINFO/3.1": {
+      "tests": 1,
+      "steps": 2,
+      "stepsSkipped": 0
     },
     "CADMIN/1.10": {
       "tests": 1,
@@ -888,7 +913,12 @@
     "DGSW/2.1": {
       "tests": 1,
       "steps": 5,
-      "stepsSkipped": 4
+      "stepsSkipped": 2
+    },
+    "DGSW/2.3": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 2
     },
     "DGTHREAD/2.1": {
       "steps": 22,
@@ -924,14 +954,28 @@
       "steps": 5,
       "stepsSkipped": 0
     },
+    "DISHM/1.2": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
+    "DISHM/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
     "DLOG/2.1": {
       "tests": 1,
       "steps": 14,
       "stepsSkipped": 6
     },
     "DRLK/2.1": {
-      "steps": 75,
-      "stepsSkipped": 115
+      "steps": 84,
+      "stepsSkipped": 106
+    },
+    "DRLK/2.11": {
+      "steps": 22,
+      "stepsSkipped": 0
     },
     "DRLK/2.12": {
       "tests": 1,
@@ -972,7 +1016,7 @@
     "DRLK/2.9": {
       "tests": 1,
       "steps": 54,
-      "stepsSkipped": 28
+      "stepsSkipped": 18
     },
     "DRYERCTRL/2.1": {
       "steps": 7,
@@ -1105,6 +1149,11 @@
       "steps": 4,
       "stepsSkipped": 0
     },
+    "FAN/2.3": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
     "FAN/3.1": {
       "tests": 1,
       "steps": 7,
@@ -1118,22 +1167,22 @@
     "FAN/3.3": {
       "tests": 1,
       "steps": 12,
-      "stepsSkipped": 24
+      "stepsSkipped": 6
     },
     "FAN/3.4": {
       "tests": 1,
       "steps": 9,
       "stepsSkipped": 18
     },
-    "FAN/3.5": {
-      "tests": 1,
-      "steps": 29,
-      "stepsSkipped": 0
-    },
     "FAN/3.5.provisional": {
       "tests": 1,
       "steps": 49,
       "stepsSkipped": 0
+    },
+    "FAN/4.1": {
+      "tests": 1,
+      "steps": 69,
+      "stepsSkipped": 2
     },
     "FLABEL/2.1": {
       "tests": 1,
@@ -1219,6 +1268,60 @@
     "I/2.3": {
       "steps": 11,
       "stepsSkipped": 10
+    },
+    "ICDB/1.1": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/1.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ICDB/3.1": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "ICDB/3.2": {
+      "tests": 1,
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "ICDM/2.1": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.1": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.2": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.3": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "ICDM/3.4": {
+      "tests": 1,
+      "steps": 5,
+      "stepsSkipped": 0
+    },
+    "ICDM/4.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "ICDM/5.1": {
+      "tests": 1,
+      "steps": 10,
+      "stepsSkipped": 0
     },
     "IDM/1.2": {
       "tests": 1,
@@ -1460,7 +1563,32 @@
       "steps": 12,
       "stepsSkipped": 4
     },
+    "IDM/10.4@ep47": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep48": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep49": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
     "IDM/10.4@ep5": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep50": {
+      "tests": 1,
+      "steps": 12,
+      "stepsSkipped": 4
+    },
+    "IDM/10.4@ep51": {
       "tests": 1,
       "steps": 12,
       "stepsSkipped": 4
@@ -1549,6 +1677,14 @@
       "tests": 1,
       "steps": 3,
       "stepsSkipped": 0
+    },
+    "ILL/2.1": {
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "ILL/2.2": {
+      "steps": 5,
+      "stepsSkipped": 4
     },
     "JFADMIN/1.2": {
       "tests": 1,
@@ -1745,6 +1881,10 @@
       "steps": 132,
       "stepsSkipped": 1
     },
+    "OO/2.6": {
+      "steps": 2,
+      "stepsSkipped": 2
+    },
     "OO/2.7": {
       "tests": 1,
       "steps": 16,
@@ -1821,12 +1961,12 @@
     "OVENOPSTATE/2.1": {
       "tests": 1,
       "steps": 23,
-      "stepsSkipped": 6
+      "stepsSkipped": 4
     },
     "OVENOPSTATE/2.2": {
       "tests": 1,
       "steps": 17,
-      "stepsSkipped": 6
+      "stepsSkipped": 0
     },
     "OVENOPSTATE/2.4": {
       "tests": 1,
@@ -1836,7 +1976,7 @@
     "OVENOPSTATE/2.5": {
       "tests": 1,
       "steps": 26,
-      "stepsSkipped": 36
+      "stepsSkipped": 34
     },
     "OZCONC/2.1": {
       "steps": 6,
@@ -1944,6 +2084,14 @@
     "PMKCONC/2.1": {
       "steps": 6,
       "stepsSkipped": 6
+    },
+    "PRS/2.1": {
+      "steps": 5,
+      "stepsSkipped": 5
+    },
+    "PRS/2.2": {
+      "steps": 3,
+      "stepsSkipped": 2
     },
     "PS/2.1": {
       "steps": 9,
@@ -2301,9 +2449,18 @@
       "steps": 4,
       "stepsSkipped": 0
     },
+    "TCTL/2.3": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
     "TCTL/3.2": {
       "steps": 10,
       "stepsSkipped": 4
+    },
+    "TCTL/3.3": {
+      "steps": 5,
+      "stepsSkipped": 5
     },
     "TGTNAV/8.1": {
       "steps": 5,
@@ -2336,6 +2493,70 @@
       "steps": 3,
       "stepsSkipped": 0
     },
+    "TIMESYNCFULL/2.1": {
+      "tests": 1,
+      "steps": 15,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.10": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.11": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.12": {
+      "tests": 1,
+      "steps": 16,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.13": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.2": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.3": {
+      "steps": 7,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.5": {
+      "tests": 1,
+      "steps": 22,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.6": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.7": {
+      "tests": 1,
+      "steps": 21,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.8": {
+      "tests": 1,
+      "steps": 33,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/2.9": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 0
+    },
+    "TIMESYNCFULL/3.1": {
+      "tests": 1,
+      "steps": 3,
+      "stepsSkipped": 0
+    },
     "TLSCERT/2.1": {
       "tests": 1,
       "steps": 9,
@@ -2359,6 +2580,11 @@
     "TLSCERT/2.13": {
       "tests": 1,
       "steps": 23,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.2": {
+      "tests": 1,
+      "steps": 28,
       "stepsSkipped": 0
     },
     "TLSCERT/2.3": {
@@ -2389,6 +2615,11 @@
     "TLSCERT/2.8": {
       "tests": 1,
       "steps": 21,
+      "stepsSkipped": 0
+    },
+    "TLSCERT/2.9": {
+      "tests": 1,
+      "steps": 29,
       "stepsSkipped": 0
     },
     "TLSCLIENT/2.1": {
@@ -2427,13 +2658,18 @@
       "stepsSkipped": 0
     },
     "TSTAT/2.1": {
-      "steps": 31,
-      "stepsSkipped": 46
+      "steps": 33,
+      "stepsSkipped": 44
     },
     "TSTAT/2.2": {
       "tests": 1,
       "steps": 52,
-      "stepsSkipped": 28
+      "stepsSkipped": 22
+    },
+    "TSTAT/2.3": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 6
     },
     "TSTAT/4.2": {
       "tests": 1,
@@ -2444,6 +2680,31 @@
       "tests": 1,
       "steps": 19,
       "stepsSkipped": 4
+    },
+    "TSTATMSCH/2.2": {
+      "tests": 1,
+      "steps": 52,
+      "stepsSkipped": 22
+    },
+    "TSTATMSCH/2.3": {
+      "tests": 1,
+      "steps": 13,
+      "stepsSkipped": 6
+    },
+    "TSTATMSCH/4.2": {
+      "tests": 1,
+      "steps": 18,
+      "stepsSkipped": 0
+    },
+    "TSTATMSCH/4.3": {
+      "tests": 1,
+      "steps": 19,
+      "stepsSkipped": 4
+    },
+    "TSTATMSCH/4.5": {
+      "tests": 1,
+      "steps": 46,
+      "stepsSkipped": 0
     },
     "TSUIC/2.1": {
       "steps": 3,
@@ -2586,6 +2847,14 @@
       "steps": 14,
       "stepsSkipped": 0
     },
+    "WIFINM/2.1": {
+      "steps": 4,
+      "stepsSkipped": 0
+    },
+    "WIFINM/2.2": {
+      "steps": 5,
+      "stepsSkipped": 0
+    },
     "WNCV/2.1": {
       "steps": 11,
       "stepsSkipped": 5
@@ -2645,6 +2914,11 @@
     "WNCV/4.5": {
       "steps": 13,
       "stepsSkipped": 4
+    },
+    "WebRTCP/2.1": {
+      "tests": 1,
+      "steps": 8,
+      "stepsSkipped": 0
     },
     "WebRTCP/2.2": {
       "tests": 1,
@@ -2755,6 +3029,12 @@
       "2.9",
       "2.10",
       "2.11"
+    ],
+    "ACS": [
+      "2.1",
+      "3.1",
+      "3.2",
+      "3.3"
     ],
     "ACT": [
       "2.1",
@@ -3183,6 +3463,10 @@
       "3.5",
       "3.6"
     ],
+    "DISHM": [
+      "1.2",
+      "2.1"
+    ],
     "DLOG": [
       "2.1"
     ],
@@ -3309,6 +3593,17 @@
       "2.4",
       "3.2"
     ],
+    "ICDB": [
+      "1.1",
+      "1.2",
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "3.1",
+      "3.2"
+    ],
     "ICDM": [
       "2.1",
       "3.1",
@@ -3352,6 +3647,10 @@
       "12.1",
       "13.1",
       "14.1"
+    ],
+    "ILL": [
+      "2.1",
+      "2.2"
     ],
     "JFADMIN": [
       "1.1",
@@ -3541,6 +3840,10 @@
     ],
     "PMKCONC": [
       "2.1"
+    ],
+    "PRS": [
+      "2.1",
+      "2.2"
     ],
     "PS": [
       "2.1",
@@ -3733,6 +4036,22 @@
       "2.13",
       "3.1"
     ],
+    "TIMESYNCFULL": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7",
+      "2.8",
+      "2.9",
+      "2.10",
+      "2.11",
+      "2.12",
+      "2.13",
+      "3.1"
+    ],
     "TLSCERT": [
       "2.1",
       "2.2",
@@ -3761,6 +4080,16 @@
       "2.2"
     ],
     "TSTAT": [
+      "2.1",
+      "2.2",
+      "2.3",
+      "3.2",
+      "4.2",
+      "4.3",
+      "4.4",
+      "4.5"
+    ],
+    "TSTATMSCH": [
       "2.1",
       "2.2",
       "2.3",
@@ -3827,6 +4156,10 @@
       "1.2",
       "2.1"
     ],
+    "WIFINM": [
+      "2.1",
+      "2.2"
+    ],
     "WNCV": [
       "2.1",
       "2.2",
@@ -3871,36 +4204,34 @@
   },
   "notApplicable": {
     "ACL/2.11": "ACL.S.F01",
-    "ALOGIN/12.3": "ALOGIN.S \u0026 ALOGIN.S.F00",
-    "BINFO/3.1": "BINFO.S.A0014",
-    "BINFO/3.2": "BINFO.S \u0026 BINFO.S.M.DeviceConfigurationChange",
-    "BRBINFO/3.1": "BRBINFO.S.A0014",
-    "BRBINFO/3.2": "BRBINFO.S \u0026 BRBINFO.S.A.A0018 \u0026 BRBINFO.S.M.DeviceConfigurationChange",
+    "ALOGIN/12.3": "ALOGIN.S & ALOGIN.S.F00",
+    "BINFO/3.2": "BINFO.S & BINFO.S.M.DeviceConfigurationChange",
+    "BRBINFO/3.2": "BRBINFO.S & BRBINFO.S.A.A0018 & BRBINFO.S.M.DeviceConfigurationChange",
     "CC/3.4.Simulated": "CC.C",
     "CC/4.5.Simulated": "CC.C",
     "CC/5.4.Simulated": "CC.C",
     "CC/6.4.Simulated": "CC.C",
     "CC/7.5.Simulated": "CC.C",
     "CC/9.4.Simulated": "CC.C",
-    "CGEN/2.10": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.11": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.5": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.6": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.7": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.8": "CGEN.S \u0026 CGEN.S.F00",
-    "CGEN/2.9": "CGEN.S \u0026 CGEN.S.F00",
-    "CLCTRL/4.4": "CLCTRL.S \u0026 CLCTRL.S.A0000",
-    "CLCTRL/7.1": "CLCTRL.S \u0026 CLCTRL.S.F00 \u0026 CLCTRL.S.C03.Rsp",
-    "CLCTRL/7.2": "CLCTRL.S \u0026 CLCTRL.S.F01 \u0026 CLCTRL.S.C03.Rsp",
-    "CLCTRL/7.3": "CLCTRL.S \u0026 CLCTRL.S.C03.Rsp",
-    "CLCTRL/7.4": "CLCTRL.S \u0026 CLCTRL.S.A0000 \u0026 CLCTRL.S.C03.Rsp",
-    "CLDIM/5.1": "CLDIM.S \u0026 CLDIM.S.F00 \u0026 CLDIM.S.C02.Rsp",
-    "CLDIM/5.2": "CLDIM.S \u0026 CLDIM.S.F01 \u0026 CLDIM.S.C02.Rsp",
-    "CLDIM/5.3": "CLDIM.S \u0026 CLDIM.S.C02.Rsp",
-    "CLDIM/6.1": "CLDIM.S \u0026 CLDIM.S.F00 \u0026 CLDIM.S.C03.Rsp",
-    "CLDIM/6.2": "CLDIM.S \u0026 CLDIM.S.F00 \u0026 CLDIM.S.C03.Rsp",
+    "CGEN/2.10": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.11": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.5": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.6": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.7": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.8": "CGEN.S & CGEN.S.F00",
+    "CGEN/2.9": "CGEN.S & CGEN.S.F00",
+    "CLCTRL/4.4": "CLCTRL.S & CLCTRL.S.A0000",
+    "CLCTRL/7.1": "CLCTRL.S & CLCTRL.S.F00 & CLCTRL.S.C03.Rsp",
+    "CLCTRL/7.2": "CLCTRL.S & CLCTRL.S.F01 & CLCTRL.S.C03.Rsp",
+    "CLCTRL/7.3": "CLCTRL.S & CLCTRL.S.C03.Rsp",
+    "CLCTRL/7.4": "CLCTRL.S & CLCTRL.S.A0000 & CLCTRL.S.C03.Rsp",
+    "CLDIM/5.1": "CLDIM.S & CLDIM.S.F00 & CLDIM.S.C02.Rsp",
+    "CLDIM/5.2": "CLDIM.S & CLDIM.S.F01 & CLDIM.S.C02.Rsp",
+    "CLDIM/5.3": "CLDIM.S & CLDIM.S.C02.Rsp",
+    "CLDIM/6.1": "CLDIM.S & CLDIM.S.F00 & CLDIM.S.C03.Rsp",
+    "CLDIM/6.2": "CLDIM.S & CLDIM.S.F00 & CLDIM.S.C03.Rsp",
     "CNET/4.1": "CNET.S.F00",
-    "CNET/4.10": "CNET.S \u0026 CNET.S.F01",
+    "CNET/4.10": "CNET.S & CNET.S.F01",
     "CNET/4.11.provisional": "CNET.S.F00",
     "CNET/4.12.provisional": "CNET.S.F01",
     "CNET/4.15": "CNET.S.F00",
@@ -3908,115 +4239,98 @@
     "CNET/4.2": "CNET.S.F01",
     "CNET/4.22": "CNET.S.F01",
     "CNET/4.23": "CNET.S.F00",
-    "CNET/4.25": "CNET.S.F00 \u0026 CNET.S.F03",
-    "CNET/4.26": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNET/4.27": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNET/4.28": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNET/4.29": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C06.Rsp \u0026 CNET.S.C09.Rsp",
-    "CNET/4.30": "CNET.C.F00 \u0026 CNET.C.F03",
+    "CNET/4.25": "CNET.S.F00 & CNET.S.F03",
+    "CNET/4.26": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.27": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.28": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNET/4.29": "CNET.S.F00 & CNET.S.F03 & CNET.S.C06.Rsp & CNET.S.C09.Rsp",
+    "CNET/4.30": "CNET.C.F00 & CNET.C.F03",
     "CNET/4.4": "CNET.S.F00",
     "CNET/4.5": "CNET.S.F00",
     "CNET/4.6": "CNET.S.F01",
     "CNET/4.9": "CNET.S.F00",
-    "CNETWIFI/4.10": "CNET.S \u0026 CNET.S.F01",
+    "CNETWIFI/4.10": "CNET.S & CNET.S.F01",
     "CNETWIFI/4.12.provisional": "CNET.S.F01",
     "CNETWIFI/4.16": "CNET.S.F01",
     "CNETWIFI/4.2": "CNET.S.F01",
     "CNETWIFI/4.22": "CNET.S.F01",
-    "CNETWIFI/4.25": "CNET.S.F00 \u0026 CNET.S.F03",
-    "CNETWIFI/4.26": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNETWIFI/4.27": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNETWIFI/4.28": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
-    "CNETWIFI/4.29": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C06.Rsp \u0026 CNET.S.C09.Rsp",
+    "CNETWIFI/4.25": "CNET.S.F00 & CNET.S.F03",
+    "CNETWIFI/4.26": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.27": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.28": "CNET.S.F00 & CNET.S.F03 & CNET.S.C09.Rsp",
+    "CNETWIFI/4.29": "CNET.S.F00 & CNET.S.F03 & CNET.S.C06.Rsp & CNET.S.C09.Rsp",
     "CNETWIFI/4.3": "CNET.S.F02",
-    "CNETWIFI/4.30": "CNET.C.F00 \u0026 CNET.C.F03",
+    "CNETWIFI/4.30": "CNET.C.F00 & CNET.C.F03",
     "CNETWIFI/4.6": "CNET.S.F01",
-    "CONTENTLAUNCHER/10.10": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.A0003",
-    "CONTENTLAUNCHER/10.8": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.F05",
-    "CONTENTLAUNCHER/10.9": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.F06 \u0026 CONTENTLAUNCHER.S.C01.Rsp",
-    "DA/1.10": "MCORE.ROLE.COMMISSIONEE \u0026 OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
+    "CONTENTLAUNCHER/10.10": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.A0003",
+    "CONTENTLAUNCHER/10.8": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F05",
+    "CONTENTLAUNCHER/10.9": "CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F06 & CONTENTLAUNCHER.S.C01.Rsp",
+    "DA/1.10": "MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
     "DA/1.11": "MCORE.ROLE.COMMISSIONER",
-    "DA/1.12": "MCORE.ROLE.COMMISSIONEE \u0026 OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C00.Rsp \u0026 OPCREDS.S.C01.Tx \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
+    "DA/1.12": "MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C00.Rsp & OPCREDS.S.C01.Tx & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
     "DA/1.13": "MCORE.ROLE.COMMISSIONER",
     "DA/1.9": "MCORE.ROLE.COMMISSIONER",
     "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
-    "DD/3.11": "MCORE.ROLE.COMMISSIONER \u0026 MCORE.DD.QR_COMMISSIONING \u0026 MCORE.DD.STANDARD_COMM_FLOW",
+    "DD/3.11": "MCORE.ROLE.COMMISSIONER & MCORE.DD.QR_COMMISSIONING & MCORE.DD.STANDARD_COMM_FLOW",
     "DEM/2.11": "DEM.S.F07",
-    "DEM/2.9": "DEM.S.F01 \u0026 DEM.S.F02",
+    "DEM/2.9": "DEM.S.F01 & DEM.S.F02",
     "DGETH/3.2.Simulated": "DGETH.C",
     "DGSW/2.2": "DGSW.S.E00",
-    "DGSW/2.3": "DGSW.S \u0026 DGSW.S.F00",
     "DGSW/3.2.Simulated": "DGSW.C",
     "DGTHREAD/3.4.Simulated": "DGTHREAD.C",
     "DGWIFI/3.2.Simulated": "DGWIFI.C",
-    "DRLK/2.11": "DRLK.S \u0026 DRLK.S.F00 \u0026 DRLK.S.F01 \u0026 DRLK.S.F02",
     "DRLK/2.13": "DRLK.S.F0d",
-    "EEM/2.3": "EEM.S \u0026 EEM.S.F02 \u0026 EEM.S.F01",
-    "EEM/2.4": "EEM.S \u0026 EEM.S.F03 \u0026 EEM.S.F00",
-    "EEM/2.5": "EEM.S \u0026 EEM.S.F03 \u0026 EEM.S.F01",
-    "FAN/2.3": "FAN.S.F02",
+    "EEM/2.3": "EEM.S & EEM.S.F02 & EEM.S.F01",
+    "EEM/2.4": "EEM.S & EEM.S.F03 & EEM.S.F00",
+    "EEM/2.5": "EEM.S & EEM.S.F03 & EEM.S.F01",
     "FAN/2.4": "FAN.S.F03",
-    "FAN/2.5": "FAN.S \u0026 FAN.S.F05",
-    "FAN/3.6": "FAN.S \u0026 FAN.S.F05",
-    "FAN/4.1": "FAN.S \u0026 OO.S",
-    "ICDM/2.1": "ICDM.S",
-    "ICDM/3.1": "ICDM.S",
-    "ICDM/3.2": "ICDM.S \u0026 ICDM.S.F00",
-    "ICDM/3.3": "ICDM.S \u0026 ICDM.S.F00",
-    "ICDM/3.4": "ICDM.S \u0026 ICDM.S.F00",
-    "ICDM/4.1": "ICDM.S \u0026 ICDM.S.F02",
-    "ICDM/5.1": "ICDM.S \u0026 ICDM.S.F02",
-    "LVL/7.1": "LVL.S \u0026 LVL.S.F02",
-    "MEDIAPLAYBACK/6.11": "MEDIAPLAYBACK.S \u0026 MEDIAPLAYBACK.S.A000b",
-    "MEDIAPLAYBACK/6.12": "MEDIAPLAYBACK.S \u0026 MEDIAPLAYBACK.S.A000c",
-    "MESS/3.1": "MESS.S \u0026 MESS.S.F04",
-    "MESS/3.2": "MESS.S \u0026 MESS.S.F05",
-    "MESS/3.3": "MESS.S \u0026 MESS.S.F05 \u0026 MESS.S.E03",
-    "MOD/2.3": "MOD.S \u0026 S.S",
+    "FAN/2.5": "FAN.S & FAN.S.F05",
+    "FAN/3.6": "FAN.S & FAN.S.F05",
+    "LVL/7.1": "LVL.S & LVL.S.F02",
+    "MEDIAPLAYBACK/6.11": "MEDIAPLAYBACK.S & MEDIAPLAYBACK.S.A000b",
+    "MEDIAPLAYBACK/6.12": "MEDIAPLAYBACK.S & MEDIAPLAYBACK.S.A000c",
+    "MESS/3.1": "MESS.S & MESS.S.F04",
+    "MESS/3.2": "MESS.S & MESS.S.F05",
+    "MESS/3.3": "MESS.S & MESS.S.F05 & MESS.S.E03",
+    "MOD/2.3": "MOD.S & S.S",
     "MOD/3.1": "MOD.S.A0005",
     "MOD/3.2": "MOD.S.A0004",
     "MOD/3.3": "MOD.S.A0004",
-    "MOD/3.4": "MOD.S.A0004 \u0026 MOD.S.A0005 \u0026 OO.S.A4003",
-    "OO/2.6": "OO.S \u0026 OO.S.F02",
+    "MOD/3.4": "MOD.S.A0004 & MOD.S.A0005 & OO.S.A4003",
     "OO/3.2.Simulated": "OO.C",
-    "OPCREDS/3.9": "OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
-    "OVENOPSTATE/2.6": "OVENOPSTATE.S \u0026 OVENOPSTATE.S.A0002",
+    "OPCREDS/3.9": "OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx",
     "PS/2.3": "PWRTL.S",
-    "REFALM/2.3": "REFALM.S \u0026 REFALM.S.M.LocalSuppress",
+    "REFALM/2.3": "REFALM.S & REFALM.S.M.LocalSuppress",
     "S/2.3": "S",
     "SC/3.5": "MCORE.ROLE.COMMISSIONER",
-    "SC/4.6": "MCORE.ROLE.COMMISSIONER \u0026 MCORE.DD.COMM_DISCOVERY",
-    "SC/4.7": "MCORE.ROLE.COMMISSIONEE \u0026 MCORE.DD.COMM_DISCOVERY",
-    "SEPR/2.3": "SEPR.S \u0026 SEPR.F00",
+    "SC/4.6": "MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY",
+    "SC/4.7": "MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY",
+    "SEPR/2.3": "SEPR.S & SEPR.F00",
     "TBRM/3.1.Simulated": "TBRM.C",
-    "TCTL/2.3": "TCTL.S \u0026 TCTL.S.F01",
-    "TCTL/3.3": "TCTL.S \u0026 TCTL.S.F01",
     "TIMESYNC/2.10": "TIMESYNC.S.F00",
     "TIMESYNC/2.11": "TIMESYNC.S.F00",
     "TIMESYNC/2.12": "TIMESYNC.S.F00",
     "TIMESYNC/2.13": "TIMESYNC.S.F03",
-    "TIMESYNC/2.3": "TIMESYNC.S \u0026 TIMESYNC.S.F03 \u0026 TIMESYNC.S.C01.Rsp \u0026 TIMESYNC.S.C00.Rsp \u0026 TIMESYNC.S.A0001 \u0026 TIMESYNC.S.A0000",
+    "TIMESYNC/2.3": "TIMESYNC.S & TIMESYNC.S.F03 & TIMESYNC.S.C01.Rsp & TIMESYNC.S.C00.Rsp & TIMESYNC.S.A0001 & TIMESYNC.S.A0000",
     "TIMESYNC/2.4": "TIMESYNC.S.F00",
     "TIMESYNC/2.5": "TIMESYNC.S.F00",
     "TIMESYNC/2.6": "TIMESYNC.S.F01",
     "TIMESYNC/2.7": "TIMESYNC.S.F00",
     "TIMESYNC/2.8": "TIMESYNC.S.F00",
     "TIMESYNC/2.9": "TIMESYNC.S.F00",
-    "TSTAT/2.3": "TSTAT.S \u0026 TSTAT.S.F05",
-    "TSTAT/4.4": "TSTAT.S \u0026 TSTAT.S.F0b",
-    "TSTAT/4.5": "TSTAT.S \u0026 TSTAT.S.F07",
-    "WEBRTCP/2.11": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01",
-    "WEBRTCP/2.17": "WEBRTCP.S \u0026 WEBRTCP.S.C02.Rsp \u0026 WEBRTCP.S.C03.Tx \u0026 WEBRTCR.C.C01.Tx \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.18": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 WEBRTCR.S.C04.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.19": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 WEBRTCR.S.C04.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.20": "WEBRTCP.S \u0026 WEBRTCP.S.C02.Rsp \u0026 WEBRTCP.S.C03.Tx \u0026 WEBRTCR.S.C05.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.21": "WEBRTCP.S \u0026 WEBRTCP.S.C02.Rsp \u0026 WEBRTCP.S.C03.Tx \u0026 WEBRTCR.C.C01.Rsp \u0026 WEBRTCR.S.C05.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.24": "WEBRTCP.S \u0026 WEBRTCP.S.F02 \u0026 WEBRTCP.S.C00.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
-    "WEBRTCP/2.25": "WEBRTCP.S \u0026 WEBRTCP.S.F02 \u0026 WEBRTCP.S.C00.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
+    "TSTAT/4.4": "TSTAT.S & TSTAT.S.F0b",
+    "TSTAT/4.5": "TSTAT.S & TSTAT.S.F07",
+    "TSTATMSCH/4.4": "TSTAT.S & TSTAT.S.F0b",
+    "WEBRTCP/2.17": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.18": "WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.19": "WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.20": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.S.C05.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.21": "WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Rsp & WEBRTCR.S.C05.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.24": "WEBRTCP.S & WEBRTCP.S.F02 & WEBRTCP.S.C00.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
+    "WEBRTCP/2.25": "WEBRTCP.S & WEBRTCP.S.F02 & WEBRTCP.S.C00.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01",
     "WNCV/6.1.Simulated": "WNCV.C",
     "WNCV/7.1.Simulated": "WNCV.C",
-    "WebRTCP/2.1": "WEBRTCP.S \u0026 WEBRTCP.S.A0000 \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01",
-    "ZONEMGMT/2.5": "ZONEMGMT.S \u0026 ZONEMGMT.S.F04"
+    "ZONEMGMT/2.5": "ZONEMGMT.S & ZONEMGMT.S.F04"
   },
   "hostSkipped": {
     "ACT/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4092,7 +4406,8 @@
     "SC/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/4.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/4.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "TCCM/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
+    "TCCM/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "TSTATMSCH/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
   },
   "goCert": {
     "ACT/3.2": {
