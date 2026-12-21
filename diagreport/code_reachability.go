@@ -94,6 +94,10 @@ var likelyCodes = map[Code]bool{
 	CodePeerNotAdvertising:               true,
 	CodePeerNoResponse:                   true,
 	CodeSessionLost:                      true,
+	// A Thread network without a border router that advertises an
+	// off-mesh-routable prefix reads the same as a partition the device
+	// formed on its own.
+	CodeThreadIsolatedPartition: true,
 }
 
 // reachCatalogue holds the reachability codes' responsibility, sentence

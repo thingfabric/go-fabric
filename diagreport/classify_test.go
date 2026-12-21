@@ -4,6 +4,8 @@
 package diagreport_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -70,6 +72,26 @@ func sigma(answers ...diagreport.Message) []diagreport.Message {
 func attestationStep(findings ...diagreport.AttestationFinding) *diagreport.Report {
 	return failed("OperationalCredentials.DeviceAttestation", kinds(diagreport.KindAttestationRejected),
 		&diagreport.StepData{Attestation: &diagreport.Attestation{Findings: findings}})
+}
+
+func intp(v int) *int    { return &v }
+func boolp(v bool) *bool { return &v }
+
+// isolatedLeader is the report of #831: the Thread step succeeded (its
+// data scan, when given), and the Reconnect step failed with the probe
+// reading the device as the Leader of a partition with no routable
+// address, three mesh-local ones left out.
+func isolatedLeader(scan *diagreport.StepData) *diagreport.Report {
+	r := failed("Reconnect", kinds(diagreport.KindOperativeConnection), &diagreport.StepData{
+		ReconnectProbe: `the device reports Thread role=Leader on "lab" channel 11, no routable address, 3 mesh-local addresses omitted`,
+		Reconnect: &diagreport.ReconnectState{
+			ThreadRole: "Leader", ThreadChannel: u16(11), Connected: boolp(true), RoutableAddresses: intp(0), MeshLocalAddresses: 3,
+		},
+	})
+	if scan != nil {
+		r.Steps = append([]diagreport.Step{{Number: 16, Sub: 3, Name: "NetworkCommissioning.Thread", Result: diagreport.StepSucceeded, Data: scan}}, r.Steps...)
+	}
+	return r
 }
 
 func networkStep(status uint8) *diagreport.Report {
@@ -172,6 +194,47 @@ func TestClassifyPairing(t *testing.T) {
 		{"no operational answer", func() *diagreport.Report {
 			return failed("Reconnect", kinds(diagreport.KindOperativeConnection), nil)
 		}, diagreport.CodeOperationalNotDiscovered, "No operational"},
+		{"Thread Leader without a routable address", func() *diagreport.Report {
+			return isolatedLeader(nil)
+		}, diagreport.CodeThreadIsolatedPartition, "Thread Leader with no routable address"},
+		{"Thread Leader, the scan saw the network on another channel", func() *diagreport.Report {
+			return isolatedLeader(&diagreport.StepData{
+				NetworkCommand: "connectNetwork", NetworkingStatus: u8(0), ScanResults: intp(1), ScanMatched: boolp(true),
+				DatasetChannel: u16(11), ScanExtPANIDMatched: boolp(true), ScanChannels: []uint16{25},
+			})
+		}, diagreport.CodeThreadIsolatedPartition, "on channel 25, the dataset says 11"},
+		{"Thread Leader, the scan saw the name with another Extended PAN ID", func() *diagreport.Report {
+			return isolatedLeader(&diagreport.StepData{
+				NetworkCommand: "connectNetwork", NetworkingStatus: u8(0), ScanResults: intp(1), ScanMatched: boolp(true),
+				DatasetChannel: u16(11), ScanExtPANIDMatched: boolp(false),
+			})
+		}, diagreport.CodeThreadIsolatedPartition, "none with the dataset's Extended PAN ID"},
+		{"Thread Leader with a routable address", func() *diagreport.Report {
+			r := isolatedLeader(nil)
+			r.Steps[len(r.Steps)-1].Data.Reconnect.RoutableAddresses = intp(1)
+			return r
+		}, diagreport.CodeOperationalNotDiscovered, "No operational"},
+		{"Thread Leader, interfaces not read", func() *diagreport.Report {
+			r := isolatedLeader(nil)
+			r.Steps[len(r.Steps)-1].Data.Reconnect.RoutableAddresses = nil
+			return r
+		}, diagreport.CodeOperationalNotDiscovered, "No operational"},
+		{"Thread Router without a routable address", func() *diagreport.Report {
+			r := isolatedLeader(nil)
+			r.Steps[len(r.Steps)-1].Data.Reconnect.ThreadRole = "Router"
+			return r
+		}, diagreport.CodeOperationalNotDiscovered, "No operational"},
+		{"Thread Leader, Sigma1 unanswered", func() *diagreport.Report {
+			r := isolatedLeader(nil)
+			r.Messages = sigma()
+			return r
+		}, diagreport.CodeThreadIsolatedPartition, "Sigma1 was sent 1 time(s)"},
+		{"network failure, the scan saw the network on another channel", func() *diagreport.Report {
+			return failed("NetworkCommissioning.Thread", kinds(diagreport.KindThreadSetupFailed), &diagreport.StepData{
+				NetworkCommand: "connectNetwork", NetworkingStatus: u8(5), ScanMatched: boolp(true),
+				DatasetChannel: u16(11), ScanExtPANIDMatched: boolp(true), ScanChannels: []uint16{25, 26},
+			})
+		}, diagreport.CodeNetworkNotFound, "on channel 25, 26, the dataset says 11"},
 		{"Sigma1 unanswered", func() *diagreport.Report {
 			return failed("Reconnect", kinds(diagreport.KindOperativeConnection, diagreport.KindPeerUnresponsive), nil)
 		}, diagreport.CodeOperationalNoResponse, "did not answer"},
@@ -330,5 +393,40 @@ func TestClassifyFrame(t *testing.T) {
 	}
 	if d := diagreport.Describe("nope"); d.Code != diagreport.CodeInternal {
 		t.Fatalf("unknown code %+v", d)
+	}
+}
+
+// TestThreadIsolatedPartitionSurvivesJSON (#831): the probe state and the
+// scan comparison are report data under their JSON names, kept by the
+// public variant, so a report read back classifies the same.
+func TestThreadIsolatedPartitionSurvivesJSON(t *testing.T) {
+	t.Parallel()
+	r := isolatedLeader(&diagreport.StepData{
+		NetworkCommand: "connectNetwork", NetworkingStatus: u8(0), ScanResults: intp(1), ScanMatched: boolp(true),
+		DatasetChannel: u16(11), ScanExtPANIDMatched: boolp(true), ScanChannels: []uint16{25},
+	})
+	b, err := r.JSON(diagreport.Public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, b); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"reconnect":{"thread_role":"Leader","thread_channel":11,"connected":true,"routable_addresses":0,"mesh_local_addresses":3}`,
+		`"dataset_channel":11,"scan_ext_pan_id_matched":true,"scan_channels":[25]`,
+	} {
+		if !strings.Contains(compact.String(), want) {
+			t.Fatalf("public JSON lacks %s:\n%s", want, compact.String())
+		}
+	}
+	var back diagreport.Report
+	if err := json.Unmarshal(b, &back); err != nil {
+		t.Fatal(err)
+	}
+	d := diagreport.Classify(&back)
+	if d.Code != diagreport.CodeThreadIsolatedPartition || !d.Likely || !strings.Contains(strings.Join(d.Evidence, " "), "on channel 25, the dataset says 11") {
+		t.Fatalf("read back: %+v", d)
 	}
 }

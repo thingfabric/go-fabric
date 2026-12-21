@@ -494,8 +494,11 @@ addresses past the bound once per connection process
 (`matter.controller.peer.address_hint_limit`).
 A `Reconnect` that fails names the device's last report, for example
 `the device reports Thread role=Unassigned …, last networking
-status=NetworkNotFound`. A device that does not answer the probe
-changes nothing. The central on Linux is
+status=NetworkNotFound`; the pairing report keeps the report as data
+too, and a device that reads as Thread `Leader` with no routable address
+is diagnosed `thread-isolated-partition`, a stale dataset
+([Troubleshooting](../guides/troubleshooting.md#thread-isolated-partition)).
+A device that does not answer the probe changes nothing. The central on Linux is
 `thingfabric.dev/go-fabric/ble/bluez`, a module of its own so the main
 module never pulls its D-Bus dependency; the reference controller's BLE
 build is its `cmd/reference-controller` (`pair --ble`, rights and BlueZ
