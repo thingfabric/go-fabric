@@ -79,9 +79,11 @@ deliberate difference and each known gap. On the wire it aims to behave as matte
 
 ## What flows back
 
-Questions found while comparing the two implementations that concern
-matter.js or connectedhomeip are collected, so that they can be raised with
-their maintainers.
+Planned: comparing the two implementations closely turns up questions about
+matter.js and connectedhomeip as well. They are collected with their evidence
+in [`notes/upstream/`](https://github.com/thingfabric/go-fabric/tree/main/notes/upstream)
+and will be offered to the maintainers of both projects, following their
+contribution rules.
 
 ## Supporting matter.js
 
