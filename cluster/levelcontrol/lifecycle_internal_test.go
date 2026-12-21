@@ -161,15 +161,15 @@ func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff)
 	s.onOff = oo
 	old := s.nextCoupling()
-	if _, err := s.couple(context.Background(), old, true, 0, 0); err != nil {
+	if err := s.couple(context.Background(), old, true, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	newer := s.nextCoupling()
-	if _, err := s.couple(context.Background(), newer, true, 0, 200); err != nil {
+	if err := s.couple(context.Background(), newer, true, 0, 200); err != nil {
 		t.Fatal(err)
 	}
 	// A step of the replaced transition couples again.
-	if _, err := s.couple(context.Background(), old, true, 0, 0); err != nil {
+	if err := s.couple(context.Background(), old, true, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	s.mu.Lock()
