@@ -252,6 +252,16 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   matter.js (drop before the counter) tightens a security property and is no divergence, so under D7 it is a
   fix, not a wizard — unless Fable shows matter.js and chip disagree. Cost: none.
 
+- **D23** (U1 part 2) chip citations resolved at the harness commit (`CHIP_ROOT`, as chipdm/chipcases): 304
+  hard errors and 112 drifts measured, held exactly by `citecheckChipHardRatchet`/`citecheckChipDriftRatchet`,
+  reported in `chip.json`, not failing; their repair is a reference read → next wave. The 128 ambiguous bare
+  basenames stay hard errors (as matter.js resolution). The 7 dropped real citations of files gone at 043d5633
+  (U1.md) → next wave with the repair. Agent's widened drop rule and "chip in a file name is no chip sentence"
+  accepted. Cost of reversing: one condition each.
+- **D24** (F4) "completed" without association-start is accepted only at the deadline via a live State read
+  (b), because a stale godbus signal can arrive after the drain (v5.2.4 default_handler.go:316-333); chip's
+  instant Success (:419-434) is the recorded difference. Cost: one branch.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
