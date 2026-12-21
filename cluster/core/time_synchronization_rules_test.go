@@ -112,7 +112,38 @@ func TestTimeSyncSetTimeZoneRules(t *testing.T) {
 func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
 	t.Parallel()
 	at := epochUs(tsNow.Add(time.Hour))
-	req := tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}}
+	fields := decodeSetTimeZone(t, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{}, {ValidAt: at}, {ValidAt: at + 1}}})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, fields); tsStatus(err) != contract.StatusResourceExhausted {
+		t.Errorf("three entries: %v, want RESOURCE_EXHAUSTED", err)
+	}
+}
+
+// An empty SetTimeZone list reaches the server off the wire too (the
+// relaxation removes the lower bound with the upper) and clears the time
+// zone to the default entry, as chip's SetTimeZone does
+// (TimeSynchronizationCluster.cpp:631-634 at 043d5633).
+func TestTimeSyncSetTimeZoneEmptyDecodeClears(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600, Name: name("A")}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, decodeSetTimeZone(t, tsdef.SetTimeZoneRequest{})); err != nil {
+		t.Fatalf("empty list: %v", err)
+	}
+	tz, _ := srv.MatterRead(ctx, tsdef.AttrTimeZone)
+	if l := tz.(spec.List[tsdef.TimeZoneStruct]); len(l) != 1 || l[0].Offset != 0 || l[0].Name != nil {
+		t.Errorf("TimeZone %v after an empty list, want the default entry", tz)
+	}
+}
+
+// decodeSetTimeZone encodes req and decodes it as the IM layer does, so
+// the server receives what the wire carries past the generated decoder.
+func decodeSetTimeZone(t *testing.T, req tsdef.SetTimeZoneRequest) any {
+	t.Helper()
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
 	raw, err := enc.Bytes()
@@ -130,13 +161,9 @@ func TestTimeSyncSetTimeZoneThreeEntriesDecode(t *testing.T) {
 	}
 	fields, err := tsdef.Definition.Command(tsdef.CmdSetTimeZone, spec.Request).Decode(n)
 	if err != nil {
-		t.Fatalf("three entries refused by the decoder: %v", err)
+		t.Fatalf("SetTimeZone %d entries refused by the decoder: %v", len(req.TimeZone), err)
 	}
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
-	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, fields); tsStatus(err) != contract.StatusResourceExhausted {
-		t.Errorf("three entries: %v, want RESOURCE_EXHAUSTED", err)
-	}
+	return fields
 }
 
 // A changed active offset emits TimeZoneStatus (:661-723, :1180-1184); an

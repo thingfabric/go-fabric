@@ -1074,7 +1074,8 @@ var chipFamilies = []family{
 	{
 		// TC-FAN-3.5 runs on chip's fan without OnOff (--device fan-no-onoff,
 		// TC_FAN_3_5.py:24-25) and never switches one on: it writes
-		// PercentSetting 50 and expects PercentCurrent to follow (:106-121).
+		// PercentSetting 50, reads PercentCurrent, sends Step Increase
+		// (:114-115) and expects PercentCurrent to rise (:119-121).
 		// The ceiling fan's OnOff is off at the start and holds the currents
 		// at zero (chip's ApplyOnOffToFan, LoggingFanDelegate.cpp:55-80 at
 		// 043d5633; examples/reference-bridge/fleet_climate.go setPower), so
@@ -1085,7 +1086,7 @@ var chipFamilies = []family{
 		name: "FAN", deviceType: dtFan,
 		endpoints: map[string]uint32{"3.5": dtAirPurifier},
 		exclude: map[string]gap{
-			"3.5": runPending("FAN/3.5", "step 2d expects PercentCurrent to follow a written PercentSetting (TC_FAN_3_5.py:106-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25)"),
+			"3.5": runPending("FAN/3.5", "step 2d writes PercentSetting 50, sends Step Increase and expects PercentCurrent to rise (TC_FAN_3_5.py:114-115, :119-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25)"),
 		},
 	},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
@@ -1137,7 +1138,7 @@ var chipFamilies = []family{
 	{
 		name: "ACS", deviceType: dtOccupancySensor,
 		exclude: map[string]gap{
-			"2.1": {classHarness, "TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), on a sensor no step has counted anything on: the case's CI pipe commands set the supported and detected contexts only (:106-131). chip's CI sensor does not serve ObjectCount (LoggingAmbientContextSensor.cpp:31-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so the step never runs there; the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.cpp:110), and TC-ACS-3.3 sets it through the pipe and passes", false},
+			"2.1": {classHarness, "TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), but nothing before it sets a count: the case's CI pipe commands set the supported contexts, sensor fusion and one detection, no count (:106-131). chip's CI sensor does not enable ObjectCount (LoggingAmbientContextSensor.cpp:34-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so in chip's CI step 9 is skipped (:310-311); the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.h:166), and TC-ACS-3.3 sets it through the pipe (TC_ACS_3_3.py:502-504)", false},
 		},
 	},
 	// WIFINM: the network manager's WiFiNetworkManagement, with the
@@ -1303,14 +1304,14 @@ var chipFamilies = []family{
 		},
 		edits: map[string][]edit{
 			// Steps 44 and 45 hold the handles to the type "octstr"
-			// (Test_TC_TSTAT_2_1.yaml:694, :703 at 043d5633), a name chip's
+			// (Test_TC_TSTAT_2_1.yaml:695, :703 at 043d5633), a name chip's
 			// YAML runner does not know: its type constraint admits bytes as
 			// octet_string or long_octet_string only and lets a null through
 			// (scripts/py_matter_yamltests/matter/yamltests/constraints.py:151-153,
 			// :265-268), so the step passes only while the handle is null, as on
 			// the default thermostat. The schedules thermostat has an active
 			// schedule ("Weekdays").
-			"2.1": {{"type: octstr\n", "type: octet_string\n", "Test_TC_TSTAT_2_1.yaml:694, :703 name the type octstr, which chip's YAML runner does not know (constraints.py:265-268)"}},
+			"2.1": {{"type: octstr\n", "type: octet_string\n", "Test_TC_TSTAT_2_1.yaml:695, :703 name the type octstr, which chip's YAML runner does not know (constraints.py:265-268)"}},
 		},
 	},
 	{name: "TSUIC", deviceType: dtThermostat},
@@ -1419,7 +1420,7 @@ var chipFamilies = []family{
 		// these three then wait for the DUT's ICE candidates and media, which
 		// the sim cannot produce — inferred from the case lines, not run.
 		exclude: map[string]gap{
-			"2.11": runPending("WEBRTCP/2.11", "step 3 waits 30 s for the camera's Offer command after SolicitOffer (TC_WEBRTCP_2_11.py:149-163 at 043d5633), which chip's camera-app always creates (webrtc-provider-manager.cpp:323-339 at 043d5633); in run 50838531641 the --camera-sim camera sent none, and it now sends a synthetic offer (examples/reference-bridge/camera_webrtc.go offerSolicited)"),
+			"2.11": runPending("WEBRTCP/2.11", "step 3 waits 30 s for the camera's Offer command after SolicitOffer (TC_WEBRTCP_2_11.py:149-163 at 043d5633), which chip's camera-app creates unless the session count exceeds its maximum, when it sends End (OutOfResources) and returns first (webrtc-provider-manager.cpp:306-322, :323-339 at 043d5633); in run 50838531641 the --camera-sim camera sent none, and it now sends a synthetic offer (examples/reference-bridge/camera_webrtc.go offerSolicited)"),
 			"2.22": {classHarness, "TC-WEBRTCP-2.22 step 2 waits for the DUT's Answer to its ProvideOffer, then its ICE candidates and a connected peer (TC_WEBRTCP_2_22.py:143, :161, :167 at 6170af84); the --camera-sim camera answers ProvideOfferResponse and has no media stack to make an answer from (examples/reference-bridge/camera.go ProvideOffer), where chip's camera-app takes it from libdatachannel (webrtc-provider-manager.cpp:531-532, :1124-1150). The case's PICS (:76-84) omit the Answer code its sibling 2.17 gates on (WEBRTCR.C.C01.Tx, TC_WEBRTCP_2_17.py:82), which this DUT declares false; the body times out after 90 s", false},
 			"2.23": {classHarness, "TC-WEBRTCP-2.23 step 3 waits for the DUT's Answer, its ICE candidates and a connected peer (TC_WEBRTCP_2_23.py:190, :208, :214 at 6170af84); the --camera-sim camera has no media stack to answer from (see 2.22), and the case's PICS (:78-86) omit the Answer code 2.17 gates on", false},
 			"2.33": {classHarness, "TC-WEBRTCP-2.33 step 2 waits for the DUT's Answer, its ICE candidates, a connected peer and RTP video frames and audio packets from the DUT (TC_WEBRTCP_2_33.py:110, :127, :132, :160, :165 at 6170af84); the --camera-sim camera captures, encodes and sends nothing (see 2.22), and the case's PICS (:172-180) omit the Answer code 2.17 gates on", false},

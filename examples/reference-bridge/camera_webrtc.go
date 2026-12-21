@@ -227,10 +227,13 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 // opened and sends it to the requestor as the Offer command, as
 // answerOffer sends an answer: the camera-app creates the offer whether
 // or not the response deferred it (HandleSolicitOffer,
-// webrtc-provider-manager.cpp:323-339 at 043d5633: AddAudioTrack,
-// AddVideoTrack, CreateOffer; OnLocalDescription → ScheduleOfferSend
-// :946, SendOfferCommand :1208). TC-WEBRTCP-2.11 waits 30 s for it
-// (TC_WEBRTCP_2_11.py:149-163).
+// webrtc-provider-manager.cpp at 043d5633: outDeferredOffer is set at
+// :238 and nothing after it branches on it; past the OutOfResources
+// early return :306-322, Start, AddAudioTrack, AddVideoTrack :324-326,
+// CreateOffer :338-339; OnLocalDescription :1239-1241 schedules
+// HandleLocalDescription :1267, which calls ScheduleOfferSend :1290-1291,
+// defined :946; SendOfferCommand :1208). TC-WEBRTCP-2.11 waits 30 s for
+// it (TC_WEBRTCP_2_11.py:149-163).
 func (c *demoCamera) offerSolicited(ctx context.Context, id uint16) {
 	fingerprint, err := c.dtlsFingerprint()
 	if err != nil {
@@ -400,7 +403,7 @@ type camOfferSection struct {
 
 // camOfferSDP is the camera's offer, the session the camera-app's peer
 // connection describes after AddAudioTrack and AddVideoTrack
-// (webrtc-provider-manager.cpp:324-325 at 043d5633): an audio section
+// (webrtc-provider-manager.cpp:325-326 at 043d5633): an audio section
 // "audio" sending and receiving opus at payload type 111 and a video
 // section "video" sending H264 at 96 (webrtc-transport.h:116-119;
 // webrtc-libdatachannel.cpp:31, :36, :472-484), each with the ICE

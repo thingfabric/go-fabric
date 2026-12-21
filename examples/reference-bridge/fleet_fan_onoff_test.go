@@ -13,6 +13,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // TestFanOnOffGatesTheCurrents: the ceiling fan's OnOff powers the motor
@@ -79,17 +80,31 @@ func TestFanOnOffGatesTheCurrents(t *testing.T) {
 }
 
 // TestPurifierFanFollowsTheSetting: the air purifier's fan has no OnOff,
-// as chip's fan-no-onoff device TC-FAN-3.5 runs on (TC_FAN_3_5.py:24-25):
-// a PercentSetting written moves PercentCurrent to it (TC_FAN_3_5.py
-// :106-121), which the ceiling fan holds at zero while its OnOff is off.
+// as chip's fan-no-onoff device TC-FAN-3.5 runs on (TC_FAN_3_5.py:24-25).
+// The case writes PercentSetting 50, reads PercentCurrent, sends Step
+// Increase (TC_FAN_3_5.py:114-115) and asserts PercentCurrent grew
+// (:119-121); the ceiling fan holds the currents at zero while its OnOff
+// is off. The test drives the purifier's FanControl server the same way.
 func TestPurifierFanFollowsTheSetting(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := newDemoAirPurifier("purifier")
-	if err := p.ApplyFanSettings(ctx, fandef.Patch{PercentSetting: new(spec.ValueOf(uint8(50)))}); err != nil {
+	d, err := device.NewAirPurifier(ctx, device.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"}, p.declarations()...)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if st := p.FanState(ctx); st.PercentCurrent != 50 {
-		t.Errorf("PercentCurrent %d after PercentSetting 50, want 50", st.PercentCurrent)
+	srv := d.Server(fandef.ClusterID)
+	if _, err := srv.MatterWrite(ctx, fandef.AttrPercentSetting, uint64(50)); err != nil {
+		t.Fatalf("PercentSetting 50: %v", err)
+	}
+	before := p.FanState(ctx).PercentCurrent
+	if before != 50 {
+		t.Errorf("PercentCurrent %d after PercentSetting 50, want 50", before)
+	}
+	if _, err := srv.MatterInvoke(ctx, fandef.CmdStep, fandef.StepRequest{Direction: fandef.StepDirectionIncrease}); err != nil {
+		t.Fatalf("Step Increase: %v", err)
+	}
+	if after := p.FanState(ctx).PercentCurrent; after <= before {
+		t.Errorf("PercentCurrent %d after Step Increase from %d, want greater", after, before)
 	}
 }

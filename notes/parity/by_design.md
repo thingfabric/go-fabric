@@ -6882,6 +6882,21 @@ detections nor re-checks ObjectCountConfig: chip's
 `SetAmbientContextTypeSupported` checks the list, copies it and notifies
 (`:190-203`) (R2-C2-fsm-1458).
 
+ObjectCount idles at 0 although the model constrains it to at least 1:
+matter.js's model pairs `constraint: "min 1"` with `default: 0`
+(`ambient-context-sensing.element.ts:57-58` at `effbe2151`, `parity/schema.json`
+alike), and with no server logic there (`AmbientContextSensingServer.ts:14`,
+the empty subclass) connectedhomeip decides. At `043d5633` chip's cluster
+starts the count at 0 (`AmbientContextSensingCluster.h:166`), its
+`SetObjectCount` refuses a count below 1 (`AmbientContextSensingCluster.cpp:393`),
+so the minimum applies to a count being reported, and the count returns to 0
+when the hold time ends (`:832-835`). The server holds the same: the count
+starts at its zero value and expiry resets it (`cluster/sensing/ambient.go`,
+the hold-time timer). TC-ACS-2.1 step 9 requires at least 1 on a sensor
+nothing has counted on (`TC_ACS_2_1.py:308-309`), a step chip's CI skips
+because its subject does not serve the attribute (:310-311); the family table
+classes it as a case defect (`internal/chiptool/families_table_test.go`, ACS).
+
 ### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`
 
 matter.js's `TlsCertificateManagementServer.ts:14` at `862ad75f` is the
