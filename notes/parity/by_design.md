@@ -860,6 +860,37 @@ IPv4 (chip-tool and the ecosystems do), and the log names the degraded
 state; an all-or-nothing start would turn a host misconfiguration into a
 silent absence from the network.
 
+### BD-mDNS-Close-Goodbye — Responder.Close says goodbye to every service
+
+matter.js `MdnsServer.close()` stops answering and announcing without a
+goodbye of its own (`packages/protocol/src/mdns/MdnsServer.ts:431-452` at
+`effbe2151`); the goodbye of a service is its registration's `withdraw()`,
+which the advertisement calls when it closes
+(`packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:109-116`,
+`:147-149`). `mdns.Responder.Close` withdraws every service itself — one
+goodbye per interface — before the sockets close (`mdns/responder.go`
+`Close`, `publishEverywhereLocked(nil, false)`); a goodbye that fails then
+logs at Debug, as matter.js logs a miss while closing
+(`InterfaceResponder.ts:309`, `:714-721`; U6 F4). Reasoning: the Responder
+is the module's public advertiser and has no advertisement layer above it
+that is certain to withdraw first, so a Close without goodbyes would leave
+peers with records until their TTL (RFC 6762 §10.1); for a host that
+withdraws first the wire is the same.
+
+### BD-mDNS-Send-JoinedFailures — one joined error for the failures of a send
+
+matter.js's `MdnsSocket.send` reports the first failure of a message and
+logs every further one at debug
+(`packages/general/src/net/dns-sd/MdnsSocket.ts:133-134`, `:400-413` at
+`effbe2151`). Go joins the failures of the address families and datagrams
+of one send into one error (`mdns/socket.go:372`, `mdns/answer.go:683`)
+that the one log line carries; callers act on the reach, not on the error.
+The `MdnsSocketTest.ts` cases on the first failure carried are `left`
+rows of the test register under this entry. Reasoning: `errors.Join` is
+the Go idiom for it and loses nothing — the reach, which decides
+behaviour, is combined as in matter.js; the extra debug lines have no Go
+counterpart to mirror.
+
 ### BD-Matter-AESCCMMatterOnly — AES-CCM with Matter's parameters only, and no AES-CMAC
 
 matter.js's crypto offers AES-CCM with a configurable tag length and L (an

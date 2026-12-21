@@ -307,7 +307,7 @@ const testparityPlannedRatchet = 2
 // MdnsServerTest.ts lose their ported and left cases: 187 ported, 876 missing.
 const (
 	testparityPortedRatchet  = 187
-	testparityMissingRatchet = 876
+	testparityMissingRatchet = 868
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -442,7 +442,7 @@ const (
 // Certification wave U6 (protocol): BlenoBleServerTest.ts 1 (by-design),
 // ExchangeManagerTest.ts 2 and MdnsServerTest.ts 5 (js-runtime-only),
 // MdnsServerTest.ts 11 (by-design): 873.
-const testparityLeftRatchet = 873
+const testparityLeftRatchet = 875
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by
