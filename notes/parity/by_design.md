@@ -2293,8 +2293,16 @@ designator, ConstraintError above 32 characters, the oldest entry's
 timestamps on Success. `core.DiagnosticLogs` mirrors it line by line
 with two differences: `EndLogCollection` is called once at the end of
 the transfer where chip calls it twice (`BDXDiagnosticLogsProvider.cpp:194`,
-`:282`), and the one DLOG case stays manual because the automated
-`TC_DLOG_2_1.py` exists only after the pinned image. Report AQ.
+`:282`), and the one DLOG case was manual until the automated
+`TC_DLOG_2_1.py` arrived with the harness pin `043d5633`. Report AQ.
+RetrieveLogsRequest's Intent and RequestedProtocol are the server's to
+judge (`script/clustergen/relaxed.go`): a value outside the enum answers
+INVALID_COMMAND as chip's handler does (`DiagnosticLogsCluster.cpp:194-197`
+at `043d5633`, which `TC_DLOG_2_1.py:387-390`, `:396-397` expect), where
+matter.js's generic invoke gate answers an undefined enum value with
+CONSTRAINT_ERROR (`packages/node/src/node/integration/ProtocolService.ts:684-691`
+at `effbe2151`); the designator keeps the model's constraint, so one over
+32 characters stays CONSTRAINT_ERROR (`TC_DLOG_2_1.py:416-418`).
 
 By design (ADR 0021). The second EndLogCollection is a chip quirk with
 no observable effect; the pin moves on its own schedule.
