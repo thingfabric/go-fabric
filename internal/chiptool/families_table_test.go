@@ -593,11 +593,9 @@ var chipFamilies = []family{
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities (per-device credentials); no PDC, the case skips itself", true},
 			"4.29": {classNotSupported, "TC-CNET-4.29 verifies ConnectNetwork with per-device credentials; no PDC, the case skips itself", true},
 			// 4.11.provisional is the Python TC-CNET-4.11 under its chip
-			// 043d5633 name. The YAML 4.11 beside it (Test_TC_CNET_4_11.yaml,
-			// PICS CNET.S.F00, true here) keeps the Python case's row until
-			// it is read: whether it needs a second access point too is not
-			// verified.
-			"4.11":             {classHarness, "TC-CNET-4.11 at chip 6170af84 (Python) moved the DUT between two real access points and switched the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch. At 043d5633 that case is 4.11.provisional and 4.11 is Test_TC_CNET_4_11.yaml, not yet read for this row (unverified that it needs the second access point too)", false},
+			// 043d5633 name; the YAML 4.11 beside it needs the second access
+			// point as well (Fable read 2026-12-21).
+			"4.11":             {classHarness, "TC-CNET-4.11 at chip 043d5633 is Test_TC_CNET_4_11.yaml (PICS CNET.S.F00, :23-24; listed manual in src/app/tests/suites/manualTests.json:70; 'temporarily available until the automated Python test is reliable', :15-17). It moves the DUT to a second real access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, :32-40): ConnectNetwork to it must succeed (step 7, :163-182) and Networks must show it Connected (steps 9, 19, 22, :199-213, :373-387, :411-423), with the TH host's own Wi-Fi switched by operator prompt (steps 8, 12 & 13, 18, :184-197, :246-272, :358-371); the simulated driver has no second network and the harness host no Wi-Fi to switch. The Python case of chip 6170af84 is 4.11.provisional", false},
 			"4.11.provisional": {classHarness, "TC-CNET-4.11.provisional moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11_provisional.py:1118-1134 at 043d5633, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 		},
 		args: map[string][]string{
