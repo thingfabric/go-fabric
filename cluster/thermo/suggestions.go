@@ -117,9 +117,9 @@ type suggestions struct {
 	// controller's suggestion command's, the host's handler context among
 	// them (node.Config.HandlerContext, issue 810), so a suggestion that
 	// takes effect later does not reach the Sink context-less; a host
-	// setter's entered context for one it scheduled; the background
-	// context (no request behind it) for one a time change or the Matter
-	// time's attach scheduled.
+	// setter's entered context for one it scheduled, ReevaluateSuggestions'
+	// included; the no-request context for the one the first or a
+	// reassembling SetEndpoint scheduled.
 	timerCtx context.Context
 	// pending marks a re-evaluation scheduled (scheduleSuggestionReevaluation)
 	// that has not started: a re-evaluation already running read the Matter
@@ -344,7 +344,7 @@ func (s *ThermostatServer) ReevaluateSuggestions(ctx context.Context) error {
 	if s.features&tdef.FeatureThermostatSuggestions == 0 {
 		return fmt.Errorf("%w: thermo: ReevaluateSuggestions without the ThermostatSuggestions feature", specserver.ErrNotServed)
 	}
-	s.scheduleSuggestionReevaluation(hostcall.Enter(ctx))
+	s.scheduleSuggestionReevaluation(ctx) // enters ctx itself
 	return nil
 }
 

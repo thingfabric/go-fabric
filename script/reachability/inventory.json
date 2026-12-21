@@ -26269,7 +26269,7 @@
       "identifier": "TestBLERearmInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 626
+      "line": 627
     },
     {
       "package": "controller/commissioner",
@@ -26297,7 +26297,7 @@
       "identifier": "TestChannelDropFallback",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 576
+      "line": 577
     },
     {
       "package": "controller/commissioner",
@@ -26535,7 +26535,7 @@
       "identifier": "TestDecodeNetworksReadsAReportedValueByShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 660
+      "line": 661
     },
     {
       "package": "controller/commissioner",
@@ -26689,7 +26689,7 @@
       "identifier": "TestFlowRearmsBeforeNetworkStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 608
+      "line": 609
     },
     {
       "package": "controller/commissioner",
@@ -26766,7 +26766,7 @@
       "identifier": "TestNetworkStepsRegistration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 545
+      "line": 546
     },
     {
       "package": "controller/commissioner",
@@ -26780,21 +26780,21 @@
       "identifier": "TestNetworkThreadFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 446
+      "line": 447
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadScanComparesDataset",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 366
+      "line": 367
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestNetworkThreadScanDatasetWithoutExtPANID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 427
+      "line": 428
     },
     {
       "package": "controller/commissioner",
@@ -27060,7 +27060,7 @@
       "identifier": "TestResolveThreadNetworkName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 486
+      "line": 487
     },
     {
       "package": "controller/commissioner",
@@ -27249,7 +27249,7 @@
       "identifier": "TestValidateNetwork",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 516
+      "line": 517
     },
     {
       "package": "controller/commissioner",

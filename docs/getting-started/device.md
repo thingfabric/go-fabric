@@ -600,7 +600,9 @@ counts as synchronised once it reads 2025-01-01 or later; before that
 AddThermostatSuggestion answers INVALID_IN_STATE. A host with its own
 time source sets `thermo.ThermostatConfig.SuggestionTime` and calls
 `ThermostatServer.ReevaluateSuggestions` whenever that source becomes
-synchronised or moves.
+synchronised or moves; a host on the default clock calls it when it steps
+the host clock, since a step otherwise shows only at the next timer or
+command.
 Other device-side timestamps (event EpochTimestamp, ResourceMonitoring's
 LastChangedTime, DiagnosticLogs, the energy servers) still read the host
 clock ([issue 445](https://github.com/thingfabric/go-fabric/issues/445)).
