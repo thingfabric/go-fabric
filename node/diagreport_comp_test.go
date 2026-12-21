@@ -32,7 +32,7 @@ import (
 
 // subscribeParts subscribes p to every endpoint's PartsList — a path
 // without an endpoint, the shape that receives a new endpoint by report.
-func subscribeParts(t *testing.T, p *fabrictest.Pair) {
+func subscribeParts(t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
 	t.Helper()
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{{Cluster: descdef.ClusterID, Attribute: descdef.AttrPartsList, HasCluster: true, HasAttribute: true}},
@@ -43,6 +43,7 @@ func subscribeParts(t *testing.T, p *fabrictest.Pair) {
 		t.Fatal(err)
 	}
 	t.Cleanup(sub.Close)
+	awaitRecorded(t, site, p.Device, sub.ID())
 }
 
 func lamp(t *testing.T, key string) node.Endpoint {
@@ -99,7 +100,7 @@ func TestNodeCompositionDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	ai, bi := fabricIndexOf(t, a), fabricIndexOf(t, b)
-	subscribeParts(t, a)
+	subscribeParts(t, site, a)
 	if r, err := a.Device.Node().DiagnoseComposition(ctx); err != nil || changed(r) {
 		t.Fatalf("before any change: %v, %+v", err, r)
 	}
@@ -144,7 +145,7 @@ func TestNodeCompositionDelivery(t *testing.T) {
 		t.Fatalf("uses %+v: want fabric A's read of %d only", r.Composition.Uses, ep2)
 	}
 	// B subscribes now: its priming report delivers the change.
-	subscribeParts(t, b)
+	subscribeParts(t, site, b)
 	r = awaitComposition(t, site, a.Device, "fabric B's priming", func(r *diagreport.Report) bool {
 		return deliveryOf(r, bi).State == diagreport.DeliveryDelivered
 	})
@@ -161,7 +162,7 @@ func TestNodeCompositionDelivery(t *testing.T) {
 func TestNodeCompositionStaleEndpointUse(t *testing.T) {
 	site, a, _, _, ep := lampPair(t)
 	ctx := parityCtx(t)
-	subscribeParts(t, a)
+	subscribeParts(t, site, a)
 	if err := a.Device.Act(func(n *node.Node) error {
 		return n.Aggregator().Remove(context.Background(), endpoint.StringKey("lamp"))
 	}); err != nil {
@@ -185,7 +186,7 @@ func TestNodeCompositionStaleEndpointUse(t *testing.T) {
 }
 
 // subscribePaths subscribes p to paths.
-func subscribePaths(t *testing.T, p *fabrictest.Pair, paths ...im.ConcreteAttributePath) {
+func subscribePaths(t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, paths ...im.ConcreteAttributePath) {
 	t.Helper()
 	sub, err := fabrictest.Subscribe(parityCtx(t), p, interaction.SubscribeRequest{
 		Attributes:       paths,
@@ -196,6 +197,7 @@ func subscribePaths(t *testing.T, p *fabrictest.Pair, paths ...im.ConcreteAttrib
 		t.Fatal(err)
 	}
 	t.Cleanup(sub.Close)
+	awaitRecorded(t, site, p.Device, sub.ID())
 }
 
 // TestNodeCompositionDeliveryNeedsThePartsList: a subscription whose
@@ -205,7 +207,7 @@ func subscribePaths(t *testing.T, p *fabrictest.Pair, paths ...im.ConcreteAttrib
 func TestNodeCompositionDeliveryNeedsThePartsList(t *testing.T) {
 	site, a, _, _, _ := lampPair(t)
 	ai := fabricIndexOf(t, a)
-	subscribePaths(t, a, im.ConcreteAttributePath{Cluster: onoffdef.ClusterID, HasCluster: true})
+	subscribePaths(t, site, a, im.ConcreteAttributePath{Cluster: onoffdef.ClusterID, HasCluster: true})
 	if err := a.Device.Act(func(n *node.Node) error { return n.Aggregator().Add(context.Background(), lamp(t, "lamp2")) }); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +215,7 @@ func TestNodeCompositionDeliveryNeedsThePartsList(t *testing.T) {
 	if d := deliveryOf(r, ai); d.State != diagreport.DeliveryNoSubscription || d.Subscriptions != 0 || !d.Wildcard {
 		t.Fatalf("fabric A %+v, want no subscription that carries a PartsList (one wildcard)", d)
 	}
-	subscribePaths(t, a, attrPath(0, descdef.ClusterID, descdef.AttrPartsList))
+	subscribePaths(t, site, a, attrPath(0, descdef.ClusterID, descdef.AttrPartsList))
 	r = awaitComposition(t, site, a.Device, "the priming", func(r *diagreport.Report) bool {
 		return deliveryOf(r, ai).State == diagreport.DeliveryDelivered
 	})

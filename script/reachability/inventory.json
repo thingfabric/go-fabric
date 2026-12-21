@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29531,
+    "total_exported": 29532,
     "reachable": 22748,
-    "whitelisted": 6764,
+    "whitelisted": 6765,
     "unreachable": 19
   },
   "by_package": [
@@ -39627,21 +39627,21 @@
       "identifier": "CommandBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 199
+      "line": 212
     },
     {
       "package": "node",
       "identifier": "CommandSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 195
+      "line": 208
     },
     {
       "package": "node",
       "identifier": "CommandWatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 213
+      "line": 226
     },
     {
       "package": "node",
@@ -39676,7 +39676,7 @@
       "identifier": "CompositionSignal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 205
+      "line": 218
     },
     {
       "package": "node",
@@ -39914,7 +39914,7 @@
       "identifier": "HoldCommandQueue",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 188
+      "line": 201
     },
     {
       "package": "node",
@@ -40187,7 +40187,7 @@
       "identifier": "ReachEvicted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 179
+      "line": 192
     },
     {
       "package": "node",
@@ -40201,7 +40201,7 @@
       "identifier": "ReachSessionClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 184
+      "line": 197
     },
     {
       "package": "node",
@@ -40327,7 +40327,7 @@
       "identifier": "SettleOTAReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/export_test.go",
-      "line": 209
+      "line": 222
     },
     {
       "package": "node",
@@ -40356,6 +40356,13 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/facade.go",
       "line": 59
+    },
+    {
+      "package": "node",
+      "identifier": "SubscriptionRecorded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/export_test.go",
+      "line": 181
     },
     {
       "package": "node",

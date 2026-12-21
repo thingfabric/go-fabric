@@ -56,6 +56,17 @@ func awaitReachReport(t *testing.T, site *fabrictest.Site, dev *fabrictest.Devic
 	return got
 }
 
+// awaitRecorded waits until dev's recorders hold subscription id: the
+// controller has the SubscribeResponse before the device records it.
+func awaitRecorded(t *testing.T, site *fabrictest.Site, dev *fabrictest.Device, id uint32) {
+	t.Helper()
+	if err := site.Eventually(parityCtx(t), "the recorded subscription", func() bool {
+		return node.SubscriptionRecorded(dev.Node(), id)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // wantReachCode holds r's code to want — or to host-no-ipv6 on a host the
 // report finds without IPv6, which outranks every network verdict.
 func wantReachCode(t *testing.T, r *diagreport.Report, want diagreport.Code) {
@@ -158,6 +169,7 @@ func TestNodeReachabilitySubscriptionLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(sub.Close)
+	awaitRecorded(t, site, dev, sub.ID())
 	live, err := dev.Node().DiagnoseReachability(ctx, fi)
 	if err != nil {
 		t.Fatal(err)

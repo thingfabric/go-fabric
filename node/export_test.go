@@ -175,6 +175,19 @@ func PairLog(n *Node, msg string) { n.logger.Debug(msg) }
 // the node's own responder does.
 func ReachMDNSEvent(n *Node, e mdns.ResponderEvent) { n.reachRec.mdnsEvent(e) }
 
+// SubscriptionRecorded reports whether the reachability and the
+// composition recorder hold subscription id. The device records it once
+// its SubscribeResponse went out, so the subscriber may know it earlier.
+func SubscriptionRecorded(n *Node, id uint32) bool {
+	n.reachRec.mu.Lock()
+	_, reach := n.reachRec.subs[id]
+	n.reachRec.mu.Unlock()
+	n.compRec.mu.Lock()
+	defer n.compRec.mu.Unlock()
+	_, comp := n.compRec.subs[id]
+	return reach && comp
+}
+
 // ReachEvicted hands the reachability recorder a session table eviction.
 func ReachEvicted(n *Node, id datatype.SessionID, cause operational.EvictionCause) {
 	n.reachRec.evicted(id, cause)
