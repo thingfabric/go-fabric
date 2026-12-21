@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12025,
+  "entry_points": 12026,
   "initializers": 412,
   "entry_packages": [
     ".",
@@ -329,8 +329,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29371,
-    "reachable": 22671,
+    "total_exported": 29369,
+    "reachable": 22669,
     "whitelisted": 6681,
     "unreachable": 19
   },
@@ -29895,7 +29895,7 @@
       "identifier": "TestEveryKitServerHasItsHostDecided",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 379
+      "line": 381
     },
     {
       "package": "device",
@@ -29986,7 +29986,7 @@
       "identifier": "TestHostIsTheKitServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/host_methods_test.go",
-      "line": 417
+      "line": 419
     },
     {
       "package": "device",
@@ -32989,7 +32989,7 @@
       "identifier": "TestDemoThermostatServesSuggestions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/thermostat_suggestions_test.go",
-      "line": 24
+      "line": 23
     },
     {
       "package": "examples/reference-bridge",

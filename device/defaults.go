@@ -493,9 +493,9 @@ const coverMoveStep = 950 * time.Millisecond
 // (thermostatdef.Declare) is told every change it admits. An Initial that
 // sets TemperatureSetpointHold or ThermostatRunningState serves it
 // (thermo.ThermostatConfig takes both by their attribute names). With
-// ThermostatSuggestions the server reads the node's Matter time, the
-// root TimeSynchronization's UTC, which the node hands it as the device
-// joins the topology (thermo.ThermostatServer.AttachMatterTime).
+// ThermostatSuggestions the server judges them on the device's clock,
+// trusted from 2025 on (thermo.ThermostatConfig.SuggestionTime nil), as
+// matter.js's default does.
 func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// The element's defaults: the absolute limits 7 / 30 °C (heat) and
 	// 16 / 32 °C (cool), the occupied setpoints 20 and 26 °C (matter.js
