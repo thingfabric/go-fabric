@@ -301,9 +301,14 @@ const testparityPlannedRatchet = 3
 // missing; OtaTest.ts, ColorControlServerTest.ts, LevelControlServerTest.ts,
 // GroupKeyManagementServerTest.ts and IdentifyServerTest.ts lose their ported
 // and left cases: 185 ported, 1041 missing.
+// Certification wave U4 (U5 findings): IdentifyServerTest.ts ported (the
+// close before the start commits), LevelControlServerTest.ts's off() once
+// and two ExecuteIfOff speaker cases ported and its five hardware-feedback
+// cases left by-design (BD-Matter-Transitions-NoFeedbackWait): 186 ported,
+// 1032 missing.
 const (
-	testparityPortedRatchet  = 185
-	testparityMissingRatchet = 1041
+	testparityPortedRatchet  = 186
+	testparityMissingRatchet = 1032
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -435,7 +440,11 @@ const (
 // LevelControlServerTest.ts 2, OtaTest.ts 2 and SecretLoggingTest.ts 1
 // (js-runtime-only), IdentifyServerTest.ts 2 (by-design,
 // BD-Matter-Identify-TriggerEffectEverywhere): 854.
-const testparityLeftRatchet = 854
+// Certification wave U4 (U5 findings): LevelControlServerTest.ts's five
+// hardware-feedback cases (by-design, BD-Matter-Transitions-NoFeedbackWait;
+// ColorControlServerTest.ts's waiting case moves from js-runtime-only to the
+// same entry, no count change): 859.
+const testparityLeftRatchet = 859
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

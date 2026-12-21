@@ -66,6 +66,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster/core.Identify`: `Close` while an Identify command or IdentifyTime write is still in the host's `MatterIdentify` now tells the host to stop once that call returns; it reported no stop and left the host identifying. `Close` and `MatterClose` report a stop iff the host was told a start and no stop since, as matter.js's `awaitsStop`.
+- `cluster/levelcontrol`: an ExecuteIfOff override is honoured on a LevelControl without the Lighting and OnOff features beside an On/Off cluster (a speaker); it was masked out and the command ignored while off. Only CoupleColorTempToLevel needs Lighting.
+- `cluster/levelcontrol`: a "with On/Off" command applied at once to the minimum level calls the host's `OnOff.SetOnOff(false)` once; it called it twice when the host left OnOff on (a device that reports the switch by feedback).
 - `controller/link`: `PlanRemoval` dropped no grant at all, and `Evaluate` reported no `Orphan`, while any other link of the source toward the same node was `Missing`; a drop is now judged per pair against the coverage before it — refused only when it uncovers a link that was covered, so a grant a covered link rests on still stays.
 - FanControl's default Step (no host `Stepper`): an Increase from SpeedSetting 0 without LowestOff goes to 1; it went to 2 (TC-FAN-3.5.provisional).
 - The OTA provider lets a requestor read only the image it was offered and releases the BDX scope when the attempt ends; a query cancels a transfer left without an attempt.

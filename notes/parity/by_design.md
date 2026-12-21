@@ -3459,6 +3459,39 @@ stored and the command answers SUCCESS — the device accepted the command
 and reported what it did. Recorded because issue #66 assumed matter.js
 stops the transition; it does not.
 
+### BD-Matter-Transitions-NoFeedbackWait — a transition that reached its target ends after its step, without waiting for the device's feedback
+
+matter.js's `Transitions` finishes a transition whose timer step reached the
+target only once the committed state equals the target
+(`packages/node/src/behavior/Transitions.ts:823-854` `settleReachedTargets`,
+`:835-836`, at `effbe2151`); otherwise it sets `awaitingFeedback` (`:847`),
+takes no more steps (`:662-665`), stops the timer and reports RemainingTime 0
+(`:463-474`, `:487-492`, `:851-853`), and keeps the transition active until a
+write from outside the timer sets the exact target (`#instrumentProperty`
+`:946-956` → `finish` `:497-505`, which emits the held quiet value `:503` and
+runs `onEnd` `:504`) or a command, stop, cancel or finish ends it — usage
+mode 4 of the class doc (`:73-82`, an `applyUpdates` override that sends the
+steps to hardware). The module's engine does not observe the attribute: a
+transition that reached its target ends after the step's Apply — settled,
+`OnEnd` run, RemainingTime 0 — whatever the host's state then holds, and a
+value someone else writes is not noticed until the next step
+(`cluster/transition/transition.go:53-59`); every step already goes to the
+host (`cluster/levelcontrol/transitions.go` `applyLevel` →
+`LevelSource.MoveToLevel`), so the module is always in matter.js's mode 4,
+without its wait. Both report RemainingTime 0 once the last step is out;
+matter.js withholds the end-of-transition value report and `onEnd` until the
+state holds the target and keeps the transition visible to Stop and a new
+command, the module emits the end report at once with the value the host
+holds, and the host's own change notification reports the final value
+afterwards. Pinned by the testparity register: the five cases of
+`LevelControlServerTest.ts:414-511` "LevelControl with hardware feedback"
+and ColorControlServerTest.ts "sends nothing more for a property that waits
+while another one still moves", left by-design. The host owns the value and
+reports its changes through its notifier, so the module does not keep a
+second, waiting copy of a transition whose end only the device knows.
+Retire when a host needs the end report tied to device feedback; the engine
+then observes the property's `contract.AttributeChangeNotifier` changes.
+
 ### BD-Matter-ColorControl-DeviceSetConverts — `Set` converts the other modes as `switchColorMode` does, without its stop
 
 On a mode change `Set` runs the port of `switchColorMode`

@@ -405,7 +405,7 @@ func speaker(t *testing.T, o *notifyingOnOff, onLevel *uint8) *levelcontrol.Serv
 
 // TestParityMatterJS_LevelControlWithoutTheOnOffFeature ports cases of
 // describe "LevelControl options without the OnOff feature"
-// (LevelControlServerTest.ts:829-976 at effbe2151).
+// (LevelControlServerTest.ts:829-975 at effbe2151).
 func TestParityMatterJS_LevelControlWithoutTheOnOffFeature(t *testing.T) {
 	t.Run("executes MoveToLevel while the On/Off cluster of the endpoint is on", func(t *testing.T) {
 		srv := speaker(t, &notifyingOnOff{on: true}, nil)
@@ -432,11 +432,92 @@ func TestParityMatterJS_LevelControlWithoutTheOnOffFeature(t *testing.T) {
 			}
 		})
 	})
+	// ExecuteIfOff is honoured without the OO feature: the gate follows the
+	// On/Off cluster's presence (LevelControlServer.ts:846-863 at
+	// effbe2151).
+	executeIfOff := lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff)
+	t.Run("executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off", func(t *testing.T) {
+		srv := speaker(t, &notifyingOnOff{}, nil)
+		wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+			Level: 100, TransitionTime: nullable(u16(0)), OptionsMask: executeIfOff, OptionsOverride: executeIfOff,
+		})
+		if l := level(t, srv); l != 100 {
+			t.Errorf("CurrentLevel %d, want 100", l)
+		}
+	})
+	t.Run("ignores Move, Step and Stop while the On/Off cluster of the endpoint is off", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			srv := speaker(t, &notifyingOnOff{}, nil)
+			wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+				Level: 200, TransitionTime: nullable(u16(0)), OptionsMask: executeIfOff, OptionsOverride: executeIfOff,
+			})
+			wantInvoke(t, srv, lvldef.CmdStep, lvldef.StepRequest{StepMode: lvldef.StepModeDown, StepSize: 50, TransitionTime: nullable(u16(0))})
+			wantInvoke(t, srv, lvldef.CmdMove, lvldef.MoveRequest{MoveMode: lvldef.MoveModeDown, Rate: spec.NullOf[uint8]()})
+			if l := level(t, srv); l != 200 {
+				t.Fatalf("CurrentLevel %d after Step and Move while off, want 200", l)
+			}
+			wantInvoke(t, srv, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{
+				Level: 100, TransitionTime: nullable(u16(100)), OptionsMask: executeIfOff, OptionsOverride: executeIfOff,
+			})
+			wantInvoke(t, srv, lvldef.CmdStop, lvldef.StopRequest{})
+			sleep(11 * time.Second)
+			if l := level(t, srv); l != 100 {
+				t.Errorf("CurrentLevel %d after the Stop while off, want 100: the Stop was not ignored", l)
+			}
+		})
+	})
+}
+
+// feedbackOnOff is an On/Off cluster whose off() leaves OnOff to hardware
+// feedback: SetOnOff(false) is counted and OnOff stays true (matter.js
+// FeedbackOnOffServer, LevelControlServerTest.ts:785-815 at effbe2151).
+type feedbackOnOff struct {
+	mu   sync.Mutex
+	offs int
+}
+
+func (*feedbackOnOff) OnOff() bool { return true }
+
+func (f *feedbackOnOff) SetOnOff(_ context.Context, on bool) error {
+	if !on {
+		f.mu.Lock()
+		f.offs++
+		f.mu.Unlock()
+	}
+	return nil
+}
+
+func (f *feedbackOnOff) offCalls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.offs
+}
+
+// TestParityMatterJS_LevelControlOffOnce ports "calls an off() override
+// that leaves OnOff unchanged once" of describe "LevelControl coupling of
+// the On/Off cluster" (LevelControlServerTest.ts:785-815 at effbe2151):
+// a MoveToLevelWithOnOff to the minimum, applied at once, calls the
+// host's SetOnOff(false) once though OnOff stays true
+// (LevelControlServer.ts:744-757).
+func TestParityMatterJS_LevelControlOffOnce(t *testing.T) {
+	t.Run("calls an off() override that leaves OnOff unchanged once", func(t *testing.T) {
+		o := &feedbackOnOff{}
+		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: u8(10), ManageTransitions: true, OnOff: o,
+		}))
+		wantInvoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelRequest{Level: 1, TransitionTime: nullable(u16(0))})
+		if n := o.offCalls(); n != 1 {
+			t.Errorf("off() called %d times, want 1", n)
+		}
+		if l := level(t, srv); l != 1 {
+			t.Errorf("CurrentLevel %d, want 1", l)
+		}
+	})
 }
 
 // TestParityMatterJS_LevelControlNullCurrentLevel ports the null
 // CurrentLevel cases of describe "LevelControl step, move and startup"
-// (LevelControlServerTest.ts:1096-1450 at effbe2151) on dimmableLight()
+// (LevelControlServerTest.ts:1096-1484 at effbe2151) on dimmableLight()
 // (:1099-1116), options {}. Only the naming case compares the error's
 // text (the local error; an IM status response carries the status alone).
 func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
