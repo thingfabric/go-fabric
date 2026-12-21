@@ -57,7 +57,7 @@ Classified, by area (the units of the wave plan; each "gap" closed in this lift)
 - 7d45b4db6 (#5103) no ADD after a failed versioned REPLACE — **gap**, client and server (an empty WriteRequest answers FAILURE; connectedhomeip answers the same, `WriteHandler.cpp:228`, `:124-127`).
 - 902e4bdc7 (#5095) SUCCESS attribute status in reports — **gap**, closed in `client/interaction`.
 - 86c0a8427 (#5113) the removed ACL entry of the writing fabric — **have it** (the old list is fabric-scoped already).
-- 8f562cda9 (#5070) group state only from committed state — **have it** structurally, with one **gap** closed: KeySetWrite disables the MAX_64BIT_TIME slots before its checks. Open: whether matter.js's comparison applies to the wire value at all (`matter_behaviour_findings.md`, GKM-MAX64).
+- 8f562cda9 (#5070) group state only from committed state — **have it** structurally, with one **gap** closed: KeySetWrite disables the MAX_64BIT_TIME slots before its checks. matter.js's comparison does not hold for the wire value (it compares after the epoch offset is added); Go keeps the rule on the wire value, owner decision 2026-12-21, `by_design.md` `BD-Matter-GKM-MaxEpochStartDisablesSlot`.
 
 ### Device side
 
