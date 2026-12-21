@@ -230,7 +230,10 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 // before the budget (:512-519). A disabled first slot is INVALID_COMMAND
 // ("EpochKey0 and EpochStartTime0 must be set", :461-463) and stores
 // nothing; a disabled slot 1 or 2 is an absent slot, so a null key beside
-// it is accepted and a slot 2 that needs slot 1 is refused.
+// it is accepted and a slot 2 that needs slot 1 is refused. The order is
+// that of matter.js's handler and unit test, which pass the raw sentinel;
+// on the wire matter.js's decode adds the epoch offset and the rule never
+// holds (BD-Matter-GKM-MaxEpochStartDisablesSlot).
 func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 	t.Parallel()
 	const max64 = uint64(0xFFFFFFFFFFFFFFFF)
