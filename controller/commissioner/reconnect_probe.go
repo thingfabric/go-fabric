@@ -154,6 +154,16 @@ func (r *deviceNetworkReport) summary() string {
 	return "the device reports " + strings.Join(parts, ", ")
 }
 
+// state is the report as data (StepData.Reconnect).
+func (r *deviceNetworkReport) state() *ReconnectState {
+	s := &ReconnectState{ThreadRole: deref(r.threadRole), ThreadChannel: r.channel, Connected: r.connected}
+	if r.interfacesKnown {
+		n := len(r.routable)
+		s.RoutableAddresses, s.MeshLocalAddresses = &n, r.meshLocalCount
+	}
+	return s
+}
+
 func addrList(addrs []netip.Addr) string {
 	s := make([]string, len(addrs))
 	for i, a := range addrs {

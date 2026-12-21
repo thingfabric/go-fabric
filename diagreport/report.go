@@ -452,6 +452,15 @@ type StepData struct {
 	ScanStatus  *uint8 `json:"scan_status,omitempty"`
 	ScanResults *int   `json:"scan_results,omitempty"`
 	ScanMatched *bool  `json:"scan_matched,omitempty"`
+	// DatasetChannel, ScanExtPANIDMatched and ScanChannels compare a
+	// Thread scan with the dataset to be provisioned: the dataset's
+	// channel, whether a scan result carries the dataset's Extended PAN
+	// ID, and the channels those results are on. ScanMatched compares the
+	// network name only. The dataset's network found on another channel
+	// is a stale dataset (a hint, not a verdict).
+	DatasetChannel      *uint16  `json:"dataset_channel,omitempty"`
+	ScanExtPANIDMatched *bool    `json:"scan_ext_pan_id_matched,omitempty"`
+	ScanChannels        []uint16 `json:"scan_channels,omitempty"`
 	// NOCCommand and NOCStatus are an OperationalCredentials response's
 	// command and StatusCode.
 	NOCCommand string `json:"noc_command,omitempty"`
@@ -465,6 +474,27 @@ type StepData struct {
 	// ReconnectProbe is the device's network state the operational
 	// reconnect read over the commissioning session.
 	ReconnectProbe string `json:"reconnect_probe,omitempty"`
+	// Reconnect is the same state as data.
+	Reconnect *ReconnectState `json:"reconnect,omitempty"`
+}
+
+// ReconnectState is the device's network state the operational
+// reconnect's probe read last, each field unset when the device did not
+// report it.
+type ReconnectState struct {
+	// ThreadRole is ThreadNetworkDiagnostics RoutingRole by its enum name
+	// ("Leader", "Router", …).
+	ThreadRole    string  `json:"thread_role,omitempty"`
+	ThreadChannel *uint16 `json:"thread_channel,omitempty"`
+	// Connected is whether a network of the root's NetworkCommissioning
+	// is connected.
+	Connected *bool `json:"connected,omitempty"`
+	// RoutableAddresses counts the operational interfaces' addresses the
+	// connection can use (on Thread: off-mesh-routable), nil when the
+	// interfaces were not read; MeshLocalAddresses the Thread mesh-local
+	// ones left out.
+	RoutableAddresses  *int `json:"routable_addresses,omitempty"`
+	MeshLocalAddresses int  `json:"mesh_local_addresses,omitempty"`
 }
 
 // Attestation is the attestation step's verdict.
