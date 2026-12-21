@@ -278,11 +278,13 @@ func TestChipToolBLECases(t *testing.T) {
 			switch c.want {
 			case bleCasePass:
 				if !pass || skipped {
-					// The control tells ours from the environment.
-					clog, _, cready := run(t, c.script+"-control", script, args, control)
+					// The control tells ours from the environment; its own
+					// verdict lines and app tail say why it failed, so a
+					// failing control can be classified from the run.
+					clog, cappLog, cready := run(t, c.script+"-control", script, args, control)
 					_, cpass := parsePython(clog)
-					t.Errorf("%s does not pass on examples/ble-wifi-light (skipped itself: %v; control all-clusters-app-ble: ready %v, pass %v):\n%s\n--- the light ---\n%s",
-						c.id, skipped, cready, cpass, tail(log, 60), tail(appLog, 30))
+					t.Errorf("%s does not pass on examples/ble-wifi-light (skipped itself: %v; control all-clusters-app-ble: ready %v, pass %v):\n--- verdict lines ---\n%s\n--- tail ---\n%s\n--- the light ---\n%s\n--- the control's verdict lines ---\n%s\n--- the control app ---\n%s",
+						c.id, skipped, cready, cpass, verdictLines(log), tail(log, 60), tail(appLog, 30), verdictLines(clog), tail(cappLog, 30))
 				}
 			case bleCaseSkips:
 				if !skipped {
