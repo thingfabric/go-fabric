@@ -160,6 +160,50 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		}
 	})
 
+	// ExchangeManagerTest.ts:451-478 at effbe2151 (groupHeaderWith,
+	// groupDatagramToNode of group-datagrams.ts:164-200): a plain group
+	// header whose cleartext bytes break the fixed-header rules is dropped
+	// as malformed, before any key, and nothing is reported.
+	for _, tc := range []struct {
+		what  string
+		build func(sid datatype.SessionID) []byte
+	}{
+		{"a group message without destination group id", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, nil)[:16]
+			d[0] = d[0]&^0x03 | 0x01
+			return slices.Concat(d, make([]byte, 8), make([]byte, 32))
+		}},
+		{"a group control message", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[3] |= 0x40
+			return d
+		}},
+		{"a group message with an unsupported header version", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[0] = d[0]&0x0f | 1<<4
+			return d
+		}},
+		{"a group message with both destination flags", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[0] |= 0x01
+			return d
+		}},
+	} {
+		t.Run("drops "+tc.what+" unreported before trying any key", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			_, sid := emOpKey(t, st)
+			msg, err := m.Decode(ctx, tc.build(sid))
+			if msg != nil || !errors.Is(err, ErrMalformed) {
+				t.Fatalf("Decode = %+v, %v; want ErrMalformed", msg, err)
+			}
+			var rejected *DecodeError
+			if errors.As(err, &rejected) {
+				t.Fatalf("Decode err = %v is a *DecodeError: the drop would be reported", err)
+			}
+		})
+	}
+
 	t.Run("reports a plain group message with a payload shorter than the MIC as failed authentication", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)
@@ -210,6 +254,98 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 			t.Fatalf("rejection %+v, want group 2 owned by fabric 1: the key was not tried", r)
 		}
 		emWantReport(t, r, TestResultFailedAuth)
+	})
+
+	// ExchangeManagerTest.ts:728-758: a group data message with the R or
+	// the A flag is dropped unreported before the reception window takes
+	// its counter (SessionManager.ts:917-925 at effbe2151).
+	for _, tc := range []struct {
+		flag  string
+		proto message.ProtocolHeader
+	}{
+		{"R", message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: 0x50, ExchangeID: 0x1234}},
+		{"A", message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: 0x1000, Opcode: 0x50, ExchangeID: 0x1234}},
+	} {
+		t.Run("drops a group data message with the "+tc.flag+" flag before it creates a session", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, tc.proto))
+			if msg != nil || err == nil {
+				t.Fatalf("Decode = %+v, %v; want the message dropped", msg, err)
+			}
+			var rejected *DecodeError
+			if errors.As(err, &rejected) {
+				t.Fatalf("Decode err = %v is a *DecodeError: the drop would be reported", err)
+			}
+			if n := emWindows(m); n != 0 {
+				t.Fatalf("%d reception windows, want none", n)
+			}
+		})
+
+		t.Run("does not commit the counter of a group data message with the "+tc.flag+" flag", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			if msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, tc.proto)); msg != nil || err == nil {
+				t.Fatalf("flagged Decode = %+v, %v; want the message dropped", msg, err)
+			}
+			// The same counter without the flag is no replay.
+			msg, err := m.Decode(ctx, emCheckIn(t, st, 1, 0x2000, checkIn))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if msg.Duplicate {
+				t.Fatal("the clean message under the flagged one's counter is a replay: the counter was committed")
+			}
+		})
+	}
+
+	t.Run("sends as the current node ID through an exchange opened before the fabric's node ID changed", func(t *testing.T) {
+		t.Parallel()
+		// ExchangeManagerTest.ts:812-838 at effbe2151: a sender made
+		// before an UpdateNOC with a new node id (store row rewritten,
+		// the node reloading the fabric) sends as the new one, and a
+		// received message names it as the local node.
+		m, st, tr := secureSessionGroupFabric(t)
+		s, err := m.Sender(ctx, 1, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.mu.Lock()
+		rec := st.fabrics[1]
+		rec.NodeID = 2
+		st.fabrics[1] = rec
+		st.mu.Unlock()
+		if err := m.ReloadNodeID(ctx, 1); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.NodeID(); got != 2 {
+			t.Fatalf("Sender.NodeID = %d, want 2", got)
+		}
+		if err := s.Send(ctx, []byte{0x15}, 0x0001, 0x05); err != nil {
+			t.Fatal(err)
+		}
+		msg, err := m.Decode(ctx, tr.last(t).payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if msg.SourceNodeID != 2 || msg.LocalNodeID != 2 {
+			t.Fatalf("source node %d, local node %d; want 2 for both", msg.SourceNodeID, msg.LocalNodeID)
+		}
+	})
+
+	t.Run("re-reads the node id of a stored fabric only", func(t *testing.T) {
+		t.Parallel()
+		m, st, _ := secureSessionGroupFabric(t)
+		if err := m.ReloadNodeID(ctx, 9); !errors.Is(err, ErrNoFabric) {
+			t.Fatalf("ReloadNodeID of an unknown fabric = %v, want ErrNoFabric", err)
+		}
+		readErr := errors.New("store down")
+		st.mu.Lock()
+		st.failGet = readErr
+		st.mu.Unlock()
+		if err := m.ReloadNodeID(ctx, 1); !errors.Is(err, readErr) {
+			t.Fatalf("ReloadNodeID with a failing store = %v, want its error", err)
+		}
 	})
 
 	t.Run("tries the keys of a privacy group message with message extensions", func(t *testing.T) {

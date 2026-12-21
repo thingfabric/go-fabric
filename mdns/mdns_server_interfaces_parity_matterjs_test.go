@@ -130,8 +130,9 @@ func TestMdnsServerHostNameInterfaces(t *testing.T) {
 		if n := len(warnings(logs)); n != 0 {
 			t.Fatalf("%d log lines above debug, want 0", n)
 		}
-		if !slices.Contains(logs.at(slog.LevelDebug), "mdns.responder.multicast_not_sent") {
-			t.Fatalf("debug lines %v, want the failed multicast", logs.at(slog.LevelDebug))
+		// One line, as matter.js's levels are [DEBUG] (MdnsServerTest.ts:3591-3607).
+		if got := logs.at(slog.LevelDebug); !slices.Equal(got, []string{"mdns.responder.multicast_not_sent"}) {
+			t.Fatalf("debug lines %v, want the failed multicast only", got)
 		}
 	})
 	t.Run("announces changed addresses on the broadcast after a refresh and says goodbye to the old ones", func(t *testing.T) {

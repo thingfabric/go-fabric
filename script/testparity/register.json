@@ -922,15 +922,13 @@
         "mdns:TestMdnsSocketIgnoresUnparseableParityMatterJS",
         "mdns:TestMdnsSocketCloseParityMatterJS",
         "mdns:TestMdnsSocketSendingParityMatterJS",
-        "mdns:TestMdnsSocketReachParityMatterJS"
+        "mdns:TestMdnsSocketReachParityMatterJS",
+        "client/discovery:TestSolicitor_SplitQuerySendsEveryDatagram"
       ],
       "missing": [
-        "carries the first failure and logs the later ones at debug level",
         "is some when a later datagram found no address family the socket uses",
-        "is some when the first datagram of a split query left nowhere",
         "is some with a network error when the address lookup for a later datagram fails",
         "is undefined without a named interface",
-        "rejects with the first error when no datagram left on any address family",
         "rejects without a named interface when the address lookup for a later datagram fails"
       ],
       "left": [
@@ -1023,9 +1021,19 @@
           "it": "reports the relevance filter as off while an owner registered all names",
           "class": "by-design",
           "reason": "BD-Matter-MdnsRelevancePreFilter: the statistics line reports the state of the packet pre-filter, which the Go responder does not have"
+        },
+        {
+          "it": "carries the first failure and logs the later ones at debug level",
+          "class": "by-design",
+          "reason": "BD-mDNS-Send-JoinedFailures: the module joins the failures of one send into one error the one log line carries (mdns/socket.go, mdns/answer.go sendLocked); the reach, which decides behaviour, is combined as in matter.js"
+        },
+        {
+          "it": "rejects with the first error when no datagram left on any address family",
+          "class": "by-design",
+          "reason": "BD-mDNS-Send-JoinedFailures: the module joins the failures of one send into one error the one log line carries (mdns/socket.go, mdns/answer.go sendLocked); the reach, which decides behaviour, is combined as in matter.js"
         }
       ],
-      "reason": "Response splitting with additional records spilled into follow-up packets (the responder), query splitting since phase 33 (mdns.PackDNSQueries, MdnsSocket.send and splitQueries: questions over MaxMessageSize split without known answers, known answers over it spilled after the question), closing, and the group addresses. Certification wave U6: the receive loop (sockets.serve) driven by a scripted read — a query and a response handed on with interface and source, over IPv6 too, garbage dropped, close waiting for a running handler and nothing handed on after it — and the send path (splitResponse, sendLocked): a response and a unicast as sent, an oversized record sent alone, and the reach combined per datagram (all, some with the rest still sent, one family only, the last spilled datagram lost, none without a usable family). Missing: the first failure carried with later ones at debug (the module joins every failure, mdns/answer.go sendLocked), per-datagram address lookups (one link snapshot per message), the send without a named interface, and a split query whose first datagram fails (client/discovery Solicitor.emit stops at the first failed send).",
+      "reason": "Response splitting with additional records spilled into follow-up packets (the responder), query splitting since phase 33 (mdns.PackDNSQueries, MdnsSocket.send and splitQueries: questions over MaxMessageSize split without known answers, known answers over it spilled after the question), closing, and the group addresses. Certification wave U6: the receive loop (sockets.serve) driven by a scripted read — a query and a response handed on with interface and source, over IPv6 too, garbage dropped, close waiting for a running handler and nothing handed on after it — and the send path (splitResponse, sendLocked): a response and a unicast as sent, an oversized record sent alone, and the reach combined per datagram (all, some with the rest still sent, one family only, the last spilled datagram lost, none without a usable family). A split query sends every datagram after a failed one (client/discovery Solicitor.emit); the first failure carried is left by design (BD-mDNS-Send-JoinedFailures). Missing: per-datagram address lookups (one link snapshot per message) and the send without a named interface.",
       "snapshotSha": "3b96d9fecdbc740b05ac65d9668e9bd2c6803a99"
     },
     {
@@ -9846,7 +9854,6 @@
         "keeps the current registration when the handle of a replaced one withdraws",
         "keeps the last details when an asynchronous read fails and reads them again later",
         "logs a failed interface listing during a broadcast and does not throw",
-        "logs a goodbye that fails while the server closes at debug level",
         "names the interface of a failed announcement and the failed listing in its log",
         "notices once that the details of an interface cannot be read",
         "notices once why a query on an interface without details is not answered",
@@ -9934,7 +9941,7 @@
           "reason": "BD-Matter-MdnsFollowsAdvertisedAddresses: a goodbye for an interface left without advertised addresses names the service records too, where matter.js's names the addresses alone"
         }
       ],
-      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Pin lift effbe2151: 2 case(s) added, both ported (mdns:TestMdnsServerUnknownNameQueryRejection). Certification wave U6 ports the rest against the same fixtures: the one-second rule around announcements, answers and goodbyes, the deferred answer and its additional records, answers and announcements around a withdrawal or a registration again, send failures and their outage notices, close (truncated queries stopped, deferred answers dropped, goodbyes only), known answers written another way, the host address across registrations, and the interface listing (a goodbye kept where details can no longer be read or one listing misses, expired records, the 15-minute re-read). Cases whose matter.js form holds a send in flight run in sequential form: every send of the responder runs under its lock. Missing: a goodbye failing during Close logs at Info (matter.js debug; mdns/responder.go Close publishes before it marks the responder closed), the jitter between answer packets (math/rand/v2, no seam), the registration handle of a replaced registration (Publish and Withdraw are keyed by instance and type), the per-interface MAC names when the listing fails, a failed interface listing and a failed details read logged and noticed, and answers from the last details.",
+      "reason": "Ported against the module's own responder (issue #362): its answer engine runs over a fake transport and the fake clock with matter.js's record-generator fixtures, so the standard, cache-flush, known-answer, duplicate, unicast, split, TC-continuation, unknown-name and Close cases assert the same responses; the host-name choice runs against hostNameChooser. Issue 440 ports the one-second rule of db021da0 in place of the 999 ms question window and the 900 ms rate limit: the repeated question in the tick of the answer and a second later, the deferred additional record and the announcements of one turn in one message. Pin lift effbe2151: 2 case(s) added, both ported (mdns:TestMdnsServerUnknownNameQueryRejection). Certification wave U6 ports the rest against the same fixtures: the one-second rule around announcements, answers and goodbyes, the deferred answer and its additional records, answers and announcements around a withdrawal or a registration again, send failures and their outage notices, close (truncated queries stopped, deferred answers dropped, goodbyes only), known answers written another way, the host address across registrations, and the interface listing (a goodbye kept where details can no longer be read or one listing misses, expired records, the 15-minute re-read). Cases whose matter.js form holds a send in flight run in sequential form: every send of the responder runs under its lock. A goodbye failing during Close logs at Debug (Responder.closing; BD-mDNS-Close-Goodbye). Missing: the jitter between answer packets (math/rand/v2, no seam), the registration handle of a replaced registration (Publish and Withdraw are keyed by instance and type), the per-interface MAC names when the listing fails, a failed interface listing and a failed details read logged and noticed, and answers from the last details.",
       "snapshotSha": "9f1289a1d5a857f986a77dd88eaa621838b118c1"
     },
     {
@@ -10274,17 +10281,14 @@
         "client/exchange:TestExchangeManagerU6UnsecuredExchanges",
         "client/exchange:TestInitiateSkipsAnIDInUseOnTheSession",
         "client/exchange:TestSecureSessionRoundTrip",
-        "groups:TestExchangeManagerInboundGroupMessages"
+        "groups:TestExchangeManagerInboundGroupMessages",
+        "node:TestFabricUpdateMovesTheGroupSenderToTheNewNodeID"
       ],
       "missing": [
-        "sends as the current node ID through an exchange opened before the fabric's node ID changed",
         "wakes a sleeping LIT peer on a message no exchange accepts",
         "accepts a UDP datagram of exactly the maximum payload size without an oversize log",
         "closes every open exchange of every session with a shutdown cause",
         "counts the exchange limit of a unicast session without group exchanges of the same session id",
-        "does not commit the counter of a group data message with the ${flag} flag",
-        "drops ${what} unreported before trying any key",
-        "drops a group data message with the ${flag} flag before it creates a session",
         "lets other errors of a group message reach the error log",
         "logs an oversized UDP datagram at debug level",
         "logs no UDP oversize line for a datagram over the payload size on another transport",
@@ -10307,7 +10311,7 @@
           "reason": "the case monkeypatches MessageCodec.decodePayload to throw an InternalError; groups/decode.go treats any UnmarshalProtocolHeader error, a data error only, as a failed candidate"
         }
       ],
-      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level, and three differences in the group path: a group data message with the R or A flag is executed and its counter committed, a malformed group header is reported as FailedAuth, and a group Sender keeps its node id across a node-id change.",
+      "reason": "Peer loss sparing the failing exchange and its suppression, a duplicate as peer activity and the release of unadopted inbound unsecured sessions are ported against the controller Manager. Pin lift b25ed960: the standalone ack of a message no exchange takes carries the inverse of its I flag (#4933; the controller Manager and the bridge's ack pump); peer loss sparing a session registered after the failing exchange (#4882, P1-A). Certification wave U6: the clock stepped back (clocktest StepWall), the exchange limit and its least-recently-active eviction, exchange-id allocation over all 65536 ids, unsecured exchanges kept apart and closed (also when the ack send fails), the debug-level drops of the controller Manager, and on the device the group path — decode failures per key set and group, replay state per source, MIC and AES-CCM bounds, privacy with extensions (groups.Manager) and the source address and unsupported protocol per datagram (bridge). Missing: group exchange objects (none on either side), the shutdown cause of a close (ErrSessionClosed), ICD wakefulness on an unaccepted message (icd PeerTable.NotePeerActive has no caller), the UDP oversize log, the once-per-session authentication notice, non-peer group errors at error level. Certification wave U4 (U6 findings): a group data message with the R or A flag dropped unreported before its counter (groups Decode, bridge receive path), a malformed plain group header dropped unreported before any key (message.CheckFixedHeader), and a group Sender and the received LocalNodeID following the fabric's node id after an UpdateNOC (groups Sender, node fabricUpdated).",
       "snapshotSha": "cdd62acd976ece63628644c7ce7b5445458b317f"
     },
     {

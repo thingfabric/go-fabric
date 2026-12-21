@@ -794,6 +794,34 @@ func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) 
 	return nil
 }
 
+// ReloadNodeID re-reads this node's operational node id on one fabric from
+// the store after an UpdateNOC, whose new NOC may carry another node id
+// (and a rollback the old one): the source node id of the group messages
+// the manager sends and the local node id of those it receives. Nothing
+// else of the fabric is re-read and no observer runs — no key set,
+// GroupKeyMap or membership moved. A fabric the manager has not loaded is
+// left to its first load. Mirrors matter.js GroupSession, whose nodeId
+// is read from the fabric the manager resolves on every access
+// (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at
+// effbe2151).
+func (m *Manager) ReloadNodeID(ctx context.Context, fabricIndex datatype.FabricIndex) error {
+	m.storeMu.Lock()
+	defer m.storeMu.Unlock()
+	rec, err := m.st.GetFabric(ctx, fabricIndex)
+	if errors.Is(err, store.ErrFabricNotFound) {
+		return fmt.Errorf("%w: %d", ErrNoFabric, fabricIndex)
+	}
+	if err != nil {
+		return fmt.Errorf("groups: read node id of fabric %d: %w", fabricIndex, err)
+	}
+	m.mu.Lock()
+	if f, ok := m.fabrics[fabricIndex]; ok {
+		f.nodeID = rec.NodeID
+	}
+	m.mu.Unlock()
+	return nil
+}
+
 // ForgetFabric drops a removed fabric's group state, its reception state
 // and its multicast memberships. The store's cascade has already removed
 // the rows. Mirrors the FabricManager `deleting` handling of matter.js

@@ -310,9 +310,12 @@ const testparityPlannedRatchet = 2
 // and two ExecuteIfOff speaker cases ported and its five hardware-feedback
 // cases left by-design (BD-Matter-Transitions-NoFeedbackWait): 188 ported,
 // 867 missing (summed with U6).
+// Certification wave U4 (U6 findings): ExchangeManagerTest.ts 4,
+// MdnsServerTest.ts 1 and MdnsSocketTest.ts 1 ported, MdnsSocketTest.ts 2
+// left by-design (BD-mDNS-Send-JoinedFailures): 859 missing.
 const (
 	testparityPortedRatchet  = 188
-	testparityMissingRatchet = 867
+	testparityMissingRatchet = 859
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -451,7 +454,9 @@ const (
 // hardware-feedback cases (by-design, BD-Matter-Transitions-NoFeedbackWait;
 // ColorControlServerTest.ts's waiting case moves from js-runtime-only to the
 // same entry, no count change): 878 (summed with U6).
-const testparityLeftRatchet = 878
+// Certification wave U4 (U6 findings): MdnsSocketTest.ts 2 (by-design,
+// BD-mDNS-Send-JoinedFailures): 880.
+const testparityLeftRatchet = 880
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules). Set by

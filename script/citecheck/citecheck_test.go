@@ -429,7 +429,10 @@ const citecheckDriftRatchet = 362
 // Close and MatterClose docs' db91886c citations of [Symbol.asyncDispose]
 // rewritten at effbe2151 (awaitsStop, IdentifyServer.ts:118-123,
 // :134-138), measured by make cite-check.
-const citecheckOffPinRatchet = 4904
+// 4903 with cert wave U4 (U6 findings): the fixed-header rules of
+// transport/message (MessageCodec.ts, cited at db91886c) re-ranged at
+// effbe2151 when they moved into CheckFixedHeader.
+const citecheckOffPinRatchet = 4903
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1244,9 +1247,14 @@ func TestCitecheckChipTree(t *testing.T) {
 // commit (certification wave F1). Not hard errors of the run; a rise needs
 // its justification in the commit, a drop lowers the ratchet in the same
 // commit.
+// 303 / 115 measured on agent/cert-u6fix after merging the wave branch,
+// whose committed chip.json predated its later merges: one ambiguous
+// citation gone, three drifts added in files of other units (cluster/tls,
+// examples/reference-bridge, internal/chiptool), none in this unit's
+// files; their owners re-read them.
 const (
-	citecheckChipHardRatchet  = 304
-	citecheckChipDriftRatchet = 112
+	citecheckChipHardRatchet  = 303
+	citecheckChipDriftRatchet = 115
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

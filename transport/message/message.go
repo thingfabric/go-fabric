@@ -360,6 +360,64 @@ func unsecuredInitiatorID(datagram []byte) (id []byte, ok bool) {
 	return src, hasSrc
 }
 
+// CheckFixedHeader applies the rules of a message header that its first
+// four bytes — Message Flags, Session ID, Security Flags — decide: version
+// 0, a Unicast or Group session type, no control message, and the
+// cross-field rules (a unicast message names no destination group; an
+// unsecured one carries exactly one of source and destination node id; a
+// group message carries a destination group id and a source node id).
+// These bytes are never under the privacy mask, so a receiver can apply
+// the rules before any key; [UnmarshalHeader] applies them first.
+// Mirrors matter.js MessageCodec.decodeFixedHeader
+// (packages/protocol/src/codec/MessageCodec.ts:197-259 at effbe2151), all
+// but one of its rules: a unicast message with the privacy flag, which
+// matter.js refuses there (:251-254), is refused by the callers before
+// the header is read — the device's receive path
+// (bridge/receive.go:142-144, refuseUnicastPrivacy) and the client's
+// (client/exchange/manager.go:960).
+func CheckFixedHeader(buf []byte) error {
+	const fixed = 1 + 2 + 1 // flags + session + secflags
+	if len(buf) < fixed {
+		return fmt.Errorf("%w: need %d bytes, got %d", ErrTruncated, fixed, len(buf))
+	}
+	flags := buf[0]
+	if flags&msgFlagVersionMask != msgFlagVersion0 {
+		return fmt.Errorf("%w: flags=0x%02X", ErrUnsupportedVersion, flags)
+	}
+	sessionID := datatype.SessionID(binary.LittleEndian.Uint16(buf[1:]))
+	hasSource := flags&msgFlagSourcePres != 0
+	destSize := DestSize(flags & msgFlagDSizMask)
+	secFlags := buf[3]
+	sessionType := SessionType(secFlags & secFlagSessionTypeMask)
+	// Reject unsupported session types and control messages, mirroring
+	// matter.js MessageCodec.ts decodeFixedHeader (reject sessionType not
+	// in {Unicast, Group}; reject the Control bit — Matter 1.x reserves
+	// control messages). Both guards run on the cleartext prefix.
+	if sessionType != SessionUnicast && sessionType != SessionGroup {
+		return fmt.Errorf("%w: %d", ErrUnsupportedSessionType, sessionType)
+	}
+	if secFlags&secFlagControl != 0 {
+		return ErrControlMessage
+	}
+	// The cross-field rules of matter.js MessageCodec.ts:233-249 at effbe2151
+	// (the fixed-header decode), checked before any variable field is read.
+	if sessionType == SessionUnicast && destSize == DestGroup {
+		return ErrUnicastGroupDestination
+	}
+	if sessionType == SessionUnicast && sessionID == datatype.UnsecuredSessionID && hasSource == (destSize == DestNodeID) {
+		return ErrUnsecuredNodeIDs
+	}
+	if sessionType == SessionGroup {
+		if destSize != DestGroup {
+			return fmt.Errorf("%w: no destination group id", ErrGroupSessionHeader)
+		}
+		if !hasSource {
+			return fmt.Errorf("%w: no source node id", ErrGroupSessionHeader)
+		}
+	}
+	return nil
+}
+
 // UnmarshalHeader decodes a Matter message header. Returns the
 // decoded header and the number of bytes consumed; the caller can
 // slice the buffer past that boundary to get the Protocol Header +
@@ -369,10 +427,10 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	if len(buf) < fixed {
 		return Header{}, 0, fmt.Errorf("%w: need %d bytes, got %d", ErrTruncated, fixed, len(buf))
 	}
-	flags := buf[0]
-	if flags&msgFlagVersionMask != msgFlagVersion0 {
-		return Header{}, 0, fmt.Errorf("%w: flags=0x%02X", ErrUnsupportedVersion, flags)
+	if err := CheckFixedHeader(buf); err != nil {
+		return Header{}, 0, err
 	}
+	flags := buf[0]
 	h := Header{
 		SessionID:       datatype.SessionID(binary.LittleEndian.Uint16(buf[1:])),
 		MessageCounter:  datatype.MessageCounter(binary.LittleEndian.Uint32(buf[4:])),
@@ -381,32 +439,6 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	}
 	secFlags := buf[3]
 	h.SessionType = SessionType(secFlags & secFlagSessionTypeMask)
-	// Reject unsupported session types and control messages, mirroring
-	// matter.js MessageCodec.ts decodeFixedHeader (reject sessionType not
-	// in {Unicast, Group}; reject the Control bit — Matter 1.x reserves
-	// control messages). Both guards run on the cleartext prefix.
-	if h.SessionType != SessionUnicast && h.SessionType != SessionGroup {
-		return Header{}, 0, fmt.Errorf("%w: %d", ErrUnsupportedSessionType, h.SessionType)
-	}
-	if secFlags&secFlagControl != 0 {
-		return Header{}, 0, ErrControlMessage
-	}
-	// The cross-field rules of matter.js MessageCodec.ts:232-249 at db91886c
-	// (the fixed-header decode), checked before any variable field is read.
-	if h.SessionType == SessionUnicast && h.DestSize == DestGroup {
-		return Header{}, 0, ErrUnicastGroupDestination
-	}
-	if h.SessionType == SessionUnicast && h.SessionID == datatype.UnsecuredSessionID && h.HasSourceNodeID == (h.DestSize == DestNodeID) {
-		return Header{}, 0, ErrUnsecuredNodeIDs
-	}
-	if h.SessionType == SessionGroup {
-		if h.DestSize != DestGroup {
-			return Header{}, 0, fmt.Errorf("%w: no destination group id", ErrGroupSessionHeader)
-		}
-		if !h.HasSourceNodeID {
-			return Header{}, 0, fmt.Errorf("%w: no source node id", ErrGroupSessionHeader)
-		}
-	}
 	h.Privacy = secFlags&secFlagPrivacy != 0
 	h.HasExtension = secFlags&secFlagExtensions != 0
 

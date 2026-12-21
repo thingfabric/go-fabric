@@ -861,6 +861,37 @@ IPv4 (chip-tool and the ecosystems do), and the log names the degraded
 state; an all-or-nothing start would turn a host misconfiguration into a
 silent absence from the network.
 
+### BD-mDNS-Close-Goodbye — Responder.Close says goodbye to every service
+
+matter.js `MdnsServer.close()` stops answering and announcing without a
+goodbye of its own (`packages/protocol/src/mdns/MdnsServer.ts:431-452` at
+`effbe2151`); the goodbye of a service is its registration's `withdraw()`,
+which the advertisement calls when it closes
+(`packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:109-116`,
+`:147-149`). `mdns.Responder.Close` withdraws every service itself — one
+goodbye per interface — before the sockets close (`mdns/responder.go`
+`Close`, `publishEverywhereLocked(nil, false)`); a goodbye that fails then
+logs at Debug, as matter.js logs a miss while closing
+(`InterfaceResponder.ts:309`, `:714-721`; U6 F4). Reasoning: the Responder
+is the module's public advertiser and has no advertisement layer above it
+that is certain to withdraw first, so a Close without goodbyes would leave
+peers with records until their TTL (RFC 6762 §10.1); for a host that
+withdraws first the wire is the same.
+
+### BD-mDNS-Send-JoinedFailures — one joined error for the failures of a send
+
+matter.js's `MdnsSocket.send` reports the first failure of a message and
+logs every further one at debug
+(`packages/general/src/net/dns-sd/MdnsSocket.ts:133-134`, `:400-413` at
+`effbe2151`). Go joins the failures of the address families and datagrams
+of one send into one error (`mdns/socket.go:372`, `mdns/answer.go:683`)
+that the one log line carries; callers act on the reach, not on the error.
+The `MdnsSocketTest.ts` cases on the first failure carried are `left`
+rows of the test register under this entry. Reasoning: `errors.Join` is
+the Go idiom for it and loses nothing — the reach, which decides
+behaviour, is combined as in matter.js; the extra debug lines have no Go
+counterpart to mirror.
+
 ### BD-Matter-AESCCMMatterOnly — AES-CCM with Matter's parameters only, and no AES-CMAC
 
 matter.js's crypto offers AES-CCM with a configurable tag length and L (an
@@ -2932,7 +2963,7 @@ at `effbe2151`); the next query finds the valid file and applies it without
 asking any provider (`:600-618`, "We already have a file … apply it"). In
 TC-SU-2.5's sequence that is one ApplyUpdateRequest answered
 AwaitNextAction and one failed retry before the image is applied
-unreleased; the case waits for a new download instead
+without the provider's release; the case waits for a new download instead
 (`TC_SU_2_5.py:519-537` at `043d5633`) and finds SoftwareVersion unchanged
 (`:590-594`, `:655-658`). connectedhomeip at `043d5633` returns to Idle
 with Failure on a failed or unknown-action ApplyUpdateRequest
@@ -6937,7 +6968,8 @@ silent provider to `bdx.TransferIdleTimeout`. The window opens at the first
 attempt that ends with the provider silent — no BDX status from either
 side, no local storage failure — after the last block received (so after
 the provider's end, which keeps the case's ≥ 300 s independent of how long
-the last attempt takes), and a block received later closes it again. The
+the last attempt takes), and a block or a provider status received later
+closes it again. The
 second attempt starts half the window, the third the whole window after it
 opened; a silent last attempt waits out what is left of the window, also
 when the earlier attempts ended on a provider status, and then gives up

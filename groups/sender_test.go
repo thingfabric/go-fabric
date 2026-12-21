@@ -234,8 +234,10 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 			continue // a Sender always sets the P flag (GroupSession.ts:173-179)
 		}
 		ran++
+		// The node id is read from the manager's fabric (Sender.liveNodeID).
+		m := &Manager{fabrics: map[datatype.FabricIndex]*fabricGroups{1: {index: 1, nodeID: datatype.NodeID(mustUint(t, f.SourceNodeID))}}}
 		s := &Sender{
-			sessionID: f.GroupSessionID, groupID: f.GroupID, nodeID: datatype.NodeID(mustUint(t, f.SourceNodeID)),
+			m: m, fabricIndex: 1, sessionID: f.GroupSessionID, groupID: f.GroupID,
 			key: mustHex(t, f.OperationalKey), privacyKey: mustHex(t, f.PrivacyKey),
 		}
 		plain := mustHex(t, f.Plaintext)

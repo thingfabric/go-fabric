@@ -372,8 +372,8 @@ var floors = []packageFloor{
 	},
 	{
 		pkg: "thingfabric.dev/go-fabric/script/reachability",
-		min: 74,
-		why: "review II C3: 74.5 with the redundant-annotation and package-name checks unskipped; 6b wave 3: measured 70.4 — the analyzer's tests now run the analysis (initializers seeded, methods in the population, R2-P6-test-2804..2807), no longer only the committed inventory",
+		min: 77,
+		why: "review II C3: 74.5 with the redundant-annotation and package-name checks unskipped; 6b wave 3: measured 70.4 — the analyzer's tests now run the analysis (initializers seeded, methods in the population, R2-P6-test-2804..2807), no longer only the committed inventory; certification wave U4: measured 77.3, floor 77",
 	},
 	{pkg: "thingfabric.dev/go-fabric/secure", min: 0, unmeasurable: true, why: "package doc only, no statements to cover"},
 	{pkg: "thingfabric.dev/go-fabric/secure/aesccm", min: 96},

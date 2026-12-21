@@ -184,21 +184,14 @@
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 155,
-      "citation": "NetworkCommissioningDriver.h:86-87",
-      "kind": "ambiguous",
-      "candidates": 14
-    },
-    {
-      "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1212,
+      "line": 1216,
       "citation": "NetworkCommissioningWiFiDriver.cpp:175-199",
       "kind": "ambiguous",
       "candidates": 11
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1411,
+      "line": 1415,
       "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
       "kind": "ambiguous",
       "candidates": 11
@@ -1728,31 +1721,31 @@
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 322,
+      "line": 334,
       "citation": "lib/test-descriptor.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 540,
+      "line": 573,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 590,
+      "line": 623,
       "citation": "src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528",
       "kind": "line beyond end of file"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 769,
+      "line": 837,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/familyrun_test.go",
-      "line": 212,
+      "line": 218,
       "citation": "testdata/gen_pics.py",
       "kind": "file not found"
     },
@@ -1892,7 +1885,7 @@
     },
     {
       "file": "node/root.go",
-      "line": 728,
+      "line": 764,
       "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
       "kind": "ambiguous",
       "candidates": 11
@@ -1905,25 +1898,25 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1166,
+      "line": 1176,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1236,
+      "line": 1246,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1255,
+      "line": 1270,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1258,
+      "line": 1273,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -2495,6 +2488,17 @@
       "occurrences": 2
     },
     {
+      "file": "cluster/tls/certificates.go",
+      "tree": "connectedhomeip",
+      "line": 959,
+      "citation": "TLSCertificateManagementCluster.cpp:170-171",
+      "resolved": "src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ClientCertificate",
+      "nearest": 211,
+      "occurrences": 0
+    },
+    {
       "file": "cluster/valve/valve_server.go",
       "tree": "connectedhomeip",
       "line": 538,
@@ -2614,6 +2618,17 @@
       "identifier": "ReleaseAudioVideoStreams",
       "nearest": 1142,
       "occurrences": 2
+    },
+    {
+      "file": "examples/reference-bridge/fleet_climate.go",
+      "tree": "connectedhomeip",
+      "line": 164,
+      "citation": "LoggingFanDelegate.cpp:55-80",
+      "resolved": "examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OnOff",
+      "nearest": 233,
+      "occurrences": 0
     },
     {
       "file": "examples/reference-bridge/fleet_evse.go",
@@ -2913,9 +2928,20 @@
       "occurrences": 2
     },
     {
+      "file": "internal/chiptool/blecases_test.go",
+      "tree": "connectedhomeip",
+      "line": 103,
+      "citation": "TC_CNET_4_23.py:392-394",
+      "resolved": "src/python_testing/TC_CNET_4_23.py",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OtherConnectionFailure",
+      "nearest": 439,
+      "occurrences": 0
+    },
+    {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 268,
+      "line": 280,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2926,7 +2952,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 670,
+      "line": 703,
       "citation": "src/credentials/GroupDataProviderImpl.cpp:1492",
       "resolved": "src/credentials/GroupDataProviderImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2937,7 +2963,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 746,
+      "line": 793,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2948,7 +2974,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 789,
+      "line": 862,
       "citation": "TC_SU_2_5.py:519-537",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2959,7 +2985,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 986,
+      "line": 1059,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2970,7 +2996,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1306,
+      "line": 1438,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

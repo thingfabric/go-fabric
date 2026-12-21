@@ -248,7 +248,8 @@ interface refuses, or that reaches only one of its address families, logs
 one `mdns.responder.multicast_not_sent` or
 `mdns.responder.multicast_some_families` line at Info per outage; the
 following misses log at Debug until a multicast reaches every family
-again.
+again. While the responder closes (its goodbyes included) every miss logs
+at Debug.
 
 The responder answers a query only from a source on the link of the
 interface the query arrived on: an IPv6 link-local address (`fe80::/10`),
