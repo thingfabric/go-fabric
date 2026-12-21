@@ -106,6 +106,7 @@ type flags struct {
 	icdIdleSeconds, icdActiveMillis                uint
 	thermostatSchedules, metricsAnyAddress         bool
 	tcRequired, unitTesting, traceLog              bool
+	timeSyncFull                                   bool
 	dumpSurface                                    bool
 	extensions                                     string
 	specLevel                                      string
@@ -145,6 +146,7 @@ func parseFlags() flags {
 	flag.BoolVar(&f.metricsAnyAddress, "metrics-expvar-any-address", false, "serve --metrics-expvar on an address that is not loopback (\":9090\", a LAN address), where anyone who reaches it reads the counters without authentication")
 	flag.BoolVar(&f.thermostatSchedules, "thermostat-schedules", false, "serve MatterScheduleConfiguration (week programs) on the demo thermostat; off by default until a live ecosystem pairing is verified (issue #273); see fleet_climate.go")
 	flag.BoolVar(&f.tcRequired, "tc-required", false, "TESTING ONLY: serve GeneralCommissioning's TermsAndConditions feature with version 1 and acknowledgement bit 1 required — what the CSA's CGEN cases expect as PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements — and enable the extension "+termsAndConditionsRow+"; a commissioner then has to send SetTCAcknowledgements before CommissioningComplete (chip-tool pairing --tc-acknowledgements 1 --tc-acknowledgements-version 1); see surface.go")
+	flag.BoolVar(&f.timeSyncFull, "timesync-full", false, "serve the root TimeSynchronization with the TimeZone, NTPClient and TimeSyncClient features (node.TimeSynchronizationFeatures) and enable the extension "+timeSyncRow+", for the TIMESYNC certification cases; the node's UTC stays the host clock, offset by SetUTCTime — no time source is simulated and no NTP server runs, so NTPServer is not declared; see timesync.go")
 	flag.BoolVar(&f.unitTesting, "unit-testing", false, "TESTING ONLY: serve CHIP's UnitTesting cluster (0xFFF1FC05; floatSingle, octetString, structAttr, listLongOctetString) on the Aggregator, endpoint 1, as matter.js's all-clusters test app serves it, for the data-type steps of TC-IDM-3.1 and TC-IDM-4.1 and the manufacturer-specific cluster TC-IDM-2.1 looks for; see unit_testing.go")
 	flag.StringVar(&f.extensions, "extensions", "", "comma-separated \"Ahead of matter.js\" register IDs to enable (surface.Policies.Extensions, notes/parity/by_design.md), on the node and every device; an unknown ID stops the daemon with the list of known ones; see surface.go")
 	flag.StringVar(&f.otbr, "otbr", "", "add a ThreadBorderRouter endpoint over the OpenThread Border Router's REST API at this URL (\"http://[fd00::1]:8081\"); off when empty; see otbr.go")
@@ -158,7 +160,7 @@ func parseFlags() flags {
 	flag.StringVar(&f.specLevel, "spec-level", "", "the Matter specification level to compose at (surface.Policies.Level): one of the revisions matter.js has shipped, "+levelList()+"; the default is the pin's. Optional elements the level does not know are removed, devices whose type it does not know are withheld and logged, behaviour and ClusterRevision stay the pin's; an unknown level stops the daemon with the list; see surface.go")
 	flag.StringVar(&f.profiles, "profile", "", "comma-separated controller profiles to compose for (surface.Policies.Profiles): "+profileList()+". A profile removes only what a Reproduced row of notes/parity/controller_profiles.md names and logs every other row that names a served element as a warning decision; a profile's level applies when --spec-level is not set; an unknown profile stops the daemon with the list; see surface.go")
 	flag.BoolVar(&f.tlsSim, "tls-sim", false, "TESTING ONLY: serve TlsCertificateManagement and TlsClientManagement on the root over a software P-256 key store kept in --db, for the TLS certification families and the camera's push transport; see tls.go")
-	flag.BoolVar(&f.cameraSim, "camera-sim", false, "TESTING ONLY: add a simulated Camera and Chime after chip's camera-app (no media is captured or sent), for the camera certification families; with --tls-sim its push transports reach the root's TLS clusters; see camera.go")
+	flag.BoolVar(&f.cameraSim, "camera-sim", false, "TESTING ONLY: add a simulated Camera and Chime after chip's camera-app (no media is captured or sent), and a simulated battery PowerSource on the root, for the camera certification families; with --tls-sim its push transports reach the root's TLS clusters; see camera.go")
 	flag.BoolVar(&f.camera.deferredOffer, "camera-deferred-offer", false, "TESTING ONLY, with --camera-sim: answer SolicitOffer with DeferredOffer true, as chip's camera-app does with the same switch; see camera.go")
 	flag.BoolVar(&f.camera.testVideoSource, "camera-test-videosrc", false, "TESTING ONLY, with --camera-sim: capture snapshots from a test pattern, as chip's camera-app does with the same switch (without it the simulated camera has no video device); see camera.go")
 	flag.BoolVar(&f.camera.testAudioSource, "camera-test-audiosrc", false, "TESTING ONLY, with --camera-sim: chip's camera-app switch to a test audio source; accepted, nothing observable changes (no audio is captured); see camera.go")
@@ -401,6 +403,14 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	if f.cameraSim {
 		// The camera and the chime (camera.go), TESTING ONLY.
 		devices.camera = newDemoCamera(policies, f.camera, logger)
+		// The node as a battery-powered camera: PowerSource with Battery
+		// on the root, simulated (fleet_cert.go rootBattery).
+		battery, err := rootBattery()
+		if err != nil {
+			return nil, nil, err
+		}
+		cfg.RootServers = append(cfg.RootServers, battery)
+		devices.rootBattery = true
 	}
 	if f.jointFabricSim {
 		// The Joint Fabric administrator (jointfabric.go), TESTING ONLY.
@@ -578,7 +588,12 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 		// choice: en-US, with de-DE supported.
 		Locales:           []string{"en-US", "de-DE"},
 		AggregatorServers: []contract.ClusterServer{actions},
-		Logger:            logger,
+		// --timesync-full: the TimeSynchronization features (timesync.go).
+		TimeSynchronization: timeSynchronization(f),
+		// SoftwareDiagnostics' Watermarks feature on the node's heap
+		// reading (TC-DGSW-2.3, 3.2).
+		HeapWatermarks: true,
+		Logger:         logger,
 	}
 	return cfg
 }

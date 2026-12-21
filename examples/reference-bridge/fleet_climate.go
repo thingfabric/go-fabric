@@ -49,22 +49,30 @@ var (
 // fanSpeedMax is SpeedMax: ten speeds, so one speed is ten percent.
 const fanSpeedMax uint8 = 10
 
+// fanRockSupport are the rocking motions the fan has (RockSupport).
+const fanRockSupport = fandef.RockRockLeftRight | fandef.RockRockUpDown | fandef.RockRockRound
+
 func newDemoFan(name string) *demoFan {
 	zero := uint8(0)
 	return &demoFan{name: name, state: fandef.State{
-		FanMode: fandef.FanModeOff, PercentSetting: &zero, SpeedSetting: &zero,
+		FanMode: fandef.FanModeOff, PercentSetting: &zero, SpeedSetting: &zero, RockSupport: fanRockSupport,
 	}}
 }
 
-// declaration declares the fan's FanControl: MultiSpeed, Auto and Step,
-// the Off/Low/Med/High/Auto sequence, ten speeds, the fan as the kit's
-// server's StateSource.
+// declaration declares the fan's FanControl: MultiSpeed, Auto, Step and
+// Rocking (left-right, up-down and round), the Off/Low/Med/High/Auto
+// sequence, ten speeds, the fan as the kit's server's StateSource.
+//
+// The endpoint serves no OnOff: the kit's FanControl server has no
+// coupling to an OnOff server on its endpoint (cluster/fan), which
+// TC-FAN-4.1 checks (an Off zeroes the current speed and keeps the
+// settings; an On restores them).
 func (f *demoFan) declaration() device.Declaration {
-	sequence, speeds := fandef.FanModeSequenceOffLowMedHighAuto, fanSpeedMax
+	sequence, speeds, rock := fandef.FanModeSequenceOffLowMedHighAuto, fanSpeedMax, fanRockSupport
 	return fandef.Declare{
-		Features:    fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
+		Features:    fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep | fandef.FeatureRocking,
 		StateSource: f,
-		Initial:     fandef.Patch{FanModeSequence: &sequence, SpeedMax: &speeds},
+		Initial:     fandef.Patch{FanModeSequence: &sequence, SpeedMax: &speeds, RockSupport: &rock},
 	}
 }
 
@@ -89,6 +97,16 @@ var fanModePercent = map[fandef.FanModeEnum]uint8{
 func (f *demoFan) ApplyFanSettings(ctx context.Context, s fandef.Patch) error {
 	f.mu.Lock()
 	st := &f.state
+	if s.RockSetting != nil {
+		// A RockSetting write (the kit's server let only motions of
+		// RockSupport through) moves nothing else.
+		st.RockSetting = *s.RockSetting
+		rock := st.RockSetting
+		f.mu.Unlock()
+		slog.Info("fan.rock", slog.String("device", f.name), slog.Int("rock", int(rock)))
+		f.notify(ctx)
+		return nil
+	}
 	if s.FanMode != nil {
 		st.FanMode = *s.FanMode
 		if p, ok := fanModePercent[*s.FanMode]; ok {
@@ -259,7 +277,9 @@ func (t *demoThermostat) device(ctx context.Context, opts device.Options) (*devi
 	priorities := []epdef.EnergyPriorityEnum{epdef.EnergyPriorityEfficiency, epdef.EnergyPriorityComfort}
 	balance := uint8(1)
 	decl := thermostatdef.Declare{
-		Features:    thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeaturePresets,
+		// AutoMode beside Heating and Cooling, which it requires
+		// (TC-TSTAT-2.3): the kit's server holds the setpoint deadband.
+		Features:    thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureAutoMode | thermostatdef.FeaturePresets,
 		PresetStore: t.presets,
 		Initial: thermostatdef.Patch{
 			NumberOfPresets: &count, PresetTypes: &presetTypes, Presets: &presets, LocalTemperature: new(spec.ValueOf(room)),

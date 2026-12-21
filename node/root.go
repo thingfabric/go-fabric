@@ -368,7 +368,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if r.WiFiNetworkDiagnostics, err = buildWiFiDiagnostics(cfg.Network.WiFi); err != nil {
 		return nil, err
 	}
-	optional, err := buildRootOptional(ctx, d.st, d.logger, cfg.FixedLabels, cfg.Locales, cfg.TimeFormat, r.WiFiNetworkDiagnostics)
+	optional, err := buildRootOptional(ctx, d.st, d.logger, cfg.FixedLabels, cfg.Locales, cfg.TimeFormat, r.WiFiNetworkDiagnostics, cfg.HeapWatermarks)
 	if err != nil {
 		return nil, fmt.Errorf("root labels and diagnostics: %w", err)
 	}
@@ -496,10 +496,10 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 // nil is en-US alone),
 // TimeFormatLocalization (the host's [Config].TimeFormat, nil is 24-hour
 // and Gregorian), UnitLocalization,
-// SoftwareDiagnostics (the Go heap), the host's WiFiNetworkDiagnostics when
+// SoftwareDiagnostics (the Go heap, its watermark with heapWatermarks), the host's WiFiNetworkDiagnostics when
 // it has one, and EthernetNetworkDiagnostics (every value null).
 func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
-	timeFormatCfg *TimeFormatConfig, wifi *WiFiNetworkDiagnosticsServer,
+	timeFormatCfg *TimeFormatConfig, wifi *WiFiNetworkDiagnosticsServer, heapWatermarks bool,
 ) ([]contract.ClusterServer, error) {
 	fixedLabel, userLabel, err := buildLabels(ctx, st, logger, rootUserLabelsKey, fixed)
 	if err != nil {
@@ -523,7 +523,13 @@ func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fi
 	if err != nil {
 		return nil, err
 	}
-	software, err := mattercore.NewSoftwareDiagnostics(mattercore.SoftwareDiagnosticsConfig{Heap: newRuntimeHeap()})
+	heap := newRuntimeHeap()
+	swdiag := mattercore.SoftwareDiagnosticsConfig{Heap: heap}
+	if heapWatermarks {
+		// The watermark on the heap reading Heap serves ([Config].HeapWatermarks).
+		swdiag.Watermarks = heap
+	}
+	software, err := mattercore.NewSoftwareDiagnostics(swdiag)
 	if err != nil {
 		return nil, err
 	}
@@ -664,10 +670,13 @@ type runtimeHeap struct {
 	// sample's clock (clock.System).
 	readMemStats func(*runtime.MemStats)
 	now          func() time.Time
-	// mu guards at and m: the last reading and when it was taken.
-	mu sync.Mutex
-	at time.Time
-	m  runtime.MemStats
+	// mu guards at, m and peak: the last reading, when it was taken,
+	// and the highest HeapAlloc of the readings since the start or the
+	// last ResetWatermarks.
+	mu   sync.Mutex
+	at   time.Time
+	m    runtime.MemStats
+	peak uint64
 }
 
 func newRuntimeHeap() *runtimeHeap {
@@ -679,9 +688,15 @@ func newRuntimeHeap() *runtimeHeap {
 func (h *runtimeHeap) read() runtime.MemStats {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.readLocked()
+}
+
+// readLocked is read with mu held: a new reading raises the watermark.
+func (h *runtimeHeap) readLocked() runtime.MemStats {
 	if now := h.now(); h.at.IsZero() || now.Sub(h.at) >= heapSampleAge || now.Before(h.at) {
 		h.readMemStats(&h.m)
 		h.at = now
+		h.peak = max(h.peak, h.m.HeapAlloc)
 	}
 	return h.m
 }
@@ -695,6 +710,26 @@ func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, bool) {
 // CurrentHeapUsed implements mattercore.HeapReporter.
 func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
 	return h.read().HeapAlloc, true
+}
+
+// CurrentHeapHighWatermark implements mattercore.WatermarkReporter: the
+// highest HeapAlloc of the readings since the start or the last
+// ResetWatermarks, the current reading included, so never below
+// CurrentHeapUsed.
+func (h *runtimeHeap) CurrentHeapHighWatermark(context.Context) (uint64, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.readLocked()
+	return h.peak, true
+}
+
+// ResetWatermarks implements mattercore.WatermarkReporter: the watermark
+// restarts at the current reading (within heapSampleAge the last one).
+func (h *runtimeHeap) ResetWatermarks(context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.peak = h.readLocked().HeapAlloc
+	return nil
 }
 
 // unknownEthernet is an Ethernet reporter that cannot tell anything: the

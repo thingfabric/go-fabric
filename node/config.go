@@ -249,6 +249,18 @@ type Config struct {
 	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db91886c).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
+	// HeapWatermarks serves the root SoftwareDiagnostics' Watermarks
+	// feature (WTRMRK): CurrentHeapHighWatermark and the ResetWatermarks
+	// command beside CurrentHeapFree and CurrentHeapUsed. The node
+	// measures all three on the same reading of the Go heap
+	// (runtime.MemStats HeapAlloc, at most one reading a second, taken
+	// when a controller reads a heap attribute), so the watermark is the
+	// highest use of those readings since the start or the last
+	// ResetWatermarks and never below the CurrentHeapUsed it serves; a
+	// peak between two readings is not seen. ResetWatermarks restarts it
+	// at the current reading. false, the default, serves the cluster
+	// without features.
+	HeapWatermarks bool
 	// TestEventTriggers arms the root GeneralDiagnostics' TestEventTrigger
 	// command ([TestEventTriggers]); the zero value arms none.
 	TestEventTriggers TestEventTriggers

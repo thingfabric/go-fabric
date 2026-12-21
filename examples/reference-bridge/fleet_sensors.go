@@ -223,18 +223,18 @@ func occupancyOf(occupied bool) osdef.OccupancyBitmap {
 // for HoldTime after the sensor clears — chip's hold timer, which the
 // kit's server runs (cluster/sensing.Occupancy) — with the deprecated
 // PIROccupiedToUnoccupiedDelay alias chip serves beside it (TC-OCC-2.3).
-func (b *demoBinary) occupancySensor(ctx context.Context, opts device.Options) (*device.OccupancySensor, error) {
+func (b *demoBinary) occupancySensor(ctx context.Context, opts device.Options, extra ...device.Declaration) (*device.OccupancySensor, error) {
 	occupied := occupancyOf(b.state())
 	kind, bitmap := osdef.OccupancySensorTypeEnumPir, osdef.OccupancySensorTypeBitmapPir
 	hold := uint16(10)
 	limits := osdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := device.NewOccupancySensor(ctx, opts, osdef.Declare{
+	d, err := device.NewOccupancySensor(ctx, opts, append([]device.Declaration{osdef.Declare{
 		Features: osdef.FeaturePassiveInfrared | osdef.FeatureOccupancyEvent,
 		Initial: osdef.Patch{
 			Occupancy: &occupied, OccupancySensorType: &kind, OccupancySensorTypeBitmap: &bitmap,
 			HoldTime: &hold, HoldTimeLimits: &limits, PirOccupiedToUnoccupiedDelay: &hold,
 		},
-	})
+	}}, extra...)...)
 	if err != nil {
 		return nil, err
 	}
