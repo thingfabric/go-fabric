@@ -160,6 +160,50 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		}
 	})
 
+	// ExchangeManagerTest.ts:451-478 at effbe2151 (groupHeaderWith,
+	// groupDatagramToNode of group-datagrams.ts:164-200): a plain group
+	// header whose cleartext bytes break the fixed-header rules is dropped
+	// as malformed, before any key, and nothing is reported.
+	for _, tc := range []struct {
+		what  string
+		build func(sid datatype.SessionID) []byte
+	}{
+		{"a group message without destination group id", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, nil)[:16]
+			d[0] = d[0]&^0x03 | 0x01
+			return slices.Concat(d, make([]byte, 8), make([]byte, 32))
+		}},
+		{"a group control message", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[3] |= 0x40
+			return d
+		}},
+		{"a group message with an unsupported header version", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[0] = d[0]&0x0f | 1<<4
+			return d
+		}},
+		{"a group message with both destination flags", func(sid datatype.SessionID) []byte {
+			d := emPlainHeader(sid, make([]byte, 32))
+			d[0] |= 0x01
+			return d
+		}},
+	} {
+		t.Run("drops "+tc.what+" unreported before trying any key", func(t *testing.T) {
+			t.Parallel()
+			m, st, _ := secureSessionGroupFabric(t)
+			_, sid := emOpKey(t, st)
+			msg, err := m.Decode(ctx, tc.build(sid))
+			if msg != nil || !errors.Is(err, ErrMalformed) {
+				t.Fatalf("Decode = %+v, %v; want ErrMalformed", msg, err)
+			}
+			var rejected *DecodeError
+			if errors.As(err, &rejected) {
+				t.Fatalf("Decode err = %v is a *DecodeError: the drop would be reported", err)
+			}
+		})
+	}
+
 	t.Run("reports a plain group message with a payload shorter than the MIC as failed authentication", func(t *testing.T) {
 		t.Parallel()
 		m, st, _ := secureSessionGroupFabric(t)

@@ -189,17 +189,23 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	if message.SessionType(secFlags&0x03) != message.SessionGroup {
 		return nil, ErrNotGroupMessage
 	}
+	// The rules the plain first four bytes decide — version 0, a
+	// destination group id (no node destination, not both), the source
+	// node id that builds the nonce, no control message — hold for every
+	// candidate, since these bytes are never under the privacy mask
+	// (tryDecrypt masks from offset 4). A datagram that breaks one is
+	// malformed and dropped before any key, unreported: matter.js
+	// MessageCodec.decodeFixedHeader throws (packages/protocol/src/codec/
+	// MessageCodec.ts:220-259 at effbe2151) and ExchangeManager drops the
+	// datagram with a debug line before the group session is looked up
+	// (packages/protocol/src/protocol/ExchangeManager.ts:289-293 at effbe2151).
+	// Spec §4.7.2 step 1 (validity checks first).
+	if err := message.CheckFixedHeader(datagram); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
 	sessionID := datatype.SessionID(binary.LittleEndian.Uint16(datagram[1:3]))
 	if err := m.ensureAllLoaded(ctx, loadForDatagram); err != nil {
 		return nil, err
-	}
-
-	// The source node id builds the nonce. Its presence (the S flag in
-	// the unobfuscated Message Flags byte) is the same for every
-	// candidate; matter.js ends the decode on its absence
-	// (GroupSession.decode, UnexpectedDataError).
-	if datagram[0]&0x04 == 0 {
-		return nil, fmt.Errorf("%w: no source node id", ErrMalformed)
 	}
 	privacy := secFlags&0x80 != 0
 	cands := m.candidates(sessionID)
