@@ -21,7 +21,7 @@ import (
 )
 
 // TestDropReasons: every entry the manager cannot use is dropped with
-// matter.js's reason verbatim (BindingManager.ts:255-353, :721-737), and
+// matter.js's reason verbatim (BindingManager.ts:239-337, :704-720), and
 // nothing is established.
 func TestDropReasons(t *testing.T) {
 	t.Parallel()
@@ -102,8 +102,8 @@ func TestDropReasons(t *testing.T) {
 }
 
 // TestDormantThenWoken: without an established observer an entry waits,
-// logged once (BindingManager.ts:385-424); the first observer wakes it and
-// a self-binding resolves locally to the server kind (:322-328).
+// logged once (BindingManager.ts:369-408); the first observer wakes it and
+// a self-binding resolves locally to the server kind (:306-312).
 func TestDormantThenWoken(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -141,7 +141,7 @@ func TestDormantThenWoken(t *testing.T) {
 }
 
 // TestParkedAgainWithoutObserver: an entry that resolves after the last
-// observer left parks again (#emitEstablished, :359-362).
+// observer left parks again (#emitEstablished, :343-346).
 func TestParkedAgainWithoutObserver(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -166,7 +166,7 @@ func TestParkedAgainWithoutObserver(t *testing.T) {
 // TestClientEstablishedOnSession: a node entry registers the peer,
 // connects in the background (info "Initiating CASE session for bound
 // peer") and is established once the peer has a session — on its
-// SessionAdded, or at once when it already has one (:585-627).
+// SessionAdded, or at once when it already has one (:569-611).
 func TestClientEstablishedOnSession(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -209,7 +209,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 }
 
 // TestUnregister: an established entry's unregister emits removed
-// (:147-157, :165-205); a pending one's cancels it, so a later session
+// (:131-141, :149-189); a pending one's cancels it, so a later session
 // establishes nothing; a dormant one's forgets it.
 func TestUnregister(t *testing.T) {
 	t.Parallel()
@@ -241,9 +241,9 @@ func TestUnregister(t *testing.T) {
 }
 
 // TestGroupWaitsForKey: a group entry waits until the fabric holds a key
-// for the group (info, :309-316), resolves through the group sender on the
-// key change (:492-541, membership not needed :477-480), and stays when
-// the key goes (:522-525); its unregister emits removed.
+// for the group (info, :293-300), resolves through the group sender on the
+// key change (:476-525, membership not needed :461-464), and stays when
+// the key goes (:506-509); its unregister emits removed.
 func TestGroupWaitsForKey(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -285,7 +285,7 @@ func TestGroupWaitsForKey(t *testing.T) {
 }
 
 // TestHandlerPanic: a handler's panic is logged with matter.js's reason
-// and not raised; the next handler still runs (:374-382, :196-204).
+// and not raised; the next handler still runs (:358-366, :180-188).
 func TestHandlerPanic(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

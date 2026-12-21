@@ -505,7 +505,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 // "without an observer of established" (BindingManagerTest.ts:1107-1374),
 // the cases the register lists open. matter.js's
 // `established.observed.isObserved` after a dispose, an unregister or a
-// close is the record's listener watch (BindingManager.ts:399-410); the Go
+// close is the record's listener watch (BindingManager.ts:383-394); the Go
 // manager watches its observers as a whole (OnEstablished) and keeps no
 // per-record watch, so those lines have no counterpart — what the host
 // sees afterwards (nothing established, nothing removed) is asserted.

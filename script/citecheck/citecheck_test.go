@@ -235,7 +235,10 @@ import (
 // new pin re-read against both pins and re-ranged, named or labelled
 // `at db91886c` (see citecheckOffPinRatchet): 369 (measured by make
 // cite-report).
-const citecheckDriftRatchet = 369
+// binding/ moved to the pin effbe2151 (BindingManager.ts −16 between old
+// :106 and :694) and the stale groupcast.go GroupcastServer.ts ranges
+// re-cited (cert wave U1 F2/F3): 362 (measured by make cite-report).
+const citecheckDriftRatchet = 362
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

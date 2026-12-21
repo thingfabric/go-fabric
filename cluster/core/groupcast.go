@@ -578,7 +578,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 
 	// The group table must take a new group — when the join leaves it an
 	// endpoint: an empty target writes nothing there (sender-only,
-	// GroupcastServer.ts:268-277) — and GroupKeyMap the binding; both
+	// GroupcastServer.ts:313-328 at effbe2151) — and GroupKeyMap the binding; both
 	// refusals are known before anything changes.
 	table, err := g.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -629,7 +629,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 // the MulticastAddrPolicyEnum values, then the GroupId range, Administer
 // for a key or UseAuxiliaryAcl and the endpoint ids. An empty endpoint
 // list is legal: with the Sender feature it joins the group sender-only
-// (GroupcastServer.ts:206-209 refuses it only without Sender).
+// (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender).
 func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
@@ -658,7 +658,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 
 // joinTarget is the endpoint set a JoinGroup leaves the group with: the
 // request's endpoints with ReplaceEndpoints, else the current ones merged
-// with them. Mirrors GroupcastServer.ts:268.
+// with them. Mirrors GroupcastServer.ts:318 at effbe2151.
 func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datatype.EndpointNumber {
 	if req.ReplaceEndpoints != nil && *req.ReplaceEndpoints {
 		return req.Endpoints
@@ -706,8 +706,8 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 // empties the group on the way (which would prune its properties); the end
 // state is the one matter.js's remove-then-add produces. A replace with an
 // empty list does empty it, and keeps it sender-only: matter.js marks it
-// retainedSenderOnly (GroupcastServer.ts:269, :290-292) so the
-// groupTable$Changed prune spares its properties.
+// retainedSenderOnly (GroupcastServer.ts:339-342, :319 at effbe2151) so the
+// groupTable$Changed prune spares its properties (:708-712).
 func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name *string) error {
 	for _, ep := range req.Endpoints {
 		if err := g.groups.AddEndpointForGroup(ctx, fabric, req.GroupID, ep, name); err != nil {
