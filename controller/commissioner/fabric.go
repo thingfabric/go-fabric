@@ -121,7 +121,7 @@ type Fabric struct {
 // MaxLabelLength is the longest fabric label, in bytes of its UTF-8
 // encoding — the bound a device enforces, connectedhomeip's
 // kFabricLabelMaxLengthInBytes (src/credentials/FabricTable.h:48 at
-// 6170af84) and this module's device side. matter.js's Fabric.setLabel
+// 043d5633) and this module's device side. matter.js's Fabric.setLabel
 // counts the label's UTF-8 bytes against the same 32 since #4995
 // (packages/protocol/src/fabric/Fabric.ts:194, Fabric.MAX_LABEL_BYTES
 // :727 at db91886c): both count bytes. The module's choice (review II,

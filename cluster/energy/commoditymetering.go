@@ -23,10 +23,11 @@ import (
 )
 
 // CommodityMetering (0x0B07). Its chip rules are in
-// src/app/clusters/commodity-metering-server/commodity-metering-server.cpp,
+// src/app/clusters/commodity-metering-server/commodity-metering-server.cpp
+// at 6170af84,
 // cited below by line.
 
-// The metering limits chip applies (commodity-metering-server.cpp:47-48).
+// The metering limits chip applies (commodity-metering-server.cpp:47-48 at 6170af84).
 const (
 	meteringMaxTariffComponentIDs   = 128
 	meteringMaxMeteredQuantitiesMin = 1
@@ -35,7 +36,7 @@ const (
 var (
 	// ErrMeteringNoMaximum is a non-null MeteredQuantity while
 	// MaximumMeteredQuantities is null (CHIP_ERROR_INCORRECT_STATE,
-	// commodity-metering-server.cpp:192-195).
+	// commodity-metering-server.cpp:192-195 at 6170af84).
 	ErrMeteringNoMaximum = errors.New("energy: CommodityMetering: MeteredQuantity needs MaximumMeteredQuantities")
 	// ErrMeteringListLength is a MeteredQuantity longer than
 	// MaximumMeteredQuantities (CHIP_ERROR_INVALID_LIST_LENGTH, :200-203).
@@ -67,7 +68,7 @@ type CommodityMeteringServer struct {
 
 // NewCommodityMetering builds a CommodityMetering server. Every attribute
 // starts null, as chip's Instance::Init sets them
-// (commodity-metering-server.cpp:150-158).
+// (commodity-metering-server.cpp:150-158 at 6170af84).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
 	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
@@ -85,7 +86,7 @@ func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer
 
 // SetMaximumMeteredQuantities records MaximumMeteredQuantities; nil is
 // null, a value below 1 [ErrMeteringMaximum]
-// (commodity-metering-server.cpp:290-315).
+// (commodity-metering-server.cpp:290-315 at 6170af84).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -104,7 +105,7 @@ func (s *CommodityMeteringServer) SetMaximumMeteredQuantities(ctx context.Contex
 }
 
 // SetMeteredQuantity records MeteredQuantity
-// (commodity-metering-server.cpp:174-239): nil is null; a list needs a
+// (commodity-metering-server.cpp:174-239 at 6170af84): nil is null; a list needs a
 // non-null MaximumMeteredQuantities and may not be longer; an entry's
 // TariffComponentIDs are copied up to 128 (SpanCopier with
 // kMaxTariffComponentIDsPerMeteredQuantityEntry, :165-172). An equal
@@ -147,7 +148,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 }
 
 // SetMeteredQuantityTimestamp records MeteredQuantityTimestamp, in Matter
-// epoch seconds; nil is null (commodity-metering-server.cpp:241-262).
+// epoch seconds; nil is null (commodity-metering-server.cpp:241-262 at 6170af84).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
@@ -160,7 +161,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantityTimestamp(ctx context.Contex
 }
 
 // SetTariffUnit records TariffUnit; nil is null, a value outside the
-// enum CONSTRAINT_ERROR (commodity-metering-server.cpp:264-288).
+// enum CONSTRAINT_ERROR (commodity-metering-server.cpp:264-288 at 6170af84).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.

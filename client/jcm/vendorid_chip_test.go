@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Vendor ID Verification: a port of connectedhomeip
-// src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp at 6170af84,
+// src/credentials/tests/jcm/TestVendorIdVerificationClient.cpp at 043d5633,
 // by meaning. chip's TestVendorIDVerificationDataModel (:53-121) signs on
 // the JF-B fabric of the messaging context; here jfFabric is a 3-tier
 // fabric (RCAC, ICAC, NOC) of controller/ca and signer answers

@@ -26,7 +26,7 @@
 // matter.js tree; the two formulas used for them are the ones
 // connectedhomeip's FanControlCluster applies
 // (src/app/clusters/fan-control-server/FanControlCluster.cpp:197, :224
-// at 6170af84).
+// at 043d5633).
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // fancontrol, ADR 0013): ids, revision, the enums and bitmaps, the
@@ -478,7 +478,7 @@ func (s *Server) supports(m fandef.FanModeEnum) bool {
 // Auto where the sequence offers Auto and High otherwise. Mirrors
 // connectedhomeip src/app/clusters/fan-control-server/
 // FanControlCluster.cpp:401-411 (SetFanMode) at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20; matter.js's FanControlServer
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9; matter.js's FanControlServer
 // adds no behaviour to the model (packages/node/src/behaviors/fan-control/
 // FanControlServer.ts). A value outside the enum, or one the sequence
 // does not offer, is CONSTRAINT_ERROR (resource :62-63; TC_FAN_3_3 and

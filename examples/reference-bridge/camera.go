@@ -59,7 +59,7 @@ import (
 //     with TWODCART, PERZONESENS, USERDEFINED and FOCUSZONES, ten zones and
 //     sensitivity 1..10 (camera-app.cpp:65-77, camera-device.h:69-71).
 //   - "chime" is a Chime with the camera-app's three sounds
-//     (chime-manager.h:41-45). The camera-app serves Chime on its camera
+//     (chime-manager.h:41-45 at 6170af84). The camera-app serves Chime on its camera
 //     endpoint; the Camera device type lists no Chime, so here it is a
 //     device of its own, where the CHIME family finds it by device type.
 //
@@ -467,7 +467,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 	}
 	c.camera = cam
 
-	// The chime (chime-manager.h:41-45; the chime server's defaults).
+	// The chime (chime-manager.h:41-45 at 6170af84; the chime server's defaults).
 	chime, err := device.NewChime(ctx, c.options("chime", "Chime"), chimedef.Declare{ChimePort: camChimePort{c}})
 	if err != nil {
 		return fmt.Errorf("chime: %w", err)
@@ -507,7 +507,7 @@ func (c *demoCamera) options(key, name string) device.Options {
 	return o
 }
 
-// camChimeSounds are the camera-app's sounds (chime-manager.h:41-45).
+// camChimeSounds are the camera-app's sounds (chime-manager.h:41-45 at 6170af84).
 func camChimeSounds() []chimedef.ChimeSoundStruct {
 	return []chimedef.ChimeSoundStruct{
 		{ChimeId: 0, Name: "Basic Door Chime"},
@@ -1384,7 +1384,7 @@ func (c *demoCamera) zoneTick(ctx context.Context) {
 	}
 }
 
-// --- Chime (chime-manager.cpp) ---------------------------------------------
+// --- Chime (chime-manager.cpp at 6170af84) ---------------------------------
 
 type camChimePort struct{ c *demoCamera }
 
@@ -1392,7 +1392,7 @@ func (camChimePort) InstalledChimeSounds(_ context.Context) ([]chimedef.ChimeSou
 	return camChimeSounds(), nil
 }
 
-// PlayChimeSound fails while the chime is disabled (chime-manager.cpp:52-63).
+// PlayChimeSound fails while the chime is disabled (chime-manager.cpp:52-63 at 6170af84).
 func (p camChimePort) PlayChimeSound(ctx context.Context, _ uint8) error {
 	if !p.c.chime.Chime().Get(ctx).Enabled {
 		return statusErr(contract.StatusFailure, "the chime is disabled")

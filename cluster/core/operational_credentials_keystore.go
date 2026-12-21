@@ -32,7 +32,7 @@ import (
 //
 // connectedhomeip's PersistentStorageOperationalKeystore keeps the pending
 // key in memory only and writes it first in Commit
-// (PersistentStorageOperationalKeystore.cpp:262, :297-303 at 6170af84);
+// (PersistentStorageOperationalKeystore.cpp:262, :297-303 at 043d5633);
 // this one keeps the store's behaviour, in which AddNOC and UpdateNOC
 // write the key into the pending row, which CommissioningComplete commits
 // and the fail-safe's end or a start rolls back with the row.

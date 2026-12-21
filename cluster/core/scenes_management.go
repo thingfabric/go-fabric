@@ -928,7 +928,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// fabric-scoped attribute), not SceneCount 0 with the whole capacity free, which
 		// the commands' FAILURE would contradict. Mirrors connectedhomeip
 		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
-		// at 6170af84 (the FabricSceneInfo encoder returns the scene
+		// at 043d5633 (the FabricSceneInfo encoder returns the scene
 		// table's GetRemainingCapacity error) and
 		// src/app/storage/FabricTableImpl.ipp:578-581, :596-597 (a storage
 		// error is returned; only NOT_FOUND reads as an empty fabric).
@@ -1229,7 +1229,7 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	// at db91886c (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
 	// the scene id, #4995), as connectedhomeip refuses it
 	// (src/app/clusters/scenes-server/ScenesManagementCluster.cpp:535-541
-	// at 6170af84); it used to be cut to 16 and stored with SUCCESS.
+	// at 043d5633); it used to be cut to 16 and stored with SUCCESS.
 	if req.SceneID > scenesMaxSceneID || req.TransitionTime > scenesMaxTransition || spec.StringLength(req.SceneName) > scenesMaxNameLength {
 		resp.Status = contract.StatusConstraintError
 		return resp

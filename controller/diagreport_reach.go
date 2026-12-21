@@ -27,7 +27,7 @@ const (
 	reachNodeAddrs  = 8
 	// Secure Channel StatusReport protocol codes the recorder reads
 	// (connectedhomeip src/protocols/secure_channel/Constants.h:80-83 at
-	// 6170af84, as diagreport/classify.go reads them).
+	// 043d5633, as diagreport/classify.go reads them).
 	scNoSharedRoot  = 0x0001
 	scInvalidParam  = 0x0002
 	scCloseSession  = 0x0003

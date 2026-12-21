@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // The trust verification's types: a port of connectedhomeip
-// src/credentials/tests/jcm/TestTrustVerification.cpp at 6170af84 (3
+// src/credentials/tests/jcm/TestTrustVerification.cpp at 043d5633 (3
 // TEST_F), by meaning.
 package jcm_test
 

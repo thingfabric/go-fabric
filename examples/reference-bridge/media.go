@@ -61,7 +61,7 @@ import (
 // The player's ApplicationLauncher is the content app platform: LaunchApp,
 // StopApp and HideApp of the app move its ApplicationBasic.Status, as
 // chip's application-launcher-server does through the platform
-// (application-launcher-server.cpp:256-275, :350-371).
+// (application-launcher-server.cpp:256-275, :350-371 at 6170af84).
 //
 // The app pipe moves the transport: {"Name":"MediaPlaybackState",
 // "Operation":"Playing"|"Paused"|"NotPlaying"|"Buffering"} (a command of
@@ -209,7 +209,7 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 	if m.messages {
 		// tv-app.matter:4407-4424 (Messages, featureMap 0): the module's
 		// server over the tv-app's MessagesManager (messages.go). Only with
-		// --media-messages: at the harness pin chip's TC-IDM-10.5 evaluates
+		// --media-messages: at 6170af84 chip's TC-IDM-10.5 evaluates
 		// the Casting Video Player's `[Rev >= v2]` term for Messages against
 		// EmptyClusterGlobalAttributes, whose revision is 1
 		// (matter/testing/conformance.py:139-147, :277-294;
@@ -523,7 +523,7 @@ func (tvLauncher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef
 }
 
 // tvPlatform is the player's ApplicationLauncher on the content app
-// platform: application-launcher-server.cpp with
+// platform: application-launcher-server.cpp at 6170af84 with
 // CHIP_DEVICE_CONFIG_APP_PLATFORM_ENABLED — the test app or
 // AppNotAvailable (:256-267, :350-361), the app's status moved
 // (ActiveVisibleFocus on launch through the platform's current app, Stopped
@@ -564,7 +564,7 @@ func (p *tvPlatform) HideApp(ctx context.Context, _ *launcherdef.State, req laun
 
 // tvApp is the content app's own ApplicationLauncher: without the platform
 // feature the server sets the app's status and calls the launcher manager
-// (application-launcher-server.cpp:277-306, :373-395), which answers
+// (application-launcher-server.cpp:277-306, :373-395 at 6170af84), which answers
 // Success with "data".
 type tvApp struct{ media *demoMedia }
 
@@ -643,7 +643,7 @@ func tvChannels() []channeldef.ChannelInfoStruct {
 
 // tvTuner is ChannelManager.cpp: ChangeChannel by name, call sign or
 // "major.minor" (:136-192), ChangeChannelByNumber to a listed channel
-// (:194-214; FAILURE otherwise, channel-server.cpp:259-262), SkipChannel
+// (:194-214; FAILURE otherwise, channel-server.cpp:259-262 at 6170af84), SkipChannel
 // wrapping around the list (:216-232).
 type tvTuner struct{}
 

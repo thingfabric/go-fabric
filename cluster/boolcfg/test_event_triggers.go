@@ -11,7 +11,7 @@ import (
 )
 
 // The BooleanStateConfiguration test event triggers, connectedhomeip's values
-// (src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationTestEventTriggerHandler.h:27-28 at 6170af84; handler .cpp:24-32).
+// (src/app/clusters/boolean-state-configuration-server/BooleanStateConfigurationTestEventTriggerHandler.h:27-28 at 043d5633; handler .cpp:24-32).
 // A trigger carries them with its endpoint bits
 // (contract.TestEventTriggerEndpointMask), which a handler clears before it
 // compares them.
@@ -24,7 +24,7 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 
 // HandleTestEventTrigger implements [contract.TestEventTriggerHandler]: the
 // server's own two triggers, its endpoint bits cleared first
-// (BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32 at 6170af84).
+// (BooleanStateConfigurationTestEventTriggerHandler.cpp:24-32 at 043d5633).
 // SensorTrigger raises every enabled alarm ([Server.SetAllEnabledAlarmsActive]),
 // SensorUntrigger clears the active and the suppressed alarms
 // ([Server.ClearAllAlarms]), as connectedhomeip's all-clusters app does —

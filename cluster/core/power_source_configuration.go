@@ -18,7 +18,7 @@ import (
 // connectedhomeip's kMaxPowerSources
 // (src/app/clusters/power-source-configuration-server/
 // power-source-configuration-server.cpp:41 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20), the definition's "max 6".
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9), the definition's "max 6".
 const PowerSourceConfigurationMaxSources = 6
 
 // PowerSourceConfiguration is a PowerSourceConfiguration (0x002E) server:

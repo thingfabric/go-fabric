@@ -84,7 +84,7 @@ const messagesMax = 8
 //
 //   - PresentMessagesRequest with Responses but without
 //     ConfirmationResponse is INVALID_COMMAND (src/app/clusters/
-//     messages-server/messages-server.cpp:359-363); the host's refusal is
+//     messages-server/messages-server.cpp:359-363 at 6170af84); the host's refusal is
 //     FAILURE (:392-400).
 //   - A message whose MessageID the accessing fabric has queued already
 //     replaces it: a presented one completes first (examples/tv-app/
@@ -354,7 +354,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 // present queues a message for the accessing fabric.
 func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
 	if req.Responses != nil && !m.HasFeature(messagesdef.FeatureConfirmationResponse) {
-		// messages-server.cpp:359-363.
+		// messages-server.cpp:359-363 at 6170af84.
 		return spec.Errorf(contract.StatusInvalidCommand, "core: Messages: Responses without ConfirmationResponse")
 	}
 	req = req.Clone() // the queue keeps its own copy (decision 142)

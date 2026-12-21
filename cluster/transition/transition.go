@@ -977,7 +977,7 @@ func (e *Engine) step(now time.Time) {
 			// 0 for a transition that no longer runs (R2-P6-err-1415,
 			// ahead of matter.js; the rule is the one connectedhomeip
 			// quotes and implements, "When it changes to 0."
-			// (LevelControlCluster.cpp:688-691, :706 at 6170af84)). No hook
+			// (LevelControlCluster.cpp:688-691, :706 at 043d5633)). No hook
 			// runs, as in matter.js, and no retry: the transitions stay
 			// ended.
 			e.abortLocked()

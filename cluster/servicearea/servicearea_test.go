@@ -539,7 +539,7 @@ func TestRemoveEntries(t *testing.T) {
 
 // TestAreasNameASupportedMap (R2-P6-fsm-1593): with SupportedMaps non-empty
 // every area's MapID names one of them, as connectedhomeip requires
-// (ServiceAreaCluster.cpp:506-512 at 6170af84): SetSupportedAreas refuses
+// (ServiceAreaCluster.cpp:506-512 at 043d5633): SetSupportedAreas refuses
 // an area on another map, and SetSupportedMaps and RemoveSupportedMapsEntry
 // take every area on a map that goes along, as chip's ClearSupportedMaps
 // and RemoveSupportedMap (:944-947, :964-998). matter.js judges

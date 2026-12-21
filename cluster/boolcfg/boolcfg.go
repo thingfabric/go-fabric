@@ -14,7 +14,7 @@
 // the definition carries come from there. matter.js adds no logic to the
 // generated behavior (BooleanStateConfigurationServer is an empty
 // subclass), so the command rules are connectedhomeip's, at the commit of
-// the harness image (CHIP_TEST_IMAGE_COMMIT 6170af84):
+// the harness image (CHIP_TEST_IMAGE_COMMIT 043d5633):
 // src/app/clusters/boolean-state-configuration-server/
 // BooleanStateConfigurationCluster.cpp, cited by line below.
 package boolcfg

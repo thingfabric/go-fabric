@@ -107,7 +107,7 @@ func (m *fakeMeter) notify() {
 // (packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-62),
 // connectedhomeip when a snapshot changes the attribute
 // (src/app/clusters/electrical-energy-measurement-server/ElectricalEnergyMeasurementCluster.cpp:442-469
-// at 6170af84). A notification that does not move the value emits nothing
+// at 043d5633). A notification that does not move the value emits nothing
 // (review II, R2-P4-nv-05a).
 func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 	t.Parallel()

@@ -21,7 +21,7 @@ import (
 // identity in memory is withdrawn, so the node answers no CASE under an
 // identity the store does not hold, as connectedhomeip never serves one
 // it cannot match with the stored fabric (FabricTable.cpp:2064-2070 at
-// 6170af84; Fable D3).
+// 043d5633; Fable D3).
 func TestFabricUpdateWithAFailedReloadStillEndsTheFabricsSessions(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)

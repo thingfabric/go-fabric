@@ -32,7 +32,7 @@ import (
 // as connectedhomeip's server implements them — the authority for a
 // cluster matter.js has no server logic for
 // (src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp
-// at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20):
+// at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9):
 //
 //   - only the field of the server's own feature is read; the other one is
 //     ignored (HandleSetTemperature :174-217 reads TargetTemperature under

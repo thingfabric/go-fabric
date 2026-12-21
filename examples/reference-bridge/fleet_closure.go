@@ -337,8 +337,8 @@ func (g *demoGarage) testEventTrigger(ctx context.Context, trigger uint64) (hand
 
 // --- device: a closure panel ---------------------------------------------------
 
-// Panel motion, as connectedhomeip's closure-app simulates it at the
-// harness pin (examples/closure-app/linux/ClosureManager.cpp:38-39): one
+// Panel motion, as connectedhomeip's closure-app simulates it at
+// 6170af84 (examples/closure-app/linux/ClosureManager.cpp:38-39): one
 // motion tick a second, 20 % per tick for SetTarget; a Step tick moves by
 // StepValue (HandlePanelStepAction :787-799).
 const (

@@ -46,7 +46,7 @@ const (
 )
 
 // otaImageCommand is the argv that builds the staged image, as chip's own
-// caller does (scripts/build/build_ota_images.sh:106 at the harness pin:
+// caller does (scripts/build/build_ota_images.sh:106 at 6170af84:
 // `ota_image_tool.py create -v VID -p PID -vn N -vs "N.0" -da sha256
 // <payload> <image>`).
 func otaImageCommand(payload, image string) []string {
@@ -104,7 +104,7 @@ const otaCaseMargin = 5 * time.Minute
 
 // otaCaseTimeout is the runner budget of an SU case: at least the
 // --timeout its descriptor arguments give (TC_SU_2_2.py:42 and
-// TC_SU_2_4.py:44 at the harness pin: `--timeout 2100`) plus
+// TC_SU_2_4.py:44 at 6170af84: `--timeout 2100`) plus
 // otaCaseMargin. The family default (10 min) cut TC-SU-2.2 off in CI
 // families run 38136443914 at 600 s of a case that budgets 2100 s for its
 // six steps (two 120 s guards, a 180 s delay and a full download among
@@ -126,7 +126,7 @@ func otaCaseTimeout(args []string, base time.Duration) time.Duration {
 // otaPayloadSize sizes the staged image so that a download is observable.
 // TC-SU-2.2 step 3 waits for UpdateState=Downloading on its subscription
 // and terminates the provider at that moment (TC_SU_2_2.py:146-156 and
-// :858-870 at the harness pin); with a 44-byte payload the BDX transfer
+// :858-870 at 6170af84); with a 44-byte payload the BDX transfer
 // was one block, the requestor went Querying → Downloading → Applying →
 // Idle within 200 ms and the subscription reported only Idle (run
 // 38146455037, SU_2.2-daemon.log 14:34:08.017-.222). One MiB is 1024 BDX
@@ -146,12 +146,12 @@ func otaPayload() []byte {
 // otaProviderKVS is the provider's persistent store every SU case names
 // (TC_SU_2_2.py:41 KVS_PATH, TC_SU_2_4.py:107 provider_kvs_path default:
 // /tmp/chip_kvs_provider); the cases remove it by prefix in their
-// teardown (TC_SUTestBase.py:405-423 clear_kvs).
+// teardown (TC_SUTestBase.py:405-423 at 6170af84, clear_kvs).
 const otaProviderKVS = "/tmp/chip_kvs_provider"
 
 // otaCleanupCommand stops the provider app an SU case started and removes
 // its store, in that order. The case starts the provider as its own child
-// (TC_SUTestBase.py start_provider → OTAProviderSubprocess) and stops it
+// (TC_SUTestBase.py at 6170af84, start_provider → OTAProviderSubprocess) and stops it
 // in its teardown; a case the runner kills never gets there, and killing
 // `docker exec` does not reach the processes inside the container (the
 // same reason runYamlCase pkills the chip-tool server). The provider left
@@ -162,8 +162,8 @@ const otaProviderKVS = "/tmp/chip_kvs_provider"
 // teardown removes the store first and terminates the provider second
 // (TC_SU_2_2.py:186-190), and chip's Linux store writes its whole content
 // back on every commit — a temp file renamed over the path
-// (src/platform/Linux/CHIPLinuxStorageIni.cpp:92-105 CommitConfig at the
-// harness pin) — so the provider's shutdown recreated the store with the
+// (src/platform/Linux/CHIPLinuxStorageIni.cpp:92-105 CommitConfig at
+// 6170af84) — so the provider's shutdown recreated the store with the
 // fabric TC-SU-2.2 had commissioned it into. TC-SU-2.4's provider then
 // came up operational on that fabric and advertised no commissionable
 // service (its log in run 38142202247: "Advertise operational node

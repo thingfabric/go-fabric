@@ -102,7 +102,7 @@ reported. chip reports only NodeList.
   fabric whose NOC carries the administrator and anchor CATs completes
   commissioning. That fabric then becomes the datastore's anchor, as chip's
   administrator application records it
-  (`examples/jf-admin-app/linux/JFAManager.cpp:95-157`). The application's
+  (`examples/jf-admin-app/linux/JFAManager.cpp:95-157` at `6170af84`). The application's
   other setup stays the host's: the default groups, the key set and the
   admin entry.
 - **OpenJointCommissioningWindow** opens the node's enhanced window as a

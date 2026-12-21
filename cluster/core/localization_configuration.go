@@ -70,7 +70,7 @@ type LocalizationConfigurationConfig struct {
 // (src/app/clusters/localization-configuration-server/
 // LocalizationConfigurationCluster.cpp SetActiveLocale :123-128,
 // IsSupportedLocale :172-187, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20).
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specserver.Server, error) {
 	active := cfg.ActiveLocale
 	supported := slices.Clone(cfg.SupportedLocales)

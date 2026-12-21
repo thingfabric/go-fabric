@@ -102,7 +102,7 @@ func TestAckTrackerDueRemovesEntries(t *testing.T) {
 // message on the same exchange displaces is not dropped: it is due at once
 // as a standalone ack, and the new counter becomes the pending one — in
 // either counter order. Mirrors chip ReliableMessageContext.cpp:158-171 at
-// 6170af84 ("forcing tx of solitary ack") and matter.js
+// 043d5633 ("forcing tx of solitary ack") and matter.js
 // MessageExchange.ts:568-572 at effbe2151 (sendStandaloneAckForMessage for
 // the old one before taking the new one).
 func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {

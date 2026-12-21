@@ -20,7 +20,7 @@ import (
 // fails (src/app/clusters/ethernet-network-diagnostics-server/
 // EthernetDiagnosticsCluster.cpp ReadAttribute :69-118 for the nullable
 // three, EncodeU64Value :38-49 and :119-121 for TimeSinceReset, at the
-// harness pin 6170af8461b10b1766044122ac83332c6d00ab20).
+// harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O
 // and give up when the request is gone.

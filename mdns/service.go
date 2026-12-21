@@ -517,7 +517,7 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	// (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:334-338)
 	// and emits `T` only then, and only on the operational record
 	// (packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:204-206);
-	// chip at the harness pin writes it only for a mode other than kNone
+	// chip at 6170af84 writes it only for a mode other than kNone
 	// (src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp:279-285). The
 	// commissionable record never carries it.
 	tcpFlag := uint8(0)

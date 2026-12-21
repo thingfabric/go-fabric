@@ -46,7 +46,7 @@ func keystoreSigns(t *testing.T, k contract.OperationalKeystore, fabric datatype
 
 // TestStoreKeystore_BasicLifeCycle ports connectedhomeip's
 // TestBasicLifeCycle (src/crypto/tests/TestPersistentStorageOpKeyStore.cpp
-// :139-306 at 6170af84) step by step onto the default keystore. Left out:
+// :139-306 at 043d5633) step by step onto the default keystore. Left out:
 // the steps before Init (:147-165; the Go keystore has no Init), the
 // storage counts (:211-213, :242-243, :272-278; this keystore writes no
 // storage, the server writes its key with the identity row) and Export

@@ -312,7 +312,7 @@ func (s *Server) RecordSecureStateChanged(ctx context.Context, data SecureStateC
 // declared feature whose interface the Mover lacks, naming it.
 // Those interfaces are the kit server's capability ports
 // (connectedhomeip ClosureControlClusterDelegate.h HandleMoveToCommand's
-// latch and speed, HandleCalibrateCommand, at 6170af84).
+// latch and speed, HandleCalibrateCommand, at 043d5633).
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends

@@ -139,7 +139,7 @@ documented duty to stop it (ADR 0026 principle 5) and an optional
 - **Than connectedhomeip**: the subject is connectedhomeip's
   `SubjectDescriptor` with its authentication modes, the internal device
   access included (`src/access/SubjectDescriptor.h:30-49`,
-  `src/access/AuthMode.h:28-35` at `6170af84`); a PASE session's implicit
+  `src/access/AuthMode.h:28-35` at `043d5633`); a PASE session's implicit
   Administer comes from its mode, as in `src/access/AccessControl.cpp:434-440`.
 - **Than before**: three methods and ~21 assertions become four methods
   and a value; a wrapper that forgets a capability no longer compiles, or

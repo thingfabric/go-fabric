@@ -25,7 +25,7 @@ import (
 // The JSON codec turns a value of a generated definition into a [Node] and
 // back, by walking its [Type]. It is the argument and output format of a
 // command-line controller, and chip-tool's argument conventions are its
-// reference (connectedhomeip at 6170af84,
+// reference (connectedhomeip at 043d5633,
 // examples/chip-tool/commands/clusters/ComplexArgument.h — typed values —
 // and CustomArgument.h — untyped values):
 //
@@ -385,7 +385,7 @@ func memberOf(m map[string]any, f *Field) (key string, value any, ok bool) {
 // name one context tag, and a tag named twice is encoded twice: chip-tool
 // parses the key with std::stoul(id, nullptr, 0) and has no repeated-tag
 // check (connectedhomeip examples/chip-tool/commands/clusters/
-// CustomArgument.h:133-138 at 6170af84; review II, R2-P6-wire-1365). The
+// CustomArgument.h:133-138 at 043d5633; review II, R2-P6-wire-1365). The
 // device answers the struct as it decodes one ([DecodeFields]).
 //
 //nolint:cyclop // one case per JSON shape

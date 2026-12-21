@@ -113,7 +113,7 @@
    "struct_pai_ext_skid_missing"
   ]
  },
- "source": "connectedhomeip 6170af84: credentials/development/commissioner_dut/<name>/test_case_vector.json, credentials/development/attestation/TestCredentials-FFF1-8001.json and credentials/development/cd-certs/*.der; the name sets are matter.js db021da0 packages/protocol/test/certificate/ChipAttestationProfileVectors.ts and ChipCdTestVectors.ts",
+ "source": "connectedhomeip 043d5633: credentials/development/commissioner_dut/<name>/test_case_vector.json, credentials/development/attestation/TestCredentials-FFF1-8001.json and credentials/development/cd-certs/*.der; the name sets are matter.js db021da0 packages/protocol/test/certificate/ChipAttestationProfileVectors.ts and ChipCdTestVectors.ts",
  "vectors": {
   "TestCredentials-FFF1-8001": {
    "basic_info_pid": 32769,

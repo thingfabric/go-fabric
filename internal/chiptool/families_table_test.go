@@ -218,7 +218,7 @@ const (
 	variantCamera = "camera-sim"
 	// variantMessages is the --media daemon with --media-messages: Messages
 	// on the video player (examples/reference-bridge/media.go). Not the
-	// default composition: chip's TC-IDM-10.5 at the harness pin judges the
+	// default composition: chip's TC-IDM-10.5 at 6170af84 judges the
 	// device type's `[Rev >= v2]` term against a placeholder revision 1
 	// (conformance.py EmptyClusterGlobalAttributes) and reports Messages
 	// disallowed on the player (docs/certifiability.md).
@@ -394,7 +394,7 @@ const (
 	// daemon's standalone DeviceEnergyManagement endpoint
 	// (examples/reference-bridge/fleet_esa.go, FeatureMap 0x7C: SFR, STA,
 	// PAU, FA, CON), which TC-DEM-2.6 and 2.8 need (TC_DEM_2_6.py:30,
-	// TC_DEM_2_8.py:30 at the harness pin run chip's app with
+	// TC_DEM_2_8.py:30 at 6170af84 run chip's app with
 	// --featureSet 0x7c). The charger's part is the first 0x050D endpoint;
 	// the ESA is the first one numbered above the grid meter's
 	// (bridgeProcess.endpointAfter), so the key is the meter's in the high
@@ -585,7 +585,7 @@ var chipFamilies = []family{
 			// snapshot; the network the snapshot configured survives the
 			// restart and is rejoined (WiFiNetworkCommissioning.Start, as
 			// chip's Linux driver keeps it: NetworkCommissioningWiFiDriver.cpp
-			// :77-128, :135-167 at the harness pin), so 4.1, 4.4 and 4.9 run;
+			// :77-128, :135-167 at 6170af84), so 4.1, 4.4 and 4.9 run;
 			// the simulated driver knows only --wifi-sim-ssid's network.
 			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi (make chiptool-ble-cases, the image's BLE controller, examples/ble-wifi-light) it stops at step 3 instead: chip's wpa_supplicant mock associates a wrong SSID (matter/testing/linux/wifi.py:415-440), and all-clusters-app-ble fails there too", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it", true},
@@ -785,7 +785,7 @@ var chipFamilies = []family{
 			// subscription and then waits for Downloading on the same
 			// queue. The guard consumes every report until its full
 			// duration has elapsed, the last 5 s unchecked (tolerance zone,
-			// event_attribute_reporting.py:704-739 at the harness pin), and
+			// event_attribute_reporting.py:704-739 at 6170af84), and
 			// the test anchors the window on *its* receipt of
 			// DelayedOnQuery, after the DUT started its timer. A DUT that
 			// re-queries at exactly DelayedActionTime, as matter.js
@@ -826,8 +826,8 @@ var chipFamilies = []family{
 	{name: "DGWIFI"},
 	// The node clusters of brief J. Actions is on the Aggregator
 	// (examples/reference-bridge/fleet_node.go); every step of
-	// Test_TC_ACT_2_1/2_2/3_2.yaml is manual (`disabled: true`) at the
-	// harness pin. PowerSourceConfiguration is on the root, where
+	// Test_TC_ACT_2_1/2_2/3_2.yaml is manual (`disabled: true`) at
+	// 6170af84. PowerSourceConfiguration is on the root, where
 	// Test_TC_PSCFG_2_1.yaml reads Sources (config endpoint: 0).
 	{name: "ACT"},
 	{name: "PSCFG"},
@@ -835,8 +835,8 @@ var chipFamilies = []family{
 		// EcosystemInformation is on the air quality sensor, but both
 		// CHIP cases bring their own DUT: a fabric-sync admin and bridge
 		// pair the runner starts itself (TC_ECOINFO_2_1.py and
-		// TC_ECOINFO_2_2.py CI arguments, header lines 24-27 at the
-		// harness pin: "app: examples/fabric-admin/scripts/fabric-sync-app.py").
+		// TC_ECOINFO_2_2.py CI arguments, header lines 24-27 at
+		// 6170af84: "app: examples/fabric-admin/scripts/fabric-sync-app.py").
 		name: "ECOINFO",
 		exclude: map[string]gap{
 			"2.1": {classHarness, "TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
@@ -886,7 +886,7 @@ var chipFamilies = []family{
 		},
 	},
 	// CLDIM sets no PIXIT and sends no test event trigger: the CHIP cases
-	// at the harness pin (TC_CLDIM_*.py) name none; they run against the
+	// at 6170af84 (TC_CLDIM_*.py) name none; they run against the
 	// closure panel, whose features are the closure-app panel's.
 	{name: "CLDIM", deviceType: dtClosurePanel},
 	{
@@ -956,7 +956,7 @@ var chipFamilies = []family{
 	},
 	// EGC: ElectricalGridConditions on the energy tariff
 	// (fleet_energy_market.go, FORE); TC_EGC_2_2/2_3 drive it through the
-	// 0x00A0... triggers (TC_EGCTestBase.py:36-37 at the harness pin),
+	// 0x00A0... triggers (TC_EGCTestBase.py:36-37 at 6170af84),
 	// which the daemon answers as the energy-gateway app does.
 	{
 		name: "EGC", deviceType: dtElectricalEnergyTariff,
@@ -1058,7 +1058,7 @@ var chipFamilies = []family{
 	},
 	{name: "RVCOPSTATE", deviceType: dtRVC},
 	// TCCM and TCTL set no PIXIT: connectedhomeip TC_TCCM_1_2.py and
-	// TC_TCTL_2_3.py (at the harness pin) and Test_TC_TCTL_*.yaml name none;
+	// TC_TCTL_2_3.py (at 6170af84) and Test_TC_TCTL_*.yaml name none;
 	// Test_TC_TCCM_2_1.yaml names PIXIT.TCCM.MODE_CHANGE_* only in its
 	// steps' verification text, not in its config.
 	{name: "TCCM", deviceType: dtTempControlledCabinet},
@@ -1103,7 +1103,7 @@ var chipFamilies = []family{
 			},
 		},
 	},
-	// SEAR sets no PIXIT: TC_SEAR_*.py at the harness pin name none; the
+	// SEAR sets no PIXIT: TC_SEAR_*.py at 6170af84 name none; the
 	// vacuum's ServiceArea serves MAPS and PROG (fleet_servicearea.go).
 	{name: "SEAR", deviceType: dtRVC},
 	{name: "SMOKECO", deviceType: dtSmokeCOAlarm},
@@ -1176,7 +1176,7 @@ var chipFamilies = []family{
 	{
 		name: "MESS", deviceType: dtCastingVideoPlayer, variant: variantMessages,
 		exclude: map[string]gap{
-			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
+			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50 at 6170af84); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
 		},
 	},
 
@@ -1186,14 +1186,14 @@ var chipFamilies = []family{
 	// TlsClientManagement (node.Config.TLS) of the --tls-sim daemon
 	// (examples/reference-bridge/tls.go); chip runs them against its
 	// all-clusters app's root (TC_TLSCERT_2_1.py and TC_TLSCLIENT_2_1.py
-	// CI arguments, --endpoint 0, at the harness pin).
+	// CI arguments, --endpoint 0, at 6170af84).
 	{
 		name: "TLSCERT", variant: variantTLS,
 		exclude: map[string]gap{
 			// notes/parity/matter_behaviour_findings.md, "Certification
 			// harness": TC-TLSCERT-2.2, TC-TLSCERT-2.9.
-			"2.2": {classDefect, "TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at the harness pin), and the case reads over MRP expecting no certificate", false},
-			"2.9": {classDefect, "TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at the harness pin), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED", false},
+			"2.2": {classDefect, "TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate", false},
+			"2.9": {classDefect, "TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED", false},
 		},
 	},
 	{name: "TLSCLIENT", variant: variantTLS},
@@ -1287,20 +1287,20 @@ var chipFamilies = []family{
 			},
 		},
 		exclude: map[string]gap{
-			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:194-212; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:155-170; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:259-270; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:194-212; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:155-170; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:259-270; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	{
 		name: "JFDS", deviceType: dtJointFabricAdministrator, variant: variantJointFabric,
 		exclude: map[string]gap{
-			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.3": {classHarness, "TC-JFDS-2.3 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_3.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.3": {classHarness, "TC-JFDS-2.3 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_3.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	// TBRM, DGTHREAD and THNETDIR: the --otbr border router against the

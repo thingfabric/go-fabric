@@ -25,7 +25,7 @@ import (
 // Disconnection | AssociationFailure | ConnectionStatus) and by CHIP's
 // Wi-Fi TestEventTrigger codes (src/app/clusters/
 // wifi-network-diagnostics-server/WiFiDiagnosticsTestEventTriggerHandler.h
-// :44-56 at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20), with
+// :44-56 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9), with
 // the values CHIP's all-clusters app raises
 // (all-clusters-common/src/wifi-diagnostics-stub.cpp :37-74).
 //

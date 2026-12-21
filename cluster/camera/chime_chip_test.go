@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Chime: a port of connectedhomeip
-// src/app/clusters/chime-server/tests/TestChimeCluster.cpp at 6170af84, by
+// src/app/clusters/chime-server/tests/TestChimeCluster.cpp at 043d5633, by
 // meaning. chip's ClusterTester reads, writes and invokes the cluster
 // directly; here the server's MatterRead, MatterWrite and MatterInvoke do,
 // the MockChimeDelegate (:40-81) is mockChime, and chip's dirty list is the

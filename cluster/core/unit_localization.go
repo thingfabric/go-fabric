@@ -66,7 +66,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 	// the list shall be unique" (matter.js unit-localization.resource.ts:43-45
 	// at effbe2151); neither matter.js's constraint ("2 to 3",
 	// unit-localization.element.ts:29-35 at effbe2151) nor connectedhomeip
-	// (UnitLocalizationCluster.cpp:52-66 at 6170af84, the size alone)
+	// (UnitLocalizationCluster.cpp:52-66 at 043d5633, the size alone)
 	// checks it (review II, R2-P6-err-1268).
 	if sorted := slices.Sorted(slices.Values(supported)); len(slices.Compact(sorted)) != len(supported) {
 		return nil, fmt.Errorf("%w: UnitLocalization: SupportedTemperatureUnits %v lists a unit twice", ErrLocalizationConfig, supported)

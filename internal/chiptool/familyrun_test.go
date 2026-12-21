@@ -670,7 +670,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	// (${PUSH_AV_SERVER}, ${JF_ADMIN_APP}, …): the image's path.
 	args = expandAppPaths(ctx, t, h, id, args)
 	// An SU requestor case starts chip's OTA provider app itself and has it
-	// serve the staged image (TC_SU_2_2.py:39-41 at the harness pin).
+	// serve the staged image (TC_SU_2_2.py:39-41 at 6170af84).
 	if needsOta(c.Args) {
 		ota := prepareOta(ctx, t, h)
 		if ota.missing != "" {

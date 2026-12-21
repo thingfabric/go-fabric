@@ -29,8 +29,8 @@ const deviceTypeWaterHeater uint16 = 0x050F
 
 // Water-heater modes (WaterHeaterMode SupportedModes): connectedhomeip's
 // water-heater app's three, values and tags (examples/water-heater-app/
-// water-heater-common/include/water-heater-mode.h:29-48 at the harness
-// pin), so the certification cases' trigger semantics hold.
+// water-heater-common/include/water-heater-mode.h:29-48 at
+// 6170af84), so the certification cases' trigger semantics hold.
 const (
 	waterHeaterOff    uint8 = 0
 	waterHeaterManual uint8 = 1
@@ -66,8 +66,8 @@ const (
 // demoWaterHeater is a hot-water tank with two immersion elements. Its
 // tank model is a transcription of connectedhomeip's water-heater app
 // (examples/water-heater-app/water-heater-common/src/
-// WaterHeaterDelegateImpl.cpp and WaterHeaterManufacturer.cpp at the
-// harness pin), the device the EWATERHTR certification cases are written
+// WaterHeaterDelegateImpl.cpp and WaterHeaterManufacturer.cpp at
+// 6170af84), the device the EWATERHTR certification cases are written
 // against: the tank's average temperature against a target decides the
 // heat demand, the hot-water share is the tank percentage, and a boost
 // heats regardless of the mode until its duration ends or — one-shot —
@@ -362,9 +362,9 @@ func (w *demoWaterHeater) testEventTrigger(ctx context.Context, trigger uint64) 
 // ("[ElectricalEnergy].a+", optional) it does not have.
 //
 // MeterType starts null, as CHIP's server starts every attribute
-// (meter-identification-server.cpp:59-65, Instance::Init): TC-MTRID-3.1
+// (meter-identification-server.cpp:59-65 at 6170af84, Instance::Init): TC-MTRID-3.1
 // requires the first test event to change MeterType, PointOfDelivery and
-// MeterSerialNumber (TC_MTRIDTestBase.py:113-120, :152-158), and the
+// MeterSerialNumber (TC_MTRIDTestBase.py:113-120, :152-158 at 6170af84), and the
 // first preset's MeterType is Utility (MeterIdentificationEventTriggers.cpp:56).
 type demoMeter struct {
 	name string

@@ -361,7 +361,7 @@ func interfacesReportFor(t *testing.T, ifaces []gendiag.NetworkInterface, proven
 // more — 8 interfaces of 8 IPv6 and 4 IPv4 addresses, the numbers of the
 // generated definition, which peer.MaxHintedAddresses multiplies out. A
 // device that lists more interfaces (connectedhomeip encodes its whole
-// interface list, GeneralDiagnosticsCluster.cpp:437-446 at 6170af84) has
+// interface list, GeneralDiagnosticsCluster.cpp:437-446 at 043d5633) has
 // its first 8 usable ones taken (TestReconnectProbeJudgesBeforeItBounds);
 // an interface with more addresses than its lists allow does not decode,
 // and the attribute is left out.
@@ -428,7 +428,7 @@ func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 // with an address that is routable and not mesh-local — before any other,
 // so a device that lists more than 8 interfaces (connectedhomeip encodes
 // its platform's whole list, GeneralDiagnosticsCluster.cpp:437-446 at
-// 6170af84), loopback and virtual ones among them, does not lose its
+// 043d5633), loopback and virtual ones among them, does not lose its
 // routable one to its position in the list.
 func TestReconnectProbeJudgesBeforeItBounds(t *testing.T) {
 	t.Parallel()

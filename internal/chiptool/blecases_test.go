@@ -88,7 +88,7 @@ var bleCases = []bleCase{
 	{id: "TC-CNET-4.9", script: "TC_CNET_4_9.py", want: bleCasePass},
 	{
 		id: "TC-CNET-4.11", script: "TC_CNET_4_11.py", want: bleCaseHarness,
-		reason: "TC-CNET-4.11 moves the DUT to a second access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID, TC_CNET_4_11.py:1107-1112) and switches the TH host's Wi-Fi with it; chip's wpa_supplicant mock serves one network (WpaSupplicantMock.__init__, matter/testing/linux/wifi.py:735-736) and the TH host has no Wi-Fi; all-clusters-app-ble fails the same assertion",
+		reason: "TC-CNET-4.11 moves the DUT to a second access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID, TC_CNET_4_11.py:1107-1112 at 6170af84) and switches the TH host's Wi-Fi with it; chip's wpa_supplicant mock serves one network (WpaSupplicantMock.__init__, matter/testing/linux/wifi.py:735-736) and the TH host has no Wi-Fi; all-clusters-app-ble fails the same assertion",
 	},
 	{id: "TC-CNET-4.15", script: "TC_CNET_4_15.py", want: bleCasePass},
 	{

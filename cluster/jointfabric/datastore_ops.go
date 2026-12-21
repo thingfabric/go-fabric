@@ -366,7 +366,7 @@ func (d *Datastore) AddGroup(ctx context.Context, req dsdef.AddGroupRequest) err
 // ForceAddGroup adds a group of any CAT — the administrator's own groups
 // of the administrator and anchor CATs, which AddGroup refuses. Mirrors
 // ForceAddGroup (:1387-1407), which the administrator application calls
-// (examples/jf-admin-app/linux/JFAManager.cpp:185-197).
+// (examples/jf-admin-app/linux/JFAManager.cpp:185-197 at 6170af84).
 func (d *Datastore) ForceAddGroup(ctx context.Context, req dsdef.AddGroupRequest) error {
 	return d.update(ctx, func() error { return d.addGroupLocked(req, false) })
 }

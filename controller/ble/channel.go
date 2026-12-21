@@ -585,7 +585,7 @@ func (c *Channel) endLost() {
 // Serve) — so a message over BLE is held to the size of one over UDP
 // (TM R5 5a.5). connectedhomeip reassembles a BTP message in one
 // packet buffer and refuses a larger one, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
-// (src/ble/BtpEngine.cpp:305, :312-314, :329-331 at 6170af84); matter.js
+// (src/ble/BtpEngine.cpp:305, :312-314, :329-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:314, :323-331 at
 // db91886c) and states a BLE channel's payload bound as 1232 bytes

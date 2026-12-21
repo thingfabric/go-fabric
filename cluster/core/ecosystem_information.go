@@ -25,7 +25,7 @@ import (
 // before it accepts it
 // (src/app/clusters/ecosystem-information-server/
 // ecosystem-information-server.cpp:32-35 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20).
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 const (
 	ecoDeviceNameMaxSize             = 64  // kDeviceNameMaxSize
 	ecoUniqueLocationIDMaxSize       = 64  // kUniqueLocationIdMaxSize

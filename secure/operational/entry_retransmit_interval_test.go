@@ -15,7 +15,7 @@ import (
 // sets the active timestamp of every secure session when it is created
 // (NodeSession.ts:130 at effbe2151, "We always set the active timestamp for
 // Secure sessions") and chip initialises mLastPeerActivityTime to now
-// (SecureSession.h:349 at 6170af84). Without advertised hints the base is
+// (SecureSession.h:349 at 043d5633). Without advertised hints the base is
 // the spec SESSION_ACTIVE_INTERVAL default (300ms) within the active
 // threshold, the idle default (500ms) after it.
 func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {

@@ -3,7 +3,7 @@
 
 // OccupancySensing: a port of connectedhomeip
 // src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp
-// at 6170af84, by meaning — the hold timer, which matter.js does not have
+// at 043d5633, by meaning — the hold timer, which matter.js does not have
 // (the Ahead-of-matter.js register in notes/parity/by_design.md). chip's
 // ClusterTester reads and writes the cluster directly; here the server's
 // MatterRead and MatterWrite do. chip's SetOccupancy and SetHoldTime are

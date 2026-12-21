@@ -10,7 +10,7 @@
 // header's fields and bounds), OtaImageReader.ts (header, file and
 // extractPayload) and OtaImageWriter.ts (create). The same layout is
 // connectedhomeip's src/app/ota_image_tool.py (HEADER_MAGIC, '<IQI'
-// FIXED_HEADER_FORMAT, HeaderTag 0-9 at the harness pin 6170af84).
+// FIXED_HEADER_FORMAT, HeaderTag 0-9 at the harness pin 043d5633).
 package otaimage
 
 import (
@@ -251,7 +251,7 @@ func NewDigest(digestType uint8) hash.Hash {
 }
 
 // MaxHeaderSize is the largest header TLV ReadHeader accepts — chip's
-// kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 6170af84, checked
+// kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 043d5633, checked
 // at :128 "Safety check against malicious headers"). matter.js has no cap
 // (OtaImageReader.ts:157-191 at effbe2151); an ahead-of-matter.js row in
 // notes/parity/by_design.md (W4-ctlint-07).

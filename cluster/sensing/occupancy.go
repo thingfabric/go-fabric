@@ -70,9 +70,9 @@ type OccupancyConfig struct {
 //     reactTo occupancy$Changed). Without the feature no event is
 //     emitted: chip forces OCCEVENT on and always emits
 //     (connectedhomeip src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.h:51-56,
-//     OccupancySensingCluster.cpp:315-320 at 6170af84); matter.js decides.
+//     OccupancySensingCluster.cpp:315-320 at 043d5633); matter.js decides.
 //   - With HoldTime served, the hold timer is chip's
-//     (OccupancySensingCluster.cpp:206-302 at 6170af84). matter.js has no
+//     (OccupancySensingCluster.cpp:206-302 at 043d5633). matter.js has no
 //     timer: it only clears the HoldTime dependents when HoldTime is unset
 //     (OccupancySensingServer.ts:76-85, :93-104) — the Ahead-of-matter.js
 //     register in notes/parity/by_design.md lists it. A host's occupied
@@ -678,7 +678,7 @@ func (o *Occupancy) Close() { _ = o.MatterClose(context.Background()) }
 // timer, so Occupancy does not change after the bridge let the server go.
 // Mirrors connectedhomeip
 // src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp:127-134
-// at 6170af84 (Shutdown: CancelTimer).
+// at 043d5633 (Shutdown: CancelTimer).
 func (o *Occupancy) MatterClose(ctx context.Context) error {
 	o.feed.stop()
 	o.mu.Lock()

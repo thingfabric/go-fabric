@@ -10,7 +10,7 @@
 // leaves setpointHoldExpiryTimestamp unset (:866-873) and does not react to
 // a hold change (:875, the reactor commented out). connectedhomeip gives
 // the three no behaviour either (src/app/clusters/thermostat-server/
-// ThermostatClusterBase.cpp:357-362 at 6170af84: optional attributes
+// ThermostatClusterBase.cpp:357-362 at 043d5633: optional attributes
 // only). The hold write reaching the host through the Sink is this
 // module's port.
 package thermo_test

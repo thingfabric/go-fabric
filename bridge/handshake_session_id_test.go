@@ -32,7 +32,7 @@ import (
 // exchange armed when it took the message (MessageExchange.ts:566-573,
 // :274-283); chip has no unsolicited handler for the type and sends the
 // standalone acknowledgement only (src/messaging/ExchangeMgr.cpp:437 at
-// 6170af84).
+// 043d5633).
 
 // requireAcknowledgedOnly fails t unless the message on exchangeID was
 // acknowledged and no more: its acknowledgement is still owed — no reply

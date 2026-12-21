@@ -4,7 +4,7 @@
 package attestation
 
 // connectedhomeip's commissioner DUT test vectors and CD certificates at
-// 6170af84 (credentials/development/commissioner_dut/<name>/
+// 043d5633 (credentials/development/commissioner_dut/<name>/
 // test_case_vector.json, attestation/TestCredentials-FFF1-8001.json,
 // cd-certs/*.der), as testdata/chip-commissioner-dut/vectors.json holds
 // them, with the vector sets matter.js db91886c names in

@@ -292,7 +292,7 @@ func timedRequestBytes(t *testing.T, ms uint16) []byte {
 // TestSecondTimedRequestParity: a TimedRequest on an exchange whose timed
 // window still runs is answered INVALID_ACTION and ends the window
 // (packages/protocol/src/protocol/MessageExchange.ts:1088-1092 at db91886c;
-// connectedhomeip src/app/TimedHandler.cpp:91-96 at 6170af84 answers anything but
+// connectedhomeip src/app/TimedHandler.cpp:91-96 at 043d5633 answers anything but
 // the Invoke or Write the window waits for InvalidAction), so a following
 // timed Invoke mismatches.
 func TestSecondTimedRequestParity(t *testing.T) {
@@ -321,7 +321,7 @@ func TestSecondTimedRequestParity(t *testing.T) {
 // Write or Invoke that follows it TIMEOUT whatever the request's Timed
 // flag says (InteractionServer.ts:431-434 write, :994-997 invoke at
 // db91886c, both before the mismatch check; connectedhomeip
-// src/app/TimedHandler.cpp:61-72 at 6170af84).
+// src/app/TimedHandler.cpp:61-72 at 043d5633).
 func TestExpiredTimedWindowParity(t *testing.T) {
 	t.Parallel()
 	for _, flag := range []bool{false, true} {

@@ -239,7 +239,7 @@ func TestMessagesLifecycle(t *testing.T) {
 }
 
 // TestMessagesRefusals: Responses without ConfirmationResponse is
-// INVALID_COMMAND (messages-server.cpp:359-363), a full queue
+// INVALID_COMMAND (messages-server.cpp:359-363 at 6170af84), a full queue
 // RESOURCE_EXHAUSTED, the presenter's failure FAILURE, a session without a
 // fabric UNSUPPORTED_ACCESS, a write UNSUPPORTED_WRITE.
 func TestMessagesRefusals(t *testing.T) {

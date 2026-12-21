@@ -910,7 +910,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	// its runtime finishes the earlier datagram's non-I/O continuation
 	// before the next I/O callback (a runtime property); chip dispatches
 	// run-to-completion on its one thread (ExchangeMgr.cpp:295-302 at
-	// 6170af84). So a request on a later exchange cannot overtake the
+	// 043d5633). So a request on a later exchange cannot overtake the
 	// acknowledgement that finished a BDX transfer. HandleMessage never
 	// waits for a later datagram of its own session — protocol handlers run
 	// on goroutines of their own — so the turn is released on return.

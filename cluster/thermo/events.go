@@ -315,7 +315,7 @@ func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 // RunningModeChange event. Off is always accepted, Cool needs COOL and Heat
 // HEAT; anything else is ConstraintError, as chip's
 // ThermostatClusterBase::SetRunningMode refuses it
-// (ThermostatClusterBase.cpp:213-252 at 6170af84). A server that does not
+// (ThermostatClusterBase.cpp:213-252 at 043d5633). A server that does not
 // serve the attribute refuses with UnsupportedAttribute.
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.

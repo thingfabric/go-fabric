@@ -5,7 +5,7 @@
 Run by internal/chiptool/blecases_test.go in a privileged container of the
 harness image, once per case. It sets up connectedhomeip's own test
 environment for a BLE-Wi-Fi commissioning exactly as blewifi_driver.py does
-(scripts/tests/chiptest/linux.py:99-116 at 6170af84: the network namespaces
+(scripts/tests/chiptest/linux.py:99-116 at 043d5633: the network namespaces
 with the app's link down until the Wi-Fi mock associates it, a test system
 bus, bluezoo with two adapters, wpa_supplicant's mock with "MatterAP" /
 "MatterAPPassword"), starts the app in the app namespace and runs the case

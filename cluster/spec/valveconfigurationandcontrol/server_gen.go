@@ -369,7 +369,7 @@ func (s *Server) RecordValveFault(ctx context.Context, data ValveFaultEvent) err
 // command's TargetLevel, else DefaultOpenLevel, else 100 — and hands it to
 // [StateSource.Open] in the request's TargetLevel (connectedhomeip
 // ValveConfigurationAndControlCluster.cpp HandleOpenCommand :312-341 at
-// 6170af84; the delegate's HandleOpenValve(level),
+// 043d5633; the delegate's HandleOpenValve(level),
 // valve-configuration-and-control-delegate.h:40).
 //
 // Every method takes the context of the server's work that calls it,

@@ -98,7 +98,7 @@ const (
 )
 
 // CloseReason is why a BTP connection ended, typed as connectedhomeip
-// types it (src/ble/BleError.h:58-300 at 6170af84, the BLE_ERROR_* names);
+// types it (src/ble/BleError.h:58-300 at 043d5633, the BLE_ERROR_* names);
 // matter.js closes with one untyped close()
 // (packages/protocol/src/ble/BtpSessionHandler.ts:519-532 at db91886c).
 type CloseReason string
@@ -161,7 +161,7 @@ type Event struct {
 // window has segments. Neither reference bounds the queue — matter.js
 // queues every message (packages/protocol/src/ble/BtpSessionHandler.ts:42
 // and :390 at db91886c), connectedhomeip chains each onto its send queue
-// (src/ble/BLEEndPoint.cpp:591-602 at 6170af84); the bound is this
+// (src/ble/BLEEndPoint.cpp:591-602 at 043d5633); the bound is this
 // module's own.
 const maxQueuedMessages = MaximumWindowSize
 
@@ -295,7 +295,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 		}
 	}
 	// A window of 0 is refused, as connectedhomeip does
-	// (src/ble/BLEEndPoint.cpp:1014 at 6170af84,
+	// (src/ble/BLEEndPoint.cpp:1014 at 043d5633,
 	// VerifyOrReturnError(req.mWindowSize > 0, CHIP_ERROR_INVALID_ARGUMENT),
 	// after which Receive releases the connection, :1162-1169, :1294-1297).
 	// matter.js answers it with window 0
@@ -341,7 +341,7 @@ func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int
 	fragment := min(int(resp.ATTMTU), requestedSegmentSize, MaximumBTPMTU)
 	// Mirrors matter.js packages/protocol/src/ble/BtpSessionHandler.ts:
 	// createAsCentral (:197-204 at effbe2151), as connectedhomeip refuses a
-	// window of 0 too (src/ble/BLEEndPoint.cpp:1081 at 6170af84). A segment
+	// window of 0 too (src/ble/BLEEndPoint.cpp:1081 at 043d5633). A segment
 	// below the minimum leaves no room for a payload byte beside the
 	// largest header.
 	if resp.WindowSize == 0 {
@@ -469,7 +469,7 @@ func (s *Session) HandleIncoming(data []byte) error {
 // judged at the beginning segment; connectedhomeip bounds the reassembled
 // data instead, by its one reassembly buffer, and refuses at the segment
 // that overflows it, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
-// (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 6170af84); matter.js
+// (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:314, :322-330 at
 // db91886c). The controller's channel holds the same bound
@@ -511,7 +511,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 		// received acknowledges nothing and is refused, as is any ack
 		// while nothing is outstanding — connectedhomeip
 		// src/ble/BtpEngine.cpp:142-162 (IsValidAck) and :169
-		// (BLE_ERROR_INVALID_ACK) at 6170af84, where matter.js accepts
+		// (BLE_ERROR_INVALID_ACK) at 043d5633, where matter.js accepts
 		// the repeated one (BtpSessionHandler.ts:287-304 at db91886c;
 		// review II, R2-P3-ble-03).
 		ack := int(*p.AckNumber)

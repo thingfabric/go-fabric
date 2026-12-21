@@ -21,7 +21,7 @@ import (
 )
 
 // The chip cases of src/app/clusters/wifi-network-management-server/tests/
-// TestWiFiNetworkManagementCluster.cpp at 6170af84, ported by meaning: the
+// TestWiFiNetworkManagementCluster.cpp at 043d5633, ported by meaning: the
 // cluster is the server built by NewWiFiManagement, chip's ClusterTester
 // reads become MatterRead, its dirty list the change reports, its subject
 // descriptor the request context.
