@@ -1,5 +1,5 @@
 {
-  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:a22ed731e3fa28eb380ca104289edfec7ec16d29fc61251b4dbd60bd48035392",
+  "image": "ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a1299146f3de2e8142b7da98d965593cf8f8aa71d7ee8",
   "cases": {
     "ACE/1.1": {
       "steps": 38,
@@ -229,8 +229,8 @@
     },
     "AVSM/2.5": {
       "tests": 1,
-      "steps": 17,
-      "stepsSkipped": 0
+      "steps": 18,
+      "stepsSkipped": 2
     },
     "AVSM/2.6": {
       "tests": 1,
@@ -239,8 +239,8 @@
     },
     "AVSM/2.7": {
       "tests": 1,
-      "steps": 28,
-      "stepsSkipped": 0
+      "steps": 29,
+      "stepsSkipped": 2
     },
     "AVSM/2.8": {
       "tests": 1,
@@ -289,7 +289,7 @@
     },
     "AVSUM/2.8": {
       "tests": 1,
-      "steps": 15,
+      "steps": 21,
       "stepsSkipped": 0
     },
     "AVSUM/2.9": {
@@ -910,6 +910,11 @@
       "steps": 7,
       "stepsSkipped": 7
     },
+    "DGWIFI/2.2": {
+      "tests": 1,
+      "steps": 4,
+      "stepsSkipped": 0
+    },
     "DGWIFI/2.3": {
       "steps": 1,
       "stepsSkipped": 7
@@ -918,6 +923,11 @@
       "tests": 1,
       "steps": 5,
       "stepsSkipped": 0
+    },
+    "DLOG/2.1": {
+      "tests": 1,
+      "steps": 14,
+      "stepsSkipped": 6
     },
     "DRLK/2.1": {
       "steps": 75,
@@ -1118,6 +1128,11 @@
     "FAN/3.5": {
       "tests": 1,
       "steps": 29,
+      "stepsSkipped": 0
+    },
+    "FAN/3.5.provisional": {
+      "tests": 1,
+      "steps": 49,
       "stepsSkipped": 0
     },
     "FLABEL/2.1": {
@@ -2074,13 +2089,13 @@
     },
     "SC/5.1": {
       "tests": 1,
-      "steps": 98,
+      "steps": 106,
       "stepsSkipped": 56
     },
     "SC/5.2": {
       "tests": 1,
-      "steps": 174,
-      "stepsSkipped": 216
+      "steps": 178,
+      "stepsSkipped": 144
     },
     "SC/7.1": {
       "tests": 1,
@@ -2228,11 +2243,6 @@
       "stepsSkipped": 0
     },
     "SOIL/2.2": {
-      "tests": 1,
-      "steps": 7,
-      "stepsSkipped": 0
-    },
-    "SU/2.2": {
       "tests": 1,
       "steps": 7,
       "stepsSkipped": 0
@@ -2418,12 +2428,12 @@
     },
     "TSTAT/2.1": {
       "steps": 31,
-      "stepsSkipped": 45
+      "stepsSkipped": 46
     },
     "TSTAT/2.2": {
       "tests": 1,
-      "steps": 42,
-      "stepsSkipped": 52
+      "steps": 52,
+      "stepsSkipped": 28
     },
     "TSTAT/4.2": {
       "tests": 1,
@@ -2999,7 +3009,9 @@
       "4.9",
       "4.10",
       "4.11",
+      "4.11.provisional",
       "4.12",
+      "4.12.provisional",
       "4.13",
       "4.14",
       "4.15",
@@ -3011,7 +3023,9 @@
       "4.25",
       "4.26",
       "4.27",
-      "4.29"
+      "4.28",
+      "4.29",
+      "4.30"
     ],
     "CNETWIFI": [
       "1.4",
@@ -3024,7 +3038,9 @@
       "4.9",
       "4.10",
       "4.11",
+      "4.11.provisional",
       "4.12",
+      "4.12.provisional",
       "4.13",
       "4.14",
       "4.15",
@@ -3036,7 +3052,9 @@
       "4.25",
       "4.26",
       "4.27",
-      "4.29"
+      "4.28",
+      "4.29",
+      "4.30"
     ],
     "COMMTR": [
       "2.1",
@@ -3245,6 +3263,7 @@
       "3.3",
       "3.4",
       "3.5",
+      "3.5.provisional",
       "3.6",
       "4.1"
     ],
@@ -3656,7 +3675,6 @@
       "2.4",
       "2.5",
       "2.6",
-      "2.7",
       "3.1",
       "3.2",
       "3.3",
@@ -3745,10 +3763,12 @@
     "TSTAT": [
       "2.1",
       "2.2",
+      "2.3",
       "3.2",
       "4.2",
       "4.3",
-      "4.4"
+      "4.4",
+      "4.5"
     ],
     "TSUIC": [
       "2.1",
@@ -3845,7 +3865,8 @@
       "2.1",
       "2.2",
       "2.3",
-      "2.4"
+      "2.4",
+      "2.5"
     ]
   },
   "notApplicable": {
@@ -3880,22 +3901,35 @@
     "CLDIM/6.2": "CLDIM.S \u0026 CLDIM.S.F00 \u0026 CLDIM.S.C03.Rsp",
     "CNET/4.1": "CNET.S.F00",
     "CNET/4.10": "CNET.S \u0026 CNET.S.F01",
-    "CNET/4.12": "CNET.S.F01",
+    "CNET/4.11.provisional": "CNET.S.F00",
+    "CNET/4.12.provisional": "CNET.S.F01",
     "CNET/4.15": "CNET.S.F00",
     "CNET/4.16": "CNET.S.F01",
     "CNET/4.2": "CNET.S.F01",
     "CNET/4.22": "CNET.S.F01",
     "CNET/4.23": "CNET.S.F00",
+    "CNET/4.25": "CNET.S.F00 \u0026 CNET.S.F03",
+    "CNET/4.26": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNET/4.27": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNET/4.28": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNET/4.29": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C06.Rsp \u0026 CNET.S.C09.Rsp",
+    "CNET/4.30": "CNET.C.F00 \u0026 CNET.C.F03",
     "CNET/4.4": "CNET.S.F00",
     "CNET/4.5": "CNET.S.F00",
     "CNET/4.6": "CNET.S.F01",
     "CNET/4.9": "CNET.S.F00",
     "CNETWIFI/4.10": "CNET.S \u0026 CNET.S.F01",
-    "CNETWIFI/4.12": "CNET.S.F01",
+    "CNETWIFI/4.12.provisional": "CNET.S.F01",
     "CNETWIFI/4.16": "CNET.S.F01",
     "CNETWIFI/4.2": "CNET.S.F01",
     "CNETWIFI/4.22": "CNET.S.F01",
+    "CNETWIFI/4.25": "CNET.S.F00 \u0026 CNET.S.F03",
+    "CNETWIFI/4.26": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNETWIFI/4.27": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNETWIFI/4.28": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C09.Rsp",
+    "CNETWIFI/4.29": "CNET.S.F00 \u0026 CNET.S.F03 \u0026 CNET.S.C06.Rsp \u0026 CNET.S.C09.Rsp",
     "CNETWIFI/4.3": "CNET.S.F02",
+    "CNETWIFI/4.30": "CNET.C.F00 \u0026 CNET.C.F03",
     "CNETWIFI/4.6": "CNET.S.F01",
     "CONTENTLAUNCHER/10.10": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.A0003",
     "CONTENTLAUNCHER/10.8": "CONTENTLAUNCHER.S \u0026 CONTENTLAUNCHER.S.F05",
@@ -3905,11 +3939,13 @@
     "DA/1.12": "MCORE.ROLE.COMMISSIONEE \u0026 OPCREDS.S \u0026 OPCREDS.S.F00 \u0026 OPCREDS.S.C00.Rsp \u0026 OPCREDS.S.C01.Tx \u0026 OPCREDS.S.C02.Rsp \u0026 OPCREDS.S.C03.Tx",
     "DA/1.13": "MCORE.ROLE.COMMISSIONER",
     "DA/1.9": "MCORE.ROLE.COMMISSIONER",
+    "DD/1.11": "MCORE.DD.CTRL_CONCATENATED_QR_CODE_1",
     "DD/3.11": "MCORE.ROLE.COMMISSIONER \u0026 MCORE.DD.QR_COMMISSIONING \u0026 MCORE.DD.STANDARD_COMM_FLOW",
     "DEM/2.11": "DEM.S.F07",
     "DEM/2.9": "DEM.S.F01 \u0026 DEM.S.F02",
     "DGETH/3.2.Simulated": "DGETH.C",
     "DGSW/2.2": "DGSW.S.E00",
+    "DGSW/2.3": "DGSW.S \u0026 DGSW.S.F00",
     "DGSW/3.2.Simulated": "DGSW.C",
     "DGTHREAD/3.4.Simulated": "DGTHREAD.C",
     "DGWIFI/3.2.Simulated": "DGWIFI.C",
@@ -3966,7 +4002,9 @@
     "TIMESYNC/2.7": "TIMESYNC.S.F00",
     "TIMESYNC/2.8": "TIMESYNC.S.F00",
     "TIMESYNC/2.9": "TIMESYNC.S.F00",
+    "TSTAT/2.3": "TSTAT.S \u0026 TSTAT.S.F05",
     "TSTAT/4.4": "TSTAT.S \u0026 TSTAT.S.F0b",
+    "TSTAT/4.5": "TSTAT.S \u0026 TSTAT.S.F07",
     "WEBRTCP/2.11": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01",
     "WEBRTCP/2.17": "WEBRTCP.S \u0026 WEBRTCP.S.C02.Rsp \u0026 WEBRTCP.S.C03.Tx \u0026 WEBRTCR.C.C01.Tx \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
     "WEBRTCP/2.18": "WEBRTCP.S \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 WEBRTCR.S.C04.Rsp \u0026 WEBRTCP.S.C06.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
@@ -3977,7 +4015,8 @@
     "WEBRTCP/2.25": "WEBRTCP.S \u0026 WEBRTCP.S.F02 \u0026 WEBRTCP.S.C00.Rsp \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01",
     "WNCV/6.1.Simulated": "WNCV.C",
     "WNCV/7.1.Simulated": "WNCV.C",
-    "WebRTCP/2.1": "WEBRTCP.S \u0026 WEBRTCP.S.A0000 \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01"
+    "WebRTCP/2.1": "WEBRTCP.S \u0026 WEBRTCP.S.A0000 \u0026 WEBRTCP.S.C00.Rsp \u0026 WEBRTCP.S.C01.Tx \u0026 AVSM.S \u0026 AVSM.S.F00 \u0026 AVSM.S.F01 \u0026 PS.S.F01",
+    "ZONEMGMT/2.5": "ZONEMGMT.S \u0026 ZONEMGMT.S.F04"
   },
   "hostSkipped": {
     "ACT/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -3995,9 +4034,11 @@
     "CADMIN/1.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CADMIN/1.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CADMIN/1.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
+    "CNET/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNET/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNET/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNET/4.21": "matter.js automates it at the snapshot's pin (TC-CNET-4.21.test.ts:9); the Go-TH leg does not run it, so the module is unmeasured here — needs a daemon composition with Thread NetworkCommissioning (`core.ThreadNetworkCommissioning`, ADR 0027), which the reference daemon does not mount",
+    "CNETWIFI/4.12": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.13": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.20": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4007,7 +4048,6 @@
     "DA/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DA/1.8": "matter.js automates it at the snapshot's pin (TC-DA-1.8.test.ts:200); the Go-TH leg does not run it, so the module is unmeasured here — needs, with the Go controller as DUT, a daemon started from each of chip's credentials/development/commissioner_dut vectors with the vector's product id (`--dac_provider`, `--product-id`, :105): the daemon reads one attestation chain from files (`--attestation-dir` in `examples/reference-bridge/main.go`) and serves a fixed product id (`testProductID`)",
     "DD/1.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DD/1.11": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.7": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4022,16 +4062,13 @@
     "DD/3.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DGGEN/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DGSW/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DGTHREAD/2.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DGWIFI/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.5": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DISHALM/3.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DLOG/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DRLK/2.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "G/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "GRPKEY/5.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",

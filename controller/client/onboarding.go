@@ -208,7 +208,7 @@ func (c OnboardingCode) LogValue() slog.Value { return slog.StringValue(c.String
 // the short form, or the 21-digit form with the vendor and product ids
 // when the code's commissioning flow is not Standard, as connectedhomeip
 // generates it (src/setup_payload/ManualSetupPayloadGenerator.cpp:116 at
-// 6170af84). A stored manual code yields itself and no QR code: it carries
+// 043d5633). A stored manual code yields itself and no QR code: it carries
 // four of the discriminator's twelve bits and neither the commissioning
 // flow nor the discovery capabilities, and none of those is made up.
 func (c OnboardingCode) Codes() (qr, manual SecretCode, err error) {

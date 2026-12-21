@@ -107,6 +107,13 @@ type edit struct {
 	reason   string
 }
 
+// droppedArg is one descriptor argument a case runs without
+// (family.dropArgs).
+type droppedArg struct {
+	flag, value string
+	reason      string
+}
+
 // family is one matter.js-style family declaration.
 type family struct {
 	name string
@@ -138,6 +145,12 @@ type family struct {
 	args map[string][]string
 	// edits patch a case file before it runs.
 	edits map[string][]edit
+	// dropArgs are descriptor script arguments a case does not get: each
+	// a flag and its value as the descriptor gives them, which must occur
+	// in the case's arguments, or the run fails (as an edit's old must).
+	// For an argument that points the TH at a resource of chip's CI app
+	// the daemon does not share; the reason says which.
+	dropArgs map[string][]droppedArg //nolint:unused // read by the chiptool-tagged runner (familyrun_test.go)
 	// picsEdits patch a case's descriptor PICS expression, the one the
 	// runner decides applicability with (skipNotApplicable), for a case
 	// whose own gate names a code no PICS defines; the matching file edit
@@ -205,7 +218,7 @@ const (
 	variantCamera = "camera-sim"
 	// variantMessages is the --media daemon with --media-messages: Messages
 	// on the video player (examples/reference-bridge/media.go). Not the
-	// default composition: chip's TC-IDM-10.5 at the harness pin judges the
+	// default composition: chip's TC-IDM-10.5 at 6170af84 judges the
 	// device type's `[Rev >= v2]` term against a placeholder revision 1
 	// (conformance.py EmptyClusterGlobalAttributes) and reports Messages
 	// disallowed on the player (docs/certifiability.md).
@@ -299,16 +312,22 @@ type recordedFailure struct {
 // expect a bridged light's start-up attribute applied.
 const startUpOnBridged = "the case reboots the DUT and expects the light's StartUpOnOff / StartUpColorTemperatureMireds applied; matter.js applies the start-up attributes only on an endpoint no Aggregator owns (OnOffServer.ts and ColorControlServer.ts initialize: !endpoint.ownerOfType(AggregatorEndpoint)) — a bridge restart is not the bridged device's power cycle — and every light here is bridged"
 
-// The causes of the absent entries (family.absent), measured in the harness
-// image (CHIP_TEST_IMAGE, /etc/chip-version 6170af84) on 2026-11-24: the
-// image's /bin/generate-test-descriptor, byte-identical to matter.js
-// 862ad75f's support/chip/support/generate-test-descriptor, imports every
-// src/python_testing/*.py and skips a file whose import raises (:290-296);
-// re-run in the image it writes the shipped /lib/test-descriptor.json and
-// names each skipped file with its error on stderr.
+// The causes of the absent entries (family.absent), measured in the
+// harness image of chip 6170af84 (/etc/chip-version 6170af84) on
+// 2026-11-24: that image's /bin/generate-test-descriptor, byte-identical to
+// matter.js 862ad75f's support/chip/support/generate-test-descriptor,
+// imports every src/python_testing/*.py and skips a file whose import
+// raises (:290-296 at 862ad75f; :282-285 at effbe2151, the matter.js commit
+// of the 043d5633 base image); re-run in the image it writes the shipped
+// /lib/test-descriptor.json and names each skipped file with its error on
+// stderr. In the 043d5633 image the cause is not re-measured, nor is it
+// measured that the image's generator is effbe2151's (the image lift's
+// plan, risk 6): an entry whose case the image's descriptor files after
+// all fails TestChipPythonCasesCovered once the family run's golden file
+// lists it, and the case is then classified from its run.
 const (
 	// absentNoNDEF: the case file imports matter.testing.nfc, which imports ndef (NFC).
-	absentNoNDEF = "not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296)"
+	absentNoNDEF = "not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case"
 )
 
 // Device types of the reference daemon's bridged endpoints
@@ -375,7 +394,7 @@ const (
 	// daemon's standalone DeviceEnergyManagement endpoint
 	// (examples/reference-bridge/fleet_esa.go, FeatureMap 0x7C: SFR, STA,
 	// PAU, FA, CON), which TC-DEM-2.6 and 2.8 need (TC_DEM_2_6.py:30,
-	// TC_DEM_2_8.py:30 at the harness pin run chip's app with
+	// TC_DEM_2_8.py:30 at 6170af84 run chip's app with
 	// --featureSet 0x7c). The charger's part is the first 0x050D endpoint;
 	// the ESA is the first one numbered above the grid meter's
 	// (bridgeProcess.endpointAfter), so the key is the meter's in the high
@@ -514,13 +533,26 @@ var chipFamilies = []family{
 		// The Wi-Fi cases the descriptor gates on CNET.S.F00 are not
 		// applicable through the PICS; these carry no gate at all. matter.js
 		// cuts the set differently (test/core/CNET.test.ts:8-31): it leaves
-		// out only 4.23 and 4.11.provisional, its CHIP commit's name for
-		// 4.11, and runs 4.1, 4.9, 4.15, 4.16, 4.25, 4.26, 4.27 and 4.29
-		// with --endpoint 0, where they skip themselves. This run is the
-		// Ethernet composition, which declares no Wi-Fi feature; the Wi-Fi
+		// out only 4.23 and 4.11.provisional, and runs 4.1, 4.9, 4.15, 4.16,
+		// 4.25, 4.26, 4.27 and 4.29 with --endpoint 0, where they skip
+		// themselves. At chip 043d5633 the Python TC-CNET-4.11 and 4.12 are
+		// 4.11.provisional and 4.12.provisional (TC_CNET_4_11_provisional.py,
+		// renamed from TC_CNET_4_11.py; gated on CNET.S.F00 and CNET.S.F01),
+		// and 4.11 and 4.12 are YAML cases again (Test_TC_CNET_4_11.yaml,
+		// PICS CNET.S.F00; Test_TC_CNET_4_12.yaml, every step disabled):
+		// all four are not applicable through the PICS here, or manual, and
+		// so are the new 4.28 (CNET.S.F03, per-device credentials) and 4.30
+		// (CNET.C.F00, the DUT as a commissioner). This run is the Ethernet
+		// composition, which declares no Wi-Fi feature; the Wi-Fi
 		// composition runs them as CNETWIFI below.
 		exclude: map[string]gap{
-			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case has no PICS gate; the Wi-Fi composition's row is CNETWIFI/4.11, (c) harness (two real access points)", false},
+			// 4.11 has a gate since chip 043d5633 and would be not
+			// applicable through it. The row stays, with the class the PICS
+			// would give, so the case is classified the same across the
+			// lift: the golden file of the 6170af84 run holds the ungated
+			// Python case, and the runner skips an excluded case before it
+			// records a PICS verdict.
+			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0). At chip 6170af84 the case was Python without a PICS gate; at 043d5633 it is Test_TC_CNET_4_11.yaml with the PICS CNET.S.F00, and the Python case is 4.11.provisional", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.25, where it skips itself (no per-device credentials)", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies Wi-Fi QueryIdentity (per-device credentials); the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.26, where it skips itself (no per-device credentials)", true},
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.27, where it skips itself (no per-device credentials)", true},
@@ -553,14 +585,18 @@ var chipFamilies = []family{
 			// snapshot; the network the snapshot configured survives the
 			// restart and is rejoined (WiFiNetworkCommissioning.Start, as
 			// chip's Linux driver keeps it: NetworkCommissioningWiFiDriver.cpp
-			// :77-128, :135-167 at the harness pin), so 4.1, 4.4 and 4.9 run;
+			// :77-128, :135-167 at 6170af84), so 4.1, 4.4 and 4.9 run;
 			// the simulated driver knows only --wifi-sim-ssid's network.
-			"4.11": {classHarness, "TC-CNET-4.11 moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi (make chiptool-ble-cases, the image's BLE controller, examples/ble-wifi-light) it stops at step 3 instead: chip's wpa_supplicant mock associates a wrong SSID (matter/testing/linux/wifi.py:415-440), and all-clusters-app-ble fails there too", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies QueryIdentity (per-device credentials); no PDC, the case skips itself", true},
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities (per-device credentials); no PDC, the case skips itself", true},
 			"4.29": {classNotSupported, "TC-CNET-4.29 verifies ConnectNetwork with per-device credentials; no PDC, the case skips itself", true},
+			// 4.11.provisional is the Python TC-CNET-4.11 under its chip
+			// 043d5633 name; the YAML 4.11 beside it needs the second access
+			// point as well (Fable read 2026-12-21).
+			"4.11":             {classHarness, "TC-CNET-4.11 at chip 043d5633 is Test_TC_CNET_4_11.yaml (PICS CNET.S.F00, :23-24; listed manual in src/app/tests/suites/manualTests.json:70; 'temporarily available until the automated Python test is reliable', :15-17). It moves the DUT to a second real access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, :32-40): ConnectNetwork to it must succeed (step 7, :163-182) and Networks must show it Connected (steps 9, 19, 22, :199-213, :373-387, :411-423), with the TH host's own Wi-Fi switched by operator prompt (steps 8, 12 & 13, 18, :184-197, :246-272, :358-371); the simulated driver has no second network and the harness host no Wi-Fi to switch. The Python case of chip 6170af84 is 4.11.provisional", false},
+			"4.11.provisional": {classHarness, "TC-CNET-4.11.provisional moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11_provisional.py:1118-1134 at 043d5633, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 		},
 		args: map[string][]string{
 			"1.4":  wifiCaseArgs,
@@ -568,13 +604,14 @@ var chipFamilies = []family{
 			"4.3":  wifiCaseArgs,
 			"4.4":  wifiCaseArgs,
 			"4.9":  wifiCaseArgs,
-			"4.11": wifiCaseArgs,
 			"4.15": wifiCaseArgs,
 			"4.23": wifiCaseArgs,
 			"4.25": wifiCaseArgs,
 			"4.26": wifiCaseArgs,
 			"4.27": wifiCaseArgs,
 			"4.29": wifiCaseArgs,
+			// The Python 4.11 under its chip 043d5633 name (excluded above).
+			"4.11.provisional": wifiCaseArgs,
 		},
 	},
 	{
@@ -593,6 +630,11 @@ var chipFamilies = []family{
 			"1.5":  {classHarness, absentNoNDEF, false},
 			"3.23": {classHarness, absentNoNDEF, false},
 			"3.24": {classHarness, absentNoNDEF, false},
+			// New at chip 043d5633, NFC commissioning cases importing
+			// matter.testing.nfc as 3.23 and 3.24 do (TC_DD_3_25.py:25).
+			"3.25": {classHarness, absentNoNDEF, false},
+			"3.26": {classHarness, absentNoNDEF, false},
+			"3.27": {classHarness, absentNoNDEF, false},
 		},
 		// TC_DD_1_16_17.py is a MatterTestUncommissionedDevice case: it
 		// parses the onboarding payload and checks the commissionable
@@ -662,6 +704,7 @@ var chipFamilies = []family{
 	{
 		name:      "SC",
 		multicast: map[string]bool{"5.2": true, "5.3": true},
+		exclude:   map[string]gap{},
 		// TC-SC-4.1 and TC-SC-4.3 follow the SRV target with a bare
 		// host-name AAAA query; the daemon's mDNS responder answers it
 		// (mdns/answer.go). Both run unconditionally: they failed
@@ -687,30 +730,70 @@ var chipFamilies = []family{
 	// are mounted; IcdManagement and the OTA Software Update Requestor are
 	// not (examples/reference-bridge/wiring.go buildRootClusters says why),
 	// so the ICDM and SU cases are not applicable through the device's own
-	// PICS. Every DLOG case and the BIND cases are manual in the image's
-	// descriptor; BIND tests the binding client (BIND.C), a role the module
-	// does not take.
+	// PICS. The BIND cases are manual in the image's descriptor; BIND tests
+	// the binding client (BIND.C), a role the module does not take.
 	{name: "TIMESYNC"},
-	{name: "DLOG"},
+	{
+		// TC-DLOG-2.1 is a Python case since chip 043d5633 (TC_DLOG_2_1.py,
+		// the manual YAML before it) and runs in full: DLOG.S and
+		// MCORE.BDX.Initiator are true (testdata/reference-bridge.pics).
+		name:    "DLOG",
+		exclude: map[string]gap{},
+		dropArgs: map[string][]droppedArg{
+			// chip's CI starts its app with three log files and hands the TH
+			// the same paths; the TH then writes random content there and
+			// compares the EndUserSupport transfer with it byte for byte
+			// (TC_DLOG_2_1.py:20-45, :167-184, :278-279 at 043d5633). The
+			// daemon serves its own logs and never sees the TH's files;
+			// without the paths the case skips that comparison
+			// (end_user_support_log is None) and checks the rest.
+			"2.1": {
+				{"--string-arg", "end_user_support_log_path:/tmp/dlog_end_user_support.txt", "the TH's EndUserSupport file, which the daemon does not serve"},
+				{"--string-arg", "network_diagnostics_log_path:/tmp/dlog_network_diag.txt", "the TH's NetworkDiagnostics file, which the daemon does not serve"},
+				{"--string-arg", "crash_log_path:/tmp/dlog_crash.txt", "the TH's crash file, which the daemon does not serve"},
+			},
+		},
+	},
 	{name: "ICDM"},
 	// SU and BDX: the software-update requestor cases take chip's OTA
-	// provider app and a staged image (TC_SU_2_2.py:39-41 at the harness
-	// pin: provider_app_path, ota_image, ota_provider_port), which the
+	// provider app and a staged image (TC_SU_2_2.py:39-41 at 6170af84:
+	// provider_app_path, ota_image, ota_provider_port), which the
 	// runner prepares in the container for every case whose descriptor
 	// arguments name them (otaPlumbing), with the case's own --timeout as
 	// budget, and stops the provider and collects its logs after each
 	// (otaCaseTimeout, otaCleanupCommand, otaProviderLogsScript). The
-	// requestor is mounted on the root (brief N); the BDX cases at the pin
+	// requestor is mounted on the root (brief N); the BDX cases at 6170af84
 	// are YAML with every step disabled (Test_TC_BDX_*.yaml), manual in
 	// the descriptor.
+	//
+	// At chip 043d5633 TC_SU_2_7.py is gone, merged into TC_SU_2_2.py:
+	// SU/2.2 grows from 7 steps to 11 (TC_SU_2_2.py:143-200), takes about
+	// 35 minutes (:49; --timeout 3100, :46) and carries 2.7's expectations —
+	// after a cancelled transfer at least 300 s to Idle and a DownloadError
+	// with bytesDownloaded > 0 (:898, :939-948), no VersionApplied before
+	// the update (:1415-1418), then one full update with a restart and
+	// VersionApplied for the new version (:1726-1809). Its new
+	// provider_app_pipe / provider_app_pipe_out arguments (:44-45) are the
+	// FIFOs of the TH's provider, which step 8 starts with them
+	// (:1293-1303) and which creates both itself
+	// (examples/ota-provider-app/linux/main.cpp:423-430); otaArgs passes
+	// them on. Fixture run 50727187584 at 043d5633 ran SU/2.2 to step 4 and
+	// SU/2.5 to step 2; both stop where the requestor behaves as matter.js
+	// does and the case as chip's requestor does (fact note
+	// notes/reads/2026-12-21-chip-043d5633-u3-fact.md §4, §5; brief
+	// chip-image-lift-043d5633 decisions E4, E5).
 	{
 		name: "SU",
+		exclude: map[string]gap{
+			"2.2": {classHarness, "TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check", false},
+			"2.5": {classHarness, "TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584)", false},
+		},
 		edits: map[string][]edit{
 			// Step 3 guards the 180 s DelayedActionTime on the UpdateState
 			// subscription and then waits for Downloading on the same
 			// queue. The guard consumes every report until its full
 			// duration has elapsed, the last 5 s unchecked (tolerance zone,
-			// event_attribute_reporting.py:704-739 at the harness pin), and
+			// event_attribute_reporting.py:704-739 at 6170af84), and
 			// the test anchors the window on *its* receipt of
 			// DelayedOnQuery, after the DUT started its timer. A DUT that
 			// re-queries at exactly DelayedActionTime, as matter.js
@@ -721,11 +804,11 @@ var chipFamilies = []family{
 			// 38149548973: report at 15:21:57.237, Phase C from
 			// 15:21:57.237). The guard ends at the tolerance boundary
 			// instead, so Phase C sees the report; the step's own elapsed
-			// assertion already allows it (TC_SU_2_2.py:864-867,
+			// assertion already allows it (TC_SU_2_2.py:825-828 at 043d5633,
 			// `elapsed_s3 >= min_interval_s3 - tolerance_s3`).
 			"2.2": {
-				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:846-850)"},
-				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:846-850)"},
+				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:792-797 at 043d5633)"},
+				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:792-797 at 043d5633)"},
 			},
 		},
 	},
@@ -743,14 +826,16 @@ var chipFamilies = []family{
 	{name: "DGETH"},
 	// WiFiNetworkDiagnostics on the root, from the daemon's simulated Wi-Fi
 	// link (--wifi, examples/reference-bridge/wifi.go; brief AM), which the
-	// suite starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is
-	// manual in the descriptor (every step `disabled: true`); 3.2 is the
-	// DUT-as-client case (DGWIFI.C, false in testdata/reference-bridge.pics).
+	// suite starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is a
+	// Python case since chip 043d5633 (TC_DGWIFI_2_2.py, the manual YAML
+	// before it); its event steps 3-5 are gated on DGWIFI.S.E00-E02, which
+	// the daemon declares false, so they skip. 3.2 is the DUT-as-client
+	// case (DGWIFI.C, false in testdata/reference-bridge.pics).
 	{name: "DGWIFI"},
 	// The node clusters of brief J. Actions is on the Aggregator
 	// (examples/reference-bridge/fleet_node.go); every step of
-	// Test_TC_ACT_2_1/2_2/3_2.yaml is manual (`disabled: true`) at the
-	// harness pin. PowerSourceConfiguration is on the root, where
+	// Test_TC_ACT_2_1/2_2/3_2.yaml is manual (`disabled: true`) at
+	// 6170af84. PowerSourceConfiguration is on the root, where
 	// Test_TC_PSCFG_2_1.yaml reads Sources (config endpoint: 0).
 	{name: "ACT"},
 	{name: "PSCFG"},
@@ -758,8 +843,8 @@ var chipFamilies = []family{
 		// EcosystemInformation is on the air quality sensor, but both
 		// CHIP cases bring their own DUT: a fabric-sync admin and bridge
 		// pair the runner starts itself (TC_ECOINFO_2_1.py and
-		// TC_ECOINFO_2_2.py CI arguments, header lines 24-27 at the
-		// harness pin: "app: examples/fabric-admin/scripts/fabric-sync-app.py").
+		// TC_ECOINFO_2_2.py CI arguments, header lines 24-27 at
+		// 6170af84: "app: examples/fabric-admin/scripts/fabric-sync-app.py").
 		name: "ECOINFO",
 		exclude: map[string]gap{
 			"2.1": {classHarness, "TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
@@ -809,7 +894,7 @@ var chipFamilies = []family{
 		},
 	},
 	// CLDIM sets no PIXIT and sends no test event trigger: the CHIP cases
-	// at the harness pin (TC_CLDIM_*.py) name none; they run against the
+	// at 6170af84 (TC_CLDIM_*.py) name none; they run against the
 	// closure panel, whose features are the closure-app panel's.
 	{name: "CLDIM", deviceType: dtClosurePanel},
 	{
@@ -879,7 +964,7 @@ var chipFamilies = []family{
 	},
 	// EGC: ElectricalGridConditions on the energy tariff
 	// (fleet_energy_market.go, FORE); TC_EGC_2_2/2_3 drive it through the
-	// 0x00A0... triggers (TC_EGCTestBase.py:36-37 at the harness pin),
+	// 0x00A0... triggers (TC_EGCTestBase.py:36-37 at 6170af84),
 	// which the daemon answers as the energy-gateway app does.
 	{
 		name: "EGC", deviceType: dtElectricalEnergyTariff,
@@ -907,22 +992,12 @@ var chipFamilies = []family{
 		endpoints: map[string]uint32{"2.6": dtStateForecastEsa, "2.8": dtStateForecastEsa},
 	},
 	{name: "DEMM", deviceType: dtDeviceEnergyManagement},
-	{
-		name: "EEVSE", deviceType: dtEnergyEvse,
-		edits: map[string][]edit{
-			// Step 9 writes UserMaximumChargeCurrent to endpoint 1
-			// (TC_EEVSE_2_2.py:298 at the harness pin) — the EVSE endpoint
-			// of the energy-management app the case was written against
-			// (its header runs with --endpoint 1, :35) — while every
-			// other step uses --endpoint. On this daemon endpoint 1 is the
-			// first bridged light, so the write lands on an endpoint
-			// without the cluster (UNSUPPORTED_CLUSTER). matter.js's
-			// chip-testing does not run the EEVSE family.
-			"2.2": {{"self.write_user_max_charge(1, user_max_charge_current)", "self.write_user_max_charge(self.get_endpoint(), user_max_charge_current)", "TC-EEVSE-2.2 step 9 hard-codes endpoint 1 for the UserMaximumChargeCurrent write (TC_EEVSE_2_2.py:298); the case's own endpoint is the EVSE"}},
-		},
-	},
+	// TC-EEVSE-2.2 step 9 wrote to endpoint 1 until chip 713685f93cf
+	// (#75797) made it the case's own endpoint (TC_EEVSE_2_2.py:297 at
+	// 043d5633); the edit that patched it here went with the image lift.
+	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
-	{name: "FAN", deviceType: dtFan},
+	{name: "FAN", deviceType: dtFan, exclude: map[string]gap{}},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},
 	{
 		name: "FLW", deviceType: dtFlowSensor,
@@ -991,7 +1066,7 @@ var chipFamilies = []family{
 	},
 	{name: "RVCOPSTATE", deviceType: dtRVC},
 	// TCCM and TCTL set no PIXIT: connectedhomeip TC_TCCM_1_2.py and
-	// TC_TCTL_2_3.py (at the harness pin) and Test_TC_TCTL_*.yaml name none;
+	// TC_TCTL_2_3.py (at 6170af84) and Test_TC_TCTL_*.yaml name none;
 	// Test_TC_TCCM_2_1.yaml names PIXIT.TCCM.MODE_CHANGE_* only in its
 	// steps' verification text, not in its config.
 	{name: "TCCM", deviceType: dtTempControlledCabinet},
@@ -1036,7 +1111,7 @@ var chipFamilies = []family{
 			},
 		},
 	},
-	// SEAR sets no PIXIT: TC_SEAR_*.py at the harness pin name none; the
+	// SEAR sets no PIXIT: TC_SEAR_*.py at 6170af84 name none; the
 	// vacuum's ServiceArea serves MAPS and PROG (fleet_servicearea.go).
 	{name: "SEAR", deviceType: dtRVC},
 	{name: "SMOKECO", deviceType: dtSmokeCOAlarm},
@@ -1053,7 +1128,24 @@ var chipFamilies = []family{
 			"2.2": {classHarness, "TC-TMP-2.2 has an operator change the measured value between two reads (a UserPrompt under TMP.M.ManuallyControlled); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in", false},
 		},
 	},
-	{name: "TSTAT", deviceType: dtThermostat},
+	{
+		name: "TSTAT", deviceType: dtThermostat,
+		// TC_TSTAT_4_5 gates on its PICS with @pics on the class
+		// (TC_TSTAT_4_5.py:92-93 at chip 043d5633). The decorator sets _pics
+		// on the object it decorates (matter_testing_infrastructure/matter/
+		// testing/decorators.py:411-415) and get_test_pics reads it from the
+		// test method (matter_testing.py:2125-2126), which the generator
+		// writes into the descriptor (matter.js support/chip/support/
+		// generate-test-descriptor:415-417 at effbe2151): the class's gate
+		// does not reach the descriptor, and the case ran to a pass that
+		// skipped steps 2b-8d itself on the FeatureMap (:656-663; run
+		// 50727187584, 46 of 88 steps skipped). The expression is the
+		// class's, so the run files the case not applicable on a thermostat
+		// without MSCH, as TSTAT/2.3 on F05.
+		picsEdits: map[string]edit{
+			"4.5": {"", "TSTAT.S & TSTAT.S.F07", "TC_TSTAT_4_5's gate is @pics on the class (TC_TSTAT_4_5.py:92-93 at 043d5633), which the descriptor does not carry"},
+		},
+	},
 	{name: "TSUIC", deviceType: dtThermostat},
 	{
 		// 3.2 and 3.3 run against the garden tap's Level feature and
@@ -1109,7 +1201,7 @@ var chipFamilies = []family{
 	{
 		name: "MESS", deviceType: dtCastingVideoPlayer, variant: variantMessages,
 		exclude: map[string]gap{
-			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
+			"1.1": {classNotSupported, "TC-MESS-1.1 runs only on an endpoint with SpokenMessages or AudioMessages (TC_MESS_1_1.py:76, TC_MESSTestBase.py:42-50 at 6170af84); the player's Messages, like the tv-app's (featureMap 0, tv-app.matter:4419), has neither, and the case skips itself", true},
 		},
 	},
 
@@ -1119,14 +1211,14 @@ var chipFamilies = []family{
 	// TlsClientManagement (node.Config.TLS) of the --tls-sim daemon
 	// (examples/reference-bridge/tls.go); chip runs them against its
 	// all-clusters app's root (TC_TLSCERT_2_1.py and TC_TLSCLIENT_2_1.py
-	// CI arguments, --endpoint 0, at the harness pin).
+	// CI arguments, --endpoint 0, at 6170af84).
 	{
 		name: "TLSCERT", variant: variantTLS,
 		exclude: map[string]gap{
 			// notes/parity/matter_behaviour_findings.md, "Certification
 			// harness": TC-TLSCERT-2.2, TC-TLSCERT-2.9.
-			"2.2": {classDefect, "TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at the harness pin), and the case reads over MRP expecting no certificate", false},
-			"2.9": {classDefect, "TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at the harness pin), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED", false},
+			"2.2": {classDefect, "TC-TLSCERT-2.2 step 5: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate", false},
+			"2.9": {classDefect, "TC-TLSCERT-2.9 step 13: the module's reads of ProvisionedRootCertificates and ProvisionedClientCertificates serve the full certificates on every transport (BD-chip-TlsCertificateManagement-RulesInServer, owner decision 2026-10-28, after matter.js's generated behaviour); chip encodes the ids alone outside a large-payload transport (TLSCertificateManagementCluster.cpp:136-166 at 6170af84), and the case reads over MRP expecting no certificate; two such client certificates exceed one MRP message, so the read answers RESOURCE_EXHAUSTED", false},
 		},
 	},
 	{name: "TLSCLIENT", variant: variantTLS},
@@ -1220,20 +1312,20 @@ var chipFamilies = []family{
 			},
 		},
 		exclude: map[string]gap{
-			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:194-212; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:155-170; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:259-270; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.1": {classHarness, "TC-JFADMIN-1.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_1.py:131-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"1.4": {classHarness, "TC-JFADMIN-1.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_1_4.py:194-212; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFADMIN-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_1.py:155-170; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFADMIN-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFADMIN_2_2.py:259-270; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	{
 		name: "JFDS", deviceType: dtJointFabricAdministrator, variant: variantJointFabric,
 		exclude: map[string]gap{
-			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.3": {classHarness, "TC-JFDS-2.3 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_3.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
-			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at the harness pin): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.1": {classHarness, "TC-JFDS-2.1 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_1.py:95-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.2": {classHarness, "TC-JFDS-2.2 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_2.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.3": {classHarness, "TC-JFDS-2.3 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_3.py:99-120; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.4": {classHarness, "TC-JFDS-2.4 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_4.py:108-130; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
+			"2.5": {classHarness, "TC-JFDS-2.5 drives the administrator through chip's jf-control-app and the administrator app's pigweed RPC JointFabric service (TC_JFDS_2_5.py:124-162; examples/common/pigweed/protos/joint_fabric_service.proto at 6170af84): with the CI PICS it starts chip's own jf-admin-app as the DUT and never reaches the daemon, without them it needs the DUT's RPC server (dut_rpc_server_ip/_port); the daemon serves no pigweed RPC, an SDK test interface outside Matter", false},
 		},
 	},
 	// TBRM, DGTHREAD and THNETDIR: the --otbr border router against the

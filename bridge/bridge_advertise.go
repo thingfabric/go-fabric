@@ -213,7 +213,7 @@ type CommissioningAdvertisement struct {
 	// RotatingID is the optional Rotating Device Identifier, as
 	// connectedhomeip generates it (generateRotatingDeviceIdAsBinary,
 	// src/setup_payload/AdditionalDataPayloadGenerator.cpp:81 at
-	// 6170af84; matter.js advertises no RI key,
+	// 043d5633; matter.js advertises no RI key,
 	// packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts:85-92
 	// at db91886c) — 36 uppercase-hex characters when present, empty to
 	// suppress the `RI` TXT key. Callers compute it via

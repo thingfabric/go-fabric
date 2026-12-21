@@ -361,7 +361,7 @@ func BuildFloor() (floor time.Time, source string) {
 // keeps it at least at build: a stored value older than build — or none —
 // is replaced by build and written back, as connectedhomeip initialises
 // its Last Known Good Time from the firmware build time
-// (src/credentials/LastKnownGoodTime.cpp:88-121 at 6170af84). The value
+// (src/credentials/LastKnownGoodTime.cpp:88-121 at 043d5633). The value
 // returned is the floor a correct clock is not behind. A store that
 // cannot be read or written is not fatal (chip's init failure is not,
 // LastKnownGoodTime.cpp:122-125, FabricTable.cpp:1099-1103): build is

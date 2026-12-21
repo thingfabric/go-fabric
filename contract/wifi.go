@@ -8,8 +8,8 @@ import "context"
 // WiFiDriver is the host port of a node whose NetworkCommissioning
 // cluster has the Wi-Fi feature: the radio operations the cluster
 // cannot do itself — connectedhomeip's WiFiDriver ScanNetworks and
-// ConnectNetwork (src/include/platform/NetworkCommissioning.h at the
-// harness pin). The network list, its rules and the failsafe revert stay
+// ConnectNetwork (src/include/platform/NetworkCommissioning.h at
+// 6170af84). The network list, its rules and the failsafe revert stay
 // in the cluster (cluster/core.WiFiNetworkCommissioning).
 //
 // With [GATTPeripheral] it is one of the two radios a device-side host
@@ -49,8 +49,8 @@ type WiFiLinkReporter interface {
 // WiFiInterfaceSwitcher is an optional extension of a [WiFiDriver]: it
 // switches the radio's network interface on and off — connectedhomeip's
 // optional driver feature SetEnabled
-// (src/include/platform/NetworkCommissioning.h:225-228 at the harness
-// pin), which the cluster calls for a write of InterfaceEnabled. With it a
+// (src/include/platform/NetworkCommissioning.h:225-228 at
+// 6170af84), which the cluster calls for a write of InterfaceEnabled. With it a
 // write that changes InterfaceEnabled switches the interface, and the
 // attribute takes the value once the driver switched it; while it is
 // false the cluster joins no network of its own accord. Without it the

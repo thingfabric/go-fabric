@@ -79,6 +79,12 @@ type chipCase struct {
 	// Python is the interpreter a Python case runs with: "" for the image's
 	// python3, webrtcPython for a case only the WebRTC descriptor files.
 	Python string
+	// UnchosenRuns names the runs of a multi-run case none of whose names
+	// is run<N> (unnumberedRuns): the case's header does not say which run
+	// is the first, so the case has no run's arguments. Its PICS decide
+	// applicability; an applicable one fails (runUnchosen) instead of
+	// running a run the harness guessed.
+	UnchosenRuns []string
 }
 
 // The harness image's Python controller with chip's WebRTC bindings, and
@@ -190,6 +196,13 @@ func parseChipCases(raw []byte) (map[string][]chipCase, error) {
 							run.PICS = m.PICS
 						}
 						addCase(out, trail[0], run)
+					} else if c, runs, ok := unnumberedRuns(m); ok {
+						addCase(out, trail[0], c)
+						for i := range out[trail[0]] {
+							if out[trail[0]][i].Name == c.Name {
+								out[trail[0]][i].UnchosenRuns = runs
+							}
+						}
 					}
 					continue
 				}
@@ -228,6 +241,62 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 		}
 	}
 	return best, bestN > 0
+}
+
+// unnumberedRuns is the case of a multi-run suite none of whose runs is
+// named run<N>, which firstRun cannot pick from: the runs carry the names
+// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, :42 at
+// chip 043d5633: ml-dsa-44, ml-dsa-65), and the header names no run the
+// first. The case keeps the suite's name and path and no run's arguments
+// (UnchosenRuns). The generator writes every run of a case from one test
+// method's properties and changes only name, app and config per run
+// (matter.js support/chip/support/generate-test-descriptor:393-462 at
+// effbe2151: the properties of the method at :393-438, a member per run
+// at :448-462), so the runs share the case's subpath, PICS and steps; the
+// case takes them only where they agree, and a case whose runs disagree
+// keeps no PICS and so is applicable, which fails it rather than skipping
+// it on one run's expression.
+func unnumberedRuns(suite descriptorNode) (c descriptorNode, runs []string, ok bool) {
+	if len(suite.Members) == 0 {
+		return descriptorNode{}, nil, false
+	}
+	first := suite.Members[0]
+	// Every run is a plain case of one kind; a nested suite or runs of
+	// mixed kinds are no shape the generator writes for one method.
+	for i := range suite.Members {
+		if k := suite.Members[i].Kind; (k != "py" && k != "yaml") || k != first.Kind {
+			return descriptorNode{}, nil, false
+		}
+	}
+	c = descriptorNode{Kind: first.Kind, Name: suite.Name, Path: suite.Path, Subpath: first.Subpath, PICS: first.PICS, Members: first.Members}
+	if c.PICS == "" {
+		c.PICS = suite.PICS
+	}
+	for i := range suite.Members {
+		run := &suite.Members[i]
+		runs = append(runs, run.Name)
+		if run.Subpath != first.Subpath {
+			c.Subpath = ""
+		}
+		if run.PICS != first.PICS {
+			c.PICS = ""
+		}
+		if !slices.EqualFunc(run.Members, first.Members, func(a, b descriptorNode) bool { return a.Kind == b.Kind && a.Name == b.Name }) {
+			c.Members = nil
+		}
+	}
+	return c, runs, true
+}
+
+// runUnchosen fails an applicable case whose run the header leaves open
+// (chipCase.UnchosenRuns): which run the harness runs is not decided, and
+// running one would measure a guess.
+func runUnchosen(t *testing.T, c chipCase, id string) {
+	t.Helper()
+	if len(c.UnchosenRuns) > 0 {
+		t.Fatalf("%s is applicable, but its runs %q carry no run<N> name and its header names none the first: "+
+			"which run the harness runs is not decided (chipCase.UnchosenRuns)", id, c.UnchosenRuns)
+	}
 }
 
 func addCase(out map[string][]chipCase, fam string, n descriptorNode) {
@@ -270,9 +339,10 @@ func descriptorArgs(v any) []string {
 }
 
 // harnessAppPaths are the TH apps a case starts itself, named as CHIP's CI
-// names them (.github/workflows/tests.yaml:1192-1199 at the harness pin,
-// the test_env.yaml entries), and where the harness image carries them.
-// The Joint Fabric apps and the Push AV server are in go-fabric's own
+// names them (.github/workflows/tests.yaml:1192-1199 at 6170af84, the
+// test_env.yaml entries; the Joint Fabric and Push AV entries are at
+// :1314-1315 and :1321 at 043d5633), and where the harness image carries
+// them. The Joint Fabric apps and the Push AV server are in go-fabric's own
 // image (internal/chiptool/image), not in matter.js's.
 var harnessAppPaths = map[string]string{
 	"${PUSH_AV_SERVER}":                "/src/tools/push_av_server/src/server.py",
@@ -282,13 +352,34 @@ var harnessAppPaths = map[string]string{
 	"${ALL_CLUSTERS_NO_GROUPCAST_APP}": "/bin/chip-all-clusters-app-nogroupcast",
 }
 
+// harnessAppsNotCarried are TH apps CHIP's CI names that no image of the
+// harness carries, with why: a case that starts one fails naming it instead
+// of passing the CI variable on as a path, and is classified (c) harness by
+// an exclude row once a run shows it.
+var harnessAppsNotCarried = map[string]string{
+	// Since chip 043d5633 CHIP's CI starts all-devices-app as the TH
+	// server of TC_CCTRL_2_2/2_3, TC_ECOINFO_2_1/2_2 and
+	// TC_MCORE_FS_1_1/1_2/1_5 (th_server_app_path:${ALL_DEVICES_APP},
+	// ${ALL_CLUSTERS_APP} at 6170af84); none runs here today (ECOINFO is
+	// excluded, CCTRL and MCORE have no family row). matter.js's base image
+	// builds no all-devices-app at effbe2151, and go-fabric's image adds
+	// none: a fifth CHIP build against chip-image.yml's limit was left out
+	// on purpose (decision D4 of the 043d5633 image lift).
+	"${ALL_DEVICES_APP}": "chip's all-devices-app, which neither matter.js's base image nor go-fabric's own image builds (decision D4 of the chip 043d5633 image lift)",
+}
+
 // expandAppPaths replaces the TH app names of a case's arguments by the
 // image's paths, and fails the case naming the image that carries an app
-// this one lacks.
+// this one lacks, or the app no image carries (harnessAppsNotCarried).
 func expandAppPaths(ctx context.Context, t *testing.T, h *harness, id string, args []string) []string {
 	t.Helper()
 	out := slices.Clone(args)
 	for i, a := range out {
+		for name, why := range harnessAppsNotCarried {
+			if strings.Contains(a, name) {
+				t.Fatalf("%s starts %s as a TH app (%q): %s — classify the case (c) harness with an exclude row", id, name, a, why)
+			}
+		}
 		for name, path := range harnessAppPaths {
 			if !strings.Contains(a, name) {
 				continue

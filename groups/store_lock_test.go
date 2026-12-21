@@ -50,7 +50,7 @@ func TestGroupsStoreWriteWithoutTheLock(t *testing.T) {
 	}
 	st.m = m
 	added := make(chan error, 1)
-	go func() { added <- m.AddEndpointForGroup(ctx, 1, 7, 2, "kitchen") }()
+	go func() { added <- m.AddEndpointForGroup(ctx, 1, 7, 2, new("kitchen")) }()
 	select {
 	case <-st.entered:
 	case err := <-added:

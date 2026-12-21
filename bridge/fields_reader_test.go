@@ -312,7 +312,7 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 // BD-Matter-LevelControl-LenientDecoders: matter.js refuses the absent
 // mandatory field (requestTlv.validate, CommandInvokeResponse.ts:486,
 // answered INVALID_COMMAND at :529-535 at db91886c), connectedhomeip reads
-// it as null (LevelControlCluster.cpp:371 at 6170af84). Whether the
+// it as null (LevelControlCluster.cpp:371 at 043d5633). Whether the
 // dispatch path stays lenient is the owner's (review II, R2-P6-wire-1209).
 func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()
@@ -646,7 +646,7 @@ func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 // TransitionTime nil — BD-Matter-LevelControl-LenientDecoders, a
 // divergence from matter.js, which refuses the absent mandatory field
 // (CommandInvokeResponse.ts:486, :529-535 at db91886c); connectedhomeip
-// reads it as null (LevelControlCluster.cpp:371 at 6170af84). Review II,
+// reads it as null (LevelControlCluster.cpp:371 at 043d5633). Review II,
 // R2-P6-wire-1209: the owner decides the dispatch path.
 func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()

@@ -22,7 +22,7 @@ import (
 // ConnectNetwork on a switched-off interface switches it on before the
 // join, whatever the network id — as connectedhomeip's Thread driver
 // resets InterfaceEnabled to true at the start of its ConnectNetwork
-// (GenericNetworkCommissioningThreadDriver.cpp:205-213 at 6170af84) — and
+// (GenericNetworkCommissioningThreadDriver.cpp:205-213 at 043d5633) — and
 // the attribute reads true with the version advanced; the command's join
 // is the only join. A driver that does not switch on fails the command,
 // which then joins nothing.

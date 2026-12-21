@@ -55,7 +55,7 @@ func pos(v uint16) *spec.Nullable[uint16] { return &spec.Nullable[uint16]{Value:
 
 func latch(v bool) *spec.Nullable[bool] { return &spec.Nullable[bool]{Value: v} }
 
-// chipPanel is connectedhomeip's closure-app panel at the harness pin
+// chipPanel is connectedhomeip's closure-app panel at 6170af84
 // (examples/closure-app/closure-common/src/ClosureDimensionEndpoint.cpp
 // Init, linux/ClosureManager.cpp SetClosurePanelInitialState): PS, LT,
 // UT, LM, SP, RO; Resolution 1 %, StepValue 10 %; fully closed, latched,

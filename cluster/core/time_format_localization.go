@@ -83,7 +83,7 @@ type TimeFormatLocalizationConfig struct {
 // by connectedhomeip (src/app/clusters/time-format-localization-server/
 // TimeFormatLocalizationCluster.cpp WriteImpl :133-141,
 // IsSupportedCalendarType :30-52, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20). HourFormat takes any value
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9). HourFormat takes any value
 // of its enum (:127-131).
 func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Server, error) {
 	if cfg.HourFormat == nil {

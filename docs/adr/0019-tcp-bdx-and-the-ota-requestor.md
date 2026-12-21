@@ -24,7 +24,7 @@ HEAD and the harness pin 6170af84:
 - matter.js's `DiagnosticLogsServer.ts` is 14 lines and does no BDX; the
   only BDX users in matter.js are `OtaSoftwareUpdateRequestorServer.ts`
   (1 436 lines) and `OtaSoftwareUpdateProviderServer.ts` (668 lines).
-- chip's DLOG family has one case, `Test_TC_DLOG_2_1.yaml`, a manual case
+- chip's DLOG family has one case, `Test_TC_DLOG_2_1.yaml` at `6170af84`, a manual case
   (class (c) in `docs/certifiability.md`). A BDX responder for logs would
   follow chip's `DiagnosticLogsServer.cpp`, not the gold standard, and no
   automated case would prove it.

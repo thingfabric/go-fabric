@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SukramJ.
 
 // Joint Commissioning: a port of connectedhomeip
-// src/controller/tests/jcm/TestJCMCommissioner.cpp at 6170af84 (7
+// src/controller/tests/jcm/TestJCMCommissioner.cpp at 043d5633 (7
 // TEST_F), by meaning. chip's MockClusterStateCache (:106-224) is a read
 // report of a device that administers the JF-B fabric (a 3-tier fabric of
 // controller/ca, its NOC with the administrator CAT, on endpoint 1); its

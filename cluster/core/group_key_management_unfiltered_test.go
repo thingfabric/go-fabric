@@ -67,7 +67,7 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range []uint8{1, 2} {
-		if err := mgr.AddEndpointForGroup(ctx, datatype.FabricIndex(f), datatype.GroupID(f), 3, ""); err != nil {
+		if err := mgr.AddEndpointForGroup(ctx, datatype.FabricIndex(f), datatype.GroupID(f), 3, new("")); err != nil {
 			t.Fatal(err)
 		}
 	}

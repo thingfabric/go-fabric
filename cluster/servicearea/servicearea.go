@@ -326,7 +326,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
 		// requires ("mapID SHALL be the ID of an entry from the
 		// SupportedMaps attribute", ServiceAreaCluster.cpp:506-512 at
-		// 6170af84); matter.js judges null or not null only
+		// 043d5633); matter.js judges null or not null only
 		// (ServiceAreaServer.ts:137-143 at db91886c; R2-P6-fsm-1593).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
@@ -693,7 +693,7 @@ func (s *Server) SetSupportedAreas(ctx context.Context, areas []sa.AreaStruct) e
 // already empty) — with what follows an area's removal (SelectedAreas, CurrentArea,
 // Progress), in one report, as connectedhomeip's ClearSupportedMaps and
 // RemoveSupportedMap take the areas along
-// (ServiceAreaCluster.cpp:944-947, :964-998 at 6170af84; chip has no
+// (ServiceAreaCluster.cpp:944-947, :964-998 at 043d5633; chip has no
 // whole-list setter): every area keeps naming a SupportedMaps entry
 // (R2-P6-fsm-1593). The removed areas are lost without an error; a host
 // that moves to other maps sets the maps, then the areas.
@@ -884,7 +884,7 @@ func (s *Server) report(ctx context.Context, changed []datatype.AttributeID) {
 
 // RemoveSupportedMapsEntry removes a map and every area that lies on it,
 // as connectedhomeip's RemoveSupportedMap collects every area on the
-// removed map (ServiceAreaCluster.cpp:970-995 at 6170af84), so no area
+// removed map (ServiceAreaCluster.cpp:970-995 at 043d5633), so no area
 // names a map that is gone (R2-P6-fsm-1593). matter.js removes the first
 // one only (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at
 // db91886c).

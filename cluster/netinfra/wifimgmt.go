@@ -25,7 +25,7 @@ import (
 
 // WiFiNetworkManagement (0x0451) after connectedhomeip
 // src/app/clusters/wifi-network-management-server/
-// WiFiNetworkManagementCluster.cpp at 6170af84, cited below by line.
+// WiFiNetworkManagementCluster.cpp at 043d5633, cited below by line.
 
 // ErrInvalidCredentials is a Wi-Fi credential pair
 // [WiFiManagementServer.SetNetworkCredentials] refuses: an SSID outside 1

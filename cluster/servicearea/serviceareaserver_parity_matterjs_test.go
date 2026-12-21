@@ -134,7 +134,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// map membership (ServiceAreaServer.ts:94-147). This module
 		// follows connectedhomeip there and refuses it ("mapID SHALL be
 		// the ID of an entry from the SupportedMaps attribute",
-		// ServiceAreaCluster.cpp:506-512 at 6170af84; R2-P6-fsm-1593, a
+		// ServiceAreaCluster.cpp:506-512 at 043d5633; R2-P6-fsm-1593, a
 		// divergence): the case runs with area 2 on map 1, and the
 		// map-3 form is refused.
 		areas := func(kitchenMap uint32) []sadef.AreaStruct {

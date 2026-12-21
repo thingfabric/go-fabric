@@ -17,7 +17,7 @@ import (
 )
 
 // TestJCMParseRefusals: ParseExtraCommissioningInfo's refusals
-// (connectedhomeip jcm/DeviceCommissioner.cpp:87-328 at 6170af84) — a null
+// (connectedhomeip jcm/DeviceCommissioner.cpp:87-328 at 043d5633) — a null
 // AdministratorFabricIndex, a VID Verification Statement, a fabric
 // without an ICAC, no matching root.
 func TestJCMParseRefusals(t *testing.T) {

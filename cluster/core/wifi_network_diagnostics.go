@@ -23,7 +23,7 @@ import (
 // connectedhomeip encodes a failed provider read as null
 // (src/app/clusters/wifi-network-diagnostics-server/
 // WiFiNetworkDiagnosticsCluster.cpp ReadIfSupported :41-58, at the harness
-// pin 6170af8461b10b1766044122ac83332c6d00ab20).
+// pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 //
 // A Linux host reads these from nl80211 (or `iw dev <if> link` and
 // `iw dev <if> station dump`); the module carries no reporter of its own.

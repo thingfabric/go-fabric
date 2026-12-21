@@ -523,7 +523,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 		}
 		ep2 := g.ep + 1
 		if err := dev.Act(func(n *node.Node) error {
-			return n.Groups().AddEndpointForGroup(context.Background(), g.fabric, updateNOCGroup, ep2, "")
+			return n.Groups().AddEndpointForGroup(context.Background(), g.fabric, updateNOCGroup, ep2, new(""))
 		}); err != nil {
 			t.Fatal(err)
 		}

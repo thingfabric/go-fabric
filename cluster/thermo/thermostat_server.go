@@ -291,7 +291,7 @@ type ThermostatConfig struct {
 // connectedhomeip hands the write to its hold delegate, whose status
 // answers it
 // (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:76-93 at
-// 6170af84). The hold reaching the host follows connectedhomeip
+// 043d5633). The hold reaching the host follows connectedhomeip
 // (BD-Matter-Thermostat-Hold-ReachesHost), so a device that follows a week
 // program learns that a controller asked it to hold or to resume.
 //

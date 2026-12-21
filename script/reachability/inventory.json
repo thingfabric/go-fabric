@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12051,
+  "entry_points": 12057,
   "initializers": 414,
   "entry_packages": [
     ".",
@@ -331,9 +331,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29455,
+    "total_exported": 29458,
     "reachable": 22746,
-    "whitelisted": 6690,
+    "whitelisted": 6693,
     "unreachable": 19
   },
   "by_package": [
@@ -4922,6 +4922,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/im_gate_group_silent_test.go",
       "line": 30
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestGroupTableEntryWithoutNameLeavesTheFieldOut",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/groupcast_parity_matterjs_test.go",
+      "line": 427
     },
     {
       "package": "bridge",
@@ -32757,6 +32764,13 @@
     },
     {
       "package": "examples/reference-bridge",
+      "identifier": "TestCameraSimAVSUM28",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/camera_sim_test.go",
+      "line": 908
+    },
+    {
+      "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAnswerLogsEachStepA3",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_a3_test.go",
@@ -32809,28 +32823,28 @@
       "identifier": "TestCameraSimAppPipeRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1086
+      "line": 1239
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAudioAndSnapshotStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 196
+      "line": 197
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimChime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1059
+      "line": 1212
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimDigitalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 850
+      "line": 851
     },
     {
       "package": "examples/reference-bridge",
@@ -32844,42 +32858,42 @@
       "identifier": "TestCameraSimMechanicalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 800
+      "line": 801
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 670
+      "line": 671
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransportAugmentation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 734
+      "line": 735
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushEventsKeepTheirOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1152
+      "line": 1305
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushTransportLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 563
+      "line": 564
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimRestoresItsAllocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 261
+      "line": 262
     },
     {
       "package": "examples/reference-bridge",
@@ -32893,42 +32907,49 @@
       "identifier": "TestCameraSimStaleRecordingEndLeavesTheNewRecording",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1121
+      "line": 1274
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimVideoStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 133
+      "line": 134
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestCameraSimViewportLimits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/camera_sim_test.go",
+      "line": 885
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 287
+      "line": 288
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCReOffer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 415
+      "line": 416
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCSessionBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 363
+      "line": 364
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimZoneTriggers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 944
+      "line": 1097
     },
     {
       "package": "examples/reference-bridge",
@@ -37548,21 +37569,21 @@
       "identifier": "TestChipPyCaseID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 278
+      "line": 283
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestChipPythonCasesCovered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 159
+      "line": 164
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestChipPythonCoverageSeeded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
-      "line": 247
+      "line": 252
     },
     {
       "package": "internal/chiptool",
@@ -37611,14 +37632,14 @@
       "identifier": "TestNotPortedYetRowsAreHeld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/notported_test.go",
-      "line": 188
+      "line": 190
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestOtaPlumbing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/otaplumbing_test.go",
-      "line": 208
+      "line": 209
     },
     {
       "package": "internal/chiptool",

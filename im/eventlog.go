@@ -416,7 +416,7 @@ func (l *EventLog) SetClock(c clock.Clock) {
 // clock.MatterTime: the stamp is POSIX milliseconds, which Matter epoch
 // seconds cannot carry. connectedhomeip stamps an event's EpochTimestamp from
 // the one system clock SetUTCTime sets (src/app/EventManagement.cpp:433-439
-// at 6170af84, GetClock_RealTimeMS), so after SetUTCTime the stamps
+// at 043d5633, GetClock_RealTimeMS), so after SetUTCTime the stamps
 // follow the node's UTCTime (issue 445). nil detaches it.
 func (l *EventLog) SetUTCClock(utc func() (time.Time, bool)) {
 	l.mu.Lock()

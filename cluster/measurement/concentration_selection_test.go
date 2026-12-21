@@ -49,7 +49,7 @@ const (
 // TestConcentrationSelectionFeatureMap pins the FeatureMap of each
 // selection: MEA always, the named bits, MED and CRI closed onto LEV as
 // connectedhomeip's constructor closes them
-// (ConcentrationMeasurementCluster.cpp:77-89 at 6170af84).
+// (ConcentrationMeasurementCluster.cpp:77-89 at 043d5633).
 func TestConcentrationSelectionFeatureMap(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

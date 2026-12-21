@@ -99,7 +99,7 @@ unit removes the line with the row.
 | Entry | matter.js marker | marker file | marker text | Behaviour source | surface |
 | --- | --- | --- | --- | --- | --- |
 | BD-Matter-SmokeCoAlarmRulesInServer | `SmokeCoAlarmServer.ts:18-42` at `db91886c` seeds the initial state only (absence: the whole body of `SmokeCoAlarmBaseServer`, :18-42) | `packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts` | `class SmokeCoAlarmBaseServer` | specification text in `smoke-co-alarm-cluster.resource.ts` | no |
-| BD-Matter-FanControlCouplingInServer | `FanControlServer.ts:13-19` defaults FanMode only (absence: the whole class body) | `packages/node/src/behaviors/fan-control/FanControlServer.ts` | `"export class FanControlServer extends FanControlBehavior {\n    override initialize() {\n        if (this.state.fanMode === undefined) {\n            this.state.fanMode = FanControl.FanMode.Off;\n        }\n    }\n}"` | `fan-control.resource.ts`, connectedhomeip `src/app/clusters/fan-control-server/FanControlCluster.cpp` at `6170af84` | no |
+| BD-Matter-FanControlCouplingInServer | `FanControlServer.ts:13-19` defaults FanMode only (absence: the whole class body) | `packages/node/src/behaviors/fan-control/FanControlServer.ts` | `"export class FanControlServer extends FanControlBehavior {\n    override initialize() {\n        if (this.state.fanMode === undefined) {\n            this.state.fanMode = FanControl.FanMode.Off;\n        }\n    }\n}"` | `fan-control.resource.ts`, connectedhomeip `src/app/clusters/fan-control-server/FanControlCluster.cpp` at `6170af84`, the Step default `examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp` at `043d5633` | no |
 | BD-Matter-OperationalStateRulesInServer | `OperationalStateServer.ts`, `RvcOperationalStateServer.ts` implement no command (absence: the whole body of each class, `OperationalStateServer.ts:17-89`, `RvcOperationalStateServer.ts:26-98`) | `packages/node/src/behaviors/operational-state/OperationalStateServer.ts`<br>`packages/node/src/behaviors/rvc-operational-state/RvcOperationalStateServer.ts` | `class OperationalStateServer`<br>`class RvcOperationalStateServer` | `operational-state.resource.ts`, `rvc-operational-state.resource.ts` | no |
 | BD-Matter-ModeBaseRulesInServer | the mode servers' default `changeToMode` accepts every supported mode (presence: each of the four servers the entry cites sets CurrentMode on ModeUtils' Success, `RvcRunModeServer.ts:75-81`, `RvcCleanModeServer.ts:57-63`, `LaundryWasherModeServer.ts:55-61`, `DishwasherModeServer.ts:55-61` at `effbe2151`) | `packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts`<br>`packages/node/src/behaviors/rvc-clean-mode/RvcCleanModeServer.ts`<br>`packages/node/src/behaviors/laundry-washer-mode/LaundryWasherModeServer.ts`<br>`packages/node/src/behaviors/dishwasher-mode/DishwasherModeServer.ts` | `"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"`<br>`"    override changeToMode({ newMode }: ModeBase.ChangeToModeRequest): MaybePromise<ModeBase.ChangeToModeResponse> {\n        const result = ModeUtils.assertModeChange(this.state.supportedModes, this.state.currentMode, newMode);\n        if (result.status === ModeBase.ModeChangeStatus.Success) {\n            this.state.currentMode = newMode;\n        }\n        return result;\n    }"` | `mode-base.resource.ts`; RvcRunMode's DIRECTMODECH rule: `rvc-run-mode.resource.ts:24-28` at `db91886c` (`BD-chip-RvcRunMode-InvalidInMode`) | no |
 | BD-Matter-TemperatureControl-RulesInServer | `TemperatureControlServer.ts` adds nothing to the generated behaviour (18 lines at the pin; absence: the empty class body) | `packages/node/src/behaviors/temperature-control/TemperatureControlServer.ts` | `"export class TemperatureControlServer extends TemperatureControlBehavior {}"` | connectedhomeip `TemperatureControlCluster.cpp` | no |
@@ -131,7 +131,7 @@ unit removes the line with the row.
 | BD-chip-GeneralCommissioning-TermsAndConditions | `GeneralCommissioningServer.ts:32` is the class line; no terms-and-conditions text in the file (absence: the class body, 289 lines in all) | `packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts` | `class GeneralCommissioningServer` | connectedhomeip `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp` at `6170af84` (the attribute reads :199-230, the change notifications :73-135 and :367-372, the fail-safe revert :149-157, the CommissioningComplete gate :476-525, `HandleSetTCAcknowledgements` :617-672, `OnFabricRemoved` :357-374), `src/app/server/TermsAndConditionsProvider.h:35-220`, `DefaultTermsAndConditionsProvider.cpp:153-252`, tests `tests/TestGeneralCommissioningCluster.cpp`, the CSA cases TC-CGEN-2.5 to 2.11 | yes |
 | BD-chip-Thermostat-Events | `ThermostatServer.ts:262` at `effbe2151`: implemented in matter.js behind a forward gate, not released — the model's events are emitted (`#setupEvents`, `:2070` ff.) only with the forward feature `thermostat-events`, and `initialize` throws otherwise (`:262-266`; class doc `:175-189`) (presence: the gate line, which goes when matter.js releases the feature; owner decision 291 keeps this row open as ahead of matter.js's forward gate; reconciled in pin-lift unit P4-A) | `packages/node/src/behaviors/thermostat/ThermostatServer.ts` | `"        if (this.features.events && !Specification.isForwardFeatureEnabled(\"thermostat-events\")) {"` | matter.js `ThermostatServer.ts:2074-2251` at `db91886c` (`#setupEvents`, `#setupSetpointChange`, `#setupLocalTemperatureChange`; `:2070`, `:2134`, `:2174` at `effbe2151`); the entry is `BD-chip-Thermostat-Events` | yes |
 | BD-matterjs-server-CameraStreamManagement | `camera-controller.ts:133` mandates the requestor as the device type's whole server set — matter.js's controller-side camera surface is the WebRtcTransportRequestor and nothing above it (absence: the tree at the pin holds six WebRTC behaviour files and one test under `packages/node`, no stream management) | `packages/node/src/devices/camera-controller.ts` | `"export const server = { mandatory: { WebRtcTransportRequestor: WebRtcTransportRequestorServer } };"` | matterjs-server `packages/ws-controller/src/camera/CameraStreamManager.ts`, `streamPolicy.ts`, `sdpConstraints.ts`, `sessionRegistry.ts` at 0bd06f2; connectedhomeip `WebRTCTransportProviderCluster.cpp` at 6170af84 for the provider's rules | no |
-| BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `6170af84` (the operations :181-2373, `RefreshNode`/`ContinueRefresh` :241-1130, the status codes), `JointFabricDatastore.h` (the capacities :512-517, the delegate :166-285, `MarkEntryCommittedIfFound` :75-85), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :293-785), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/linux/JFADatastoreSync.cpp` (the endpoint's whole binding list, `SyncEndpointBindings`: the delegate's merge :1706-1757, the write :1759-1779 and :661-685) | no |
+| BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `6170af84` (the operations :181-2373, `RefreshNode`/`ContinueRefresh` :241-1130, the status codes), `JointFabricDatastore.h` (the capacities :512-517, the delegate :166-285, `MarkEntryCommittedIfFound` :75-85), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :293-785), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/linux/JFADatastoreSync.cpp` (the endpoint's whole binding list, `SyncEndpointBindings`: the delegate's merge :1706-1757, the write :1759-1779 and :661-685; at `043d5633` the file is `examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp`, the merge :1710-1748, and a failed fetch ends the sync with the error, :1725-1733, as the module's datastore does) | no |
 | BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `6170af84` (the handlers :172-449), `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `src/credentials/tests/jcm/` | no |
 | BD-chip-JCM-Commissioner | `ControllerCommissioningFlow.ts:604-611` at `db91886c` runs `OperationalCredentials.Certificates` right after `OperationalCredentials.DeviceAttestation`, no Joint Commissioning step between (absence: the two step pushes, :601-613) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"name: \"OperationalCredentials.DeviceAttestation\",\n            stepLogic: () => this.#deviceAttestation(),\n        });\n\n        this.commissioningSteps.push({\n            stepNumber: 11, // includes 11-13"` | connectedhomeip `src/controller/jcm/DeviceCommissioner.cpp` at `6170af84` (:45-550), `src/controller/jcm/AutoCommissioner.{h,cpp}` (the read paths `.h:56-66`), `src/controller/AutoCommissioner.cpp:522-531` (the stage after attestation), tests `src/controller/tests/jcm/TestJCMCommissioner.cpp` | no |
 | BD-Matter-SurfaceChange-ConfigurationVersion | `BasicInformationServer.ts:35-37` leaves the "when" to the application: the version is "seeded to 1 and constrained to only ever increase", and the application bumps it "with `increaseConfigurationVersion`" (`:132`); the only production caller at the pin is the bridged-to-root coupling, `BridgedDeviceBasicInformationServer.ts:86` | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts` | `"node's configuration changes in a way clients should detect, bump it with {@link increaseConfigurationVersion},"` | this module: concept v11 §C.9, ADR 0030 decision 6, wave S4 — the node persists each endpoint's effective surface next to its ConfigurationVersion and raises the bridged and the root ConfigurationVersion (one change, matter.js's coupling) when the surface of a returning endpoint differs (`node/surface_stability.go`) | no |
@@ -203,7 +203,7 @@ unit removes the line with the row.
 | BD-Matter-ResumptionRecordsPerFabric | `SessionManager.ts:910-914` at `db021da0`: `#rememberResumptionRecord` keeps one record per peer with no cap (presence, the two `set` at `:912-913`) | `packages/protocol/src/session/SessionManager.ts` | `"        this.#resumptionRecords.set(address, record);"` | neither reference: connectedhomeip caps the node at `CHIP_CONFIG_CASE_SESSION_RESUME_CACHE_SIZE` records in one index and drops its head when full (`src/lib/core/CHIPConfig.h:1336-1343`, `src/protocols/secure_channel/DefaultSessionResumptionStorage.cpp:55-90`, `:95-99` at `6170af84`); 16 of the responder's records per fabric here, the CASE client's under a bound of their own of 1024 (owner decisions 134, 270, 273) | no |
 | BD-Matter-ReadAccessCapability | `AttributeReadResponse.ts:468` at `db021da0`: a read's only access decision is `session.authorityAt` (presence); the value is a state lookup (`:301`) and the file has no try/catch, so no cluster refuses a read of its own | `packages/protocol/src/action/server/AttributeReadResponse.ts` | `"        const permission = session.authorityAt(level, location);"` | this module's own capability (owner decision 152), answered as both references' access check answers: UNSUPPORTED_ACCESS on a concrete path, the attribute left out of a wildcard (`AttributeReadResponse.ts:272`, `:473-475`, `:406-413`; connectedhomeip `src/app/reporting/Engine.cpp:81-88` at `6170af84`) | no |
 | BD-Matter-Messages-IdPerFabric | `MessagesServer.ts:14` at `db91886c` is the empty subclass (absence: the class line) | `packages/node/src/behaviors/messages/MessagesServer.ts` | `"export class MessagesServer extends MessagesBehavior {}"` | this module's own fence (owner decision 129), ahead of connectedhomeip, whose example looks a MessageID up by the id alone (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:73-87` at `6170af84`) | no |
-| BD-Matter-Messages-RemovedFabricTakenDown | `MessagesServer.ts:14` at `db91886c` is the empty subclass, with no fabric and no cancel in the file (absence: the class line) | `packages/node/src/behaviors/messages/MessagesServer.ts` | `"export class MessagesServer extends MessagesBehavior {}"` | this module's own rule (review II, R4-fsm-4103, owner decisions 598, 624), ahead of connectedhomeip, whose Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`: the fabric only as the event's and the present's index, `:91`, `:96`, `:393`; the delegate calls `:392-393`, `:437`) and whose tv-app erases a cached message on re-present, cancel, suppressed present and completion only (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:85`, `:117`, `:242`, `:302`) | no |
+| BD-Matter-Messages-RemovedFabricTakenDown | `MessagesServer.ts:14` at `db91886c` is the empty subclass, with no fabric and no cancel in the file (absence: the class line) | `packages/node/src/behaviors/messages/MessagesServer.ts` | `"export class MessagesServer extends MessagesBehavior {}"` | this module's own rule (review II, R4-fsm-4103, owner decisions 598, 624), ahead of connectedhomeip, whose Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`, the same blob as `MessagesCluster.cpp` at `043d5633`: the fabric only as the event's and the present's index, `:91`, `:96`, `:393`; the delegate calls `:392-393`, `:437`) and whose tv-app erases a cached message on re-present, cancel, suppressed present and completion only (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:85`, `:117`, `:242`, `:302`) | no |
 | BD-Matter-OTARequestor-ProvidersPerFabric | `OtaSoftwareUpdateRequestorServer.ts:423-438` at `db91886c`: `#addActiveOtaProvider` pushes a new provider with no count (presence, `:434`) | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts` | `"            this.state.activeOtaProviders.push(activeProviderEntry);"` | this module's own bound (owner decision 134): 4 active providers and 4 deferred announcements per fabric | no |
 | BD-Matter-OTARequestor-FabricRemoval | `OtaSoftwareUpdateRequestorServer.ts:109-116` at `db91886c`: `activeOtaProviders` is node-wide state of quality N with no fabric-removal handling (presence, `:112`) | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts` | `"        { name: \"activeOtaProviders\", type: \"list\", quality: \"N\", conformance: \"M\" },"` | this module's own rule (review II, R2-P6-store-1204): a removed fabric's providers, selection and deferred announcements go | no |
 | BD-Matter-OTAProvider-InProgressPerFabric | `SoftwareUpdateManager.ts:1931-1935` at `db91886c`: an ApplyUpdateRequest under an unknown token still creates an attempt for any peer (`:1933`, presence), and `OtaUpdateAttempts` keeps the attempts in a plain `Set` with no count (`OtaUpdateAttempts.ts:143-181`, `#attempts` `:144`, `begin` `:147-152`; absence: the whole class body); the manager's only fabric observer is `fabricAdded` (`:279`). The in-progress state left the provider server at this pin and NotifyUpdateApplied no longer creates an entry (`SoftwareUpdateManager.ts:1970-1980`; partly caught up); the row was reworded in wave P4b (decision 444) | `packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts`<br>`packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts` | `"                attempt = this.internal.attempts.begin(peerAddress);"`<br>`class OtaUpdateAttempts` | this module's own bound (owner decisions 134, 167): 16 running update attempts per fabric, a removed fabric's attempts ended and its BDX scope withdrawn | no |
@@ -336,7 +336,10 @@ speed-oriented write into one `fan.Settings` before the host sees it:
   Smart to Auto or High, as connectedhomeip does (`FanControlCluster.cpp:401-411`).
 - Step goes to a host `Stepper` when there is one; otherwise the server
   steps one unit of SpeedSetting (MultiSpeed) or one rung of the
-  sequence's speed modes, honouring Wrap and LowestOff. The resource calls
+  sequence's speed modes, honouring Wrap and LowestOff; an Increase from
+  SpeedSetting 0 lands on 1 whatever LowestOff is, as connectedhomeip's fan
+  delegate steps (`examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:116-125`
+  at `043d5633`, which `TC_FAN_3_5_provisional.py` runs against). The resource calls
   the interpretation "implementation specific" (:214-215); the mode ladder
   is its own example (:219-224).
 
@@ -2292,10 +2295,18 @@ requesting session, Exhausted when the log fits the response, Denied on
 a provider failure, Busy during a transfer, InvalidCommand without a
 designator, ConstraintError above 32 characters, the oldest entry's
 timestamps on Success. `core.DiagnosticLogs` mirrors it line by line
-with two differences: `EndLogCollection` is called once at the end of
+with one difference: `EndLogCollection` is called once at the end of
 the transfer where chip calls it twice (`BDXDiagnosticLogsProvider.cpp:194`,
-`:282`), and the one DLOG case stays manual because the automated
-`TC_DLOG_2_1.py` exists only after the pinned image. Report AQ.
+`:282`). The DLOG case was manual until `TC_DLOG_2_1.py` arrived with
+the harness pin `043d5633`. Report AQ.
+RetrieveLogsRequest's Intent and RequestedProtocol are the server's to
+judge (`script/clustergen/relaxed.go`): a value outside the enum answers
+INVALID_COMMAND as chip's handler does (`DiagnosticLogsCluster.cpp:194-197`
+at `043d5633`, which `TC_DLOG_2_1.py:387-390`, `:396-397` expect), where
+matter.js's generic invoke gate answers an undefined enum value with
+CONSTRAINT_ERROR (`packages/node/src/node/integration/ProtocolService.ts:684-691`
+at `effbe2151`); the designator keeps the model's constraint, so one over
+32 characters stays CONSTRAINT_ERROR (`TC_DLOG_2_1.py:416-418`).
 
 By design (ADR 0021). The second EndLogCollection is a chip quirk with
 no observable effect; the pin moves on its own schedule.
@@ -2732,9 +2743,11 @@ servers are empty) transcribe connectedhomeip at the pin. Recorded
 differences, each a deliberate choice:
 
 - CommodityMetering: a refused MeteredQuantity list keeps the old value.
-  chip frees the stored list before validating the new one
+  chip at `6170af84` frees the stored list before validating the new one
   (`commodity-metering-server.cpp:183-203`), so a refused write there
-  leaves the attribute null.
+  leaves the attribute null. At `043d5633` chip validates and copies
+  first and frees after (`CommodityMeteringCluster.cpp:173-200`, `:182-190`,
+  `:192-196`), as the module does.
 - CommodityTariff: the derived Current*/Next* attributes report their
   reset. chip nulls them without a report (`commodity-tariff-server.cpp
   ResetCurrentAttributes :575-586`); `spec.Server` reports every change.
@@ -2922,7 +2935,9 @@ SoftwareVersion alone after an apply unless started with
 The reference daemon (`examples/reference-bridge/ota.go`) lists the
 OtaRequestor device type on the root (endpoint 0) — the CSA cases
 subscribe to the requestor's StateTransition event there (`TC_SU_2_7.py:216`,
-`:244` at the harness pin) — and, outside harness mode, validates the image, keeps it under
+`:244` at `6170af84`; at `043d5633` TC_SU_2_7.py is merged into
+`TC_SU_2_2.py`, whose step 9 has the requestor apply the image, restart and
+report VersionApplied, `:1726-1809`) — and, outside harness mode, validates the image, keeps it under
 `<ota-dir>/applied/` and keeps running the old version, which the
 requestor reports as a failed update at the next start (matter.js
 `#handlePreviousUpdateOnStart`). With `--ota-harness` it instead stays in
@@ -4239,7 +4254,8 @@ shape and the transaction.
 ### BD-chip-Messages-CoreHeld — Messages answers a ninth message with RESOURCE_EXHAUSTED, cancels per fabric and lets the host report presentation
 
 matter.js has no Messages logic (`MessagesServer.ts`, an empty class at
-`0ceb202d`); chip's `messages-server.cpp` at the harness pin checks the
+`0ceb202d`); chip's `messages-server.cpp` at `6170af84` (the same blob as
+`MessagesCluster.cpp` at `043d5633`) checks the
 request (Responses without RESP → INVALID_COMMAND, `:359-363`) and the
 tv-app's `MessagesManager.cpp` replaces an existing id, completes a
 presented message on cancel and drops a queued one. `core.Messages`
@@ -4571,7 +4587,10 @@ is set from `consentRequired` also after the provider obtained consent
 (`:399`); the requestor treats a failed provider connection as "no update"
 with reason Success (`OtaSoftwareUpdateRequestorServer.ts:630-641`) and a
 BDX failure's DownloadError carries no byte count (`:924-930`, `:993-1002`),
-where chip's TC_SU_2_7.py expects otherwise (manual at the pin). Report AX §8.
+where chip's TC_SU_2_7.py expected otherwise at `6170af84`. At `043d5633`
+that case is merged into `TC_SU_2_2.py`, which runs in the SU family and
+asserts a DownloadError with `bytesDownloaded > 0` after a cancelled
+transfer (`:939-948`). Report AX §8.
 
 By design. Each is a matter.js behaviour with an upstream question; the
 module changes when matter.js does.
@@ -7050,9 +7069,12 @@ single-entry overload (`JointFabricDatastore.h:189-194` at `6170af84`),
 the module's datastore merges itself, so the port does not carry it
 (decision 8). One divergence: a fetch that fails is the push's error and
 leaves the entry Pending or DeletePending for the next `RefreshNode`;
-jf-admin-app writes the one entry over an empty list
+jf-admin-app at `6170af84` writes the one entry over an empty list
 (`JFADatastoreSync.cpp:1726-1730` at `6170af84`), which drops the node's
-other bindings on a transient read failure. The fetch, the merge and the
+other bindings on a transient read failure. At `043d5633` a failed fetch
+ends its sync with the error
+(`examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1725-1733`), as
+here. The fetch, the merge and the
 write run under one lock per node and endpoint, so two pushes to one
 endpoint cannot both merge into the list read before the other wrote;
 jf-admin-app's fetch-then-write has the same race in principle, two
@@ -7135,7 +7157,11 @@ addition from chip's example application, kept in the server so a kit
 device records its anchor without host code (owner decision 2026-10-28):
 at CommissioningComplete the administrator takes the fabric whose NOC
 carries the administrator and anchor CATs as AdministratorFabricIndex and
-records it in the datastore (`examples/jf-admin-app/linux/JFAManager.cpp:95-157`);
+records it in the datastore (`examples/jf-admin-app/linux/JFAManager.cpp:95-157`
+at `6170af84`; at `043d5633` that file is gone and the behaviour is in
+`examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp` — `GetJointFabric`
+`:72-87`, the CAT test `:81`, `RestoreJointFabricState` from `:89` — called
+at CommissioningComplete, `:380`, `:396-399`, and also at Init, `:61-64`);
 chip's server does not do this. Pinned by `commissionee_chip_test.go`
 (13 + 3 + 9 of chip's cases; the four C++ liveness cases are one context
 test) and `administrator_rules_test.go` (the statuses `TC_JFADMIN` checks).
@@ -7466,7 +7492,9 @@ camera-app at `6170af84`: the HAL's capabilities and features
 (`camera-av-stream-manager.cpp:347-677`), the provider's session
 (`webrtc-provider-manager.cpp` `HandleSolicitOffer`, deferred with
 `--camera-deferred-offer`), the zone manager's trigger timing
-(`zone-manager.cpp:169-289`) and the chime's sounds (`chime-manager.h:41-45`).
+(`zone-manager.cpp:169-289`) and the chime's sounds (`chime-manager.h:41-45`
+at `6170af84`; at `043d5633` the camera-app has no chime manager and the
+CHIME cases run on all-devices-app's chime).
 Deliberate differences: nothing is captured or sent — ProvideOffer keeps the
 session but sends no Answer, a push transport uploads nothing and is never
 busy, its recording only the PushTransportBegin and PushTransportEnd of the
@@ -10052,7 +10080,7 @@ matter.js couples its Thermostat to a sibling TemperatureMeasurement and Occupan
 
 ### BD-Matter-Messages-IdPerFabric — a MessageID belongs to the fabric that presented it
 
-matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `db021da0`). connectedhomeip's example looks a MessageID up by the id alone and replaces the queued one whichever fabric presented it (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:73-87`, `FindCachedMessage(messageId)` `:76`, matching the id alone `:187-191`; the fabric reaches the delegate only as an argument, `src/app/clusters/messages-server/messages-server.cpp:393`; its cancel is not fenced either, `MessagesManager.cpp:98-120`, at `6170af84`). The module keeps an id to the fabric that presented it — queued, being presented or being cancelled — and refuses another fabric's present of it with ALREADY_EXISTS, the module's choice of status: neither reference answers one here; the code exists in both (`src/protocols/interaction_model/StatusCodeList.h:79`, `packages/types/src/globals/Status.ts:249`). A present whose fabric is removed meanwhile is not queued (UNSUPPORTED_ACCESS), and the presenter's `CancelMessage` takes it down (`cluster/core/messages.go`). Review II, R2-P6-sec-1201, owner decision 129. Register row above.
+matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `db021da0`). connectedhomeip's example looks a MessageID up by the id alone and replaces the queued one whichever fabric presented it (`examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:73-87`, `FindCachedMessage(messageId)` `:76`, matching the id alone `:187-191`; the fabric reaches the delegate only as an argument, `src/app/clusters/messages-server/messages-server.cpp:393`, the same blob as `MessagesCluster.cpp` at `043d5633`; its cancel is not fenced either, `MessagesManager.cpp:98-120`, at `6170af84`). The module keeps an id to the fabric that presented it — queued, being presented or being cancelled — and refuses another fabric's present of it with ALREADY_EXISTS, the module's choice of status: neither reference answers one here; the code exists in both (`src/protocols/interaction_model/StatusCodeList.h:79`, `packages/types/src/globals/Status.ts:249`). A present whose fabric is removed meanwhile is not queued (UNSUPPORTED_ACCESS), and the presenter's `CancelMessage` takes it down (`cluster/core/messages.go`). Review II, R2-P6-sec-1201, owner decision 129. Register row above.
 
 ### BD-Matter-OTARequestor-ProvidersPerFabric — the OTA requestor holds each fabric to 4 active providers and 4 deferred announcements
 
@@ -10432,7 +10460,7 @@ Here stable keys are one flat namespace over all partitions and depths (`endpoin
 
 ### BD-Matter-Messages-RemovedFabricTakenDown — a removed fabric's queued messages are taken down at the display, after the removal
 
-Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`; the delegate calls `:392-393`, `:437`). Here `Messages.MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
+Neither reference takes a message down when its fabric goes: matter.js's `MessagesServer` is the empty class (`packages/node/src/behaviors/messages/MessagesServer.ts` at `b25ed960`, no fabric and no cancel in it), and connectedhomeip's Messages server has no fabric-removal handler (`src/app/clusters/messages-server/messages-server.cpp` at `6170af84`, the same blob as `MessagesCluster.cpp` at `043d5633`; the delegate calls `:392-393`, `:437`). Here `Messages.MatterDropFabric` calls the host's `MessagePresenter.CancelMessage` once for every queued message of the fabric after the removal, one after the other on a goroutine of the server's, off the removal path (decision 624), and holds each id against another fabric's present until its cancel returned; a refusal is logged (`matter.messages.take_down_refused`, to `Messages.SetLogger`'s logger) and `MatterDropFabric` answers nil (`cluster/core/messages.go`). A cancel that never returns keeps the ids of every later removal held, and a cancel may reach the host after the node's Stop returned. Review II, R4-fsm-4103, owner decisions 598, 624, 628. Pinned by `cluster/core:TestMessagesRemoveFabricTakesItsMessagesDown`, `TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned`, `TestMessagesRemoveFabricDoesNotWaitForThePresenter`. Reason: a message of a fabric that is gone must not stay on the display, and the host's display must not stall the fabric's teardown. Register row above.
 
 ### BD-Matter-Camera-LostRequestorEndsSessions — a requestor the node proved lost has its WebRTC sessions ended
 

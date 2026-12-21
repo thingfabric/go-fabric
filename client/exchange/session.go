@@ -564,7 +564,7 @@ func (s *Session) closeIfDeferred() {
 // The refusal of a lost session follows connectedhomeip, which creates no
 // exchange on a session that is not active (src/messaging/ExchangeMgr.cpp:115-129,
 // NewContext; src/transport/SecureSession.h:121, IsActiveSession, at
-// 6170af84). matter.js applies the same rule one layer up, in choosing
+// 043d5633). matter.js applies the same rule one layer up, in choosing
 // the session (packages/protocol/src/session/SessionManager.ts:690 and
 // peer/Peer.ts:578-580 at db91886c skip a session closing or peer-lost),
 // so the outcome through a peer is the same

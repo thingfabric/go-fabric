@@ -190,7 +190,7 @@ func TestOpcredsKeystore_RestartWithAPendingKey(t *testing.T) {
 // with ExpiryLengthSeconds 0 — which runs OperationalCredentials' rollback
 // — and a new arm, the next CSRRequest draws another, and an AddNOC with a
 // NOC over the old key answers InvalidPublicKey (TC_OPCREDS_3_1.py
-// :542-546 at the harness commit). The old key never signs.
+// :542-546 at 6170af84). The old key never signs.
 func TestOpcredsKeystore_DisarmDrawsANewPair(t *testing.T) {
 	t.Parallel()
 	ctx := overPASE(context.Background())

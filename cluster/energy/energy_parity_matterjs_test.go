@@ -119,7 +119,7 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 // TestParityChip_EnergyPreferenceIndexWrites: a Current… write at or
 // beyond its list's length is CONSTRAINT_ERROR and leaves the value; the
 // last index is accepted (connectedhomeip EnergyPreferenceCluster.cpp:
-// 113-116 at the harness pin; TC_EPREF_2_1.py steps 4a/4b, 7a/7b).
+// 113-116 at 6170af84; TC_EPREF_2_1.py steps 4a/4b, 7a/7b).
 func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 	t.Parallel()
 	cfg := preferenceConfig(ep.FeatureEnergyBalance | ep.FeatureLowPowerModeSensitivity)
@@ -153,7 +153,7 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 }
 
 // TestParityChip_BoostFieldRules: chip's HandleBoost
-// (WaterHeaterManagementCluster.cpp:152-189 at the harness pin) answers
+// (WaterHeaterManagementCluster.cpp:152-189 at 6170af84) answers
 // INVALID_COMMAND to a target percentage or reheat above 100, a reheat
 // without a percentage or with OneShot, and either field without TP; the
 // host is not called.

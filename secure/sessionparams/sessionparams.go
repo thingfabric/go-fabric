@@ -77,7 +77,7 @@ type Parameters struct {
 // the intervals of a PASE or CASE message as stated (matter.js
 // packages/protocol/src/session/SessionIntervals.ts:52-53 at db91886c,
 // "accepted unbounded"; connectedhomeip
-// src/protocols/secure_channel/PairingSession.cpp:175-189 at 6170af84).
+// src/protocols/secure_channel/PairingSession.cpp:175-189 at 043d5633).
 // A DNS-SD interval above one hour connectedhomeip reads as not stated
 // (src/lib/dnssd/TxtFields.cpp:210-218 GetRetryInterval, kMaxRetryInterval
 // at TxtFields.h:38), and matter.js keeps from a discovered record only
@@ -193,7 +193,7 @@ func (p Parameters) Encode(enc *tlv.Encoder, outer tlv.Tag) {
 // (:145-155). Any of these refuses the whole structure. The bitmap, field
 // 8, is refused as well when its value does not fit 16 bits — the
 // module's own, as connectedhomeip reads it
-// (src/protocols/secure_channel/PairingSession.cpp:247-248 at 6170af84);
+// (src/protocols/secure_channel/PairingSession.cpp:247-248 at 043d5633);
 // matter.js's bitmap wrapper does not bound the wire value. A member at an unknown context tag is
 // skipped, a container included (TlvObject.ts:215-220), so a future field
 // does not break the handshake; an encoding wider than the field whose

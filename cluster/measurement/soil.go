@@ -30,7 +30,7 @@ var soilInst = mustInstance(soildef.Definition, specserver.Selection{})
 // attribute (quality F) as the host states it; connectedhomeip takes them
 // at construction and never changes them
 // (src/app/clusters/soil-measurement-server/SoilMeasurementCluster.cpp
-// :25-31 at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20).
+// :25-31 at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 type SoilMoistureSource interface {
 	contract.FloatMeasurementSource
 	MatterSoilMoistureLimits() soildef.MeasurementAccuracyStruct

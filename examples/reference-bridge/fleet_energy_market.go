@@ -500,7 +500,7 @@ func tariffSample2() ct.Patch {
 // and ElectricalEnergyMeasurement with the charger's unobserved readings
 // (electricalDeclarations) and CommodityMetering with the energy-gateway
 // app's test data. Every CommodityMetering attribute starts null
-// (commodity-metering-server.cpp:150-158), so the first
+// (commodity-metering-server.cpp:150-158 at 6170af84), so the first
 // AttributesValueUpdate changes all four (TC_COMMTR_3_1.py steps 9-12).
 // The EnergyReporting triggers start and stop fake readings on the two
 // measurement clusters (fakeReadings).

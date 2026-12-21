@@ -83,7 +83,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	if _, err := gkm.MatterWrite(fctx, 0x0000, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 0x10}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := mgr.AddEndpointForGroup(ctx, idx, 1, 3, ""); err != nil {
+	if err := mgr.AddEndpointForGroup(ctx, idx, 1, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 

@@ -250,7 +250,7 @@ func (f *outboundFlow) sendBlockEOF(ctx context.Context, b Block) error {
 // one, for the final BlockAckEof: one for counter, the last block's,
 // finishes the transfer with total bytes at its arrival, on the receive
 // goroutine — the BDX state step on receive of chip's TransferFacilitator
-// (src/protocols/bdx/TransferFacilitator.cpp:61 at 6170af84, where
+// (src/protocols/bdx/TransferFacilitator.cpp:61 at 043d5633, where
 // HandleMessageReceived runs in OnMessageReceived) and the end matter.js's
 // processTransfer reaches once finalizeTransfer read that ack
 // (flow/Flow.ts:139-141, flow/OutboundFlow.ts:115-118 at db91886c). The

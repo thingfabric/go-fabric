@@ -172,7 +172,7 @@ func awaitDone(t *testing.T, done <-chan error) error {
 // finishes the transfer when it arrives, on the receive path — the
 // finished hook has run when the arrival returns, before the ack reached
 // the delivery queue Receive reads (chip TransferFacilitator.cpp:61 at
-// 6170af84, the state step on receive) — after the final progress, as
+// 043d5633, the state step on receive) — after the final progress, as
 // matter.js's processTransfer orders them (flow/Flow.ts:135, :139-141 at
 // db91886c). The flow then takes the queued ack and returns; finished
 // fires once.

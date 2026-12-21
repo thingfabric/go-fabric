@@ -24,7 +24,7 @@ const (
 	// (groupcast-cluster.xml JoinGroup KeySetID min 1). chip-tool installs
 	// its own test groups 0x0101-0x0103 with key sets 0x01A1-0x01A3 into
 	// every commissioner (CHIPCommand.cpp:539, src/lib/support/
-	// TestGroupData.h:45-50 at the harness pin), so the leg stays clear of
+	// TestGroupData.h:45-50 at 6170af84), so the leg stays clear of
 	// them.
 	proofGroupID  = 0x0E01
 	proofKeySetID = 0x0E11
@@ -36,8 +36,8 @@ const (
 // testGroupMessaging proves group messaging against chip-tool: the
 // controller's own group state is configured with chip-tool's
 // GroupSettings commands (examples/chip-tool/commands/group/Commands.h:
-// AddGroup :85-125, BindKeySet :190-220, AddKeySet :265-308 at the
-// harness pin), the daemon joins the group through Groupcast JoinGroup
+// AddGroup :85-125, BindKeySet :190-220, AddKeySet :265-308 at
+// 6170af84), the daemon joins the group through Groupcast JoinGroup
 // with the assumptions of ADR 0010 — the shared IanaAddr FF05::FA, the
 // auxiliary ACL — and a multicast OnOff Toggle to the group node id
 // 0xFFFFFFFFFFFF<group> (ModelCommand.cpp:29-37 SendGroupCommand) toggles

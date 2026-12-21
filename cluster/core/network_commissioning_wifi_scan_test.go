@@ -41,7 +41,7 @@ func (crowdedScanDriver) ConnectNetwork(context.Context, []byte, []byte) (status
 
 // TestScanNetworksResponseIsBounded: a ScanNetworksResponse carries at
 // most connectedhomeip's kMaxNetworksInScanResponse results
-// (src/app/clusters/network-commissioning/constants.h:26-28 at 6170af84,
+// (src/app/clusters/network-commissioning/constants.h:26-28 at 043d5633,
 // "each item will cost ~60 bytes in TLV, thus 15 is a safe upper bound";
 // WifiScanResponse.cpp:65-69 stops encoding there), for an undirected and
 // a directed scan alike, and keeps the strongest signals, those without a

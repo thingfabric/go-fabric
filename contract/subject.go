@@ -30,7 +30,7 @@ type GroupSubject struct {
 // (packages/protocol/src/action/server/AccessControl.ts:162-201 at
 // db91886c: the fabric :173, the subject :179, fabricFiltered :184, timed
 // :189, largeMessage :200) and connectedhomeip's SubjectDescriptor
-// (src/access/SubjectDescriptor.h:30-49 at 6170af84: fabricIndex :33,
+// (src/access/SubjectDescriptor.h:30-49 at 043d5633: fabricIndex :33,
 // authMode :36, subject :41, cats :44); a group's subject is matter.js's
 // Subject.Group (Subject.ts:40-45).
 //
@@ -101,7 +101,7 @@ func (s Subject) IsPeer() bool {
 }
 
 // AccessingFabric reports the fabric s accesses the node from — chip's
-// accessing fabric index (src/app/CommandHandler.h:182 at 6170af84,
+// accessing fabric index (src/app/CommandHandler.h:182 at 043d5633,
 // GetAccessingFabricIndex) — and whether s is a peer ([Subject.IsPeer]) that has one
 // to report. A CASE or group subject reports its fabric; a PASE subject
 // reports 0 until AddNOC adopts its session onto the new fabric, then

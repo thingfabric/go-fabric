@@ -18,7 +18,7 @@ import (
 
 // TestScenesAddSceneNameLengthParity: AddScene with a SceneName over 16
 // answers CONSTRAINT_ERROR in its response and stores nothing, as
-// connectedhomeip's ScenesManagementCluster.cpp:535-541 at 6170af84 does;
+// connectedhomeip's ScenesManagementCluster.cpp:535-541 at 043d5633 does;
 // a name of 16 bytes is stored whole (W3-clucore-03). It used to be cut
 // to 16 and answered SUCCESS. The bound counts UTF-8 bytes since #4995
 // (TestScenesManagementServerParityMatterJS).

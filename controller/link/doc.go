@@ -38,6 +38,6 @@
 //
 // matter.js has no such operation; the package is ahead of matter.js and
 // registered as such in notes/parity/by_design.md, with connectedhomeip's
-// ContentAppPlatform::ManageClientAccess the source followed for the order
-// and the entry shape.
+// ContentAppPlatform::ManageClientAccess (at 6170af84) the source followed
+// for the order and the entry shape.
 package link

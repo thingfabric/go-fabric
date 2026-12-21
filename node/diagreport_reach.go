@@ -43,7 +43,7 @@ const (
 	reachHandshakeWindow = 30 * time.Second
 	// scNoSharedTrustRoots is the Secure Channel status a Sigma1 for a
 	// fabric this node does not hold is answered with (chip
-	// src/protocols/secure_channel/Constants.h:80-83 at 6170af84, as
+	// src/protocols/secure_channel/Constants.h:80-83 at 043d5633, as
 	// diagreport's classifier reads it).
 	scNoSharedTrustRoots = 0x0001
 )

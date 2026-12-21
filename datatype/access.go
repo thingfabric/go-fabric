@@ -80,7 +80,7 @@ const (
 	// AuthModePASE is a commissioning session (1). It carries the implicit
 	// Administer privilege by its auth mode alone, whatever its fabric: an
 	// AddNOC adopts the session onto the new fabric and the grant stays —
-	// connectedhomeip src/access/AccessControl.cpp:434-440 at 6170af84
+	// connectedhomeip src/access/AccessControl.cpp:434-440 at 043d5633
 	// (authMode kPase grants Administer).
 	AuthModePASE AuthMode = 1
 	// AuthModeCASE is an operational session (2): the peer's operational
@@ -96,7 +96,7 @@ const (
 	// matter.js's LocalActorSession, which carries no subject and bypasses
 	// access control (packages/protocol/src/action/server/AccessControl.ts:203-209
 	// at effbe2151), and connectedhomeip's kInternalDeviceAccess
-	// (src/access/AuthMode.h:28-35 at 6170af84).
+	// (src/access/AuthMode.h:28-35 at 043d5633).
 	//
 	// It is no wire value: 0xFF is the top of the enum's eight bits, the
 	// value farthest from the wire values, which count up from 1; it is

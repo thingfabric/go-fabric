@@ -781,7 +781,7 @@ type Fabric struct {
 // [Fabric].Ecosystem empty rather than guessed.
 //
 // Sources: the test vendor ids, Apple and Google are connectedhomeip's
-// src/lib/core/CHIPVendorIdentifiers.hpp:46-51 at 6170af84; Apple
+// src/lib/core/CHIPVendorIdentifiers.hpp:46-51 at 043d5633; Apple
 // Keychain, Samsung and the Open Home Foundation are matter.js
 // packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:37-39 at
 // db91886c, and Apple Keychain was observed as a fabric's

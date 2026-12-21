@@ -23,7 +23,7 @@ import (
 )
 
 // The DiagnosticLogs BDX tests follow chip's diagnostic-logs-server at the
-// harness pin 6170af84 (DLC = DiagnosticLogsCluster.cpp, BDLP =
+// harness pin 043d5633 (DLC = DiagnosticLogsCluster.cpp, BDLP =
 // BDXDiagnosticLogsProvider.cpp).
 
 // dlPipe is one end of an in-memory exchange.

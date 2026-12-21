@@ -88,7 +88,7 @@ func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Polic
 		// kit's in-memory store, for the THNETDIR family (phase 34); chip
 		// runs it against its network-manager app, whose endpoint 1 serves
 		// it beside ThreadBorderRouterManagement
-		// (network-manager-app.matter at the harness pin).
+		// (network-manager-app.matter at 6170af84).
 		tdirdef.Declare{})
 	if err != nil {
 		return nil, fmt.Errorf("--otbr: %w", err)

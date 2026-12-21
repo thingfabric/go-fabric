@@ -51,7 +51,7 @@ func (*bleLikeConn) Remote() net.Addr { return bleAddr{} }
 // connection — so a Large Message command on a UDP session answers
 // InvalidTransportType (review II, R2-P4-imwrite-01; matter.js
 // CommandInvokeResponse.ts:281-285 at effbe2151, connectedhomeip
-// SecureSession.h:163 at 6170af84).
+// SecureSession.h:163 at 043d5633).
 func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}

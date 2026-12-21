@@ -116,11 +116,11 @@ func TestMigrationsMatchApply(t *testing.T) {
 func TestMigrationsPin(t *testing.T) {
 	t.Parallel()
 	ms := store.Migrations()
-	if len(ms) != 12 {
-		t.Fatalf("len(Migrations()) = %d, want 12", len(ms))
+	if len(ms) != 13 {
+		t.Fatalf("len(Migrations()) = %d, want 13", len(ms))
 	}
-	if last := ms[len(ms)-1].Version; last != "v12" {
-		t.Errorf("last migration = %s, want v12", last)
+	if last := ms[len(ms)-1].Version; last != "v13" {
+		t.Errorf("last migration = %s, want v13", last)
 	}
 	seen := map[string]bool{}
 	for _, m := range ms {
@@ -136,7 +136,7 @@ func TestMigrationsPin(t *testing.T) {
 // it: record the new value in the CHANGELOG entry of that change.
 func TestSchemaFingerprintRelease(t *testing.T) {
 	t.Parallel()
-	const want = "167854abd59e365d9a63fe15ae5864ba2b88268ec46ef934d1651086569cddf7"
+	const want = "bf16827a9dfeb74d7ba041e749ab5798211529d5a47d18c23940d2c4ec7daf23"
 	if got := fingerprint(t, openTestDB(t)); got != want {
 		t.Errorf("SchemaFingerprint after Apply = %s, want %s", got, want)
 	}
@@ -509,5 +509,54 @@ VALUES (1, ?, ?, ?, ?)`, []byte{0, 0, 0, 0, 0, 0, 0, byte(peer)}, bytes.Repeat([
 	var rows int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_resumption WHERE fabric_index = 1`).Scan(&rows); err != nil || rows != 16 {
 		t.Errorf("resumption rows after v12 down = %d, %v; want 16", rows, err)
+	}
+}
+
+// TestMigrationV13KeepsGroupNames (TC-SC-5.1 step 12b): the group table
+// entries a v12 database holds were written with their name, and after
+// Apply they read back named, "" included; an entry written without a
+// name after v13 reads back without one. v13's Down keeps the entries and
+// reads the unnamed one as named "".
+func TestMigrationV13KeepsGroupNames(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openEmptyDB(t)
+	applyUp(t, db, "v12")
+	insertLegacyFabric(t, db, 1, 1)
+	for id, name := range map[int]string{1: "Kitchen", 2: ""} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO matter_group_table (fabric_index, group_id, group_name, endpoints_json) VALUES (1, ?, ?, '[1]')`, id, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Apply(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	s := store.New(db)
+	if err := s.UpsertGroupTableEntry(ctx, store.GroupTableEntry{FabricIndex: 1, GroupID: 3, Endpoints: []datatype.EndpointNumber{1}}); err != nil {
+		t.Fatal(err)
+	}
+	table, err := s.ListGroupTable(ctx, 1)
+	if err != nil || len(table) != 3 {
+		t.Fatalf("ListGroupTable after Apply = %s, %v", groupRows(table), err)
+	}
+	if n := table[0].GroupName; n == nil || *n != "Kitchen" {
+		t.Errorf("the v12 entry 1 after Apply: name %s, want Kitchen", groupName(n))
+	}
+	if n := table[1].GroupName; n == nil || *n != "" {
+		t.Errorf("the v12 entry 2 after Apply: name %s, want \"\"", groupName(n))
+	}
+	if n := table[2].GroupName; n != nil {
+		t.Errorf("an entry written without a name: name %q, want none", *n)
+	}
+	m := store.Migrations()[12]
+	if m.Version != "v13" {
+		t.Fatalf("step 13 is %s", m.Version)
+	}
+	if _, err := db.ExecContext(ctx, m.Down); err != nil {
+		t.Fatalf("v13 down: %v", err)
+	}
+	var rows int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM matter_group_table WHERE fabric_index = 1`).Scan(&rows); err != nil || rows != 3 {
+		t.Errorf("group table rows after v13 down = %d, %v; want 3", rows, err)
 	}
 }

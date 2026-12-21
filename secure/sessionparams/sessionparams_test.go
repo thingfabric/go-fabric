@@ -186,7 +186,7 @@ func TestDecodeSkipsDeepNesting(t *testing.T) {
 // another TLV type than an unsigned integer (TlvNumber.ts:124-131), a value
 // of fields 1-7 and 9 that does not fit its field (:145-155), and a bitmap
 // (field 8) value above 16 bits — the last as connectedhomeip
-// (src/protocols/secure_channel/PairingSession.cpp:247-248 at 6170af84),
+// (src/protocols/secure_channel/PairingSession.cpp:247-248 at 043d5633),
 // not as matter.js, whose bitmap wrapper does not bound the wire value.
 // Accepted: an unknown
 // context tag of any type (TlvObject.ts:215-220), a wider encoding whose

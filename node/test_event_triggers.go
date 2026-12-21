@@ -24,20 +24,20 @@ import (
 // endpoint in number order and on an endpoint in the order it serves them,
 // then Handlers — and stops at the first that takes it, as
 // connectedhomeip's TestEventTriggerDelegate asks its handler list
-// (src/app/TestEventTriggerDelegate.h:75-88 at 6170af84) — the order and
+// (src/app/TestEventTriggerDelegate.h:75-88 at 043d5633) — the order and
 // the stop, not the choice of servers. A trigger whose endpoint bits
 // ([contract.TestEventTriggerEndpointMask]) name an endpoint is offered to
 // that endpoint's servers only; endpoint bits of 0 offer it to every
 // endpoint's. That selection is this module's own: connectedhomeip's
 // handlers clear the endpoint bits before they compare
-// (BooleanStateConfigurationTestEventTriggerHandler.cpp:26 at 6170af84),
+// (BooleanStateConfigurationTestEventTriggerHandler.cpp:26 at 043d5633),
 // and matter.js's test node asks its endpoints in order without reading
 // them (support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:
 // 25-36 at db91886c); see notes/parity/by_design.md
 // BD-chip-TestEventTriggers-PerServer. Handlers receive every trigger,
 // endpoint bits included. A trigger whose code — the trigger without its endpoint bits —
 // is 0 reaches no handler and answers InvalidCommand, which
-// TC-DGGEN-2.3 step 3 requires (Test_TC_DGGEN_2_3.yaml:64-77 at 6170af84).
+// TC-DGGEN-2.3 step 3 requires (Test_TC_DGGEN_2_3.yaml:64-77 at 043d5633).
 // When no handler takes the trigger, the last one's error answers:
 // InvalidCommand, or the status a [contract.StatusError] carries.
 type TestEventTriggers struct {

@@ -211,7 +211,7 @@ idempotent.
 | `matter_metadata` | v1 | integer counters: `next_fabric_index`, `event_number_ceiling`, since v0.12.0 an ICD node's `icd_management.counter`, and with `Commissioning.RotatingDeviceID` the Rotating Device Identifier's `rotating_device_id_lifetime_counter`, advanced at every advertised commissioning window; since this release `store.schema_version`, the schema version the database was last written by (`store.SchemaVersion`), which refuses an older release (`store.ErrSchemaNewer`) |
 | `matter_settings` | v1, a column added in v10 | string key/value pairs (next section); since v10 the seal mark of a secret setting |
 | `matter_persistent_subscriptions` | v1 | unused since v0.3.0; kept so old and new databases have the same schema |
-| `matter_group_table` | v2 (v0.2.0) | GroupTable: the endpoints of each group |
+| `matter_group_table` | v2 (v0.2.0), a column added in v13 | GroupTable: the endpoints of each group and its name; `group_name_absent` (v13) marks a group without a name, one Groupcast JoinGroup created, whose GroupTable entry leaves GroupName out (an entry from before v13 keeps its name) |
 | `matter_groupcast_groups` | v2 | the Groupcast cluster's per-group properties |
 | `matter_server_subscriptions` | v2, a column added in v8 | the subscriptions of active CASE sessions, to re-establish after a restart; since v8 the exact order they were saved in (`save_seq`), which the re-establishment walks newest first |
 | `matter_ota_default_providers` | v4 (v0.3.0) | the OTA requestor's DefaultOTAProviders |

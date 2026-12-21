@@ -13,7 +13,7 @@ import (
 // the servers of its topology, and the form of a host's own handler. The
 // node asks the handlers one after the other and stops at the first that
 // takes the trigger, as connectedhomeip's TestEventTriggerDelegate asks its
-// handler list (src/app/TestEventTriggerDelegate.h:75-88 at 6170af84):
+// handler list (src/app/TestEventTriggerDelegate.h:75-88 at 043d5633):
 // matter.js has no such list, only the server's one overridable hook
 // (packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts:231-233
 // at effbe2151).
@@ -35,5 +35,5 @@ var ErrUnknownTestEventTrigger = errors.New("contract: unknown test event trigge
 // TestEventTriggerEndpointMask are the bits of a test event trigger that
 // may carry an endpoint; a handler clears them before it compares its
 // codes, as connectedhomeip's clearEndpointInEventTrigger does
-// (src/app/TestEventTriggerDelegate.h:43-47 at 6170af84).
+// (src/app/TestEventTriggerDelegate.h:43-47 at 043d5633).
 const TestEventTriggerEndpointMask uint64 = 0x0000_FFFF_0000_0000

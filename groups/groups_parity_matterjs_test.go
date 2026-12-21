@@ -160,7 +160,7 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 1, ""); err != nil {
+		if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 1, new("")); err != nil {
 			t.Fatal(err)
 		}
 		return m

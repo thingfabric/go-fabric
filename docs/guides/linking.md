@@ -46,8 +46,8 @@ touch no network, so a UI can show the plan before anything is written.
   source node as the only subject, its targets the (endpoint, cluster)
   pairs of every link from that source onto the node. A further entry of
   the same shape is added only when `TargetsPerAccessControlEntry` is
-  reached. connectedhomeip's `ContentAppPlatform::ManageClientAccess`
-  writes one CASE entry per subject in the same way, "to make it easy to
+  reached. connectedhomeip's `ContentAppPlatform::ManageClientAccess` (at
+  `6170af84`) writes one CASE entry per subject in the same way, "to make it easy to
   remove access".
 - **Every other entry round-trips untouched** — the administrator's entry,
   entries of other subjects or privileges, entries with several subjects, an
@@ -145,7 +145,7 @@ source's own node removes the binding only.
 matter.js has no controller operation that writes a Binding and its grant
 together; its Binding server leaves the grant to whoever wrote the binding.
 chip-tool has none either. connectedhomeip's one compound is
-`ContentAppPlatform::ManageClientAccess`, a device granting access to
+`ContentAppPlatform::ManageClientAccess` (at `6170af84`), a device granting access to
 itself: this operation follows its order and entry shape; merging into
 existing entries, the limits, the rollback, the removal and the evaluation
 are this module's own. The package is registered *Ahead of matter.js* in

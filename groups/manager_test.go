@@ -98,13 +98,13 @@ func TestMembershipFollowsAddAndRemove(t *testing.T) {
 	})
 	m.OnGroupTableChanged(nil) // ignored
 
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, "Kitchen"); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("Kitchen")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 5, "Kitchen 2"); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 5, new("Kitchen 2")); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, "Kitchen 3"); err != nil { // already a member
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("Kitchen 3")); err != nil { // already a member
 		t.Fatal(err)
 	}
 	table, err := m.GroupTable(ctx, 1)
@@ -112,7 +112,7 @@ func TestMembershipFollowsAddAndRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The name always follows the last AddGroup (addEndpointForGroup).
-	if len(table) != 1 || table[0].GroupName != "Kitchen 3" || !slices.Equal(table[0].Endpoints, []datatype.EndpointNumber{3, 5}) {
+	if len(table) != 1 || table[0].GroupName == nil || *table[0].GroupName != "Kitchen 3" || !slices.Equal(table[0].Endpoints, []datatype.EndpointNumber{3, 5}) {
 		t.Fatalf("table = %+v", table)
 	}
 	if got := changes.Load(); got != 1 {
@@ -163,15 +163,15 @@ func TestAddEndpointForGroupHonoursMaxGroupsPerFabric(t *testing.T) {
 		t.Fatalf("MaxGroupsPerFabric = %d", m.MaxGroupsPerFabric())
 	}
 	for _, gid := range []uint16{1, 2} {
-		if err := m.AddEndpointForGroup(ctx, 1, datatype.GroupID(gid), 3, ""); err != nil {
+		if err := m.AddEndpointForGroup(ctx, 1, datatype.GroupID(gid), 3, new("")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := m.AddEndpointForGroup(ctx, 1, 3, 3, ""); !errors.Is(err, ErrResourceExhausted) {
+	if err := m.AddEndpointForGroup(ctx, 1, 3, 3, new("")); !errors.Is(err, ErrResourceExhausted) {
 		t.Fatalf("third group: %v, want ErrResourceExhausted", err)
 	}
 	// An existing group still takes another endpoint.
-	if err := m.AddEndpointForGroup(ctx, 1, 2, 4, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 2, 4, new("")); err != nil {
 		t.Fatalf("existing group at the cap: %v", err)
 	}
 }
@@ -180,7 +180,7 @@ func TestMembershipSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, st := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, "Kitchen"); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("Kitchen")); err != nil {
 		t.Fatal(err)
 	}
 	restarted, _ := NewManager(st, nil)
@@ -205,17 +205,17 @@ func TestStoreFailuresSurface(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, st := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 	st.failPut = errors.New("disk full")
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0202, 3, ""); err == nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0202, 3, new("")); err == nil {
 		t.Fatal("a failed persist was reported as success")
 	}
 	if _, err := m.RemoveEndpoint(ctx, 1, 3, 0x0101, false); err == nil {
 		t.Fatal("a failed remove was reported as success")
 	}
-	if err := m.AddEndpointForGroup(ctx, 9, 0x0202, 3, ""); !errors.Is(err, ErrNoFabric) {
+	if err := m.AddEndpointForGroup(ctx, 9, 0x0202, 3, new("")); !errors.Is(err, ErrNoFabric) {
 		t.Fatalf("unknown fabric: %v, want ErrNoFabric", err)
 	}
 	if _, err := m.GroupTable(ctx, 9); !errors.Is(err, ErrNoFabric) {
@@ -236,7 +236,7 @@ func TestDecodeRoutesAMappedGroupMessage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, _ := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 	op, sid := opKeyOf(t, 0xA1)
@@ -382,7 +382,7 @@ func TestForgetFabricDropsItsGroups(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	m, st := newTestManager(t)
-	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, ""); err != nil {
+	if err := m.AddEndpointForGroup(ctx, 1, 0x0101, 3, new("")); err != nil {
 		t.Fatal(err)
 	}
 	var notified atomic.Int32
@@ -443,7 +443,7 @@ func TestConcurrentDecodeAndChanges(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := range 50 {
-			_ = m.AddEndpointForGroup(ctx, 1, 0x0101, datatype.EndpointNumber(2+i%3), "")
+			_ = m.AddEndpointForGroup(ctx, 1, 0x0101, datatype.EndpointNumber(2+i%3), new(""))
 			_, _ = m.RemoveEndpoint(ctx, 1, datatype.EndpointNumber(2+i%3), 0x0101, false)
 			st.putKeySet(1, store.GroupKeySet{GroupKeySetID: 0x10, EpochKey0: epochKeyOf(0xA1), EpochStart0: 1})
 			_ = m.Reload(ctx, 1)

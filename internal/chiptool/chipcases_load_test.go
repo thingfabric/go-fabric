@@ -7,6 +7,7 @@ package chiptool
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -94,5 +95,84 @@ func TestMergeWebRTCCases(t *testing.T) {
 	}
 	if len(got["WEBRTC"]) != 1 || got["WEBRTC"][0].Python != webrtcPython {
 		t.Fatalf("WEBRTC = %+v, want its one case on the WebRTC controller", got["WEBRTC"])
+	}
+}
+
+// pqcDescriptor is the shape generate-test-descriptor gives a case whose
+// header names its runs ml-dsa-44 and ml-dsa-65 (TC_DA_1_10.py:19-20, :42
+// at chip 043d5633): a suite of two runs with the method's PICS and steps
+// each. Configs cut to the storage path.
+const pqcDescriptor = `{"name": "chip", "format": 2, "kind": "suite", "members": [
+ {"name": "DA", "kind": "suite", "members": [
+  {"kind": "suite", "path": "/src/python_testing/TC_DA_1_10.py", "name": "1.10", "members": [
+   {"kind": "py", "name": "ml-dsa-44", "path": "/src/python_testing/TC_DA_1_10.py", "subpath": "test_TC_DA_1_10", "pics": "OPCREDS.S.F00",
+    "members": [{"kind": "step", "name": "1"}], "config": {"script-args": ["--storage-path", "a-44.json"]}},
+   {"kind": "py", "name": "ml-dsa-65", "path": "/src/python_testing/TC_DA_1_10.py", "subpath": "test_TC_DA_1_10", "pics": "OPCREDS.S.F00",
+    "members": [{"kind": "step", "name": "1"}], "config": {"script-args": ["--storage-path", "a-65.json"]}}]},
+  {"kind": "suite", "path": "/src/python_testing/TC_Y.py", "name": "1.1", "members": [
+   {"kind": "py", "name": "a", "path": "/src/python_testing/TC_Y.py", "subpath": "test_TC_Y_1_1", "pics": "Y.S"},
+   {"kind": "py", "name": "b", "path": "/src/python_testing/TC_Y.py", "subpath": "test_TC_Y_1_1", "pics": "Y.S.F00"}]}]}]}`
+
+// TestParseChipCasesUnnumberedRuns: a multi-run case none of whose runs is
+// run<N> enters its family with the PICS its runs share and no run's
+// arguments, its runs named as unchosen, so the PICS decide applicability
+// and an applicable one fails (runUnchosen) instead of running a guessed
+// run; runs that disagree on the PICS leave the case none.
+func TestParseChipCasesUnnumberedRuns(t *testing.T) {
+	cases, err := parseChipCases([]byte(pqcDescriptor))
+	if err != nil {
+		t.Fatal(err)
+	}
+	da := cases["DA"]
+	if len(da) != 2 {
+		t.Fatalf("DA cases %+v, want 1.10 and 1.1", da)
+	}
+	got := da[0]
+	if got.ID != "DA/1.10" || got.Subpath != "test_TC_DA_1_10" || got.PICS != "OPCREDS.S.F00" || got.Args != nil ||
+		!slices.Equal(got.Steps, []string{"1"}) || !slices.Equal(got.UnchosenRuns, []string{"ml-dsa-44", "ml-dsa-65"}) {
+		t.Fatalf("DA/1.10 = %+v, want the shared subpath, PICS and steps, no arguments, both runs unchosen", got)
+	}
+	if got := da[1]; got.PICS != "" || len(got.UnchosenRuns) != 2 {
+		t.Fatalf("DA/1.1 = %+v, want no PICS for runs that disagree", got)
+	}
+}
+
+// TestUnnumberedRunsRejectsNonPlainRuns: a suite is a case of unnumbered
+// runs only when every member is a plain case of one kind (py or yaml); a
+// nested suite or runs of mixed kinds is not one.
+func TestUnnumberedRunsRejectsNonPlainRuns(t *testing.T) {
+	for name, members := range map[string][]descriptorNode{
+		"nested suite": {{Kind: "py", Name: "a"}, {Kind: "suite", Name: "b", Members: []descriptorNode{{Kind: "py", Name: "c"}}}},
+		"mixed kinds":  {{Kind: "py", Name: "a"}, {Kind: "yaml", Name: "b"}},
+		"manual runs":  {{Kind: "manual", Name: "a"}, {Kind: "manual", Name: "b"}},
+	} {
+		if c, runs, ok := unnumberedRuns(descriptorNode{Kind: "suite", Name: "1.1", Path: "/x.py", Members: members}); ok {
+			t.Errorf("%s: unnumberedRuns = %+v, %q, true; want rejected", name, c, runs)
+		}
+	}
+	if _, runs, ok := unnumberedRuns(descriptorNode{Kind: "suite", Name: "1.1", Members: []descriptorNode{{Kind: "yaml", Name: "a"}, {Kind: "yaml", Name: "b"}}}); !ok || len(runs) != 2 {
+		t.Errorf("yaml runs: ok %v, runs %q; want accepted with both runs", ok, runs)
+	}
+}
+
+// TestApplyPICSEdit: a picsEdits row replaces its old in the expression; a
+// supply row (empty old) holds only while the descriptor gives no PICS, and
+// a row that no longer matches leaves the expression unchanged.
+func TestApplyPICSEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name, pics string
+		e          edit
+		want       string
+		wantErr    string
+	}{
+		{name: "replace", pics: "A.S && B.S", e: edit{old: "B.S", new: "C.S"}, want: "A.S && C.S"},
+		{name: "supply", pics: "", e: edit{new: "C.S"}, want: "C.S"},
+		{name: "supply, descriptor gives PICS", pics: "A.S", e: edit{new: "C.S"}, want: "A.S", wantErr: "drop the supply row"},
+		{name: "old gone", pics: "A.S", e: edit{old: "B.S", new: "C.S"}, want: "A.S", wantErr: "is not in the case's expression"},
+	} {
+		got, err := applyPICSEdit(tc.pics, tc.e)
+		if got != tc.want || (err == nil) != (tc.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) {
+			t.Errorf("%s: applyPICSEdit = %q, %v; want %q, error containing %q", tc.name, got, err, tc.want, tc.wantErr)
+		}
 	}
 }

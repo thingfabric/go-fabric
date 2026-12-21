@@ -188,7 +188,7 @@ func usedBy(b *Composition, c *CompChange, fabric uint8) bool {
 // compNames is a host name the endpoint does not serve because a
 // controller wrote its label: connectedhomeip keeps a written label over
 // the application's (src/app/clusters/bridged-device-basic-information-server/BridgedDeviceBasicInformationCluster.cpp:264-274
-// at 6170af84), and matter.js's stored values overlay the application's
+// at 043d5633), and matter.js's stored values overlay the application's
 // defaults (packages/node/src/behavior/state/managed/Datasource.ts:746-749
 // at db91886c; fact note §A.5).
 func compNames(b *Composition, note func(string, ...any)) Code {

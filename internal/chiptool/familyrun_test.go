@@ -406,6 +406,20 @@ func writeComposedPICS(t *testing.T, h *harness, name, base string, layers ...ma
 
 // --- the family leg ------------------------------------------------------------
 
+// applyPICSEdit applies one family.picsEdits row to a case's descriptor
+// PICS expression. An empty old supplies the expression of a case the
+// descriptor gives none; it holds only while the descriptor still gives
+// none. A row that no longer matches leaves the expression as it is.
+func applyPICSEdit(pics string, e edit) (string, error) {
+	switch {
+	case e.old == "" && pics != "":
+		return pics, fmt.Errorf("the descriptor now gives PICS %q; drop the supply row (new %q)", pics, e.new)
+	case !strings.Contains(pics, e.old):
+		return pics, fmt.Errorf("%q is not in the case's expression %q", e.old, pics)
+	}
+	return strings.Replace(pics, e.old, e.new, 1), nil
+}
+
 // runFamily runs every case of one family against fresh daemons.
 func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases []chipCase, pics *picsSet, bin string, flags map[string]bool) {
 	t.Helper()
@@ -435,10 +449,12 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			continue
 		}
 		if e, ok := fam.picsEdits[c.Name]; ok {
-			if !strings.Contains(c.PICS, e.old) {
-				t.Errorf("PICS edit of %s (%s): %q is not in the case's expression %q", c.ID, e.reason, e.old, c.PICS)
+			pics, err := applyPICSEdit(c.PICS, e)
+			if err != nil {
+				t.Errorf("PICS edit of %s (%s): %v", c.ID, e.reason, err)
+			} else {
+				c.PICS = pics
 			}
-			c.PICS = strings.Replace(c.PICS, e.old, e.new, 1)
 		}
 		t.Run(c.Name, func(t *testing.T) {
 			if c.Kind == "manual" {
@@ -609,9 +625,30 @@ elif new not in s:
 	}
 }
 
+// dropScriptArgs removes a case's dropped descriptor arguments
+// (family.dropArgs) and fails the case when one does not occur: the row
+// then no longer describes the case.
+func dropScriptArgs(t *testing.T, id string, args []string, drop []droppedArg) []string {
+	t.Helper()
+	out := slices.Clone(args)
+	for _, d := range drop {
+		i := 0
+		for i < len(out)-1 && (out[i] != d.flag || out[i+1] != d.value) {
+			i++
+		}
+		if i >= len(out)-1 {
+			t.Fatalf("%s: the dropped argument %s %s (%s) is not in the case's descriptor arguments %q", id, d.flag, d.value, d.reason, args)
+		}
+		out = slices.Delete(out, i, i+2)
+		t.Logf("%s runs without %s %s: %s", id, d.flag, d.value, d.reason)
+	}
+	return out
+}
+
 func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, id, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, id, ep)
+	runUnchosen(t, c, id)
 	work := newCaseWork(t, h)
 	if !fam.uncommissioned[c.Name] {
 		restoreSnapshot(t, commissionedSnapshot(ctx, t, h, bin, flags, "py"), work)
@@ -633,7 +670,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		"--app-pipe", filepath.Join(work, "app.fifo"),
 		"--restart-flag-file", filepath.Join(work, "restart.flag"),
 	}
-	for _, a := range scriptArgs(c.Args, br.info) {
+	for _, a := range scriptArgs(dropScriptArgs(t, id, c.Args, fam.dropArgs[c.Name]), br.info) {
 		// PIXIT.ACE.APPENDPOINT names the all-clusters app's application
 		// endpoint (1); here that is the first bridged light, or the
 		// case's own endpoint when it targets an application cluster.
@@ -650,7 +687,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	// (${PUSH_AV_SERVER}, ${JF_ADMIN_APP}, …): the image's path.
 	args = expandAppPaths(ctx, t, h, id, args)
 	// An SU requestor case starts chip's OTA provider app itself and has it
-	// serve the staged image (TC_SU_2_2.py:39-41 at the harness pin).
+	// serve the staged image (TC_SU_2_2.py:39-41 at 6170af84).
 	if needsOta(c.Args) {
 		ota := prepareOta(ctx, t, h)
 		if ota.missing != "" {

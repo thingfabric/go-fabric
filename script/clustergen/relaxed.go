@@ -148,6 +148,16 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "DoorLock.GetYearDaySchedule.UserIndex", ref: doorLockIndex},
 		{kind: relaxRequestField, key: "DoorLock.GetHolidaySchedule.HolidayIndex", ref: doorLockIndex},
 	}},
+	{"cluster/core DiagnosticLogs", []relaxation{
+		// matter.js has no DiagnosticLogs server; its generic gate would
+		// answer an Intent or RequestedProtocol the enum does not define
+		// with CONSTRAINT_ERROR. chip's handler answers INVALID_COMMAND,
+		// which TC-DLOG-2.1 steps 11-12 expect; the designator keeps the
+		// model's constraint, so step 14's CONSTRAINT_ERROR stays. The
+		// server's check is cluster/core/diagnostic_logs.go's MatterInvoke.
+		{kind: relaxRequestField, key: "DiagnosticLogs.RetrieveLogsRequest.Intent", ref: diagLogsEnums},
+		{kind: relaxRequestField, key: "DiagnosticLogs.RetrieveLogsRequest.RequestedProtocol", ref: diagLogsEnums},
+	}},
 	{"cluster/energy EvseServer", []relaxation{
 		// matter.js answers more than ten targets with the model's "max 10"
 		// (CONSTRAINT_ERROR); chip's handler counts them and answers
@@ -209,6 +219,7 @@ const (
 	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at db91886c"
 	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at db91886c"
 	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:162-166 at db91886c"
+	diagLogsEnums    = "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"
 	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:672-678 at 6170af84 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"
 )
 

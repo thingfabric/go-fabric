@@ -122,7 +122,7 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 // updateOperationalCert, which verifies the NOC against the fabric's own
 // root (#verifyOperationalCert, :607-636), the error mapped to InvalidNoc
 // (OperationalCredentialsServer.ts:185-194), all at db91886c; and chip
-// FabricTable.cpp:854-882 at 6170af84.
+// FabricTable.cpp:854-882 at 043d5633.
 func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

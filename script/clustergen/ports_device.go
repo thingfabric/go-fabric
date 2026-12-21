@@ -167,7 +167,7 @@ var devicePorts = map[string]portSet{
 			"command's TargetLevel, else DefaultOpenLevel, else 100 — and hands it to",
 			"[StateSource.Open] in the request's TargetLevel (connectedhomeip",
 			"ValveConfigurationAndControlCluster.cpp HandleOpenCommand :312-341 at",
-			"6170af84; the delegate's HandleOpenValve(level),",
+			"043d5633; the delegate's HandleOpenValve(level),",
 			"valve-configuration-and-control-delegate.h:40).",
 		},
 		methods: []string{
@@ -278,7 +278,7 @@ var devicePorts = map[string]portSet{
 			"declared feature whose interface the Mover lacks, naming it.",
 			"Those interfaces are the kit server's capability ports",
 			"(connectedhomeip ClosureControlClusterDelegate.h HandleMoveToCommand's",
-			"latch and speed, HandleCalibrateCommand, at 6170af84).",
+			"latch and speed, HandleCalibrateCommand, at 043d5633).",
 		},
 		methods: []string{
 			"MoveTo(ctx context.Context, position TargetPositionEnum) error",

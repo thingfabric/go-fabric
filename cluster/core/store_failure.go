@@ -15,7 +15,7 @@ import "errors"
 // finds with errors.As before any other (specserver.StatusOf) — and the
 // server's own status stands, as chip answers FAILURE for every error that is
 // no IM status (src/protocols/interaction_model/StatusCode.cpp:41-63 at
-// 6170af84).
+// 043d5633).
 func storeFailure(err error) error {
 	if err == nil {
 		return nil

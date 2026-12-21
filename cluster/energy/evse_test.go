@@ -111,8 +111,8 @@ func wantEvse(t *testing.T, step string, srv *energy.EvseServer, st evse.StateEn
 	}
 }
 
-// TestEvseChargingSession replays TC_EEVSE_2_2.py (connectedhomeip at the
-// harness pin, steps 3-17) against the server's state machine.
+// TestEvseChargingSession replays TC_EEVSE_2_2.py (connectedhomeip at
+// 6170af84, steps 3-17) against the server's state machine.
 func TestEvseChargingSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

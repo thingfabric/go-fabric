@@ -264,7 +264,7 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		var fx []struct {
 			GroupID     datatype.GroupID          `json:"groupId"`
 			Endpoints   []datatype.EndpointNumber `json:"endpoints"`
-			GroupName   string                    `json:"groupName"`
+			GroupName   *string                   `json:"groupName"`
 			FabricIndex datatype.FabricIndex      `json:"fabricIndex"`
 		}
 		if err := json.Unmarshal(f.Fixture, &fx); err != nil {
@@ -415,4 +415,23 @@ func nullableOf[T any](p *T) spec.Nullable[T] {
 		return spec.NullOf[T]()
 	}
 	return spec.ValueOf(*p)
+}
+
+// TestGroupTableEntryWithoutNameLeavesTheFieldOut: a GroupTable entry with
+// no GroupName (a group Groupcast JoinGroup created) carries no field 3,
+// as matter.js leaves groupName out of such an entry
+// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:610-615,
+// :639-644 at effbe2151; TC_SC_5_1.py:350-351 at connectedhomeip 043d5633
+// reads it as absent). The bytes are the group_table fixture's entry shape
+// (bridge/testdata/groupcast-wire-fixtures.json) without its name.
+func TestGroupTableEntryWithoutNameLeavesTheFieldOut(t *testing.T) {
+	t.Parallel()
+	v := []mattercore.GroupInfoMapStruct{{GroupID: 7, Endpoints: []datatype.EndpointNumber{1}, FabricIndex: 1}}
+	if got, want := encodeValue(t, v), "1615240107360204011824fe011818"; got != want {
+		t.Errorf("encoded %s, want %s", got, want)
+	}
+	v[0].GroupName = new("")
+	if got, want := encodeValue(t, v), "161524010736020401182c030024fe011818"; got != want {
+		t.Errorf("named \"\": encoded %s, want %s", got, want)
+	}
 }

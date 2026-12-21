@@ -123,7 +123,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 	t.Run("GroupTable entries", func(t *testing.T) {
 		g, st, mgr, heard := setup(t)
 		d := dropper(t, g)
-		if err := mgr.AddEndpointForGroup(ctx, 3, 0x202, 1, "g"); err != nil {
+		if err := mgr.AddEndpointForGroup(ctx, 3, 0x202, 1, new("g")); err != nil {
 			t.Fatal(err)
 		}
 		heard.take()

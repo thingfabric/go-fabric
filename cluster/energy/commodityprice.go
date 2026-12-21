@@ -13,7 +13,7 @@
 // ElectricalGridConditionsServer.ts:14, commodity-metering/
 // CommodityMeteringServer.ts:14, commodity-tariff/CommodityTariffServer.ts:17);
 // the rules here are connectedhomeip's, read at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20, each cited where it is applied.
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9, each cited where it is applied.
 
 package energy
 

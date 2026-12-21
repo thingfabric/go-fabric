@@ -276,7 +276,7 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	}
 	// TCP stays at the daemon's default (on): the PICS declare
 	// MCORE.SC.S.TCP=1 (testdata/reference-bridge.pics) and TC-SC-4.3
-	// checks the operational T key against it (chip 6170af84
+	// checks the operational T key against it (chip 043d5633
 	// src/python_testing/mdns_discovery/utils/network.py:78-92
 	// is_dut_tcp_supported: "T key present and not 0"). --ota-harness
 	// applies a downloaded OTA image in place so TC-SU cases that read the

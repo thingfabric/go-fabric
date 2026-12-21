@@ -56,7 +56,7 @@ func (s *sceneableOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // (packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:644-655).
 // connectedhomeip accepts it alike: its generated decoder assigns the
 // member again (zzz_generated/app-common/clusters/ScenesManagement/Structs.ipp:48-66
-// at 6170af84; src/app/data-model/StructDecodeIterator.cpp:24-56 checks no
+// at 043d5633; src/app/data-model/StructDecodeIterator.cpp:24-56 checks no
 // repeat) and its validator counts the populated members
 // (src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:52-72,
 // :136). The removed hand reader counted both occurrences, and the server

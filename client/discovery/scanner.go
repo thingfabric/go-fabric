@@ -209,7 +209,7 @@ func (id Identifier) matches(d *Device) bool {
 		// received (CommissionableMdnsScanner.ts:535 at db91886c);
 		// connectedhomeip resolves the instance name and compares DNS
 		// names case-insensitively (src/lib/dnssd/wire/QName.cpp:141 at
-		// 6170af84) (review II, R2-P6-par-2152).
+		// 043d5633) (review II, R2-P6-par-2152).
 		return strings.EqualFold(d.InstanceID, id.instanceID)
 	case identifyLongDiscriminator:
 		return d.D == id.long

@@ -19,7 +19,7 @@ import (
 // node keeps the key in its store, sealed when the store seals.
 //
 // The method set and its semantics follow connectedhomeip's
-// OperationalKeystore (src/crypto/OperationalKeystore.h at 6170af84):
+// OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633):
 // "Only one pending operational keypair is supported at a time" (:67); a
 // pending key is usable for signing only after Activate (:62-63), which
 // serves AddNOC and UpdateNOC so the key is used for CASE before it is
@@ -91,7 +91,7 @@ type OperationalKeystore interface {
 // The errors of an [OperationalKeystore], matched with errors.Is; they
 // name connectedhomeip's CHIP_ERROR_INVALID_FABRIC_INDEX,
 // CHIP_ERROR_INCORRECT_STATE and CHIP_ERROR_INVALID_PUBLIC_KEY
-// (OperationalKeystore.h:75-76, :114-115, :97-98 at 6170af84).
+// (OperationalKeystore.h:75-76, :114-115, :97-98 at 043d5633).
 var (
 	// ErrKeystoreFabric is a fabric the keystore holds no fitting key for.
 	ErrKeystoreFabric = errors.New("contract: operational keystore: no key for this fabric")

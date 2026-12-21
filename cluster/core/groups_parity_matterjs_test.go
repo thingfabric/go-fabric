@@ -249,7 +249,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 1, GroupName: "id"}); status != contract.StatusSuccess {
 			t.Fatalf("identifying: %v", status)
 		}
-		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 1 || table[0].GroupName != "id" {
+		if table, _ := f.mgr.GroupTable(f.ctx, 1); len(table) != 1 || table[0].GroupName == nil || *table[0].GroupName != "id" {
 			t.Fatalf("group not added while identifying: %+v", table)
 		}
 		if _, status := f.invoke(t, f.ep3, 0x05, groupsdef.AddGroupIfIdentifyingRequest{GroupId: 0x0700}); status != contract.StatusUnsupportedAccess {
@@ -268,7 +268,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
 		got := table.([]core.GroupInfoMapStruct)
-		if len(got) != 1 || got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
+		if len(got) != 1 || got[0].GroupName == nil || *got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.

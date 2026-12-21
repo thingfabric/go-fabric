@@ -39,7 +39,7 @@ import (
 // matter.js's server is a generated stub
 // (packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts
 // at 0ceb202d), so the command semantics, the statuses and the list
-// rules are connectedhomeip's at the harness pin:
+// rules are connectedhomeip's at 6170af84:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // (the brief's network-commissioning.cpp is that file at the pin) for
 // the commands, and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp

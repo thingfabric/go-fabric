@@ -160,7 +160,7 @@ func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 // TestInitiateRefusedOnPeerLostSession: once the peer is lost, a session
 // whose close waits for the spared exchange takes no new exchange —
 // Initiate returns ErrSessionClosed, as connectedhomeip's NewContext
-// refuses an inactive session (ExchangeMgr.cpp:115-129 at 6170af84) — and
+// refuses an inactive session (ExchangeMgr.cpp:115-129 at 043d5633) — and
 // the deferred close still runs when the spared exchange ends, without a
 // CloseSession (BD-Matter-InitiateRefusedOnPeerLostSession). Before the
 // refusal the new exchange joined the session after the loss's snapshot,

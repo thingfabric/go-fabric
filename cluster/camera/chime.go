@@ -39,7 +39,7 @@ type ChimeConfig struct {
 // are the port's, read on every read of InstalledChimeSounds; SelectedChime
 // and Enabled are held here and accept a controller's write; PlayChimeSound
 // plays through the port and emits ChimeStartedPlaying. The rules are
-// connectedhomeip's ChimeCluster.cpp at 6170af84 (matter.js's ChimeServer
+// connectedhomeip's ChimeCluster.cpp at 043d5633 (matter.js's ChimeServer
 // is the generated behaviour).
 type Chime struct {
 	*specserver.Elements

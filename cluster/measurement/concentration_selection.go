@@ -43,7 +43,7 @@ const (
 // connectedhomeip's constructor closes the features: MediumLevel or
 // CriticalLevel imply LevelIndication
 // (src/app/clusters/concentration-measurement-server/ConcentrationMeasurementCluster.cpp:77-89
-// at 6170af84). A window beyond the attribute's maximum is held to it,
+// at 043d5633). A window beyond the attribute's maximum is held to it,
 // where the setter refuses one with CONSTRAINT_ERROR (:198): the
 // projection has no caller to refuse.
 func concentrationSelectionOf(src contract.FloatMeasurementSource) contract.ConcentrationSelection {
@@ -125,7 +125,7 @@ func concentrationReadingsOf(ctx context.Context, src contract.FloatMeasurementS
 // level outside the enum, Medium without MediumLevel and Critical without
 // CriticalLevel read Unknown, the levels connectedhomeip's SetLevelValue
 // refuses with CONSTRAINT_ERROR (ConcentrationMeasurementCluster.cpp:213-225
-// at 6170af84).
+// at 043d5633).
 func concentrationLevel(sel contract.ConcentrationSelection, level contract.ConcentrationLevel) uint8 {
 	switch {
 	case level > contract.ConcentrationLevelCritical,
@@ -139,7 +139,7 @@ func concentrationLevel(sel contract.ConcentrationSelection, level contract.Conc
 // concentrationValue is a peak or average reading on the wire: null when
 // not observed or NaN, else held to [MinMeasuredValue, MaxMeasuredValue]
 // as MeasuredValue is. connectedhomeip refuses a value outside that range
-// (ConcentrationMeasurementCluster.cpp:170-176 at 6170af84); the
+// (ConcentrationMeasurementCluster.cpp:170-176 at 043d5633); the
 // projection has no caller to refuse and holds it, as for MeasuredValue.
 func concentrationValue(v float64, observed bool) any {
 	if !observed || math.IsNaN(v) {

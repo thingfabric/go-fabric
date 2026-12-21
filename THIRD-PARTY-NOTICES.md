@@ -48,7 +48,7 @@ mirror.
 connectedhomeip's commissioner DUT attestation vectors
 (`credentials/development/commissioner_dut/*/test_case_vector.json`), the
 `TestCredentials-FFF1-8001.json` credentials and the CD certificates of
-`credentials/development/cd-certs` at commit `6170af84` (Apache-2.0), as
+`credentials/development/cd-certs` at commit `043d5633` (Apache-2.0), as
 hex; the file names its source. They are test data only and reach no
 build of a consumer.
 

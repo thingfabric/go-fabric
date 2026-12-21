@@ -33,7 +33,7 @@ The pair is drawn in the process, `FabricBuilder.create` →
 inferred from these lines, not a sentence of matter.js.
 
 connectedhomeip has one: `Crypto::OperationalKeystore`
-(`src/crypto/OperationalKeystore.h:28-249` at `6170af84`). One pending key
+(`src/crypto/OperationalKeystore.h:28-249` at `043d5633`). One pending key
 at a time (`:67`), replaced by a new one for the same fabric (`:65`),
 signing only after Activate (`:62-63`), which serves AddNOC and UpdateNOC
 before the commit (`:87-88`); Commit at CommissioningComplete
