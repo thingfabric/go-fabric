@@ -2846,6 +2846,11 @@
       "steps": 4,
       "stepsSkipped": 0
     },
+    "WEBRTCP/2.11": {
+      "tests": 1,
+      "steps": 6,
+      "stepsSkipped": 0
+    },
     "WEBRTCP/2.12": {
       "tests": 1,
       "steps": 5,

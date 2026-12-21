@@ -340,7 +340,8 @@ Measured in the CI runs, in no unit report and not classified; the coordinator d
 - **`TestChipToolSuite/datamodel`** (AmbientContextSensing ep 19, ThreadNetworkDiagnostics ep 49): closed. The
   check was wrong, not the composition: it read "P" as disallowed, where matter.js makes it optional under the
   condition after it (`Conformance.ts:923-959` at `effbe2151`).
-- **Runs still owed:** SU, the chip-tool suite's data-model sweep, WEBRTCP/2.11 (case edit) and TC-CNET-4.23 over BLE (in-test commissioning).
+- **Runs still owed:** SU and the chip-tool suite's data-model sweep. WEBRTCP/2.11 (case edit) and TC-CNET-4.23
+  over BLE (in-test commissioning) passed in run 50886669957.
 
 ## Nächste Welle
 

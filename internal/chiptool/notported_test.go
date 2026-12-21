@@ -35,16 +35,15 @@ type pendingRun struct {
 // golden file; DLOG/2.1, FAN/3.5.provisional and SC/5.1, the module fixes of
 // the CHIP harness lift to 043d5633 (brief chip-image-lift-043d5633,
 // decisions E1-E3), passed in fixture run 50762851822; TIMESYNCFULL/2.4
-// and FAN/3.5, fixes of fixture run 50838531641, passed in 50879775811.
-var runPendingEvidence = map[string]pendingRun{
-	"WEBRTCP/2.11": {dir: "examples/reference-bridge", test: "TestCameraSimSolicitOfferSendsOffer"},
-}
+// and FAN/3.5, fixes of fixture run 50838531641, passed in 50879775811,
+// WEBRTCP/2.11 in 50886669957. None is pending now.
+var runPendingEvidence = map[string]pendingRun{}
 
 // runPending is the exclude row of a family case whose fix is in the tree
 // and whose certification run is pending: what is the step, the answer it
 // expects and how the module now gives it; id names the case's
 // runPendingEvidence, which the row names in turn.
-func runPending(id, what string) gap {
+func runPending(id, what string) gap { //nolint:unused // the row of the next run-pending case; none is pending now
 	ev := runPendingEvidence[id]
 	return gap{class: classNotPortedYet, reason: "run pending: " + what + ". `" + ev.test + "` (" + ev.dir +
 		") holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet"}

@@ -380,7 +380,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | MESS | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
 | TLSCERT | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TLSCLIENT | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WEBRTCP | 19 | 8 | 0 | 1 | 0 | 7 | 3 | 0 |
+| WEBRTCP | 19 | 9 | 0 | 0 | 0 | 7 | 3 | 0 |
 | WebRTCP | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSM | 21 | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSUM | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -393,7 +393,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **909** | **667** | **0** | **1** | **0** | **134** | **107** | **0** |
+| **all** | **909** | **668** | **0** | **0** | **0** | **134** | **107** | **0** |
 
 ### Cases not run
 
@@ -627,7 +627,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TSTAT/4.5 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F07` is false for the reference DUT |
 | TSTATMSCH/3.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | TSTATMSCH/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
-| WEBRTCP/2.11 | not ported yet | run pending: step 3 waits 30 s for the camera's Offer command after SolicitOffer (TC_WEBRTCP_2_11.py:149-163 at 043d5633), which chip's camera-app creates unless the session count exceeds its maximum, when it sends End (OutOfResources) and returns first (webrtc-provider-manager.cpp:306-322, :323-339 at 043d5633); in run 50838531641 the --camera-sim camera sent none, and it now sends a synthetic offer (examples/reference-bridge/camera_webrtc.go offerSolicited); in run 50879775811 it sent one, to the endpoint the case names as the requestor's, and the TH denied it (UNSUPPORTED_ACCESS), which the case edit above addresses. `TestCameraSimSolicitOfferSendsOffer` (examples/reference-bridge) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | WEBRTCP/2.17 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.18 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.19 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
@@ -1064,7 +1063,7 @@ are the only Python cases that commission over BLE:
 | TC-CNET-4.4 | passes | |
 | TC-CNET-4.9 | passes | |
 | TC-CNET-4.15 | passes | |
-| TC-CNET-4.23 | expected to pass, not measured | the runs of 2026-12-21 failed on the light and on the control alike, because the leg commissioned before the case did; the leg now leaves the commissioning to the case, and no run has measured that yet. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
+| TC-CNET-4.23 | passes | run 50886669957 (2026-12-21); the two runs before it failed on the light and on the control alike, because the leg commissioned before the case did, and the leg now leaves the commissioning to the case. Before it a module gap, closed: the mock validates the SSID and passphrase (`wifi.py`:458-474, :489-513 at connectedhomeip 043d5633), and steps 4 and 10 read LastNetworkingStatus NetworkNotFound and AuthFailure or OtherConnectionFailure (`TC_CNET_4_23.py`:392-394, :440-445); the wpa_supplicant driver reported UnknownError for both and now maps a join's failure as chip's Linux driver does |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |
 | TC-CNET-4.11.provisional | (c) harness, not run | the case moves the DUT between two access points on distinct networks and has the TH re-associate its own Wi-Fi with them (`TC_CNET_4_11_provisional.py`:1056-1108, the TH's `connect_wifi_linux` :406, and on Linux it removes the LAN default route, :1018-1040, at connectedhomeip 043d5633); BLE covers only its step 0, chip's wpa_supplicant mock has one network (`wifi.py`:896, :489), and chip runs it in Cirque with two access points (`test_metadata.yaml`:46-48) |
 

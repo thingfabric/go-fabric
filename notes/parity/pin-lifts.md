@@ -76,9 +76,9 @@ stand as written at the lift):
   run is owed.
 - TC-TLSCERT-2.2 and 2.9 follow the specification (`BD-Spec-TlsCertificateManagement-LargeMessageFields`) and pass.
 - TC-IDM-10.5, whose re-read this lift owed, was read at 043d5633; Messages is back on the default player and the case passes.
-- The Wi-Fi driver's failure statuses and its 30 s connect deadline follow 043d5633; TC-CNET-4.23 over BLE is not measured yet.
+- The Wi-Fi driver's failure statuses and its 30 s connect deadline follow 043d5633; TC-CNET-4.23 over BLE passes in run 50886669957.
 - Fixture runs 50838531641 (every group but `long`) and 50879775811 (TIMESYNCFULL, ICDB, FAN, OVENOPSTATE,
-  TSTATMSCH, WEBRTCP). Both ended red; after the second, WEBRTCP/2.11 is run-pending with a case edit.
+  TSTATMSCH, WEBRTCP). Both ended red; WEBRTCP/2.11 passes with a case edit in run 50886669957.
 - `make cite-check` resolves chip citations at the harness commit and holds what it found by ratchet: 303 hard
   errors, 112 drifted. Their repair is the next wave's.
 
