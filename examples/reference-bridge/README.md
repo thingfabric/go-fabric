@@ -92,7 +92,7 @@ random at each start unless `--pbkdf-salt` names one.
 | 5 | ModeSelect `0x0027` | `demoSelector`, the host port behind `cluster/modeselect` (ModeSelect `0x0050`) |
 | 6 | Speaker `0x0022` | `dimmer`, the host port behind `cluster/levelcontrol` (LevelControl `0x0008`), with the default OnOff its "with On/Off" commands drive |
 | 7 | ColorTemperatureLight `0x010C` | the same `dimmer` with the Lighting surface (`fleet_lighting.go`): the default LT OnOff, the module's LevelControl extended by the LT attributes, `cluster/light` ColorControl |
-| 8 | Fan `0x002B` | `demoFan`, host port of `cluster/fan` (MultiSpeed, Auto, Step, Rocking) |
+| 8 | Fan `0x002B` | `demoFan`, host port of `cluster/fan` (MultiSpeed, Auto, Step, Rocking) plus OnOff, which powers the motor: Off zeroes PercentCurrent and SpeedCurrent and keeps the settings, On restores the currents (the coupling is the daemon's, as in chip's example app; TC-FAN-4.1) |
 | 9, 10 | SmokeCoAlarm `0x0076` | `demoSmokeAlarm`, host port of `cluster/alarm` with every optional attribute; its battery is the PowerSource part (10) |
 | 11 | Pump `0x0303` | `demoPump`: the default OnOff, `cluster/pump`, and a FlowMeasurement |
 | 12 | FlowSensor `0x0306` | a `demoReading` (`fleet_sensors.go`) |

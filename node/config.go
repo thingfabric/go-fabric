@@ -798,6 +798,11 @@ type BasicInformation struct {
 	HardwareVersionString string
 	SoftwareVersion       uint32
 	SoftwareVersionString string
+	// ProductAppearance is the optional ProductAppearance attribute: the
+	// product's finish and primary colour (a null PrimaryColor is served
+	// as null). nil serves no ProductAppearance. A Finish or PrimaryColor
+	// outside its enum fails [Config.Validate].
+	ProductAppearance *basicdef.ProductAppearanceStruct
 }
 
 // basicInformationChecks holds a value to the generated BasicInformation
@@ -838,6 +843,11 @@ func (b BasicInformation) constraintErrors() []error {
 		}
 		if _, err := inst.CheckValue(f.attr, f.value, nil); err != nil {
 			errs = append(errs, fmt.Errorf("node: BasicInformation.%s (constraint %q): %w", basicdef.Definition.Attribute(f.attr).Name, basicdef.Definition.Attribute(f.attr).Constraint.Text, err))
+		}
+	}
+	if b.ProductAppearance != nil {
+		if _, err := inst.CheckValue(basicdef.AttrProductAppearance, *b.ProductAppearance, nil); err != nil {
+			errs = append(errs, fmt.Errorf("node: BasicInformation.ProductAppearance: %w", err))
 		}
 	}
 	return errs

@@ -119,9 +119,7 @@ func (d *demoLight) device(ctx context.Context, opts device.Options) (*device.On
 		fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &labels}},
 		// What the lamp looks like (BridgedDeviceBasicInformation
 		// ProductAppearance, TC-BRBINFO-3.1): a satin white finish.
-		bdbidef.Declare{Initial: bdbidef.Patch{ProductAppearance: &binfodef.ProductAppearanceStruct{
-			Finish: binfodef.ProductFinishSatin, PrimaryColor: spec.ValueOf(binfodef.ColorWhite),
-		}}})
+		bdbidef.Declare{Initial: bdbidef.Patch{ProductAppearance: satinWhite()}})
 	if err != nil {
 		return nil, err
 	}
@@ -1308,7 +1306,7 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(f.speaker.device(ctx, f.bridged("speaker", f.speaker.name)))
 
 	add(f.ceiling.device(ctx, f.bridged("ceiling", f.ceiling.name)))
-	add(device.NewFan(ctx, f.bridged("fan", f.fan.name), f.fan.declaration()))
+	add(f.fan.device(ctx, f.bridged("fan", f.fan.name)))
 	add(f.smokeDevice(ctx))
 	add(f.pump.device(ctx, f.bridged("pump", f.pump.name)))
 	add(f.flow.flowSensor(ctx, f.bridged("flow", f.flow.name)))
@@ -1397,4 +1395,11 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 		return nil, fmt.Errorf("fleet: %w", err)
 	}
 	return out, nil
+}
+
+// satinWhite is the ProductAppearance the daemon serves on the root
+// (BasicInformation, TC-BINFO-3.1) and on the Desk Lamp
+// (BridgedDeviceBasicInformation, TC-BRBINFO-3.1): a satin white finish.
+func satinWhite() *binfodef.ProductAppearanceStruct {
+	return &binfodef.ProductAppearanceStruct{Finish: binfodef.ProductFinishSatin, PrimaryColor: spec.ValueOf(binfodef.ColorWhite)}
 }

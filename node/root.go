@@ -187,6 +187,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		ProductName:        bi.ProductName,
 		ProductID:          pd.ProductID,
 		ProductLabel:       bi.ProductLabel,
+		ProductAppearance:  bi.ProductAppearance,
 		NodeLabel:          bi.NodeLabel,
 		HardwareVersion:    bi.HardwareVersion,
 		HardwareVersionStr: bi.HardwareVersionString,

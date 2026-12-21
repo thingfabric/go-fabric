@@ -573,6 +573,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 			HardwareVersionString: "1",
 			SoftwareVersion:       1,
 			SoftwareVersionString: "1",
+			ProductAppearance:     satinWhite(),
 		},
 		// The node opens the SQLite file and applies both schemas
 		// (persist.go has the daemon's own settings).

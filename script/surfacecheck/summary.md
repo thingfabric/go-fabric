@@ -10,12 +10,12 @@ without endpoint numbers, so a change of that encoding moves it as well.
 
 | Metric | Value |
 |---|---|
-| Effective surface digest | `73823d324fdd1d47698c605fb0db72b204e3c3fc3046364eddf84cc9e473e380` |
+| Effective surface digest | `3b8c3a54ff4866b98d6c2dee6088812a9553595ff040f7d602ca66d87a462d85` |
 | Policies digest | `fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24` |
 | Specification level | 1.6.1 |
 | Endpoints (the root included) | 50 |
-| Clusters | 263 |
-| Decisions | 644 |
+| Clusters | 264 |
+| Decisions | 646 |
 | Withheld | 0 |
 
 ## Clusters per endpoint
@@ -41,7 +41,7 @@ without endpoint numbers, so a change of that encoding moves it as well.
 | `demo:evse:dem` | 0x050D r3 | 3 |
 | `demo:evse:meter` | 0x0510 r1 | 4 |
 | `demo:evse:power` | 0x0011 r1 | 2 |
-| `demo:fan:1` | 0x002B r5, 0x0013 r3 | 5 |
+| `demo:fan:1` | 0x002B r5, 0x0013 r3 | 6 |
 | `demo:flow:1` | 0x0306 r3, 0x0013 r3 | 4 |
 | `demo:fridge:1` | 0x0070 r3, 0x0013 r3 | 5 |
 | `demo:fridge:cabinet` | 0x0071 r6 | 3 |
