@@ -124,9 +124,10 @@ func (o BindingOutcome) String() string {
 }
 
 // GrantOutcome is one grant of the plan after a failed apply: for a
-// creation a grant the apply added, Stands false once it was withdrawn
-// (or never written); for a removal a grant it was to remove, Stands true
-// while it is still on the node. Err is the withdrawal's failure, if any.
+// creation a grant the apply wrote, Stands false once it was withdrawn —
+// a write refused before it went out wrote nothing and is not listed; for
+// a removal a grant it was to remove and did not, Stands true. Err is the
+// withdrawal's failure, if any.
 type GrantOutcome struct {
 	Grant  Grant
 	Stands bool

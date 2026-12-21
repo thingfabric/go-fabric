@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
@@ -51,6 +52,9 @@ type (
 	// Groups is the controller's group state, [Controller.Groups]
 	// ([groups.Manager]).
 	Groups = groups.Manager
+	// Links is the controller's link operation, [Controller.Links]
+	// ([link.Operator]).
+	Links = link.Operator
 	// GroupKeySet is one group key set of a fabric
 	// ([store.GroupKeySet]).
 	GroupKeySet = store.GroupKeySet
