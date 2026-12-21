@@ -1063,7 +1063,7 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 					d.log.Info("wpasupplicant: connect cancelled", ssidAttr)
 					return statusUnknown, "the connect was cancelled", 0
 				}
-				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr, slog.Bool("association_started", started))
+				d.log.Info("wpasupplicant: connect did not complete in time", ssidAttr)
 				return timeoutStatus(started), "the connect did not complete in time", 0
 			case <-d.closed:
 				return statusUnknown, "the driver is closed", 0
