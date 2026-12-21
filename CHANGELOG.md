@@ -14,6 +14,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
+- `controller/link`: the controller's link operation (#834) — a unicast Binding on a source endpoint with the Operate grant on the target node it needs. `PlanLinks` and `PlanRemoval` plan on a `State` without touching the network, `Evaluate` reports each link `Covered`, `Missing`, `Unread`, `Skipped` or an `Orphan` grant, and `Operator` (`Read`, `Apply`, `Remove`) writes the grants before the Binding (removal: the reverse), each write recomputed on the fresh read and conditional, once more after DATA_VERSION_MISMATCH; a failed Binding write restores the source's list when it changed and withdraws the grants the apply wrote (`ApplyError`). One Operate/CASE entry per source node on each target; every other entry round-trips untouched; the AccessControl limits are read, never assumed (`ErrACLEntriesExhausted`, `ErrLimitsUnknown`); a full binding table is `ErrBindingTableFull`. See `docs/guides/linking.md`.
+- `controller`: `Controller.Links()` (the type `controller.Links`, `link.Operator`), the link operation over the controller's commissioned nodes.
+
 - `bdx`: `Registration` (returned by `Responder.EnablePeerForScope`, released with `Release`), `Messenger.Cancel` and `CancelReason`, `ServerSession.Cancel`, `ReceiveOptions.MaxTransferSize` and `ServeOptions.MaxTransferSize`, `ScopeConfig.AllowedInitMessages` and `ScopeConfig.FileDesignators`; `DefaultMaxTransferSize` (102,400,000 bytes).
 - `transition`: `Transition.OnEnd` (runs on reach, cancel, replace and Stop), `Engine.Command` (a command scope with `Start`, `Cancel`, `CancelAll`, `Conclude`) and `Engine.ReportNow`.
 - `client/interaction`: `WriteStatus.Received` (also on `controller/client.WriteStatus`), false for an ADD the client did not send because its list's REPLACE failed.
@@ -26,6 +29,9 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `diagreport.StepData` and `commissioner.StepData`: `DatasetChannel`, `ScanExtPANIDMatched` and `ScanChannels` (`dataset_channel`, `scan_ext_pan_id_matched`, `scan_channels`) — the Thread scan (step 16.3) compared with the dataset by Extended PAN ID and channel, beside the comparison by network name. The dataset's network found on another channel is a hint (`network found on channel 25, dataset says 11`), as is a network of the dataset's name with another Extended PAN ID: logged, named in a network step's failure and in the diagnosis's evidence (#831).
 
 ### Changed
+
+- `examples/reference-controller`: `bind --to <node>/<endpoint>[/<Cluster>]` goes through `Controller.Links()`: the grant is written before the Binding, added to the source's existing entry instead of a new entry per bind, refused before any write when the target's ACL is full, and withdrawn again (with the source's list restored) when the Binding write fails. A target on the source's own node is refused (`link.ErrSameNode`); `bind --group` is unchanged.
+- `endpoint`: the device's ACL covering rule (subjects, targets, privileges) moved into `internal/aclrule`, which the controller's link operation shares; behaviour unchanged.
 
 - **Breaking:** `parity`, `schema`: the matter.js pin moves db91886c → effbe2151 (`parity/schema.json` `matter.sourceCommit`); `schema.SchemaSnapshotSHA256` changes with the snapshot. The model's one change is the Thermostat atomic types (below); the generated cluster definitions otherwise change only in their source line.
 - **Break:** `bdx.Messenger` is no longer comparable: it holds the cancellation state of `Messenger.Cancel` (a mutex). Compare pointers instead of values.

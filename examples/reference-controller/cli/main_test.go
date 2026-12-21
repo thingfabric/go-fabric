@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -28,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -411,9 +413,10 @@ func TestReferenceController(t *testing.T) {
 	}
 	waitFor(t, "the group Toggle", func() bool { return onOff(h.plug) != before })
 
-	// Bind the switch to the plug on the same node, then to the group.
-	if out := tl.run("bind", nid, strconv.Itoa(int(h.swEP)), "--to", fmt.Sprintf("%s/%d/OnOff", nid, h.plugEP)); !strings.Contains(out, "bound node 17185") {
-		t.Fatalf("bind:\n%s", out)
+	// A node target on the switch's own node is refused before any write
+	// (controller/link ErrSameNode); then bind the switch to the group.
+	if out, err := tl.runIn("", "bind", nid, strconv.Itoa(int(h.swEP)), "--to", fmt.Sprintf("%s/%d/OnOff", nid, h.plugEP)); !errors.Is(err, link.ErrSameNode) {
+		t.Fatalf("bind to the own node: %v, want ErrSameNode\n%s", err, out)
 	}
 	// R2-P6-store-2603: the group record keeps no copy of the epoch key —
 	// the controller's key set is the one copy. A record of the earlier
@@ -454,7 +457,7 @@ func TestReferenceController(t *testing.T) {
 		t.Fatalf("the bind left the legacy key copy: %s", rec)
 	}
 	entries := h.sw.Binding().Host().Entries()
-	if len(entries) != 2 || entries[0].Node == nil || *entries[0].Node != harnessNodeID || entries[0].Endpoint == nil || *entries[0].Endpoint != datatype.EndpointNumber(h.plugEP) || entries[1].Group == nil || *entries[1].Group != 257 {
+	if len(entries) != 1 || entries[0].Group == nil || *entries[0].Group != 257 {
 		t.Fatalf("switch Binding %+v", entries)
 	}
 

@@ -74,6 +74,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Diagnostics: the event trace | `diagevent` | `Ring`, `Event` | none at pin (searched exported declarations named `*EventTrace*`, `*TraceRing*`, `*RingBuffer*`, `*EventRing*` across `packages/`) |
 | Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | none at pin (searched as for the report) |
 | Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
+| Links: a Binding and its grant (controller) | `controller/link` | `PlanLinks`, `Evaluate`, `Operator.Apply` | none at pin (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` for code writing Binding and ACL together found none) |
 | Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:237`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
 | Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
 | Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | `ServerNetworkRuntime` (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:68`) |
@@ -112,7 +113,7 @@ flowchart TD
   L1["transport (9)"]
   L0["foundation (27)"]
   L8 -->|7| L7
-  L8 -->|32| L6
+  L8 -->|33| L6
   L8 -->|10| L5
   L8 -->|9| L4
   L8 -->|171| L3
