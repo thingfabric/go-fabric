@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package link_test
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/link"
+	"thingfabric.dev/go-fabric/datatype"
+)
+
+const (
+	switchNode = datatype.NodeID(0x11)
+	lightNode  = datatype.NodeID(0x22)
+	otherNode  = datatype.NodeID(0x33)
+	adminNode  = datatype.NodeID(0x1)
+
+	onOff = datatype.ClusterID(0x0006)
+	level = datatype.ClusterID(0x0008)
+	color = datatype.ClusterID(0x0300)
+	scene = datatype.ClusterID(0x0062)
+)
+
+var (
+	source = link.Endpoint{Node: switchNode, Endpoint: 1}
+	light  = link.Endpoint{Node: lightNode, Endpoint: 1}
+	minima = link.Limits{SubjectsPerEntry: 4, TargetsPerEntry: 3, EntriesPerFabric: 4}
+)
+
+func administer() acldef.AccessControlEntryStruct {
+	return acldef.AccessControlEntryStruct{
+		Privilege: acldef.AccessControlEntryPrivilegeAdminister, AuthMode: acldef.AccessControlEntryAuthModeCase,
+		Subjects: spec.ValueOf([]uint64{uint64(adminNode)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1,
+	}
+}
+
+func target(ep datatype.EndpointNumber, cluster *datatype.ClusterID) acldef.AccessControlTargetStruct {
+	t := acldef.AccessControlTargetStruct{Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.ValueOf(ep), DeviceType: spec.NullOf[datatype.DeviceTypeID]()}
+	if cluster != nil {
+		t.Cluster = spec.ValueOf(*cluster)
+	}
+	return t
+}
+
+func entry(priv acldef.AccessControlEntryPrivilegeEnum, subjects []uint64, targets ...acldef.AccessControlTargetStruct) acldef.AccessControlEntryStruct {
+	e := acldef.AccessControlEntryStruct{Privilege: priv, AuthMode: acldef.AccessControlEntryAuthModeCase, FabricIndex: 1}
+	e.Subjects = spec.ValueOf(subjects)
+	if subjects == nil {
+		e.Subjects = spec.NullOf[[]uint64]()
+	}
+	e.Targets = spec.ValueOf(targets)
+	if targets == nil {
+		e.Targets = spec.NullOf[[]acldef.AccessControlTargetStruct]()
+	}
+	return e
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func state(bindings []bindingdef.TargetStruct, acl ...acldef.AccessControlEntryStruct) link.State {
+	return link.State{
+		Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{source.Endpoint: bindings},
+		ACL:      map[datatype.NodeID]link.NodeACL{lightNode: {Entries: acl, Limits: minima}},
+	}
+}
+
+func request(clusters ...datatype.ClusterID) link.Request {
+	return link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: clusters}}}
+}
+
+// applied is s with p's lists in place, as a successful apply leaves the
+// nodes.
+func applied(t *testing.T, s link.State, p link.Plan) link.State {
+	t.Helper()
+	out := link.State{Bindings: map[datatype.EndpointNumber][]bindingdef.TargetStruct{}, ACL: map[datatype.NodeID]link.NodeACL{}}
+	for ep, l := range s.Bindings {
+		out.Bindings[ep] = l
+	}
+	for n, a := range s.ACL {
+		out.ACL[n] = a
+	}
+	out.Bindings[p.Source.Endpoint] = p.Bindings
+	for _, np := range p.ACL {
+		for _, e := range np.Entries {
+			if !e.Targets.Null && len(e.Targets.Value) == 0 {
+				t.Fatalf("node 0x%X: an entry planned with empty targets: %+v", np.Node, e)
+			}
+		}
+		a := out.ACL[np.Node]
+		a.Entries = np.Entries
+		out.ACL[np.Node] = a
+	}
+	return out
+}
+
+func mustPlan(t *testing.T, s link.State, req link.Request) link.Plan {
+	t.Helper()
+	p, err := link.PlanLinks(s, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestPlanLeavesForeignEntries (#834 acceptance): merging into the ACL
+// leaves the administrator's entry and every foreign entry — another
+// subject, another privilege, several subjects, an AuxiliaryType, a
+// device-type target — unchanged in every field of the generated struct.
+func TestPlanLeavesForeignEntries(t *testing.T) {
+	t.Parallel()
+	aux := acldef.AccessControlAuxiliaryTypeEnum(1)
+	withAux := entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(2, ptr(level)))
+	withAux.AuxiliaryType = &aux
+	deviceType := entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, acldef.AccessControlTargetStruct{
+		Cluster: spec.NullOf[datatype.ClusterID](), Endpoint: spec.NullOf[datatype.EndpointNumber](), DeviceType: spec.ValueOf(datatype.DeviceTypeID(0x0100)),
+	})
+	foreign := []acldef.AccessControlEntryStruct{
+		administer(),
+		entry(acldef.AccessControlEntryPrivilegeView, []uint64{uint64(switchNode)}, target(1, ptr(onOff))),
+		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(otherNode), 0x44}, target(1, ptr(level))),
+		withAux,
+	}
+	limits := link.Limits{SubjectsPerEntry: 4, TargetsPerEntry: 3, EntriesPerFabric: 6}
+	s := state(nil, append(foreign, deviceType)...)
+	s.ACL[lightNode] = link.NodeACL{Entries: s.ACL[lightNode].Entries, Limits: limits}
+	p := mustPlan(t, s, request(onOff))
+	if len(p.ACL) != 1 || len(p.ACL[0].Entries) != len(foreign)+2 {
+		t.Fatalf("plan %+v, want the foreign entries and one new", p.ACL)
+	}
+	got := p.ACL[0].Entries
+	for i, want := range append(foreign, deviceType) {
+		if !reflect.DeepEqual(got[i], want) {
+			t.Errorf("entry %d changed:\n got %+v\nwant %+v", i, got[i], want)
+		}
+	}
+	added := got[len(got)-1]
+	want := entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff)))
+	want.FabricIndex = 0
+	if !reflect.DeepEqual(added, want) {
+		t.Errorf("new entry %+v, want %+v", added, want)
+	}
+}
+
+// TestPlanExtendsTheSourcesEntry (#834 acceptance): a second link from
+// the source onto the node extends its entry; past TargetsPerEntry a
+// further entry of the same shape is added; past EntriesPerFabric the plan
+// is refused before any write.
+func TestPlanExtendsTheSourcesEntry(t *testing.T) {
+	t.Parallel()
+	s := state(nil, administer())
+	s = applied(t, s, mustPlan(t, s, request(onOff)))
+	p := mustPlan(t, s, request(level))
+	if es := p.ACL[0].Entries; len(es) != 2 || len(es[1].Targets.Value) != 2 {
+		t.Fatalf("second link: %+v, want the source's entry with two targets", es)
+	}
+	s = applied(t, s, p)
+
+	// Two more: the entry holds three, the fourth opens a second entry.
+	p = mustPlan(t, s, request(color, scene))
+	es := p.ACL[0].Entries
+	if len(es) != 3 || len(es[1].Targets.Value) != 3 || len(es[2].Targets.Value) != 1 {
+		t.Fatalf("overflow: %+v, want 3 targets then a further entry", es)
+	}
+	if len(p.ACL[0].Added) != 2 {
+		t.Errorf("added %+v, want two grants", p.ACL[0].Added)
+	}
+
+	// Entries full: the administrator, one per other subject, the source's.
+	full := state(nil, administer(),
+		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{0x44}, target(1, nil)),
+		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{0x45}, target(1, nil)),
+		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(2, ptr(onOff)), target(2, ptr(level)), target(2, ptr(color))),
+	)
+	_, err := link.PlanLinks(full, request(onOff))
+	var r *link.Refusal
+	if !errors.Is(err, link.ErrACLEntriesExhausted) || !errors.As(err, &r) || r.Node != lightNode || r.Needed != 5 || r.Limit != 4 {
+		t.Fatalf("full ACL: %v (%+v), want ErrACLEntriesExhausted 5 of 4 on the light", err, r)
+	}
+}
+
+// TestPlanIsIdempotent: a request that stands plans nothing; a binding
+// already present and a grant already covering are kept as they are.
+func TestPlanIsIdempotent(t *testing.T) {
+	t.Parallel()
+	s := state(nil, administer())
+	req := link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff, onOff, level}}}}
+	p := mustPlan(t, s, req)
+	if len(p.AddedBindings) != 2 || len(p.ACL) != 1 || len(p.ACL[0].Added) != 2 {
+		t.Fatalf("first plan %+v, want two bindings and two grants", p)
+	}
+	if again := mustPlan(t, applied(t, s, p), req); !again.Empty() {
+		t.Fatalf("second plan %+v, want empty", again)
+	}
+}
+
+// TestPlanRemovalRestores (#834 acceptance): creating links and removing
+// them restores both lists exactly; a grant another binding of the source
+// node still needs stays; removing a link that does not stand plans
+// nothing.
+func TestPlanRemovalRestores(t *testing.T) {
+	t.Parallel()
+	existing := []bindingdef.TargetStruct{{Group: ptr(datatype.GroupID(7)), FabricIndex: 1}}
+	before := state(existing, administer(), entry(acldef.AccessControlEntryPrivilegeView, nil))
+	s := applied(t, before, mustPlan(t, before, link.Request{Source: source, Targets: []link.Target{
+		{Endpoint: light, Clusters: []datatype.ClusterID{onOff, level, color, scene}},
+	}}))
+	for _, c := range []datatype.ClusterID{scene, onOff, color, level} {
+		p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: &c})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p.RemovedBindings) != 1 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
+			t.Fatalf("removal of 0x%04X: %+v", c, p)
+		}
+		s = applied(t, s, p)
+	}
+	if !reflect.DeepEqual(s.Bindings[source.Endpoint], before.Bindings[source.Endpoint]) {
+		t.Errorf("bindings %+v, want %+v", s.Bindings[source.Endpoint], before.Bindings[source.Endpoint])
+	}
+	if !reflect.DeepEqual(s.ACL[lightNode].Entries, before.ACL[lightNode].Entries) {
+		t.Errorf("ACL %+v, want %+v", s.ACL[lightNode].Entries, before.ACL[lightNode].Entries)
+	}
+	if p, err := link.PlanRemoval(s, link.Link{Source: source, Target: light, Cluster: ptr(onOff)}); err != nil || !p.Empty() {
+		t.Errorf("removal of a link that does not stand: %+v %v, want empty", p, err)
+	}
+
+	// Another endpoint of the source binds the same pair: the grant stays.
+	two := state(nil, administer())
+	two = applied(t, two, mustPlan(t, two, request(onOff)))
+	second := link.Endpoint{Node: switchNode, Endpoint: 2}
+	two.Bindings[2] = nil
+	p := mustPlan(t, two, link.Request{Source: second, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}})
+	if len(p.AddedBindings) != 1 || len(p.ACL) != 0 {
+		t.Fatalf("the second endpoint's link: %+v, want a binding and no grant", p)
+	}
+	two = applied(t, two, p)
+	p, err := link.PlanRemoval(two, link.Link{Source: source, Target: light, Cluster: ptr(onOff)})
+	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
+		t.Fatalf("removal with the pair still bound: %+v %v, want the binding only", p, err)
+	}
+
+	// An endpoint-wide grant covers an OnOff link added after it; removing
+	// the endpoint-wide link keeps its target while the OnOff link needs it.
+	wide := state(nil, administer())
+	wide = applied(t, wide, mustPlan(t, wide, link.Request{Source: source, Targets: []link.Target{{Endpoint: light, AllClusters: true}}}))
+	p = mustPlan(t, wide, request(onOff))
+	if len(p.AddedBindings) != 1 || len(p.ACL) != 0 {
+		t.Fatalf("OnOff under an endpoint-wide grant: %+v, want the binding only", p)
+	}
+	wide = applied(t, wide, p)
+	p, err = link.PlanRemoval(wide, link.Link{Source: source, Target: light})
+	if err != nil || len(p.RemovedBindings) != 1 || len(p.ACL) != 0 {
+		t.Fatalf("removal of the endpoint-wide link: %+v %v, want its binding only", p, err)
+	}
+}
+
+// TestCovering (#834 acceptance): View and ProxyView do not cover; Operate,
+// Manage and Administer do; wildcard subjects and targets do; an entry
+// naming several subjects does; an endpoint-wide link is covered only by
+// an endpoint-wide or wider grant.
+func TestCovering(t *testing.T) {
+	t.Parallel()
+	subject := []uint64{uint64(switchNode)}
+	cases := []struct {
+		name    string
+		entry   acldef.AccessControlEntryStruct
+		all     bool
+		covered bool
+	}{
+		{"View", entry(acldef.AccessControlEntryPrivilegeView, subject, target(1, ptr(onOff))), false, false},
+		{"ProxyView", entry(acldef.AccessControlEntryPrivilegeProxyView, subject, target(1, ptr(onOff))), false, false},
+		{"Operate", entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))), false, true},
+		{"Manage", entry(acldef.AccessControlEntryPrivilegeManage, subject, target(1, ptr(onOff))), false, true},
+		{"Administer", entry(acldef.AccessControlEntryPrivilegeAdminister, subject, target(1, ptr(onOff))), false, true},
+		{"wildcard subjects", entry(acldef.AccessControlEntryPrivilegeOperate, nil, target(1, ptr(onOff))), false, true},
+		{"empty subjects", entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{}, target(1, ptr(onOff))), false, true},
+		{"wildcard targets", entry(acldef.AccessControlEntryPrivilegeOperate, subject), false, true},
+		{"endpoint-wide target", entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, nil)), false, true},
+		{"several subjects", entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{0x44, uint64(switchNode)}, target(1, ptr(onOff))), false, true},
+		{"another subject", entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{0x44}, target(1, ptr(onOff))), false, false},
+		{"another endpoint", entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(2, ptr(onOff))), false, false},
+		{"a CAT subject", entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{0xFFFF_FFFD_0001_0001}, target(1, ptr(onOff))), false, false},
+		{"all clusters by a cluster grant", entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, ptr(onOff))), true, false},
+		{"all clusters by an endpoint-wide grant", entry(acldef.AccessControlEntryPrivilegeOperate, subject, target(1, nil)), true, true},
+		{"all clusters by wildcard targets", entry(acldef.AccessControlEntryPrivilegeManage, subject), true, true},
+		{"all clusters by View", entry(acldef.AccessControlEntryPrivilegeView, subject), true, false},
+	}
+	for _, tc := range cases {
+		b := bindingdef.TargetStruct{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1))}
+		if !tc.all {
+			b.Cluster = ptr(onOff)
+		}
+		s := state([]bindingdef.TargetStruct{b}, administer(), tc.entry)
+		f := link.Evaluate(s, source)
+		want := link.Missing
+		if tc.covered {
+			want = link.Covered
+		}
+		if len(f) == 0 || f[0].Kind != want {
+			t.Errorf("%s: %+v, want %v", tc.name, f, want)
+		}
+		req := request(onOff)
+		if tc.all {
+			req = link.Request{Source: source, Targets: []link.Target{{Endpoint: light, AllClusters: true}}}
+		}
+		s.Bindings[source.Endpoint] = nil
+		p := mustPlan(t, s, req)
+		if (len(p.ACL) == 0) != tc.covered {
+			t.Errorf("%s: plan %+v, covered %v", tc.name, p.ACL, tc.covered)
+		}
+	}
+}
+
+// TestEvaluateFindings: a group binding is skipped, a target the state
+// did not read is unread, a grant of the operation's shape no binding
+// needs is an orphan — and a grant of another shape never is.
+func TestEvaluateFindings(t *testing.T) {
+	t.Parallel()
+	bindings := []bindingdef.TargetStruct{
+		{Group: ptr(datatype.GroupID(7))},
+		{Node: ptr(otherNode), Endpoint: ptr(datatype.EndpointNumber(1)), Cluster: ptr(onOff)},
+		{Node: ptr(lightNode), Endpoint: ptr(datatype.EndpointNumber(1)), Cluster: ptr(onOff)},
+	}
+	s := state(bindings, administer(),
+		entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff)), target(1, ptr(level))),
+		entry(acldef.AccessControlEntryPrivilegeManage, []uint64{uint64(switchNode)}, target(3, ptr(onOff))),
+	)
+	f := link.Evaluate(s, source)
+	kinds := make([]link.FindingKind, 0, len(f))
+	for _, x := range f {
+		kinds = append(kinds, x.Kind)
+	}
+	want := []link.FindingKind{link.Skipped, link.Unread, link.Covered, link.Orphan}
+	if !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("findings %v, want %v", kinds, want)
+	}
+	if g := f[3].Grant; g.Subject != switchNode || g.Target != light || g.Cluster == nil || *g.Cluster != level {
+		t.Errorf("orphan %+v, want the Level grant", g)
+	}
+}
+
+// TestPlanRefusals: every refusal comes before any write, typed.
+func TestPlanRefusals(t *testing.T) {
+	t.Parallel()
+	s := state(nil, administer())
+	cases := []struct {
+		name string
+		req  link.Request
+		want error
+	}{
+		{"same node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: switchNode, Endpoint: 2}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrSameNode},
+		{"no clusters", link.Request{Source: source, Targets: []link.Target{{Endpoint: light}}}, link.ErrNoClusters},
+		{"both", link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}, AllClusters: true}}}, link.ErrConflictingClusters},
+		{"unknown node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: otherNode, Endpoint: 1}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrUnknownNode},
+		{"no Binding list", link.Request{Source: link.Endpoint{Node: switchNode, Endpoint: 9}, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}}}}, client.ErrNoList},
+	}
+	for _, tc := range cases {
+		if _, err := link.PlanLinks(s, tc.req); !errors.Is(err, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, err, tc.want)
+		}
+	}
+	unknown := state(nil, administer())
+	unknown.ACL[lightNode] = link.NodeACL{Entries: unknown.ACL[lightNode].Entries}
+	if _, err := link.PlanLinks(unknown, request(onOff)); !errors.Is(err, link.ErrLimitsUnknown) {
+		t.Errorf("unknown limits: %v, want ErrLimitsUnknown", err)
+	}
+	// A link that is covered needs no write and no limits.
+	unknown.ACL[lightNode] = link.NodeACL{Entries: []acldef.AccessControlEntryStruct{administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)})}}
+	if p, err := link.PlanLinks(unknown, request(onOff)); err != nil || len(p.ACL) != 0 {
+		t.Errorf("covered under unknown limits: %+v %v, want the binding only", p, err)
+	}
+	if _, err := link.PlanRemoval(s, link.Link{Source: source, Target: link.Endpoint{Node: otherNode, Endpoint: 1}}); !errors.Is(err, link.ErrUnknownNode) {
+		t.Errorf("removal on an unknown node: %v", err)
+	}
+	if _, err := link.PlanRemoval(s, link.Link{Source: source, Target: link.Endpoint{Node: switchNode, Endpoint: 2}}); !errors.Is(err, link.ErrSameNode) {
+		t.Errorf("removal on the source node: %v", err)
+	}
+}
