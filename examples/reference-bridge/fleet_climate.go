@@ -161,7 +161,8 @@ func (f *demoFan) device(ctx context.Context, opts device.Options) (*device.Fan,
 	return dev, nil
 }
 
-// setPower is the OnOff gate (LoggingFanDelegate.cpp:55-80): off zeroes
+// setPower is the OnOff gate (chip's ApplyOnOffToFan,
+// LoggingFanDelegate.cpp:55-80 at 043d5633): off zeroes
 // the currents, on sets each current to its setting unless the setting is
 // null; the settings stay as they are either way.
 func (f *demoFan) setPower(ctx context.Context, on bool) {

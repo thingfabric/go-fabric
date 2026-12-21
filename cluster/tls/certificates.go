@@ -955,8 +955,9 @@ func rootStructOver(e rootEntry, largeMessage bool) tcmdef.TLSCertStruct {
 // clientStructOver is e as a peer reads it: in full over a Large-Message
 // transport, its id and fabric alone otherwise — ClientCertificate and
 // IntermediateCertificates omitted (Core §14.4.4.4), a NULL
-// ClientCertificate too, as chip omits it regardless
-// (TLSCertificateManagementCluster.cpp:170-171 at 043d5633).
+// ClientCertificate too, as chip omits it regardless: its idOnlyCert
+// carries fabricIndex and ccdid only
+// (TLSCertificateManagementCluster.cpp:170-174 at 043d5633).
 func clientStructOver(e clientEntry, largeMessage bool) tcmdef.TLSClientCertificateDetailStruct {
 	if largeMessage {
 		return clientStruct(e)
