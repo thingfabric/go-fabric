@@ -12,6 +12,10 @@ import (
 // recompute and before the write goes out.
 func SetBeforeWrite(o *Operator, fn func(Stage, datatype.NodeID)) { o.beforeWrite = fn }
 
+// SetBeforeRestore runs fn inside the Binding restore's
+// read-modify-write, after the read.
+func SetBeforeRestore(o *Operator, fn func(datatype.NodeID)) { o.beforeRestore = fn }
+
 // SetAwaits replaces the check of a node a write waits for.
 func SetAwaits(o *Operator, fn func(datatype.NodeID) bool) {
 	o.awaits = func(id datatype.NodeID, _ *client.Node) bool { return fn(id) }

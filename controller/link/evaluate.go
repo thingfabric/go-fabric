@@ -11,10 +11,12 @@ import (
 // Evaluate judges the links of source on s with the rule [PlanLinks] plans
 // by: each binding of the source endpoint's list in list order — a
 // unicast binding [Covered] or [Missing] by its target's ACL, [Unread]
-// when s carries no ACL for the target, a group binding [Skipped] — and
-// then, by ascending target node, each target of an entry of the
-// operation's shape for the source node that no binding of any endpoint
-// of the source node needs, an [Orphan]. A grant of another shape still
+// when s carries no ACL for the target, [Local] onto the source's own
+// node, a group binding [Skipped] — and then, by ascending target node
+// other than the source's own, each target of an entry of the operation's
+// shape for the source node that no binding of any endpoint of the source
+// node needs and whose drop leaves every needed pair covered — the grant
+// [PlanRemoval] drops — an [Orphan]. A grant of another shape still
 // covers, and is never reported an orphan.
 func Evaluate(s State, source Endpoint) []Finding {
 	var out []Finding
@@ -26,6 +28,8 @@ func Evaluate(s State, source Endpoint) []Finding {
 		}
 		f := Finding{Link: l, Binding: b}
 		switch acl, read := s.ACL[l.Target.Node]; {
+		case l.Target.Node == source.Node:
+			f.Kind = Local
 		case !read:
 			f.Kind = Unread
 		case covered(acl.Entries, source.Node, pairOf(l)):
@@ -36,9 +40,13 @@ func Evaluate(s State, source Endpoint) []Finding {
 		out = append(out, f)
 	}
 	for _, node := range slices.Sorted(maps.Keys(s.ACL)) {
+		if node == source.Node {
+			continue // a same-node link needs no grant: nothing to judge
+		}
+		entries := s.ACL[node].Entries
 		needed := neededPairs(s.Bindings, source.Node, node)
 		var seen []pair
-		for _, e := range s.ACL[node].Entries {
+		for _, e := range entries {
 			if !editable(e, source.Node) {
 				continue
 			}
@@ -51,6 +59,9 @@ func Evaluate(s State, source Endpoint) []Finding {
 					continue
 				}
 				seen = append(seen, p)
+				if candidate, _ := withoutTarget(entries, source.Node, p); !keepsCovered(candidate, source.Node, needed) {
+					continue // a needed pair rests on it
+				}
 				out = append(out, Finding{Kind: Orphan, Grant: p.grant(source.Node, node)})
 			}
 		}

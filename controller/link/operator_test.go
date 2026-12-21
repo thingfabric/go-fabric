@@ -25,17 +25,32 @@ import (
 )
 
 // linkSite is a fabrictest site with two device nodes on one controller:
-// a switch (an OnOffLightSwitch, the Binding's source) and a light.
+// a switch (an OnOffLightSwitch, the Binding's source) and a light; with
+// newLinkSite2 a second light.
 type linkSite struct {
 	ctx           context.Context
 	op            *link.Operator
-	sw, lt        *client.Node
+	nodes         map[datatype.NodeID]*client.Node
+	sw, lt, lt2   *client.Node
 	swID, ltID    datatype.NodeID
+	lt2ID         datatype.NodeID
 	swEP, ltEP    datatype.EndpointNumber
+	lt2EP         datatype.EndpointNumber
 	source, light link.Endpoint
+	light2        link.Endpoint
 }
 
 func newLinkSite(t *testing.T) *linkSite {
+	t.Helper()
+	return newLinkSiteOf(t, false)
+}
+
+func newLinkSite2(t *testing.T) *linkSite {
+	t.Helper()
+	return newLinkSiteOf(t, true)
+}
+
+func newLinkSiteOf(t *testing.T, second bool) *linkSite {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
@@ -67,9 +82,30 @@ func newLinkSite(t *testing.T) *linkSite {
 	s.ltEP, _ = lt.EndpointNumber()
 	s.source = link.Endpoint{Node: s.swID, Endpoint: s.swEP}
 	s.light = link.Endpoint{Node: s.ltID, Endpoint: s.ltEP}
-	nodes := map[datatype.NodeID]*client.Node{s.swID: s.sw, s.ltID: s.lt}
-	s.op = link.New(link.Config{Nodes: func(id datatype.NodeID) (*client.Node, bool) { n, ok := nodes[id]; return n, ok }})
+	s.nodes = map[datatype.NodeID]*client.Node{s.swID: s.sw, s.ltID: s.lt}
+	if second {
+		lt2, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light2"), Name: "light2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lt2Dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{lt2}, Configure: func(cfg *node.Config) { cfg.Commissioning.Discriminator = fabrictest.DefaultDiscriminator + 2 }})
+		if s.lt2, err = ctl.CommissionNode(ctx, lt2Dev, client.CommissionOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		addr, _ := s.lt2.PeerAddress()
+		s.lt2ID = addr.NodeID
+		s.lt2EP, _ = lt2.EndpointNumber()
+		s.light2 = link.Endpoint{Node: s.lt2ID, Endpoint: s.lt2EP}
+		s.nodes[s.lt2ID] = s.lt2
+	}
+	s.op = s.operator(link.Config{})
 	return s
+}
+
+// operator is an Operator over the site's nodes with cfg's other fields.
+func (s *linkSite) operator(cfg link.Config) *link.Operator {
+	cfg.Nodes = func(id datatype.NodeID) (*client.Node, bool) { n, ok := s.nodes[id]; return n, ok }
+	return link.New(cfg)
 }
 
 func (s *linkSite) read(t *testing.T) link.State {
@@ -391,5 +427,198 @@ func TestPlanRefusesAFullACL(t *testing.T) {
 	}
 	if _, err := s.op.Read(s.ctx, link.Endpoint{Node: 0x99, Endpoint: 1}); !errors.Is(err, link.ErrUnknownNode) {
 		t.Errorf("unknown source: %v, want ErrUnknownNode", err)
+	}
+}
+
+// TestApplyRestoreRetriesOnce (L2): a change to the switch's list between
+// the restore's read and write makes it DATA_VERSION_MISMATCH; the restore
+// reads again and writes the earlier list back. A change before both
+// attempts leaves the list neither — BindingPartial — and a rollback that
+// cannot read the list at all is BindingUnknown, its grant standing.
+func TestApplyRestoreRetriesOnce(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite(t)
+	other := datatype.NodeID(0x77)
+	fill := func(n int) []bindingdef.TargetStruct {
+		out := make([]bindingdef.TargetStruct, 0, n)
+		for i := range n {
+			ep := datatype.EndpointNumber(i + 1)
+			out = append(out, bindingdef.TargetStruct{Node: &other, Endpoint: &ep})
+		}
+		return out
+	}
+	var mu sync.Mutex
+	interleaved := 0
+	interleave := func(times int) {
+		mu.Lock()
+		interleaved = 0
+		mu.Unlock()
+		link.SetBeforeRestore(s.op, func(datatype.NodeID) {
+			mu.Lock()
+			defer mu.Unlock()
+			if interleaved >= times {
+				return
+			}
+			interleaved++
+			s.setBindings(t, fill(3))
+		})
+	}
+	for _, tc := range []struct {
+		times int
+		want  link.BindingOutcome
+	}{{1, link.BindingRestored}, {2, link.BindingPartial}} {
+		s.setBindings(t, fill(15))
+		before := s.read(t)
+		interleave(tc.times)
+		rec := &steps{}
+		_, err := s.op.Apply(s.ctx, s.plan(t, s.request(onOff, level)), rec.record)
+		ae, ok := errors.AsType[*link.ApplyError](err)
+		if !ok || ae.Stage != link.StageBinding || ae.Binding != tc.want {
+			t.Fatalf("interleaved %d: %v (%+v), want the Binding %v", tc.times, err, ae, tc.want)
+		}
+		if n := slices.Index(rec.kinds(), link.StepRestoreBinding); n < 0 || rec.kinds()[n+1] != link.StepRestoreBinding {
+			t.Errorf("interleaved %d: steps %v, want the restore twice", tc.times, rec.kinds())
+		}
+		if len(ae.Grants) != 2 || ae.Grants[0].Stands || ae.Grants[1].Stands {
+			t.Errorf("interleaved %d: grants %+v, want both withdrawn", tc.times, ae.Grants)
+		}
+		after := s.read(t).Bindings[s.swEP]
+		switch tc.want {
+		case link.BindingRestored:
+			if !reflect.DeepEqual(after, before.Bindings[s.swEP]) {
+				t.Errorf("restored: switch Binding %d entries, want the %d before", len(after), len(before.Bindings[s.swEP]))
+			}
+		default:
+			if len(after) != 3 {
+				t.Errorf("partial: switch Binding %d entries, want the other client's 3", len(after))
+			}
+		}
+	}
+	link.SetBeforeRestore(s.op, nil)
+
+	// A rollback bound too tight to read: the Binding unknown, the grant
+	// standing with the withdrawal's error.
+	s.setBindings(t, fill(15))
+	tight := s.operator(link.Config{RollbackTimeout: time.Nanosecond})
+	_, err := tight.Apply(s.ctx, s.plan(t, s.request(onOff, level)), nil)
+	ae, ok := errors.AsType[*link.ApplyError](err)
+	if !ok || ae.Stage != link.StageBinding || ae.Binding != link.BindingUnknown {
+		t.Fatalf("tight rollback: %v (%+v), want the Binding unknown", err, ae)
+	}
+	if len(ae.Grants) != 2 || !ae.Grants[0].Stands || ae.Grants[0].Err == nil {
+		t.Errorf("tight rollback: grants %+v, want them standing with the error", ae.Grants)
+	}
+}
+
+// TestApplyWithdrawsAWriteThatWentOut (A8): an ACL write the light refuses
+// after it went out — the plan made on limits the light does not have —
+// is withdrawn on that node too, and the Binding is not written.
+func TestApplyWithdrawsAWriteThatWentOut(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite(t)
+	limit := int(s.read(t).ACL[s.ltID].Limits.EntriesPerFabric)
+	for i := 1; i < limit; i++ {
+		if err := s.addForeign(0x9000 + uint64(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := s.read(t)
+	st := s.read(t)
+	acl := st.ACL[s.ltID]
+	acl.Limits.EntriesPerFabric = uint16(limit + 1)
+	st.ACL[s.ltID] = acl
+	p, err := link.PlanLinks(st, s.request(onOff))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &steps{}
+	_, err = s.op.Apply(s.ctx, p, rec.record)
+	ae, ok := errors.AsType[*link.ApplyError](err)
+	if !ok || !errors.Is(err, link.ErrACLFull) || ae.Stage != link.StageACL || ae.Node != s.ltID || ae.Binding != link.BindingUnchanged {
+		t.Fatalf("refused ACL: %v (%+v), want ErrACLFull at the light, Binding unchanged", err, ae)
+	}
+	if !slices.Contains(rec.kinds(), link.StepWithdraw) || slices.Contains(rec.kinds(), link.StepWriteBinding) {
+		t.Errorf("steps %v, want the withdrawal and no Binding write", rec.kinds())
+	}
+	if len(ae.Grants) != 1 || ae.Grants[0].Stands {
+		t.Errorf("grants %+v, want the grant listed, not standing", ae.Grants)
+	}
+	if after := s.read(t); !reflect.DeepEqual(after, before) {
+		t.Errorf("after the refusal:\n%+v\nwant\n%+v", after, before)
+	}
+}
+
+// TestApplyOverTwoTargets: the writes go ACL on each light in ascending
+// node order, then the Binding — checked on the writes themselves; when
+// the second light's write fails before it goes out, the first light's
+// grant is withdrawn and the second's is not touched.
+func TestApplyOverTwoTargets(t *testing.T) {
+	t.Parallel()
+	s := newLinkSite2(t)
+	lo, hi := s.light, s.light2
+	if hi.Node < lo.Node {
+		lo, hi = hi, lo
+	}
+	type write struct {
+		stage link.Stage
+		node  datatype.NodeID
+	}
+	var mu sync.Mutex
+	var order []write
+	link.SetBeforeWrite(s.op, func(st link.Stage, id datatype.NodeID) {
+		mu.Lock()
+		order = append(order, write{st, id})
+		mu.Unlock()
+	})
+	req := func(c datatype.ClusterID) link.Request {
+		return link.Request{Source: s.source, Targets: []link.Target{{Endpoint: s.light, Clusters: []datatype.ClusterID{c}}, {Endpoint: s.light2, Clusters: []datatype.ClusterID{c}}}}
+	}
+	read := func() link.State {
+		st, err := s.op.Read(s.ctx, s.source, s.ltID, s.lt2ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	p, err := link.PlanLinks(read(), req(onOff))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.op.Apply(s.ctx, p, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := []write{{link.StageACL, lo.Node}, {link.StageACL, hi.Node}, {link.StageBinding, s.swID}}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("writes %v, want %v", order, want)
+	}
+
+	// The second light's grant goes in between: its write is stale.
+	before := read()
+	p, err = link.PlanLinks(before, req(level))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.UpdateFabricScopedList(s.ctx, s.nodes[hi.Node], client.AttributeAt(0, acldef.ClusterID, acldef.AttrAcl), func(es []acldef.AccessControlEntryStruct) ([]acldef.AccessControlEntryStruct, error) {
+		return append(es, acldef.AccessControlEntryStruct{
+			Privilege: acldef.AccessControlEntryPrivilegeManage, AuthMode: acldef.AccessControlEntryAuthModeCase,
+			Subjects: spec.ValueOf([]uint64{uint64(s.swID)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](),
+		}), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	between := read()
+	rec := &steps{}
+	_, err = s.op.Apply(s.ctx, p, rec.record)
+	ae, ok := errors.AsType[*link.ApplyError](err)
+	if !ok || !errors.Is(err, link.ErrStalePlan) || ae.Stage != link.StageACL || ae.Node != hi.Node || ae.Binding != link.BindingUnchanged {
+		t.Fatalf("second light stale: %v (%+v), want ErrStalePlan at node 0x%X", err, ae, hi.Node)
+	}
+	if len(ae.Grants) != 1 || ae.Grants[0].Grant.Target.Node != lo.Node || ae.Grants[0].Stands {
+		t.Errorf("grants %+v, want the first light's withdrawn only", ae.Grants)
+	}
+	if !slices.Contains(rec.got, link.Step{Kind: link.StepWithdraw, Node: lo.Node}) || slices.Contains(rec.got, link.Step{Kind: link.StepWithdraw, Node: hi.Node}) {
+		t.Errorf("steps %+v, want the withdrawal on the first light only", rec.got)
+	}
+	if after := read(); !reflect.DeepEqual(after, between) {
+		t.Errorf("after the failure:\n%+v\nwant\n%+v", after, between)
 	}
 }

@@ -134,6 +134,9 @@ const (
 	// Unread is a unicast binding whose target's ACL the [State] does not
 	// carry.
 	Unread
+	// Local is a unicast binding onto the source's own node: the source
+	// dispatches it locally, with no session, so it needs no grant.
+	Local
 )
 
 func (k FindingKind) String() string {
@@ -148,6 +151,8 @@ func (k FindingKind) String() string {
 		return "skipped"
 	case Unread:
 		return "unread"
+	case Local:
+		return "local"
 	}
 	return "unknown"
 }
@@ -155,7 +160,7 @@ func (k FindingKind) String() string {
 // Finding is one result of [Evaluate].
 type Finding struct {
 	Kind FindingKind
-	// Link is the binding's link (Covered, Missing, Unread).
+	// Link is the binding's link (Covered, Missing, Unread, Local).
 	Link Link
 	// Binding is the binding as the list holds it (every kind but Orphan).
 	Binding bindingdef.TargetStruct

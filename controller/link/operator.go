@@ -49,6 +49,9 @@ type Operator struct {
 	// beforeWrite runs inside a write's read-modify-write, after the
 	// recompute and before the write goes out; nil outside the tests.
 	beforeWrite func(Stage, datatype.NodeID)
+	// beforeRestore runs inside the restore's read-modify-write, after
+	// the read; nil outside the tests.
+	beforeRestore func(datatype.NodeID)
 }
 
 // New is an [Operator] over cfg.
@@ -456,20 +459,30 @@ func (o *Operator) rollbackContext(ctx context.Context) (context.Context, contex
 }
 
 // restoreBinding reads the source's list again and writes pre back when
-// it differs.
+// it differs; a DATA_VERSION_MISMATCH repeats it once on a new read, as
+// [Operator.withdrawOn] does.
 func (o *Operator) restoreBinding(ctx context.Context, id datatype.NodeID, n *client.Node, path client.AttributePath, pre []bindingdef.TargetStruct, progress func(Step)) BindingOutcome {
 	rctx, cancel := o.rollbackContext(ctx)
 	defer cancel()
-	o.await(id, n, progress)
-	progress(Step{Kind: StepRestoreBinding, Node: id})
 	read := false
-	err := client.UpdateFabricScopedList(rctx, n, path, func(fresh []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
-		read = true
-		if slices.EqualFunc(fresh, pre, sameBinding) {
-			return nil, errUnchanged
+	var err error
+	for range 2 {
+		o.await(id, n, progress)
+		progress(Step{Kind: StepRestoreBinding, Node: id})
+		err = client.UpdateFabricScopedList(rctx, n, path, func(fresh []bindingdef.TargetStruct) ([]bindingdef.TargetStruct, error) {
+			read = true
+			if o.beforeRestore != nil {
+				o.beforeRestore(id)
+			}
+			if slices.EqualFunc(fresh, pre, sameBinding) {
+				return nil, errUnchanged
+			}
+			return pre, nil
+		})
+		if !hasStatus(err, contract.StatusDataVersionMismatch) {
+			break
 		}
-		return pre, nil
-	})
+	}
 	switch {
 	case errors.Is(err, errUnchanged):
 		return BindingUnchanged

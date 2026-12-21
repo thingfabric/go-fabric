@@ -39,8 +39,6 @@ var (
 	// ErrConflictingClusters is a [Target] with both Clusters and
 	// AllClusters.
 	ErrConflictingClusters = errors.New("link: a target names clusters and all clusters")
-	// ErrSameNode is a link whose target is the source node.
-	ErrSameNode = errors.New("link: source and target are one node")
 	// ErrUnknownNode is a node the [State] carries no ACL for, or one the
 	// [Operator] cannot reach.
 	ErrUnknownNode = errors.New("link: unknown node")

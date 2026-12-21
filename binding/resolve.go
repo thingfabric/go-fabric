@@ -91,7 +91,7 @@ func (m *Manager) resolveAndEmit(it *item) {
 			return
 		}
 		m.emitEstablished(it, res)
-	case isOurNode: // :322-328
+	case isOurNode: // :306-311
 		res.Kind, res.Endpoint = KindServer, valueOf(e.Endpoint)
 		m.emitEstablished(it, res)
 	default: // :329-345

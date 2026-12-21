@@ -80,8 +80,14 @@ type intent struct {
 // changes nothing, so planning a request twice yields an [Plan.Empty]
 // plan the second time.
 //
-// Refused before any write: a target on the source node ([ErrSameNode]),
-// a target without clusters ([ErrNoClusters], [ErrConflictingClusters]),
+// A target on the source node is a same-node link: its binding is
+// planned and no grant, and s needs no ACL for the node. The source
+// dispatches such a binding locally, with no session and so no subject a
+// grant could name — as matter.js's BindingManager resolves it
+// (packages/node/src/behaviors/binding/BindingManager.ts:258, :306-311)
+// and go-fabric's device mirrors (binding/resolve.go).
+//
+// Refused before any write: a target without clusters ([ErrNoClusters], [ErrConflictingClusters]),
 // a target node s carries no ACL for ([ErrUnknownNode]), a source endpoint
 // without a Binding list (client.ErrNoList), and on a node whose ACL must
 // change, unknown limits ([ErrLimitsUnknown]) or more entries than
@@ -95,10 +101,7 @@ func PlanLinks(s State, req Request) (Plan, error) {
 	}
 	var links []Link
 	for _, t := range req.Targets {
-		if t.Node == source.Node {
-			return Plan{}, &Refusal{Node: t.Node, Err: ErrSameNode}
-		}
-		if _, ok := s.ACL[t.Node]; !ok {
+		if _, ok := s.ACL[t.Node]; !ok && t.Node != source.Node {
 			return Plan{}, &Refusal{Node: t.Node, Err: ErrUnknownNode}
 		}
 		switch {
@@ -141,14 +144,21 @@ func PlanLinks(s State, req Request) (Plan, error) {
 // node needs — dropped only while every pair still bound toward the node
 // stays covered without it, and an entry left without targets deleted
 // rather than written empty (an entry without targets grants the whole
-// node). A removal of a link that does not stand changes nothing.
+// node). The grant is dropped whether or not the binding is on the list:
+// removing a link whose binding is absent still drops a grant of the
+// operation's shape for its pair that no remaining binding needs — the
+// [Orphan] [Evaluate] reports — and a removal of a link of which neither
+// stands changes nothing. A same-node link removes the binding only, and
+// s needs no ACL for the node.
 func PlanRemoval(s State, l Link) (Plan, error) {
-	if l.Target.Node == l.Source.Node {
-		return Plan{}, &Refusal{Node: l.Target.Node, Err: ErrSameNode}
-	}
 	list, ok := s.Bindings[l.Source.Endpoint]
 	if !ok {
 		return Plan{}, fmt.Errorf("%w: no Binding list on node 0x%016X endpoint %d", client.ErrNoList, uint64(l.Source.Node), l.Source.Endpoint)
+	}
+	if l.Target.Node == l.Source.Node {
+		p := Plan{Source: l.Source, removal: true, link: l, intents: map[datatype.NodeID]intent{}}
+		p.Bindings, p.RemovedBindings = removeBinding(list, l)
+		return p, nil
 	}
 	acl, ok := s.ACL[l.Target.Node]
 	if !ok {
@@ -183,11 +193,12 @@ func appendLink(links []Link, l Link) []Link {
 	return append(links, l)
 }
 
-// targetNodes are the links' target nodes, ascending.
+// targetNodes are the links' target nodes but the source's own, ascending:
+// a same-node link needs no grant.
 func targetNodes(links []Link) []datatype.NodeID {
 	var nodes []datatype.NodeID
 	for _, l := range links {
-		if !slices.Contains(nodes, l.Target.Node) {
+		if l.Target.Node != l.Source.Node && !slices.Contains(nodes, l.Target.Node) {
 			nodes = append(nodes, l.Target.Node)
 		}
 	}
@@ -434,12 +445,18 @@ func dropGrants(entries []acldef.AccessControlEntryStruct, source datatype.NodeI
 		if !changed {
 			continue
 		}
-		if !slices.ContainsFunc(keep, func(k pair) bool { return !covered(candidate, source, k) }) {
+		if keepsCovered(candidate, source, keep) {
 			out = candidate
 			removed = append(removed, p)
 		}
 	}
 	return out, removed
+}
+
+// keepsCovered reports whether every pair of keep is covered on entries,
+// the check a drop of a grant must pass.
+func keepsCovered(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, keep []pair) bool {
+	return !slices.ContainsFunc(keep, func(k pair) bool { return !covered(entries, source, k) })
 }
 
 // withoutTarget is entries with p's target taken out of every entry of

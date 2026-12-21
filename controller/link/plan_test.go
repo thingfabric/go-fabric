@@ -233,6 +233,16 @@ func TestPlanRemovalRestores(t *testing.T) {
 		t.Errorf("removal of a link that does not stand: %+v %v, want empty", p, err)
 	}
 
+	// A grant whose binding is gone (an Orphan) is dropped by the link's
+	// removal all the same (A18).
+	orphan := state(nil, administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, ptr(onOff))))
+	if f := link.Evaluate(orphan, source); len(f) != 1 || f[0].Kind != link.Orphan {
+		t.Fatalf("findings %+v, want the orphan", f)
+	}
+	if p, err := link.PlanRemoval(orphan, link.Link{Source: source, Target: light, Cluster: ptr(onOff)}); err != nil || len(p.RemovedBindings) != 0 || len(p.ACL) != 1 || len(p.ACL[0].Removed) != 1 {
+		t.Errorf("removal of an orphan's link: %+v %v, want the grant dropped", p, err)
+	}
+
 	// Another endpoint of the source binds the same pair: the grant stays.
 	two := state(nil, administer())
 	two = applied(t, two, mustPlan(t, two, request(onOff)))
@@ -346,6 +356,13 @@ func TestEvaluateFindings(t *testing.T) {
 	if g := f[3].Grant; g.Subject != switchNode || g.Target != light || g.Cluster == nil || *g.Cluster != level {
 		t.Errorf("orphan %+v, want the Level grant", g)
 	}
+
+	// An endpoint-wide target a cluster binding rests on is no orphan: its
+	// drop would leave the binding uncovered.
+	wide := state(bindings[2:], administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(1, nil)))
+	if f := link.Evaluate(wide, source); len(f) != 1 || f[0].Kind != link.Covered {
+		t.Errorf("endpoint-wide grant under a cluster binding: %+v, want Covered and no Orphan", f)
+	}
 }
 
 // TestPlanRefusals: every refusal comes before any write, typed.
@@ -357,7 +374,6 @@ func TestPlanRefusals(t *testing.T) {
 		req  link.Request
 		want error
 	}{
-		{"same node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: switchNode, Endpoint: 2}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrSameNode},
 		{"no clusters", link.Request{Source: source, Targets: []link.Target{{Endpoint: light}}}, link.ErrNoClusters},
 		{"both", link.Request{Source: source, Targets: []link.Target{{Endpoint: light, Clusters: []datatype.ClusterID{onOff}, AllClusters: true}}}, link.ErrConflictingClusters},
 		{"unknown node", link.Request{Source: source, Targets: []link.Target{{Endpoint: link.Endpoint{Node: otherNode, Endpoint: 1}, Clusters: []datatype.ClusterID{onOff}}}}, link.ErrUnknownNode},
@@ -381,8 +397,35 @@ func TestPlanRefusals(t *testing.T) {
 	if _, err := link.PlanRemoval(s, link.Link{Source: source, Target: link.Endpoint{Node: otherNode, Endpoint: 1}}); !errors.Is(err, link.ErrUnknownNode) {
 		t.Errorf("removal on an unknown node: %v", err)
 	}
-	if _, err := link.PlanRemoval(s, link.Link{Source: source, Target: link.Endpoint{Node: switchNode, Endpoint: 2}}); !errors.Is(err, link.ErrSameNode) {
-		t.Errorf("removal on the source node: %v", err)
+}
+
+// TestPlanSameNode (#834 D9, A17): a target on the source's own node is a
+// binding and no grant — the state carries no ACL for the node — the
+// binding evaluates Local, never Orphan, and its removal drops the binding
+// only.
+func TestPlanSameNode(t *testing.T) {
+	t.Parallel()
+	own := link.Endpoint{Node: switchNode, Endpoint: 2}
+	s := state(nil, administer())
+	p, err := link.PlanLinks(s, link.Request{Source: source, Targets: []link.Target{
+		{Endpoint: own, Clusters: []datatype.ClusterID{onOff}},
+		{Endpoint: light, Clusters: []datatype.ClusterID{onOff}},
+	}})
+	if err != nil || len(p.AddedBindings) != 2 || len(p.ACL) != 1 || p.ACL[0].Node != lightNode {
+		t.Fatalf("same-node and light: %+v %v, want two bindings and the light's grant only", p, err)
+	}
+	s = applied(t, s, p)
+	// An entry of the operation's shape naming the source on its own node
+	// (the earlier CLI wrote one) is neither judged nor dropped.
+	s.ACL[switchNode] = link.NodeACL{Entries: []acldef.AccessControlEntryStruct{administer(), entry(acldef.AccessControlEntryPrivilegeOperate, []uint64{uint64(switchNode)}, target(3, ptr(level)))}, Limits: minima}
+	f := link.Evaluate(s, source)
+	if len(f) != 2 || f[0].Kind != link.Local || f[0].Link.Target != own || f[1].Kind != link.Covered {
+		t.Fatalf("findings %+v, want Local then Covered", f)
+	}
+	delete(s.ACL, switchNode)
+	r, err := link.PlanRemoval(s, link.Link{Source: source, Target: own, Cluster: ptr(onOff)})
+	if err != nil || !r.Removal() || len(r.RemovedBindings) != 1 || len(r.ACL) != 0 {
+		t.Fatalf("same-node removal: %+v %v, want the binding only", r, err)
 	}
 }
 
@@ -391,7 +434,7 @@ func TestPlanRefusals(t *testing.T) {
 func TestNames(t *testing.T) {
 	t.Parallel()
 	var names []string
-	for k := link.Covered; k <= link.Unread; k++ {
+	for k := link.Covered; k <= link.Local; k++ {
 		names = append(names, k.String())
 	}
 	for k := link.StepAwaitWake; k <= link.StepWithdraw; k++ {
