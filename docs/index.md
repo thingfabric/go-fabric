@@ -3,10 +3,11 @@
 Matter in pure Go, as a library a host application embeds: the **device
 and bridge side** — the node a controller commissions, with the cluster
 servers, OTA and media — and a **full commissioner/controller** that pairs
-and drives other nodes. It is a semantic port of
-[matter.js](https://github.com/matter-js/matter.js): defaults, constraints,
-wire shapes and behaviours are mirrored from it, and standing tests hold
-the port to it. It is **not certified** by the Connectivity Standards
+and drives other nodes. It follows
+[matter.js](https://github.com/matter-js/matter.js) as its reference
+implementation: defaults, constraints, wire shapes and behaviours are
+mirrored from it, and standing tests hold the module to it
+([why go-fabric](why-go-fabric.md)). It is **not certified** by the Connectivity Standards
 Alliance, and nothing built on it may be described as certified.
 
 ## Where to start
@@ -38,7 +39,7 @@ Alliance, and nothing built on it may be described as certified.
   module's node in-repo. The [certifiability report](certifiability.md)
   lists every family and its status.
 - **Licence:** Apache-2.0 (since `v0.5.0`); see the
-  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for the matter.js lineage.
+  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for what is derived from matter.js.
 
 The Go API reference is on
 [pkg.go.dev](https://pkg.go.dev/thingfabric.dev/go-fabric).

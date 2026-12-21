@@ -416,8 +416,8 @@ erased. A controller's counterpart is `Controller.Erase`. See
 [Operations](../guides/operations.md#factory-reset).
 
 **go-fabric** — This module: Matter in pure Go, the device and bridge side
-and a commissioner/controller, a semantic port of matter.js
-([Home](../index.md)).
+and a commissioner/controller, following matter.js as its reference
+implementation ([Why go-fabric](../why-go-fabric.md)).
 
 **go-fabric-server** — The controller daemon on go-fabric that Home
 Assistant's Matter integration connects to over WebSocket. See

@@ -5,9 +5,10 @@ This is a standing contract, not an audit you run once. Read it before your
 first change here and treat it as binding.
 
 `go-fabric` implements the Matter specification (currently 1.6.1) in Go. It
-is not a port of [matter.js](https://github.com/matter-js/matter.js)'s
-TypeScript code, but it follows matter.js HEAD as its reference
-implementation: matter.js is production-hardened against Apple Home, Google
+follows [matter.js](https://github.com/matter-js/matter.js) HEAD as its
+reference implementation: the behaviour is mirrored, the data model
+extracted, the tests ported, and some packages are ports of named matter.js
+files ([why go-fabric](why-go-fabric.md)). The reason is that matter.js is production-hardened against Apple Home, Google
 Home and Alexa, and that hardening is what this module adopts. matter.js is our executable specification: where its production-hardened
 behaviour departs from the spec text, we follow matter.js and record the
 departure. The spec still defines what is mandatory. The

@@ -24,6 +24,30 @@ attribute IDs, constraints and wire shape are mirrored from matter.js HEAD
 rather than transcribed from the specification, and the extracted matter.js
 element model ships embedded so parity is a test, not a claim.
 
+## Why go-fabric, and its relation to matter.js
+
+go-fabric is a Go implementation of Matter that follows matter.js as its
+reference implementation, and it says so plainly: the data model is
+extracted from matter.js and embedded, behaviour is mirrored with a citation
+of the matter.js file and function, matter.js's tests are ported, and
+several packages are ports of named matter.js files. The architecture, the
+public API, the host contract and the concurrency model are this module's
+own; no matter.js source file is in the tree. Deliberate differences from
+matter.js are recorded in
+[`notes/parity/by_design.md`](./notes/parity/by_design.md), known gaps in
+[`notes/parity/matter_behaviour_findings.md`](./notes/parity/matter_behaviour_findings.md).
+
+It began in 2026 as the Matter bridge of
+[OpenCCU-Loom](https://github.com/SukramJ/openccu-loom), a Go daemon for
+Homematic devices, and was extracted into this module in September 2026.
+For a Go host it gives matter.js's behaviour in-process, behind a typed API,
+in one binary built with `CGO_ENABLED=0`. Apache-2.0 like matter.js, with
+matter.js's NOTICE reproduced. The long form, with every source:
+[`docs/why-go-fabric.md`](./docs/why-go-fabric.md). If go-fabric is useful
+to you, please consider supporting
+[matter.js and its contributors](https://github.com/matter-js/matter.js) as
+well.
+
 ## Status
 
 As of `v0.24.0` (2026-11-22); the starting point of the milestones is [the roadmap's baseline](./docs/roadmap.md#baseline-2026-10-17-v060) of 2026-10-17.
@@ -50,8 +74,8 @@ describe a device, product or service built with it as Matter compliant,
 certified or similar. Certification requires membership in the Alliance and
 compliance with Alliance policy; so does any use of Alliance trademarks and
 logos. See [`licenses/NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt),
-reproduced from matter.js, which states the same terms for the project this
-one is ported from.
+reproduced from matter.js, which states the same terms for matter.js, the
+reference implementation this module follows.
 
 ### Why "Matter" is not in the name
 

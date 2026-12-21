@@ -210,9 +210,10 @@ embedding and operation, not about Matter semantics: **ahead of matter.js
 in embedding and operation, equal in semantics** (owner, 2026-10-19).
 matter.js asks a host to learn behaviours, agents and transactions; this
 module should ask for a device type and a handful of callbacks, and ship
-as one static binary with a small footprint. On the wire it is a port of
-matter.js and can be as correct as its source, not more; the ecosystem
-exceptions stay matter.js's. Consumers: every one; the HA bridge and the
+as one static binary with a small footprint. On the wire it mirrors
+matter.js and claims no semantics beyond it, except the cases registered as
+ahead of matter.js or as spec over matter.js; the ecosystem exceptions stay
+matter.js's. Consumers: every one; the HA bridge and the
 2mqtt family cannot start before it.
 
 **Done when.** The comparison's "device model" and "runtime" sections have

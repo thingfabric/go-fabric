@@ -328,3 +328,13 @@ state change. matter.js references are at `db91886c`.
 `notes/parity/by_design.md` withdraws
 `BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed` and
 `BD-Matter-BridgedVendorNameFallback` with it.
+
+## Note of 2026-12-21 — "the port of matter.js `devices/`"
+
+The Context calls the device layer "the port of matter.js `devices/` and
+`endpoints/`, which is this module's goal". "Goal" there means that the
+device layer belongs in this module, not in a separate one; it does not make
+porting matter.js the module's purpose. `device/` is generated from the
+device-type model extracted from matter.js; the module's relation to
+matter.js is stated in [Why go-fabric](../why-go-fabric.md). The decision is
+unchanged.
