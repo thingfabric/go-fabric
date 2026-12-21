@@ -173,7 +173,13 @@ type fakeProvider struct {
 	// openErr, when set, fails the opening of transfer n's exchange with
 	// its error — a provider the transport no longer reaches.
 	openErr func(n int) error
-	image   []byte
+	// statusAt, when set, answers transfer n's ReceiveInit with its BDX
+	// status (0: serve the image), in place of bdxFail.
+	statusAt func(n int) bdx.StatusCode
+	// cutAfter, when set, lets the requestor receive that many messages of
+	// transfer n before its exchange fails with a transport error (0: no cut).
+	cutAfter func(n int) int
+	image    []byte
 	// bdxFail, when set, answers each ReceiveInit with this BDX status.
 	bdxFail     bdx.StatusCode
 	transfers   int
@@ -272,12 +278,36 @@ func (p *fakeProvider) OpenExchange(context.Context) (bdx.Exchange, error) {
 	if p.openErr != nil {
 		openErr = p.openErr(p.transfers - 1)
 	}
+	if p.statusAt != nil {
+		fail = p.statusAt(p.transfers - 1)
+	}
+	cut := 0
+	if p.cutAfter != nil {
+		cut = p.cutAfter(p.transfers - 1)
+	}
 	p.mu.Unlock()
 	if openErr != nil {
 		return nil, openErr
 	}
 	go serveImage(prov, image, fail)
+	if cut > 0 {
+		return &cutPipe{pipe: req, left: cut}, nil
+	}
 	return req, nil
+}
+
+// cutPipe is a pipe whose transport fails once left messages came through.
+type cutPipe struct {
+	*pipe
+	left int
+}
+
+func (c *cutPipe) Receive(ctx context.Context) (bdx.Message, error) {
+	if c.left == 0 {
+		return bdx.Message{}, errors.New("mrp: message not acknowledged")
+	}
+	c.left--
+	return c.pipe.Receive(ctx)
 }
 
 // serveImage is a receiver-driven BDX sender of image.

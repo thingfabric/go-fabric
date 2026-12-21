@@ -105,6 +105,116 @@ func TestOTARequestor_BDXIdleTimeOutReportsTimeOut(t *testing.T) {
 	})
 }
 
+// TestOTARequestor_BDXIdleTimeOutCountsTheBytesReceived: the first attempt
+// receives a block, then the provider falls silent. The window opens at that
+// failure, the give-up comes no earlier than the window after it, and the
+// DownloadError counts the bytes of the attempt that received the block
+// (TC_SU_2_2.py:947 at 043d5633), not the 0 of the last attempt.
+func TestOTARequestor_BDXIdleTimeOutCountsTheBytesReceived(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		h.provider.cutAfter = func(n int) int {
+			if n == 0 {
+				return 2 // ReceiveAccept and the first block
+			}
+			return 0
+		}
+		h.provider.openErr = func(n int) error {
+			if n > 0 {
+				return errNoAck
+			}
+			return nil
+		}
+		start := h.clock.Now()
+		done := runQuery(h)
+		for range 2 {
+			synctest.Wait()
+			h.clock.advance(bdx.TransferIdleTimeout / 2)
+		}
+		<-done
+		if elapsed := h.clock.Now().Sub(start); elapsed < bdx.TransferIdleTimeout {
+			t.Fatalf("given up after %v", elapsed)
+		}
+		errs := h.events.of(uint32(otadef.EventDownloadError))
+		if len(errs) != 1 {
+			t.Fatalf("DownloadError %+v", errs)
+		}
+		if de := errs[0].(otadef.DownloadErrorEvent); de.BytesDownloaded != otaBdxMaxBlockSizeNonTCP { //nolint:forcetypeassert // test
+			t.Fatalf("BytesDownloaded %d, want %d", de.BytesDownloaded, otaBdxMaxBlockSizeNonTCP)
+		}
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; l.Reason != otadef.ChangeReasonTimeOut {
+			t.Fatalf("last %+v", l)
+		}
+		// The bubble's virtual time, not the wall clock: the cut transfer's
+		// provider goroutine ends on its own 5 s timeout (serveImage).
+		time.Sleep(10 * time.Second)
+	})
+}
+
+// TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow: two attempts end
+// on a provider status, at once; the third ends silent. The requestor does
+// not give up at once with Failure but holds Downloading for the whole
+// window, which that failure opened, and then reports TimeOut.
+func TestOTARequestor_BDXSilentLastAttemptWaitsOutTheWindow(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		h.provider.statusAt = func(n int) bdx.StatusCode {
+			if n < 2 {
+				return bdx.StatusTransferFailedUnknownError
+			}
+			return 0
+		}
+		h.provider.openErr = func(n int) error {
+			if n == 2 {
+				return errNoAck
+			}
+			return nil
+		}
+		done := runQuery(h)
+		synctest.Wait()
+		if got := h.clock.pending(); !slices.Contains(got, bdx.TransferIdleTimeout) || h.state() != otadef.UpdateStateDownloading || h.provider.transfers != 3 {
+			t.Fatalf("pending %v, state %d, %d transfers", got, h.state(), h.provider.transfers)
+		}
+		h.clock.advance(bdx.TransferIdleTimeout)
+		<-done
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; l.PreviousState != otadef.UpdateStateDownloading || l.Reason != otadef.ChangeReasonTimeOut {
+			t.Fatalf("last %+v", l)
+		}
+	})
+}
+
+// TestOTARequestor_BDXIdleWindowOnTheMonotonicClock: a wall-clock step
+// during the window neither shortens nor stretches it; the waits follow the
+// clock's monotonic reading.
+func TestOTARequestor_BDXIdleWindowOnTheMonotonicClock(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		h.provider.openErr = func(int) error { return errNoAck }
+		done := runQuery(h)
+		synctest.Wait()
+		h.clock.StepWall(10 * time.Minute)
+		h.clock.advance(bdx.TransferIdleTimeout / 2)
+		synctest.Wait()
+		if got := h.clock.pending(); !slices.Contains(got, bdx.TransferIdleTimeout/2) || h.provider.transfers != 2 {
+			t.Fatalf("after a wall step: pending %v, %d transfers", got, h.provider.transfers)
+		}
+		h.clock.advance(bdx.TransferIdleTimeout / 2)
+		<-done
+		tr := h.events.transitions()
+		if l := tr[len(tr)-1]; l.Reason != otadef.ChangeReasonTimeOut || h.provider.transfers != 3 {
+			t.Fatalf("last %+v after %d transfers", l, h.provider.transfers)
+		}
+	})
+}
+
 // TestOTARequestor_BDXProviderStatusRetriedAtOnce: a provider that answers
 // with a BDX failure status is alive; its attempts follow matter.js — no
 // wait, Failure after the third (:1007-1027 at effbe2151).

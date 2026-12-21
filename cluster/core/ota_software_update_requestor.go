@@ -293,6 +293,9 @@ type OtaRequestorStore interface {
 // otaClock is the requestor's time source.
 type otaClock interface {
 	Now() time.Time
+	// Monotonic is the clock's elapsed reading, which a wall-clock step
+	// leaves alone ([clock.Clock.Monotonic]).
+	Monotonic() time.Duration
 	// AfterFunc runs f after d; stop prevents a run that has not begun.
 	AfterFunc(d time.Duration, f func()) (stop func() bool)
 }
@@ -300,7 +303,8 @@ type otaClock interface {
 // otaPortClock is a [clock.Clock] as the requestor's otaClock.
 type otaPortClock struct{ c clock.Clock }
 
-func (p otaPortClock) Now() time.Time { return p.c.Now() }
+func (p otaPortClock) Now() time.Time           { return p.c.Now() }
+func (p otaPortClock) Monotonic() time.Duration { return p.c.Monotonic() }
 func (p otaPortClock) AfterFunc(d time.Duration, f func()) func() bool {
 	return p.c.AfterFunc(d, f).Stop
 }

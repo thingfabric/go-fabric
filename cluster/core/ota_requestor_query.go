@@ -785,41 +785,52 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 // the BDX idle time-out of no less than five minutes; ADR 0037): matter.js
 // gives up after the third attempt whatever ended it (:1007-1027), so a
 // provider that stops answering costs the transfer in the time three
-// unacknowledged messages take. Here an attempt that ends because the
-// provider is silent — no BDX status from either side, no local storage
-// failure, the context still live — is retried only once its share of
-// [bdx.TransferIdleTimeout] has passed since the provider was last heard
-// from (the download's start, or its last block): the second attempt half
-// the window after it, the third at the window's end. The give-up after a
-// silent third attempt is then the idle time-out, reported as TimeOut.
+// unacknowledged messages take. Here the idle window
+// ([bdx.TransferIdleTimeout]) opens at the first attempt that ends with the
+// provider silent — no BDX status from either side, no local storage
+// failure, the context still live — after the last block received, and a
+// block received later closes it again. Inside it the next attempt waits
+// for its share of the window: the second half the window after it
+// opened, the third the whole window. A silent last attempt waits out what
+// is left of the window and then gives up with the idle time-out, reported
+// as TimeOut; its DownloadError counts the bytes of the attempt that last
+// received a block. The window is measured on the clock's monotonic
+// reading, and no wait is longer than the window.
 func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess OtaProviderSession, fd bdx.FileDesignator) error {
+	// heard is the monotonic reading of the last block received; silentSince
+	// that of the silent failure that opened the window, -1 while it is closed.
 	var heard atomic.Int64
-	heard.Store(r.clock.Now().UnixNano())
+	heard.Store(int64(r.clock.Monotonic()))
+	silentSince := int64(-1)
+	var heardBytes uint64 // the bytes of the attempt that last received a block
+	// waitUntil sleeps until the window's offset d, at most the window.
+	waitUntil := func(d time.Duration) error {
+		wait := min(time.Duration(silentSince)+d-r.clock.Monotonic(), bdx.TransferIdleTimeout)
+		if wait <= 0 {
+			return nil
+		}
+		return r.sleep(ctx, wait)
+	}
 	for attempt := 1; ; attempt++ {
 		zero := uint8(0)
 		r.setProgress(ctx, &zero)
-		transferred, err := r.bdxAttempt(ctx, sess, fd, func() { heard.Store(r.clock.Now().UnixNano()) })
+		transferred, err := r.bdxAttempt(ctx, sess, fd, func() { heard.Store(int64(r.clock.Monotonic())) })
 		if err == nil {
 			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "finished"})
 			return nil
+		}
+		if transferred > 0 {
+			heardBytes = transferred
 		}
 		r.logger.InfoContext(ctx, "matter.ota.bdx_attempt_failed", slog.Int("attempt", attempt), slog.Any("err", err))
 		r.signalDownload(attempt, err)
 		own, isOwn := bdx.AsError(err)
 		exceedsMaxDownloadSize := isOwn && own.Code == bdx.StatusLengthTooLarge
 		silent := ctx.Err() == nil && otaProviderSilent(err)
-		if silent && attempt < otaBdxDownloadAttempts {
-			// The next attempt starts attempt/(attempts-1) of the idle
-			// window after the provider was last heard from.
-			window := bdx.TransferIdleTimeout * time.Duration(attempt) / (otaBdxDownloadAttempts - 1)
-			if wait := time.Unix(0, heard.Load()).Add(window).Sub(r.clock.Now()); wait > 0 {
-				if serr := r.sleep(ctx, wait); serr != nil {
-					return &otaDownloadError{msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: transferred, cause: err}
-				}
-			}
-			continue
+		if silent && (silentSince < 0 || heard.Load() > silentSince) {
+			silentSince = int64(r.clock.Monotonic())
 		}
-		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || exceedsMaxDownloadSize {
+		failed := func(timedOut bool) error {
 			var code *int64
 			var sre *bdx.StatusResponseError
 			switch {
@@ -828,8 +839,26 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 			case errors.As(err, &sre):
 				code = otaCode(int64(sre.ProtocolStatus))
 			}
-			timedOut := silent && r.clock.Now().Sub(time.Unix(0, heard.Load())) >= bdx.TransferIdleTimeout
-			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: transferred, cause: err, timedOut: timedOut}
+			bytes := transferred
+			if timedOut && heardBytes > 0 {
+				bytes = heardBytes
+			}
+			return &otaDownloadError{code: code, msg: fmt.Sprintf("OTA BDX download failed after %d attempts: %v", attempt, err), bytesTransferred: bytes, cause: err, timedOut: timedOut}
+		}
+		if silent {
+			// Attempt n+1 starts n/(attempts-1) of the window after it
+			// opened; the last waits out the window, then gives up.
+			share := bdx.TransferIdleTimeout * time.Duration(min(attempt, otaBdxDownloadAttempts-1)) / (otaBdxDownloadAttempts - 1)
+			if waitUntil(share) != nil {
+				return failed(false)
+			}
+			if attempt < otaBdxDownloadAttempts {
+				continue
+			}
+			return failed(true)
+		}
+		if attempt >= otaBdxDownloadAttempts || ctx.Err() != nil || exceedsMaxDownloadSize {
+			return failed(false)
 		}
 	}
 }

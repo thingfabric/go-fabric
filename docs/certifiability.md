@@ -1009,7 +1009,9 @@ now served over BDX as chip does (`BD-chip-DiagLogs-BDX`).
 Two SU cases decided the requestor's behaviour where matter.js's differs.
 TC-SU-2.2 waits at least five minutes from the provider's end to Idle and
 wants reason TimeOut: a download whose provider falls silent spaces its
-three attempts over the BDX idle window and then reports TimeOut (Core
+three attempts over the BDX idle window, which opens at the first silent
+failure after the last block, and then reports TimeOut with the bytes it
+had received (Core
 §11.20.3.5, ADR 0037, `BD-Spec-OTARequestor-BDXIdleTimeOut`); matter.js
 gives up after three immediate attempts with Failure. TC-SU-2.5 waits for a
 new download after a failed ApplyUpdateRequest: the requestor drops the
