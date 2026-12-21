@@ -16,7 +16,8 @@
 // #5044 (no forward gate at db91886c), with a [tdef.SchedulePort]
 // (schedules.go); and ThermostatSuggestions (the presets a
 // controller suggests for a span of time, the one the thermostat follows)
-// after connectedhomeip's ThermostatSuggestions, on the host clock or the
+// after matter.js's ThermostatSuggestions (the server reconciled onto it,
+// by_design.md BD-chip-Thermostat-Suggestions), on the host clock or the
 // host's own time source ([ThermostatConfig.SuggestionTime], suggestions.go).
 //
 // The server holds its own state. Without a host port it answers every

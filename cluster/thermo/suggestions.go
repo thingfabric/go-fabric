@@ -154,9 +154,10 @@ type suggestions struct {
 	// restored marks stored entries or an override the start loaded: the
 	// first SetEndpoint — the server's assembly into a topology —
 	// re-evaluates them, matter.js's re-evaluation as the node comes
-	// online (#nodeOnline, ThermostatServer.ts:393-403 at effbe2151):
+	// online (#nodeOnline, ThermostatServer.ts:391-400 at effbe2151):
 	// expired entries leave, the current one is followed or stays
-	// overridden. matter.js re-evaluates there unconditionally (:399-402);
+	// overridden. matter.js re-evaluates there whenever the feature is on,
+	// without looking at the list (:397-399);
 	// Go skips the evaluation of an empty list without an override, which
 	// changes nothing.
 	restored bool

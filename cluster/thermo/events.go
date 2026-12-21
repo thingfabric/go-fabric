@@ -278,7 +278,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, d
 // R2-P1-dr-rest-03). The first call
 // also re-evaluates the suggestions or the override a start restored, as
 // matter.js does when the node comes online (#nodeOnline,
-// ThermostatServer.ts:393-403 at effbe2151).
+// ThermostatServer.ts:391-400 at effbe2151).
 //
 // The first call starts the server for its events: the events its
 // construction produced are emitted on the endpoint now, and a later change

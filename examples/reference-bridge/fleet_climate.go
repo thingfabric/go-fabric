@@ -202,8 +202,8 @@ func copyUint8(v *uint8) *uint8 {
 // matter.js's ThermostatServer serves the feature
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2253-2285 at
 // db91886c, #setupSuggestions): five suggestions of its presets, on the
-// node's Matter time — the root TimeSynchronization's UTCTime, the host
-// clock (owner decision 336).
+// host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
+// effbe2151; owner decision 2026-12-20).
 type demoThermostat struct {
 	name string
 	// schedules serves MatterScheduleConfiguration (--thermostat-schedules).

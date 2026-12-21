@@ -435,7 +435,8 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 	return stepSuccess, nil
 }
 
-// threadScanHint is the Thread scan of :1822-1859: only with a network
+// threadScanHint is the Thread scan of ControllerCommissioningFlow.ts:
+// 1935-1970 at effbe2151: only with a network
 // name on a concurrent device; its failures, and a scan without the
 // network, are a hint. matter.js compares the scan results by network
 // name only (ControllerCommissioningFlow.ts:1957-1958 at effbe2151);
