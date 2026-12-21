@@ -90,7 +90,8 @@ func (o *Operator) Remove(ctx, Link, func(Step)) (Result, error)
   before a write to a node whose `ICD().Wakefulness().RequiresAwait()`; a SIT source needs none (F5).
 - **D9 Unicast only by type.** `Target` cannot name a group, so `Plan` has nothing to refuse — stronger
   than the issue's typed error; group bindings on the source round-trip unchanged and `Evaluate` reports
-  them `Skipped`. Source node = target node is refused (`ErrSameNode`) until read against the references.
+  them `Skipped`. Source node = target node: refused at first (`ErrSameNode`), reversed by A17 after the
+  read against the references — a binding and no grant.
 - **D10 Cluster-less binding: explicit, and granted as it reads.** `Target.AllClusters` plans a binding
   without a cluster and an endpoint-wide target (`Cluster` null) — the scope the binding states, the form
   chip writes (F6), today's `bind.go:104-106`. Empty `Clusters` without it is refused (`ErrNoClusters`): the
@@ -98,7 +99,7 @@ func (o *Operator) Remove(ctx, Link, func(Step)) (Result, error)
   to ClientList ∩ ServerList was rejected: binding and grant would differ in scope and go stale with a
   firmware update. Kept because of F3's chip validation. `Covered` only by an endpoint-wide or wider grant.
 - **D11 Errors.** Sentinels for `errors.Is` (`ErrStalePlan`, `ErrACLEntriesExhausted`, `ErrLimitsUnknown`,
-  `ErrBindingTableFull`, `ErrACLFull`, `ErrNoClusters`, `ErrSameNode`, `ErrUnknownNode`), wrapped by `*Refusal{Node,
+  `ErrBindingTableFull`, `ErrACLFull`, `ErrNoClusters`, `ErrUnknownNode`; `ErrSameNode` removed by A17), wrapped by `*Refusal{Node,
   Needed, Limit}` at plan time and `*ApplyError` at apply time; the device's status stays reachable (`errors.As`).
 - **D12 Order** as issue 2 and chip (F6): grants on every target, then the Binding; removal reversed.
 
@@ -132,10 +133,12 @@ Taken by the implementing agent (question — options — choice — reason — 
 - **A10 `StepAwaitWake` condition.** — `RequiresAwait()` (brief), or `RequiresAwait() && !Awake()`. — The latter, the condition `HoldUntilICDPeerAwake` waits on. — An awake LIT peer is sent to at once; reporting a wait would be false. — Cheap.
 - **A11 Failed ACL write of a removal.** — re-add the Binding, or leave it removed. — Left removed (`BindingWritten`), the remaining grants listed `Stands: true`. — A grant without a binding is harmless and `Evaluate` reports it `Orphan`; re-adding is a second write that can fail. — Cheap.
 - **A12 When a failed Binding write is re-read.** — always, or only when the write went out. — Only when the recompute passed and the write was sent; a DATA_VERSION_MISMATCH counts as nothing written (the REPLACE is refused and its ADDs carry its status, `client/interaction/write.go:89-94`). — No needless read of a sleeping source. — Cheap.
-- **A13 The reference CLI's same-node bind.** — keep the old path for it, or follow D9. — Follows D9: `bind <n> <ep> --to <n>/…` on one node is refused (`link.ErrSameNode`); `examples/reference-controller/cli/main_test.go` now asserts the refusal and no longer exercises a successful unicast bind (its harness is one node). — One rule for CLI and hosts. **Open:** D9 is to be read against the references; reopening it restores the CLI case. — Cheap.
+- **A13 The reference CLI's same-node bind.** — keep the old path for it, or follow D9. — Follows D9: `bind <n> <ep> --to <n>/…` on one node is refused (`link.ErrSameNode`); `examples/reference-controller/cli/main_test.go` now asserts the refusal and no longer exercises a successful unicast bind (its harness is one node). — One rule for CLI and hosts. **Superseded by A17:** the CLI's same-node bind succeeds again, with no grant. — Cheap.
 - **A14 Read and the client's cached versions.** — default read, or `IncludeKnownVersions`. — `IncludeKnownVersions: true`, as `UpdateFabricScopedList` reads. — A known DataVersion must not let the peer omit the list. — Cheap.
 - **A15 Facade node lookup.** — scan `Nodes()`, or `Registry.GetByAddress(Fabric.AddressOf(id))`. — The latter, the CLI's existing lookup (`examples/reference-controller/cli/stack.go:330`). — The existing caller is the specification. — Cheap.
 - **A16 ICD test.** — a real LIT device on a fake clock, or a seam on the await check. — The seam (`export_test.go` `SetAwaits`); the hold itself is client's and tested there. — The operation's contract is the step and the cancel. **Open:** no end-to-end LIT run of `Apply`. — Cheap.
+- **A17 Same-node link (D9 reversed, coordinator 2026-12-21).** — keep refusing (`ErrSameNode`, recorded as a gap), or support it. — Supported, Binding only: `PlanLinks`/`PlanRemoval` plan the binding and no ACL change for `Target.Node == Source.Node` and need no `State.ACL` for it (`Read` still reads a node it is asked for); `Evaluate` reports the binding `Local` and never judges an `Orphan` on the source's own node; `ErrSameNode` removed (new on this branch, unreleased). — matter.js decides (authority 1): it dispatches a self-binding locally without CASE (`BindingManager.ts:258`, `:267-280`, `:306-311`, `#isOurNode` `:629-634`; `BindingServer.ts:44-46`), go-fabric's device mirrors it (`binding/resolve.go:94-96`); no session, so no subject a grant could name (`notes/reads/2026-12-21-834-link-textread.md` §D). A chip-style source that sends a self-binding over CASE is not granted (guide, `by_design.md`). The CLI's `bind --to` onto its own node works again and its test exercises the unicast success path. — Cheap (an error value and a kind before v1.0).
+- **A18 Removal of a link whose binding is absent.** — skip the ACL drop when `RemovedBindings` is empty, or drop all the same. — Drop all the same: a grant of the operation's shape for the pair that no remaining binding needs goes, so `Remove` clears the `Orphan` `Evaluate` reports; documented on `PlanRemoval` and in the guide. — The grant serves no link either way, and the evaluation would otherwise name a debris no operation removes. — Cheap.
 
 ## Owner wizard — one critical decision
 

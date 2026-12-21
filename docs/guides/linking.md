@@ -30,8 +30,10 @@ res, err := links.Apply(ctx, plan, func(s link.Step) { log.Println(s.Kind, s.Nod
 
 `link.Evaluate(st, source)` reports each binding of the source endpoint as
 `Covered` or `Missing` by its target's ACL, `Unread` when the state does not
-carry the target's ACL, `Skipped` for a group binding, and each grant of the
-operation's shape that no binding of the source node needs as an `Orphan`.
+carry the target's ACL, `Local` when it names the source's own node,
+`Skipped` for a group binding, and each grant of the operation's shape that
+no binding of the source node needs, and whose removal leaves every bound
+pair covered, as an `Orphan`.
 `Links().Remove(ctx, link.Link{Source: source, Target: light, Cluster: &onOff}, nil)`
 reads, plans with `link.PlanRemoval` and applies.
 
@@ -52,7 +54,7 @@ touch no network, so a UI can show the plan before anything is written.
   `AuxiliaryType`, a device-type target. The operation edits only entries of
   its own shape (Operate, CASE, one subject, no `AuxiliaryType`, every
   target with an endpoint and without a device type).
-- **A grant that already covers counts**: an entry of any shape that names
+- **A grant that already covers counts**: a CASE entry of any shape that names
   the source among its subjects (or has no subjects), covers the pair with
   its targets (or has none) and grants Operate, Manage or Administer. View
   and ProxyView do not. A CASE Authenticated Tag subject and a device-type
@@ -66,9 +68,18 @@ touch no network, so a UI can show the plan before anything is written.
   `ManageClientAccess` writes. A `Target` with neither clusters nor
   `AllClusters` is refused (`link.ErrNoClusters`), so the zero value never
   yields the widest grant.
-- **Unicast only, and never onto the source node**: a `Target` cannot name a
-  group, and a target on the source's own node is `link.ErrSameNode`. Group
-  bindings on the source round-trip unchanged.
+- **Unicast only**: a `Target` cannot name a group. Group bindings on the
+  source round-trip unchanged.
+- **A target on the source's own node is a binding and no grant.** matter.js
+  dispatches such a self-binding locally, with no session and no CASE, so
+  there is no subject a grant could name (`BindingManager.ts:258`,
+  `:306-311` at `effbe2151`); go-fabric's device does the same
+  (`binding/resolve.go`). The plan writes no ACL for it and needs none in the
+  state; `Evaluate` reports it `Local`. A source that sends a self-binding
+  over CASE instead — connectedhomeip's `BindingManager` hands every unicast
+  entry to a CASE session (`src/app/clusters/bindings/BindingManager.cpp:165-171`
+  at `6170af84`) — is not granted by this operation. Whether such a node can
+  open CASE to itself is not verified.
 
 ## Limits
 
@@ -98,7 +109,12 @@ went out, `Apply` reads the source's list again and, when it differs from
 the list before the write, writes that list back. It then withdraws the
 grants it added — exactly its own diff, each only while its entry still has
 the operation's shape. The rollback runs without the caller's cancellation,
-bounded by `link.Config.RollbackTimeout`. The `*link.ApplyError` names the
+bounded by `link.Config.RollbackTimeout`. The withdrawal runs also when the
+Binding's outcome is `partial` or `unknown`, so a binding that did land may
+be left without its grant; `Evaluate` reports it `Missing`. ACL entries carry
+no owner: a target of exactly a withdrawn grant's pair, in an entry of the
+operation's shape, that another administrator writes between the apply's
+ACL write and its withdrawal is withdrawn too. The `*link.ApplyError` names the
 stage and node that failed, the Binding's outcome (`unchanged`, `restored`,
 `partial`, `unknown`) and, per grant, whether it still stands. A retry is one
 more `Read`, `PlanLinks` and `Apply`.
@@ -120,7 +136,9 @@ still bound toward the node stays covered without them. An entry left
 without targets is deleted, never written empty: an entry without targets
 grants the whole node. ACL entries carry no owner, so a grant of exactly
 the operation's shape for the same pair that someone else wrote is removed
-with the link.
+with the link. The grant is dropped also when the link's binding is already
+gone, so removing the link of an `Orphan` clears it. A link onto the
+source's own node removes the binding only.
 
 ## Compared
 
