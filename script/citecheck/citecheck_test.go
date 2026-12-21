@@ -1247,14 +1247,14 @@ func TestCitecheckChipTree(t *testing.T) {
 // commit (certification wave F1). Not hard errors of the run; a rise needs
 // its justification in the commit, a drop lowers the ratchet in the same
 // commit.
-// 303 / 115 measured on agent/cert-u6fix after merging the wave branch,
-// whose committed chip.json predated its later merges: one ambiguous
-// citation gone, three drifts added in files of other units (cluster/tls,
-// examples/reference-bridge, internal/chiptool), none in this unit's
-// files; their owners re-read them.
+// 303 / 112 measured on the integrated certification-wave branch: one
+// ambiguous citation gone (304 → 303); the three drifts merges had added
+// (cluster/tls, examples/reference-bridge, internal/chiptool) were correct
+// citations the drift heuristic could not anchor, now named by an
+// identifier inside their cited lines.
 const (
 	citecheckChipHardRatchet  = 303
-	citecheckChipDriftRatchet = 115
+	citecheckChipDriftRatchet = 112
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
