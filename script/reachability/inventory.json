@@ -37595,7 +37595,7 @@
       "identifier": "TestNotPortedYetRowsAreHeld",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/notported_test.go",
-      "line": 193
+      "line": 190
     },
     {
       "package": "internal/chiptool",

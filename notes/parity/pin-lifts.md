@@ -50,11 +50,13 @@ What it means here (Fable's verdicts: `notes/reads/2026-12-21-chip-043d5633-fact
   Intent/RequestedProtocol outside its enum (TC-DLOG-2.1, now a Python case); FanControl Step Increase from
   below the lowest speed lands on it (TC-FAN-3.5.provisional); a GroupTable entry of a group Groupcast
   JoinGroup created carries no GroupName, as matter.js (TC-SC-5.1; store schema v13). The reference daemon's
-  camera follows camera-app's new minimum viewport, bit rate and DPTZ clamp (TC-AVSUM-2.8).
+  camera follows camera-app's new minimum viewport and minimum bit rate, and its DPTZ clamp and zoom sign
+  (TC-AVSUM-2.8).
 - Kept at matter.js, class (c): TC-SU-2.2 step 4 (Idle no earlier than 5 min after the provider is gone; the
-  requestor's three BDX attempts end sooner, as matter.js's) and TC-SU-2.5 (a valid downloaded image applied at
-  the next query, as matter.js's) — ADR 0037 is not shown to apply.
-- Harness: TC-DA-1.10, TC-DA-1.12 and TC-OPCREDS-3.9 run as `ml-dsa-*` runs whose header names no first run —
+  requestor's three BDX attempts, matter.js's retry shape, end sooner) and TC-SU-2.5 (a valid downloaded image applied at
+  the next query, as matter.js's) — ADR 0037 is not shown to apply; keeping the reference is the
+  coordinator's recorded decision K3 in the wave plan.
+- Harness: TC-DA-1.10, TC-DA-1.12 and TC-OPCREDS-3.9 carry only `ml-dsa-*` runs, and their header names no first run —
   kept with the PICS the runs share, not applicable here; TC-TSTAT-4.5's class-level `@pics` (F07) is applied
   by a PICS edit; TC-CNET-4.4 over BLE passes (chip's Wi-Fi mock serves a BSS now); a BLE case whose script is
   gone fails the leg up front.
