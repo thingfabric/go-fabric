@@ -266,10 +266,11 @@ marker (the line at the pin that shows the violation), the certification case
 verdict is a Fable fact note with the lines of all three. Every pin lift
 re-reads the rows; a marker that no longer holds closes the row and the code
 is reconciled onto matter.js. A conflict on a security path is never a row
-here without the owner's wizard decision. The register is empty.
+here without the owner's wizard decision.
 
 | Entry | matter.js marker | Certification case | Specification section |
 | --- | --- | --- | --- |
+| BD-Spec-TlsCertificateManagement-LargeMessageFields | `packages/node/src/behaviors/tls-certificate-management/TlsCertificateManagementServer.ts:14` at `effbe2151`: the empty generated subclass, no transport-dependent field filter on the read (the row closes when matter.js implements the server with the filter) | `src/python_testing/TC_TLSCERT_2_2.py:126-132`, `src/python_testing/TC_TLSCERT_2_9.py:174-181` at `043d5633` | Core §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4 |
 
 ---
 
@@ -6777,7 +6778,7 @@ detections nor re-checks ObjectCountConfig: chip's
 `SetAmbientContextTypeSupported` checks the list, copies it and notifies
 (`:190-203`) (R2-C2-fsm-1458).
 
-### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`; reads serve the full certificate
+### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`
 
 matter.js's `TlsCertificateManagementServer.ts:14` at `862ad75f` is the
 empty subclass. `cluster/tls.CertificateManagement` follows connectedhomeip's
@@ -6787,27 +6788,53 @@ the fabric-scoped tables) and its example delegate's table rules
 (`CertificateTableImpl.cpp`, `IncrementingIdHelper.h`: ids shared across
 fabrics, from 0). The keys and the CSR are the host's behind the
 `CertificatePort`; the tables persist as one settings record per server.
-Two deliberate differences: the reads of ProvisionedRootCertificates and
-ProvisionedClientCertificates serve the full certificates, as matter.js's
-generated behaviour does (rule 1) — chip's id-only encoding outside a
-large-payload transport (:136-166) is not mirrored (owner decision
-2026-10-28); and `ClientCSR` publishes a change notification for the new
-entry. The consequence over a UDP-sized message: a list entry that does
-not fit a report chunk on its own turns the whole attribute into an
-AttributeStatusIB(RESOURCE_EXHAUSTED) (`bridge/reply.go:497-503`,
-`chunkReportData`; the cap is `udp.MaxDatagramSize - 200` = 1848 bytes,
-`bridge/reply.go:435`, `transport/udp/listener.go:39`), and a certificate
-may be 3000 bytes (`cluster/tls/certificates.go:40`) — the case chip's
-id-only encoding avoids (`TLSCertificateManagementCluster.cpp:139-150`,
-`:158-169` at `6170af84`: "Drop the certificate payload if transport
-doesn't support large payload"). The findings register holds it as
-TC-TLSCERT-2.2 / TC-TLSCERT-2.9 (review II, W3-club1-09). The node mounts
+One deliberate difference: `ClientCSR` publishes a change notification for
+the new entry. The reads of ProvisionedRootCertificates and
+ProvisionedClientCertificates omit the certificate fields outside a
+Large-Message transport, as chip does — the specification over the
+generated default since 2026-12-21 (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, which
+reverses the owner decision of 2026-10-28). The node mounts
 both TLS servers on endpoint 0 through
 `node.Config.TLS`, as chip serves them on the root endpoint only. Pinned
 by `tls/*_chip_test.go` (17 + 16 of chip's cases) and the fuzz target
 `FuzzCertificateUpserts` (chip's three `FUZZ_TEST`).
 
 Review II, phase 6a (R2-P6-conc-1109): a removal that will be refused because the certificate is in use hides the certificate for the length of its dependency check, so a concurrent ProvisionEndpoint naming it answers RootCertificateNotFound / ClientCertificateNotFound once — fail closed, and gone with the check. This module's own; the dependency check runs across the two servers.
+
+### BD-Spec-TlsCertificateManagement-LargeMessageFields — the certificate fields of the two lists travel over a Large-Message transport only
+
+*Spec over matter.js* (ADR 0037; owner wizard W1b, 2026-12-21, reversing
+the decision of 2026-10-28 to serve the full certificates on every read).
+Core §14.4.4.3 and §14.4.5.2 say the Certificate field of a TLSCertStruct
+read over a transport that is not Large-Message capable "SHALL NOT be
+included"; §14.4.4.4 and §14.4.5.4 say the same of ClientCertificate and
+IntermediateCertificates in TLSClientCertificateDetailStruct.
+`TC_TLSCERT_2_2.py:126-132` (step 5; again at step 8, :141-147) and
+`TC_TLSCERT_2_9.py:174-181` (step 13) at `043d5633` assert the field
+absent over a non-Large-Message session; chip encodes the id-only struct
+(`TLSCertificateManagementCluster.cpp:114`, `:151-155`, `:170-171` at
+`043d5633`). matter.js has no server logic for the cluster
+(`TlsCertificateManagementServer.ts:14` at `effbe2151`, the empty generated
+subclass; the requirement is documentation text only,
+`tls-certificate-management.resource.ts:33`, `:274-275`), so no ecosystem
+adaptation is in play. `cluster/tls.CertificateManagement.readScoped`
+(`cluster/tls/certificates.go`, `rootStructOver`, `clientStructOver`) gives
+a peer each entry's id and fabric alone unless `contract.Subject.LargeMessage`
+is set; a NULL ClientCertificate (CSR pending), which the SHALL NOT does not
+cover, is omitted too, as chip omits it. The bridge sets `LargeMessage` on
+the subject of a Read and of a subscription's priming report from the route
+the request came on, and on every later report from the route that report
+goes out on (`bridge/receive_dispatch.go` `dispatchReadRequest`,
+`bridge/subscribe.go`, `Bridge.reportSubject` in
+`bridge/subscribe_report.go`), as the invoke path already did. Verdict:
+Fable fact note U0(f), 2026-12-21. Pinned by
+`TestProvisionedCertificatesOverNonLargeMessageTransport`,
+`TestProvisionedCertificatesOverLargeMessageTransport` (`cluster/tls`),
+`TestReadStatesWhetherTheSessionCarriesLargeMessages` and
+`TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages`
+(`bridge`). Following the specification here also removes the one place
+the module preferred matter.js's generated default over chip for an
+*Ahead of matter.js* cluster.
 
 ### BD-chip-TlsClientManagement-RulesInServer — endpoint provisioning follows connectedhomeip; an endpoint in use answers the model's EndpointInUse
 

@@ -897,8 +897,15 @@ and the simulated driver knows only the `--wifi-sim-ssid` networks. Cases
 that need a real driver, a second access point, a BLE-commissioning TH or
 per-device credentials stay classified in the table above. TC-EEVSE-2.3
 runs too: its eleventh ChargingTarget is the server's RESOURCE_EXHAUSTED,
-as chip answers (`BD-chip-EVSE-TargetsServerHeld`). Two cases are class
-(a) in the table above: TC-TLSCERT-2.2 and 2.9. TC-PAVST-2.3, 2.4, 2.6,
+as chip answers (`BD-chip-EVSE-TargetsServerHeld`). TC-TLSCERT-2.2 and
+2.9 stand as class (a) in the table above until the next family run: since
+the certification wave of 2026-12 a peer's read of ProvisionedRootCertificates
+and ProvisionedClientCertificates omits the certificate fields over a
+session without Large Messages, as both cases expect
+(`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR 0037, a *Spec
+over matter.js* instance that reverses the owner decision of 2026-10-28);
+their steps that read the certificates over a large-payload session need
+that read to reach the daemon over TCP. TC-PAVST-2.3, 2.4, 2.6,
 2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
 servers answer as connectedhomeip does since owner decision 69 —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned

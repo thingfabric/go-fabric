@@ -74,11 +74,20 @@ type CertificateManagementConfig struct {
 // the keys. Mirrors TLSCertificateManagementCluster.cpp at 6170af84
 // (matter.js's server is the generated behaviour).
 //
-// A read of ProvisionedRootCertificates or ProvisionedClientCertificates
-// serves the full entries, certificates included, as matter.js's generated
-// behaviour does (rule 1). chip encodes the ids alone on a transport
-// without large payloads (TLSCertificateManagementCluster.cpp:136-166);
-// that is not mirrored.
+// A peer's read of ProvisionedRootCertificates or
+// ProvisionedClientCertificates serves the full entries only over a
+// session that carries Large Messages ([contract.Subject.LargeMessage]);
+// over any other transport an entry carries its id and fabric alone, the
+// certificate fields omitted. The specification forbids them there (Core
+// §14.4.4.3, §14.4.4.4, §14.4.5.2, §14.4.5.4, "SHALL NOT be included"),
+// TC_TLSCERT_2_2.py:126-132 and TC_TLSCERT_2_9.py:174-181 at 043d5633
+// check it, and chip encodes the id-only struct
+// (TLSCertificateManagementCluster.cpp:114, :151-155, :170-171 at
+// 043d5633). matter.js
+// has no server logic for the cluster (TlsCertificateManagementServer.ts:14
+// at effbe2151, the empty generated subclass): ADR 0037, by_design
+// BD-Spec-TlsCertificateManagement-LargeMessageFields. A NULL
+// ClientCertificate (CSR pending) is omitted too, as chip does.
 type CertificateManagement struct {
 	*specserver.Elements
 	specserver.SelfHeld
@@ -912,11 +921,14 @@ func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// The certificate fields travel over a Large-Message transport only
+	// (see [CertificateManagement]).
+	large := subject.LargeMessage
 	if attrID == tcmdef.AttrProvisionedRootCertificates {
 		out := spec.List[tcmdef.TLSCertStruct]{}
 		for _, e := range c.rec.Roots {
 			if fabric != 0 && e.Fabric == fabric {
-				out = append(out, rootStruct(e))
+				out = append(out, rootStructOver(e, large))
 			}
 		}
 		return out, true
@@ -924,10 +936,32 @@ func (c *CertificateManagement) readScoped(ctx context.Context, attrID datatype.
 	out := spec.List[tcmdef.TLSClientCertificateDetailStruct]{}
 	for _, e := range c.rec.Clients {
 		if fabric != 0 && e.Fabric == fabric {
-			out = append(out, clientStruct(e))
+			out = append(out, clientStructOver(e, large))
 		}
 	}
 	return out, true
+}
+
+// rootStructOver is e as a peer reads it: in full over a Large-Message
+// transport, its id and fabric alone otherwise (Core §14.4.4.3; chip's
+// TLSCertificateManagementCluster.cpp:151-155 at 043d5633).
+func rootStructOver(e rootEntry, largeMessage bool) tcmdef.TLSCertStruct {
+	if largeMessage {
+		return rootStruct(e)
+	}
+	return tcmdef.TLSCertStruct{Caid: e.CAID, FabricIndex: e.Fabric}
+}
+
+// clientStructOver is e as a peer reads it: in full over a Large-Message
+// transport, its id and fabric alone otherwise — ClientCertificate and
+// IntermediateCertificates omitted (Core §14.4.4.4), a NULL
+// ClientCertificate too, as chip omits it regardless
+// (TLSCertificateManagementCluster.cpp:170-171 at 043d5633).
+func clientStructOver(e clientEntry, largeMessage bool) tcmdef.TLSClientCertificateDetailStruct {
+	if largeMessage {
+		return clientStruct(e)
+	}
+	return tcmdef.TLSClientCertificateDetailStruct{Ccdid: e.CCDID, FabricIndex: e.Fabric}
 }
 
 // MatterDescribe implements [contract.ClusterServer]: the definition's
