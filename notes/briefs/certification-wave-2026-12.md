@@ -215,3 +215,11 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
 - **W2, 2026-12-21:** release after this wave (owner wizard "Erst Zertifizierungs-Welle"); consumers migrate
   with it (loom test line `daemon_matter_thermostat_schedules_test.go:259` + store schema v13
   `group_name_absent`, server schema pin, go-fabric-ui#161 on `controller/link`).
+- **W1b, 2026-12-21 14:45** (wizard after U0(f), Fable note in the session scratchpad
+  `reports/U0f-spec-verdicts.md`): **TLSCERT/2.2+2.9 follow the specification** (Core §14.4.4.3/.4,
+  §14.4.5.2/.4 SHALL NOT; ADR 0037 instance, reverses the 2026-10-28 decision; the read subject carries
+  `LargeMessage`); **SU/2.2 follow the specification** (Core §11.20.3.5, BDX idle ≥ 5 min, reason TimeOut;
+  ADR 0037 instance, Fable: borderline on condition 1, medium confidence); **SU/2.5 chip's shape (c)** —
+  after a failed ApplyUpdateRequest the image is dropped and the download starts over, never applied without
+  the provider's Proceed (no Mandatory requirement: an ordinary owner-decided divergence from matter.js on a
+  security path, `by_design.md`, not *Spec over matter.js*).
