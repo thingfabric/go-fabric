@@ -66,6 +66,16 @@
 //     sentence that names chip or connectedhomeip beside one, a file of
 //     this repository excepted — whose nearest non-matter.js commit is not
 //     the Makefile's CHIP_TEST_IMAGE_COMMIT.
+//  6. The third tree, connectedhomeip (chipcheck.go). With -chip (make
+//     passes CHIP_ROOT) every chip citation is resolved in the tree at the
+//     harness commit; one the Go file bound without a chip word of its own
+//     that resolves to no file there, is named in no chip sentence of the
+//     file and names no chip commit of it is dropped as another project's.
+//     A citation at the harness commit (or naming no chip commit) is then
+//     checked as a matter.js one — lines, then drift — and its hard errors
+//     and drift go to chip.json, held by citecheckChipHardRatchet and
+//     citecheckChipDriftRatchet, not hard errors of the run. Without -chip
+//     the check is skipped and summary.md says so.
 //
 // All git access is plumbing on MATTERJS_DIR (default ../matter.js):
 // rev-parse, ls-tree and one cat-file --batch. The working tree is never
@@ -152,6 +162,7 @@ func main() {
 		root    = flag.String("root", ".", "module root")
 		matter  = flag.String("matterjs", "", "matter.js clone (default $MATTERJS_DIR, else ../matter.js)")
 		server  = flag.String("server", "", "matterjs-server clone (default $MATTERJS_SERVER_DIR, else ../matterjs-server)")
+		chip    = flag.String("chip", "", "connectedhomeip clone holding the Makefile's CHIP_TEST_IMAGE_COMMIT (make passes CHIP_ROOT); empty skips the chip check")
 		out     = flag.String("out", "script/citecheck", "directory for drift.json and summary.md, relative to -root")
 		report  = flag.Bool("report", false, "exit 0 despite hard errors (make cite-report)")
 		fixFile = flag.String("fixes", "", "also write the derived corrections to this file")
@@ -171,7 +182,7 @@ func main() {
 	if serverDir == "" {
 		serverDir = filepath.Join(*root, "..", "matterjs-server")
 	}
-	code, err := run(*root, dir, serverDir, filepath.Join(*root, *out), *fixFile)
+	code, err := run(*root, dir, serverDir, *chip, filepath.Join(*root, *out), *fixFile)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "citecheck:", err)
 	}
@@ -215,7 +226,7 @@ func openRepo(dir, name, env string) (*gitRepo, error) {
 	return repo, nil
 }
 
-func run(root, matterDir, serverDir, outDir, fixFile string) (int, error) {
+func run(root, matterDir, serverDir, chipDir, outDir, fixFile string) (int, error) {
 	pin, err := readPin(root)
 	if err != nil {
 		return 2, err
@@ -269,16 +280,12 @@ func run(root, matterDir, serverDir, outDir, fixFile string) (int, error) {
 		return 2, err
 	}
 	sum := summarise(pin, results)
-	commits := map[string]string{} // sha as written → full matter.js commit, "" for none
-	matterCommit := func(sha string) string {
-		full, ok := commits[sha]
-		if !ok {
-			full, _ = repo.commit(sha)
-			commits[sha] = full
-		}
-		return full
+	matterCommit := matterCommits(repo)
+	harness := readHarness(root)
+	if ments, sum.chip, err = checkChip(chipDir, harness, ments, matterCommit); err != nil {
+		return 2, err
 	}
-	sum.counted = countMentions(ments, matterCommit, pin, readHarness(root))
+	sum.counted = countMentions(ments, matterCommit, pin, harness)
 	if err := writeArtefacts(outDir, sum); err != nil {
 		return 2, err
 	}
@@ -299,6 +306,20 @@ func run(root, matterDir, serverDir, outDir, fixFile string) (int, error) {
 		return 1, fmt.Errorf("%d hard errors", len(sum.hard))
 	}
 	return 0, nil
+}
+
+// matterCommits resolves a sha as written to its full matter.js commit,
+// "" for none, once per sha.
+func matterCommits(repo *gitRepo) func(string) string {
+	commits := map[string]string{}
+	return func(sha string) string {
+		full, ok := commits[sha]
+		if !ok {
+			full, _ = repo.commit(sha)
+			commits[sha] = full
+		}
+		return full
+	}
 }
 
 // checkServer checks a matterjs-server citation at the first of its own
@@ -362,7 +383,8 @@ type counted struct {
 // harness when it is not a prefix of harness.
 func countMentions(ments []mention, matterCommit func(string) string, pin, harness string) counted {
 	n := counted{harness: harness, chipOff: map[string]int{}}
-	for _, m := range ments {
+	for i := range ments {
+		m := &ments[i]
 		switch m.Kind {
 		case mentionFileOnly:
 			if m.Server {
@@ -414,6 +436,7 @@ type summary struct {
 	bare, bareHard int
 	bareOff        map[string]int // full commit → bound bare parts checked there
 	counted        counted
+	chip           chipSummary
 }
 
 // offPinCount is the number of line citations checked at a matter.js
@@ -526,6 +549,10 @@ func writeArtefacts(dir string, s summary) error {
 	row("**Drift**", len(s.drift))
 	writeOffPin(&b, s)
 	writeCounted(&b, s)
+	writeChipSummary(&b, s.chip)
+	if err := writeChip(dir, s.chip); err != nil {
+		return err
+	}
 	if len(s.hard) > 0 {
 		kinds := make([]string, 0, len(s.hardByKind))
 		for k := range s.hardByKind {
