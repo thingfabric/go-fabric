@@ -275,6 +275,14 @@ Taken 2026-12-21 14:30 (coordinator, Opus), each: question → choice; reason; c
   bridge/receive.go:142-144); SU's silent window reopens after a provider status. `identify.go:225, :470,
   :490, :680, :787` stale db91886c lines → the next wave's citation run (with D23). Cost: none.
 
+- **D28** (U3 Q1) the certifiability generator counted a case as passed when a Go-TH port carried it, even
+  with every step skipped (SU/2.2, 2.5 rendered 12 of 12) → a case passes only from a measured pass; the
+  family run ranks first; a fully skipped port is "not run" with its reason. A measurement that cannot fail
+  is no measurement. D-U3-1..6 accepted (TIMESYNC/TSTAT second rows, one ICD variant 10 s/10000 ms, Messages
+  on the default player via the harness, 4.11.provisional a doc row, SU/TLSCERT exclusions dropped, generated
+  block left to the run). Go-TH ports DGSW/3.2, CHANNEL/5.8, DGTHREAD/3.4 added in U3. Cost: some cases move
+  from passed to not run — that is the point.
+
 ## Owner-Entscheidungen
 
 - **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
