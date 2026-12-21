@@ -114,8 +114,11 @@ var (
 )
 
 // The chip citations the summary counts (decision 123): a file of a chip
-// language, with or without a line part, in a sentence that names chip or
-// connectedhomeip. The forms are the cite unit's (review II, phase 6b).
+// language, with or without a line part, bound to connectedhomeip per Go
+// file (certification wave F1): a Go file with a sentence that names chip
+// or connectedhomeip beside such a file binds every such file its prose
+// names (a comment or a string literal), whatever its own sentence says.
+// The forms are the cite unit's (review II, phase 6b).
 var (
 	chipWordRE = regexp.MustCompile(`(?i)\b(chip|connectedhomeip)\b`)
 	chipFileRE = regexp.MustCompile(`(?:[A-Za-z0-9_.@-]+/)*[A-Za-z0-9_@-]+\.(?:cpp|h|hpp|cc|c|mm|py|yaml|gni|gn|zapt|zap|xml|java|kt|sh|txt|json|matter|ipp)(?::\d+(?:[-–]\d+)?)?`)
@@ -172,6 +175,10 @@ type mention struct {
 	// Shas are the sentence's commits, nearest first, as a citation's.
 	Shas   []string
 	Server bool
+	// ByFile is set on a chip citation whose own sentence names neither
+	// chip nor connectedhomeip: the file binds it (chipMentions), and
+	// collect drops it when it names a file of this repository.
+	ByFile bool
 }
 
 // Mention kinds.
@@ -362,7 +369,7 @@ type span struct {
 // references the summary counts beside them.
 func collectFile(file, src string) ([]citation, []mention) {
 	var out []citation
-	var ments []mention
+	var ments, unkeyed []mention
 	for _, seg := range segments(src) {
 		matches := citeMatches(seg.text)
 		paths := filesWithoutLine(seg.text)
@@ -396,9 +403,25 @@ func collectFile(file, src string) ([]citation, []mention) {
 			ments = append(ments, m...)
 			i = j
 		}
-		ments = append(ments, chipMentions(file, seg)...)
+		chip, byFile := chipMentions(file, seg)
+		ments = append(ments, chip...)
+		unkeyed = append(unkeyed, byFile...)
+	}
+	if anyChip(ments) {
+		ments = append(ments, unkeyed...)
 	}
 	return out, ments
+}
+
+// anyChip reports whether ments holds a chip citation its own sentence
+// binds: the evidence that the Go file cites connectedhomeip.
+func anyChip(ments []mention) bool {
+	for _, m := range ments {
+		if m.Kind == mentionChip && !m.ByFile {
+			return true
+		}
+	}
+	return false
 }
 
 // sentenceAt is the sentence of seg around [lo, hi): on a line of code the
@@ -431,10 +454,13 @@ func filesWithoutLine(text string) [][2]int {
 }
 
 // chipMentions returns the chip citations of seg: a file of a chip
-// language, with or without a line part, in a sentence that names chip or
-// connectedhomeip (and not matterjs-server).
-func chipMentions(file string, seg segment) []mention {
-	var out []mention
+// language, with or without a line part. bound are those in a sentence that
+// names chip or connectedhomeip; byFile those in a sentence that names
+// neither, which the Go file binds when it has a bound one (collectFile).
+// A file named on a line of code outside a string literal is no citation
+// of the prose, and a sentence naming matterjs-server cites that tree:
+// neither is bound by the file.
+func chipMentions(file string, seg segment) (bound, byFile []mention) {
 	for _, m := range chipFileRE.FindAllStringIndex(seg.text, -1) {
 		if m[0] > 0 && (isWordByte(seg.text[m[0]-1]) || seg.text[m[0]-1] == '.') {
 			continue
@@ -444,15 +470,26 @@ func chipMentions(file string, seg segment) []mention {
 		}
 		s, e := sentenceAt(seg, m[0], m[1])
 		sentence := seg.text[s:e]
-		if !chipWordRE.MatchString(sentence) || strings.Contains(sentence, serverName) {
+		if strings.Contains(sentence, serverName) {
 			continue
 		}
-		out = append(out, mention{
+		ment := mention{
 			File: file, Line: seg.lines[m[1]-1], Kind: mentionChip, Text: seg.text[m[0]:m[1]],
 			Shas: nearestShas(sentence, m[0]-s, m[1]-s),
-		})
+		}
+		if chipWordRE.MatchString(sentence) {
+			bound = append(bound, ment)
+			continue
+		}
+		if seg.code {
+			if _, _, ok := literalBounds(seg.text, m[0], m[1]); !ok {
+				continue
+			}
+		}
+		ment.ByFile = true
+		byFile = append(byFile, ment)
 	}
-	return out
+	return bound, byFile
 }
 
 // nearestShas returns the commits sentence names, nearest to [lo, hi)
@@ -734,6 +771,7 @@ func lineRange(part string) (lo, hi int) {
 func collect(root string) ([]citation, []mention, error) {
 	var out []citation
 	var ments []mention
+	var repo []string // every file of the walk, slash-separated, relative to root
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -744,6 +782,9 @@ func collect(root string) ([]citation, []mention, error) {
 				return filepath.SkipDir
 			}
 			return nil
+		}
+		if rel, err := filepath.Rel(root, p); err == nil {
+			repo = append(repo, filepath.ToSlash(rel))
 		}
 		if !strings.HasSuffix(p, ".go") {
 			return nil
@@ -761,5 +802,42 @@ func collect(root string) ([]citation, []mention, error) {
 		ments = append(ments, m...)
 		return nil
 	})
-	return out, ments, err
+	if err != nil {
+		return out, ments, err
+	}
+	return out, dropRepoFiles(root, repo, ments), nil
 }
+
+// dropRepoFiles drops the chip citations the Go file binds (ByFile) that
+// name a file of this repository: the path, without its line part, exists
+// under root or under the citing file's directory, or is the tail of a
+// path the walk saw. A file the sentence binds to chip by name stays as it
+// was.
+func dropRepoFiles(root string, repo []string, ments []mention) []mention {
+	out := ments[:0]
+	for _, m := range ments {
+		if m.ByFile && isRepoFile(root, repo, m.File, m.Text) {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func isRepoFile(root string, repo []string, citing, text string) bool {
+	p := strings.TrimPrefix(lineSuffixRE.ReplaceAllString(text, ""), "./")
+	for _, cand := range []string{p, path.Join(path.Dir(citing), p)} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(cand))); err == nil {
+			return true
+		}
+	}
+	for _, f := range repo {
+		if f == p || strings.HasSuffix(f, "/"+p) {
+			return true
+		}
+	}
+	return false
+}
+
+// lineSuffixRE is a chip citation's line part.
+var lineSuffixRE = regexp.MustCompile(`:\d+(?:[-–]\d+)?$`)

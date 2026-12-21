@@ -62,9 +62,10 @@
 //     sentence names another matter.js commit), the bound bare parts (with
 //     their commits and hard errors, which are not hard errors of the run),
 //     the bare parts after a citation or after no file, which are not read,
-//     and the chip citations — a chip source in a sentence naming chip or
-//     connectedhomeip — whose nearest non-matter.js commit is not the
-//     Makefile's CHIP_TEST_IMAGE_COMMIT.
+//     and the chip citations — a chip source named in a Go file with a
+//     sentence that names chip or connectedhomeip beside one, a file of
+//     this repository excepted — whose nearest non-matter.js commit is not
+//     the Makefile's CHIP_TEST_IMAGE_COMMIT.
 //
 // All git access is plumbing on MATTERJS_DIR (default ../matter.js):
 // rev-parse, ls-tree and one cat-file --batch. The working tree is never
@@ -599,7 +600,7 @@ func writeCounted(b *strings.Builder, s summary) {
 	row("… checked at another matter.js commit", bareOff)
 	row("… with a hard error at the commit it was checked at", s.bareHard)
 	row("A bare line part after a .ts citation or after no file (not checked)", n.bareUnbound)
-	row("A chip citation (a chip source in a sentence naming chip or connectedhomeip)", n.chip)
+	row("A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted)", n.chip)
 	row("… naming a commit that is no matter.js commit", n.chipNamed)
 	if n.harness == "" {
 		fmt.Fprintf(b, "| … at a commit other than the harness commit | not measured: the Makefile names no CHIP_TEST_IMAGE_COMMIT |\n")

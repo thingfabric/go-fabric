@@ -921,7 +921,7 @@ func TestCitecheckOffPinCounts(t *testing.T) {
 		"| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 3 |",
 		"| … checked at another matter.js commit | 3 |",
 		"| … with a hard error at the commit it was checked at | 1 |",
-		"| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 2 |",
+		"| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2 |",
 		"| … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 1 |",
 		"| `645b267a` | 1 |",
 		"| **Hard errors** | 0 |",
@@ -1110,3 +1110,51 @@ type nopWriteCloser struct{}
 
 func (nopWriteCloser) Write(p []byte) (int, error) { return len(p), nil }
 func (nopWriteCloser) Close() error                { return nil }
+
+// TestChipBoundPerFile: a Go file that cites connectedhomeip in one
+// sentence binds every chip file its prose names (certification wave F1),
+// also in a sentence without "chip"; a file of this repository, a file on
+// a line of code outside a literal and a file of a Go file without any
+// chip sentence are not bound. The names are spelt in pieces, so the
+// guard does not read them as this file's own.
+func TestChipBoundPerFile(t *testing.T) {
+	const cpp, py, jsn = ".c" + "pp", ".p" + "y", ".js" + "on"
+	root := t.TempDir()
+	files := map[string]string{
+		"a/a.go": "package a\n\n" +
+			"// As connectedhomeip's Bound" + cpp + ":10 at 043d5633.\n\n" +
+			"// The refusal follows Unkeyed" + cpp + ":20-24 at 043d5633.\n\n" +
+			"// The vectors are testdata/vectors" + jsn + ", ours.\n\n" +
+			"var x = m.Load(\"Lit" + py + "\") + Code" + py + "\n",
+		"a/testdata/vectors" + jsn: "{}",
+		"b/b.go":                   "package b\n\n// The refusal follows Other" + cpp + ":5.\n",
+	}
+	for name, body := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, ments, err := collect(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range ments {
+		if m.Kind == mentionChip {
+			got = append(got, fmt.Sprintf("%s:%d %s %v byFile=%v", m.File, m.Line, m.Text, m.Shas, m.ByFile))
+		}
+	}
+	sort.Strings(got)
+	want := []string{
+		"a/a.go:3 Bound" + cpp + ":10 [043d5633] byFile=false",
+		"a/a.go:5 Unkeyed" + cpp + ":20-24 [043d5633] byFile=true",
+		"a/a.go:9 Lit" + py + " [] byFile=true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("chip citations:\n got %q\nwant %q", got, want)
+	}
+}
