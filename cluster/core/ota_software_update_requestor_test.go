@@ -168,7 +168,12 @@ type fakeProvider struct {
 	answer func(n int) (provdef.QueryImageResponse, error)
 	// apply returns the ApplyUpdateResponse for request n.
 	apply func(n int) provdef.ApplyUpdateResponse
-	image []byte
+	// applyErr, when set, fails ApplyUpdateRequest n with its error.
+	applyErr func(n int) error
+	// openErr, when set, fails the opening of transfer n's exchange with
+	// its error — a provider the transport no longer reaches.
+	openErr func(n int) error
+	image   []byte
 	// bdxFail, when set, answers each ReceiveInit with this BDX status.
 	bdxFail     bdx.StatusCode
 	transfers   int
@@ -222,6 +227,11 @@ func (p *fakeProvider) Invoke(_ context.Context, endpoint datatype.EndpointNumbe
 		return nodeOf(p.t, resp), nil
 	case provdef.CmdApplyUpdateRequest:
 		p.applies = append(p.applies, fields.(provdef.ApplyUpdateRequestRequest)) //nolint:forcetypeassert // test
+		if p.applyErr != nil {
+			if err := p.applyErr(len(p.applies) - 1); err != nil {
+				return nil, err
+			}
+		}
 		return nodeOf(p.t, p.apply(len(p.applies)-1)), nil
 	case provdef.CmdNotifyUpdateApplied:
 		p.notify = append(p.notify, fields.(provdef.NotifyUpdateAppliedRequest)) //nolint:forcetypeassert // test
@@ -258,7 +268,14 @@ func (p *fakeProvider) OpenExchange(context.Context) (bdx.Exchange, error) {
 	p.mu.Lock()
 	p.transfers++
 	image, fail := p.image, p.bdxFail
+	var openErr error
+	if p.openErr != nil {
+		openErr = p.openErr(p.transfers - 1)
+	}
 	p.mu.Unlock()
+	if openErr != nil {
+		return nil, openErr
+	}
 	go serveImage(prov, image, fail)
 	return req, nil
 }
@@ -1010,8 +1027,13 @@ func TestOTARequestor_ApplyFailure(t *testing.T) {
 	}
 }
 
-// TestOTARequestor_FileAlreadyDownloaded: a valid newer file is applied
-// without asking a provider; an invalid one is deleted (:591-610).
+// TestOTARequestor_FileAlreadyDownloaded: a file left in the download
+// location is never applied without the provider's Proceed. matter.js
+// applies a valid newer file without asking a provider (:600-618 at
+// effbe2151); this requestor drops it and asks again
+// (BD-Matter-OTARequestor-NoApplyWithoutProceed): with an update available
+// it is downloaded anew and applied after Proceed, and with none the file
+// is gone and nothing is applied. An invalid file is deleted either way.
 func TestOTARequestor_FileAlreadyDownloaded(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1020,8 +1042,21 @@ func TestOTARequestor_FileAlreadyDownloaded(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.r.performUpdateQuery(context.Background())
-	if len(h.provider.queries) != 0 || len(h.applier.applied) != 1 || h.r.inProgress.Location != nil {
-		t.Fatalf("queries %d applied %v", len(h.provider.queries), h.applier.applied)
+	if len(h.provider.queries) != 1 || h.provider.transfers != 1 || len(h.provider.applies) != 1 ||
+		len(h.applier.applied) != 1 || h.r.inProgress.Location == nil {
+		t.Fatalf("queries %d transfers %d applies %d applied %v", len(h.provider.queries), h.provider.transfers, len(h.provider.applies), h.applier.applied)
+	}
+	h3 := newOtaHarness(t, nil)
+	h3.addActive(t)
+	if err := os.WriteFile(h3.r.downloadPath(), h3.image(2), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h3.provider.answer = func(int) (provdef.QueryImageResponse, error) {
+		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
+	}
+	h3.r.performUpdateQuery(context.Background())
+	if _, err := os.Stat(h3.r.downloadPath()); !os.IsNotExist(err) || len(h3.applier.applied) != 0 {
+		t.Fatalf("leftover image kept or applied: %v, applied %v", err, h3.applier.applied)
 	}
 	h2 := newOtaHarness(t, nil)
 	h2.addActive(t)
