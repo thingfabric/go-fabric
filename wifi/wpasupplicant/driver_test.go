@@ -285,8 +285,9 @@ func TestConnect(t *testing.T) {
 	}
 }
 
-// TestConnectCompletedNeedsAssociating: a "completed" without an
-// "associating" before it is no verdict; the one after it is.
+// TestConnectCompletedNeedsAssociating: a "completed" signalled without
+// an association state before it is no verdict (it may be the previous
+// network's, delivered late); the one after it is.
 func TestConnectCompletedNeedsAssociating(t *testing.T) {
 	t.Parallel()
 	b := newFakeBus()
@@ -444,6 +445,71 @@ func TestConnectFailureStatus(t *testing.T) {
 			status, debug, errValue := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential))
 			if status != tc.status || errValue != tc.errValue {
 				t.Errorf("ConnectNetwork = %d %q %d, want %d with errorValue %d", status, debug, errValue, tc.status, tc.errValue)
+			}
+		})
+	}
+}
+
+// TestConnectAssociationStates: each of the states connectedhomeip at
+// 043d5633 counts as the start of an association, seen as the first one
+// (wpa_supplicant batches State changes), starts the attempt: a
+// "disconnected" after it is the disconnect's status, a timeout after it
+// OtherConnectionFailure, a "completed" after it Success.
+func TestConnectAssociationStates(t *testing.T) {
+	t.Parallel()
+	for _, first := range []string{"authenticating", "associating", "4way_handshake", "group_handshake", "associated"} {
+		for _, tc := range []struct {
+			end    string // "" stalls until the timeout
+			status uint8
+		}{
+			{stateDisconnected, statusAuthFailure},
+			{"", statusOtherFailure},
+			{stateCompleted, statusSuccess},
+		} {
+			t.Run(first+"/"+tc.end, func(t *testing.T) {
+				t.Parallel()
+				b := newFakeBus()
+				b.props["DisconnectReason"] = dbus.MakeVariant(int32(23))
+				b.onSelect = func(b *fakeBus, _ int) {
+					b.setStateLocked(first)
+					if tc.end != "" {
+						b.setStateLocked(tc.end)
+					}
+				}
+				d, _ := startDriver(t, b, Options{ConnectTimeout: 50 * time.Millisecond})
+				if status, debug, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != tc.status {
+					t.Errorf("ConnectNetwork = %d %q, want %d", status, debug, tc.status)
+				}
+			})
+		}
+	}
+}
+
+// TestConnectStateAtTheBound: at the join's bound the interface's State
+// is read once — "completed" is Success, as connectedhomeip's
+// OnWiFiConnectTimeout reports a station connected by then; a "completed"
+// signalled without an association before it whose State no longer reads
+// so is not.
+func TestConnectStateAtTheBound(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		live   string
+		status uint8
+	}{
+		{"completed", stateCompleted, statusSuccess},
+		{"stale completed", "scanning", statusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := newFakeBus()
+			b.onSelect = func(b *fakeBus, _ int) {
+				b.setStateLocked(stateCompleted)
+				b.props["State"] = dbus.MakeVariant(tc.live)
+			}
+			d, _ := startDriver(t, b, Options{ConnectTimeout: 50 * time.Millisecond})
+			if status, debug, _ := d.ConnectNetwork(t.Context(), []byte("lab"), []byte(testCredential)); status != tc.status {
+				t.Errorf("ConnectNetwork = %d %q, want %d", status, debug, tc.status)
 			}
 		})
 	}

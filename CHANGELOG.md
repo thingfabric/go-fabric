@@ -30,6 +30,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- NetworkCommissioning (Wi-Fi) advertises ConnectMaxTimeSeconds 30 by default (was 20), and `wifi/wpasupplicant`'s `DefaultConnectTimeout` is 30 s (was 20 s): connectedhomeip's Linux driver advertises and enforces 30 s at the harness commit. A host that sets `ConnectMaxTimeSeconds` or `Options.ConnectTimeout` keeps its value.
 - Certification harness: the chip-tool and CSA case harness runs at connectedhomeip `043d5633` (was `6170af84`); the harness image (`CHIP_TEST_IMAGE`) is `sha256:b29ace8e…`, on matter.js's base image `sha256:85ca8edc…`. `docs/certifiability.md` and the recorded golden come from that commit's cases.
 - `examples/reference-controller`: `bind --to <node>/<endpoint>[/<Cluster>]` goes through `Controller.Links()`: the grant is written before the Binding, added to the source's existing entry instead of a new entry per bind, refused before any write when the target's ACL is full, and withdrawn again (with the source's list restored) when the Binding write fails. A target on the source's own node is bound as before, now without the ACL entry naming the node itself (the source dispatches it locally); `bind --group` is unchanged.
 - `endpoint`: the device's ACL covering rule (subjects, targets, privileges) moved into `internal/aclrule`, which the controller's link operation shares; behaviour unchanged.
@@ -65,7 +66,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
-- `wifi/wpasupplicant`: a failed join reports its NetworkingStatus (and so LastNetworkingStatus) as connectedhomeip's Linux driver does: NetworkNotFound when the connect timed out before wpa_supplicant began to associate, AuthFailure for a disconnect with reason 2, 3, 15, 16 or 23, OtherConnectionFailure for any other disconnect or a timeout after association began; it reported UnknownError for each (TC-CNET-4.23). A join whose context is cancelled stays UnknownError.
+- `wifi/wpasupplicant`: a failed join reports its NetworkingStatus (and so LastNetworkingStatus) as connectedhomeip's Linux driver does: NetworkNotFound when the connect timed out before wpa_supplicant began to associate, AuthFailure for a disconnect with reason 2, 3, 15, 16 or 23, OtherConnectionFailure for any other disconnect or a timeout after association began; it reported UnknownError for each (TC-CNET-4.23). A join whose context is cancelled stays UnknownError. Any of the states authenticating, associating, 4way_handshake, group_handshake and associated now starts a join's association (only associating did), and a join whose State reads completed when its bound expires is Success.
 - `controller/link`: `PlanRemoval` dropped no grant at all, and `Evaluate` reported no `Orphan`, while any other link of the source toward the same node was `Missing`; a drop is now judged per pair against the coverage before it — refused only when it uncovers a link that was covered, so a grant a covered link rests on still stays.
 - FanControl's default Step (no host `Stepper`): an Increase from SpeedSetting 0 without LowestOff goes to 1; it went to 2 (TC-FAN-3.5.provisional).
 - The OTA provider lets a requestor read only the image it was offered and releases the BDX scope when the attempt ends; a query cancels a transfer left without an attempt.
