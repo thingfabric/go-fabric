@@ -190,9 +190,10 @@ cost of reversing.)
 
 ## Owner-Entscheidungen
 
-- **W1, 2026-12-21:** the specification is available locally — `/Users/markus/Documents/GitHub/go-fabric/spec/`
-  (Matter 1.6.1 Core, Application Cluster, Device Library, Standard Namespaces; PDFs). Excluded from git by
-  `.git/info/exclude` (`/spec/`); never committed, never quoted beyond the section number and a short phrase in
+- **W1, 2026-12-21:** the specification is available locally — `../matter-spec/` (the owner's private Forgejo
+  repository `SukramJ/matter-spec` on homer, checked out beside go-fabric; Matter 1.6.1 Core, Application Cluster,
+  Device Library, Standard Namespaces; PDFs). Never inside this repository (a copy in `spec/` is excluded by
+  `.git/info/exclude`); never committed here, never quoted beyond the section number and a short phrase in
   the repo (CSA licence). U0(f): Fable reads the OTA Requestor sections (SU/2.2, SU/2.5) and TLS Certificate
   Management's list attributes (TLSCERT/2.2, 2.9) for the ADR 0037 verdict; W1b per instance only if a
   Mandatory requirement is found.
