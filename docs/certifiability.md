@@ -271,7 +271,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC | 34 | 20 | 0 | 0 | 0 | 3 | 11 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
-| TIMESYNCFULL | 14 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
+| TIMESYNCFULL | 14 | 13 | 0 | 1 | 0 | 0 | 0 | 0 |
 | DLOG | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ICDM | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ICDB | 9 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -322,7 +322,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DEMM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSE | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSEM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| FAN | 13 | 9 | 0 | 0 | 0 | 3 | 0 | 0 |
+| FAN | 13 | 9 | 0 | 1 | 0 | 3 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
 | I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -334,7 +334,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | OCC | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ILL | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | PRS | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| ACS | 4 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ACS | 4 | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
 | WIFINM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | OO | 8 | 5 | 0 | 0 | 0 | 1 | 2 | 0 |
 | OPSTATE | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -380,7 +380,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | MESS | 4 | 0 | 0 | 0 | 0 | 4 | 0 | 0 |
 | TLSCERT | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TLSCLIENT | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WEBRTCP | 19 | 8 | 0 | 0 | 0 | 7 | 3 | 0 |
+| WEBRTCP | 19 | 8 | 0 | 1 | 0 | 7 | 3 | 0 |
 | WebRTCP | 13 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSM | 21 | 21 | 0 | 0 | 0 | 0 | 0 | 0 |
 | AVSUM | 9 | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -393,13 +393,14 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **909** | **658** | **0** | **0** | **0** | **134** | **106** | **0** |
+| **all** | **909** | **658** | **0** | **3** | **0** | **134** | **107** | **0** |
 
 ### Cases not run
 
 | Case | Class | Reason |
 | --- | --- | --- |
 | ACL/2.11 | (b) not supported | not applicable: the case's PICS `ACL.S.F01` is false for the reference DUT |
+| ACS/2.1 | (c) harness | TC-ACS-2.1 step 9 reads ObjectCount when the attribute is served and requires it to be at least 1 (TC_ACS_2_1.py:301-309 at 043d5633), on a sensor no step has counted anything on: the case's CI pipe commands set the supported and detected contexts only (:106-131). chip's CI sensor does not serve ObjectCount (LoggingAmbientContextSensor.cpp:31-36 enables no optional attribute; AmbientContextSensingCluster.h:76), so the step never runs there; the daemon serves it at the cluster's start value 0, chip's too (AmbientContextSensingCluster.cpp:110), and TC-ACS-3.3 sets it through the pipe and passes |
 | ACT/2.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | ACT/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | ALOGIN/12.3 | (b) not supported | not applicable: the case's PICS `ALOGIN.S & ALOGIN.S.F00` is false for the reference DUT |
@@ -542,6 +543,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | EEM/2.5 | (b) not supported | not applicable: the case's PICS `EEM.S & EEM.S.F03 & EEM.S.F01` is false for the reference DUT |
 | FAN/2.4 | (b) not supported | not applicable: the case's PICS `FAN.S.F03` is false for the reference DUT |
 | FAN/2.5 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
+| FAN/3.5 | not ported yet | run pending: step 2d expects PercentCurrent to follow a written PercentSetting (TC_FAN_3_5.py:106-121 at 043d5633); in run 50838531641 the case ran on the ceiling fan, whose OnOff, off at the start, held the currents at zero, and it now runs on the air purifier's fan, which has no OnOff, as chip's fan-no-onoff device (:24-25). `TestPurifierFanFollowsTheSetting` (examples/reference-bridge) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | FAN/3.6 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
 | FLW/2.2 | (c) harness | TC-FLW-2.2 has an operator change the measured value between two reads (a UserPrompt under FLW.M.FlowChange); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
 | G/2.2 | (c) harness | TC-G-2.2 step 7a (the Groups revision 4 path) writes MaxGroupsPerFabric+1 GroupKeyMap entries and expects Success; chip's own GroupDataProviderImpl::SetGroupKeyAt refuses the entry beyond MaxGroupsPerFabric at the image commit (src/credentials/GroupDataProviderImpl.cpp:1492, CHIP_ERROR_INVALID_LIST_LENGTH), as does matter.js GroupKeyManagementServer #validateGroupKeyMap (ResourceExhausted) and this module |
@@ -621,11 +623,13 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TIMESYNC/2.7 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.8 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
 | TIMESYNC/2.9 | (b) not supported | not applicable: the case's PICS `TIMESYNC.S.F00` is false for the reference DUT |
+| TIMESYNCFULL/2.4 | not ported yet | run pending: step 16 sends SetTimeZone with three entries and expects RESOURCE_EXHAUSTED (TC_TIMESYNC_2_4.py:154-162 at 043d5633); in run 50838531641 the generated decoder refused the list with CONSTRAINT_ERROR (the field's "1 to 2"), and the field is now relaxed for the server, which answers RESOURCE_EXHAUSTED as chip's SetTimeZone and HandleSetTimeZone do (TimeSynchronizationCluster.cpp:621-634, :1164-1179 at 043d5633). `TestTimeSyncSetTimeZoneThreeEntriesDecode` (cluster/core) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | TMP/2.2 | (c) harness | TC-TMP-2.2 has an operator change the measured value between two reads (a UserPrompt under TMP.M.ManuallyControlled); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
 | TSTAT/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
 | TSTAT/4.5 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F07` is false for the reference DUT |
 | TSTATMSCH/3.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | TSTATMSCH/4.4 | (b) not supported | not applicable: the case's PICS `TSTAT.S & TSTAT.S.F0b` is false for the reference DUT |
+| WEBRTCP/2.11 | not ported yet | run pending: step 3 waits 30 s for the camera's Offer command after SolicitOffer (TC_WEBRTCP_2_11.py:149-163 at 043d5633), which chip's camera-app always creates (webrtc-provider-manager.cpp:323-339 at 043d5633); in run 50838531641 the --camera-sim camera sent none, and it now sends a synthetic offer (examples/reference-bridge/camera_webrtc.go offerSolicited). `TestCameraSimSolicitOfferSendsOffer` (examples/reference-bridge) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | WEBRTCP/2.17 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C02.Rsp & WEBRTCP.S.C03.Tx & WEBRTCR.C.C01.Tx & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.18 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
 | WEBRTCP/2.19 | (b) not supported | not applicable: the case's PICS `WEBRTCP.S & WEBRTCP.S.C00.Rsp & WEBRTCP.S.C01.Tx & WEBRTCR.S.C04.Rsp & WEBRTCP.S.C06.Rsp & AVSM.S & AVSM.S.F00 & AVSM.S.F01` is false for the reference DUT |
