@@ -442,7 +442,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:a22ed731e3fa28eb380ca1
 | CLDIM/6.2 | (b) not supported | not applicable: the case's PICS `CLDIM.S & CLDIM.S.F00 & CLDIM.S.C03.Rsp` is false for the reference DUT |
 | CNET/4.1 | (b) not supported | not applicable: the case's PICS `CNET.S.F00` is false for the reference DUT |
 | CNET/4.10 | (b) not supported | not applicable: the case's PICS `CNET.S & CNET.S.F01` is false for the reference DUT |
-| CNET/4.11 | (b) not supported | TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case has no PICS gate; the Wi-Fi composition's row is CNETWIFI/4.11, (c) harness (two real access points) |
+| CNET/4.11 | (b) not supported | TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0). At chip 6170af84 the case was Python without a PICS gate; at 043d5633 it is Test_TC_CNET_4_11.yaml with the PICS CNET.S.F00, and the Python case is 4.11.provisional |
 | CNET/4.12 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
 | CNET/4.13 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | CNET/4.14 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -461,7 +461,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:a22ed731e3fa28eb380ca1
 | CNET/4.6 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
 | CNET/4.9 | (b) not supported | not applicable: the case's PICS `CNET.S.F00` is false for the reference DUT |
 | CNETWIFI/4.10 | (b) not supported | not applicable: the case's PICS `CNET.S & CNET.S.F01` is false for the reference DUT |
-| CNETWIFI/4.11 | (c) harness | TC-CNET-4.11 moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch |
+| CNETWIFI/4.11 | (c) harness | TC-CNET-4.11 at chip 6170af84 (Python) moved the DUT between two real access points and switched the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch. At 043d5633 that case is 4.11.provisional and 4.11 is Test_TC_CNET_4_11.yaml, not yet read for this row (unverified that it needs the second access point too) |
 | CNETWIFI/4.12 | (b) not supported | not applicable: the case's PICS `CNET.S.F01` is false for the reference DUT |
 | CNETWIFI/4.13 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | CNETWIFI/4.14 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -829,10 +829,13 @@ TestChipPythonCasesCovered, `make chipcases-check`). They are counted in no colu
 
 | Case | Class | Reason |
 | --- | --- | --- |
-| DD/1.5 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296) |
-| DD/3.23 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296) |
-| DD/3.24 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296) |
-| IDM/10.7 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296) |
+| DD/1.5 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| DD/3.23 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| DD/3.24 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| DD/3.25 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| DD/3.26 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| DD/3.27 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
+| IDM/10.7 | (c) harness | not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case |
 
 ### Cases that pass with a recorded gap
 
@@ -860,7 +863,7 @@ whose family is not in that list is "not yet run", not "not supported".
 | SC_TC (PASE over Thread MeshCoP, `TC_SC_TC_*.py`), the Thread cases of DD and SC | the device side has no Thread radio | (d) out of scope |
 | commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi since milestone 7 (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
-| TSTAT 4.5 (MatterScheduleConfiguration) | the module serves MSCH when the host declares the feature (matter.js released it, #5044) and the reference daemon serves it with `--thermostat-schedules`, but `TC_TSTAT_4_5.py` is absent at the harness commit `6170af84` (present in connectedhomeip from 2026-10-23); lifting `CHIP_TEST_IMAGE` is a separate owner decision | (c) not yet run |
+| TSTAT 4.5 (MatterScheduleConfiguration) | the module serves MSCH when the host declares the feature (matter.js released it, #5044) and the reference daemon serves it with `--thermostat-schedules`. `TC_TSTAT_4_5.py` is at the harness commit since `043d5633`; the TSTAT family runs it against the default composition, which declares no MSCH (`TSTAT.S.F07=0`), so its schedule steps skip; no family row runs it against `--thermostat-schedules` yet | (c) not yet run |
 | ACS, WIFINM | the module serves AmbientContextSensing (`cluster/sensing`, wave 26-C, a host server only: no device type at the pin lists it, `BD-chip-AmbientContextSensing-RulesInServer`) and WiFiNetworkManagement (`cluster/netinfra`, wave 26-B), but the reference daemon composes neither and the harness does not run their families | (c) not yet run |
 | CCTRL | the module serves CommissionerControl (`node.Config.CommissionerControl`, ADR 0020 stage 6), but the reference daemon mounts none, and chip runs the cases against its fabric-sync bridge (`TC_CCTRL_2_1.py` CI arguments: `app: examples/fabric-admin/scripts/fabric-sync-app.py`) | (c) not yet run |
 | AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `db021da0` (`parity/schema.json`; no `packages/model/src/standard/elements/<name>.element.ts` at the pin): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
@@ -890,6 +893,40 @@ PushAvStreamTransport and LaundryWasherControls judge the fields concerned
 themselves (`script/clustergen/relaxed.go`) — and the five cases, which
 stood as not ported yet with their run pending until that run, are cases
 of the table above with their step counts.
+
+The harness commit is connectedhomeip `043d5633` (`CHIP_TEST_IMAGE_COMMIT`,
+lifted from `6170af84` with the CHIP image of matter.js `effbe2151`). Until
+the first family run at that commit rewrites the golden file, the status
+block above is the `6170af84` run, and `make chipcases-check` names the
+Python cases the commit adds that the golden file does not list yet. The
+commit adds 15 Python case ids; their status as read from the case files and
+the committed PICS, not yet from a run:
+
+| Case | Expected | Why |
+| --- | --- | --- |
+| CNET/4.11.provisional | not applicable; `CNETWIFI`: (c) harness | the Python TC-CNET-4.11 renamed (`CNET.S.F00`); with `--wifi-sim` it needs a second real access point |
+| CNET/4.12.provisional | not applicable | the Python TC-CNET-4.12 renamed, Thread (`CNET.S.F01`) |
+| CNET/4.28 | not applicable | Wi-Fi per-device credentials (`CNET.S.F03`) |
+| CNET/4.30 | not applicable | the DUT as a commissioner (`CNET.C.F00`, `CNET.C.F03`) |
+| DD/1.11 | not applicable | the DUT as a commissioner (`MCORE.DD.CTRL_CONCATENATED_QR_CODE_1`); a manual YAML case before |
+| DD/3.25, 3.26, 3.27 | absent | NFC commissioning: the files import `matter.testing.nfc`, as DD/3.23 and 3.24 do ("Cases the family run never reaches") |
+| DGSW/2.3 | not applicable | watermarks (`DGSW.S.F00`); a manual YAML case before |
+| DGWIFI/2.2 | runs | a manual YAML case before; its event steps 3-5 skip (`DGWIFI.S.E00`-`E02` false) |
+| DLOG/2.1 | runs | a manual YAML case before; the first automated DLOG case, run without the three TH log-file arguments chip's CI passes (family table `dropArgs`) |
+| FAN/3.5.provisional | runs | the Step command with report-based checks; FAN/3.5 stays beside it |
+| TSTAT/2.3 | not applicable | AutoMode deadband (`TSTAT.S.F05`) |
+| TSTAT/4.5 | runs | without MSCH (`TSTAT.S.F07=0`) its schedule steps skip |
+| ZONEMGMT/2.5 | not applicable | remote zones (`ZONEMGMT.S.F04`) |
+
+It removes three: CNET/4.11 and 4.12 as Python ids (the `.provisional` ones
+above; 4.11 and 4.12 are YAML cases again, 4.11 gated on `CNET.S.F00`, 4.12
+with every step disabled) and SU/2.7, merged into `TC_SU_2_2.py`, whose
+11 steps now carry 2.7's expectations; the Go-TH SU/2.7 after matter.js
+stays. A `.provisional` id is chip's case file name with the suffix
+`_provisional`; the descriptor generator files it under that case name
+(`4.11.provisional`), as it files `.Simulated`, and the harness runs and
+classifies it like any other case, without a class of its own; matter.js
+leaves its one out (`test/core/CNET.test.ts:13`).
 
 CGEN runs twice as well (phase 38). The `CGEN` row is the default
 composition, which serves no terms and conditions, so TC-CGEN-2.5 to 2.11

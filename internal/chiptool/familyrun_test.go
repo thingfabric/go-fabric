@@ -609,6 +609,26 @@ elif new not in s:
 	}
 }
 
+// dropScriptArgs removes a case's dropped descriptor arguments
+// (family.dropArgs) and fails the case when one does not occur: the row
+// then no longer describes the case.
+func dropScriptArgs(t *testing.T, id string, args []string, drop []droppedArg) []string {
+	t.Helper()
+	out := slices.Clone(args)
+	for _, d := range drop {
+		i := 0
+		for i < len(out)-1 && (out[i] != d.flag || out[i+1] != d.value) {
+			i++
+		}
+		if i >= len(out)-1 {
+			t.Fatalf("%s: the dropped argument %s %s (%s) is not in the case's descriptor arguments %q", id, d.flag, d.value, d.reason, args)
+		}
+		out = slices.Delete(out, i, i+2)
+		t.Logf("%s runs without %s %s: %s", id, d.flag, d.value, d.reason)
+	}
+	return out
+}
+
 func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, id, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, id, ep)
@@ -633,7 +653,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 		"--app-pipe", filepath.Join(work, "app.fifo"),
 		"--restart-flag-file", filepath.Join(work, "restart.flag"),
 	}
-	for _, a := range scriptArgs(c.Args, br.info) {
+	for _, a := range scriptArgs(dropScriptArgs(t, id, c.Args, fam.dropArgs[c.Name]), br.info) {
 		// PIXIT.ACE.APPENDPOINT names the all-clusters app's application
 		// endpoint (1); here that is the first bridged light, or the
 		// case's own endpoint when it targets an application cluster.

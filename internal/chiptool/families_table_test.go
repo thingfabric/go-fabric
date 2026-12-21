@@ -107,6 +107,13 @@ type edit struct {
 	reason   string
 }
 
+// droppedArg is one descriptor argument a case runs without
+// (family.dropArgs).
+type droppedArg struct {
+	flag, value string
+	reason      string
+}
+
 // family is one matter.js-style family declaration.
 type family struct {
 	name string
@@ -138,6 +145,12 @@ type family struct {
 	args map[string][]string
 	// edits patch a case file before it runs.
 	edits map[string][]edit
+	// dropArgs are descriptor script arguments a case does not get: each
+	// a flag and its value as the descriptor gives them, which must occur
+	// in the case's arguments, or the run fails (as an edit's old must).
+	// For an argument that points the TH at a resource of chip's CI app
+	// the daemon does not share; the reason says which.
+	dropArgs map[string][]droppedArg //nolint:unused // read by the chiptool-tagged runner (familyrun_test.go)
 	// picsEdits patch a case's descriptor PICS expression, the one the
 	// runner decides applicability with (skipNotApplicable), for a case
 	// whose own gate names a code no PICS defines; the matching file edit
@@ -299,16 +312,22 @@ type recordedFailure struct {
 // expect a bridged light's start-up attribute applied.
 const startUpOnBridged = "the case reboots the DUT and expects the light's StartUpOnOff / StartUpColorTemperatureMireds applied; matter.js applies the start-up attributes only on an endpoint no Aggregator owns (OnOffServer.ts and ColorControlServer.ts initialize: !endpoint.ownerOfType(AggregatorEndpoint)) — a bridge restart is not the bridged device's power cycle — and every light here is bridged"
 
-// The causes of the absent entries (family.absent), measured in the harness
-// image (CHIP_TEST_IMAGE, /etc/chip-version 6170af84) on 2026-11-24: the
-// image's /bin/generate-test-descriptor, byte-identical to matter.js
-// 862ad75f's support/chip/support/generate-test-descriptor, imports every
-// src/python_testing/*.py and skips a file whose import raises (:290-296);
-// re-run in the image it writes the shipped /lib/test-descriptor.json and
-// names each skipped file with its error on stderr.
+// The causes of the absent entries (family.absent), measured in the
+// harness image of chip 6170af84 (/etc/chip-version 6170af84) on
+// 2026-11-24: that image's /bin/generate-test-descriptor, byte-identical to
+// matter.js 862ad75f's support/chip/support/generate-test-descriptor,
+// imports every src/python_testing/*.py and skips a file whose import
+// raises (:290-296 at 862ad75f; :282-285 at effbe2151, the matter.js commit
+// of the 043d5633 base image); re-run in the image it writes the shipped
+// /lib/test-descriptor.json and names each skipped file with its error on
+// stderr. In the 043d5633 image the cause is not re-measured, nor is it
+// measured that the image's generator is effbe2151's (the image lift's
+// plan, risk 6): an entry whose case the image's descriptor files after
+// all fails TestChipPythonCasesCovered once the family run's golden file
+// lists it, and the case is then classified from its run.
 const (
 	// absentNoNDEF: the case file imports matter.testing.nfc, which imports ndef (NFC).
-	absentNoNDEF = "not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, which the image's Python lacks (generate-test-descriptor re-run in the image: No module named 'ndef'), and generate-test-descriptor skips a file whose import raises (:290-296)"
+	absentNoNDEF = "not in the harness image's test descriptor, so the family run never reaches it: the case file imports matter.testing.nfc, which imports ndef, and generate-test-descriptor skips a file whose import raises (:290-296 at matter.js 862ad75f). Measured in the chip 6170af84 image (generate-test-descriptor re-run there: No module named 'ndef'); in the 043d5633 image not re-measured — TestChipPythonCasesCovered fails on this row once a family run's golden file lists the case"
 )
 
 // Device types of the reference daemon's bridged endpoints
@@ -514,13 +533,23 @@ var chipFamilies = []family{
 		// The Wi-Fi cases the descriptor gates on CNET.S.F00 are not
 		// applicable through the PICS; these carry no gate at all. matter.js
 		// cuts the set differently (test/core/CNET.test.ts:8-31): it leaves
-		// out only 4.23 and 4.11.provisional, its CHIP commit's name for
-		// 4.11, and runs 4.1, 4.9, 4.15, 4.16, 4.25, 4.26, 4.27 and 4.29
-		// with --endpoint 0, where they skip themselves. This run is the
-		// Ethernet composition, which declares no Wi-Fi feature; the Wi-Fi
+		// out only 4.23 and 4.11.provisional, and runs 4.1, 4.9, 4.15, 4.16,
+		// 4.25, 4.26, 4.27 and 4.29 with --endpoint 0, where they skip
+		// themselves. At chip 043d5633 the Python TC-CNET-4.11 and 4.12 are
+		// 4.11.provisional and 4.12.provisional (TC_CNET_4_11_provisional.py,
+		// renamed from TC_CNET_4_11.py; gated on CNET.S.F00 and CNET.S.F01),
+		// and 4.11 and 4.12 are YAML cases again (Test_TC_CNET_4_11.yaml,
+		// PICS CNET.S.F00; Test_TC_CNET_4_12.yaml, every step disabled):
+		// all four are not applicable through the PICS here, or manual, and
+		// so are the new 4.28 (CNET.S.F03, per-device credentials) and 4.30
+		// (CNET.C.F00, the DUT as a commissioner). This run is the Ethernet
+		// composition, which declares no Wi-Fi feature; the Wi-Fi
 		// composition runs them as CNETWIFI below.
 		exclude: map[string]gap{
-			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case has no PICS gate; the Wi-Fi composition's row is CNETWIFI/4.11, (c) harness (two real access points)", false},
+			// Until the first family run at 043d5633 records the YAML 4.11
+			// as not applicable (the golden file's case is still the
+			// Python one, which had no gate); remove the row with that run.
+			"4.11": {classNotSupported, "TC-CNET-4.11 verifies Wi-Fi ConnectNetwork; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0). At chip 6170af84 the case was Python without a PICS gate; at 043d5633 it is Test_TC_CNET_4_11.yaml with the PICS CNET.S.F00, and the Python case is 4.11.provisional", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.25, where it skips itself (no per-device credentials)", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies Wi-Fi QueryIdentity (per-device credentials); the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.26, where it skips itself (no per-device credentials)", true},
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself; the Wi-Fi composition runs it as CNETWIFI/4.27, where it skips itself (no per-device credentials)", true},
@@ -555,12 +584,18 @@ var chipFamilies = []family{
 			// chip's Linux driver keeps it: NetworkCommissioningWiFiDriver.cpp
 			// :77-128, :135-167 at the harness pin), so 4.1, 4.4 and 4.9 run;
 			// the simulated driver knows only --wifi-sim-ssid's network.
-			"4.11": {classHarness, "TC-CNET-4.11 moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:498) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi (make chiptool-ble-cases, the image's BLE controller, examples/ble-wifi-light) it stops at step 3 instead: chip's wpa_supplicant mock associates a wrong SSID (matter/testing/linux/wifi.py:415-440), and all-clusters-app-ble fails there too", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies QueryIdentity (per-device credentials); no PDC, the case skips itself", true},
 			"4.27": {classNotSupported, "TC-CNET-4.27 verifies Wi-Fi network client identities (per-device credentials); no PDC, the case skips itself", true},
 			"4.29": {classNotSupported, "TC-CNET-4.29 verifies ConnectNetwork with per-device credentials; no PDC, the case skips itself", true},
+			// 4.11.provisional is the Python TC-CNET-4.11 under its chip
+			// 043d5633 name. The YAML 4.11 beside it (Test_TC_CNET_4_11.yaml,
+			// PICS CNET.S.F00, true here) keeps the Python case's row until
+			// it is read: whether it needs a second access point too is not
+			// verified.
+			"4.11":             {classHarness, "TC-CNET-4.11 at chip 6170af84 (Python) moved the DUT between two real access points and switched the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11.py:1107-1112, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch. At 043d5633 that case is 4.11.provisional and 4.11 is Test_TC_CNET_4_11.yaml, not yet read for this row (unverified that it needs the second access point too)", false},
+			"4.11.provisional": {classHarness, "TC-CNET-4.11.provisional moves the DUT between two real access points and switches the TH host's own Wi-Fi with them (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID/_CREDENTIALS, TC_CNET_4_11_provisional.py:1118-1134 at 043d5633, and its host connect steps); the simulated driver has no second network and the harness host no Wi-Fi to switch", false},
 		},
 		args: map[string][]string{
 			"1.4":  wifiCaseArgs,
@@ -568,13 +603,14 @@ var chipFamilies = []family{
 			"4.3":  wifiCaseArgs,
 			"4.4":  wifiCaseArgs,
 			"4.9":  wifiCaseArgs,
-			"4.11": wifiCaseArgs,
 			"4.15": wifiCaseArgs,
 			"4.23": wifiCaseArgs,
 			"4.25": wifiCaseArgs,
 			"4.26": wifiCaseArgs,
 			"4.27": wifiCaseArgs,
 			"4.29": wifiCaseArgs,
+			// The Python 4.11 under its chip 043d5633 name (excluded above).
+			"4.11.provisional": wifiCaseArgs,
 		},
 	},
 	{
@@ -593,6 +629,11 @@ var chipFamilies = []family{
 			"1.5":  {classHarness, absentNoNDEF, false},
 			"3.23": {classHarness, absentNoNDEF, false},
 			"3.24": {classHarness, absentNoNDEF, false},
+			// New at chip 043d5633, NFC commissioning cases importing
+			// matter.testing.nfc as 3.23 and 3.24 do (TC_DD_3_25.py:25).
+			"3.25": {classHarness, absentNoNDEF, false},
+			"3.26": {classHarness, absentNoNDEF, false},
+			"3.27": {classHarness, absentNoNDEF, false},
 		},
 		// TC_DD_1_16_17.py is a MatterTestUncommissionedDevice case: it
 		// parses the onboarding payload and checks the commissionable
@@ -687,22 +728,55 @@ var chipFamilies = []family{
 	// are mounted; IcdManagement and the OTA Software Update Requestor are
 	// not (examples/reference-bridge/wiring.go buildRootClusters says why),
 	// so the ICDM and SU cases are not applicable through the device's own
-	// PICS. Every DLOG case and the BIND cases are manual in the image's
-	// descriptor; BIND tests the binding client (BIND.C), a role the module
-	// does not take.
+	// PICS. The BIND cases are manual in the image's descriptor; BIND tests
+	// the binding client (BIND.C), a role the module does not take.
 	{name: "TIMESYNC"},
-	{name: "DLOG"},
+	{
+		// TC-DLOG-2.1 is a Python case since chip 043d5633 (TC_DLOG_2_1.py,
+		// the manual YAML before it) and runs in full: DLOG.S and
+		// MCORE.BDX.Initiator are true (testdata/reference-bridge.pics).
+		name: "DLOG",
+		dropArgs: map[string][]droppedArg{
+			// chip's CI starts its app with three log files and hands the TH
+			// the same paths; the TH then writes random content there and
+			// compares the EndUserSupport transfer with it byte for byte
+			// (TC_DLOG_2_1.py:20-45, :167-184, :278-279 at 043d5633). The
+			// daemon serves its own logs and never sees the TH's files;
+			// without the paths the case skips that comparison
+			// (end_user_support_log is None) and checks the rest.
+			"2.1": {
+				{"--string-arg", "end_user_support_log_path:/tmp/dlog_end_user_support.txt", "the TH's EndUserSupport file, which the daemon does not serve"},
+				{"--string-arg", "network_diagnostics_log_path:/tmp/dlog_network_diag.txt", "the TH's NetworkDiagnostics file, which the daemon does not serve"},
+				{"--string-arg", "crash_log_path:/tmp/dlog_crash.txt", "the TH's crash file, which the daemon does not serve"},
+			},
+		},
+	},
 	{name: "ICDM"},
 	// SU and BDX: the software-update requestor cases take chip's OTA
-	// provider app and a staged image (TC_SU_2_2.py:39-41 at the harness
-	// pin: provider_app_path, ota_image, ota_provider_port), which the
+	// provider app and a staged image (TC_SU_2_2.py:39-41 at 6170af84:
+	// provider_app_path, ota_image, ota_provider_port), which the
 	// runner prepares in the container for every case whose descriptor
 	// arguments name them (otaPlumbing), with the case's own --timeout as
 	// budget, and stops the provider and collects its logs after each
 	// (otaCaseTimeout, otaCleanupCommand, otaProviderLogsScript). The
-	// requestor is mounted on the root (brief N); the BDX cases at the pin
+	// requestor is mounted on the root (brief N); the BDX cases at 6170af84
 	// are YAML with every step disabled (Test_TC_BDX_*.yaml), manual in
 	// the descriptor.
+	//
+	// At chip 043d5633 TC_SU_2_7.py is gone, merged into TC_SU_2_2.py:
+	// SU/2.2 grows from 7 steps to 11 (TC_SU_2_2.py:143-200), takes about
+	// 35 minutes (:49; --timeout 3100, :46) and carries 2.7's expectations —
+	// after a cancelled transfer at least 300 s to Idle and a DownloadError
+	// with bytesDownloaded > 0 (:898, :939-948), no VersionApplied before
+	// the update (:1415-1418), then one full update with a restart and
+	// VersionApplied for the new version (:1726-1809). Its new
+	// provider_app_pipe / provider_app_pipe_out arguments (:44-45) are the
+	// FIFOs of the TH's provider, which step 8 starts with them
+	// (:1293-1303) and which creates both itself
+	// (examples/ota-provider-app/linux/main.cpp:423-430); otaArgs passes
+	// them on. No recorded failure: a
+	// recordedFailure is the output and step count of a run, and SU/2.2 has
+	// not run at 043d5633 — the family run classifies it.
 	{
 		name: "SU",
 		edits: map[string][]edit{
@@ -721,11 +795,11 @@ var chipFamilies = []family{
 			// 38149548973: report at 15:21:57.237, Phase C from
 			// 15:21:57.237). The guard ends at the tolerance boundary
 			// instead, so Phase C sees the report; the step's own elapsed
-			// assertion already allows it (TC_SU_2_2.py:864-867,
+			// assertion already allows it (TC_SU_2_2.py:825-828 at 043d5633,
 			// `elapsed_s3 >= min_interval_s3 - tolerance_s3`).
 			"2.2": {
-				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:846-850)"},
-				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:846-850)"},
+				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:792-797 at 043d5633)"},
+				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:792-797 at 043d5633)"},
 			},
 		},
 	},
@@ -743,9 +817,11 @@ var chipFamilies = []family{
 	{name: "DGETH"},
 	// WiFiNetworkDiagnostics on the root, from the daemon's simulated Wi-Fi
 	// link (--wifi, examples/reference-bridge/wifi.go; brief AM), which the
-	// suite starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is
-	// manual in the descriptor (every step `disabled: true`); 3.2 is the
-	// DUT-as-client case (DGWIFI.C, false in testdata/reference-bridge.pics).
+	// suite starts every daemon with (startBridgeWith). TC-DGWIFI-2.2 is a
+	// Python case since chip 043d5633 (TC_DGWIFI_2_2.py, the manual YAML
+	// before it); its event steps 3-5 are gated on DGWIFI.S.E00-E02, which
+	// the daemon declares false, so they skip. 3.2 is the DUT-as-client
+	// case (DGWIFI.C, false in testdata/reference-bridge.pics).
 	{name: "DGWIFI"},
 	// The node clusters of brief J. Actions is on the Aggregator
 	// (examples/reference-bridge/fleet_node.go); every step of
@@ -907,20 +983,10 @@ var chipFamilies = []family{
 		endpoints: map[string]uint32{"2.6": dtStateForecastEsa, "2.8": dtStateForecastEsa},
 	},
 	{name: "DEMM", deviceType: dtDeviceEnergyManagement},
-	{
-		name: "EEVSE", deviceType: dtEnergyEvse,
-		edits: map[string][]edit{
-			// Step 9 writes UserMaximumChargeCurrent to endpoint 1
-			// (TC_EEVSE_2_2.py:298 at the harness pin) — the EVSE endpoint
-			// of the energy-management app the case was written against
-			// (its header runs with --endpoint 1, :35) — while every
-			// other step uses --endpoint. On this daemon endpoint 1 is the
-			// first bridged light, so the write lands on an endpoint
-			// without the cluster (UNSUPPORTED_CLUSTER). matter.js's
-			// chip-testing does not run the EEVSE family.
-			"2.2": {{"self.write_user_max_charge(1, user_max_charge_current)", "self.write_user_max_charge(self.get_endpoint(), user_max_charge_current)", "TC-EEVSE-2.2 step 9 hard-codes endpoint 1 for the UserMaximumChargeCurrent write (TC_EEVSE_2_2.py:298); the case's own endpoint is the EVSE"}},
-		},
-	},
+	// TC-EEVSE-2.2 step 9 wrote to endpoint 1 until chip 713685f93cf
+	// (#75797) made it the case's own endpoint (TC_EEVSE_2_2.py:297 at
+	// 043d5633); the edit that patched it here went with the image lift.
+	{name: "EEVSE", deviceType: dtEnergyEvse},
 	{name: "EEVSEM", deviceType: dtEnergyEvse},
 	{name: "FAN", deviceType: dtFan},
 	{name: "HEPAFREMON", deviceType: dtAirPurifier},

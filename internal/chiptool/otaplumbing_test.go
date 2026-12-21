@@ -63,7 +63,8 @@ func otaImageCommand(payload, image string) []string {
 
 // The --string-arg values of the SU cases that name the provider app and
 // the staged image (TC_SU_2_2.py:39-40, TC_SU_2_4.py:39,42,
-// TC_SU_2_5.py:40-41, TC_SU_2_7.py:41,44 at the harness pin). Their
+// TC_SU_2_5.py:40-41, TC_SU_2_7.py:41,44 at 6170af84; TC_SU_2_7.py is
+// gone at 043d5633, merged into TC_SU_2_2.py). Their
 // descriptor values are chip CI's environment variables
 // (${OTA_PROVIDER_APP}, ${SU_OTA_REQUESTOR_V2}), which name nothing here.
 const (
