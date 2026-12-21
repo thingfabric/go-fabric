@@ -79,6 +79,12 @@ type chipCase struct {
 	// Python is the interpreter a Python case runs with: "" for the image's
 	// python3, webrtcPython for a case only the WebRTC descriptor files.
 	Python string
+	// UnchosenRuns names the runs of a multi-run case none of whose names
+	// is run<N> (unnumberedRuns): the case's header does not say which run
+	// is the first, so the case has no run's arguments. Its PICS decide
+	// applicability; an applicable one fails (runUnchosen) instead of
+	// running a run the harness guessed.
+	UnchosenRuns []string
 }
 
 // The harness image's Python controller with chip's WebRTC bindings, and
@@ -103,6 +109,9 @@ type descriptorNode struct {
 	Subpath string           `json:"subpath"`
 	Config  map[string]any   `json:"config"`
 	Members []descriptorNode `json:"members"`
+	// unchosen carries a case's UnchosenRuns from unnumberedRuns to
+	// addCase; the descriptor has no such field.
+	unchosen []string
 }
 
 // loadChipCases reads the descriptor out of the image and flattens it to
@@ -190,6 +199,8 @@ func parseChipCases(raw []byte) (map[string][]chipCase, error) {
 							run.PICS = m.PICS
 						}
 						addCase(out, trail[0], run)
+					} else if c, ok := unnumberedRuns(m); ok {
+						addCase(out, trail[0], c)
 					}
 					continue
 				}
@@ -230,6 +241,54 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 	return best, bestN > 0
 }
 
+// unnumberedRuns is the case of a multi-run suite none of whose runs is
+// named run<N>, which firstRun cannot pick from: the runs carry the names
+// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, :42 at
+// chip 043d5633: ml-dsa-44, ml-dsa-65), and the header names no run the
+// first. The case keeps the suite's name and path and no run's arguments
+// (UnchosenRuns). The generator writes every run of a case from one test
+// method's properties and changes only name, app and config per run
+// (matter.js support/chip/support/generate-test-descriptor:393-462 at
+// effbe2151: the properties of the method at :393-438, a member per run
+// at :448-462), so the runs share the case's subpath, PICS and steps; the
+// case takes them only where they agree, and a case whose runs disagree
+// keeps no PICS and so is applicable, which fails it rather than skipping
+// it on one run's expression.
+func unnumberedRuns(suite descriptorNode) (descriptorNode, bool) {
+	if len(suite.Members) == 0 {
+		return descriptorNode{}, false
+	}
+	first := suite.Members[0]
+	c := descriptorNode{Kind: first.Kind, Name: suite.Name, Path: suite.Path, Subpath: first.Subpath, PICS: first.PICS, Members: first.Members}
+	if c.PICS == "" {
+		c.PICS = suite.PICS
+	}
+	for _, run := range suite.Members {
+		c.unchosen = append(c.unchosen, run.Name)
+		if run.Kind != first.Kind || run.Subpath != first.Subpath {
+			c.Subpath = ""
+		}
+		if run.PICS != first.PICS {
+			c.PICS = ""
+		}
+		if !slices.EqualFunc(run.Members, first.Members, func(a, b descriptorNode) bool { return a.Kind == b.Kind && a.Name == b.Name }) {
+			c.Members = nil
+		}
+	}
+	return c, true
+}
+
+// runUnchosen fails an applicable case whose run the header leaves open
+// (chipCase.UnchosenRuns): which run the harness runs is not decided, and
+// running one would measure a guess.
+func runUnchosen(t *testing.T, c chipCase, id string) {
+	t.Helper()
+	if len(c.UnchosenRuns) > 0 {
+		t.Fatalf("%s is applicable, but its runs %q carry no run<N> name and its header names none the first: "+
+			"which run the harness runs is not decided (chipCase.UnchosenRuns)", id, c.UnchosenRuns)
+	}
+}
+
 func addCase(out map[string][]chipCase, fam string, n descriptorNode) {
 	// The descriptor lists a Python file that holds several cases once per
 	// case, and some entries twice; one case id is one case.
@@ -240,7 +299,7 @@ func addCase(out map[string][]chipCase, fam string, n descriptorNode) {
 	}
 	c := chipCase{
 		ID: fam + "/" + n.Name, Family: fam, Name: n.Name, Kind: n.Kind,
-		Path: n.Path, Subpath: n.Subpath, PICS: n.PICS,
+		Path: n.Path, Subpath: n.Subpath, PICS: n.PICS, UnchosenRuns: n.unchosen,
 	}
 	c.Args = descriptorArgs(n.Config["script-args"])
 	c.AppArgs = descriptorArgs(n.Config["app-args"])

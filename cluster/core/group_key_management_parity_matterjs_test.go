@@ -458,8 +458,8 @@ func TestParityMatterJS_FabricGroupsFollowTheCommittedState(t *testing.T) {
 // included), packages/node/src/behaviors/groupcast/GroupcastServer.ts:317,
 // :326 (JoinGroup passes existing?.groupName) and
 // packages/node/src/behaviors/groups/GroupsServer.ts:148 (groupName ?? "")
-// at effbe2151; TC_SC_5_1.py:350-351 at connectedhomeip 043d5633 reads the
-// joined group's name as absent.
+// at effbe2151; TC-SC-5.1 step 12b (TC_SC_5_1.py:350-351 at connectedhomeip
+// 043d5633) reads the joined group's name as absent.
 func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 	t.Parallel()
 	f := newGCFixture(t, 1)

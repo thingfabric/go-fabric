@@ -30,16 +30,21 @@ type pendingRun struct {
 // 82), case id → the unit test that holds the step's answer. The family run
 // runs them; once one passes there, its row leaves the family's exclude.
 //
-// None is pending now: TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2,
-// the first rows of this kind, passed in the family run of 2026-11-15 and
-// are cases of the golden file.
-var runPendingEvidence = map[string]pendingRun{}
+// TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2, the first rows of
+// this kind, passed in the family run of 2026-11-15 and are cases of the
+// golden file. The three below are the module fixes of the CHIP harness
+// lift to 043d5633 (brief chip-image-lift-043d5633, decisions E1-E3).
+var runPendingEvidence = map[string]pendingRun{
+	"DLOG/2.1":            {dir: "cluster/core", test: "TestDiagLogsWire_UnknownEnumIsInvalidCommand"},
+	"FAN/3.5.provisional": {dir: "cluster/fan", test: "TestDefaultStepAlongSpeed"},
+	"SC/5.1":              {dir: "cluster/core", test: "TestParityMatterJS_GroupTableNameOfAJoinedGroup"},
+}
 
 // runPending is the exclude row of a family case whose fix is in the tree
 // and whose certification run is pending: what is the step, the answer it
 // expects and how the module now gives it; id names the case's
 // runPendingEvidence, which the row names in turn.
-func runPending(id, what string) gap { //nolint:unused // the row of the next run-pending case; none is pending now
+func runPending(id, what string) gap {
 	ev := runPendingEvidence[id]
 	return gap{class: classNotPortedYet, reason: "run pending: " + what + ". `" + ev.test + "` (" + ev.dir +
 		") holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet"}

@@ -96,3 +96,42 @@ func TestMergeWebRTCCases(t *testing.T) {
 		t.Fatalf("WEBRTC = %+v, want its one case on the WebRTC controller", got["WEBRTC"])
 	}
 }
+
+// pqcDescriptor is the shape generate-test-descriptor gives a case whose
+// header names its runs ml-dsa-44 and ml-dsa-65 (TC_DA_1_10.py:19-20, :42
+// at chip 043d5633): a suite of two runs with the method's PICS and steps
+// each. Configs cut to the storage path.
+const pqcDescriptor = `{"name": "chip", "format": 2, "kind": "suite", "members": [
+ {"name": "DA", "kind": "suite", "members": [
+  {"kind": "suite", "path": "/src/python_testing/TC_DA_1_10.py", "name": "1.10", "members": [
+   {"kind": "py", "name": "ml-dsa-44", "path": "/src/python_testing/TC_DA_1_10.py", "subpath": "test_TC_DA_1_10", "pics": "OPCREDS.S.F00",
+    "members": [{"kind": "step", "name": "1"}], "config": {"script-args": ["--storage-path", "a-44.json"]}},
+   {"kind": "py", "name": "ml-dsa-65", "path": "/src/python_testing/TC_DA_1_10.py", "subpath": "test_TC_DA_1_10", "pics": "OPCREDS.S.F00",
+    "members": [{"kind": "step", "name": "1"}], "config": {"script-args": ["--storage-path", "a-65.json"]}}]},
+  {"kind": "suite", "path": "/src/python_testing/TC_Y.py", "name": "1.1", "members": [
+   {"kind": "py", "name": "a", "path": "/src/python_testing/TC_Y.py", "subpath": "test_TC_Y_1_1", "pics": "Y.S"},
+   {"kind": "py", "name": "b", "path": "/src/python_testing/TC_Y.py", "subpath": "test_TC_Y_1_1", "pics": "Y.S.F00"}]}]}]}`
+
+// TestParseChipCasesUnnumberedRuns: a multi-run case none of whose runs is
+// run<N> enters its family with the PICS its runs share and no run's
+// arguments, its runs named as unchosen, so the PICS decide applicability
+// and an applicable one fails (runUnchosen) instead of running a guessed
+// run; runs that disagree on the PICS leave the case none.
+func TestParseChipCasesUnnumberedRuns(t *testing.T) {
+	cases, err := parseChipCases([]byte(pqcDescriptor))
+	if err != nil {
+		t.Fatal(err)
+	}
+	da := cases["DA"]
+	if len(da) != 2 {
+		t.Fatalf("DA cases %+v, want 1.10 and 1.1", da)
+	}
+	got := da[0]
+	if got.ID != "DA/1.10" || got.Subpath != "test_TC_DA_1_10" || got.PICS != "OPCREDS.S.F00" || got.Args != nil ||
+		!slices.Equal(got.Steps, []string{"1"}) || !slices.Equal(got.UnchosenRuns, []string{"ml-dsa-44", "ml-dsa-65"}) {
+		t.Fatalf("DA/1.10 = %+v, want the shared subpath, PICS and steps, no arguments, both runs unchosen", got)
+	}
+	if got := da[1]; got.PICS != "" || len(got.UnchosenRuns) != 2 {
+		t.Fatalf("DA/1.1 = %+v, want no PICS for runs that disagree", got)
+	}
+}

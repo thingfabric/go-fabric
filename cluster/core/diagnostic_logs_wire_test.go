@@ -52,7 +52,7 @@ func diagLogsWire(t *testing.T, d *core.DiagnosticLogs, req diaglogsdef.Retrieve
 // at 043d5633; TC_DLOG_2_1.py:387-390, :396-397) where matter.js's generic
 // gate would answer CONSTRAINT_ERROR (script/clustergen/relaxed.go); a
 // designator over 32 characters keeps the model's CONSTRAINT_ERROR
-// (TC_DLOG_2_1.py:416-418, step 14).
+// (TC_DLOG_2_1.py:416-418, step 14). TC-DLOG-2.1 steps 11, 12 and 14.
 func TestDiagLogsWire_UnknownEnumIsInvalidCommand(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: []byte{1}}}))

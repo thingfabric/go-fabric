@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,7 +74,8 @@ const (
 )
 
 // bleCases are the Python cases at the harness pin whose TH commissions
-// over BLE-Wi-Fi in the test: the Wi-Fi NetworkCommissioning cases of
+// over BLE-Wi-Fi in the test (each script must exist in the image, or the
+// leg fails before the first case, bleCaseScriptsMissing): the Wi-Fi NetworkCommissioning cases of
 // chip's src/python_testing (CNET.S.F00; the Thread cases, CNET.S.F01, and
 // the Ethernet one, F02, do not apply to a Wi-Fi node). No other case at
 // the pin commissions over BLE: the DD and SC cases that discover over BLE
@@ -81,15 +83,8 @@ const (
 var bleCases = []bleCase{
 	{id: "TC-CNET-1.4", script: "TC_CNET_1_4.py", want: bleCasePass},
 	{id: "TC-CNET-4.1", script: "TC_CNET_4_1.py", want: bleCasePass},
-	{
-		id: "TC-CNET-4.4", script: "TC_CNET_4_4.py", want: bleCaseHarness,
-		reason: "step 4 expects ScanNetworks to return at least one network; the light answers at once with chip's mock's scan results, and the mock serves none (BSSs is an empty list, matter/testing/linux/wifi.py:693-695 at 6170af84); all-clusters-app-ble stops earlier, at step 3 (Networks not connected under the mock's unquoted SSID)",
-	},
+	{id: "TC-CNET-4.4", script: "TC_CNET_4_4.py", want: bleCasePass},
 	{id: "TC-CNET-4.9", script: "TC_CNET_4_9.py", want: bleCasePass},
-	{
-		id: "TC-CNET-4.11", script: "TC_CNET_4_11.py", want: bleCaseHarness,
-		reason: "TC-CNET-4.11 moves the DUT to a second access point (PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID, TC_CNET_4_11.py:1107-1112) and switches the TH host's Wi-Fi with it; chip's wpa_supplicant mock serves one network (WpaSupplicantMock.__init__, matter/testing/linux/wifi.py:735-736) and the TH host has no Wi-Fi; all-clusters-app-ble fails the same assertion",
-	},
 	{id: "TC-CNET-4.15", script: "TC_CNET_4_15.py", want: bleCasePass},
 	{
 		id: "TC-CNET-4.23", script: "TC_CNET_4_23.py", want: bleCaseHarness,
@@ -130,6 +125,11 @@ func TestChipToolBLECases(t *testing.T) {
 			t.Skipf("the harness image %s has no BLE-capable Python controller (/opt/matter-ble), /bin/all-clusters-app-ble or bluezoo; the image built from internal/chiptool/image/Dockerfile since the BLE cases leg has them", image)
 		}
 		t.Fatalf("probing %s: %v\n%s", image, err, out)
+	}
+
+	if missing := bleCaseScriptsMissing(ctx, t, image); len(missing) > 0 {
+		t.Fatalf("the image %s has no %q under /src/python_testing: the case is gone at the harness pin, so its row in bleCases is stale — "+
+			"remove it or point it at the case that replaced it", image, missing)
 	}
 
 	base := filepath.Join(moduleRoot(), "bin", "chip-blecases")
@@ -298,4 +298,22 @@ func TestChipToolBLECases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// bleCaseScriptsMissing returns the scripts of bleCases the image does not
+// carry under /src/python_testing. A case file the harness pin removed
+// would otherwise run as Python's exit 2 for a missing file on ours and on
+// the control alike, which reads as a (c) harness row.
+func bleCaseScriptsMissing(ctx context.Context, t *testing.T, image string) []string {
+	t.Helper()
+	probe := "cd /src/python_testing && for f in \"$@\"; do test -f \"$f\" || echo \"$f\"; done"
+	argv := []string{"run", "--rm", "--entrypoint", "sh", image, "-c", probe, "sh"}
+	for _, c := range bleCases {
+		argv = append(argv, c.script)
+	}
+	out, err := exec.CommandContext(ctx, "docker", argv...).CombinedOutput() //nolint:gosec // fixed argv
+	if err != nil {
+		t.Fatalf("probing the case scripts in %s: %v\n%s", image, err, out)
+	}
+	return strings.Fields(string(out))
 }

@@ -268,12 +268,12 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | IDM | 33 | 28 | 0 | 0 | 0 | 0 | 5 | 0 |
 | OPCREDS | 8 | 6 | 0 | 0 | 0 | 0 | 2 | 0 |
 | RR | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| SC | 34 | 19 | 0 | 0 | 0 | 3 | 11 | 0 |
+| SC | 34 | 19 | 0 | 1 | 0 | 3 | 11 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
-| DLOG | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| DLOG | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 | ICDM | 7 | 0 | 0 | 0 | 0 | 7 | 0 | 0 |
-| SU | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| SU | 12 | 10 | 0 | 0 | 0 | 0 | 2 | 0 |
 | BDX | 11 | 4 | 0 | 0 | 0 | 0 | 7 | 0 |
 | BIND | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | FLABEL | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -320,7 +320,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DEMM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSE | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | EEVSEM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| FAN | 13 | 7 | 0 | 0 | 0 | 5 | 0 | 0 |
+| FAN | 13 | 7 | 0 | 1 | 0 | 5 | 0 | 0 |
 | HEPAFREMON | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | FLW | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |
 | I | 5 | 4 | 0 | 0 | 0 | 0 | 1 | 0 |
@@ -385,7 +385,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **863** | **604** | **0** | **0** | **2** | **149** | **105** | **0** |
+| **all** | **863** | **602** | **0** | **3** | **2** | **149** | **107** | **0** |
 
 ### Cases not run
 
@@ -526,6 +526,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | DISHALM/3.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DISHALM/3.5 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DISHALM/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| DLOG/2.1 | not ported yet | run pending: TC-DLOG-2.1 step 11 sends RetrieveLogsRequest with Intent 3 and expects INVALID_COMMAND (TC_DLOG_2_1.py:387-390 at 043d5633), step 12 RequestedProtocol 2 likewise (:396-397); the request gate answered CONSTRAINT_ERROR before the server ran (run 50727187584), and the two fields are now the server's to judge (script/clustergen/relaxed.go), which answers INVALID_COMMAND as chip's DiagnosticLogsCluster.cpp:194-197. `TestDiagLogsWire_UnknownEnumIsInvalidCommand` (cluster/core) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | DRLK/2.10 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DRLK/2.11 | (b) not supported | not applicable: the case's PICS `DRLK.S & DRLK.S.F00 & DRLK.S.F01 & DRLK.S.F02` is false for the reference DUT |
 | DRLK/2.13 | (b) not supported | not applicable: the case's PICS `DRLK.S.F0d` is false for the reference DUT |
@@ -537,6 +538,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | FAN/2.3 | (b) not supported | not applicable: the case's PICS `FAN.S.F02` is false for the reference DUT |
 | FAN/2.4 | (b) not supported | not applicable: the case's PICS `FAN.S.F03` is false for the reference DUT |
 | FAN/2.5 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
+| FAN/3.5.provisional | not ported yet | run pending: TC-FAN-3.5.provisional step 14 steps up from PercentSetting 0 and expects the first speed above Off (TC_FAN_3_5_provisional.py:952 at 043d5633); the daemon's default Step went 0 to 2 (run 50727187584) and now goes to 1, as chip's LoggingFanDelegate.cpp:116-125. `TestDefaultStepAlongSpeed` (cluster/fan) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | FAN/3.6 | (b) not supported | not applicable: the case's PICS `FAN.S & FAN.S.F05` is false for the reference DUT |
 | FAN/4.1 | (b) not supported | not applicable: the case's PICS `FAN.S & OO.S` is false for the reference DUT |
 | FLW/2.2 | (c) harness | TC-FLW-2.2 has an operator change the measured value between two reads (a UserPrompt under FLW.M.FlowChange); an unattended run has no operator, and the YAML case has no app-pipe step that would stand in |
@@ -608,7 +610,10 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:b29ace8e9da6564efa1a12
 | SC/4.6 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| SC/5.1 | not ported yet | run pending: TC-SC-5.1 step 12b expects the GroupTable entry of a group Groupcast JoinGroup created without a GroupName (TC_SC_5_1.py:350-351 at 043d5633); the daemon sent groupName '' (run 50727187584), and the entry now leaves the field out, as matter.js GroupKeyManagementServer.ts:610-615 at effbe2151. `TestParityMatterJS_GroupTableNameOfAJoinedGroup` (cluster/core) holds that answer by unit test; the family run runs the case, and no run has measured it with the fix yet |
 | SEPR/2.3 | (b) not supported | not applicable: the case's PICS `SEPR.S & SEPR.F00` is false for the reference DUT |
+| SU/2.2 | (c) harness | TC-SU-2.2 step 4 (TC-SU-2.7's step 5 until chip 043d5633) asserts at least 300 s from the provider's termination to UpdateState Idle (TC_SU_2_2.py:898 at 043d5633); the requestor gives up after three failed download attempts without a wait, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:1007-1027 at effbe2151; cluster/core/ota_requestor_query.go), 123 s in run 50727187584. Holding Downloading for five minutes would depart from matter.js, which ADR 0037 allows only for a mandatory requirement shown in the specification; that section is not available to the check |
+| SU/2.5 | (c) harness | TC-SU-2.5 step 2 waits for a new download after a failed ApplyUpdateRequest (TC_SU_2_5.py:519-537 at 043d5633), as chip's requestor starts over; the requestor keeps the valid image it downloaded and applies it at the next query, as matter.js does (OtaSoftwareUpdateRequestorServer.ts:600-618, :795-798 at effbe2151), so no Downloading report comes (run 50727187584) |
 | SWTCH/2.2 | (b) not supported | TC-SWTCH-2.2 runs only on a latching switch (PICS SWTCH.S.F00=0: the daemon's switch is momentary) (runs, and skips itself) |
 | SWTCH/2.6 | (b) not supported | TC-SWTCH-2.6 runs only with ActionSwitch (PICS SWTCH.S.F05=0): the daemon's button serves MomentarySwitchRelease, which ActionSwitch excludes (MSR conformance "[MS & !AS]", switch.element.ts) (runs, and skips itself) |
 | TBRM/2.2 | (c) harness | TC-TBRM-2.2 step 13 compares the GetActiveDatasetRequest answer byte for byte with the dataset the case set (Test_TC_TBRM_2_2.yaml:158-166, PIXIT.TBRM.THREAD_ACTIVE_DATASET); an OpenThread border router serializes the dataset's TLVs in its own order (the virtual agent answers the Network Name TLV after the Mesh-Local Prefix), and the module answers the border router's bytes, as chip's TBRM server answers its Thread stack's; chip runs the case against network-manager-app's simulated stack, which keeps the bytes as set |
@@ -1045,9 +1050,8 @@ are the only Python cases that commission over BLE:
 | --- | --- | --- |
 | TC-CNET-1.4 | passes | |
 | TC-CNET-4.1 | passes | |
-| TC-CNET-4.4 | (c) harness | step 4 expects ScanNetworks to return a network; the light answers at once with the mock's scan results, and chip's mock serves none (`BSSs` is an empty list, `wifi.py`:693-695). The control stops earlier, at step 3 (Networks not connected under the mock's unquoted SSID) |
+| TC-CNET-4.4 | passes | |
 | TC-CNET-4.9 | passes | |
-| TC-CNET-4.11 | (c) harness | a second access point (`PIXIT.CNET.WIFI_2ND_ACCESSPOINT_SSID`) the mock does not serve (one network, `wifi.py`:735-736) and a TH host Wi-Fi to switch; the control fails the same assertion |
 | TC-CNET-4.15 | passes | |
 | TC-CNET-4.23 | (c) harness | step 3 expects a join to a wrong SSID to fail; the mock ignores the network's arguments and associates whatever is selected (`wifi.py`:415-440); the control fails at the same step |
 | TC-CNET-4.25, 4.26, 4.27, 4.29 | (b) not supported | the cases run and skip themselves: no per-device credentials |

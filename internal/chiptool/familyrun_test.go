@@ -435,7 +435,9 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 			continue
 		}
 		if e, ok := fam.picsEdits[c.Name]; ok {
-			if !strings.Contains(c.PICS, e.old) {
+			// An empty old supplies the expression of a case the descriptor
+			// gives none; it holds only while the descriptor still gives none.
+			if (e.old == "" && c.PICS != "") || !strings.Contains(c.PICS, e.old) {
 				t.Errorf("PICS edit of %s (%s): %q is not in the case's expression %q", c.ID, e.reason, e.old, c.PICS)
 			}
 			c.PICS = strings.Replace(c.PICS, e.old, e.new, 1)
@@ -632,6 +634,7 @@ func dropScriptArgs(t *testing.T, id string, args []string, drop []droppedArg) [
 func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c chipCase, id, pics string, ep datatype.EndpointNumber, passEP bool, epOf map[uint32]uint16, bin string, flags map[string]bool) {
 	t.Helper()
 	skipNotApplicable(t, c, id, ep)
+	runUnchosen(t, c, id)
 	work := newCaseWork(t, h)
 	if !fam.uncommissioned[c.Name] {
 		restoreSnapshot(t, commissionedSnapshot(ctx, t, h, bin, flags, "py"), work)
