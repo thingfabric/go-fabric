@@ -436,8 +436,9 @@ func ensureGrants(entries []acldef.AccessControlEntryStruct, source, node dataty
 }
 
 // dropGrants removes, from the entries of the operation's shape for
-// source, the targets exactly of each pair of drop, as long as every pair
-// of keep stays covered; an entry left without targets is deleted.
+// source, the targets exactly of each pair of drop, as long as no pair of
+// keep covered before the drop is left uncovered by it; an entry left
+// without targets is deleted.
 func dropGrants(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, drop, keep []pair) (out []acldef.AccessControlEntryStruct, removed []pair) {
 	out = entries
 	for _, p := range drop {
@@ -445,7 +446,7 @@ func dropGrants(entries []acldef.AccessControlEntryStruct, source datatype.NodeI
 		if !changed {
 			continue
 		}
-		if keepsCovered(candidate, source, keep) {
+		if keepsCovered(out, candidate, source, keep) {
 			out = candidate
 			removed = append(removed, p)
 		}
@@ -453,10 +454,13 @@ func dropGrants(entries []acldef.AccessControlEntryStruct, source datatype.NodeI
 	return out, removed
 }
 
-// keepsCovered reports whether every pair of keep is covered on entries,
-// the check a drop of a grant must pass.
-func keepsCovered(entries []acldef.AccessControlEntryStruct, source datatype.NodeID, keep []pair) bool {
-	return !slices.ContainsFunc(keep, func(k pair) bool { return !covered(entries, source, k) })
+// keepsCovered reports whether every pair of keep covered on before is
+// still covered on after, the check a drop of a grant must pass. A pair
+// already uncovered on before blocks nothing: no drop can take from it a
+// grant it does not have, and refusing for it would keep every grant the
+// drop was meant to withdraw.
+func keepsCovered(before, after []acldef.AccessControlEntryStruct, source datatype.NodeID, keep []pair) bool {
+	return !slices.ContainsFunc(keep, func(k pair) bool { return covered(before, source, k) && !covered(after, source, k) })
 }
 
 // withoutTarget is entries with p's target taken out of every entry of
