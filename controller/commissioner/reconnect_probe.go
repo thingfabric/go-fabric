@@ -251,7 +251,7 @@ func (f *flow) startReconnectProbe(ctx context.Context, ia *interaction.Interact
 	p := &reconnectProbe{f: f, ia: ia, hint: f.hint, cancel: cancel, done: make(chan struct{})}
 	// The first wait is armed before the transition starts.
 	fired := make(chan struct{})
-	first := f.c.ctx.Clock.AfterFunc(reconnectProbeFirst, func() { close(fired) })
+	first := f.c.cfg.Clock.AfterFunc(reconnectProbeFirst, func() { close(fired) })
 	go p.run(pctx, fired, first)
 	return p
 }
@@ -287,7 +287,7 @@ func (p *reconnectProbe) run(ctx context.Context, first <-chan struct{}, firstTi
 // sleep waits d on the flow's clock; false when the probing ended first.
 func (p *reconnectProbe) sleep(ctx context.Context, d time.Duration) bool {
 	fired := make(chan struct{})
-	t := p.f.c.ctx.Clock.AfterFunc(d, func() { close(fired) })
+	t := p.f.c.cfg.Clock.AfterFunc(d, func() { close(fired) })
 	defer t.Stop()
 	select {
 	case <-fired:
@@ -305,7 +305,7 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 	}
 	ctx, cancel := context.WithCancel(probing)
 	defer cancel()
-	t := p.f.c.ctx.Clock.AfterFunc(reconnectProbeTimeout, cancel)
+	t := p.f.c.cfg.Clock.AfterFunc(reconnectProbeTimeout, cancel)
 	defer t.Stop()
 	report, err := p.ia.Read(ctx, interaction.ReadRequest{Attributes: p.f.probePaths()})
 	if err != nil {

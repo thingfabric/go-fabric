@@ -853,7 +853,7 @@ func (f *flow) endArmInterval(ai *armInterval, cause error) {
 
 // scheduleArm arms the next period; f.mu is held.
 func (f *flow) scheduleArm(ctx context.Context, ai *armInterval) {
-	ai.timer = f.c.ctx.Clock.AfterFunc(f.armPeriod(), func() {
+	ai.timer = f.c.cfg.Clock.AfterFunc(f.armPeriod(), func() {
 		f.mu.Lock()
 		if ai.stopped || f.armTimer != ai {
 			f.mu.Unlock()

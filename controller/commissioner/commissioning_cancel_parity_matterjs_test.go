@@ -365,7 +365,7 @@ func TestClientAttestationCancelParity(t *testing.T) {
 	defer cancel(nil)
 	store := &blockingStore{StaticStore: attestation.TestStore(), cancel: cancel, release: make(chan struct{})}
 	defer close(store.release)
-	f.c.ctx.Attestation = store
+	f.c.cfg.Attestation = store
 	done := make(chan error, 1)
 	go func() { _, err := f.deviceAttestation(ctx); done <- err }()
 	if err := receive(t, "the attestation's return after the cancel", done); !isCancel(err) {

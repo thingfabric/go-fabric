@@ -263,16 +263,16 @@ func (c *Commissioner) defaultNOCUpdateSeam() nocUpdateSeam {
 			return p.Connect(ctx, opts)
 		},
 		deleteResumptionRecord: func(ctx context.Context, a exchange.PeerAddress) error {
-			if c.ctx.Resumption == nil {
+			if c.cfg.Resumption == nil {
 				return nil
 			}
-			_, err := c.ctx.Resumption.DeleteResumptionRecord(ctx, a)
+			_, err := c.cfg.Resumption.DeleteResumptionRecord(ctx, a)
 			return err
 		},
 		disconnect: func(ctx context.Context, p *peer.Peer, cause error) { p.Disconnect(ctx, cause) },
 		closeForPeer: func(a exchange.PeerAddress) {
-			if c.ctx.Subscriptions != nil {
-				c.ctx.Subscriptions.CloseForPeer(a)
+			if c.cfg.Subscriptions != nil {
+				c.cfg.Subscriptions.CloseForPeer(a)
 			}
 		},
 	}
@@ -340,7 +340,7 @@ func (c *Commissioner) UpdateOperationalCertificate(ctx context.Context, o Certi
 	address := o.Address
 	// OperationalCertificateUpdate.ts:249-263: the unknown peer, the CA and
 	// the fail-safe range, each an ImplementationError.
-	p := c.ctx.Peers.Get(address)
+	p := c.cfg.Peers.Get(address)
 	if p == nil {
 		return CertificateUpdateResult{}, fmt.Errorf("commissioner: cannot update the operational certificate of unknown peer %s", peerName(address))
 	}
@@ -370,11 +370,11 @@ func (c *Commissioner) UpdateOperationalCertificate(ctx context.Context, o Certi
 	if err != nil {
 		return CertificateUpdateResult{}, err
 	}
-	armedAt := c.ctx.Clock.Now()
+	armedAt := c.cfg.Clock.Now()
 	failsafeLeft := func() time.Duration {
-		return max(failsafe-c.ctx.Clock.Now().Sub(armedAt), 0)
+		return max(failsafe-c.cfg.Clock.Now().Sub(armedAt), 0)
 	}
-	if u.breadcrumb, err = randomBreadcrumb(c.ctx.Rand); err != nil {
+	if u.breadcrumb, err = randomBreadcrumb(c.cfg.Rand); err != nil {
 		first.ia.Close(nil)
 		return CertificateUpdateResult{}, err
 	}
@@ -478,7 +478,7 @@ func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeL
 // address's), else the commissioner's fabric of that index.
 func (c *Commissioner) fabricOf(address exchange.PeerAddress, f *Fabric) (*Fabric, error) {
 	if f == nil {
-		for _, cand := range c.ctx.Fabrics {
+		for _, cand := range c.cfg.Fabrics {
 			if cand.FabricIndex == address.FabricIndex {
 				f = cand
 				break
@@ -769,7 +769,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 		return nil, nil, err
 	}
 	nonce := make([]byte, csrNonceSize)
-	if _, err := io.ReadFull(u.c.ctx.Rand, nonce); err != nil {
+	if _, err := io.ReadFull(u.c.cfg.Rand, nonce); err != nil {
 		return nil, nil, err
 	}
 	forUpdate := true

@@ -143,7 +143,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{ctx: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
+	c := &Commissioner{cfg: Context{Exchanges: mgr, Attestation: attestation.Unchecked(), Clock: clock, Rand: rand.Reader, Logger: discard()}, log: discard()}
 	loc := DefaultRegulatoryLocation
 	f = newFlow(c, interaction.Bind(interaction.SessionProvider(mgr, s), interaction.Config{Logger: discard()}), Options{Fabric: fabric, RegulatoryLocation: &loc, RegulatoryCountryCode: "XX"},
 		fabric.AddressOf(0x55), s.AttestationChallenge(),
@@ -719,7 +719,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 				cancel()
 				return waitForContext(ctx, f)
 			})
-			clock = f.c.ctx.Clock.(*fakeClock)
+			clock = f.c.cfg.Clock.(*fakeClock)
 			end, err := runDriven(t, clock, func() error { return f.execute(ctx) })
 			if err != context.Canceled || disarms.Load() != 1 { //nolint:errorlint // the reason itself
 				t.Fatalf("error %v, ArmFailSafe(0) sent %d times, want context.Canceled and once", err, disarms.Load())

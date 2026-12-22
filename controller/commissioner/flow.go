@@ -289,7 +289,7 @@ func (f *flow) initializeSteps() {
 	)
 }
 
-func (f *flow) now() time.Time { return f.c.ctx.Clock.Now() }
+func (f *flow) now() time.Time { return f.c.cfg.Clock.Now() }
 
 // execute is executeCommissioning. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:406-495 at
@@ -1077,7 +1077,7 @@ func (f *flow) boundAfterCancel(ctx context.Context, end context.CancelFunc) (st
 		mu.Lock()
 		defer mu.Unlock()
 		if !stopped {
-			timer = f.c.ctx.Clock.AfterFunc(f.expiryWait, end)
+			timer = f.c.cfg.Clock.AfterFunc(f.expiryWait, end)
 		}
 	})
 	return func() {
@@ -1281,7 +1281,7 @@ func (f *flow) configureAccessControlLists(context.Context) (stepResult, error) 
 // random returns n random bytes.
 func (f *flow) random(n int) ([]byte, error) {
 	b := make([]byte, n)
-	_, err := io.ReadFull(f.c.ctx.Rand, b)
+	_, err := io.ReadFull(f.c.cfg.Rand, b)
 	return b, err
 }
 
@@ -1331,7 +1331,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	var findings []attestation.Finding
 	var baseErr error
 	result, err := f.validateAttestation(ctx,
-		attestation.Context{Challenge: f.challenge, Store: f.c.ctx.Attestation, Clock: f.c.ctx.Clock},
+		attestation.Context{Challenge: f.challenge, Store: f.c.cfg.Attestation, Clock: f.c.cfg.Clock},
 		attestation.Data{
 			DAC: chain[0], PAI: chain[1], Elements: att.elements, Signature: att.signature, Nonce: nonce,
 			VendorID: f.data.vendorID, ProductID: f.data.productID,

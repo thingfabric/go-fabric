@@ -276,7 +276,7 @@ type PASEOptions struct {
 // ControllerCommissioner (ControllerCommissioner.ts:237-794) at effbe2151.
 // It is safe for concurrent use.
 type Commissioner struct {
-	ctx        Context
+	cfg        Context
 	log        *slog.Logger
 	caseServer *handshake.CASEServer
 
@@ -318,7 +318,7 @@ func New(c Context) (*Commissioner, error) {
 	if c.Rand == nil {
 		c.Rand = rand.Reader
 	}
-	com := &Commissioner{ctx: c, log: c.Logger, trace: managerTracer(c.Exchanges)}
+	com := &Commissioner{cfg: c, log: c.Logger, trace: managerTracer(c.Exchanges)}
 	if c.Subscriptions != nil {
 		c.Subscriptions.Register(c.Exchanges)
 	}
@@ -348,15 +348,15 @@ func (c *Commissioner) Close() {
 	if c.caseServer != nil {
 		c.caseServer.Close()
 	}
-	if c.ctx.Subscriptions != nil {
-		c.ctx.Exchanges.SetProtocolHandler(im.InteractionModelProtocolID, nil)
+	if c.cfg.Subscriptions != nil {
+		c.cfg.Exchanges.SetProtocolHandler(im.InteractionModelProtocolID, nil)
 	}
 }
 
 // Interaction is the interaction with peer p over its sessions, bound to
 // the commissioner's subscription registry (interaction.ForPeer).
 func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
-	return interaction.ForPeer(p, interaction.Config{Subscriptions: c.ctx.Subscriptions, Logger: c.log, Clock: c.ctx.Clock})
+	return interaction.ForPeer(p, interaction.Config{Subscriptions: c.cfg.Subscriptions, Logger: c.log, Clock: c.cfg.Clock})
 }
 
 // Commission commissions the node at opts.Addresses. Mirrors matter.js
@@ -499,7 +499,7 @@ func (c *Commissioner) disarmPASE(ctx context.Context, s *exchange.Session, ch C
 	if s.IsClosed() {
 		return
 	}
-	mgr := c.ctx.Exchanges
+	mgr := c.cfg.Exchanges
 	if ch != nil {
 		mgr = ch.Exchanges()
 	}
@@ -661,7 +661,7 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 	res, err := connectPASE(ctx, connectionConfig{
 		devices: devices,
 		timeout: timeout,
-		clock:   c.ctx.Clock,
+		clock:   c.cfg.Clock,
 		log:     log,
 		giveUp:  c.giveUpPASE(ctx),
 		establish: func(actx context.Context, addr *net.UDPAddr, cand *candidate, onPBKDF func()) (*exchange.Session, error) {
@@ -683,7 +683,7 @@ func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*c
 // (:454-463); a wrong passcode is handshake.ErrPasscodeMismatch.
 func (c *Commissioner) establishEphemeralNodeSession(ctx context.Context, addr *net.UDPAddr, passcode uint32, cand *candidate, suppressPeerLoss bool, log *slog.Logger, onPBKDF func()) (*exchange.Session, error) {
 	log.InfoContext(ctx, "matter.controller.commissioning.establish_pase", slog.String("peer", addr.String()), slog.String("candidate", cand.identifier))
-	return handshake.PASE(ctx, c.ctx.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
+	return handshake.PASE(ctx, c.cfg.Exchanges, route.FromUDPAddr(addr), passcode, handshake.PASEOptions{
 		PeerParameters:       txtParameters(cand.device.TXTData),
 		SuppressPeerLoss:     suppressPeerLoss,
 		OnPBKDFParamResponse: onPBKDF,
@@ -718,7 +718,7 @@ func (c *Commissioner) assertPeerAddress(a exchange.PeerAddress) error {
 }
 
 func (c *Commissioner) assertPeerAddressLocked(a exchange.PeerAddress) error {
-	if c.ctx.Peers.Has(a) {
+	if c.cfg.Peers.Has(a) {
 		return newError(ErrNodeIDConflict, fmt.Sprintf("Node ID %d is already commissioned and can not be reused", a.NodeID), nil)
 	}
 	if c.claimed[a] {
@@ -798,7 +798,7 @@ func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (exch
 		id := nodeID
 		if id == 0 {
 			var b [8]byte
-			if _, err := io.ReadFull(c.ctx.Rand, b[:]); err != nil {
+			if _, err := io.ReadFull(c.cfg.Rand, b[:]); err != nil {
 				return exchange.PeerAddress{}, err
 			}
 			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); !isOperationalNodeID(id) {
@@ -839,7 +839,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 	}
 	defer c.releaseAddress(address)
 	c.logFor(opts).InfoContext(ctx, "matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
-	mgr := c.ctx.Exchanges
+	mgr := c.cfg.Exchanges
 	if opts.Channel != nil {
 		mgr = opts.Channel.Exchanges()
 	}
@@ -851,12 +851,12 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 	// process; before the transition added the peer, or once it ended,
 	// they go nowhere.
 	f.hint = func(addrs []netip.AddrPort) {
-		if p := c.ctx.Peers.Get(address); p != nil {
+		if p := c.cfg.Peers.Get(address); p != nil {
 			p.HintAddresses(addrs...)
 		}
 	}
 	if err := f.execute(ctx); err != nil {
-		if p := c.ctx.Peers.Get(address); p != nil {
+		if p := c.cfg.Peers.Get(address); p != nil {
 			p.Delete(context.WithoutCancel(ctx))
 		}
 		return Result{}, err
@@ -875,7 +875,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 // with discovery data that carries D and VP, by its identity. The mDNS
 // scanner implements none of it; the node withdraws its record.
 func (c *Commissioner) forgetCommissioned(opts Options) {
-	if len(c.ctx.Scanners) == 0 {
+	if len(c.cfg.Scanners) == 0 {
 		return
 	}
 	var addresses []string
@@ -890,7 +890,7 @@ func (c *Commissioner) forgetCommissioned(opts Options) {
 			identity = &id
 		}
 	}
-	for _, s := range c.ctx.Scanners {
+	for _, s := range c.cfg.Scanners {
 		c.forgetIn(s, addresses, identity)
 	}
 }
@@ -942,7 +942,7 @@ func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Sess
 		txt := opts.DiscoveryData.TXTData
 		d.DiscoveryData = &txt
 	}
-	p, err := c.ctx.Peers.AddKnownPeer(d) //nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
+	p, err := c.cfg.Peers.AddKnownPeer(d) //nolint:contextcheck // the peer's service resolves under the DNS-SD cache's context
 	if err != nil {
 		return nil, err
 	}
@@ -954,7 +954,7 @@ func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Sess
 	if err != nil {
 		return nil, err
 	}
-	return c.sessionInteraction(c.ctx.Exchanges, s), nil
+	return c.sessionInteraction(c.cfg.Exchanges, s), nil
 }
 
 // sessionInteraction is the interaction of a commissioning step over
@@ -965,8 +965,8 @@ func (c *Commissioner) transitionToCase(ctx context.Context, pase *exchange.Sess
 // peer.
 func (c *Commissioner) sessionInteraction(mgr *exchange.Manager, s *exchange.Session) *interaction.Interaction {
 	cfg := interaction.Config{Logger: c.log}
-	if c.ctx.Subscriptions != nil {
-		cfg.MaxReportBytesPerSession = c.ctx.Subscriptions.MaxReportBytesPerSession()
+	if c.cfg.Subscriptions != nil {
+		cfg.MaxReportBytesPerSession = c.cfg.Subscriptions.MaxReportBytesPerSession()
 	}
 	return interaction.Bind(interaction.SessionProvider(mgr, s), cfg)
 }

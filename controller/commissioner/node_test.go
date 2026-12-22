@@ -401,7 +401,7 @@ func TestAcceptedFailedAttestation(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")
 	c := newController(t, discovery.NewNames(newFakeMDNS(), discard()), "127.0.0.1:0")
-	c.com.ctx.Attestation = &attestation.StaticStore{AcceptTest: true} // no PAA: PaaNotTrusted
+	c.com.cfg.Attestation = &attestation.StaticStore{AcceptTest: true} // no PAA: PaaNotTrusted
 	var seen []attestation.Finding
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -451,7 +451,7 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 	conn := newFakeMDNS()
 	c := newController(t, discovery.NewNames(conn, discard()), "127.0.0.1:0")
 	rec := &forgetRecorder{}
-	c.com.ctx.Scanners = []CommissionedScanner{rec}
+	c.com.cfg.Scanners = []CommissionedScanner{rec}
 	c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 	dev := c.find(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -510,7 +510,7 @@ func TestForgetCommissionedByPeripheralAddress(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			rec := &forgetRecorder{}
-			c := &Commissioner{ctx: Context{Scanners: []CommissionedScanner{rec}}}
+			c := &Commissioner{cfg: Context{Scanners: []CommissionedScanner{rec}}}
 			c.forgetCommissioned(Options{Channel: tc.ch})
 			rec.mu.Lock()
 			defer rec.mu.Unlock()

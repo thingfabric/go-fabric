@@ -90,7 +90,7 @@ func TestPASESessionThatLostTheRaceIsFreed(t *testing.T) {
 		devices: []*candidate{loser, winner},
 		timeout: 30 * time.Second,
 		delay:   &delay,
-		clock:   c.com.ctx.Clock,
+		clock:   c.com.cfg.Clock,
 		log:     discard(),
 		giveUp:  c.com.giveUpPASE(ctx),
 		establish: func(actx context.Context, addr *net.UDPAddr, cand *candidate, onPBKDF func()) (*exchange.Session, error) {
