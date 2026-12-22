@@ -992,6 +992,15 @@ as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
 of the database. A node commissioned again is a new peer and gets no
 consent of the old one.
 
+A consent that could not be read from the database counts as not given. When
+the database fails, observers get `UpdateConsentStoreFailed` once, and the
+manager tries again: with its next change, by itself after a minute and then
+less and less often, and a last time when the controller closes.
+`RemoveConsent` returns an error that wraps
+`softwareupdate.ErrConsentNotStored` when the consent is removed but the
+database may still hold it; only until the manager has stored the removal can a
+restart bring the consent back.
+
 `AvailableUpdates` lists, per node, the update a check found
 (`softwareupdate.AvailableUpdate`): its details, the version the node ran
 when it was found, `CheckedAt`, and the last failed check of the node's
@@ -1032,7 +1041,8 @@ found an update for), `UpdateQueued` (an update entered the queue),
 not again for a retry), `UpdateStatus` (each status the provider
 reports, with the attempt's version), `UpdateTransferProgress` (the
 download moved) and `UpdateWithdrawn` (an update `AvailableUpdates` listed
-is no longer available) are this module's own. `UpdateTransferProgress` carries
+is no longer available) and `UpdateConsentStoreFailed` (the consents could not be
+read or stored) are this module's own. `UpdateTransferProgress` carries
 `Transferred` and `Length` (nil while unknown), the values `QueuedUpdates`
 reports as `BDXTransferred` and `BDXDataLength`, so a progress bar needs no
 polling. It is throttled to one event a second per update on the
