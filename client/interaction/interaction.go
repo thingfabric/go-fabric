@@ -248,7 +248,7 @@ func (c *Interaction) Close(reason error) {
 // add runs outside closeMu, and s is in the set from before it runs, so
 // a Close on another goroutine — the interaction's, or one that reaches s
 // otherwise — can close s before add registers it; s.Close then deleted
-// nothing. A closed s is not added (an AddPeer would displace the live
+// nothing. A closed s is not added (an addPeer would displace the live
 // subscription holding its id), and after add a closed s is deleted
 // again: a Close that set isClosed before the check is caught here, one
 // after it deletes s itself (review II, R2-C2-conc-2101).
@@ -277,7 +277,7 @@ func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 		add(s)
 	}
 	if s.isClosedNow() {
-		s.reg.Delete(s)
+		s.reg.remove(s)
 	}
 	if closed != nil {
 		s.Close()

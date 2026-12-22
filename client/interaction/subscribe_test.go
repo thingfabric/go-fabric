@@ -109,7 +109,7 @@ func TestSubscribe(t *testing.T) {
 		if sub.ID() != 0x0101_0101 || sub.MaxInterval() != 30*time.Second || sub.Peer() != (exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}) {
 			t.Fatalf("subscription %d, %v, %+v", sub.ID(), sub.MaxInterval(), sub.Peer())
 		}
-		if reg.GetPeer(sub.Peer(), sub.ID()) != sub || len(reg.Active()) != 1 {
+		if interaction.PeerSubscription(reg, sub.Peer(), sub.ID()) != sub || len(reg.Active()) != 1 {
 			t.Fatal("not registered")
 		}
 		r := <-updates
@@ -122,7 +122,7 @@ func TestSubscribe(t *testing.T) {
 		sub.Close()
 		sub.Close()
 		<-sub.Done()
-		if reg.GetPeer(sub.Peer(), sub.ID()) != nil || len(reg.Active()) != 0 {
+		if interaction.PeerSubscription(reg, sub.Peer(), sub.ID()) != nil || len(reg.Active()) != 0 {
 			t.Fatal("a closed subscription stays registered")
 		}
 	})
@@ -159,7 +159,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 			t.Fatal("the subscription did not time out")
 		}
 		<-closed
-		if reg.GetPeer(sub.Peer(), 1) != nil {
+		if interaction.PeerSubscription(reg, sub.Peer(), 1) != nil {
 			t.Fatal("a timed-out subscription stays registered")
 		}
 
@@ -171,7 +171,7 @@ func TestSubscriptionLiveness(t *testing.T) {
 			t.Fatal(err)
 		}
 		<-third.Done()
-		if !reg.IsBlocked() {
+		if !interaction.Blocked(reg) {
 			t.Fatal("a closed registry is not blocked")
 		}
 	})
@@ -266,7 +266,7 @@ func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 			t.Fatal("the subscription that took the id was closed")
 		default:
 		}
-		if got := reg.GetPeer(first.Peer(), 5); got != second {
+		if got := interaction.PeerSubscription(reg, first.Peer(), 5); got != second {
 			t.Fatalf("the registry holds %p under the id, want the second subscription %p", got, second)
 		}
 	})
@@ -308,7 +308,7 @@ func TestSubscribeClosedBeforeReturnLeavesNothingActive(t *testing.T) {
 		})
 		sub := subscribed(t, s, c, interaction.SubscribeRequest{Attributes: []im.ConcreteAttributePath{onOff}}, 0x0202)
 		<-sub.Done()
-		if reg.GetPeer(peer, 0x0202) != nil {
+		if interaction.PeerSubscription(reg, peer, 0x0202) != nil {
 			t.Fatal("a closed subscription stays registered under (peer, id)")
 		}
 		for _, a := range reg.Active() {

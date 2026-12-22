@@ -145,8 +145,8 @@ func (r *Subscriptions) blockLocked() {
 	}
 }
 
-// IsBlocked reports whether new report processing is blocked.
-func (r *Subscriptions) IsBlocked() bool {
+// isBlocked reports whether new report processing is blocked.
+func (r *Subscriptions) isBlocked() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.blocked
@@ -184,7 +184,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 	r.mu.Unlock()
 }
 
-// AddPeer registers a peer subscription by (peer, id) and looks at the
+// addPeer registers a peer subscription by (peer, id) and looks at the
 // deadlines again.
 //
 // A subscription the peer granted an id another one of ours still holds
@@ -196,7 +196,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // liveness timer per subscription, so one that loses its id to a newer one
 // still ends (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at
 // once rather than at its own timeout (review II, R2-P6-fsm-2105).
-func (r *Subscriptions) AddPeer(s *Subscription) {
+func (r *Subscriptions) addPeer(s *Subscription) {
 	id := s.ID()
 	r.mu.Lock()
 	forPeer, ok := r.peers.Get(s.peer)
@@ -213,11 +213,11 @@ func (r *Subscriptions) AddPeer(s *Subscription) {
 			slog.Uint64("node_id", uint64(s.peer.NodeID)))
 		displaced.Close()
 	}
-	r.ResetTimer()
+	r.resetTimer()
 }
 
-// GetPeer returns the peer subscription with id, nil for none.
-func (r *Subscriptions) GetPeer(addr exchange.PeerAddress, id uint32) *Subscription {
+// getPeer returns the peer subscription with id, nil for none.
+func (r *Subscriptions) getPeer(addr exchange.PeerAddress, id uint32) *Subscription {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, _ := r.forPeerLocked(addr).Get(id)
@@ -248,12 +248,12 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	for _, s := range subs {
 		s.Close()
 	}
-	r.ResetTimer()
+	r.resetTimer()
 }
 
-// Delete unregisters a subscription. With the last peer subscription the
+// remove unregisters a subscription. With the last peer subscription the
 // liveness timer goes.
-func (r *Subscriptions) Delete(s *Subscription) {
+func (r *Subscriptions) remove(s *Subscription) {
 	id := s.ID()
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -307,14 +307,14 @@ func (r *Subscriptions) Close(ctx context.Context) error {
 	return nil
 }
 
-// ResetTimer looks at the deadline of every peer subscription and arms the
+// resetTimer looks at the deadline of every peer subscription and arms the
 // timer for the earliest. One that is reading a report has none meanwhile;
 // one without a deadline — new, or a report has just ended — gets its
 // timeout from now on; one past its deadline times out. The expired ones are
 // closed after the scan and without the registry's lock, in the order they
 // were added: a closing subscription leaves the registry and runs the
 // host's callback.
-func (r *Subscriptions) ResetTimer() {
+func (r *Subscriptions) resetTimer() {
 	r.mu.Lock()
 	if r.blocked {
 		if r.timer != nil {
@@ -352,7 +352,7 @@ func (r *Subscriptions) ResetTimer() {
 		r.timer = nil
 	}
 	if !next.IsZero() {
-		r.timer = r.clock.AfterFunc(next.Sub(now), r.ResetTimer)
+		r.timer = r.clock.AfterFunc(next.Sub(now), r.resetTimer)
 	}
 	r.mu.Unlock()
 	for _, s := range expired {
@@ -532,6 +532,6 @@ func (s *Subscription) Close() {
 func (r *Subscriptions) newSubscription(peer exchange.PeerAddress, req SubscribeRequest, log *slog.Logger) *Subscription {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Subscription{reg: r, peer: peer, request: req, log: log, ctx: ctx, cancel: cancel, done: make(chan struct{}), id: NoSubscription}
-	s.closed = func() { r.Delete(s) }
+	s.closed = func() { r.remove(s) }
 	return s
 }

@@ -246,7 +246,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 	// kept. matter.js blocks the handler while it waits and then lets the
 	// wait fail with PeerMessageMissingError; a Go shutdown would end the
 	// wait itself, so the wait expires first and the registry is blocked
-	// at the end of the report, before the handler asks IsBlocked
+	// at the end of the report, before the handler asks isBlocked
 	// (interaction.BlockAtReportEnd).
 	t.Run("keeps a subscription whose next chunk goes missing during shutdown", func(t *testing.T) {
 		t.Parallel()
@@ -260,7 +260,7 @@ func TestClientSubscriptionHandlerParity(t *testing.T) {
 			})
 			arm(reg)
 			unanswered(t, s, timeout)
-			if !reg.IsBlocked() {
+			if !interaction.Blocked(reg) {
 				t.Fatal("the registry was not blocked at the end of the report")
 			}
 			if err := reg.BlockNewActivity(context.Background()); err != nil {

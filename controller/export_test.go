@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/diagreport"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
@@ -57,11 +58,12 @@ func SessionMigrated(c *Controller, addr exchange.PeerAddress) { c.sessionMigrat
 // PeerSubscriptions are the controller's subscriptions registered as a
 // peer's (by peer and subscription id, the ones CloseForPeer closes).
 func PeerSubscriptions(c *Controller) []*interaction.Subscription {
+	peerSubscription := interactionseam.PeerSubscription.(func(*interaction.Subscriptions, exchange.PeerAddress, uint32) *interaction.Subscription) //nolint:forcetypeassert // the seam's type
 	var out []*interaction.Subscription
 	for _, s := range c.subs.Active() {
 		// A sustained subscription is registered by its current peer
 		// subscription's id, which it reports as its own.
-		if p := c.subs.GetPeer(s.Peer(), s.ID()); p != nil {
+		if p := peerSubscription(c.subs, s.Peer(), s.ID()); p != nil {
 			out = append(out, p)
 		}
 	}

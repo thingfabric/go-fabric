@@ -155,7 +155,7 @@ func TestSustainedSubscriptionClose(t *testing.T) {
 		if sub.Active() {
 			t.Fatal("active after Close")
 		}
-		if r.reg.GetPeer(sub.Peer(), 11) != nil || len(r.reg.Active()) != 0 {
+		if interaction.PeerSubscription(r.reg, sub.Peer(), 11) != nil || len(r.reg.Active()) != 0 {
 			t.Fatal("the peer subscription was not closed")
 		}
 	})
@@ -184,7 +184,7 @@ func TestSustainedSubscriptionNonICD(t *testing.T) {
 		if got := states.all(); len(got) != 0 || sub.Active() {
 			t.Fatalf("active emissions %v, active %v", got, sub.Active())
 		}
-		if len(r.reg.Active()) != 0 || r.reg.GetPeer(sub.Peer(), 11) != nil {
+		if len(r.reg.Active()) != 0 || interaction.PeerSubscription(r.reg, sub.Peer(), 11) != nil {
 			t.Fatal("a peer subscription stayed open")
 		}
 	})
