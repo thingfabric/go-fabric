@@ -65,6 +65,9 @@ func (r singleFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identit
 
 type mapResumptionStore map[string]*ResumptionRecord
 
+// ClaimResumptionID grants every claim.
+func (mapResumptionStore) ClaimResumptionID([]byte) (func(), bool) { return func() {}, true }
+
 func (m mapResumptionStore) GetByID(id []byte) (*ResumptionRecord, error) {
 	rec, ok := m[string(id)]
 	if !ok {

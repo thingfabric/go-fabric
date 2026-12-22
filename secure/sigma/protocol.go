@@ -126,25 +126,24 @@ func (r *ResumptionRecord) wellFormed() bool {
 	return r != nil && len(r.SharedSecret) == sharedSecretSize && len(r.ResumptionID) == ResumptionIDSize
 }
 
-// ResumptionStore is the read side the Responder requires during
-// ProcessSigma1 to attempt Sigma2_Resume. GetByID must return a
-// ResumptionRecord and nil when the id is known; it must return nil
-// record and a non-nil error when the id is unknown so the responder can
-// fall through to Full Sigma. Implementations must be safe for concurrent use.
-// A record of another shape than a finished session leaves (a 32-byte
-// secret, a 16-byte id) is treated as unknown.
+// ResumptionStore is what the Responder asks during ProcessSigma1 to attempt
+// Sigma2_Resume. Implementations must be safe for concurrent use.
 type ResumptionStore interface {
+	// GetByID returns the record of resumptionID and nil, or a nil record
+	// and a non-nil error when the id is unknown, so the responder falls
+	// through to Full Sigma. A record of another shape than a finished
+	// session leaves (a 32-byte secret, a 16-byte id) is treated as unknown.
 	GetByID(resumptionID []byte) (*ResumptionRecord, error)
-}
-
-// resumptionClaimer is the optional capability of a [ResumptionStore] to
-// hand a resumption id to one resume at a time: ClaimResumptionID claims
-// id for the resume about to be accepted, false when another resume holds
-// it; release gives it back when this one does not take place. A claim
-// that is not released ends with the record the resume replaces — the
-// store's owner drops it (review II, R2-P6-sec-3320, owner decision 231).
-type resumptionClaimer interface {
-	ClaimResumptionID(id []byte) (release func(), ok bool)
+	// ClaimResumptionID claims resumptionID for the resume about to be
+	// accepted, false when another resume holds it, which then takes the
+	// full handshake: a record goes to one resume at a time (review II,
+	// R2-P6-sec-3320, owner decision 231). The responder asks only for a
+	// Sigma1 whose resume MIC it verified, and reads the record again under
+	// the claim. release gives the id back when this resume does not take
+	// place; a claim that is not released ends with the record the resume
+	// replaces, which the store's owner drops. A store that wraps another
+	// passes the claim on.
+	ClaimResumptionID(resumptionID []byte) (release func(), ok bool)
 }
 
 // resolutionCommitter is the optional capability of an [IdentityResolver]
@@ -169,8 +168,8 @@ type Sigma1ProcessResult struct {
 	// ResumeKeys holds the derived session keys after a Sigma2_Resume.
 	// Populated only when Sigma2Resume != nil.
 	ResumeKeys SessionKeys
-	// Claim, set on a resume whose [ResumptionStore] claims the presented
-	// resumption id, is that claim. A caller that installs no session for
+	// Claim, set on a resume, is the [ResumptionStore]'s claim of the
+	// presented resumption id. A caller that installs no session for
 	// the resume — it re-announces a session the caller holds already —
 	// releases it ([ResumeClaim.Release]), so the record may resume again;
 	// a caller that installs one leaves the claim to the store's owner,
@@ -178,9 +177,8 @@ type Sigma1ProcessResult struct {
 	// R2-P6-sec-3320, decision 243). When the caller's install fails
 	// (bridge's established-callback returns an error), the bridge
 	// releases nothing: the callback that failed releases the claim
-	// itself, as node's does, and a host with a claiming store of its
-	// own releases it in its callback, or the id stays claimed. nil on a
-	// full handshake and on a store that claims nothing.
+	// itself, as node's does, or the id stays claimed. nil on a full
+	// handshake.
 	Claim *ResumeClaim
 	// Established, set on a resume, is the session the resume
 	// established, as the step that accepted it left the responder
@@ -347,18 +345,14 @@ type Responder struct {
 // established through Full Sigma.
 //
 // It exists because the resume branch is the one part of CASE whose
-// correctness cannot be settled without a live controller. matter.js
-// takes a fresh session id for a resumed session
-// (packages/protocol/src/session/case/CaseServer.ts:#resume calls
-// `getNextAvailableSessionId()` before creating the secure session); we
-// keep the id the responder already announced. Renewing it here would
-// allocate one id per MRP retransmit of a resume Sigma1, reusing it
-// risks conflating the peer's previous message counters with the new
-// session — and which failure a certified controller actually provokes
-// is an interop question, not a unit-test one. Recording both ids makes
-// the current behaviour readable from an operator report instead of
-// only from the source. matter.js logs a resumed session for the same
-// reason (NodeSession.ts:538 `logNew(logger, "Resumed", …)`).
+// correctness cannot be settled without a live controller: which session id a
+// resumed session has, and whether the peer keeps to it, is read from an
+// operator's report. A resume takes a fresh local session id when the
+// responder has none for this handshake yet or an earlier one on the exchange
+// finished ([Responder.SetSessionIDRenewer]), and else keeps the one it
+// holds; matter.js takes one per Sigma1
+// (packages/protocol/src/session/case/CaseServer.ts:184 at effbe2151,
+// getNextAvailableSessionId).
 type ResumeInfo struct {
 	// Resumed reports whether the session came from Sigma2_Resume
 	// rather than Full Sigma.
@@ -370,9 +364,7 @@ type ResumeInfo struct {
 	// the initiator's next resume.
 	IssuedResumptionID []byte
 	// SessionIDBefore and SessionIDAfter are the responder's local
-	// session id around the resume. They are equal while the resume
-	// path reuses the id; keeping both means a future change to that
-	// choice shows up in the record without touching the caller.
+	// session id around the resume, equal when it kept the one it held.
 	SessionIDBefore datatype.SessionID
 	SessionIDAfter  datatype.SessionID
 }
@@ -776,24 +768,18 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	copy(keys.R2IKey[:], finalMat[SessionKeySize:2*SessionKeySize])
 	copy(keys.AttestationChallenge[:], finalMat[2*SessionKeySize:3*SessionKeySize])
 
-	// The record goes to one resume: a store that can claims its id now,
-	// and a Sigma1 whose id another resume holds falls through to Full
-	// Sigma, as a miss does (review II, R2-P6-sec-3320).
-	release := func() {}
-	var claim *ResumeClaim
-	if c, ok := r.resumptionStore.(resumptionClaimer); ok {
-		var claimed bool
-		if release, claimed = c.ClaimResumptionID(sigma1.ResumptionID); !claimed {
-			return Sigma1ProcessResult{}, false, nil
-		}
-		// Looked up again under the claim: a resume that held the id
-		// and gave it back once its record was replaced leaves no record
-		// under it.
-		if again, err := r.resumptionStore.GetByID(sigma1.ResumptionID); err != nil || again == nil {
-			release()
-			return Sigma1ProcessResult{}, false, nil //nolint:nilerr // a record gone under the claim is a miss
-		}
-		claim = &ResumeClaim{release: release}
+	// The record goes to one resume: its id is claimed now, and a Sigma1
+	// whose id another resume holds falls through to Full Sigma, as a miss
+	// does (review II, R2-P6-sec-3320).
+	release, claimed := r.resumptionStore.ClaimResumptionID(sigma1.ResumptionID)
+	if !claimed {
+		return Sigma1ProcessResult{}, false, nil
+	}
+	// Looked up again under the claim: a resume that held the id and gave it
+	// back once its record was replaced leaves no record under it.
+	if again, err := r.resumptionStore.GetByID(sigma1.ResumptionID); err != nil || again == nil {
+		release()
+		return Sigma1ProcessResult{}, false, nil //nolint:nilerr // a record gone under the claim is a miss
 	}
 
 	// The resumption is accepted: its session takes its id now, the last
@@ -859,7 +845,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	return Sigma1ProcessResult{
 		Sigma2Resume: &s2r,
 		ResumeKeys:   keys,
-		Claim:        claim,
+		Claim:        &ResumeClaim{release: release},
 		Established:  r.establishedLocked(),
 	}, true, nil
 }

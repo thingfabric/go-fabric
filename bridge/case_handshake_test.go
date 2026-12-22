@@ -374,6 +374,9 @@ type fakeResumptionStore struct {
 	secret []byte
 }
 
+// ClaimResumptionID grants every claim.
+func (*fakeResumptionStore) ClaimResumptionID([]byte) (func(), bool) { return func() {}, true }
+
 func (f *fakeResumptionStore) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
 	if len(id) == len(f.id) {
 		match := true

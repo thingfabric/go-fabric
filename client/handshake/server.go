@@ -372,7 +372,7 @@ type recordLookup struct {
 	server  *CASEServer
 }
 
-// ClaimResumptionID implements the sigma responder's optional claim, as the
+// ClaimResumptionID implements [sigma.ResumptionStore], as the
 // device's responder does (owner decision 231): the id is held until its
 // record was replaced or the resume ended without a session, so a second
 // Sigma1 that presents it meanwhile takes the full handshake. The record is

@@ -1651,15 +1651,12 @@ type resumptionLookup struct {
 	logger *slog.Logger
 }
 
-// ClaimResumptionID implements the sigma responder's optional claim: the
+// ClaimResumptionID implements [sigma.ResumptionStore]: the
 // id is held from the resume's acceptance until its record was replaced
 // or the resume installed nothing, so concurrent copies of one Sigma1 —
 // whatever their exchange or source node id — resume once (review II,
 // R2-P6-sec-3320, owner decision 231).
 func (l resumptionLookup) ClaimResumptionID(id []byte) (release func(), ok bool) {
-	if l.claims == nil {
-		return func() {}, true
-	}
 	if !l.claims.claim(id) {
 		return nil, false
 	}

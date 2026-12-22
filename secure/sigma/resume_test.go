@@ -27,6 +27,9 @@ func (s *stubResumptionStore) put(rec *ResumptionRecord) {
 	s.records[string(rec.ResumptionID)] = rec
 }
 
+// ClaimResumptionID grants every claim.
+func (*stubResumptionStore) ClaimResumptionID([]byte) (func(), bool) { return func() {}, true }
+
 func (s *stubResumptionStore) GetByID(id []byte) (*ResumptionRecord, error) {
 	rec, ok := s.records[string(id)]
 	if !ok {
