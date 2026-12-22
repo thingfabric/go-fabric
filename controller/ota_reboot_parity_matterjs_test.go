@@ -87,3 +87,23 @@ func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 		}
 	}
 }
+
+// TestOTASessionActivityIsThePeersLastMessage: the update manager is given
+// when a node last sent on a session, for its admission of a query
+// (SoftwareUpdateManager.ts:1845, :1863 at effbe2151); a session the stack
+// does not hold has none.
+func TestOTASessionActivityIsThePeersLastMessage(t *testing.T) {
+	t.Parallel()
+	r := newOTARigWith(t, nil, nil)
+	live := controller.PeerSessions(r.c, r.peer(t))
+	if len(live) == 0 {
+		t.Fatal("no session with the device")
+	}
+	at, ok := controller.SessionActivity(r.c, live[0].ID())
+	if !ok || !at.Equal(live[0].ActiveTimestamp()) {
+		t.Fatalf("activity %v, %v; want %v", at, ok, live[0].ActiveTimestamp())
+	}
+	if _, ok := controller.SessionActivity(r.c, 0); ok {
+		t.Fatal("an activity for a session the stack does not hold")
+	}
+}

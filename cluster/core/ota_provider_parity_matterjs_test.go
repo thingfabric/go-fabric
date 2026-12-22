@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -315,20 +316,14 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			var reboots []uint16
-			var mu sync.Mutex
+			restarts := &restartLog{}
 			start := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 			var mgr *otaStandaloneManager
 			f := newOTAFixture(t, func(c *OTAProviderConfig) {
 				m := NewOTAStandaloneManager(OTAStandaloneManagerConfig{
-					BDX: c.BDX, Clock: c.Clock, Logger: c.Logger,
+					BDX: c.BDX, Clock: c.Clock, Logger: slog.New(restarts),
 					SessionActivity: activity(start, tc.transfer, tc.query),
 				}).(*otaStandaloneManager)
-				m.restartedForTests = func(sessionID datatype.SessionID) {
-					mu.Lock()
-					reboots = append(reboots, uint16(sessionID))
-					mu.Unlock()
-				}
 				c.Manager = m
 				mgr = m
 			})
@@ -356,11 +351,9 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			if first.Ended() != tc.ended {
 				t.Errorf("first attempt ended %v, want %v", first.Ended(), tc.ended)
 			}
-			mu.Lock()
-			if len(reboots) != tc.rebootQueries || (tc.rebootQueries > 0 && reboots[0] != tc.querySession) {
-				t.Errorf("reboot queries %v, want %d on session %d", reboots, tc.rebootQueries, tc.querySession)
+			if got := restarts.sessions(); len(got) != tc.rebootQueries || (tc.rebootQueries > 0 && got[0] != uint64(tc.querySession)) {
+				t.Errorf("queries admitted for a restart %v, want %d on session %d", got, tc.rebootQueries, tc.querySession)
 			}
-			mu.Unlock()
 			if done != nil {
 				if tc.transferCancelled {
 					limit, stop := context.WithTimeout(context.Background(), 5*time.Second)
@@ -377,6 +370,47 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			}
 		})
 	}
+}
+
+// restartLog collects the sessions of the queries the manager logs as
+// admitted for the requestor's restart: a cancelled transfer whose attempt
+// still ran.
+type restartLog struct {
+	mu  sync.Mutex
+	ids []uint64
+}
+
+func (l *restartLog) sessions() []uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.ids)
+}
+
+func (*restartLog) Enabled(context.Context, slog.Level) bool { return true }
+func (l *restartLog) WithAttrs([]slog.Attr) slog.Handler     { return l }
+func (l *restartLog) WithGroup(string) slog.Handler          { return l }
+
+func (l *restartLog) Handle(_ context.Context, r slog.Record) error {
+	if r.Message != "ota.provider.transfer_cancelled" {
+		return nil
+	}
+	var session uint64
+	orphaned := true
+	r.Attrs(func(a slog.Attr) bool {
+		switch a.Key {
+		case "session_id":
+			session = a.Value.Uint64()
+		case "orphaned":
+			orphaned = a.Value.Bool()
+		}
+		return true
+	})
+	if !orphaned {
+		l.mu.Lock()
+		l.ids = append(l.ids, session)
+		l.mu.Unlock()
+	}
+	return nil
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts

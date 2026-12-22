@@ -154,6 +154,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - `cluster/opstate`: `SetAttributes` applies all of a set or nothing also when another change lands meanwhile; it checked and applied in separate steps. `SetPhaseList` on an OvenCavityOperationalState refuses a phase the cluster does not define (`ErrPhaseNotAllowed`), as `SetAttributes` and the constructor do. The OperationalError event of a `SetAttributes` follows its change notification, as `SetOperationalError`'s does.
 - `device`: an OperationalStateList in a declaration's Initial whose value is no list of OperationalStateStruct is refused with its type; it was read as a list of zero states, and the error named another reason.
 - `binding`: when a Binding server goes away, `OnRemoved` hears its bindings in the order they were established, as in matter.js; it was the order of their keys.
+- `controller`: a QueryImage is answered Busy while the node's running image transfer is on a session the node used after the one it queries on, as in matter.js. The update manager compared the transfer's last block with the time of the query, so a query on another session always cancelled the transfer; it now compares the two sessions, and reads the transfer in the step that decides.
 
 ## [0.45.0] — 2026-12-19
 

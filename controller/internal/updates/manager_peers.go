@@ -228,8 +228,11 @@ func (m *Manager) provider() (nodeID datatype.NodeID, endpoint datatype.Endpoint
 func (m *Manager) bdxResponder() *bdx.Responder {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.cfg.BDX
+	return m.bdxResponderLocked()
 }
+
+// bdxResponderLocked is bdxResponder for a caller that holds m.mu.
+func (m *Manager) bdxResponderLocked() *bdx.Responder { return m.cfg.BDX }
 
 func (m *Manager) isObserved(p exchange.PeerAddress) bool {
 	m.mu.Lock()
