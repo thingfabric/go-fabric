@@ -114,7 +114,7 @@ func testTarget(version uint32) softwareupdate.Target {
 // delegated (:700, mayDelegateConsentTo :638-647), else nothing.
 func TestManagerOfferParity(t *testing.T) {
 	t.Parallel()
-	// OtaTest.ts:4607
+	// OtaTest.ts:4859
 	t.Run("offers a requestor that can consent the newest image when its consented version is not stored", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
@@ -127,7 +127,7 @@ func TestManagerOfferParity(t *testing.T) {
 			t.Fatalf("offer %+v %v, want version 1 with consent required", d, ok)
 		}
 	})
-	// OtaTest.ts:4793
+	// OtaTest.ts:5045
 	t.Run("does not delegate consent to a node with LocalConfigDisabled", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
@@ -137,7 +137,7 @@ func TestManagerOfferParity(t *testing.T) {
 			t.Fatalf("offer %+v, want none", d)
 		}
 	})
-	// OtaTest.ts:5661
+	// OtaTest.ts:5940
 	t.Run("does not delegate consent to a requestor that cannot obtain it, also while delegation is on", func(t *testing.T) {
 		t.Parallel()
 		r := servingRig(t, func(c *Config) { c.DelegateConsentToRequestor = true })
@@ -234,9 +234,9 @@ func storedFile(version uint32, mode softwareupdate.Mode) string {
 }
 
 // TestManagerStoredImageSelectionParity ports the stored-image selection
-// rows of OtaTest (OtaTest.ts at db91886c): the update check and the
+// rows of OtaTest (OtaTest.ts at effbe2151): the update check and the
 // QueryImage answer select the stored images alike — through
-// findApplicable (DclOtaUpdateService.ts:394-407 at db91886c), production
+// findApplicable (DclOtaUpdateService.ts:394-407 at effbe2151), production
 // images only without test images, on equal versions local, test, prod.
 func TestManagerStoredImageSelectionParity(t *testing.T) {
 	t.Parallel()
@@ -597,7 +597,7 @@ func (r *managerRig) consentTo(t *testing.T, version uint32) bool {
 
 // phase is an entry's phase state, failed for a queued entry whose consent
 // failed, with its target and the token of the attempt it follows
-// (phaseStateOf, linkedUpdates; OtaTest.ts:170-179, :5301-5308).
+// (phaseStateOf, linkedUpdates; OtaTest.ts:170-179, :5556-5563).
 type phase struct {
 	target uint32
 	state  string
@@ -665,7 +665,7 @@ var unknownToken = []byte{1, 2, 3, 4, 5, 6, 7, 8}
 // attempt an apply under an unknown token becomes.
 func TestManagerApplyOfTheTokenParity(t *testing.T) {
 	t.Parallel()
-	// OtaTest.ts:1873
+	// OtaTest.ts:1884
 	t.Run("applies the version of its update token once its consent is gone without removeConsent(), as the offer allowed it", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -678,7 +678,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 			t.Fatal("apply refused, want Proceed")
 		}
 	})
-	// OtaTest.ts:1865
+	// OtaTest.ts:1876
 	t.Run("refuses a version other than 0 that differs from its update token, even with consent for it", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -689,7 +689,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 			t.Fatal("apply allowed, want Discontinue")
 		}
 	})
-	// OtaTest.ts:1885
+	// OtaTest.ts:1896
 	t.Run("applies the version of its update token when a consent for a higher version is added meanwhile", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -700,7 +700,7 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 			t.Fatal("apply refused, want Proceed")
 		}
 	})
-	// OtaTest.ts:1897
+	// OtaTest.ts:1908
 	t.Run("tracks an allowed apply under an update token it did not hand out as an applying update", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -723,10 +723,10 @@ func TestManagerApplyOfTheTokenParity(t *testing.T) {
 }
 
 // TestManagerQueuePhasesParity ports OtaTest's cases of the queue's phases
-// (OtaTest.ts at db91886c; SoftwareUpdateManager.ts:87-145, :1295-1415).
+// (OtaTest.ts at effbe2151; SoftwareUpdateManager.ts:87-145, :1295-1415).
 func TestManagerQueuePhasesParity(t *testing.T) {
 	t.Parallel()
-	// OtaTest.ts:1610
+	// OtaTest.ts:1621
 	t.Run("reports Cancelled and resets the queued update when it refuses the apply of its linked attempt", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -744,7 +744,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatalf("attempt %s, queue %+v; want Cancelled and the one entry announced again", a.Status(), q)
 		}
 	})
-	// OtaTest.ts:4307
+	// OtaTest.ts:4559
 	t.Run("keeps an update underway when the consent for another version is removed", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -759,7 +759,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		}
 		wantConsentsAndTargets(t, r, []uint32{2}, []uint32{2})
 	})
-	// OtaTest.ts:4326
+	// OtaTest.ts:4578
 	t.Run("cancels an update underway when the consent for its version is removed, and queues the version of the consent left", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -778,7 +778,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 		}
 		wantConsentsAndTargets(t, r, []uint32{2}, []uint32{2})
 	})
-	// OtaTest.ts:4948
+	// OtaTest.ts:5200
 	t.Run("keeps the apply right of an offer when the consent for another version is removed, and ends the right of an offer of that version", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -795,7 +795,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatal("want the offer of 1 applied and the offer of 2 refused")
 		}
 	})
-	// OtaTest.ts:5276
+	// OtaTest.ts:5531
 	t.Run("does not link an attempt that ended before its offer was delivered", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -816,7 +816,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatalf("linked %v, delivered ended %v, ended answered %v; want true, false, false", linked, delivered.Ended(), ended.Answered())
 		}
 	})
-	// OtaTest.ts:5316
+	// OtaTest.ts:5571
 	t.Run("resets an update whose attempt a newer answered offer of another version replaces, so the old status no longer counts", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -841,7 +841,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatalf("consent %+v, want 3 not failed", c)
 		}
 	})
-	// OtaTest.ts:5366
+	// OtaTest.ts:5621
 	t.Run("ignores a late Cancelled of an attempt whose update was reset as stalled while the update is announced again", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -865,7 +865,7 @@ func TestManagerQueuePhasesParity(t *testing.T) {
 			t.Fatalf("aborted %v, want neither", got)
 		}
 	})
-	// OtaTest.ts:5402
+	// OtaTest.ts:5657
 	t.Run("ends the attempt of a queued update when an apply under an unknown update token replaces it", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -1228,7 +1228,7 @@ func TestManagerDelegatedOfferParity(t *testing.T) {
 			}
 		})
 	}
-	// OtaTest.ts:5266 (×2)
+	// OtaTest.ts:5521 (×2)
 	for _, tc := range []struct {
 		title   string
 		version uint32

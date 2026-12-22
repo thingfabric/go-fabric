@@ -55,7 +55,7 @@ func (r *Registry) manageExpiration() {
 	r.timer = r.clock.AfterFunc(ExpirationInterval, r.onExpirationIntervalElapsed)
 }
 
-// cancelExpiration is Peers.#cancelExpiration (Peers.ts:529-534).
+// cancelExpiration is Peers.#cancelExpiration (Peers.ts:547-552).
 func (r *Registry) cancelExpiration() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -66,7 +66,7 @@ func (r *Registry) cancelExpiration() {
 }
 
 // onExpirationIntervalElapsed runs the cull under the mutex, logs its
-// error and re-arms the timer — Peers.ts:636-649, :709-711.
+// error and re-arms the timer — Peers.ts:682-695, :755-757.
 func (r *Registry) onExpirationIntervalElapsed() {
 	r.mu.Lock()
 	closed := r.closed
@@ -87,14 +87,14 @@ func (r *Registry) onExpirationIntervalElapsed() {
 	r.manageExpiration()
 }
 
-// cull is Peers.#cullExpiredNodesAndAddresses (Peers.ts:651-712), per
+// cull is Peers.#cullExpiredNodesAndAddresses (Peers.ts:697-758), per
 // node: a closing node or one with a fabric operation is skipped
-// (:656-661); nothing changes without addresses or for a commissioned
-// node with exactly one (:669-672); expired addresses go, one without a
-// discovery time stays (:674-682); an uncommissioned node with no address
-// left, or past its own lifespan, is deleted (:684-690); a commissioned
-// node whose every address expired keeps the freshest ones (:692-702);
-// the list is written back when it shrank (:704-707).
+// (:702-707); nothing changes without addresses or for a commissioned
+// node with exactly one (:715-718); expired addresses go, one without a
+// discovery time stays (:720-728); an uncommissioned node with no address
+// left, or past its own lifespan, is deleted (:730-736); a commissioned
+// node whose every address expired keeps the freshest ones (:738-748);
+// the list is written back when it shrank (:750-753).
 func (r *Registry) cull(ctx context.Context) error {
 	now := r.clock.Now()
 	for _, n := range r.Nodes() {
@@ -114,7 +114,7 @@ func (r *Registry) cull(ctx context.Context) error {
 			}
 		}
 		if !commissioned {
-			exp, _ := expirationOf(rec.DiscoveredAt, rec.TTL) // zero without a discovery time: expired (`?? 0`, :686)
+			exp, _ := expirationOf(rec.DiscoveredAt, rec.TTL) // zero without a discovery time: expired (`?? 0`, Peers.ts:732)
 			if len(kept) == 0 || !exp.After(now) {
 				if err := r.deleteNode(ctx, n, nil); err != nil {
 					return err
@@ -143,24 +143,24 @@ func (r *Registry) cull(ctx context.Context) error {
 }
 
 // ForDevice is the node of a device the scanner found, created when the
-// registry has none — Peers.forDescriptor (Peers.ts:377-396). A node
-// matches by the device's instance id (Factory.find :997-1007,
-// RemoteDescriptor.is RemoteDescriptor.ts:37-50); a match under decommission is waited for
-// and the search repeated (:380-387); a match is refreshed from the device
-// (:388-394, the record's applyDevice); otherwise a new node is created
-// with id, or an allocated one when id is "" (:395; the id is the local
-// id a newly discovered node takes, matter.js Discovery.InstanceOptions.id,
+// registry has none — Peers.forDescriptor (Peers.ts:377-396 at effbe2151). A node
+// matches by the device's instance id (Factory.find, Peers.ts:997-1007,
+// RemoteDescriptor.is, RemoteDescriptor.ts:37-50); a match under
+// decommission is waited for and the search repeated (Peers.ts:380-387); a
+// match is refreshed from the device (:388-394, the record's applyDevice);
+// otherwise a new node is created with id, or an allocated one when id is ""
+// (:395; the id is the local id a newly discovered node takes, matter.js
+// Discovery.InstanceOptions.id,
 // packages/node/src/behavior/system/controller/discovery/Discovery.ts:272,
-// :358-360, :508-516 at db91886c — a found node keeps its own; an id
-// another node holds is [ErrConfig]; a given id is reserved, so no
-// allocation hands it out again). The host runs discovery.Scanner and hands
-// the device over; Commission commissions the node. A device known by its
-// address alone — no DNS-SD answer, no instance id, its Addresses only
-// (controller.DeviceAt) — is a supported input: it matches no node and a
-// new one is created, as matter.js's MatterController.commission hands
-// Peers.forDescriptor a descriptor of the known address only
-// (packages/matter.js/src/MatterController.ts:545-549 at effbe2151) and
-// RemoteDescriptor.is matches nothing on an absent identifier
+// :358-360, :508-516 — a found node keeps its own; an id another node holds is
+// [ErrConfig]; a given id is reserved, so no allocation hands it out again).
+// The host runs discovery.Scanner and hands the device over; Commission
+// commissions the node. A device known by its address alone — no DNS-SD answer,
+// no instance id, its Addresses only (controller.DeviceAt) — is a supported
+// input: it matches no node and a new one is created, as matter.js's
+// MatterController.commission hands Peers.forDescriptor a descriptor of the
+// known address only (packages/matter.js/src/MatterController.ts:545-549 at
+// effbe2151) and RemoteDescriptor.is matches nothing on an absent identifier
 // (RemoteDescriptor.ts:37-50). A record that could not be saved returns
 // the node with [ErrNotPersisted]; it is in the registry all the same.
 func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, error) {

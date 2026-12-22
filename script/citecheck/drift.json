@@ -1,5 +1,14 @@
 [
   {
+    "file": "bdx/messages.go",
+    "line": 308,
+    "citation": "BdxAcceptMessagesSchema.ts:67-81",
+    "resolved": "packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts",
+    "identifier": "SendAccept",
+    "nearest": 51,
+    "occurrences": 1
+  },
+  {
     "file": "bdx/outbound.go",
     "line": 72,
     "citation": "OutboundFlow.ts:93-110",
@@ -11,7 +20,7 @@
   {
     "file": "bdx/send_serve_test.go",
     "line": 80,
-    "citation": "bdx-session-initiator.ts:126-153",
+    "citation": "bdx-session-initiator.ts:131-158",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "SendInit",
     "nearest": 60,
@@ -20,7 +29,7 @@
   {
     "file": "bdx/session.go",
     "line": 204,
-    "citation": "bdx-session-initiator.ts:155-178",
+    "citation": "bdx-session-initiator.ts:160-183",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
     "nearest": 119,
@@ -964,81 +973,9 @@
     "occurrences": 4
   },
   {
-    "file": "controller/client/addresses_internal_test.go",
-    "line": 46,
-    "citation": "Peers.ts:615-634",
-    "resolved": "packages/node/src/node/client/Peers.ts",
-    "identifier": "#cullExpiredNodesAndAddresses",
-    "nearest": 687,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 27,
-    "citation": "ClientNodeTest.ts:4241",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "onOff",
-    "nearest": 4420,
-    "occurrences": 25
-  },
-  {
-    "file": "controller/client/client_node_parity_matterjs_internal_test.go",
-    "line": 109,
-    "citation": "ClientNodeTest.ts:3612-3621",
-    "resolved": "packages/node/test/node/ClientNodeTest.ts",
-    "identifier": "OffTransitionTime",
-    "nearest": 3794,
-    "occurrences": 0
-  },
-  {
-    "file": "controller/client/cluster.go",
-    "line": 84,
-    "citation": "ClientStructure.ts:1039-1057",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#clusterFor",
-    "nearest": 1075,
-    "occurrences": 10
-  },
-  {
-    "file": "controller/client/cluster.go",
-    "line": 106,
-    "citation": "ClientStructure.ts:762-808",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#synchronizeCluster",
-    "nearest": 719,
-    "occurrences": 5
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 50,
-    "citation": "ClientStructure.ts:1020-1033",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#endpointFor",
-    "nearest": 1117,
-    "occurrences": 8
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 62,
-    "citation": "ClientStructure.ts:858-905",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "DeviceType",
-    "nearest": 1013,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/endpoint.go",
-    "line": 78,
-    "citation": "packages/node/src/node/client/ClientStructure.ts:871-897",
-    "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "identifier": "#node",
-    "nearest": 958,
-    "occurrences": 19
-  },
-  {
     "file": "controller/client/node.go",
     "line": 476,
-    "citation": "NetworkClient.ts:60-102",
+    "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
     "nearest": 12,
@@ -1049,7 +986,7 @@
     "line": 67,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "startUp",
     "nearest": 922,
     "occurrences": 2
@@ -1059,33 +996,15 @@
     "line": 256,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "#onStartUp",
     "nearest": 921,
     "occurrences": 2
   },
   {
     "file": "controller/client/record.go",
-    "line": 63,
-    "citation": "CommissioningClient.ts:927-1091",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "onlineAt",
-    "nearest": 1114,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/record.go",
-    "line": 163,
-    "citation": "CommissioningClient.ts:883-920",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "NetworkAddress",
-    "nearest": 1023,
-    "occurrences": 3
-  },
-  {
-    "file": "controller/client/record.go",
     "line": 498,
-    "citation": "behavior/system/commissioning/RemoteDescriptor.ts:214-234",
+    "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
     "nearest": 183,
@@ -1101,76 +1020,41 @@
     "occurrences": 1
   },
   {
-    "file": "controller/client/record.go",
-    "line": 773,
-    "citation": "CommissioningClient.ts:600-635",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "#operationalAddressesChanged",
-    "nearest": 725,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/client/registry_test.go",
-    "line": 304,
-    "citation": "CommissioningClient.ts:349-371",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "RemoveFabric",
-    "nearest": 398,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/client/registry_test.go",
-    "line": 361,
-    "citation": "CommissioningClient.ts:353-357",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "OperationalCredentials",
-    "nearest": 397,
-    "occurrences": 5
-  },
-  {
     "file": "controller/client/structure.go",
     "line": 819,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "PartsList",
     "nearest": 1378,
     "occurrences": 18
-  },
-  {
-    "file": "controller/client_node_tcp_parity_matterjs_test.go",
-    "line": 251,
-    "citation": "ClientNodeTcpTest.ts:220",
-    "resolved": "packages/node/test/node/ClientNodeTcpTest.ts",
-    "identifier": "subscribedPeer",
-    "nearest": 244,
-    "occurrences": 4
   },
   {
     "file": "controller/code.go",
     "line": 71,
     "citation": "PairingCodeSchema.ts:330-345",
     "resolved": "packages/types/src/schema/PairingCodeSchema.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "ManualPairingCodeCodec",
     "nearest": 496,
     "occurrences": 1
   },
   {
-    "file": "controller/commissioner/wire.go",
-    "line": 43,
-    "citation": "ControllerCommissioningFlow.ts:1466",
+    "file": "controller/commissioner/node_test.go",
+    "line": 303,
+    "citation": "ControllerCommissioningFlow.ts:2149-2155",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
-    "identifier": "AddNoc",
-    "nearest": 393,
-    "occurrences": 1
+    "at": "effbe2151",
+    "identifier": "CommissioningComplete",
+    "nearest": 2171,
+    "occurrences": 8
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 895,
+    "line": 896,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GitHub",
     "nearest": 1110,
     "occurrences": 27
@@ -1178,7 +1062,7 @@
   {
     "file": "controller/dcl/crl.go",
     "line": 70,
-    "citation": "DclCertificateService.ts:235-241",
+    "citation": "DclCertificateService.ts:249-253",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",
     "nearest": 1688,
@@ -1194,76 +1078,31 @@
     "occurrences": 4
   },
   {
-    "file": "controller/dcl/revocation_test.go",
-    "line": 405,
-    "citation": "DclCertificateService.ts:1849-1874",
+    "file": "controller/dcl/snapshot/snapshot.go",
+    "line": 98,
+    "citation": "DclCertificateService.ts:1521-1524",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "identifier": "nextUpdate",
-    "nearest": 1941,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
-    "line": 188,
-    "citation": "OtaTest.ts:1693-1752",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "#onSoftwareVersionChanged",
-    "nearest": 3305,
-    "occurrences": 2
-  },
-  {
-    "file": "controller/ota_observe_test.go",
-    "line": 104,
-    "citation": "SoftwareUpdateManager.ts:1217-1232",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "removeConsent",
-    "nearest": 1670,
-    "occurrences": 5
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 42,
-    "citation": "OtaTest.ts:1126-1155",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "otaSiteWithImage",
-    "nearest": 1311,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 67,
-    "citation": "OtaTest.ts:1157-1174",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "bdxTransferOptionsFor",
-    "nearest": 1326,
-    "occurrences": 1
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 151,
-    "citation": "OtaTest.ts:1216-1291",
-    "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "addUpdateConsent",
-    "nearest": 1329,
-    "occurrences": 38
-  },
-  {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 182,
-    "citation": "SoftwareUpdateManager.ts:703-776",
-    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "identifier": "#preparePeerForUpdate",
-    "nearest": 824,
+    "identifier": "#consumeCertSeed",
+    "nearest": 1466,
     "occurrences": 3
   },
   {
-    "file": "controller/ota_parity_matterjs_test.go",
-    "line": 215,
-    "citation": "OtaTest.ts:1049-1124",
+    "file": "controller/internal/updates/manager_parity_matterjs_test.go",
+    "line": 160,
+    "citation": "OtaTest.ts:2039-2074",
     "resolved": "packages/node/test/behaviors/ota/OtaTest.ts",
-    "identifier": "removeConsent",
-    "nearest": 1283,
-    "occurrences": 31
+    "identifier": "queuedUpdates",
+    "nearest": 2222,
+    "occurrences": 19
+  },
+  {
+    "file": "controller/ota_parity_matterjs_test.go",
+    "line": 253,
+    "citation": "SoftwareUpdateManager.ts:1510-1523",
+    "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
+    "identifier": "forceUpdate",
+    "nearest": 1482,
+    "occurrences": 2
   },
   {
     "file": "device/device.go",

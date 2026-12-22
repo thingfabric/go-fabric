@@ -7,7 +7,7 @@ package ca
 // packages/protocol/src/certificate/kinds/definitions/operational.ts
 // (BaseMatterCertificate :124-154, TlvCertificateExtension :37-50) at
 // effbe2151, which secure/mattercert decodes (decode.go, the tags of
-// Matter §6.5.1.1 and §6.5.6.1). Ported from the test CA
+// Matter §6.5.2 and §6.5.6.1). Ported from the test CA
 // bridge/bridgetest carried until brief AJ, which now mints through this
 // package.
 

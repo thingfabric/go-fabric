@@ -97,8 +97,6 @@ func (s *structure) computeProperties() Properties {
 	icd := readyCluster(root, icdmanagement.ClusterID)
 	p.IntermittentlyConnected = slices.Contains(p.RootEndpointServerList, icdmanagement.ClusterID)
 	if icd != nil {
-		// The owner reads IcdClient.litSupported as the LITS feature bit
-		// (NodePhysicalProperties.ts:33-35, :45).
 		// isLongIdleTimeOperating is IcdClient.litSupported — the LITS
 		// feature and specification 1.4.0 or later — and OperatingMode LIT
 		// (NodePhysicalProperties.ts:33-35, :45; IcdClient.ts:967-974).

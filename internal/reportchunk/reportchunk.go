@@ -174,7 +174,7 @@ func Split(rd im.ReportData, budget, hardCap int, write im.AttributeValueWriter,
 // own cursor.
 //
 // Every chunk but the last carries MoreChunkedMessages; only the last
-// carries the template's SuppressResponse (Matter §10.6.6). A report
+// carries the template's SuppressResponse (Matter §10.7.3.2). A report
 // without any entry is one empty chunk, the template itself.
 type Chunker struct {
 	template        im.ReportData

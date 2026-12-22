@@ -201,7 +201,7 @@ func waitGoneLive(t *testing.T, live *atomic.Bool) {
 // EndpointInstalled of an endpoint the priming report adds. matter.js goes
 // live only once the priming report's updated drained
 // (ClientInteraction.ts:1198-1199, SustainedSubscription.ts:224, :282 at
-// effbe2151) and then emits alive (NetworkClient.ts:224-234). The priming
+// effbe2151) and then emits alive (NetworkClient.ts:226-236). The priming
 // report's own alive has no subscription id yet, so the established alive
 // is the batch end of the priming report, and the only alive.
 func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {

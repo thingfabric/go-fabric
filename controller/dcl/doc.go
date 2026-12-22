@@ -6,7 +6,7 @@
 // (ADR 0020 stage 6) — [CertificateStore] the parts of
 // DclCertificateService.ts the attestation check consults (the PAA and CD
 // signer trust store, refreshed daily, and the CRL revocation check of
-// Matter Core §6.2.6.1).
+// Matter Core §6.2.4.1).
 //
 // The ledger client itself — [dcl.Client], the OTA answers [dcl.OTAVersions],
 // the vendor information and the trust store's [dcl.Store] — moved to the

@@ -43,7 +43,7 @@ func TestExpirationOf(t *testing.T) {
 // commissionable nodes — one whose only address expired is deleted at the
 // next tick; one with a fresh address survives until its own lifespan
 // ends; the timer runs while the registry has nodes and stops when it
-// empties (Peers.ts:615-634).
+// empties (Peers.ts:661-758).
 func TestCullUncommissioned(t *testing.T) {
 	t.Parallel()
 	h := newRegHarness(t)

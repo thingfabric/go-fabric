@@ -24,7 +24,7 @@ import (
 )
 
 // peerImage is the image of a commissioned peer: the root and, on
-// endpoint 1, an OnOffLight whose server list is ClientNodeTest.ts:4241
+// endpoint 1, an OnOffLight whose server list is ClientNodeTest.ts:4422
 // EP1_SERVER_LIST (identify, groups, onOff, scenesManagement, descriptor).
 func peerImage(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
@@ -67,7 +67,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 			descriptor.AttrPartsList:      listNode(),
 		})
 		// Time Synchronization with an empty AttributeList and without
-		// UTCTime, its changes-omitted attribute (ClientNodeTest.ts:3415-3427).
+		// UTCTime, its changes-omitted attribute (ClientNodeTest.ts:3413-3430).
 		b.attr(0, timeSync, spec.AttrClusterRevision, uintNode(2), 7)
 		b.attr(0, timeSync, spec.AttrFeatureMap, uintNode(0), 7)
 		b.attr(0, timeSync, spec.AttrAttributeList, listNode(), 7)
@@ -84,7 +84,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 	})
 }
 
-// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3802
+// levelControlList is the AttributeList of ClientNodeTest.ts:3793-3797
 // WithOnOffTransition's LevelControl: the globals, CurrentLevel, OnLevel and
 // the three transition times.
 func levelControlList(without ...uint32) []uint64 {
@@ -106,7 +106,7 @@ const lightingFeature = 0x2
 
 // levelControlImage is peerImage with a LevelControl on the light:
 // OnOffTransitionTime 5 (when withOnOffTransition), OnTransitionTime 10,
-// OffTransitionTime 20 (ClientNodeTest.ts:3612-3621).
+// OffTransitionTime 20 (ClientNodeTest.ts:3793-3797).
 func levelControlImage(t *testing.T, st Store, withOnOffTransition bool) (*Node, *recorder) {
 	t.Helper()
 	n, rec, _ := testNode(t, st)
@@ -148,7 +148,7 @@ func levelValue(n *Node, attr datatype.AttributeID) (uint64, bool) {
 	return v.El.Uint, ok
 }
 
-// reportLevelControl is ClientNodeTest.ts:3783-3808 reportLevelControl: one
+// reportLevelControl is ClientNodeTest.ts:3964-3989 reportLevelControl: one
 // report of the light's LevelControl AttributeList and values, version
 // 0x1234.
 func reportLevelControl(n *Node, list []uint64, values map[datatype.AttributeID]uint64) {
@@ -238,7 +238,7 @@ func TestClientNodeDropsOptionalAttributeParity(t *testing.T) {
 	})
 }
 
-// neo is ClientNodeTest.ts:4236 NEO, a manufacturer cluster the peer serves
+// neo is ClientNodeTest.ts:4417 NEO, a manufacturer cluster the peer serves
 // data for while its descriptor's server list omits it.
 const neo uint32 = 0x125dfc11
 

@@ -216,7 +216,7 @@ func meshLocalAddr(a netip.Addr, prefix netip.Prefix) bool {
 // prefix's bytes — as connectedhomeip encodes MeshLocalPrefix (one length
 // byte, then the eight bytes of the prefix,
 // src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp:167-174
-// at connectedhomeip 6170af84). Invalid when malformed.
+// at connectedhomeip 043d5633). Invalid when malformed.
 func decodeIPv6Prefix(b []byte) netip.Prefix {
 	if len(b) < 1 || int(b[0]) > 128 || len(b)-1 < (int(b[0])+7)/8 || len(b)-1 > 16 {
 		return netip.Prefix{}

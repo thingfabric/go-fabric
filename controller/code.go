@@ -69,7 +69,7 @@ func ValidatePasscode(passcode uint32) error {
 // pairing code (11 or 21 digits; other characters are ignored), with
 // matter.js's validation: QrPairingCodeCodec.decode and
 // ManualPairingCodeCodec.decode (PairingCodeSchema.ts:330-345, :461-493 at
-// db91886c), each validating the passcode and the vendor and product
+// effbe2151), each validating the passcode and the vendor and product
 // identity. A code it refuses is [ErrPairingCode].
 func ParsePairingCode(code string) (PairingCode, error) {
 	code = strings.TrimSpace(code)

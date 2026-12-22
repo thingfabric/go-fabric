@@ -111,8 +111,9 @@ func newTestPersister(st Store, interval time.Duration, clk clock.Clock) (*persi
 }
 
 // TestCacheWriteThrough: without an interval every externalSet is written
-// at once (DatasourceCache.ts:161-163); a nil value deletes its key
-// (EndpointStore.ts:104-105); the version follows (:151-154).
+// at once (DatasourceCache.ts:161-167); a nil value deletes its key
+// (EndpointStore.ts:86-87); the version follows
+// (DatasourceCache.ts:191-194).
 func TestCacheWriteThrough(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}

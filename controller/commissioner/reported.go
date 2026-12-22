@@ -25,12 +25,12 @@ var (
 // takes an integer of the other signedness and bounds-checks it, and
 // leaves out a struct field the value does not carry. A value whose shape
 // does not decode is logged and reported absent (false), and the read goes
-// on. Mirrors matter.js packages/protocol/src/action/client/InputChunk.ts:
-// 299-303 at db91886c (decodeAttributeValueWithSchema with
+// on. Mirrors matter.js packages/protocol/src/action/client/InputChunk.ts:308-312
+// at effbe2151 (decodeAttributeValueWithSchema with
 // DATA_REPORT_DECODE_OPTIONS, ending in the schema's decodeTlv, which does
 // not validate: AttributeDataDecoder.ts:311-335, TlvSchema.ts:64-66;
 // the other signedness under relaxNumberTypeChecks, TlvNumber.ts:124-141)
-// and :312-320 (an UnexpectedDataError is a warning and the entry is
+// and InputChunk.ts:321-329 (an UnexpectedDataError is a warning and the entry is
 // skipped). An absent value the flow cannot do without is then its "no …"
 // refusal, where both references fail too (matter.js
 // ControllerCommissioningFlow.ts:894-905 at effbe2151; connectedhomeip

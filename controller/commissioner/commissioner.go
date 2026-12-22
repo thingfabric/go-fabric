@@ -220,8 +220,9 @@ type Options struct {
 	// CATs are the CASE Authenticated Tags of the device's NOC — a Joint
 	// Fabric administrator's administrator and anchor CATs, as
 	// connectedhomeip's credential issuer sets them
-	// (SetCredentialIssuerCATValues; examples/jf-control-app/commands/
-	// pairing/PairingCommand.cpp:113-140 at 6170af84). nil issues none.
+	// (SetCredentialIssuerCATValues;
+	// examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121,
+	// :163-174 at 043d5633). nil issues none.
 	CATs []uint32
 	// JointFabric, when set, runs Joint Commissioning: the device's Joint
 	// Fabric administrator is verified, and the host consents, before its
@@ -643,16 +644,17 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 	return res.session, opts.DiscoveryData, nil
 }
 
-// establishFromCandidates is #establishPaseFromCandidates (:378-410): the
-// connection, a PairRetransmissionLimitReachedError becoming
-// PeerCommunicationError("Could not connect to device"). A
-// PBKDFParamResponse marks a discovery race's attempt that runs with ctx
-// as answered (discovery.AttemptAnswered, owner decision 55). A session
-// established after the connection was decided is disarmed before it is
-// force-closed (disarmPASE), as every PASE session this commissioner
-// gives up is. A device that follows matter.js's PaseServer accepts no
-// second PASE while one is being established or exists (PaseServer.ts:82-92
-// at effbe2151), so a losing session is not one to the winner's device.
+// establishFromCandidates is #establishPaseFromCandidates
+// (ControllerCommissioner.ts:396-428 at effbe2151): the connection, a
+// PairRetransmissionLimitReachedError becoming PeerCommunicationError("Could
+// not connect to device"). A PBKDFParamResponse marks a discovery race's
+// attempt that runs with ctx as answered (discovery.AttemptAnswered, owner
+// decision 55). A session established after the connection was decided is
+// disarmed before it is force-closed (disarmPASE), as every PASE session this
+// commissioner gives up is. A device that follows matter.js's PaseServer
+// accepts no second PASE while one is being established or exists
+// (PaseServer.ts:82-92 at effbe2151), so a losing session is not one to the
+// winner's device.
 func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
 	res, err := connectPASE(ctx, connectionConfig{
 		devices: devices,

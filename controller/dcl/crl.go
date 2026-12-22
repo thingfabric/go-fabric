@@ -67,7 +67,7 @@ const (
 )
 
 // The extensions parseCrl reads, by OID content as hex — KNOWN_CRL_EXTENSIONS
-// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:235-241).
+// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:249-253).
 var (
 	knownCRLExtensions      = []string{"551d23", "551d1c", "551d14"}
 	knownCRLEntryExtensions = []string{"551d15", "551d18", "551d1d"}
@@ -132,10 +132,9 @@ func isCritical(ext derNode) bool {
 	return len(ext.Elements) > 1 && ext.Elements[1].Tag == derBoolean && len(ext.Elements[1].Bytes) > 0 && ext.Elements[1].Bytes[0] != 0
 }
 
-// issuingDistributionPointURIOf is :127-150: the URI of a critical Issuing
-// Distribution Point whose distributionPoint is a fullName of exactly one
-// uniformResourceIdentifier, as Matter Core §6.2.6.1 step 7.2 requires;
-// "" otherwise.
+// issuingDistributionPointURIOf is :127-150: the one URI a critical Issuing
+// Distribution Point extension names in full (Matter Core §6.2.4.1
+// step 7.b); "" for any other form.
 func issuingDistributionPointURIOf(ext derNode) string {
 	if len(ext.Elements) < 3 {
 		return ""
@@ -291,9 +290,9 @@ type crlParseResult struct {
 	nextUpdate time.Time
 }
 
-// parseCRL is DclCertificateService.parseCrl (:1785-1998). authorityName,
+// parseCRL is DclCertificateService.parseCrl (:1900-2113). authorityName,
 // when set, drops the entries an indirect CRL names for another issuer
-// (§6.2.6.1 step 10.1).
+// (§6.2.4.1 step 10.a).
 func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 	r := crlParseResult{serials: map[string]struct{}{}}
 	decoded, err := derDecode(crlDER)
@@ -424,7 +423,7 @@ func (r *crlParseResult) unsupported(oid string) {
 // readEntries reads the revoked serials (:1952-1985). An indirect CRL's
 // certificateIssuer applies to the entries after it until another (RFC
 // 5280 §5.3.3); an entry of another issuer than authorityName is not the
-// authority's (§6.2.6.1 step 10.1).
+// authority's (§6.2.4.1 step 10.a).
 func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
 	var certificateIssuer []byte
 	for _, entry := range entries {

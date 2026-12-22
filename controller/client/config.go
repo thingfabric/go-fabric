@@ -79,7 +79,7 @@ type nodeSpec struct {
 
 // SubscribeOptions narrows the default subscription — the fields of
 // matter.js Subscribe a NetworkClient.State.defaultSubscription overrides
-// (NetworkClient.ts:121-128). A nil list keeps the default (every
+// (NetworkClient.ts:258-272). A nil list keeps the default (every
 // attribute, every event urgent); a non-nil one, empty included, replaces
 // it.
 type SubscribeOptions struct {

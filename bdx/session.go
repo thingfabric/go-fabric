@@ -30,7 +30,7 @@ func (d DriverMode) String() string {
 }
 
 // blockCounterOverhead is the 4-byte block counter that precedes a block's
-// data (bdx-session-initiator.ts:19-27, 155).
+// data (bdx-session-initiator.ts:20-27, :160).
 const blockCounterOverhead = 4
 
 // maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER, the ceiling
@@ -47,7 +47,7 @@ type ReceiveOptions struct {
 	Sink Sink
 	// PreferredDriverModes are the modes offered, in order of preference;
 	// empty means matter.js's default [SenderDrive, ReceiverDrive]
-	// (BdxSessionConfiguration.ts:104-111).
+	// (BdxSessionConfiguration.ts:113-120).
 	PreferredDriverModes []DriverMode
 	// MaxBlockSize, when set, lowers the offered block size below what the
 	// exchange carries (BdxSessionConfiguration.Config.maxBlockSize).
@@ -63,7 +63,7 @@ type ReceiveOptions struct {
 	// Progress, when set, is told the bytes transferred and the transfer's
 	// size (nil while unknown): once when the transfer is negotiated, after
 	// every block but the last, and once more when the last block arrived
-	// (flow/Flow.ts:121-147, progressInfo). ctx is Receive's without its
+	// (flow/Flow.ts:122-148, progressInfo). ctx is Receive's without its
 	// cancellation.
 	Progress func(ctx context.Context, transferred uint64, total *uint64)
 }
@@ -81,8 +81,8 @@ type Result struct {
 	BlockSize uint16
 	// StartOffset is where in the file the transfer starts: the offset a
 	// served ReceiveInit asked for or this node's SendInit stated, else 0.
-	// Mirrors matter.js packages/protocol/src/bdx/bdx-session-initiator.ts:224-257
-	// (collectAcceptParameters' startOffset, default 0; :39-44, :102).
+	// Mirrors matter.js packages/protocol/src/bdx/bdx-session-initiator.ts:257-298
+	// (collectAcceptParameters' startOffset, default 0; :40-45, :109).
 	StartOffset uint64
 }
 
@@ -201,7 +201,7 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 }
 
 func (f *inboundFlow) run(ctx context.Context, modes []DriverMode, opts ReceiveOptions) (Result, error) {
-	// buildInitMessage, receiver branch (bdx-session-initiator.ts:155-178).
+	// buildInitMessage, receiver branch (bdx-session-initiator.ts:160-183).
 	// At most a 16-bit block size: a TCP exchange may carry more than the
 	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
 	// #4793).
@@ -265,7 +265,7 @@ func (f *inboundFlow) setDataLength(l uint64) {
 	f.bytesLeft = &left
 }
 
-// process is Flow.processTransfer (flow/Flow.ts:121-147) for an inbound
+// process is Flow.processTransfer (flow/Flow.ts:122-148) for an inbound
 // flow: the blocks, queried when this node drives (DrivingReceivingFlow),
 // acknowledged when the peer does (FollowingSendingFlow), then
 // InboundFlow.finalizeTransfer (InboundFlow.ts:65-70): the write
@@ -307,7 +307,7 @@ func (f *inboundFlow) emit() {
 	}
 }
 
-// nextCounter advances the block counter, wrapping at 2^32 (Flow.ts:97-100).
+// nextCounter advances the block counter, wrapping at 2^32 (Flow.ts:98-101).
 func (f *inboundFlow) nextCounter() uint32 {
 	f.counter = (f.counter + 1) % 0x1_0000_0000
 	return uint32(f.counter) //nolint:gosec // reduced modulo 2^32

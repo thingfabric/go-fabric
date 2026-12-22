@@ -473,10 +473,10 @@ func (n *Node) saveSettingsLocked() error {
 }
 
 // Start brings the node online — ClientNode start through
-// NetworkClient.startup (NetworkClient.ts:60-102): the peer's signals are
-// bound (:79-83), the default subscription established when AutoSubscribe
-// (:88, a newly commissioned node reading first), and the connection state
-// recomputed (:98). A disabled node does not start: [ErrDisabled]
+// NetworkClient.startup (NetworkClient.ts:64-112): the peer's signals are
+// bound (:81-89), the default subscription established when AutoSubscribe
+// (:93-98, a newly commissioned node reading first), and the connection state
+// recomputed (:108). A disabled node does not start: [ErrDisabled]
 // (ClientNetworkRuntime.ts:41-43). An error of the initial read is
 // returned; the node stays started.
 //

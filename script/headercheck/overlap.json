@@ -5460,15 +5460,6 @@
     "windows": "f19746d4783b2f59e499d305"
    }
   ],
-  "controller/client/jobs.go": [
-   {
-    "hash": "768d126d2a01048e",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/node/client/ClientStructure.ts",
-    "windows": "1893bce3ea0a7d4b615f52b7254437dc46eed563a5084b2484c196186f76e4fe"
-   }
-  ],
   "controller/client/network.go": [
    {
     "hash": "77286510de7811f0",
@@ -5748,13 +5739,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "windows": "d8b50df62d4f6bd3fb89010f0c9b0a3023a1d4a516c395b3b3fb051e"
-   },
-   {
-    "hash": "8465bbd5343c942f",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts",
-    "windows": "0929e07baa166271904252fbeb1c6d9bc45f1b0a9341959d219f00e2"
    },
    {
     "hash": "9bef29290c9fb3a4",
@@ -6084,13 +6068,6 @@
   ],
   "controller/dcl/crl.go": [
    {
-    "hash": "ba87927086a3dc47",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "77e55209cc499dd05341e157979278e5df96738499622963"
-   },
-   {
     "hash": "c45486714ee9ae35",
     "words": 21,
     "source": "matter.js",
@@ -6137,20 +6114,6 @@
   ],
   "controller/dcl/revocation.go": [
    {
-    "hash": "d0e62ad365e660e5",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "d0e62ad3"
-   },
-   {
-    "hash": "49bab2d4e060f0f8",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "49bab2d4"
-   },
-   {
     "hash": "97c3027ddc7da026",
     "words": 19,
     "source": "matter.js",
@@ -6163,13 +6126,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "76516b587d3e1bba"
-   },
-   {
-    "hash": "ee90b39b3bbbff22",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "82c0895d22db486bd9d9f1fdd0e62ad3"
    },
    {
     "hash": "50a3913f511802bb",
@@ -6191,13 +6147,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "e34a2752161e92229b53aec3aaec4afce2eb0d1b89c91c22bfe62272"
-   },
-   {
-    "hash": "b1a0eb2f48fe51a9",
-    "words": 24,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "5c2c55f1df44971c20d5d0312d34b4059ef5b265e82ad38139a7089c618126a7529e0d9ad14fb9ff3c1259880525a2bfc86529116a0a972acf0d9fca"
    },
    {
     "hash": "ff4a884cecb6e523",
@@ -6291,13 +6240,6 @@
    }
   ],
   "controller/internal/updates/manager.go": [
-   {
-    "hash": "62f8136c600bbc50",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "windows": "0467dc8b13e44bf1104dc1c6c309de50"
-   },
    {
     "hash": "9d3208a39901563e",
     "words": 13,
@@ -13348,13 +13290,6 @@
   ],
   "controller/ble/channel.go": [
    {
-    "hash": "35837d24f958facc",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/nodejs-ble/src/NobleBleChannel.ts",
-    "windows": "6876553176ca2110352c419d"
-   },
-   {
     "hash": "fc14f27faedb3fb5",
     "words": 7,
     "source": "matter.js",
@@ -14966,13 +14901,6 @@
     "source": "matter.js",
     "file": "packages/node/src/node/ClientNode.ts",
     "windows": "18e32208"
-   },
-   {
-    "hash": "6c8e2dfceb2c423d",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "windows": "6c8e2dfc"
    }
   ],
   "controller/client/remote_descriptor_parity_matterjs_internal_test.go": [
@@ -15529,13 +15457,6 @@
     "windows": "1a4ac10b068d0b216df84d67"
    },
    {
-    "hash": "4f3eff77be4b5a06",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "4f3eff77"
-   },
-   {
     "hash": "045a6b6e367027a0",
     "words": 8,
     "source": "matter.js",
@@ -15624,13 +15545,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "5c51dbdc"
-   },
-   {
-    "hash": "ec525b19134e3e65",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "76a0dddf5b23994b6024ec4d"
    },
    {
     "hash": "1ecb506cc7aa8230",

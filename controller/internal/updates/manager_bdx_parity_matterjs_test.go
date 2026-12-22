@@ -23,10 +23,10 @@ import (
 // (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) on the
 // manager rig. matter.js replaces BdxProtocol.sessionFor with a session of
 // its own whose transferredBytes and dataLength the case moves
-// (:1932-1942, :2000-2007); the manager's bdxSession seam is that
-// replacement here. The rig queues its entry directly, so each case runs
-// the queue check addUpdateConsent would trigger (#triggerQueuedUpdate)
-// itself, which starts the periodic check.
+// (OtaTest.ts:2411-2418, :2452-2459 at effbe2151); the manager's bdxSession
+// seam is that replacement here. The rig queues its entry directly, so each
+// case runs the queue check addUpdateConsent would trigger
+// (#triggerQueuedUpdate) itself, which starts the periodic check.
 
 // fakeTransfer is the cases' { peerAddress, transferredBytes, dataLength }.
 type fakeTransfer struct {
@@ -132,16 +132,16 @@ func (h *messageRecorder) has(msg string) bool {
 	return slices.Contains(h.msgs, msg)
 }
 
-// TestManagerBDXLivenessParity ports OtaTest.ts:2378-2753 (the manager's
+// TestManagerBDXLivenessParity ports OtaTest.ts:2389-2981 (the manager's
 // half): a running transfer is the update's progress
 // (#triggerQueuedUpdate, #isTransferring, queuedUpdates;
-// SoftwareUpdateManager.ts:392-447, :1302-1444 at db91886c).
+// SoftwareUpdateManager.ts:392-447, :1302-1444 at effbe2151).
 func TestManagerBDXLivenessParity(t *testing.T) {
 	t.Parallel()
 	length := uint64(6_000_000)
 
-	// :2378-2419 at db91886c; the skip is #startAnnouncement's
-	// (SoftwareUpdateManager.ts:1384).
+	// OtaTest.ts:2389-2430 at effbe2151; the skip is #startAnnouncement's
+	// (SoftwareUpdateManager.ts:1384-1387).
 	t.Run("skips the announcement while a BDX session for the node is active", func(t *testing.T) {
 		t.Parallel()
 		rec := &messageRecorder{}
@@ -161,7 +161,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		}
 	})
 
-	// :1980-2042
+	// OtaTest.ts:2432-2498
 	t.Run("A running BDX transfer keeps a long download out of the stalled state", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -185,7 +185,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		wantStatus(t, r.only(t), softwareupdate.PendingInProgress, mattercore.OTAUpdateDownloading)
 	})
 
-	// :2044-2098
+	// OtaTest.ts:2500-2559
 	t.Run("A retried BDX transfer counts as progress although its byte counter restarts", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -201,7 +201,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		wantStatus(t, r.only(t), softwareupdate.PendingInProgress, mattercore.OTAUpdateDownloading)
 	})
 
-	// :2187-2235
+	// OtaTest.ts:2872-2925
 	t.Run("An open BDX session that never transfers a block does not count as progress", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
@@ -211,7 +211,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		wantStatus(t, r.only(t), softwareupdate.PendingQueued, mattercore.OTAUpdateUnknown)
 	})
 
-	// :2239-2286
+	// OtaTest.ts:2929-2981
 	t.Run("A BDX transfer that stops moving data is reset for retry", func(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)

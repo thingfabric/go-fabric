@@ -331,8 +331,8 @@ func (r *Responder) SessionFor(peer Peer, scope string) *ServerSession {
 // activeForLocked is the running transfer of key: a session whose transfer
 // ended — finished or cancelled — no longer counts, as matter.js's
 // BdxSession closes in processTransfer's finally right after its flow
-// emits the end (BdxSession.ts:185, :197-198 at db91886c) and the close
-// removes it from the active sessions (BdxProtocol.ts:288-293 at effbe2151) before
+// emits the end (BdxSession.ts:189, :204-205 at effbe2151) and the close
+// removes it from the active sessions (BdxProtocol.ts:288-294) before
 // anything else is dispatched. A transfer finished at its BlockAckEof's
 // arrival is thus not active for the ApplyUpdateRequest that follows.
 func (r *Responder) activeForLocked(key scopeKey) *ServerSession {
@@ -439,7 +439,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 		InitType: t, Init: init,
 		// PersistedFileDesignator with a ScopedStorage names the file
 		// `<scope>/<file>` (PersistedFileDesignator.ts:35-37), which the
-		// Init must name exactly (bdx-session-initiator.ts:59-65).
+		// Init must name exactly (bdx-session-initiator.ts:62-68).
 		TransferFileDesignator: FileDesignator(scope + "/" + file),
 		PreferredDriverModes:   entry.cfg.PreferredDriverModes,
 		MaxBlockSize:           entry.cfg.MaxBlockSize,
@@ -612,7 +612,7 @@ type ServerSession struct {
 // received it on the exchange: the line matter.js's exchange writes for
 // every message (`Message « for: BDX/…`, `Message » for: …`), which the
 // cert suite reads a transfer's counters and lengths from
-// (support/chip-testing/test/cert/tc-bdx-support.ts:271-294 at db91886c).
+// (support/chip-testing/test/cert/tc-bdx-support.ts:264-285 at effbe2151).
 // Payload is the message's; [Decode] reads a BDX one.
 type MessageEvent struct {
 	// Sent is true for a message this side sent, false for one the peer

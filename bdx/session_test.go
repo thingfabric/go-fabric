@@ -184,7 +184,7 @@ func receiverAccept(length *uint64) bdx.ReceiveAccept {
 // TestReceive_ReceiverDrive_DrivingReceivingFlow mirrors matter.js
 // flow/DrivingReceivingFlow.ts: BlockQuery per block, BlockAckEof with the
 // last counter; the ReceiveInit offers what OtaSoftwareUpdateRequestorServer
-// #handleBdxDownload asks (:971-977: ReceiverDrive only, 1024 bytes).
+// #handleBdxDownload asks (:982-991: ReceiverDrive only, 1024 bytes).
 func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -219,7 +219,7 @@ func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	if res.Transferred != 3000 || res.Mode != bdx.ReceiverDrive || res.BlockSize != 1024 {
 		t.Fatalf("result %+v", res)
 	}
-	// Flow.ts:121-147: 0 after negotiation, after each non-final block,
+	// Flow.ts:122-148: 0 after negotiation, after each non-final block,
 	// and once more at the end.
 	want := []uint64{0, 1024, 2048, 3000}
 	if len(progress) != len(want) {
@@ -259,7 +259,7 @@ func TestReceive_SenderDrive_FollowingSendingFlow(t *testing.T) {
 }
 
 // TestReceive_BlockSizeCappedToTransport mirrors
-// bdx-session-initiator.ts:19-27 + :155-165: the offered block size is the
+// bdx-session-initiator.ts:20-27 + :160-170: the offered block size is the
 // payload size minus the block counter, lowered to a configured maximum,
 // and an accepted larger size is capped to the transport.
 func TestReceive_BlockSizeCappedToTransport(t *testing.T) {
@@ -290,8 +290,8 @@ func expectBdxError(t *testing.T, err error, code bdx.StatusCode) *bdx.Error {
 	return be
 }
 
-// TestReceive_BadBlockCounter mirrors Flow.validateCounter (Flow.ts:103-111):
-// BadBlockCounter, reported to the peer (BdxSession.ts:188-191), the sink
+// TestReceive_BadBlockCounter mirrors Flow.validateCounter (Flow.ts:104-112):
+// BadBlockCounter, reported to the peer (BdxSession.ts:190-198), the sink
 // discarded.
 func TestReceive_BadBlockCounter(t *testing.T) {
 	t.Parallel()
@@ -404,7 +404,7 @@ func TestReceive_AsynchronousRefused(t *testing.T) {
 }
 
 // TestReceive_PeerStatusReport mirrors throwIfErrorStatusReport
-// (BdxMessenger.ts:274-296): the peer's failure ends the transfer with a
+// (BdxMessenger.ts:320-342): the peer's failure ends the transfer with a
 // StatusResponseError and no StatusReport back.
 func TestReceive_PeerStatusReport(t *testing.T) {
 	t.Parallel()
@@ -434,7 +434,7 @@ func TestReceive_PeerStatusReport(t *testing.T) {
 }
 
 // TestReceive_UnexpectedMessage mirrors BdxMessenger.nextMessage
-// (:95-98): a wrong message type is not a BDX error and sends nothing.
+// (BdxMessenger.ts:140-145): a message of another type ends the transfer.
 func TestReceive_UnexpectedMessage(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -453,7 +453,7 @@ func TestReceive_UnexpectedMessage(t *testing.T) {
 }
 
 // TestReceive_IdleTimeout: the messenger gives up after its message
-// timeout (BdxMessenger.ts:37, :89).
+// timeout (BdxMessenger.ts:38, :114-126).
 func TestReceive_IdleTimeout(t *testing.T) {
 	t.Parallel()
 	a, _ := newPipe(1178)
@@ -467,7 +467,7 @@ func TestReceive_IdleTimeout(t *testing.T) {
 }
 
 // TestReadBlockQuery_AckThenQuery mirrors BdxMessenger.readBlockQuery
-// (:212-236), the sender-side reader kept for the message set.
+// (BdxMessenger.ts:258-282), the sender-side reader kept for the message set.
 func TestReadBlockQuery_AckThenQuery(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
