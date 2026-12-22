@@ -7,14 +7,16 @@
 //
 // The default chain uses the official **CSA Test PAA** vectors from
 // connectedhomeip (`credentials/test/attestation/` and
-// `credentials/test/certification-declaration/`). Apple Home, Google Home, and the
-// chip-tool reference commissioner all whitelist this PAA's Subject
-// Key Identifier (SKID `6AFD22771F511FECBF1641976710DCDC31A1717E` for
+// `credentials/test/certification-declaration/`). chip-tool trusts both
+// test PAAs unless it is given a trust store of its own
+// (src/credentials/attestation_verifier/TestPAAStore.cpp:82-85,
+// examples/chip-tool/commands/common/CHIPCommand.cpp:64-75 at 043d5633):
+// Subject Key Identifier `6AFD22771F511FECBF1641976710DCDC31A1717E` for
 // VID 0xFFF1, `785CE705B86B8F4E6FC793AA60CB43EA696882D5` for the
-// VID-less variant). With these PAA bytes embedded, the bridge can
-// pair against any commissioner that ships the standard CSA test
-// trust store — no `--bypass-attestation-verifier` flag required, no
-// vendor-supplied DAC needed.
+// VID-less one. With these PAA bytes embedded, the bridge can pair
+// against any commissioner that trusts the CSA test PAAs — no
+// `--bypass-attestation-verifier` flag required, no vendor-supplied DAC
+// needed.
 //
 // A product replaces the chain with its own (attestation.LoadChainFiles,
 // node.Config.Attestation); the embedded test material is then unused.
@@ -79,9 +81,8 @@ var (
 	TestPAAFFF1SKID = mustHex("6afd22771f511fecbf1641976710dcdc31a1717e")
 )
 
-// PAA: Matter Test PAA — no Vendor ID. Used when the commissioner
-// expects a VID-less root (some early Apple firmware revisions
-// shipped only this trust anchor).
+// PAA: Matter Test PAA — no Vendor ID. [BuildTestChain] roots every PAI
+// it issues here, so the PAI may carry any vendor id.
 var (
 	// TestPAANoVIDCert is the X.509 DER for the VID-less Matter Test
 	// PAA, signed by its own embedded key.

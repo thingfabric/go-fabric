@@ -242,7 +242,7 @@ var errNoCommands = spec.Errorf(contract.StatusUnsupportedCommand, "measurement:
 
 // TemperatureServer projects a [contract.FloatMeasurementSource]
 // onto Matter TemperatureMeasurement. The model unit is °C; the wire
-// unit is int16 in 0.01 °C per Matter §2.3.5.1. Saturates at int16
+// unit is int16 in 0.01 °C per Matter §2.3.4.1. Saturates at int16
 // boundaries; absent observations surface as `(nil, true)` paired
 // with the spec NULL sentinel (0x8000).
 //
@@ -346,7 +346,7 @@ func celsiusToInt16(c float64) int16 { return thermostatdef.CelsiusToInt16(c) }
 
 // HumidityServer projects a [contract.FloatMeasurementSource]
 // onto Matter RelativeHumidityMeasurement. Model unit: percent (0-100);
-// wire unit: uint16 in 0.01 % per Matter §2.6.5.1. Clamped to
+// wire unit: uint16 in 0.01 % per Matter §2.6.4.1. Clamped to
 // [0, 10000] to keep the value valid even when the source DP reports
 // a slightly out-of-range humidity.
 type HumidityServer struct {
@@ -913,7 +913,7 @@ func boundedInt64(v float64, lo, hi int64) int64 {
 
 // ElectricalEnergyServer projects a [contract.FloatMeasurementSource]
 // onto Matter ElectricalEnergyMeasurement. Model unit: Wh; wire unit:
-// int64 in milliwatt-hours per Matter §2.14.6.
+// int64 in milliwatt-hours per Matter §2.12.5.2.
 type ElectricalEnergyServer struct {
 	src contract.FloatMeasurementSource
 }
@@ -950,7 +950,7 @@ func (s *ElectricalEnergyServer) MatterRead(ctx context.Context, attrID datatype
 		// struct itself (matter.js electrical-energy-measurement.element.ts
 		// Accuracy, type "MeasurementAccuracyStruct"; chip
 		// electrical-energy-measurement-cluster.xml agrees). A list here
-		// fails a typed controller's struct decode. Matter §2.14.5.2
+		// fails a typed controller's struct decode. Matter §2.12.5.1.2.5
 		// requires AccuracyRanges to have at least ONE AccuracyRangeStruct;
 		// an empty list is schema-invalid. See [AccuracyStruct] for the
 		// stub-entry rationale.

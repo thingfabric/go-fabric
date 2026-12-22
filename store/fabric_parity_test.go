@@ -197,7 +197,7 @@ func TestParityChip_FabricLabel_SetAndGet(t *testing.T) {
 // is rejected. In chip, SetFabricLabel returns CHIP_ERROR_INVALID_ARGUMENT
 // for labels longer than kFabricLabelMaxLengthInBytes (32).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2474-2478
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:2474-2478 at 043d5633
 // (part of TEST_F "TestFabricLabelChange").
 //
 // go-fabric gap: label-length enforcement lives in the
@@ -291,7 +291,7 @@ func TestParityChip_DeleteFabricCallsDelegate(t *testing.T) {
 // non-existent fabric returns an appropriate error (chip returns
 // CHIP_ERROR_NOT_FOUND).
 //
-// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3249
+// Mirrors chip src/credentials/tests/TestFabricTable.cpp:3249 at 043d5633
 // (TEST_F "DeleteFabricCallsDelegate" — Delete on uncommitted fabric).
 func TestParityChip_DeleteNonExistentFabric(t *testing.T) {
 	t.Parallel()

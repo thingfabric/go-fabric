@@ -301,9 +301,9 @@ func (sr *scriptedRegistry) nocResponse(t *testing.T, to msg, status uint8) {
 
 // TestRegistryDecommission: ClientNode.decommission over
 // CommissioningClient.decommission — the CurrentFabricIndex read when the
-// index is unknown (CommissioningClient.ts:349-371), RemoveFabric with the
-// peer-side index (:375, :399), the record cleared and the node deleted
-// (ClientNode.ts:176-186), lifecycle.decommissioned.
+// index is unknown (CommissioningClient.ts:397-417), RemoveFabric with the
+// peer-side index (:421, :445), the record cleared and the node deleted
+// (ClientNode.ts:200-210), lifecycle.decommissioned.
 func TestRegistryDecommission(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -358,7 +358,7 @@ func TestRegistryDecommissionRefused(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- sr.reg.Decommission(context.Background(), n) }()
 		// The image has no OperationalCredentials: the index is read although
-		// the record knows it (CommissioningClient.ts:353-357).
+		// the record knows it (CommissioningClient.ts:397-417).
 		sr.answerCurrentFabricIndex(t, 3)
 		inv := sr.next(t)
 		if cmd, fields := invokeOf(t, inv); cmd != cmdRemove || !hasUintField(fields, 0, 3) {

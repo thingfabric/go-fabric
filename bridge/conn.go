@@ -150,8 +150,8 @@ func isConnRoute(dst net.Addr) bool {
 }
 
 // routeUsesMRP reports whether MRP runs for traffic on dst: not over a
-// reliable connection (transport/mrp UsesMRP; matter.js
-// Session.ts:355-356). Every unicast session supports MRP, so the
+// reliable connection (transport/mrp UsesMRP; matter.js Session.ts:368-370 at
+// effbe2151). Every unicast session supports MRP, so the
 // channel alone decides.
 func routeUsesMRP(dst net.Addr) bool {
 	reliable := false
@@ -279,10 +279,10 @@ type establishedSessionReporter interface {
 // handshake's hold on a connection when the step ended the handshake. A
 // session it established is bound to the connection first, as matter.js
 // creates the secure session on the channel the handshake ran on
-// (`createSecureSession({ channel, … })`, CaseServer.ts:175-176 resume,
-// :316-317 Sigma3; PaseServer.ts:184-185) before the unsecured session
-// is closed in the handler's finally (CaseServer.ts:94-98,
-// PaseServer.ts:111-118): the connection is then held by the session
+// (`createSecureSession({ channel, … })`, CaseServer.ts:186-187 resume,
+// :324-325 Sigma3; PaseServer.ts:191-192, at effbe2151) before the unsecured
+// session is closed in the handler's finally (CaseServer.ts:97-100,
+// PaseServer.ts:109-116): the connection is then held by the session
 // itself, before its first authenticated message. A replayed step (the handler's state rejects it)
 // leaves the original handshake running.
 //

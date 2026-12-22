@@ -163,7 +163,8 @@ func statusesEqual(a, b []OTAUpdateStatus) bool {
 	return true
 }
 
-// TestOTAProvider_NotAvailable: no image, NotAvailable alone (OP:173-178).
+// TestOTAProvider_NotAvailable: no image, NotAvailable alone (OP:174-179; OP
+// is matter.js OtaSoftwareUpdateProviderServer.ts at effbe2151).
 func TestOTAProvider_NotAvailable(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -175,8 +176,8 @@ func TestOTAProvider_NotAvailable(t *testing.T) {
 }
 
 // TestOTAProvider_UpdateAvailable: the image over BDX — a 32-byte random
-// token (OP:53, :240-241), the URI bdx://<own node id, 16 upper-case hex>/
-// ota/<file> (OP:381, SoftwareUpdateManager.ts:454), the version, no
+// token (OP:42, :197-198), the URI bdx://<own node id, 16 upper-case hex>/
+// ota/<file> (OP:307, SoftwareUpdateManager.ts:711), the version, no
 // consent asked; the peer is enabled for the "ota" scope; the update is
 // Querying.
 func TestOTAProvider_UpdateAvailable(t *testing.T) {
@@ -283,8 +284,8 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 }
 
 // TestOTAProvider_BusyWhileDownloading: a query while the peer's transfer
-// runs on the same session is Busy with a two-minute retry (OP:226-236);
-// the transfer moves the update to Downloading (OP:322-327).
+// runs on the same session is Busy with a two-minute retry (OP:189-195);
+// the transfer moves the update to Downloading (OP:281-287).
 func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -297,7 +298,7 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	if got := f.status.states(); !statusesEqual(got, []OTAUpdateStatus{OTAUpdateQuerying, OTAUpdateDownloading}) {
 		t.Fatalf("states %v", got)
 	}
-	// A stale entry (older than 15 minutes, OtaProgress.ts:15) does not
+	// A stale entry (older than 15 minutes, OtaProgress.ts:14) does not
 	// block: the query proceeds although the transfer still runs.
 	f.clock.Advance(16 * time.Minute)
 	if r := f.query(t, 7, bdxQuery()); r.Status != provdef.StatusUpdateAvailable {
@@ -310,7 +311,7 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 // TestOTAProvider_RebootDetected: a query on another session than the
 // running transfer's, after its last activity, is a rebooted requestor —
 // the old transfer is cancelled and the query answered afresh
-// (OP:197-225).
+// (SoftwareUpdateManager.ts:1863-1896 at effbe2151, admitQuery).
 func TestOTAProvider_RebootDetected(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -330,8 +331,8 @@ func TestOTAProvider_RebootDetected(t *testing.T) {
 
 // TestOTAProvider_DownloadToApply: the transfer moves the update to
 // Downloading and WaitForApply; ApplyUpdateRequest answers Proceed at once
-// (OP:443-459, applyDelay 0) — the image source stated the consent — and
-// NotifyUpdateApplied ends it (OP:476).
+// (OP:353-369, applyDelay 0) — the image source stated the consent — and
+// NotifyUpdateApplied ends it (OP:386).
 func TestOTAProvider_DownloadToApply(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -378,7 +379,7 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 }
 
 // TestOTAProvider_DelayedActionTime: the apply delay goes out in whole
-// seconds rounded up and at most a day (OP:441-446).
+// seconds rounded up and at most a day (OP:353-358).
 func TestOTAProvider_DelayedActionTime(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -402,11 +403,11 @@ func (f otaConsentFunc) RequestConsent(context.Context, OTAPeer, provdef.QueryIm
 }
 
 // TestOTAProvider_Consent: an image that needs a consent the requestor
-// cannot give is asked for (OP:245-284): without a consent port (Unknown,
-// OP:488) and when denied it is NotAvailable, while obtaining it is Busy
-// after the port's delay or 120 s (OP:248, :269-273), granted it is
+// cannot give is asked for (OP:200-232): without a consent port (Unknown,
+// OP:399) and when denied it is NotAvailable, while obtaining it is Busy
+// after the port's delay or 120 s (OP:206, :219-223), granted it is
 // offered. A requestor that can consent gets it without asking, with
-// UserConsentNeeded (OP:312 at b25ed960: only a delegated consent).
+// UserConsentNeeded (OP:319: only a delegated consent).
 func TestOTAProvider_Consent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -456,7 +457,7 @@ func TestOTAProvider_Consent(t *testing.T) {
 
 // TestOTAProvider_DirectConsentApply: a consent granted for the update in
 // progress allows its apply while no other state change reset it
-// (OP:504-509).
+// (SoftwareUpdateManager.ts:1743-1761 at effbe2151, offerUpdate).
 func TestOTAProvider_DirectConsentApply(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -469,8 +470,8 @@ func TestOTAProvider_DirectConsentApply(t *testing.T) {
 }
 
 // TestOTAProvider_Protocols: HTTPS when the requestor supports only that
-// and the image has a URI (OP:382-386), else DownloadProtocolNotSupported
-// (OP:387-391).
+// and the image has a URI (OP:237-240), else DownloadProtocolNotSupported
+// (OP:241-245).
 func TestOTAProvider_Protocols(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -517,7 +518,7 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 }
 
 // TestOTAProvider_NeedsACASEPeer: the commands need a remote actor on a
-// node session (OP:168-170).
+// node session (OP:150-152).
 func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -571,7 +572,7 @@ func TestOTAProvider_ApplyWhileTheTransferCloses(t *testing.T) {
 }
 
 // TestOTAProvider_ClosedTransferCancelsOnlyUnsettled: the transfer
-// session's closed listener (OP:284-293 at b25ed960) cancels an attempt
+// session's closed listener (OP:288-297 at effbe2151) cancels an attempt
 // that is querying or downloading and leaves one that waits for its apply
 // or applies; the manager decides and writes under one hold of its lock
 // (ReportAttemptStatus's unless), so an apply between the two is not
@@ -603,9 +604,9 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 // [OTAStandaloneManagerConfig].SessionActivity), a query on
 // another session cancels the running transfer only when the transfer's
 // session was last active before the query's — matter.js compares the two
-// sessions' activeTimestamp (SoftwareUpdateManager.ts:1851-1855,
-// admitQuery, called from OtaSoftwareUpdateProviderServer.ts:188-194 at
-// db91886c; review II, F-db021da0-27). A transfer whose session heard
+// sessions' activeTimestamp (SoftwareUpdateManager.ts:1863-1866,
+// admitQuery, called from OtaSoftwareUpdateProviderServer.ts:189-195 at
+// effbe2151; review II, F-db021da0-27). A transfer whose session heard
 // from the peer after the query's session did is not a reboot: Busy.
 func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	t.Parallel()

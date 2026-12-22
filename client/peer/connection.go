@@ -643,10 +643,11 @@ func (c *connection) shiftLocked(discovered []discovery.Address) target {
 // Ahead of matter.js and chip: compareDesirability ranks an address by
 // class, health and DNS priority and knows no host
 // (ServerAddressSet.ts:165-184 at effbe2151); chip's lookup scores an
-// address by class, every IPv6 link-local first and one without a route as
-// unusable, and keeps the DNS-SD interface only for link-local
-// (src/lib/dnssd/IPAddressSorter.cpp:30-63, :74-81,
-// src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:133-142 at
+// address by class, IPv6 link-local highest, puts one the host knows no
+// route to last unless the platform installs a scorer of its own
+// (src/lib/dnssd/IPAddressSorter.cpp:30-63, :102-113), and keeps the DNS-SD
+// interface only for link-local
+// (src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:130-141, both at
 // connectedhomeip 043d5633). Neither tells two SRV targets of one instance
 // apart. The session does: the node answered from an address one target
 // owns (issue 478: a border router answered a Thread node's instance with
@@ -1821,7 +1822,7 @@ func busyDelayOf(err error) (time.Duration, bool) {
 }
 
 // deleteResumptionRecord forgets the peer's resumption record and reports
-// whether there was one (SessionManager.ts:468-480). It runs on the
+// whether there was one (SessionManager.ts:565-577). It runs on the
 // connection process's context without its cancellation: the record goes
 // also when the process is ending.
 func (c *connection) deleteResumptionRecord() bool {

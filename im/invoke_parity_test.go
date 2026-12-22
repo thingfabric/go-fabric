@@ -133,7 +133,7 @@ func TestInvokeParity_HandlerEmptyDataMsg_TimedMismatch(t *testing.T) {
 		t.Parallel()
 		// Build InvokeRequestMessage TLV manually (InvokeRequest has no
 		// MarshalTLV method — the bridge only receives, never sends Invoke
-		// requests). Wire layout per Matter Core Spec §10.6.7:
+		// requests). Wire layout per Matter Core Spec §10.7.9:
 		//   Structure {
 		//     [0] bool SuppressResponse = false
 		//     [1] bool TimedRequest     = true

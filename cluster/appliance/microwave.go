@@ -18,7 +18,7 @@
 // LaundryDryerControlsServer (packages/node/src/behaviors/<name>/
 // <Name>Server.ts) are empty subclasses — so the rules these servers add
 // are connectedhomeip's, at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20 (src/app/clusters/
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9 (src/app/clusters/
 // microwave-oven-control-server/, laundry-washer-controls-server/,
 // laundry-dryer-controls-server/). Each rule cites its line.
 package appliance

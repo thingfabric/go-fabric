@@ -228,10 +228,9 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 		// The flow starts on the PASE session, and the device armed its
 		// fail-safe when that session was established (matter.js
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-66
-		// at effbe2151, "As required by Commissioning Flows any new PASE
-		// session needs to arm the failsafe for 60s"; connectedhomeip
-		// src/app/server/CommissioningWindowManager.cpp:226-236 at
-		// 6170af84, OnSessionEstablished): from here a commissioning that
+		// at effbe2151, 60 s for every new PASE session; connectedhomeip
+		// src/app/server/CommissioningWindowManager.cpp:265-283 at
+		// 043d5633, OnSessionEstablished): from here a commissioning that
 		// gives up owes the device a disarm, and the disarm ends the PASE
 		// session on the device, which accepts no new PASE exchange while
 		// it exists (PaseServer.ts:86-88 at effbe2151).

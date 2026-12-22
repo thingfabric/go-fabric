@@ -25,8 +25,8 @@ import (
 )
 
 // Identify implements the Matter Identify cluster (0x0003) per Matter
-// Application Cluster Specification §1.2. Mandatory on every endpoint
-// other than Root and Network Commissioning (Spec §1.4) — Apple Home's
+// Application Cluster Specification §1.2. The device types a
+// bridged endpoint carries require it (Device Library) — Apple Home's
 // HAP service rebuild step uses the cluster's presence as a structural
 // gate; an endpoint that advertises a primary device type without
 // Identify in its ServerList fails HAPErrorDomain Code=24 ("Failed to
@@ -75,7 +75,7 @@ type Identify struct {
 	identifyTime atomic.Uint32 // logically uint16; high bits ignored
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped after every successful IdentifyTime write (via
+	// §7.10.3. Bumped after every successful IdentifyTime write (via
 	// MatterWrite or MatterInvoke) so DataVersionFilter evaluation works.
 	// Satisfies [contract.ClusterDataVersion].
 	dataVersion contract.DataVersionTracker
@@ -434,7 +434,8 @@ func (i *Identify) attributeChanges() *cluster.AttributeChanges {
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Returns the current per-cluster monotonic counter bumped after every
 // successful IdentifyTime write or Identify command dispatch.
-// Mirrors matter.js IdentifyServer.ts DataVersion tracking.
+// Mirrors matter.js Datasource.ts:1672-1673 at effbe2151, which advances a
+// cluster's version when a commit changed its state.
 func (i *Identify) MatterDataVersion() datatype.DataVersion { return i.dataVersion.Current() }
 
 // MatterRead implements [contract.ClusterServer].

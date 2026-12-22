@@ -17,11 +17,12 @@
 // observes, in matter.js, that a presets$AtomicChanged observer reads the
 // Schedules staged in the same unit; the Go server has no such observer,
 // and the commit's reading of the staged Schedules is the Presets
-// $AtomicChanged check (#validatePresetCommit, ThermostatServer.ts:2024-2072; its schedules half :2040-2057
-// at db91886c, atomicChanged): a preset the stored schedule names may go
-// when the unit's staged Schedules no longer name it, and may not when
-// they do — then the staged Schedules themselves, validated against the
-// unit's Presets, are refused too (SchedulesAtomicWriteTest.ts:514-533).
+// $AtomicChanged check (#validatePresetCommit, ThermostatServer.ts:2016-2064,
+// its schedules half :2032-2049, at effbe2151): a preset the stored
+// schedule names may go when the unit's staged Schedules no longer name it,
+// and may not when they do — then the staged Schedules themselves,
+// validated against the unit's Presets, are refused too
+// (SchedulesAtomicWriteTest.ts:514-533 at effbe2151).
 package thermo
 
 import (

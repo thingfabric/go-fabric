@@ -168,7 +168,7 @@ type SendOptions struct {
 }
 
 // ReceiveOptions configures [Exchange.Next] — matter.js
-// ExchangeReceiveOptions (MessageExchange.ts:134-148).
+// ExchangeReceiveOptions (MessageExchange.ts:167-181 at effbe2151).
 type ReceiveOptions struct {
 	// Timeout overrides the computed wait; 0 computes it from
 	// [MaxPeerResponseTime].
@@ -736,8 +736,8 @@ func (x *Exchange) awaitAck(ctx context.Context, p *pending, expectAckOnly bool,
 	case <-ctx.Done():
 		// The ack wait ends with the timer: a retransmission already past
 		// its unlock does not re-arm after the caller gave up
-		// (W4-ctlnet-03). Mirrors matter.js MessageExchange.ts:812-818
-		// (#endAckWait, then the timer stopped; the message stays pending
+		// (W4-ctlnet-03). Mirrors matter.js MessageExchange.ts:853-859
+		// at effbe2151 (#endAckWait, then the timer stopped; the message stays pending
 		// for close()).
 		x.mu.Lock()
 		x.endAckWaitLocked(p)
@@ -784,7 +784,7 @@ func isClosed(c <-chan struct{}) bool {
 	}
 }
 
-// bdxProtocolID is the Bulk Data Exchange protocol id (Core Spec §11.21).
+// bdxProtocolID is the Bulk Data Exchange protocol id (Core Spec §11.22.3).
 const bdxProtocolID uint16 = 0x0002
 
 // bdxMaxRetransmissionInterval is the retransmission interval that still

@@ -185,7 +185,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 	return commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return cfg })
 }
 
-// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81: the
+// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81 at effbe2151: the
 // controller's whole-list write of Schedules from q — REPLACE-ALL and one
 // append per schedule — and the status of each write request.
 func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []contract.Status {

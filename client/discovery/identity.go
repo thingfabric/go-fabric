@@ -12,7 +12,7 @@ import (
 
 // Identity is what an onboarding payload or a commissionable advertisement
 // says about a device's identity — matter.js CommissioningDiscovery.Identity
-// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:97-101
+// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:98-101
 // at effbe2151). 0 is unspecified (§ 2.5.2, § 2.5.3): the payload codecs
 // and the advertisement parser report it as absent.
 type Identity struct {
@@ -22,14 +22,14 @@ type Identity struct {
 
 // IdentityMismatch is the one identifier on which an advertisement
 // contradicts the payload — CommissioningDiscovery.IdentityMismatch
-// (:102-107): Facet is "vendor" or "product".
+// (:103-108): Facet is "vendor" or "product".
 type IdentityMismatch struct {
 	Facet               string
 	Payload, Advertised uint16
 }
 
 // MismatchOf is why advertised is not the device payload names, nil when
-// it may be — CommissioningDiscovery.identityMismatch (:109-140): a
+// it may be — CommissioningDiscovery.identityMismatch (:110-141): a
 // discriminator is all discovery narrows by, so the vendor and product a
 // payload names are checked against the device's VP record once it is
 // found; either side may say nothing, and absence never rejects. It
@@ -45,7 +45,7 @@ func MismatchOf(payload, advertised Identity) *IdentityMismatch {
 }
 
 // AdvertisedIdentity is the vendor and product of d's VP record
-// ("<vendor>+<product>" or "<vendor>", decimal, § 4.3.1); 0 for one the
+// ("<vendor>+<product>" or "<vendor>", decimal, § 4.3.1.6); 0 for one the
 // record does not state or that does not parse.
 func (d Device) AdvertisedIdentity() Identity {
 	if d.VP == nil {

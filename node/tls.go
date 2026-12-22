@@ -27,8 +27,8 @@ import (
 // lists them as optional. The node hands their lookups to every
 // PushAvStreamTransport server of its topology whose declaration names
 // none (cluster/camera PushTransport.AttachTLS), as chip's codegen wires the two
-// TLS delegates into the push transport (push-av-stream-transport-server/
-// push-av-stream-transport-server/CodegenIntegration.cpp:124, :133).
+// TLS delegates into the push transport (src/app/clusters/
+// push-av-stream-transport-server/CodegenIntegration.cpp:140-165).
 type TLSConfig struct {
 	// CertificatePort is the node's TLS key store; required.
 	CertificatePort tlscertificatemanagement.CertificatePort
@@ -36,7 +36,7 @@ type TLSConfig struct {
 	// capacities, 5 to 254; 0 is chip's 5
 	// (CHIP_CONFIG_TLS_MAX_ROOT_PER_FABRIC_CERTS_TABLE_SIZE,
 	// CHIP_CONFIG_TLS_MAX_CLIENT_CERTS_PER_FABRIC_TABLE_SIZE,
-	// src/lib/core/CHIPConfig.h:2043, :2052).
+	// src/lib/core/CHIPConfig.h:2052, :2043 at 043d5633).
 	MaxRootCertificates   uint8
 	MaxClientCertificates uint8
 	// MaxProvisioned is the per-fabric endpoint capacity, 5 to 254; 0 is

@@ -251,7 +251,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 // (sessionID, counter) keying this was a cross-session counter
 // collision: acking session A's message could also (or instead) clear
 // session B's still-in-flight entry whenever their independently
-// seeded MRP counters (Matter §4.5.4) happened to coincide.
+// seeded MRP counters (Matter §4.6.1.1) happened to coincide.
 func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, nil)

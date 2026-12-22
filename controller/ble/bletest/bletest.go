@@ -11,15 +11,14 @@
 // server (bridge.Config.GATT), its production path.
 //
 // The peripheral's GATT behaviour follows matter.js's BLE server
-// (packages/nodejs-ble/src/BlenoBleServer.ts at db91886c): the handshake
+// (packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151): the handshake
 // request arrives on C1, and the session — with its handshake response —
 // starts when the central subscribes to C2. A C2 subscribe before the
 // handshake request starts nothing, as that server throws on it
-// (BlenoBleServer.ts:288-291 at db91886c: "Subscription request received
-// before handshake Request"); this peripheral then stores the request
-// written after such a subscribe and does not answer it. A peripheral can
-// also play the stalled peer matter.js's channel tests model
-// (packages/nodejs-ble/test/NobleBleChannelTest.ts:208-346 at db91886c,
+// (BlenoBleServer.ts:302-304 at effbe2151, a BtpFlowError); this peripheral
+// then stores the request written after such a subscribe and does not answer
+// it. A peripheral can also play the stalled peer matter.js's channel tests
+// model (packages/nodejs-ble/test/NobleBleChannelTest.ts:211-349 at effbe2151,
 // handshakeOnlyMatterService): it completes the handshake at the offered
 // segment size and then answers no BTP packet — see [Peripheral.Stall]
 // and [Faults].

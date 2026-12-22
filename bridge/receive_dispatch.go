@@ -293,7 +293,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// Evaluate EventRequests against the persistent event log so
 	// chip-tool `read-event-by-id` and Apple MTRDevice liveness
 	// checks return the buffered StartUp / BootReason / etc. events.
-	// Matter §10.6.6: a ReadRequest may carry both AttributeRequests
+	// Matter §10.7.2: a ReadRequest may carry both AttributeRequests
 	// and EventRequests; the bridge merges both into one ReportData,
 	// the events after the attributes — read once the attributes are
 	// out.
@@ -302,7 +302,7 @@ func (b *Bridge) dispatchReadRequest(ctx context.Context, src net.Addr, requestH
 	// way HandleReadRequest gates attribute reads: a wildcard event read
 	// must not leak another fabric's AccessControl events, and a
 	// non-Administer subject must not read AccessControl events (Matter
-	// §8.4.3.2 / §9.10.7.1). Mirrors matter.js EventReadResponse.ts
+	// §8.4.3.2 / §9.10.9.1). Mirrors matter.js EventReadResponse.ts
 	// #readAllowedEvents.
 	var events func() []im.EventReport
 	if len(req.EventRequests) > 0 {
@@ -550,8 +550,9 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// at effbe2151) — its Timed flag is not looked at, the timed checks ran
 	// for the first chunk, and a chunked write is never timed (:422-429).
 	// A SuppressResponse on it ends the interaction with InvalidAction,
-	// the chunk not applied and the status itself suppressed (:599-604;
-	// InteractionMessenger.ts:318-323 sends no status for a suppressed request).
+	// the chunk not applied and the status itself suppressed (:604-609;
+	// InteractionMessenger.ts:331-336 sends no status for a suppressed
+	// request).
 	if b.writeContinues(txKey) {
 		if req.SuppressResponse {
 			b.endWriteInteraction(txKey)
@@ -634,7 +635,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// The gate above passed, so a set TimedRequest flag means a valid
 	// window; the dispatcher answers an attribute with the timed quality
 	// outside one with NeedsTimedInteraction (endpoint.TopologyDispatcher,
-	// matter.js AttributeWriteResponse.ts:243-247).
+	// matter.js AttributeWriteResponse.ts:250-254 at effbe2151).
 	writeSubject.Timed = req.TimedRequest
 	writeCtx := contract.WithSubject(ctx, writeSubject)
 	// The chunks of one chunked write share a transaction, as chip's
@@ -670,7 +671,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// ends the transaction: the elements before it were written and are
 	// reported, and the controller gets the StatusResponse — matter.js's
 	// handleWriteRequest leaves with the error, the messenger answers it
-	// (InteractionMessenger.ts:432-461 at db91886c).
+	// (InteractionMessenger.ts:439-474 at effbe2151).
 	if !resp.Status.IsSuccess() {
 		b.endWriteInteraction(txKey)
 		b.reportWrittenAttributes(outcome.Results)
@@ -678,7 +679,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	}
 	b.endWriteChunk(txKey, tx, req.MoreChunkedMessages)
 	b.reportWrittenAttributes(outcome.Results)
-	// Honor SuppressResponse=true per Matter §10.6.3.1: when the
+	// Honor SuppressResponse=true per Matter §10.7.6.1: when the
 	// initiator opts out of the WriteResponse the server MUST
 	// elide it. matter.js InteractionServer.ts and chip
 	// WriteHandler.cpp both gate the reply on this flag. We still
@@ -748,11 +749,12 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // Timed interactions, as matter.js splits them: the interaction-level gate
 // compares the request's own Timed flag with the exchange's timed window
 // (a mismatch either way is TIMED_REQUEST_MISMATCH, an expired window
-// TIMEOUT — InteractionServer.ts:993-1004 at db91886c), and a command marked "T" in the
-// matter.js model (the resolved server's contract.ClusterDescription, else
-// schema.IsTimedInvoke) invoked outside a timed interaction answers
-// NEEDS_TIMED_INTERACTION for its own path in the InvokeResponse
-// (CommandInvokeResponse.ts:292-295), via [contract.Subject.Timed].
+// TIMEOUT — InteractionServer.ts:998-1009 at effbe2151), and a command marked
+// "T" in the matter.js model (the resolved server's
+// contract.ClusterDescription, else schema.IsTimedInvoke) invoked outside a
+// timed interaction answers NEEDS_TIMED_INTERACTION for its own path in the
+// InvokeResponse (CommandInvokeResponse.ts:292-295), via
+// [contract.Subject.Timed].
 func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, dispatcher im.Dispatcher, req im.InvokeRequest) error { //nolint:funlen // the invoke path's gates in their wire order, read top to bottom
 	if status, gated, lateBy := b.checkTimedGateLate(req.TimedRequest, requestHdr.SessionID, proto.ExchangeID); gated {
 		b.signalRefused(pairsignal.OpInvoke, requestHdr.SessionID, status, pairsignal.OriginTimed, func() []uint16 { return invokeEndpoints(req) }, lateBy)
@@ -934,8 +936,9 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	}
 	// Reliable: a lost InvokeResponse surfaces to the controller as
 	// "Not Responding" (Apple Home) even though the command executed.
-	// matter.js ships every non-standalone-ack reply on an MRP session
-	// reliably (MessageExchange.ts:602); the ACK pump retransmits the
+	// matter.js ships such a reply on an MRP session reliably
+	// (MessageExchange.ts:706 at effbe2151: neither suppressAck nor a
+	// standalone ack); the ACK pump retransmits the
 	// identical datagram until the peer acks. The response is a pure
 	// outcome report, meeting sendReplyReliable's idempotency contract.
 	if err := b.sendReplyReliable(src, requestHdr, proto, im.OpcodeInvokeResponse, body); err != nil {
@@ -1033,7 +1036,7 @@ func (b *Bridge) dispatchTimedRequest(src net.Addr, requestHdr *message.Header, 
 	// Reliable: this StatusResponse is the go-ahead the controller waits
 	// for before sending its timed Write/Invoke (Matter §8.7). If it is
 	// dropped the timed action never arrives and the exchange dies.
-	// matter.js ships it reliably (MessageExchange.ts:602).
+	// matter.js ships it reliably (MessageExchange.ts:706 at effbe2151).
 	if err := b.sendReplyReliable(src, requestHdr, proto, im.OpcodeStatusResponse, body); err != nil {
 		debugReplyError(b.logger, "send_status", src, err)
 		return err

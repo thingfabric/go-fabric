@@ -140,8 +140,9 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// #invokeCommand decodes and validates the fields, so the decode
 		// failure is a per-endpoint command status, and
 		// InteractionServer.handleInvokeRequest reports each as a
-		// GroupcastTesting outcome with AccessAllowed true (3e4c88b8,
-		// #4526; Core §11.27.7.6.3). The command itself never runs: the
+		// GroupcastTesting outcome with AccessAllowed true
+		// (InteractionServer.ts:1055-1075 at effbe2151; Core
+		// §11.27.7.6.3). The command itself never runs: the
 		// authoriser answers the decode status for an allowed endpoint,
 		// which the dispatcher treats as "do not invoke".
 		var allowed []datatype.EndpointNumber
@@ -260,8 +261,8 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 	for _, w := range req.Writes {
 		// WildcardPathFlags belong to Read and Subscribe: the element
 		// ends the interaction with InvalidAction, after the writes
-		// before it (AttributeWriteResponse.ts:59-66, the check every
-		// element of process() runs first).
+		// before it (AttributeWriteResponse.ts:68-73 at effbe2151, the
+		// check every element of process() runs first).
 		if w.Path.WildcardPathFlags != 0 {
 			return contract.StatusInvalidAction
 		}

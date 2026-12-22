@@ -185,7 +185,7 @@ func ComposeNodeLabel(base, suffix string) string {
 // labelMaxBytes is the Matter maximum length of the
 // BridgedDeviceBasicInformation strings the assembly fills — NodeLabel and
 // VendorName, both "max 32" — 32 utf-8 BYTES, not 32 codepoints (Matter
-// Core §9.13.6.5). It is the generated definition's NodeLabel constraint
+// Core §11.1.5.6). It is the generated definition's NodeLabel constraint
 // (matter.js packages/model/src/standard/elements/basic-information.element.ts:36,
 // constraint "max 32", which BridgedDeviceBasicInformation's NodeLabel
 // inherits), not a literal of this package.

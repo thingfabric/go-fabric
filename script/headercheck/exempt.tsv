@@ -1,12 +1,8 @@
 # path	source	source file	hash of the words	reason
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-bridge/outbound_reliable_unsecured_bound_test.go	connectedhomeip	src/protocols/secure_channel/PairingSession.cpp	ab9fe247d25804c1	quotes PairingSession.cpp:285-290, in quotation marks
 cluster/camera/provider.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/camera/pushtransport.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/core/general_commissioning.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	3861c18f70020e27	quotes GeneralCommissioningCluster.cpp:429-435, in quotation marks
-cluster/core/general_commissioning.go	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	0dadaf3d3ba7d0e4	quotes CommissioningWindowManager.cpp:240-241, in quotation marks
-cluster/core/general_commissioning_pase_session_test.go	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	0dadaf3d3ba7d0e4	quotes CommissioningWindowManager.cpp:240-241, in quotation marks
-cluster/core/network_commissioning_wifi.go	connectedhomeip	src/app/clusters/network-commissioning/constants.h	f65b2dfc32394ee3	quotes network-commissioning/constants.h:26-28, in quotation marks
 cluster/core/network_commissioning_wifi.go	connectedhomeip	src/include/platform/CHIPDeviceConfig.h	c15e29921d746cb8	quotes CHIPDeviceConfig.h:406-414, in quotation marks
 cluster/core/network_commissioning_wifi_scan_test.go	connectedhomeip	src/app/clusters/network-commissioning/constants.h	6801c2badfcf6185	quotes network-commissioning/constants.h:26-28, in quotation marks
 cluster/core/operational_credentials.go	connectedhomeip	src/crypto/OperationalKeystore.h	b6f53a59c439ab6d	quotes OperationalKeystore.h:65, in quotation marks

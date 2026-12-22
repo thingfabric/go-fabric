@@ -40,10 +40,11 @@ import (
 // and the TC-DGWIFI-3.2 and TC-CNET-4.20 client cases, read mirrored (the
 // daemon is the DUT, the Go controllers play the TS file's controllers),
 // and TC-DD-1.9, 2.2 and 3.5 in matter.js's own direction (the Go
-// controller is the DUT commissioner, the daemon the TH). Every TS line
-// cited here was read at [goCertReadAt], the snapshot's pin b25ed960: the
-// CADMIN cases' steps are defined in tc-cadmin-support.ts and
-// tc-cadmin-window-support.ts there, and each step names that file.
+// controller is the DUT commissioner, the daemon the TH). The TS lines cited
+// in comments are those of effbe2151, a step's own line (goStep.line) is that
+// of [goCertReadAt]: the CADMIN cases' steps are defined in
+// tc-cadmin-support.ts and tc-cadmin-window-support.ts, and each step names
+// that file.
 //
 // matter.js proves a step on the TH by the TH's log lines; the daemon's
 // own lines stand in for them here (bridge/, node/, cluster/core/ log
@@ -59,14 +60,14 @@ func init() {
 	}
 }
 
-// The support files the CADMIN cases' steps are defined in at b25ed960;
+// The support files the CADMIN cases' steps are defined in;
 // cadminSupport serves TC-CADMIN-1.17 in gocert_app_test.go too.
 const (
 	cadminSupport       = "tc-cadmin-support.ts"
 	cadminWindowSupport = "tc-cadmin-window-support.ts"
 )
 
-// The budgets and constants of the CADMIN support files at b25ed960.
+// The budgets and constants of the CADMIN support files, at effbe2151.
 const (
 	cwDuration          = 180 * time.Second           // CW_DURATION_SECONDS, tc-cadmin-support.ts:83
 	cwClockAllowance    = 1800 * time.Millisecond     // CW_CLOCK_ALLOWANCE :89, 1 % of the window
@@ -297,9 +298,9 @@ func checkCommissioned(th *goTH, n *client.Node, who string, from int) error {
 }
 
 // commissionThrough is a role's controller.commission(target) and
-// checkCommissioned (tc-cadmin-support.ts:804-811, :1129-1136). A
+// checkCommissioned (tc-cadmin-support.ts:760-767, :1129-1136). A
 // controller commissions with its subscription, as matter.js's adapters
-// do unless a step passes withoutSubscription (:1128); subscribe false is
+// do unless a step passes withoutSubscription (:1132); subscribe false is
 // that option.
 func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscribe bool) (int, error) {
 	if err := r.ensure(th, label); err != nil {
@@ -651,12 +652,12 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 	}
 	steps := []goStep{
 		s("1", 1056, "TH_CR1 starts a commissioning process with TH_CE", "CADMIN.C", func(th *goTH) error {
-			// withoutSubscription (:1063).
+			// withoutSubscription (:1132).
 			_, err := commissionThrough(th, &cr1, "th_cr1", "TH_CR1", th.dut.info.manualCode, false)
 			return err
 		}),
 		s("2", 1074, "TH_CR1 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
-			// The root endpoint read first (:1079-1080).
+			// The root endpoint read first (:1145-1146).
 			if _, err := th.read(cr1.node, im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}); err != nil {
 				return fmt.Errorf("TH_CR1 reads the root endpoint: %w", err)
 			}
@@ -746,7 +747,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 			if err != nil {
 				return err
 			}
-			// messageReceivedOnFabric (:140-149): the daemon names no fabric
+			// messageReceivedOnFabric (:141-150): the daemon names no fabric
 			// on a message line, it names the sender; TH_CR1's address is
 			// the pattern step 8 looks for.
 			cr1Src = src
@@ -829,7 +830,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 		return checkWindowNotOpen(th, dut.node, "DUT_CR2")
 	})
 	if basic {
-		step14.pics = windowPics // :1412
+		step14.pics = windowPics // :1483
 	}
 	steps = append(steps, step14,
 		s("15", 1416, "DUT_CR2 opens a commissioning window using "+abbreviation, windowPics, func(th *goTH) error {
@@ -861,9 +862,9 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 				cr1.node = n
 				return errors.New("TH_CR1 commissioned the TH a second time")
 			}
-			// isFabricConflictRefusal (:188-190): the controller names the
+			// isFabricConflictRefusal (:189-191): the controller names the
 			// TH's AddNOC answer, NOCResponse StatusCode FabricConflict (9,
-			// ADD_NOC_FABRIC_CONFLICT :128-131).
+			// ADD_NOC_FABRIC_CONFLICT :129-132).
 			if !errors.Is(err, commissioner.ErrDeviceAlreadyCommissionedToThisFabric) {
 				return fmt.Errorf("TH_CR1's commissioning failed for a reason that is no FabricConflict: %w", err)
 			}
@@ -907,7 +908,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 		pending = nil
 		return w, nil
 	}
-	// openWindow (:240-261): the window, and its commissionable record for
+	// openWindow (:212-219): the window, and its commissionable record for
 	// the window's discriminator within ADVERTISEMENT_TIMEOUT, which the
 	// refused steps look for.
 	openWindow := func(th *goTH) error {
@@ -949,7 +950,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				if err := windowLifetime(th, w); err != nil {
 					return err
 				}
-				// sleepUntil the window's open line + LATE_START (:384).
+				// sleepUntil the window's open line + LATE_START (:368).
 				if d := time.Until(w.openedAt.Add(lateStart)); d > 0 {
 					sleepCtx(th.ctx, d)
 				}
@@ -985,7 +986,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 			s("8", 429, "DUT_CR1 revokes the commissioning window with none open", "CADMIN.C.C02.Tx", func(th *goTH) error {
 				from := mark(th)
 				err := revoke(th, dut.node, revokeAnswerTimeout)
-				// isWindowNotOpenRefusal (:112-118): Failure carrying the
+				// isWindowNotOpenRefusal (:108-114): Failure carrying the
 				// cluster status WindowNotOpen.
 				var se *client.StatusError
 				if !errors.As(err, &se) || se.Status != contract.StatusFailure || se.ClusterStatus == nil ||
@@ -997,7 +998,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 				if err != nil {
 					return fmt.Errorf("TH received RevokeCommissioning: %w", err)
 				}
-				// REVOKE_WINDOW_NOT_OPEN (:93-100): the TH's invoke line
+				// REVOKE_WINDOW_NOT_OPEN (:89-95): the TH's invoke line
 				// carries the Failure (1) it answered; the cluster status is
 				// held on the response; the daemon's line carries the status
 				// only.
@@ -1046,7 +1047,7 @@ func windowHandlingCase(tc string, basic bool) goCertCase {
 // --- TC-CADMIN-1.18 -------------------------------------------------------------
 
 // caseCADMIN118 is fabricRemovalCase(…, "basic") (tc-cadmin-support.ts:
-// 685-1002), read mirrored as the TC-CADMIN-1.17 port reads its enhanced
+// 735-1067), read mirrored as the TC-CADMIN-1.17 port reads its enhanced
 // twin: three controllers commission the daemon through basic windows, one
 // fabric is removed and refused, the others' kept, and the removed one
 // admitted again.
@@ -1133,7 +1134,7 @@ func caseCADMIN118() goCertCase {
 				if err != nil {
 					return err
 				}
-				// removeFabricResponseFailure (:197-210): StatusCode Ok, and a
+				// removeFabricResponseFailure (:198-211): StatusCode Ok, and a
 				// fabricIndex it carries names the removed fabric.
 				if st, ok := structField(r.Fields, 0); !ok || st.El.Uint != 0 {
 					return fmt.Errorf("RemoveFabric did not answer with success: NOCResponse statusCode is %s, not Ok", describeNode(st))
@@ -1142,7 +1143,7 @@ func caseCADMIN118() goCertCase {
 					return fmt.Errorf("NOCResponse names fabricIndex %s, not the removed %d", describeNode(idx), cr2Index)
 				}
 				// removeFabricSucceeded and fabricSessionsEnded on the TH log
-				// (:822-843): the daemon's RemoveFabric answer and the
+				// (:887-906): the daemon's RemoveFabric answer and the
 				// withdrawal of the fabric's operational record.
 				if _, err := awaitTHLine(th, from, certLogTimeout, "msg=matter.opcreds.cmd_ok command_name=RemoveFabric"); err != nil {
 					return fmt.Errorf("RemoveFabric-successful log: %w", err)
@@ -1231,7 +1232,7 @@ func caseCADMIN118() goCertCase {
 }
 
 // postRemovalRefusal is isPostRemovalRefusal (tc-cadmin-support.ts:
-// 168-182): a status the TH answered must be UnsupportedAccess, the one
+// 169-181): a status the TH answered must be UnsupportedAccess, the one
 // the removal explains; any other status is the TH honouring the fabric
 // and refusing for a reason of its own. A failure to reach the TH at all
 // is the plan's own symptom ("TH_CR2 is no longer on the network"), and a
@@ -1510,7 +1511,7 @@ func caseDD22() goCertCase {
 					return errors.New(detail)
 				}
 				th.note("%s", detail)
-				// recordCommissionable (:1227-1234).
+				// recordCommissionable (:1228-1234).
 				if _, err := th.commissionable(th.dut.info.discriminator, th.dut.info.port, ddMDNSTimeout); err != nil {
 					return fmt.Errorf("TH advertising as commissionable: %w", err)
 				}

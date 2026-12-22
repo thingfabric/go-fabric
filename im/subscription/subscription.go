@@ -40,7 +40,7 @@ type Subscription struct {
 	// R2-P6-bound-0517). Guarded by mu.
 	reportEnded chan struct{}
 	// ID is the bridge-allocated 32-bit subscription identifier
-	// returned in SubscribeResponse (Matter §8.5.5).
+	// returned in SubscribeResponse (Matter §8.5.3.1).
 	ID uint32
 	// FabricIndex scopes the subscription to one fabric.
 	FabricIndex datatype.FabricIndex
@@ -54,7 +54,7 @@ type Subscription struct {
 	sessionID datatype.SessionID
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
-	// (Matter §10.6.9). The negotiated cadence the bridge advertises
+	// (Matter §8.5.2.1). The negotiated cadence the bridge advertises
 	// is min == MinIntervalFloor, max == MaxIntervalCeiling clamped
 	// to manager limits.
 	MinIntervalFloor   uint16
@@ -65,7 +65,7 @@ type Subscription struct {
 	// AttributePaths the subscription covers. Wildcards are honored
 	// by the engine via expansion at evaluation time.
 	AttributePaths []im.ConcreteAttributePath
-	// EventPaths the subscription is interested in (Matter §10.6.9
+	// EventPaths the subscription is interested in (Matter §10.7.4.1
 	// EventRequests). Wildcards work via Has* flags. Empty slice = no
 	// event fan-out for this subscription.
 	EventPaths []im.ConcreteEventPath

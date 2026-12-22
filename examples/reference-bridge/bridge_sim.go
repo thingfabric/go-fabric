@@ -35,7 +35,7 @@ import (
 // PICS slices and goldens the chip-tool leg holds it to — does not move.
 //
 // The app pipe's five commands are the test instance's backchannel
-// (:177-203; packages/testing/src/device/backchannel.ts:134-150):
+// (:177-203; packages/testing/src/device/backchannel.ts:164-171):
 // toggleBridgedLights, warmBridgedTemperatureSensors, renameBridgedLights,
 // addBridgedLight and removeBridgedLight, each without further fields.
 

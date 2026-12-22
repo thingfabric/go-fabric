@@ -12,14 +12,12 @@
 // fabrictest extended colour light (an OnOff server and the ColorControl
 // server with every feature, colorLightState's state, :162-181), the
 // commands local calls inside Device.Act, MockTime.advance the site's fake
-// clock. Two cases stay the register's missing ones:
-//
-//   - "accepts a primary a light supplies without stating the number of
-//     primaries": the Go ColorControl server serves no Primary1X …
-//     Primary6Intensity attributes, so a light cannot supply one;
-//   - "clears the end time the application states on StopMoveStep": the Go
-//     server keeps no application-stated transitionEndTime
-//     (notes/parity/by_design.md BD-Matter-LevelControl-NativeRamp).
+// clock. "accepts a primary a light supplies without stating the number of
+// primaries" is TestParityMatterJS_ColorControlPrimaries. One case stays
+// the register's missing one, "clears the end time the application states
+// on StopMoveStep": the Go server keeps no application-stated
+// transitionEndTime (notes/parity/by_design.md
+// BD-Matter-LevelControl-NativeRamp).
 package light_test
 
 import (

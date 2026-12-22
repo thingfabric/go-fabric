@@ -59,7 +59,7 @@ type OTAProviderConfig struct {
 	// fabric may then invoke the provider. nil writes it into no fabric.
 	// matter.js writes it only into the first fabric its node's own
 	// controller administers, by root certificate
-	// (OtaSoftwareUpdateProviderServer.ts:99-141 at db91886c;
+	// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151;
 	// FabricAuthority.ts:112-114, :126-128), and a [Node] has no controller
 	// of its own, so no fabric gets it unasked: the fabric's administrator
 	// grants the access, or the host returns true here for the fabrics it
@@ -117,8 +117,10 @@ func (n *Node) buildOTAProvider() error {
 	pcfg := mattercore.OTAProviderConfig{
 		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: mgr, ApplyDelay: cfg.ApplyDelay,
 		BDX: n.bdx,
-		// The URI names this node on the requestor's fabric
-		// (OtaSoftwareUpdateProviderServer.ts:300 at db91886c).
+		// The URI names this node on the requestor's fabric. matter.js
+		// writes the fabric's rootNodeId
+		// (OtaSoftwareUpdateProviderServer.ts:307 at effbe2151), which is
+		// its provider's node id, the controller's.
 		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			_, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
 			return nodeID, ok
@@ -301,7 +303,7 @@ func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.
 	// AccessControlEntryChanged, because matter.js's
 	// setStateOf(AccessControlServer) runs without a remote actor and
 	// #handleAccessControlListChange returns before its events
-	// (AccessControlServer.ts:286-302 at db91886c).
+	// (AccessControlServer.ts:286-301 at effbe2151).
 	n.logger.InfoContext(ctx, "ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
 		slog.String("hint", "anyone in the fabric may access the OTA Software Update Provider cluster"))
 }

@@ -32,7 +32,7 @@ var ErrUnexpectedSigma2Resume = errors.New("sigma: unexpected Sigma2_Resume")
 //
 // [NewPeerInitiator] builds it to reach a peer on its own fabric: it
 // derives the destination id from the Sigma1 random as Matter
-// §4.13.2.4.2 requires, offers resumption when it holds a record, and
+// §4.14.2.4 requires, offers resumption when it holds a record, and
 // binds the responder's NOC to the node and fabric it meant to reach.
 // There is no initiator without that binding (review wave B, #74).
 //
@@ -94,7 +94,7 @@ type InitiatorConfig struct {
 	// PeerNodeID is the operational node id of the responder.
 	PeerNodeID datatype.NodeID
 	// RootPublicKey is the 65-byte uncompressed fabric root key; it is an
-	// input of the destination id (Matter §4.13.2.4.2).
+	// input of the destination id (Matter §4.14.2.4).
 	RootPublicKey []byte
 	// Resumption, when non-nil, makes Sigma1 offer session resumption with
 	// the record's id and shared secret. matter.js looks the record up by
@@ -201,7 +201,7 @@ func (i *Initiator) GenerateSigma1() ([]byte, error) {
 }
 
 // resumeSalt concatenates the initiator random and a resumption id, the
-// salt of every resumption KDF (Matter §4.13.2.4).
+// salt of every resumption KDF (Matter §4.14.2.6).
 func resumeSalt(random [RandomSize]byte, resumptionID []byte) []byte {
 	out := make([]byte, 0, RandomSize+len(resumptionID))
 	out = append(out, random[:]...)

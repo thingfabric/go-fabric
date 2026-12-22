@@ -25,7 +25,7 @@ const (
 	tagAttrPathWildcardFilterCfgVer uint8 = 7
 )
 
-// CommandPathIB tag numbers (Matter Core Spec §10.6.2).
+// CommandPathIB tag numbers (Matter Core Spec §10.6.11).
 const (
 	tagCmdPathEndpoint uint8 = 0
 	tagCmdPathCluster  uint8 = 1
@@ -90,7 +90,7 @@ func (p ConcreteAttributePath) IsWildcardAttribute() bool { return !p.HasAttribu
 // ride as TypeUnsignedInt1 for sub-256 values), and the matter.js
 // reference behaviour collapses to the same wire shape. The strict-
 // width treatment is reserved for the AttributeData fields
-// `DataVersion` (Matter §10.6.1.4 TlvUInt32) and the ReportData
+// `DataVersion` (Matter §10.6.4.1 TlvUInt32) and the ReportData
 // `SubscriptionId` (§10.6.4.1 TlvUInt32) — see read.go for those.
 func (p ConcreteAttributePath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartList(tag)

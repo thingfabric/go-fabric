@@ -33,20 +33,18 @@ import (
 // AccessControl cluster server, the WriteResponse never lands, Apple
 // times out after 10 s and tears the fabric down via RemoveFabric.
 //
-// Every writable list/struct attribute needs an explicit case here: the
-// generic primitiveAttributeValue branch drains a container and yields a
-// nil Value, so a structured write that falls through reaches the cluster
-// server's MatterWrite as nil, fails its type assertion, and answers
-// FAILURE. matter.js does not hand-maintain a switch — its write path
-// decodes each value with the attribute's own TlvSchema
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts
-// #decodeWithSchema), so every list/struct attribute is decodable by
-// construction. Each case below mirrors the matching read-direction
-// encoder in reply.go so the write path is symmetric with the read path.
-//
-// Add a switch case here when wiring a new writable cluster attribute
-// that carries a structured value (primitives are handled by the
-// generic primitiveAttributeValue branch).
+// A list or struct attribute of a cluster with a registered definition is
+// decoded by its generated decoder; a case here is needed only for a value
+// that wants a decoder of its own or whose cluster registers none. Without
+// either the generic primitiveAttributeValue branch drains the container and
+// yields a nil Value, so the write reaches the cluster server's MatterWrite
+// as nil, fails its type assertion, and answers FAILURE. matter.js decodes
+// each value with the attribute's own TlvSchema
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:436, :455,
+// #decodeWithSchema :477 at effbe2151), so every list/struct attribute is
+// decodable by construction. Each case below mirrors the matching
+// read-direction encoder in reply.go so the write path is symmetric with the
+// read path.
 func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if path.ListAppend {
 		return listItemValue(path, el, dec)
@@ -452,12 +450,12 @@ func listItemValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decod
 // definition's decoder as the wrong type ([spec.ErrWrongType]): an
 // undecodable value, which ends the write interaction with FAILURE (owner
 // decision 161), as matter.js's element schema throws a non-status error
-// that writeValue rethrows (AttributeWriteResponse.ts:463-470 at db91886c;
+// that writeValue rethrows (AttributeWriteResponse.ts:463-471 at effbe2151;
 // TlvObject.ts:205-207 refuses another TLV type). Before P2b-F it reached
 // the dispatcher as []any and answered CONSTRAINT_ERROR on its path.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460
-// at db91886c (writeValue: an ADD is decoded with the list schema's
+// at effbe2151 (writeValue: an ADD is decoded with the list schema's
 // elementSchema, :455, and pushed onto the list, :460).
 func definedListItem(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, bool, error) {
 	if el.IsNull {

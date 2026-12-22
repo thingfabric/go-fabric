@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// Top-level certificate field tags (Matter §6.5.1.1).
+// Top-level certificate field tags (Matter §6.5.2).
 const (
 	tagSerialNumber       uint8 = 1
 	tagSignatureAlgorithm uint8 = 2
@@ -50,18 +50,18 @@ const (
 	dnTagPrintableLast  uint8 = 143
 )
 
-// SignatureAlgorithm values (Matter §6.5.1.2). Only ECDSA-with-SHA256
+// SignatureAlgorithm values (Matter §6.5.5). Only ECDSA-with-SHA256
 // is defined.
 const (
 	SigAlgoECDSAWithSHA256 uint64 = 1
 )
 
-// PublicKeyAlgorithm values (Matter §6.5.1.5). Only EC is defined.
+// PublicKeyAlgorithm values (Matter §6.5.8). Only EC is defined.
 const (
 	PubKeyAlgoEC uint64 = 1
 )
 
-// EllipticCurveIdentifier values (Matter §6.5.1.6). Only P-256.
+// EllipticCurveIdentifier values (Matter §6.5.9). Only P-256.
 const (
 	CurvePrime256v1 uint64 = 1
 )
@@ -111,7 +111,7 @@ type Certificate struct {
 }
 
 // CertificateExtensions captures the Matter-cert extension structure
-// (Matter §6.5.1.4). All fields are optional; presence is tracked via
+// (Matter §6.5.11). All fields are optional; presence is tracked via
 // the Has* booleans because zero-valued slices and IDs are legitimate
 // for real-world certs (e.g. KeyUsage = 0 is technically encodable).
 //
@@ -584,7 +584,7 @@ func skipContainer(d *tlv.Decoder) error {
 }
 
 // validateMandatory checks the spec-required fields are present and
-// well-formed (Matter §6.5.1).
+// well-formed (Matter §6.5.2).
 func validateMandatory(c *Certificate) error {
 	// The cap on the serial number is 20 octets (Matter §6.5); matter.js
 	// tolerates 21 (observed in the wild, e.g. some LG TVs) and only
@@ -639,7 +639,7 @@ func validateMandatory(c *Certificate) error {
 const keyIDSize = 20
 
 // Extension TLV tags inside the [tagExtensions] List per Matter
-// §6.5.1.4. Tag 6 (future-extension) is repeatable; the others are
+// §6.5.11. Tag 6 (future-extension) is repeatable; the others are
 // each at most once.
 const (
 	extTagBasicConstraints uint8 = 1

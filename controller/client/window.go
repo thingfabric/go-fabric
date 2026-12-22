@@ -20,18 +20,19 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// Commissioning window parameters, as matter.js chooses them at 862ad75f.
+// Commissioning window parameters, as matter.js chooses them at effbe2151.
 const (
 	// DefaultWindowTimeout is the window a [Node.OpenCommissioningWindow]
 	// of timeout 0 opens: openEnhancedCommissioningWindow's and
 	// openBasicCommissioningWindow's Seconds(900)
-	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:579, :508).
+	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:601, :579).
 	DefaultWindowTimeout = 900 * time.Second
 	// windowSaltLen is the enhanced window's salt, crypto.randomBytes(32)
 	// (CommissioningClient.ts:617).
 	windowSaltLen = 32
 	// windowIterations is CRYPTO_PBKDF_ITERATIONS_MIN
-	// (CommissioningClient.ts:525; packages/general/src/crypto/CryptoConstants.ts:24).
+	// (CommissioningClient.ts:618;
+	// packages/general/src/crypto/CryptoConstants.ts:46).
 	windowIterations = spake2.IterationsMin
 )
 
@@ -86,7 +87,7 @@ type CommissioningWindow struct {
 //
 // matter.js takes those ids from the node's seeded state and refuses an
 // unseeded node; a node whose image lacks them reads them first. With
-// opts.Basic it is openBasicCommissioningWindow (:486-497): the Basic
+// opts.Basic it is openBasicCommissioningWindow (:579-590): the Basic
 // feature of the image's AdministratorCommissioning (read when the image
 // lacks it), the stale window revoked, OpenBasicCommissioningWindow.
 // AdministratorCommissioning's commands are timed.
@@ -224,7 +225,7 @@ func randomDiscriminator() (uint16, error) {
 
 // pakePasscodeVerifier is PaseClient.generatePakePasscodeVerifier: w0 as a
 // 32-byte big-endian scalar followed by L, the 65-byte uncompressed point
-// (PaseClient.ts:49-52) — the layout spake2.NewVerifierFromValue splits on
+// (PaseClient.ts:50-53) — the layout spake2.NewVerifierFromValue splits on
 // the device side.
 func pakePasscodeVerifier(passcode uint32, salt []byte, iterations int) ([]byte, error) {
 	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)

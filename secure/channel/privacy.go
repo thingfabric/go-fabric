@@ -57,7 +57,7 @@ var (
 )
 
 // DerivePrivacyKey produces the 16-byte privacy key from a session
-// encryption key per Matter Core Spec §4.4.3.1:
+// encryption key per Matter Core Spec §4.9.1:
 //
 //	PrivacyKey = HKDF-SHA256(IKM = sessionKey, salt = "", info = "PrivacyKey", L = 16)
 //

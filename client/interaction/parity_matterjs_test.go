@@ -50,9 +50,9 @@ func TestParityWriteExemption(t *testing.T) {
 	}
 }
 
-// TestParitySubscriptionConstants: ClientInteraction.ts:96
-// (SUBSCRIPTION_PROCESSING_TIME), :149 (DEFAULT_MIN_INTERVAL_FLOOR), :157
-// (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT); ClientSubscription.ts:104
+// TestParitySubscriptionConstants: ClientInteraction.ts:120
+// (SUBSCRIPTION_PROCESSING_TIME), :184 (DEFAULT_MIN_INTERVAL_FLOOR), :192
+// (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT); ClientSubscription.ts:109
 // (NO_SUBSCRIPTION = -1, as the uint32 SubscriptionId).
 func TestParitySubscriptionConstants(t *testing.T) {
 	t.Parallel()

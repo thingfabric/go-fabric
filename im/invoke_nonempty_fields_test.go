@@ -32,7 +32,7 @@ func TestInvokeRequest_NonEmptyFieldsDecodes(t *testing.T) {
 	// Build a synthetic InvokeRequestMessage with a single Invoke that carries
 	// a non-empty Fields struct.
 	//
-	// Wire layout (Matter Core Spec §10.6.7):
+	// Wire layout (Matter Core Spec §10.7.9):
 	//   Structure {                             ← top InvokeRequestMessage
 	//     [0] bool SuppressResponse = false
 	//     [1] bool TimedRequest     = false

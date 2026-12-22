@@ -121,7 +121,7 @@ func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator 
 // (bdx/bdx-session-initiator.ts:107, bdx/flow/DrivenSendingFlow.ts:33).
 // On the transfer's exchange the receive rules hold as on any other: a
 // BlockAck that does not acknowledge the Block, or names another counter,
-// is refused and drives nothing (MessageExchange.ts:521-534).
+// is refused and drives nothing (MessageExchange.ts:534-547 at effbe2151).
 func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

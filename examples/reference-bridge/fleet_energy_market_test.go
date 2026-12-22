@@ -170,7 +170,7 @@ func marketFleet(t *testing.T) *fleet {
 }
 
 // TestTariffTriggers replays TC_SETRF_2_2.py and TC_SETRF_2_3.py's
-// trigger sequence (connectedhomeip at 6170af84) on both presets:
+// trigger sequence (connectedhomeip at 043d5633) on both presets:
 // attributes value set, GetTariffComponent and GetDayEntry, the 4-hour
 // and the 24-hour time shift, clear.
 func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one sequence

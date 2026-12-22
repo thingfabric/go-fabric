@@ -388,7 +388,7 @@ func (r *Responder) knownLinksLocked(ls []link) []link {
 // multicast is more than a second ago, and drops the state of an
 // interface peers cache nothing on, with nothing deferred, no goodbye
 // retry waiting and unused for recordCacheLifetime
-// (InterfaceResponder.prune, :142-160 at db91886c). Caller holds r.mu.
+// (InterfaceResponder.prune, :142-160 at effbe2151). Caller holds r.mu.
 func (r *Responder) pruneLinkStatesLocked() {
 	now := r.clock.Load().Now()
 	for i, st := range r.linkStates {

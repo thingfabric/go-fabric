@@ -230,9 +230,9 @@ func (c *Cluster) responseOf(req *Command) *Command {
 
 // EnumSupported is specserver.Elements.EnumSupported for a conformance context.
 //
-// Mirrors matter.js packages/node/src/behavior/state/validation/ValueValidator.ts:172-178
+// Mirrors matter.js packages/node/src/behavior/state/validation/ValueValidator.ts:165-181
 // (createEnumValidator: a value is valid when it is a member's id or lies in
-// a range member's constraint) and conformance-compiler.ts:857-858
+// a range member's constraint) and conformance-compiler.ts:856-860 at effbe2151
 // (addEnumMemberValidation: a member's id is looked up first, then the
 // range whose constraint holds the value, and that member's conformance
 // decides). A member whose conformance is "D" alone stays a value the

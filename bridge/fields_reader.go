@@ -107,7 +107,7 @@ func decodeGenericTagMap(dec *tlv.Decoder) (map[uint8]any, error) {
 }
 
 // rewriteInvokeResponseCommand updates ent.Path.Command from the
-// request command ID to the response command ID per Matter §10.6.7
+// request command ID to the response command ID per Matter §10.6.13
 // — chip-tool's TypedCommandCallback decodes the response payload by
 // looking up the path's command ID in its response-type table, so
 // echoing the request command ID makes it surface

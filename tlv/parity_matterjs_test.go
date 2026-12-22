@@ -219,7 +219,7 @@ func encode(t *testing.T, label string) []byte {
 	case "int_anon_127":
 		enc.PutInt(AnonymousTag(), 127)
 
-	// Nullable signed-int sentinel values per Matter §6.6.4.5 Table 26.
+	// Nullable signed-int sentinel values per Matter §7.19.1.4.
 	// These encode via the ordinary PutInt / PutInt16 / PutInt32 paths
 	// (the fixture locks the wire bytes); PutInt8Bounded / PutInt16Bounded /
 	// PutInt32Bounded intentionally REJECT these values — see

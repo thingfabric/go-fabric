@@ -80,7 +80,7 @@ func (x *revocationFixture) paiCRL(t *testing.T, spec crlSpec) (path string, crl
 
 func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" + issuer.skidHex() }
 
-// TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.6.1, a PAI that is
+// TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is
 // not delegated) revokes the DAC serial it lists, under the PAI's name;
 // another serial or issuer name is not revoked. The lookup is cached and
 // lives an hour past its last use (:322-326).
@@ -186,7 +186,7 @@ func TestRevocationEndedContext(t *testing.T) {
 	}
 }
 
-// TestRevocationRejectedPoints: §6.2.6.1 and the metadata checks reject a
+// TestRevocationRejectedPoints: §6.2.4.1 and the metadata checks reject a
 // point — the revocations it lists do not count.
 func TestRevocationRejectedPoints(t *testing.T) {
 	t.Parallel()
@@ -307,8 +307,8 @@ func TestRevocationRejectedPoints(t *testing.T) {
 }
 
 // TestRevocationPartitioned: several CRLs of one issuer and vendor each
-// name their own URL in a critical Issuing Distribution Point (§6.2.6.1
-// step 7.2) and contribute; points of another revocation type or another
+// name their own URL in a critical Issuing Distribution Point (§6.2.4.1
+// step 7.b) and contribute; points of another revocation type or another
 // issuer are not read (:1460-1468).
 func TestRevocationPartitioned(t *testing.T) {
 	t.Parallel()
@@ -335,7 +335,7 @@ func TestRevocationPartitioned(t *testing.T) {
 
 // TestRevocationPAASignedCRL: a PAA signs the CRL of its PAIs itself (the
 // approved PAA, byte for byte) or through a delegated signer it issued
-// (§6.2.6.1 step 5); the PAI's serial is revoked.
+// (§6.2.4.1 step 5); the PAI's serial is revoked.
 func TestRevocationPAASignedCRL(t *testing.T) {
 	t.Parallel()
 	for _, delegated := range []bool{false, true} {
@@ -402,7 +402,7 @@ func TestRevocationPAIDelegated(t *testing.T) {
 }
 
 // TestRevocationExpiredCRL: a CRL past its nextUpdate still counts.
-// matter.js parses nextUpdate (DclCertificateService.ts:1849-1874) and
+// matter.js parses nextUpdate (DclCertificateService.ts:1964-1989) and
 // returns it (nextUpdateMs) but no line of the service reads it; the
 // port does the same.
 func TestRevocationExpiredCRL(t *testing.T) {
@@ -419,7 +419,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 }
 
 // TestParseCRLIndirect: an indirect CRL's entries after a certificateIssuer
-// naming another issuer are not the authority's (§6.2.6.1 step 10.1); a
+// naming another issuer are not the authority's (§6.2.4.1 step 10.a); a
 // certificateIssuer that is not critical makes the CRL unusable.
 func TestParseCRLIndirect(t *testing.T) {
 	t.Parallel()

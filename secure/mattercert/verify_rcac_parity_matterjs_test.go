@@ -150,8 +150,8 @@ func TestValidateRCACRefusesARootThatIsNotACAParityMatterJS(t *testing.T) {
 
 // A self-signed root whose subject carries an icac-id, a fabric id of 0
 // or CATs is refused: both references refuse them (connectedhomeip
-// src/credentials/CHIPCert.cpp:1129, ChipDN::GetCertType :606-687 at
-// 6170af84; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
+// src/credentials/CHIPCert.cpp:1131, ChipDN::GetCertType :607-689 at
+// 043d5633; matter.js packages/protocol/src/certificate/kinds/Rcac.ts:69-71,
 // :74-76, :84-86 at effbe2151). A firmware-signing-id stays admitted, as
 // matter.js admits it, and so does a fabric id other than 0.
 // R2-C2-par-0150, decision 516.

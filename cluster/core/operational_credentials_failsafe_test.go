@@ -23,7 +23,7 @@ import (
 //
 // Flow: AddTrustedRootCertificate sets pendingTrustRoot → simulate expiry
 // by calling OnFailSafeExpiry directly → all pending fields must be nil /
-// zero afterwards. Mirrors Matter §11.18.6.4 and the pending-state reset
+// zero afterwards. Mirrors Matter §11.18.6.13 and the pending-state reset
 // that occurs when the FailSafe window expires between
 // AddTrustedRootCertificate and AddNOC.
 func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {

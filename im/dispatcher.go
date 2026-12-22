@@ -70,7 +70,7 @@ type ACLChecker interface {
 	// subject is the requesting subject ([contract.Subject]): its Fabric
 	// names a fabric (1 to 254), its NodeID and CATs — lifted from the peer
 	// NOC on a CASE session — identify the peer for per-subject ACE
-	// matching (Matter §9.10.5.6), and on a group message its Group is the
+	// matching (Matter §9.10.5.7), and on a group message its Group is the
 	// group the Group entries match. The gates ask only for a peer that is
 	// not on a PASE session — a PASE session keeps its implicit grant by
 	// its auth mode ([datatype.AuthModePASE]) — and refuse a subject that
@@ -88,12 +88,13 @@ type ACLChecker interface {
 // path requires a higher read privilege than the default View (1).
 // [HandleReadRequest] calls this before dispatching each concrete ACL
 // check so elevated-privilege attributes (e.g. AccessControl.ACL and
-// AccessControl.Extension which require Administer per Matter §9.10.5.3)
-// are protected even on read paths. Mirrors chip
-// src/app/clusters/access-control-server/access-control-server.cpp
-// AttributeReadAclRequired and matter.js
-// packages/model/src/standard/elements/access-control.element.ts
-// access: "administer".
+// AccessControl.Extension which require Administer per Matter §9.10.6)
+// are protected even on read paths. Mirrors chip's read privilege in the
+// attribute metadata
+// (zzz_generated/app-common/clusters/AccessControl/Metadata.h:24-33 at
+// 043d5633, kAdminister) and matter.js
+// packages/model/src/standard/elements/access-control.element.ts:31, :35
+// at effbe2151 (access "RW F A").
 type AttributeReadPrivilegeProvider interface {
 	// MinReadPrivilege returns the minimum Matter privilege level
 	// required to read attrID on (endpoint, clusterID). Return 1
@@ -293,9 +294,9 @@ type WriteResult struct {
 	Path   ConcreteAttributePath
 	Status contract.Status
 	// ClusterStatus carries the cluster-specific status byte from
-	// Matter §10.6.2.2 StatusIB. Surfaced when a cluster server
+	// Matter §10.6.17 StatusIB. Surfaced when a cluster server
 	// returns an error that implements [MatterClusterStatusError]
-	// (e.g. AdministratorCommissioning §11.19.7.3 PAKEParameterError
+	// (e.g. AdministratorCommissioning §11.19.6.1 PAKEParameterError
 	// = 0x02). Zero + HasClusterStatus=false means "no cluster-specific
 	// status" — wire encoding omits the ClusterStatus tag.
 	ClusterStatus    uint8
@@ -329,7 +330,7 @@ type InvokeResult struct {
 	Response any // cluster-native response struct or nil for status-only
 	Status   contract.Status
 	// ClusterStatus carries the cluster-specific status byte per
-	// Matter §10.6.2.2 — see [WriteResult.ClusterStatus] for the
+	// Matter §10.6.17 — see [WriteResult.ClusterStatus] for the
 	// envelope semantics.
 	ClusterStatus    uint8
 	HasClusterStatus bool

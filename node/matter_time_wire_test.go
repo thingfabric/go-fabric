@@ -53,8 +53,8 @@ func (timedValve) Close(context.Context) error                      { return nil
 // TimeSynchronization's UTC to the Valve's AutoCloseTime as its endpoint
 // joins the topology, so a controller reads one time from the node —
 // connectedhomeip's servers read the one system clock SetUTCTime sets
-// (SystemClock.cpp:284-306, TimeSynchronizationCluster.cpp:856-872 at
-// 6170af84). While the node has no time (its host clock is no source) an
+// (SystemClock.cpp:284-306, TimeSynchronizationCluster.cpp:858-875 at
+// 043d5633). While the node has no time (its host clock is no source) an
 // Open leaves AutoCloseTime null; SetUTCTime moves the root's UTCTime, and
 // the AutoCloseTime follows it, not the host clock — twice; the opening
 // made before the time arrived gets its AutoCloseTime without a new Open,

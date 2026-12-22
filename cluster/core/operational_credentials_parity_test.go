@@ -5,7 +5,8 @@
 // against matter.js FabricManager HEAD.
 //
 // Each case is annotated with the matter.js source line it mirrors.
-// matter.js reference: packages/protocol/test/fabric/FabricManagerTest.ts
+// matter.js reference: packages/protocol/test/fabric/FabricManagerTest.ts at
+// effbe2151.
 
 package core_test
 
@@ -75,7 +76,7 @@ func opcredsWithFakeStore(t *testing.T) (*core.OperationalCredentials, *fakeStor
 // the cluster never calls store.Persist on its own (persistence is the
 // store's responsibility, not the cluster's).
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:26
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:86
 // (case "add a new fabric (but not persist directly)").
 func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 	t.Parallel()
@@ -106,8 +107,8 @@ func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 // by AddFabric is visible from a second reference to the same store (simulating
 // persistence round-trip at the in-memory fakeStore level).
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:51
-// (case "add a new fabric and persist") and :61
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:111
+// (case "add a new fabric and persist") and :121
 // (case "restore a fabric from storage").
 //
 // Note: SQLite-level durability (true persist + re-open) is verified by
@@ -147,7 +148,7 @@ func TestParityFabricManager_PersistAndRestore(t *testing.T) {
 // TestParityFabricManager_RemoveFabric verifies that RemoveFabric deletes the
 // fabric and subsequent GetFabric returns ErrFabricNotFound.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:72
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:161
 // (case "remove an added fabric").
 func TestParityFabricManager_RemoveFabric(t *testing.T) {
 	t.Parallel()
@@ -175,7 +176,7 @@ func TestParityFabricManager_RemoveFabric(t *testing.T) {
 // TestParityFabricManager_AllocateIndexInitially verifies that the first
 // auto-allocated index is 1.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:83
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:356
 // (case "get next fabric index initially").
 func TestParityFabricManager_AllocateIndexInitially(t *testing.T) {
 	t.Parallel()
@@ -194,7 +195,7 @@ func TestParityFabricManager_AllocateIndexInitially(t *testing.T) {
 // TestParityFabricManager_AllocateIndexAfterAdd verifies that the second
 // auto-allocated index is 2.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:87
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:360
 // (case "get next fabric index after adding fabric").
 func TestParityFabricManager_AllocateIndexAfterAdd(t *testing.T) {
 	t.Parallel()
@@ -218,7 +219,7 @@ func TestParityFabricManager_AllocateIndexAfterAdd(t *testing.T) {
 // index is NOT 1 — the allocator is a monotonic counter, never re-using
 // just-released slots.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:93
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:366
 // (case "get next fabric index after adding fabric and removing it").
 func TestParityFabricManager_AllocateIndexMonotonicAfterRemove(t *testing.T) {
 	t.Parallel()
@@ -246,7 +247,7 @@ func TestParityFabricManager_AllocateIndexMonotonicAfterRemove(t *testing.T) {
 // when two fabrics exist and the lower-indexed one is removed, the next
 // allocated index skips past the last-known-highest, not the first gap.
 //
-// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:107
+// Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:380
 // (case "get jumps over one fabric index after adding fabric and revoking it").
 func TestParityFabricManager_AllocateIndexSkipsAfterMultiRemove(t *testing.T) {
 	t.Parallel()
@@ -351,10 +352,10 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 // dangling pending fabric in the store.
 //
 // Source-Origin: derived from matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:224
-// (#failsafeContext check before AddNOC) and chip
-// src/app/clusters/operational-credentials/operational-credentials-server.cpp
-// VerifyOrExit(failSafeContext.IsFailSafeArmed(...), errorStatus=FailsafeRequired).
+// operational-credentials/OperationalCredentialsServer.ts:225 at effbe2151
+// (addNoc reads #failsafeContext before it looks at the CSR) and chip
+// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:472
+// at 043d5633 (IsFailSafeArmed, else FailsafeRequired).
 func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -391,7 +392,7 @@ func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 // the fabric-authentication guard on UpdateNOC.
 //
 // Source-Origin: matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:247-252 — the
+// operational-credentials/OperationalCredentialsServer.ts:248-253 at effbe2151 — the
 // addNoc path raises StatusResponseError("AddNoc is illegal after CsrRequest
 // for UpdateNOC in same failsafe context", Status.ConstraintError).
 func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
@@ -409,7 +410,7 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 	caseCtx := contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	csrCtx := core.WithInvokeSessionID(caseCtx, 100)
 	// A trusted root first: matter.js answers its absence (InvalidNOC)
-	// before it looks at the CSR (OperationalCredentialsServer.ts:233-252).
+	// before it looks at the CSR (OperationalCredentialsServer.ts:234-253).
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -458,8 +459,8 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 // operational-credentials/OperationalCredentialsServer.ts:472-474 —
 // `fabrics.map(fabric => fabric.rootCert)`, then
 // `trustedRootCertificates.push(rootCaCertificate)`. Mirrors chip
-// operational-credentials-server.cpp PendingFabric::mPendingRootCert
-// being included in the TrustedRoots attribute response.
+// OperationalCredentialsCluster.cpp:285-300 at 043d5633
+// (ReadRootCertificates), which appends the root no fabric has yet.
 func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 	t.Parallel()
 	s := newFakeStore()
@@ -667,7 +668,7 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 // TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot pins two UpdateNOC
 // refusals of matter.js OperationalCredentialsServer.updateNoc: a session
 // of another fabric than the fail-safe's answers ConstraintError
-// (OperationalCredentialsServer.ts:355-360), and a root added by
+// (OperationalCredentialsServer.ts:356-361), and a root added by
 // AddTrustedRootCertificate in the same fail-safe answers the in-band
 // MissingCsr (:337-345, the certification work-around).
 func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
@@ -772,8 +773,8 @@ func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 // Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:397-403
 // (`fabrics.find(f => f.label === label && f.fabricIndex !==
-// currentFabricIndex)`, no exception for ""); connectedhomeip 6170af84
-// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-725
+// currentFabricIndex)`, no exception for ""); connectedhomeip 043d5633
+// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-726
 // compares the same way.
 func TestParityOpcreds_UpdateFabricLabelConflictsOnTheEmptyLabel(t *testing.T) {
 	t.Parallel()

@@ -37,7 +37,7 @@ import (
 // TestParityMatterJS_AccessControl_ClusterID pins 0x001F.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:5 (id: 0x001F).
+// access-control.element.ts:20 (id: 0x001F).
 func TestParityMatterJS_AccessControl_ClusterID(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -71,7 +71,7 @@ func TestParityMatterJS_AccessControl_ClusterRevision3(t *testing.T) {
 // present on every fabric-scope read.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:23 (Acl id=0x0000, type list[AccessControlEntryStruct],
+// access-control.element.ts:31 (Acl id=0x0000, type list[AccessControlEntryStruct],
 // access "RW F A").
 func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 	t.Parallel()
@@ -138,7 +138,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 // access-control.element.ts.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// access-control.element.ts:32 (Extension id=0x0001).
+// access-control.element.ts:35 (Extension id=0x0001).
 func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
@@ -219,12 +219,12 @@ func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts — PASE auth mode is forbidden per Matter spec
-// §9.10.4.3.
+// §9.10.7.
 func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
 
-	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.4.3 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
+	paseEntry := []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 1, Subjects: spec.ValueOf([]uint64{1} /* PASE — forbidden per Matter §9.10.7 */), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 1}}
 	// matter.js answers ConstraintError ("AuthMode for ACL must not be
 	// PASE", AccessControlServer.ts:200-201).
 	if _, err := ac.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, paseEntry); statusOf(err) != contract.StatusConstraintError {
@@ -234,7 +234,7 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 
 // TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden
 // verifies that Administer privilege with Group AuthMode (3) is rejected.
-// matter.js access-control.element.ts §9.10.4.4 forbids this combination.
+// Core §9.10.7 has the cluster refuse this combination with CONSTRAINT_ERROR.
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts validation for the Administer+Group prohibition.
@@ -257,7 +257,7 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts (acl write → emit entryChanged at priority Info).
 // Matches the audit item and matter.js
-// access-control.element.ts:62 (AccessControlEntryChanged event, priority Info).
+// access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControlWithStore(t, &seededACLStore{})

@@ -33,12 +33,12 @@ import (
 const bootReasonSoftwareUpdateCompleted = gddef.BootReasonSoftwareUpdateCompleted
 
 // tickPeriod is the period of both countdown timers: matter.js
-// Time.getPeriodicTimer(…, Millis(100), …) (OnOffServer.ts:230-234,
-// :258-262). OnTime and OffWaitTime are in tenths of a second.
+// Time.getPeriodicTimer(…, Millis(100), …) (OnOffServer.ts:231-235,
+// :259-263). OnTime and OffWaitTime are in tenths of a second.
 const tickPeriod = 100 * time.Millisecond
 
 // hold is the OnTime / OffWaitTime value that holds a countdown
-// indefinitely (OnOffServer.ts:218, :240, :313).
+// indefinitely (OnOffServer.ts:219, :241, :312).
 const hold = 0xFFFF
 
 // Sink is the optional host port: told about every OnOff change the
@@ -46,7 +46,7 @@ const hold = 0xFFFF
 // before the change is stored. An error refuses the change: a command
 // answers FAILURE and nothing it would have changed is stored. It is the
 // Go form of a matter.js host overriding on() / off(), which is "enough"
-// for the timed actions as well (OnOffServer.ts:142-145, :194-197).
+// for the timed actions as well (OnOffServer.ts:143-146, :195-198).
 // The host's own changes ([Server.Set]) and the StartUpOnOff applied by
 // [New] do not call it.
 //
@@ -78,14 +78,14 @@ type ScenesSetter interface {
 // one to the server ([Server.SetScenes]).
 type Scenes interface {
 	// MakeAllFabricSceneInfoEntriesInvalid ends the current scene's
-	// validity: a command changed OnOff (OnOffServer.ts:97-100,
-	// :114-117, :119-122).
+	// validity: a command changed OnOff (OnOffServer.ts:98-101,
+	// :115-118, :120-123).
 	MakeAllFabricSceneInfoEntriesInvalid()
 	// StoreGlobalScene stores the endpoint's scene-able values as the
-	// fabric's global scene (OffWithEffect, :159-165).
+	// fabric's global scene (OffWithEffect, :160-166).
 	StoreGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// RecallGlobalScene applies the fabric's global scene, if stored
-	// (OnWithRecallGlobalScene, :175-184). The OnOff value comes back to
+	// (OnWithRecallGlobalScene, :176-185). The OnOff value comes back to
 	// the server through [Server.MatterApplySceneValues] with ctx.
 	RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
@@ -115,7 +115,7 @@ type Config struct {
 	// A served attribute it leaves out starts at false / 0 / null
 	// (OnOff, GlobalSceneControl, OnTime and OffWaitTime; StartUpOnOff),
 	// the values matter.js's logic reads an unset attribute as
-	// (OnOffServer.ts:39, :105, :132, :159).
+	// (OnOffServer.ts:40, :106, :133, :160).
 	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
@@ -140,7 +140,7 @@ type Config struct {
 var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's model")
 
 // Server is the default OnOff server: matter.js OnOffBaseServer
-// (packages/node/src/behaviors/on-off/OnOffServer.ts, HEAD 0ceb202d). The
+// (packages/node/src/behaviors/on-off/OnOffServer.ts at effbe2151). The
 // lists, globals, privileges, codecs and write checks come from the
 // generated definition through [specserver.Server]; the command logic, the
 // StartUpOnOff at construction and the two countdown timers (timed on,
@@ -148,16 +148,16 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 //
 // The DeadFrontBehavior feature has no logic here, as it has none in
 // matter.js (:27-28). With a [Scenes] port the scene paths are matter.js's:
-// a change of OnOff by a command invalidates the current scene (:97-100,
-// :114-117, :119-122), OffWithEffect stores the global scene while
-// GlobalSceneControl is true (:159-165), OnWithRecallGlobalScene recalls
-// it (:175-184), and a scene's OnOff value is applied by the server itself
+// a change of OnOff by a command invalidates the current scene (:98-101,
+// :115-118, :120-123), OffWithEffect stores the global scene while
+// GlobalSceneControl is true (:160-166), OnWithRecallGlobalScene recalls
+// it (:176-185), and a scene's OnOff value is applied by the server itself
 // — at once without a transition time, after it otherwise
-// ([Server.MatterApplySceneValues], :267-308 at db91886c).
+// ([Server.MatterApplySceneValues], :268-309).
 //
 // Two locks. Every operation the server starts itself — a command, a
 // write, a timer tick, a scene apply — runs in one queue (op), as
-// matter.js runs the timer callbacks with `lock: true` (:233, :261), and
+// matter.js runs the timer callbacks with `lock: true` (:234, :262), and
 // stores its changes at once when it succeeds, as a matter.js command's
 // transaction commits. The stored state has its own lock (mu), held only
 // while a state is read or stored and never across a host port: the
@@ -182,7 +182,7 @@ type Server struct {
 	delayedOff ticker
 
 	// sceneApply is the pending transition-delayed scene apply (matter.js
-	// applySceneDelayTimer / applyScenePendingOnOff, :283-288), under mu:
+	// applySceneDelayTimer / applyScenePendingOnOff, :284-289), under mu:
 	// [Server.Set] drops it when it changes OnOff.
 	sceneApply pendingSceneApply
 
@@ -228,7 +228,7 @@ var (
 
 // New builds an OnOff server. With LT, StartUpOnOff is applied to OnOff
 // unless the boot reason is SoftwareUpdateCompleted or the server is
-// Bridged (OnOffServer.ts:34-50).
+// Bridged (OnOffServer.ts:34-51).
 func New(cfg Config) (*Server, error) {
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
@@ -256,7 +256,7 @@ func New(cfg Config) (*Server, error) {
 	if err := srv.SetAttributes(context.Background(), specbase.Values(initial)); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
-	// OnOffServer.ts:34-38: lighting, not after a software update, not
+	// OnOffServer.ts:34-39: lighting, not after a software update, not
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
 		s.startUp, s.base = true, s.OnOff()
@@ -272,7 +272,7 @@ func New(cfg Config) (*Server, error) {
 // StartUpOnOff applied again where New applied it — to the restored OnOff,
 // or, when the patch carries none, to the OnOff New applied it to — so the
 // server starts as New would have started it with the kept values as its
-// Initial (OnOffServer.ts:34-50).
+// Initial (OnOffServer.ts:34-51).
 //
 // ctx is the restoring caller's, entered as a host call
 // (internal/hostcall.Enter); the change listeners see the entered context.
@@ -303,7 +303,7 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 	return nil
 }
 
-// applyStartUp is OnOffServer.ts:39-49: a non-null StartUpOnOff sets
+// applyStartUp is OnOffServer.ts:40-50: a non-null StartUpOnOff sets
 // OnOff — Toggle inverts it, On / Off set it, through set.
 func (s *Server) applyStartUp(set func(on bool)) {
 	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
@@ -375,9 +375,9 @@ func (s *Server) store(ctx context.Context, st state) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// matter.js clears a pending scene apply whenever OnOff changes
-	// (:62 reactTo(onOff$Changed, #clearDelayedSceneApplyData)); the
+	// (:63 reactTo(onOff$Changed, #clearDelayedSceneApplyData)); the
 	// event fires after the transaction commits
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1163), so a
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1494), so a
 	// value a command armed and then changed OnOff past is dropped here.
 	if st.onOff != s.OnOff() {
 		s.clearSceneApply()
@@ -433,10 +433,10 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 	return nil
 }
 
-// on is OnOffServer.ts:97-112: a change to on invalidates the current
-// scene (:98-100); OnOff true; with LT GlobalSceneControl true, and with
+// on is OnOffServer.ts:98-113: a change to on invalidates the current
+// scene (:99-101); OnOff true; with LT GlobalSceneControl true, and with
 // OnTime 0 the delayed-off timer stops and OffWaitTime is cleared
-// (OffWaitTime is kept during a timed-on phase, :105). The invalidation
+// (OffWaitTime is kept during a timed-on phase, :105-111). The invalidation
 // follows the sink's consent: matter.js would roll it back with the
 // refused command's transaction. "A change to on" is OnOff at command
 // start not on — matter.js tests this.state.onOff before the command
@@ -464,10 +464,10 @@ func (s *Server) on(ctx context.Context, st *state) error {
 	return nil
 }
 
-// off is OnOffServer.ts:119-139: a change to off invalidates the current
-// scene (:120-122); OnOff false; with LT the timed-on timer stops, OnTime
+// off is OnOffServer.ts:120-140: a change to off invalidates the current
+// scene (:121-123); OnOff false; with LT the timed-on timer stops, OnTime
 // is 0, and OffWaitTime in 1..0xFFFE starts the delayed-off timer
-// (:129-137). As in on, the change is judged on OnOff at command start
+// (:130-138). As in on, the change is judged on OnOff at command start
 // (this.state.onOff, OnOffServer.ts:121-123 at effbe2151) or as stored
 // after the sink returned.
 func (s *Server) off(ctx context.Context, st *state) error {
@@ -489,7 +489,7 @@ func (s *Server) off(ctx context.Context, st *state) error {
 	return nil
 }
 
-// toggle is OnOffServer.ts:146-152.
+// toggle is OnOffServer.ts:147-153.
 func (s *Server) toggle(ctx context.Context, st *state, _ any) error {
 	if st.onOff {
 		return s.off(ctx, st)
@@ -497,9 +497,9 @@ func (s *Server) toggle(ctx context.Context, st *state, _ any) error {
 	return s.on(ctx, st)
 }
 
-// offWithEffect is OnOffServer.ts:158-169: the effect is ignored; while
+// offWithEffect is OnOffServer.ts:159-170: the effect is ignored; while
 // GlobalSceneControl is true the global scene of the accessing fabric is
-// stored (:160-165, a remote actor with a fabric) and GlobalSceneControl
+// stored (:161-166, a remote actor with a fabric) and GlobalSceneControl
 // goes false; then off.
 func (s *Server) offWithEffect(ctx context.Context, st *state, _ any) error {
 	if st.globalSceneControl {
@@ -513,9 +513,9 @@ func (s *Server) offWithEffect(ctx context.Context, st *state, _ any) error {
 	return s.off(ctx, st)
 }
 
-// onWithRecallGlobalScene is OnOffServer.ts:171-191: nothing while
+// onWithRecallGlobalScene is OnOffServer.ts:172-192: nothing while
 // GlobalSceneControl is true; else the global scene of the accessing
-// fabric is recalled (:175-184), GlobalSceneControl goes true, OffWaitTime
+// fabric is recalled (:176-185), GlobalSceneControl goes true, OffWaitTime
 // is cleared with OnTime 0, then on. The recall's OnOff value is applied to
 // this command's state (the same matter.js transaction), through the
 // context it carries.
@@ -537,13 +537,13 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 
 // accessingFabric is the fabric of the session a command arrived on, 0
 // for none — matter.js's `hasRemoteActor(this.context) &&
-// this.context.session.fabric !== undefined` (:160, :176-177).
+// this.context.session.fabric !== undefined` (:161, :177-178).
 func accessingFabric(ctx context.Context) uint8 {
 	fabric, _ := contract.SubjectOf(ctx).AccessingFabric()
 	return uint8(fabric)
 }
 
-// invalidateScenes is OnOffServer.ts:114-117 #invalidateScenes.
+// invalidateScenes is OnOffServer.ts:115-118 #invalidateScenes.
 func (s *Server) invalidateScenes() {
 	if sc := s.scenesPort(); sc != nil {
 		sc.MakeAllFabricSceneInfoEntriesInvalid()
@@ -591,8 +591,8 @@ func timerContext(ctx context.Context) context.Context {
 // is dropped; a value that is not a boolean (0 / 1) or equals OnOff is
 // ignored; with transition time 0 the server turns on or off at once,
 // otherwise after transitionMs on the server's clock
-// (#applyDelayedSceneOnOffValue, :297-308). A change of OnOff in between
-// drops the pending value (:62, :291-295). An immediate On or Off that
+// (#applyDelayedSceneOnOffValue, :298-309). A change of OnOff in between
+// drops the pending value (:63, :292-296). An immediate On or Off that
 // fails is the error.
 func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic != nil && ic.srv == s {
@@ -635,7 +635,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	s.sceneApply.gen++
 	gen := s.sceneApply.gen
 	// The timer's run outlives the call that started it, as matter.js
-	// runs #applyDelayedSceneOnOffValue as its own callback (:284-288);
+	// runs #applyDelayedSceneOnOffValue as its own callback (:285-289);
 	// it keeps the arming call's values ([timerContext]).
 	armed := timerContext(ctx)
 	s.sceneApply.stop = s.clock.AfterFunc(time.Duration(transitionMs)*time.Millisecond, func() {
@@ -695,38 +695,38 @@ func (s *Server) SetScenes(sc Scenes) {
 
 // MatterInvalidatesScenes implements cluster/core's SceneInvalidator: with
 // a [Scenes] port the server invalidates the current scene itself, only
-// when a command changes OnOff (OnOffServer.ts:97-100, :119-122).
+// when a command changes OnOff (OnOffServer.ts:98-101, :120-123).
 func (s *Server) MatterInvalidatesScenes() bool {
 	return s.scenesPort() != nil
 }
 
-// onWithTimedOff is OnOffServer.ts:198-225.
+// onWithTimedOff is OnOffServer.ts:199-226.
 func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) error {
 	req, ok := specserver.RequestOf[onoffdef.OnWithTimedOffRequest](fields)
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidCommand, "OnWithTimedOff payload %T", fields)
 	}
-	if req.OnOffControl&onoffdef.OnOffControlAcceptOnlyWhenOn != 0 && !st.onOff { // :199-201
+	if req.OnOffControl&onoffdef.OnOffControlAcceptOnlyWhenOn != 0 && !st.onOff { // :200-202
 		return nil
 	}
-	if st.offWaitTime > 0 && !st.onOff { // :203-214: delayed off — only lower OffWaitTime
+	if st.offWaitTime > 0 && !st.onOff { // :204-215: delayed off — only lower OffWaitTime
 		st.offWaitTime = min(req.OffWaitTime, st.offWaitTime)
 		if !st.delayedOffRunning && st.offWaitTime > 0 && st.offWaitTime != hold {
 			st.delayedOffRunning = true
 		}
 		return nil
 	}
-	st.onTime = max(req.OnTime, st.onTime)   // :216
-	st.offWaitTime = req.OffWaitTime         // :217
-	if st.onTime != 0 && st.onTime != hold { // :219-223
+	st.onTime = max(req.OnTime, st.onTime)   // :217
+	st.offWaitTime = req.OffWaitTime         // :218
+	if st.onTime != 0 && st.onTime != hold { // :220-224
 		st.timedOnRunning = true
 	} else {
 		st.timedOnRunning = false
 	}
-	return s.on(ctx, st) // :224
+	return s.on(ctx, st) // :225
 }
 
-// timedOnTick is OnOffServer.ts:239-253: 0xFFFF holds (the timer stops);
+// timedOnTick is OnOffServer.ts:240-254: 0xFFFF holds (the timer stops);
 // otherwise OnTime counts down, and at 0 the timer stops, OffWaitTime is
 // cleared and the server turns off, under ctx — the values of the
 // command that started the timer ([timerContext]). The caller holds s.op.
@@ -744,7 +744,7 @@ func (s *Server) timedOnTick(ctx context.Context) {
 		st.offWaitTime = 0
 		if err := s.off(ctx, &st); err != nil {
 			// The sink refused: the timer has stopped (matter.js stops it
-			// before off(), :248), the state stays as it was.
+			// before off(), :249), the state stays as it was.
 			s.setTimer(ctx, &s.timedOn, false, nil)
 			return
 		}
@@ -753,7 +753,7 @@ func (s *Server) timedOnTick(ctx context.Context) {
 	s.commit(ctx, st)
 }
 
-// delayedOffTick is OnOffServer.ts:310-322: 0xFFFF holds (the timer
+// delayedOffTick is OnOffServer.ts:311-323: 0xFFFF holds (the timer
 // stops); otherwise OffWaitTime counts down and the timer stops at 0.
 // The caller holds s.op.
 func (s *Server) delayedOffTick(ctx context.Context) {
@@ -789,7 +789,7 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 // MatterWrite applies a controller write to OnTime, OffWaitTime or
 // StartUpOnOff after the definition's checks. A write never starts a
 // countdown; one that parks the running countdown's attribute at 0 or
-// 0xFFFF stops it (OnOffServer.ts:52-58, #stopHeldTimer :71-84).
+// 0xFFFF stops it (OnOffServer.ts:53-59, #stopHeldTimer :72-85).
 //
 // It names the attributes the generated server's write changed.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -805,7 +805,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	return changed, nil
 }
 
-// stopHeldTimer is OnOffServer.ts:71-84; the caller holds s.op.
+// stopHeldTimer is OnOffServer.ts:72-85; the caller holds s.op.
 func (s *Server) stopHeldTimer(ctx context.Context) {
 	st := s.load()
 	if st.onOff {
@@ -834,8 +834,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // endpoint switches the cluster: matter.js's coupling calls the methods
 // OnOffServer.on() / off() (LevelControlServer.ts:715, :756 at
 // effbe2151), which exist on the class whatever its features; only the
-// commands are disabled by conformance (OnOffServer.ts:26, on :98-112, off
-// :119-139 at effbe2151). So a LevelControl "with On/Off" command
+// commands are disabled by conformance (OnOffServer.ts:26, on :98-113, off
+// :120-140 at effbe2151). So a LevelControl "with On/Off" command
 // switches an OFFONLY server on, whose On command answers
 // UNSUPPORTED_COMMAND ([Server.MatterInvoke]). A host's handler for the
 // command ([Server.Handle]) is not run: a caller that wants it invokes the
@@ -880,7 +880,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 
 // MatterClose implements [contract.Lifecycle]: both countdown
 // timers stop without a report, as OnOffServer.ts's asyncDispose stops
-// them (:90-95). A later command starts them again. A pending
+// them (:91-96). A later command starts them again. A pending
 // transition-delayed scene apply is dropped as well, which matter.js's
 // asyncDispose does not name: a quiesced server changes nothing on its
 // own.
@@ -923,7 +923,7 @@ func (s *Server) Set(ctx context.Context, on bool) {
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of any served attribute, checked against its type and constraint and
 // stored and reported all or nothing — [Server.Set] for several
-// attributes. A change of OnOff drops a pending scene apply (:62,
+// attributes. A change of OnOff drops a pending scene apply (:63,
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
 // the state lock only, as Set does. ctx is the host's, entered as
 // [Server.Set] enters it.
@@ -933,9 +933,9 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 
 // SetAttributesFrom is [Server.SetAttributes] reported with origin: the
 // change another server makes on its own after a command — the "with
-// On/Off" coupling of a LevelControl server, matter.js's
-// `onOff.state.onOff = …` in the command's transaction
-// (LevelControlServer.ts:597-617) — is reported as
+// On/Off" coupling of a LevelControl server, which matter.js makes by
+// calling OnOffServer.on() and off() in the level command's transaction
+// (LevelControlServer.ts:709-715, :750-756) — is reported as
 // [contract.OriginCommand], not as the host's Set (issue #658).
 //
 // ctx is the caller's, entered as [Server.Set] enters it
@@ -956,7 +956,7 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 		return err
 	}
 	if s.OnOff() != before {
-		s.clearSceneApply() // :62, onOff$Changed
+		s.clearSceneApply() // :63, onOff$Changed
 	}
 	return nil
 }

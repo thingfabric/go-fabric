@@ -35,8 +35,9 @@ import (
 // One server serves a bridged device for as long as it is part of the
 // topology, and it holds the device's state itself: Reachable, the
 // NodeLabel and the ConfigurationVersion. Mirrors matter.js, where
-// reachable is the state of the bridged server, default true
-// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151). A change of
+// reachable is the state of the bridged server
+// (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151, default
+// true; here [BridgedConfig].Reachable states the first value). A change of
 // that state emits what matter.js emits —
 // ReachableChanged from the server itself (:37, :100-102) — and is
 // reported to the [contract.AttributeChangeNotifier] listeners, which the

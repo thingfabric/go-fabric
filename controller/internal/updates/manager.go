@@ -100,9 +100,8 @@ type Config struct {
 	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2159-2160 at
 	// effbe2151, default false). It does not offer stored local images:
 	// AllowLocalImages does. matter.js gates both behind
-	// allowTestOtaImages ("Stored test-net and local images are only
-	// offered while it is true", SoftwareUpdateManager.ts:224-226 at
-	// effbe2151); both switches on are matter.js's true
+	// allowTestOtaImages (SoftwareUpdateManager.ts:224-226 at effbe2151); both
+	// switches on are matter.js's true
 	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
 	// AllowLocalImages offers the stored local images — those the host

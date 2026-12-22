@@ -566,7 +566,7 @@ func TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline(t *testi
 
 // TestResumptionSaltUsesLocalResumptionID pins the session-key derivation
 // during Sigma2_Resume against a fixed input vector, locking the salt
-// construction at Matter §3.6.2.2 / matter.js CaseServer.ts:165:
+// construction at Matter §4.14.2.6 / matter.js CaseServer.ts:165:
 //
 //	secureSessionSalt = initiatorRandom ‖ peerResumptionId
 //

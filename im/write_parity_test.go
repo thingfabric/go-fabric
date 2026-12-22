@@ -28,15 +28,14 @@ import (
 // from the handler's transactionIsTimed gate, the response MUST be
 // Status::TimedRequestMismatch.
 //
-// In our model: a WriteRequest with TimedRequest=true routed against a
-// context that expects non-timed must surface NeedsTimedInteraction
-// (0xC6) — the Go equivalent of chip's TimedRequestMismatch.
-// We verify the flag survives round-trip encoding first.
+// In our model the bridge's timed gate compares the flag with the
+// exchange's timed window and answers TIMED_REQUEST_MISMATCH (0xC9) too.
+// This test holds what the gate rests on: the flag survives the decode.
 func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 	t.Parallel()
 	// Build a WriteRequestMessage TLV manually — WriteRequest has no
 	// MarshalTLV method (bridge is the server, never the write-client).
-	// Wire layout per Matter Core Spec §10.6.5:
+	// Wire layout per Matter Core Spec §10.7.6:
 	//   Structure {
 	//     [0] bool SuppressResponse = false
 	//     [1] bool TimedRequest     = true
@@ -201,7 +200,7 @@ func TestWriteParity_SuppressResponse(t *testing.T) {
 
 // TestWriteParity_MoreChunkedMessages_Preserved mirrors matter.js
 // packages/protocol/src/action/request/Write.ts moreChunkedMessages
-// field (Matter §10.6.5 tag 3): a WriteRequestMessage that sets tag 3
+// field (Matter §10.7.6.2 tag 3): a WriteRequestMessage that sets tag 3
 // true MUST decode with MoreChunkedMessages==true so the dispatch
 // layer can enforce the chunked-write InvalidAction rules
 // (InteractionServer.ts:415-420, :424-429 at effbe2151).

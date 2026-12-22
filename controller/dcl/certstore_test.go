@@ -109,7 +109,7 @@ func TestCertificateStoreDailyRefresh(t *testing.T) {
 
 // TestCertificateStoreTestNet: test-net roots are fetched with
 // FetchTestCertificates, stored as test, accepted by default then
-// (acceptsTestCertificates :418-420), upgraded when the production ledger
+// (acceptsTestCertificates :433-435), upgraded when the production ledger
 // lists them too (:1075-1082) and never downgraded (:1334-1338).
 func TestCertificateStoreTestNet(t *testing.T) {
 	t.Parallel()

@@ -29,7 +29,7 @@ const FabricBindingVersion1 uint8 = 1
 const ClientChallengeSize = 32
 
 // attestationChallengeSize is a session's AttestationChallenge
-// (CHIPCryptoPAL.cpp:974, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
+// (CHIPCryptoPAL.cpp:976, CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES).
 const attestationChallengeSize = 16
 
 // Errors of the Vendor ID Verification procedure.
@@ -46,7 +46,8 @@ var (
 	ErrSignature = errors.New("jcm: VID verification signature does not verify")
 	// ErrBindingInput is a fabric binding input outside its form: a root
 	// public key, challenge or binding version chip refuses
-	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:946-953, :964-971).
+	// (CHIP_ERROR_INVALID_ARGUMENT, CHIPCryptoPAL.cpp:946-953, :975-982
+	// at 043d5633).
 	ErrBindingInput = errors.New("jcm: VID verification input out of form")
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer

@@ -6,8 +6,9 @@ package bridge
 // dispatchWriteRequest stamps the write context with the timed window, as
 // the invoke path does, so the dispatcher can answer an attribute with the
 // timed access quality outside one with NeedsTimedInteraction (matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:243-247;
-// the dispatcher's own test is endpoint/timed_write_parity_matterjs_test.go).
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:250-254
+// at effbe2151; the dispatcher's own test is
+// endpoint/timed_write_parity_matterjs_test.go).
 
 import (
 	"context"

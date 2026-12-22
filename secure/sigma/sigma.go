@@ -24,7 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// Sizes per Matter Core Spec §4.13.
+// Sizes per Matter Core Spec §4.14.2.
 const (
 	// RandomSize is the length of the per-message random nonces (32B).
 	RandomSize = 32
@@ -58,7 +58,7 @@ const (
 	// matter.js packages/protocol/src/session/NodeSession.ts:SESSION_RESUMPTION_KEYS_INFO.
 	HKDFInfoSessionResumptionKeys = "SessionResumptionKeys"
 
-	// Resume AES-CCM nonces per Matter §4.13.2.4 /
+	// Resume AES-CCM nonces per Matter §4.14.2.3 /
 	// matter.js CaseMessages.ts RESUME1_MIC_NONCE / RESUME2_MIC_NONCE.
 	nonceResume1MIC = "NCASE_SigmaS1"
 	nonceResume2MIC = "NCASE_SigmaS2"
@@ -110,7 +110,7 @@ type SessionKeys struct {
 	// R2IKey encrypts traffic flowing responder → initiator.
 	R2IKey [SessionKeySize]byte
 	// AttestationChallenge binds attestation requests to this session
-	// (Matter §11.18.5).
+	// (Matter §11.18.4.7).
 	AttestationChallenge [AttestationChallengeSize]byte
 }
 
@@ -143,7 +143,7 @@ type Identity struct {
 	// fabric: [DeriveOperationalIPK] applied to the raw value the
 	// commissioner supplied in AddNOC.IPKValue, never that value
 	// itself. Per
-	// Matter Core §4.13.2.5 the IPK is the leading prefix of every
+	// Matter Core §4.14.2.6 the IPK is the leading prefix of every
 	// CASE Sigma HKDF salt — without it the responder derives a
 	// different `S2K` than the initiator and Apple Home rejects
 	// Sigma2 with SecureChannel/INVALID_PARAMETER.
@@ -165,7 +165,7 @@ type PeerIdentity struct {
 	PublicKey *ecdsa.PublicKey
 	// NodeID is the subject's matter-node-id. It is the session's
 	// subject and feeds the AES-CCM nonce of the peer's packets
-	// (Matter §4.5.1.4: nonce = securityFlags || counter || sourceNodeID).
+	// (Matter §4.8.1.1: nonce = securityFlags || counter || sourceNodeID).
 	NodeID datatype.NodeID
 	// FabricID is the subject's matter-fabric-id (Matter §6.5.6.1). The
 	// chain walk proves only that the NOC links to the fabric root, so the
@@ -173,7 +173,7 @@ type PeerIdentity struct {
 	FabricID datatype.FabricID
 	// CATs are the subject's CASE Authenticated Tags, nil when the NOC
 	// carries none. They feed the ACL gate's per-subject match (Matter
-	// §9.10.5.6).
+	// §9.10.5.7).
 	CATs []uint32
 }
 
@@ -206,7 +206,7 @@ type PeerVerifier interface {
 // fabric #1 while the iCloud Hub uses fabric #2, both targeting the
 // same bridge over the same UDP listener. Sigma1 carries a
 // `DestinationID = HMAC-SHA256(opIPK, random || rootPubKey ||
-// fabricID || nodeID)` (Matter Core §4.13.2.4.2) that uniquely
+// fabricID || nodeID)` (Matter Core §4.14.2.4) that uniquely
 // identifies which fabric the initiator means to address. A
 // single-identity Responder that signs Sigma2 with whichever fabric
 // happened to be installed last produces a NOC the commissioner
@@ -262,7 +262,7 @@ type Sigma1 struct {
 	// (Matter §4.14.2.3 tag 5). Nil when the initiator omitted the
 	// struct. The responder sizes its retransmission backoff to the
 	// initiator's advertised idle/active intervals — matter.js
-	// MRP.ts:129 retransmissionIntervalOf reads them from the
+	// MRP.ts:162-190 (at effbe2151) retransmissionIntervalOf reads them from the
 	// session's parameters.
 	InitiatorSessionParams *sessionparams.Parameters
 }
@@ -298,7 +298,7 @@ func (s Sigma1) Marshal() []byte {
 	}
 	// Optional resumption fields (tags 6 + 7) — emitted asymmetrically
 	// only when set. The decoder enforces the all-or-nothing pairing
-	// rule (chip CASESession.cpp:2438-2449); tests rely on this
+	// rule (chip CASESession.cpp:2571-2582 at 043d5633); tests rely on this
 	// permissive encoder to construct malformed inputs.
 	if len(s.ResumptionID) > 0 {
 		enc.putOctets(6, s.ResumptionID)
@@ -396,8 +396,8 @@ func UnmarshalSigma1(b []byte) (Sigma1, error) {
 		return s, fmt.Errorf("%w: sigma1 missing a mandatory field (initiatorRandom=%t, initiatorSessionId=%t, destinationId=%t)",
 			ErrSessionState, hasRandom, hasSessionID, hasDestination)
 	}
-	// Resumption-tag all-or-nothing rule (chip CASESession.cpp:2438-2449
-	// `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`). Matter Core §4.14.2.3
+	// Resumption-tag all-or-nothing rule (chip CASESession.cpp:2571-2582
+	// at 043d5633, `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`). Matter Core §4.14.2.3
 	// pairs tag 6 (resumptionId) and tag 7 (initiatorResumeMic) — a
 	// commissioner that sends one without the other is non-spec and
 	// chip's strict parser rejects the entire Sigma1. Mirror the
@@ -438,7 +438,7 @@ func peek(b []byte, n int) []byte {
 // 500 ms / 300 ms / 4000 ms).
 //
 // Width is fixed by the spec — matter.js's `TlvSessionParameters`
-// (packages/protocol/src/session/pase/PaseMessages.ts:23-50) and
+// (packages/protocol/src/session/pase/PaseMessages.ts:28-55 at effbe2151) and
 // chip's CASESession.cpp::EncodeSigma2 SessionParameters fields:
 //
 //	[1] uint32  SessionIdleInterval
@@ -453,7 +453,7 @@ func peek(b []byte, n int) []byte {
 // corresponding tag so the peer falls back to its own defaults.
 // SessionParameters is the handshake's SessionParameters structure,
 // shared with the PASE path: [sessionparams.Parameters] (tags 1-9,
-// PaseMessages.ts:28-58; CaseMessages.ts:34, :46, :55 reuse the schema).
+// PaseMessages.ts:28-55; CaseMessages.ts:34, :46, :55 reuse the schema).
 
 // parseSessionParameters reads a SessionParameters container the
 // decoder has just entered (Sigma1 initiatorSessionParams, Sigma2 and
@@ -502,9 +502,10 @@ type Sigma2 struct {
 //
 // Sigma2 includes `responderSessionParams` whenever the responder wants
 // the initiator to tune its MRP retransmit budget. Mirrors matter.js
-// CaseServer.ts:258-264 (`sendSigma2({ ..., responderSessionParams:
-// this.#sessions.sessionParameters })`) and chip
-// CASESession.cpp:1282,1326 (kResponderSessionParams = 5). The empty
+// CaseServer.ts:275-281 at effbe2151 (`sendSigma2({ ...,
+// responderSessionParams: this.#sessions.sessionParameters })`) and chip
+// CASESession.cpp:1339-1341, :1383-1384 at 043d5633
+// (kResponderSessionParams = 5). The empty
 // case (SessionParams==nil OR SessionParams.IsEmpty()) still omits
 // the tag entirely so the wire is byte-identical to the pre-fix
 // shape — only callers that supply non-empty hints emit the new field.
@@ -761,10 +762,11 @@ type Sigma2Resume struct {
 	// context-tag-4 responderSessionParams sub-struct so a resuming
 	// peer learns the bridge's preferred MRP intervals.
 	//
-	// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:186-191
-	// (`sendSigma2Resume({ ..., responderSessionParams: this.#sessions.sessionParameters })`
-	// Sigma2ResumeTags tag 4 = kResponderSessionParams) and chip
-	// CASESession.cpp:1113,1144 (`outSigma2ResData.responderMrpConfig`).
+	// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:205-211
+	// at effbe2151 (`sendSigma2Resume({ ..., responderSessionParams })`) and
+	// chip CASESession.cpp:1171-1173, :1201-1202 at 043d5633
+	// (`outSigma2ResData.responderSessionParams`, tag 4 =
+	// kResponderSessionParams).
 	SessionParams *sessionparams.Parameters
 }
 
@@ -780,11 +782,11 @@ type Sigma2Resume struct {
 //
 // Sigma2Resume includes `responderSessionParams` (tag 4) whenever the
 // responder wants the resuming peer to tune its MRP retransmit budget.
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:186-191
-// (`sendSigma2Resume({ ..., responderSessionParams: this.#sessions.sessionParameters })`)
-// and chip CASESession.cpp:1113,1144. The empty case (SessionParams==nil
-// OR SessionParams.IsEmpty()) still omits the tag entirely so the wire
-// is byte-identical to the pre-fix shape.
+// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:205-211
+// at effbe2151 (`sendSigma2Resume({ ..., responderSessionParams })`) and
+// chip CASESession.cpp:1171-1173, :1201-1202 at 043d5633. The empty case
+// (SessionParams==nil OR SessionParams.IsEmpty()) still omits the tag
+// entirely so the wire is byte-identical to the pre-fix shape.
 func MarshalSigma2Resume(s Sigma2Resume) []byte {
 	enc := sigmaTLVEncoder()
 	enc.startStruct()
@@ -802,7 +804,7 @@ func MarshalSigma2Resume(s Sigma2Resume) []byte {
 
 // ComputeDestinationID derives the 32-byte Sigma1.DestinationID a
 // commissioner stamps into Sigma1 when addressing a specific operational
-// fabric on a multi-fabric node. Matter Core §4.13.2.4.2:
+// fabric on a multi-fabric node. Matter Core §4.14.2.4:
 //
 //	destinationMessage = random || rootPublicKey || fabricID || nodeID
 //	                       (8-byte LE)   (8-byte LE)

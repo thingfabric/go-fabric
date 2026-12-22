@@ -38,9 +38,11 @@ var (
 // the attributes are "X", window-covering-cluster.element.ts:59-64,
 // :71-76 at effbe2151), OperationalStatus and Mode (stored as given;
 // ConfigStatus follows it). A position set while a simulated
-// travel runs does not stop it: its next step overwrites the value, as
-// matter.js's next step overwrites a state write
-// (packages/node/src/behavior/Transitions.ts:455-534, :537-574).
+// travel runs does not stop it: the next step counts on from it, and the
+// last one stores the target. A matter.js transition goes on after a state
+// write too, unless the write holds its target value
+// (packages/node/src/behavior/Transitions.ts:946-955 at effbe2151); its step
+// writes the value it computed itself (:657-749, :755-777).
 //
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a

@@ -30,8 +30,8 @@ import (
 )
 
 // MaxDERSize is MAX_DER_CERTIFICATE_SIZE (kinds/common.ts:13),
-// the limit Certificate.parseAsn1Certificate applies (Certificate.ts:
-// 617-622).
+// the limit Certificate.parseAsn1Certificate applies to a certificate
+// without ML-DSA (Certificate.ts:672-677, :811-816).
 const MaxDERSize = 600
 
 // Cert is a parsed trust-store or CRL signer certificate.
@@ -44,9 +44,9 @@ type Cert struct {
 // Parse is Certificate.parseAsn1Certificate with requiredExtensions:
 // the size limit, the DER parse and basicConstraints, keyUsage,
 // subjectKeyIdentifier and — unless paa — authorityKeyIdentifier
-// (Certificate.ts:397-401, :549-551), then the subject's Matter vendor and
+// (Certificate.ts:431-433, :589-593), then the subject's Matter vendor and
 // product id (attestation.MatterIDs; Certificate.ts:341-353, :377-381 at
-// db91886c).
+// effbe2151).
 func Parse(der []byte, paa bool) (*Cert, error) {
 	if len(der) > MaxDERSize {
 		return nil, fmt.Errorf("dcl: DER certificate of %d bytes exceeds the %d byte limit", len(der), MaxDERSize)
@@ -98,8 +98,8 @@ func PEMToDER(pem string) ([]byte, error) {
 var ErrSKIDMismatch = errors.New("dcl: subject key identifier mismatch")
 
 // CheckTrustStore is #parseAndCheckSkid (DclCertificateService.ts:
-// 492-515) for a source outside the store, a snapshot: der parses as a
-// PAA (paa) or a CD signer (Parse; DclCertificateService.ts:48-52) and
+// 507-531) for a source outside the store, a snapshot: der parses as a
+// PAA (paa) or a CD signer (Parse; DclCertificateService.ts:57-61) and
 // carries statedSKID — hex, colons allowed, any case — as its own subject
 // key identifier, else [ErrSKIDMismatch]. It returns the parsed
 // certificate.
@@ -115,7 +115,7 @@ func CheckTrustStore(der []byte, paa bool, statedSKID string) (*x509.Certificate
 }
 
 // NormalizeKeyID is #normalizeSubjectKeyId (DclCertificateService.ts:
-// 368-373): uppercase hex without colons.
+// 383-388): uppercase hex without colons.
 func NormalizeKeyID(s string) string { return strings.ToUpper(strings.ReplaceAll(s, ":", "")) }
 
 // HexUpper is Bytes.toHex(…).toUpperCase().

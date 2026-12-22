@@ -32,9 +32,8 @@ import (
 // `tv` TH, read mirrored onto the daemon's --media pair
 // (examples/reference-bridge/media.go), which every daemon of the leg
 // carries (TestGoCertificationCases requires the flag, bridge_test.go
-// startBridgeWith adds it). The TS line citations in this file were read
-// at [goCertReadAt], the snapshot's pin b25ed960 (parity/schema.json
-// matter.sourceCommit).
+// startBridgeWith adds it). The TS line citations in this file are those
+// of effbe2151; the case files are the same at [goCertReadAt].
 //
 // Every step is sendsTvCommand (tc-tv-client-support.ts:47-57) or, for
 // LOWPOWER, sendCommand (tc-support.ts:1825-1838): the DUT invokes the
@@ -47,7 +46,7 @@ import (
 // and the TH-log payload check becomes the daemon's — for a command whose
 // payload lands in an attribute, the attribute read back carries the
 // payload's value as chip's tv-app — the TS's TH — stores it
-// (connectedhomeip 6170af84 examples/tv-app/tv-common/clusters/…, cited
+// (connectedhomeip 043d5633 examples/tv-app/tv-common/clusters/…, cited
 // per step) or as the TS file names its effect (AudioOutput, Channel); for
 // Sleep, the daemon's log line; for a command without fields there is no
 // payload beyond the command itself, which the Go controller sends alone
@@ -211,7 +210,8 @@ func caseALOGIN122() goCertCase {
 		}},
 		// The Setup PIN is CHIP_TV_SETUP_PIN (TC-ALOGIN-12.2.test.ts:51,
 		// TestAccountLoginServer.ts:12), the PIN chip's tv-app answers and
-		// accepts on its content app endpoint (AccountLoginManager.h:35).
+		// accepts on its content app endpoint
+		// (tv-common/clusters/account-login/AccountLoginManager.h:35).
 		mediaStep{n: "2", line: 44, title: "DUT sends Login command to TH", send: mediaCommand{
 			cluster: logindef.ClusterID, cmd: logindef.CmdLogin, name: "Login",
 			fields: logindef.LoginRequest{TempAccountIdentifier: mediaTempAccountID, SetupPin: "tempPin123"}, opts: mediaLoginTimed,
@@ -457,7 +457,7 @@ func caseKEYPADINPUT31() goCertCase {
 	const keyCodeUp = 1 // KEY_CODE_UP (:16)
 	return mediaCase("TC-KEYPADINPUT-3.1", 20, "KEYPADINPUT.C", "KEYPADINPUT.S", dtCastingVideoPlayer,
 		// The key has no attribute to land in; chip's tv-app answers
-		// UnsupportedKey for a key it does not handle (KeypadInputManager.cpp
+		// UnsupportedKey for a key it does not handle (tv-common's KeypadInputManager.cpp
 		// :26-98, the daemon's tvKeys), so the response status 0 is the
 		// daemon's evidence that a navigation key arrived.
 		mediaStep{n: "1", line: 24, pics: "KEYPADINPUT.C.C00.Tx", title: "DUT sends SendKey command to TH", send: mediaCommand{
@@ -479,7 +479,7 @@ func caseLOWPOWER22() goCertCase {
 			// The TS's TH-log check (:38, "Sleep carries no parameters")
 			// mirrored onto the daemon's log: its LowPower delegate logs
 			// the Sleep it handled (examples/reference-bridge/media.go
-			// tvSleep, after chip's LowPowerManager.cpp:21-26).
+			// tvSleep, after tv-common's LowPowerManager.cpp:21-26).
 			offset := len(th.dut.snapshotStderr())
 			if err := th.mediaInvoke(n, ep, mediaCommand{cluster: lowpower.ClusterID, cmd: lowpower.CmdSleep, name: "Sleep", fields: lowpower.SleepRequest{}}); err != nil {
 				return err
@@ -513,7 +513,7 @@ func caseMEDIAINPUT314() goCertCase {
 			},
 			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleSelectInput makes the index
-				// current (MediaInputManager.cpp:57-71).
+				// current (tv-common's MediaInputManager.cpp:57-71).
 				got, err := th.mediaReadU8(n, ep, mediainput.ClusterID, mediainput.AttrCurrentInput)
 				if err != nil {
 					return err
@@ -563,7 +563,8 @@ func caseMEDIAINPUT317() goCertCase {
 			},
 			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleRenameInput stores the name
-				// on the input of that index (MediaInputManager.cpp:93-114).
+				// on the input of that index (tv-common's
+				// MediaInputManager.cpp:93-114).
 				v, err := th.readValue(n, attrPath(ep, mediainput.ClusterID, mediainput.AttrInputList))
 				if err != nil {
 					return err
@@ -684,7 +685,7 @@ func caseMEDIAPLAYBACK67() goCertCase {
 			n: "5", line: 40, pics: "MEDIAPLAYBACK.C.C08.Tx", title: "DUT sends SkipForward command to TH",
 			run: skip(mediaplayback.CmdSkipForward, "SkipForward 10000", mediaplayback.SkipForwardRequest{DeltaPositionMilliseconds: delta},
 				func(pos, duration uint64) uint64 { return min(pos+delta, duration) },
-				"HandleSkipForward, MediaPlaybackManager.cpp:245-257"),
+				"HandleSkipForward, examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:264-276"),
 		},
 		mediaStep{
 			n: "6", line: 46, pics: "MEDIAPLAYBACK.C.C09.Tx", title: "DUT sends SkipBackward command to TH",
@@ -695,7 +696,7 @@ func caseMEDIAPLAYBACK67() goCertCase {
 					}
 					return 0
 				},
-				"HandleSkipBackward, MediaPlaybackManager.cpp:230-243"),
+				"HandleSkipBackward, examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:249-262"),
 		},
 	)
 }
@@ -710,7 +711,8 @@ func caseMEDIAPLAYBACK610() goCertCase {
 	)
 	// active holds a track attribute's Id to the one the command named:
 	// chip's HandleActivateAudioTrack / HandleActivateTextTrack make the
-	// listed track of that id active (MediaPlaybackManager.cpp:305-333).
+	// listed track of that id active
+	// (examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp:324-352).
 	active := func(attr datatype.AttributeID, what, want string) func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 		return func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 			got, err := th.mediaTrackID(n, ep, attr)
@@ -762,7 +764,7 @@ func caseTGTNAV82() goCertCase {
 			},
 			check: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
 				// The payload: chip's HandleNavigateTarget makes the
-				// target current (TargetNavigatorManager.cpp:58-74).
+				// target current (examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.cpp:57-81).
 				got, err := th.mediaReadU8(n, ep, targetnavigator.ClusterID, targetnavigator.AttrCurrentTarget)
 				if err != nil {
 					return err

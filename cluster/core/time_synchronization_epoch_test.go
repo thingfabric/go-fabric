@@ -20,7 +20,7 @@ import (
 // time) and past epoch-s; SetUTCTime moves it with UTC, the one Matter
 // time of the node (connectedhomeip's GetClock_MatterEpochS over the
 // clock SetUTCTime sets, SystemClock.cpp:284-306 and
-// TimeSynchronizationCluster.cpp:856-872 at 6170af84).
+// TimeSynchronizationCluster.cpp:858-875 at 043d5633).
 func TestMatterEpochSeconds(t *testing.T) {
 	for _, tc := range []struct {
 		at   time.Time

@@ -75,8 +75,8 @@ func nocPublicKey(ctx context.Context, t *testing.T, st core.StoreFacade, idx da
 
 // TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey: the key an AddNOC
 // activated signs for the new fabric before CommissioningComplete
-// (OperationalKeystore.h:87-88), and the fail-safe's end discards it — no
-// signature with it afterwards, nothing pending.
+// (connectedhomeip src/crypto/OperationalKeystore.h:87-88 at 043d5633),
+// and the fail-safe's end discards it — no signature with it afterwards, nothing pending.
 func TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -102,8 +102,8 @@ func TestOpcredsKeystore_AddNOCExpiryDiscardsTheKey(t *testing.T) {
 
 // TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey: after an UpdateNOC the
 // new key signs; the fail-safe's end before CommissioningComplete brings the
-// replaced key back (OperationalKeystore.h:179-180) — in the keystore and
-// in the store row it reads at the next start.
+// replaced key back (connectedhomeip src/crypto/OperationalKeystore.h:179-182
+// at 043d5633) — in the keystore and in the store row it reads at the next start.
 func TestOpcredsKeystore_UpdateNOCExpiryRestoresTheKey(t *testing.T) {
 	t.Parallel()
 	for name, open := range restartStores {

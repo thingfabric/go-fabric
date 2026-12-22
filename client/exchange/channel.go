@@ -48,7 +48,7 @@ type Channel interface {
 // ErrTransportClosed is the cause an exchange or session of a TCP
 // connection is closed with when the connection drops — matter.js
 // TransportClosedError("TCP connection dropped")
-// (packages/protocol/src/protocol/ExchangeManager.ts:651-665).
+// (packages/protocol/src/protocol/ExchangeManager.ts:724-740 at effbe2151).
 var ErrTransportClosed = errors.New("exchange: TCP connection dropped")
 
 // ErrUnboundRoute is the error a session is refused with when its route
@@ -65,10 +65,10 @@ var ErrUnboundRoute = errors.New("exchange: route names no carrier of the manage
 // MRP when it is reliable and never moves to another address. A UDP
 // route to the same address is another route and never selects ch. When
 // ch closes, every session bound to it is closed with
-// [ErrTransportClosed] (ExchangeManager.ts:628-666); when the last of
-// them closes, so does ch (:668-710). It is matter.js's ServerAddress
-// with type "tcp" a session's channel is opened for
-// (packages/protocol/src/peer/PeerSet.ts:262-300). Attaching ch again
+// [ErrTransportClosed] (ExchangeManager.ts:724-740 at effbe2151); when the
+// last of them closes, so does ch (:748-755, :779-784). It is matter.js's
+// ServerAddress with type "tcp" a session's channel is opened for
+// (packages/protocol/src/peer/PeerSet.ts:274-304). Attaching ch again
 // returns its route. A channel whose transport is not TCP, or whose remote
 // address is not an IP address and port, is refused with [ErrUnboundRoute]:
 // no route could name it.
@@ -144,7 +144,8 @@ func (m *Manager) stillBound(r route.Route, ch Channel) error {
 	return fmt.Errorf("%w: %s", ErrTransportClosed, r)
 }
 
-// watchChannel evicts ch's sessions once it closes (ExchangeManager.ts:628-666).
+// watchChannel evicts ch's sessions once it closes (ExchangeManager.ts:724-740
+// at effbe2151).
 func (m *Manager) watchChannel(ch Channel) {
 	<-ch.Closed()
 	m.mu.Lock()

@@ -108,10 +108,11 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 
 // TestSubscribeCountsItsPathsBeforeValidatingThem: a Subscribe over the
 // path ceiling of which one path is illegal is PathsExhausted — matter.js
-// InteractionServer.handleSubscribeRequest at db91886c checks the count
-// (:635-641) before it validates the paths (validateReadPaths, :699). A
-// Read validates first (:373, then :375-381) and answers the same request
-// InvalidAction (im's TestValidateReadPaths_IllegalPathWinsOverCeiling).
+// InteractionServer.handleSubscribeRequest at effbe2151 checks the count
+// (InteractionServer.ts:645-651) before it validates the paths
+// (validateReadPaths, :709). A Read validates first (:373, then :375-381) and
+// answers the same request InvalidAction (im's
+// TestValidateReadPaths_IllegalPathWinsOverCeiling).
 func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

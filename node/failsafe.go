@@ -21,7 +21,7 @@ import (
 // (cluster/core) — connectedhomeip hands them the FailSafeContext and the
 // BreadCrumbTracker and the kFailSafeTimerExpired and
 // kCommissioningComplete platform events (ThreadBorderRouterManagementCluster.cpp
-// :117-136, :297-323 at 6170af84). The node wires each as its endpoint
+// :130-150, :368-379 at 043d5633). The node wires each as its endpoint
 // joins the topology and calls it after the root's own fail-safe hooks.
 type failSafeParticipant interface {
 	// AttachFailSafe hands the participant the node's fail-safe port —

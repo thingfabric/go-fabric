@@ -29,7 +29,7 @@ import (
 // programs, the active one, SetActiveScheduleRequest and the atomic write
 // of Schedules. matter.js implements it in
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts, released
-// since #5044 (no forward gate at db91886c); the server mirrors that
+// since #5044 (no forward gate at effbe2151); the server mirrors that
 // implementation, selected by the feature bit alone (the extension
 // BD-chip-Thermostat-Schedules is gone). The SchedulePort, the device's own storage of its
 // programs, has no matter.js counterpart; it follows connectedhomeip's
@@ -168,7 +168,7 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []tdef.ScheduleStr
 // schedule, a schedule may arrive built in or change its BuiltIn, and a
 // built-in schedule may be dropped. An active schedule the list drops is
 // cleared, as a start clears an active handle that names no schedule
-// (:345-358): the host's list says the program is gone, and the
+// (:343-356): the host's list says the program is gone, and the
 // ActiveScheduleHandle never names a missing schedule; with TEVT the clear
 // emits ActiveScheduleChange. The list is stored
 // and reported through the change notifier, without the port. The error

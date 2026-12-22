@@ -8,7 +8,7 @@ package ble_test
 // and of the BTP renegotiation after a stall (:688-1060). MockTime is a
 // clocktest.Fake inside a synctest bubble, whose Wait stands for
 // MockTime.resolve; FakePeripheral and handshakeOnlyMatterService
-// (:208-346) are a bletest.Peripheral with Stall and Faults; a send
+// (:211-349) are a bletest.Peripheral with Stall and Faults; a send
 // parked on the renegotiation is a goroutine. Each case names its
 // matter.js title.
 
@@ -104,8 +104,8 @@ func stall(t *testing.T, clock *clocktest.Fake, ch *ble.Channel, peer *stallPeer
 
 var noHandshakeTimer = "the handshake timer is still armed after the renegotiation was abandoned"
 
-// TestNobleBleChannelAttMtuSettle covers NobleBleChannelTest.ts:635-671
-// and :1099-1136: the ATT_MTU exchange awaited before the segment size
+// TestNobleBleChannelAttMtuSettle covers NobleBleChannelTest.ts:650-686
+// and :1132-1169: the ATT_MTU exchange awaited before the segment size
 // is derived.
 func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 	t.Run("derives the segment size from an ATT_MTU that arrives after the interview", func(t *testing.T) {
@@ -191,8 +191,8 @@ func TestNobleBleChannelAttMtuSettle(t *testing.T) {
 	})
 }
 
-// TestNobleBleChannelRenegotiation covers NobleBleChannelTest.ts:673-746
-// and :1021-1045: the renegotiation at the minimum segment size, the
+// TestNobleBleChannelRenegotiation covers NobleBleChannelTest.ts:688-761
+// and :1036-1060: the renegotiation at the minimum segment size, the
 // replay, the sends it holds, and the two ways the peer is given up on.
 func TestNobleBleChannelRenegotiation(t *testing.T) {
 	message := bytes.Repeat([]byte{0xa1}, 50) // one segment at 244 bytes, three at 20

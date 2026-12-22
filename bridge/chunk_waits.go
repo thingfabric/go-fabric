@@ -58,10 +58,11 @@ import (
 // (and a session already gone); without one every session is fabric 0,
 // and a share of one bucket over all of them could not work (review II,
 // TM R3.7, decision 245; R2-P7-req-05, decisions 275, 281). The rule is
-// this module's: matter.js bounds a session's outgoing exchanges only
-// (packages/protocol/src/protocol/ExchangeManager.ts:62 at effbe2151);
-// connectedhomeip reserves read and subscription resources per fabric
-// (src/app/InteractionModelEngine.h:113-116, :676-689 at 043d5633).
+// this module's: matter.js bounds the open exchanges of a session, at 30, and
+// closes the least recently active one past it
+// (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-605 at
+// effbe2151); connectedhomeip reserves read and subscription resources per
+// fabric (src/app/InteractionModelEngine.h:113-116, :676-689 at 043d5633).
 
 // maxChunkWaitsPerSession bounds the interactions of one session that
 // may wait for the peer's StatusResponse to a chunk at once — a

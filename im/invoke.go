@@ -16,14 +16,14 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// InvokeRequestMessage tag numbers (Matter Core Spec §10.6.7).
+// InvokeRequestMessage tag numbers (Matter Core Spec §10.7.9).
 const (
 	tagInvokeReqSuppressResponse uint8 = 0
 	tagInvokeReqTimedRequest     uint8 = 1
 	tagInvokeReqInvokeRequests   uint8 = 2
 	// tagInvokeReqDelayReportData is Matter 1.7's DelayReportData
-	// (matter.js packages/types/src/protocol/messages/TlvInvokeRequest.ts,
-	// 67be3a83 #4569): decoded and validated by the server, written by the
+	// (matter.js packages/types/src/protocol/messages/TlvInvokeRequest.ts:36
+	// at effbe2151): decoded and validated by the server, written by the
 	// client — see [InvokeRequest.DelayReportData].
 	tagInvokeReqDelayReportData uint8 = 3
 )
@@ -71,9 +71,9 @@ var (
 type InvokeRequest struct {
 	// SuppressResponse and TimedRequest are optional on the wire: the
 	// decoder reads an absent flag as false, as matter.js does
-	// (TlvInvokeRequest.ts:23, :30 at db91886c; its server answers an
-	// absent SuppressResponse, InteractionServer.ts:1109, and defaults
-	// TimedRequest to false, :976). [MarshalInvokeRequestTLV] writes both;
+	// (TlvInvokeRequest.ts:23, :30 at effbe2151; its server answers an
+	// absent SuppressResponse, InteractionServer.ts:1114-1119, and defaults
+	// TimedRequest to false, :981). [MarshalInvokeRequestTLV] writes both;
 	// [MarshalInvokeRequestTLVWith] may leave a false one out.
 	SuppressResponse bool
 	TimedRequest     bool
@@ -499,13 +499,14 @@ var emptyFields = []byte{0x15, 0x18}
 // fields hands its reader's value on (nil for one the reader decodes by
 // definition). Absent and empty CommandFields thus take one decode path
 // (notes/parity/by_design.md, decision 334). matter.js reads an absent
-// request as {} in its model check (packages/node/src/node/integration/ProtocolService.ts:624-625
-// at db91886c) and answers an explicit {} that lacks a mandatory field
+// request as {} in its model check (packages/node/src/node/integration/ProtocolService.ts:617-618
+// at effbe2151) and answers an explicit {} that lacks a mandatory field
 // INVALID_COMMAND (packages/types/src/tlv/TlvObject.ts:253-261,
 // packages/types/src/common/ValidationError.ts:45-47,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535); its
 // TLV check of an absent payload of a command it does not model-validate
-// fails with an uncaught TypeError, FAILURE (:549-551, TlvObject.ts:256),
+// fails with a TypeError, answered FAILURE (:510-521, :549-551,
+// TlvObject.ts:256),
 // which this module does not mirror.
 func readAbsentFields(fieldsReader CommandFieldsReader, inv *CommandInvocation) error {
 	dec := tlv.NewDecoder(emptyFields)
@@ -596,7 +597,7 @@ type InvokeResponse struct {
 	SuppressResponse bool
 	Responses        []InvokeResponseEntry
 	// MoreChunkedMessages marks every chunk of a chunked InvokeResponse
-	// but the last (Matter §10.7.2; matter.js TlvInvokeResponse tag 2).
+	// but the last (Matter §10.7.10.3; matter.js TlvInvokeResponse tag 2).
 	MoreChunkedMessages bool
 }
 
@@ -751,7 +752,7 @@ func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status contra
 // (ValidateCommandCanBeDispatched).
 // When d implements [ACLChecker], the requesting fabric's privilege is
 // verified before each command path is dispatched. The required
-// privilege for a plain Invoke is Operate (3) per Matter §9.10.4.4;
+// privilege for a plain Invoke is Operate (3) per Matter §7.6;
 // individual cluster servers may enforce additional Manage/Admin gates
 // internally for sensitive commands such as RemoveFabric. subject is the
 // requesting subject; the zero value — no subject — is refused at the ACL
@@ -951,7 +952,7 @@ func (g *invokeGate) isTimed(p ConcreteCommandPath) bool {
 }
 
 // invokePrivilege returns the minimum privilege needed to invoke the
-// given command, Operate (3) — the Matter §9.10.4.4 default invoke
+// given command, Operate (3) — the Matter §7.6 default invoke
 // privilege — for a command without an elevated requirement
 // ([CommandInvokePrivilegeProvider]).
 func (g *invokeGate) invokePrivilege(p ConcreteCommandPath) datatype.Privilege {

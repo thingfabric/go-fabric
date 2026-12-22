@@ -17,7 +17,7 @@ import (
 // TestSessionClosedWhenItsCounterNearsExhaustion — a send that takes a
 // secure session's outbound counter to within 100 000 of the maximum ends
 // the session with a CloseSession, as matter.js winds it down
-// (packages/protocol/src/session/NodeSession.ts:398-412, the bridge's
+// (packages/protocol/src/session/NodeSession.ts:469-483 at effbe2151, the bridge's
 // endSessionAtRollover for the device side); a session whose counter is
 // used up is ended by the send that fails. Either closes once the exchange
 // that sent ended (TestRolloverCloseWaitsForTheExchangesInFlight). A

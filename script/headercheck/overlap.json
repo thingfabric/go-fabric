@@ -169,13 +169,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/SessionIntervals.ts",
     "windows": "7b9ca78b4f3a7d6568f5f53d12cd07590b9c3ee3"
-   },
-   {
-    "hash": "ab9fe247d25804c1",
-    "words": 10,
-    "source": "connectedhomeip",
-    "file": "src/protocols/secure_channel/PairingSession.cpp",
-    "windows": "ab9fe247"
    }
   ],
   "bridge/receive.go": [
@@ -210,13 +203,6 @@
     "source": "matter.js",
     "file": "packages/node/src/node/server/ServerSubscription.ts",
     "windows": "9e34c08e028ab3ac34261d6941efb874ed7254bf"
-   },
-   {
-    "hash": "8387d71a48f6d29f",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/node/server/InteractionServer.ts",
-    "windows": "8387d71a"
    }
   ],
   "bridge/subscribe_wiring.go": [
@@ -596,13 +582,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/action/response/ReadResult.ts",
     "windows": "874ac99c"
-   },
-   {
-    "hash": "89a939b3e80ec1ff",
-    "words": 43,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/InputChunk.ts",
-    "windows": "510197625fcf6d2482f6e5a6f370223d122d39bbbc668249275833e22a37c0d5c778a0db7ac3969ed29c8084775360e215eb66b3705a6c7c303c4f21783c5529277b9814bd613e9a5321a74ae66a6b5e3fa54203755ea9b316d6782eb174c9b5992e2c95fdca868f8b4c5fa479933ca0755e699ce8bec5a1bf9d5bf95ba0ef71a81dd6791b434c14"
    }
   ],
   "client/interaction/subscribe.go": [
@@ -910,22 +889,6 @@
     "source": "connectedhomeip",
     "file": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
     "windows": "1a094e0b9d99dde22cc90a85"
-   },
-   {
-    "hash": "0dadaf3d3ba7d0e4",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/server/CommissioningWindowManager.cpp",
-    "windows": "a8c7dfbcbe8d594129c9b4ba"
-   }
-  ],
-  "cluster/core/general_commissioning_pase_session_test.go": [
-   {
-    "hash": "0dadaf3d3ba7d0e4",
-    "words": 12,
-    "source": "connectedhomeip",
-    "file": "src/app/server/CommissioningWindowManager.cpp",
-    "windows": "a8c7dfbcbe8d594129c9b4ba"
    }
   ],
   "cluster/core/groupcast_parity_matterjs_test.go": [
@@ -978,13 +941,6 @@
     "source": "connectedhomeip",
     "file": "src/include/platform/CHIPDeviceConfig.h",
     "windows": "9730bc6b77d817dba954093b5ff41704f2df3f7d152cd1ffb47e4a70"
-   },
-   {
-    "hash": "f65b2dfc32394ee3",
-    "words": 18,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/network-commissioning/constants.h",
-    "windows": "155cd907ecfdd4f16e350374df7229a5ef22076cd94963e4a965b84b44aa86103745f023"
    }
   ],
   "cluster/core/network_commissioning_wifi_scan_test.go": [
@@ -1744,13 +1700,6 @@
     "windows": "6647fe66"
    },
    {
-    "hash": "7be5fa2db65cd3ee",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts",
-    "windows": "f03bf9cbad05ee68591756db93649d70b6367beb6ceddfe20d665cf1c8efda5c"
-   },
-   {
     "hash": "4c8209652a32fe35",
     "words": 12,
     "source": "matter.js",
@@ -1818,13 +1767,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "windows": "9d2b2c2a40636b15af1d1cd3e40402bdfce0dc803d3f62e49d5903ee82bc12ce9cf6d8c6"
-   },
-   {
-    "hash": "798e2abdc1b8dcc4",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "windows": "cd2fc4dd27e4e450611e5ffacf5db2988c6b138480bf2c704aeb5f1d"
    },
    {
     "hash": "1039ab91e14eadaf",
@@ -1959,13 +1901,6 @@
    }
   ],
   "cluster/thermo/suggestions.go": [
-   {
-    "hash": "8454a9830f39a54e",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
-    "windows": "4eb5ab5d5583828a7933b5f9a8c3fc8c933caf316033e1f97d34d7b4"
-   },
    {
     "hash": "d50a6927da6599b0",
     "words": 13,
@@ -5504,15 +5439,6 @@
     "windows": "f19746d4783b2f59e499d305"
    }
   ],
-  "controller/client/jobs.go": [
-   {
-    "hash": "768d126d2a01048e",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/node/src/node/client/ClientStructure.ts",
-    "windows": "1893bce3ea0a7d4b615f52b7254437dc46eed563a5084b2484c196186f76e4fe"
-   }
-  ],
   "controller/client/network.go": [
    {
     "hash": "77286510de7811f0",
@@ -5792,13 +5718,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "windows": "d8b50df62d4f6bd3fb89010f0c9b0a3023a1d4a516c395b3b3fb051e"
-   },
-   {
-    "hash": "8465bbd5343c942f",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts",
-    "windows": "0929e07baa166271904252fbeb1c6d9bc45f1b0a9341959d219f00e2"
    },
    {
     "hash": "9bef29290c9fb3a4",
@@ -6128,13 +6047,6 @@
   ],
   "controller/dcl/crl.go": [
    {
-    "hash": "ba87927086a3dc47",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "77e55209cc499dd05341e157979278e5df96738499622963"
-   },
-   {
     "hash": "c45486714ee9ae35",
     "words": 21,
     "source": "matter.js",
@@ -6181,20 +6093,6 @@
   ],
   "controller/dcl/revocation.go": [
    {
-    "hash": "d0e62ad365e660e5",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "d0e62ad3"
-   },
-   {
-    "hash": "49bab2d4e060f0f8",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "49bab2d4"
-   },
-   {
     "hash": "97c3027ddc7da026",
     "words": 19,
     "source": "matter.js",
@@ -6207,13 +6105,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "76516b587d3e1bba"
-   },
-   {
-    "hash": "ee90b39b3bbbff22",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "82c0895d22db486bd9d9f1fdd0e62ad3"
    },
    {
     "hash": "50a3913f511802bb",
@@ -6235,13 +6126,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "e34a2752161e92229b53aec3aaec4afce2eb0d1b89c91c22bfe62272"
-   },
-   {
-    "hash": "b1a0eb2f48fe51a9",
-    "words": 24,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "5c2c55f1df44971c20d5d0312d34b4059ef5b265e82ad38139a7089c618126a7529e0d9ad14fb9ff3c1259880525a2bfc86529116a0a972acf0d9fca"
    },
    {
     "hash": "ff4a884cecb6e523",
@@ -6335,13 +6219,6 @@
    }
   ],
   "controller/internal/updates/manager.go": [
-   {
-    "hash": "62f8136c600bbc50",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
-    "windows": "0467dc8b13e44bf1104dc1c6c309de50"
-   },
    {
     "hash": "9d3208a39901563e",
     "words": 13,
@@ -7044,15 +6921,6 @@
     "source": "matter.js",
     "file": "support/chip-testing/src/LightSwitchTestInstance.ts",
     "windows": "bb66db99d7da668041871349c232d95f"
-   }
-  ],
-  "examples/reference-bridge/ota.go": [
-   {
-    "hash": "b8096f665a0e4f78",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
-    "windows": "17f4c1dd285d2555aa48f120932059cb76c5ff0a350c1e34933192bb"
    }
   ],
   "examples/reference-bridge/unit_testing.go": [
@@ -9653,13 +9521,6 @@
   ],
   "transport/message/message.go": [
    {
-    "hash": "1e02ca66093d8ac7",
-    "words": 18,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "c28b53ed8869da7fe45b68e8d7293d275fef1eb818705bbe538de7e92cad3ca824fdd29d"
-   },
-   {
     "hash": "9446fca82e4c78f9",
     "words": 13,
     "source": "matter.js",
@@ -11764,15 +11625,6 @@
     "windows": "cc9e5059"
    }
   ],
-  "cluster/core/group_key_management_test.go": [
-   {
-    "hash": "5166265176c74338",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
-    "windows": "12b79d55c269a28b"
-   }
-  ],
   "cluster/core/groupcast.go": [
    {
     "hash": "2f19c2973ad44403",
@@ -11899,41 +11751,11 @@
   ],
   "cluster/core/operational_credentials.go": [
    {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
-   },
-   {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
-   },
-   {
-    "hash": "82b16ade718d5157",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "78c3f6ca50eeb21f41f5bd1b"
-   },
-   {
     "hash": "d8016e615c539cfa",
     "words": 9,
     "source": "matter.js",
     "file": "packages/node/src/behavior/system/commissioning/CommissioningServer.ts",
     "windows": "8453bc186e53b78fc6d9d2b9"
-   }
-  ],
-  "cluster/core/operational_credentials_failsafe_groups_test.go": [
-   {
-    "hash": "23a0fcd5a0d49682",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/common/FailsafeContext.ts",
-    "windows": "13836302164c82ce"
    }
   ],
   "cluster/core/operational_credentials_parity_test.go": [
@@ -12243,13 +12065,6 @@
    }
   ],
   "cluster/levelcontrol/held.go": [
-   {
-    "hash": "c9053b08b40e42a5",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/color-control/ColorControlServer.ts",
-    "windows": "5acbb415831540fd3e074917"
-   },
    {
     "hash": "c54d40973451b598",
     "words": 9,
@@ -12576,13 +12391,6 @@
    }
   ],
   "cluster/spec/conformance.go": [
-   {
-    "hash": "25b1bae609dde760",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
-    "windows": "73ff9a6cdd81f9572b5e4050"
-   },
    {
     "hash": "feedeedc288f0f0b",
     "words": 7,
@@ -13405,13 +13213,6 @@
    }
   ],
   "controller/ble/channel.go": [
-   {
-    "hash": "35837d24f958facc",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/nodejs-ble/src/NobleBleChannel.ts",
-    "windows": "6876553176ca2110352c419d"
-   },
    {
     "hash": "fc14f27faedb3fb5",
     "words": 7,
@@ -15024,13 +14825,6 @@
     "source": "matter.js",
     "file": "packages/node/src/node/ClientNode.ts",
     "windows": "18e32208"
-   },
-   {
-    "hash": "6c8e2dfceb2c423d",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/ClientInteraction.ts",
-    "windows": "6c8e2dfc"
    }
   ],
   "controller/client/remote_descriptor_parity_matterjs_internal_test.go": [
@@ -15587,13 +15381,6 @@
     "windows": "1a4ac10b068d0b216df84d67"
    },
    {
-    "hash": "4f3eff77be4b5a06",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "4f3eff77"
-   },
-   {
     "hash": "045a6b6e367027a0",
     "words": 8,
     "source": "matter.js",
@@ -15682,13 +15469,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "5c51dbdc"
-   },
-   {
-    "hash": "ec525b19134e3e65",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "76a0dddf5b23994b6024ec4d"
    },
    {
     "hash": "1ecb506cc7aa8230",
@@ -22456,13 +22236,6 @@
   ],
   "transport/message/message.go": [
    {
-    "hash": "db3aa6d071877ab5",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "db3aa6d0"
-   },
-   {
     "hash": "3ead09ae60ffe21c",
     "words": 7,
     "source": "matter.js",
@@ -22475,15 +22248,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/GroupSession.ts",
     "windows": "196290e10839a2ce6ec1c1bf"
-   }
-  ],
-  "transport/message/messagecodec_parity_matterjs_test.go": [
-   {
-    "hash": "62f1605230b70233",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/codec/MessageCodec.ts",
-    "windows": "2bb9cc9c18ee3a75"
    }
   ],
   "transport/message/packet_test.go": [
@@ -22554,15 +22318,6 @@
     "source": "connectedhomeip",
     "file": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
     "windows": "929a83f4"
-   }
-  ],
-  "wifi/wpasupplicant/driver.go": [
-   {
-    "hash": "2c7b9ed66080ab41",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
-    "windows": "2c7b9ed6"
    }
   ]
  },

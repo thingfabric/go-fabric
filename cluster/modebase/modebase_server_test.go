@@ -360,7 +360,8 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 // non-Idle run modes answers InvalidInMode before the host is asked; a
 // change to or from Idle reaches the host; with DIRECTMODECH every change
 // does. The rule of rvc-run-mode.resource.ts:24-28 as connectedhomeip's
-// RVC example applies it (rvc-device.cpp:53-57 at 6170af84; TC_RVCRUNM_2_2 steps 6-7).
+// robotic vacuum applies it (SimulatedRoboticVacuumCleaner.cpp:702-707
+// at 043d5633; TC_RVCRUNM_2_2 steps 6-7).
 func TestRvcRunModeDirectModeChange(t *testing.T) {
 	t.Parallel()
 	c := &changer{}

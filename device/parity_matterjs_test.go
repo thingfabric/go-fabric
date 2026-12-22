@@ -35,7 +35,7 @@ var levelControlAlteration = []ElementRequirement{
 }
 
 // TestDeviceRequirementsParityMatterJS holds the generated DimmableLight and
-// OnOffLight to matter.js 0ceb202d:
+// OnOffLight to matter.js at effbe2151:
 //
 //   - packages/node/src/devices/dimmable-light.ts:38 IdentifyServer
 //     .alter({commands:{triggerEffect:{optional:false}}}); :52

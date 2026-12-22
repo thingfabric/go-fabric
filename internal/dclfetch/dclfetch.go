@@ -38,9 +38,10 @@ import (
 // connectedhomeip's DefaultDeviceAttestationVerifier (gCdSigningKey001Kid
 // … gCdSigningKey005Kid,
 // src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:146-256
-// at the harness pin 043d5633). matter.js lists none — it fetches a CD
-// signer from the ledger by key identifier when a declaration names it
-// (DclCertificateService.getOrFetchCdSigner, :851-891 at 0ceb202d); the
+// at the harness pin 043d5633). matter.js builds in the same five keys
+// (packages/protocol/src/certificate/CdSigners.ts:19-43 at effbe2151) and asks
+// the ledger by key identifier for any other CD signer a declaration names
+// (DclCertificateService.ts:918-970, lookupCdSigner); the
 // ledger has no listing of CD signers, so the set is named here. A CD
 // signer missing from it is still fetched online with --dcl.
 var CDSignerKeyIDs = []string{

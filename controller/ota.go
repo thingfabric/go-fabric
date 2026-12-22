@@ -22,7 +22,7 @@ import (
 // controller's own node (packages/node/src/behavior/system/software-update/
 // SoftwareUpdateManager.ts, packages/node/src/behaviors/
 // ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at
-// 862ad75f; docs/OTA.md "Enable OTA Provider on Controller Creation").
+// effbe2151; docs/OTA.md "Enable OTA Provider on Controller Creation").
 //
 // The controller serves the provider itself, under its one operational
 // identity: [New] builds the update manager (controller/softwareupdate)

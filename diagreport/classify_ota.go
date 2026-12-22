@@ -209,8 +209,9 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 				return CodeOTAPeerStuckDownloading
 			}
 			if code == bdxBadMessageContent {
-				// matter.js: an empty block, BdxMessenger.ts:204-206 at db91886c
-				// (fact note §D.1); the verdict is inferred, [otaImageRejectInferred].
+				// matter.js: an empty Block, InboundFlow.ts:87-89 at effbe2151, or
+				// one above the negotiated size, :90-95 (fact note
+				// §D.1); the verdict is inferred, [otaImageRejectInferred].
 				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block, not for a refused image.")
 				return CodeOTAImageRejected
 			}

@@ -26,9 +26,9 @@ import (
 // which reopened 609's "nothing is evicted").
 // The camera app's delegate holds kMaxConcurrentWebRTCSessions
 // (connectedhomeip examples/camera-app/linux/src/clusters/webrtc-provider/
-// webrtc-provider-manager.cpp:39 at 6170af84) and, over it, answers
-// ProvideOffer RESOURCE_EXHAUSTED (:472-477) and SolicitOffer with the
-// session it then ends with OutOfResources (:281-293, the End :990-999).
+// webrtc-provider-manager.cpp:39 at 043d5633) and, over it, answers
+// ProvideOffer RESOURCE_EXHAUSTED (:516-521) and SolicitOffer with the
+// session it then ends with OutOfResources (:306-322, the End :1098-1101).
 // Here the bound is counted by the server, directly before the session id
 // and the port, so the host is not asked for a session it cannot have; a
 // refused SolicitOffer's session is not entered in CurrentSessions; the
@@ -337,7 +337,7 @@ type pendingEnd struct {
 }
 
 // send invokes the requestor's End. Its outcome has no caller to go to:
-// the camera app logs it (SendEndCommand :1301-1328).
+// the camera app logs it (SendEndCommand :1434-1462).
 func (e pendingEnd) send(ctx context.Context) {
 	sess, err := e.peers.ConnectPeer(ctx, e.fabric, e.node)
 	if err != nil {

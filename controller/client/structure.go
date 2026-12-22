@@ -816,7 +816,7 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 }
 
 // erase removes an endpoint that left the peer, and what it holds
-// (ClientStructure.ts:1241-1266 at db91886c, Endpoint.delete closing its
+// (ClientStructure.ts:1241-1266 at effbe2151, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
 // it (:1250-1253). Each endpoint is erased once: the walk does not rely on the tree
 // being acyclic (review II, R2-P2-alloc-01).

@@ -41,7 +41,7 @@ import (
 // matter.js's server is a generated stub with no Thread branch
 // (packages/node/src/behaviors/network-commissioning/
 // NetworkCommissioningServer.ts at effbe2151), so the commands, statuses
-// and list rules are connectedhomeip's at 6170af84:
+// and list rules are connectedhomeip's at 043d5633:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp for
 // the commands and src/platform/OpenThread/
 // GenericNetworkCommissioningThreadDriver.cpp (GTD below) for the one
@@ -259,8 +259,8 @@ func (n *ThreadNetworkCommissioning) probe(ctx context.Context, staging []byte) 
 }
 
 // extPANIDOf is the Extended PAN ID of a commissioned dataset
-// (IsCommissioned and GetExtendedPanId, ThreadOperationalDataset.cpp:
-// 188-237).
+// (IsCommissioned and GetExtendedPanId, ThreadOperationalDataset.cpp:189-192,
+// :229-235 at 043d5633).
 func extPANIDOf(ds []byte) ([]byte, bool) {
 	v, err := thread.NewDatasetView(ds)
 	if err != nil || !v.IsCommissioned() {

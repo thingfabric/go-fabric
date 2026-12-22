@@ -146,18 +146,17 @@ type GeneralCommissioning struct {
 	tcTouched   bool
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped after every successful ArmFailSafe, SetRegulatoryConfig,
+	// §7.10.3. Bumped after every successful ArmFailSafe, SetRegulatoryConfig,
 	// and CommissioningComplete so DataVersionFilter evaluation correctly
 	// detects that the cluster changed.
 	// Satisfies [contract.ClusterDataVersion].
-	// chip's general-commissioning-server uses ember dirty-marking for every
-	// attribute write; matter.js behavior layer auto-tracks DataVersion for
-	// state mutations. go-fabric mirrors this with an explicit
-	// DataVersionTracker (same pattern as OperationalCredentials).
-	// Mirrors chip src/app/clusters/general-commissioning-server/
-	// general-commissioning-server.cpp MarkAttributeDirty and matter.js
-	// packages/node/src/behaviors/general-commissioning/
-	// GeneralCommissioningServer.ts state mutation.
+	// chip reports a Breadcrumb that moved with NotifyAttributeChanged
+	// (src/app/clusters/general-commissioning-server/
+	// GeneralCommissioningCluster.cpp:377-382 at 043d5633); matter.js
+	// advances the version when a commit changed the state
+	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+	// effbe2151). go-fabric does it with an explicit DataVersionTracker
+	// (same pattern as OperationalCredentials).
 	dataVersion contract.DataVersionTracker
 
 	// commissioningComplete are the callbacks a successful
@@ -448,15 +447,16 @@ var (
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
 // Mirrors chip src/app/clusters/general-commissioning-server/
-// general-commissioning-server.cpp MarkAttributeDirty(Attribute::Breadcrumb)
-// and matter.js packages/node/src/behaviors/general-commissioning/
-// GeneralCommissioningServer.ts state.breadcrumb / state.regulatoryConfig
-// mutations that bump the cluster-level DataVersion automatically.
+// GeneralCommissioningCluster.cpp:377-382 at 043d5633 (SetBreadCrumb,
+// NotifyAttributeChanged) and matter.js, where a committed change of
+// GeneralCommissioningServer's state advances the version
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// effbe2151).
 func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
 
-// BasicCommissioningInfoStruct mirrors Matter §11.10.5.3.
+// BasicCommissioningInfoStruct mirrors Matter §11.10.5.4.
 type BasicCommissioningInfoStruct struct {
 	FailSafeExpiryLengthSeconds  uint16
 	MaxCumulativeFailsafeSeconds uint16
@@ -534,7 +534,7 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // UpdateBreadcrumb, NetworkCommissioningCluster.cpp:589-593 at 043d5633) —
 // and the bridge's invoke comparison sees only the invoked cluster; in
 // matter.js the commissioning state is one behavior's Datasource, which
-// reports every committed change (Datasource.ts:1473-1476). Found by
+// reports every committed change (Datasource.ts:1494-1530 at effbe2151). Found by
 // TC-CNET-4.4 and 4.9, whose subscription cache missed the Breadcrumb a
 // ScanNetworks wrote.
 //
@@ -768,7 +768,7 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 		g.failSafeCumulativeStarted = true
 		g.failSafeCumulativeDeadline = now.Add(time.Duration(g.cumulativeFailSafeMaxSec) * time.Second)
 	} else if now.After(g.failSafeCumulativeDeadline) {
-		// Cumulative cap exceeded: return BusyWithOtherAdmin per Matter §11.10.6.2.
+		// Cumulative cap exceeded: return BusyWithOtherAdmin per Matter §11.10.7.2.
 		// matter.js has no path for an exceeded cumulative limit; it
 		// answers a MatterFlowError of the fail-safe with
 		// BusyWithOtherAdmin (GeneralCommissioningServer.ts:122-129 at
@@ -809,7 +809,8 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	// Bump DataVersion on successful arm so Apple's MTRDevice sees the cluster
 	// changed and does not skip it with DataVersionFilter=0.
 	// Mirrors chip src/app/clusters/general-commissioning-server/
-	// general-commissioning-server.cpp MarkAttributeDirty.
+	// GeneralCommissioningCluster.cpp:442 at 043d5633 (SetBreadCrumb
+	// notifies a value that moved, :377-382).
 	g.dataVersion.Bump()
 
 	g.startFailSafeWatchLocked(ctx, g.failSafeFabricIndex, g.failSafeExpiresAt)
@@ -1318,7 +1319,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		}
 		// chip's CommissioningWindowManager auto-closes the open
 		// enhanced-commissioning window on a successful
-		// CommissioningComplete (Matter §11.20.6.1). Wire the same
+		// CommissioningComplete (Matter §11.10.7.6). Wire the same
 		// behaviour via the daemon-supplied hook so the window does
 		// not stay open until its full timeout (typ. 180s) and admit
 		// a second, unintended fabric.
@@ -1683,10 +1684,10 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // due window, or one in flight it waited for — closed sessionID, or when
 // ctx ended while it waited. A rollback's sessions are named by the
 // session closer ([contract.CommissioningSessions].CloseFailSafeSessions). The
-// caller closes the session on an error, as connectedhomeip does when
-// this arm fails ("Don't allow a PASE session to hang around without a
-// fail-safe", src/app/server/CommissioningWindowManager.cpp:279-280 at
-// 043d5633): without the close the session kept its implicit Administer
+// caller closes the session on an error, as connectedhomeip evicts the
+// PASE session when this arm fails
+// (src/app/server/CommissioningWindowManager.cpp:275-282 at 043d5633):
+// without the close the session kept its implicit Administer
 // with no fail-safe to end it (review II, R2-P3-pase-03).
 func (g *GeneralCommissioning) armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error {
 	return g.armFailSafeFor(ctx, uint32(PaseSessionAutoArmSeconds), 0, true, sessionID)

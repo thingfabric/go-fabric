@@ -48,25 +48,25 @@ const (
 
 // ErrUnexpectedMessage is a reply that is not the message the interaction
 // expects — matter.js UnexpectedDataError / MatterFlowError
-// (InteractionMessenger.ts:258-262, :924-928).
+// (InteractionMessenger.ts:258-262, :1024-1028).
 var ErrUnexpectedMessage = errors.New("interaction: unexpected message")
 
 // ErrNoResponse is an InvokeResponse without an entry for the command:
-// matter.js #invokeCommand then returns undefined
-// (ControllerCommissioningFlow.ts:510-529).
+// matter.js InvokeResult.responseOfSingleCommand then returns undefined
+// (action/response/InvokeResult.ts:56-72).
 var ErrNoResponse = errors.New("interaction: no response for the command")
 
 // StatusError is an interaction the peer ended with a status other than
 // Success — a CommandStatusIB of the command (matter.js
-// StatusResponseError.create, ControllerCommissioningFlow.ts:519-523) or a
-// StatusResponse in place of the expected message
-// (ReceivedStatusResponseError, InteractionMessenger.ts:201-214, :920-923).
+// InvokeResult.responseOfSingleCommand, action/response/InvokeResult.ts:61-65)
+// or a StatusResponse in place of the expected message
+// (ReceivedStatusResponseError, InteractionMessenger.ts:273-286, :1017-1023).
 type StatusError struct {
 	Status contract.Status
 	// ClusterStatus is the cluster-specific status, nil when absent.
 	ClusterStatus *uint8
 	// Path is the attribute the status is for — a write's failing path
-	// (matter.js PathError, action/response/WriteResult.ts:41-59) — nil for
+	// (matter.js PathError, action/response/WriteResult.ts:40-60) — nil for
 	// an interaction-level status.
 	Path *im.ConcreteAttributePath
 }
@@ -83,9 +83,9 @@ func (e *StatusError) Error() string {
 }
 
 // Interaction is the client side of the Interaction Model towards one
-// peer — matter.js ClientInteraction (ClientInteraction.ts:240-1368 at
-// db91886c) bound to an exchange [Provider]: a session ([SessionProvider]) or a peer
-// whose sessions come and go ([ForPeer]). It is safe for concurrent use;
+// peer — matter.js ClientInteraction (ClientInteraction.ts:240-1369 at
+// effbe2151) bound to an exchange [Provider]: a session ([SessionProvider]) or
+// a peer whose sessions come and go ([ForPeer]). It is safe for concurrent use;
 // each call runs on its own exchange.
 type Interaction struct {
 	provider Provider
@@ -139,11 +139,11 @@ type Interaction struct {
 var ErrClosed = errors.New("interaction: interaction component closed")
 
 // Config configures an [Interaction] — what matter.js ClientInteraction
-// takes from its context (ClientInteraction.ts:140-147).
+// takes from its context (ClientInteraction.ts:175-182).
 type Config struct {
 	// Subscriptions is the controller's subscription registry
 	// ([NewSubscriptions]); Subscribe needs it — matter.js takes it from
-	// the environment (ClientInteraction.ts:188-190, :252-257).
+	// the environment (ClientInteraction.ts:263-265, :322-327).
 	Subscriptions *Subscriptions
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
@@ -411,10 +411,11 @@ func (m *messenger) close() {
 }
 
 // begin opens the interaction's exchange — ClientInteraction.#begin
-// (ClientInteraction.ts:1168-1237) through the provider's initiateExchange
-// — as one in-flight entry (:1191-1197): the context it returns, which the
+// (ClientInteraction.ts:1250-1347) through the provider's initiateExchange
+// — as one in-flight entry (:1292-1293): the context it returns, which the
 // exchange's work runs under, ends with ctx and with [Interaction.Close];
-// a closed interaction refuses with its close reason.
+// a closed interaction refuses with its close reason, where matter.js
+// throws an ImplementationError (:1265-1269).
 func (c *Interaction) begin(ctx context.Context, opts ExchangeOptions) (*messenger, context.Context, error) {
 	opts.Network = c.networkFor(opts.Network)
 	c.closeMu.Lock()
@@ -440,7 +441,7 @@ func (c *Interaction) begin(ctx context.Context, opts ExchangeOptions) (*messeng
 }
 
 // networkFor is `request.network ?? this.#network`
-// (ClientInteraction.ts:775, :1250): network, or the interaction's default
+// (ClientInteraction.ts:775, :1275): network, or the interaction's default
 // when it names none.
 func (c *Interaction) networkFor(network string) string {
 	if network == "" {
@@ -489,9 +490,9 @@ func (m *messenger) sendInvalidSubscription(ackWaitAbort <-chan struct{}) error 
 }
 
 // next waits for the next message, which must carry want: a
-// StatusResponse other than Success is a *StatusError (:179-192,
-// :201-214, :913-931), a StatusResponse Success or any other message in
-// its place an ErrUnexpectedMessage.
+// StatusResponse other than Success is a *StatusError
+// (InteractionMessenger.ts:251-264, :273-286, :1011-1031), a StatusResponse
+// Success or any other message in its place an ErrUnexpectedMessage.
 func (m *messenger) next(ctx context.Context, want uint8, ept time.Duration) (*exchange.Message, error) {
 	msg, err := m.x.Next(ctx, exchange.ReceiveOptions{ExpectedProcessingTime: ept})
 	if err != nil {

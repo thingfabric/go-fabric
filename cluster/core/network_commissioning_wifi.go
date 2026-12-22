@@ -42,10 +42,9 @@ import (
 // matter.js's server is a generated stub
 // (packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts
 // at effbe2151), so the command semantics, the statuses and the list
-// rules are connectedhomeip's at 6170af84:
+// rules are connectedhomeip's at 043d5633:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
-// (the brief's network-commissioning.cpp is that file at the pin) for
-// the commands, and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp
+// for the commands, and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp
 // for the network list, generalized from its one network to MaxNetworks.
 type WiFiNetworkCommissioning struct {
 	// mu guards busy, committed, interfaceEnabled, lastConnectErr, lastNetworkID, lastStatus and networks.
@@ -104,7 +103,7 @@ type WiFiNetworkCommissioning struct {
 	// nil without one (the cluster cannot tell where the radio is then). A
 	// network's connected flag is derived from it, as chip's Linux driver
 	// reports the network the link is on (WiFiNetworkIterator::Next,
-	// NetworkCommissioningWiFiDriver.cpp:288-323).
+	// NetworkCommissioningWiFiDriver.cpp:288-325).
 	link []byte
 	// life is Start's context, the server's lifetime: the rejoin of the
 	// committed network runs under it ([WiFiNetworkCommissioning.rejoin]).
@@ -128,7 +127,7 @@ type WiFiNetworkCommissioning struct {
 	expiries uint64
 
 	lastStatus     *uint8
-	lastNetworkID  []byte // empty reads as null (ReadAttribute :1087-1092)
+	lastNetworkID  []byte // empty reads as null (ReadAttribute :1093-1098)
 	lastConnectErr *int32
 }
 
@@ -152,10 +151,11 @@ type WiFiNetworkCommissioningConfig struct {
 	// (UpdateBreadcrumb, :589-593); nil writes none.
 	SetBreadcrumb func(uint64)
 	// MaxNetworks is the number of networks the list holds; 0 is 1, the
-	// Linux driver's (NetworkCommissioningDriver.h:85).
+	// Linux driver's (src/platform/Linux/NetworkCommissioningDriver.h:88 at
+	// 043d5633).
 	MaxNetworks uint8
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Linux
-	// driver's 10 (NetworkCommissioningDriver.h:86 at 6170af84) and 30,
+	// driver's 10 (NetworkCommissioningDriver.h:89) and 30,
 	// kWiFiConnectNetworkTimeoutSeconds, which connectedhomeip advertises
 	// as ConnectMaxTimeSeconds and enforces as the connect deadline
 	// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, :90 at
@@ -164,7 +164,7 @@ type WiFiNetworkCommissioningConfig struct {
 	// Store keeps the committed networks — SSID and credentials — across
 	// restarts, as chip's Linux driver keeps its network in the KVS
 	// (CommitConfiguration, Init: src/platform/Linux/
-	// NetworkCommissioningWiFiDriver.cpp:135-167, :77-128 at 6170af84);
+	// NetworkCommissioningWiFiDriver.cpp:135-168, :77-128 at 043d5633);
 	// nil keeps them in memory.
 	Store store.Settings
 	// Logger logs a store failure; nil is slog.Default().
@@ -284,7 +284,7 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 }
 
 // saveCommittedLocked stores the committed networks (CommitConfiguration,
-// :135-167); w.mu is held. A failure is logged.
+// NetworkCommissioningWiFiDriver.cpp:135-168); w.mu is held. A failure is logged.
 func (w *WiFiNetworkCommissioning) saveCommittedLocked(ctx context.Context) {
 	if err := w.saveLocked(ctx, w.committed); err != nil {
 		w.log().WarnContext(ctx, "netcomm.wifi.save_failed", slog.Any("err", err))
@@ -367,10 +367,11 @@ const (
 
 // Start reconnects to the first committed network when the node starts,
 // unless InterfaceEnabled is false: while it is, no rejoin runs.
-// chip's Linux driver loads its network at Init (:77-128) and the link,
-// which the committed configuration brings back up (CommitConfig, :164),
+// chip's Linux driver loads its network at Init
+// (NetworkCommissioningWiFiDriver.cpp:77-128 at 043d5633) and the link,
+// which the committed configuration brings back up (CommitConfig, :167),
 // reports itself through OnNetworkingStatusChange
-// (NetworkCommissioningCluster.cpp:283-307 at 6170af84): the network id
+// (NetworkCommissioningCluster.cpp:283-307): the network id
 // becomes LastNetworkID and the status LastNetworkingStatus. Here the
 // driver's ConnectNetwork is re-issued, bounded by ConnectMaxTimeSeconds,
 // and its result recorded the same way, the network marked connected on
@@ -922,7 +923,8 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // so a persister stores it (R2-C2-store-1001); the rejoin of the committed network is not started,
 // the command's own join being the join. A driver that does not switch on
 // fails the command, as a write of true does (judgement: chip's driver
-// returns without an answer there, :212).
+// returns without an answer there,
+// GenericNetworkCommissioningThreadDriver.cpp:212).
 func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
 	changed, err := w.switchOnForConnect(ctx)
 	if changed {
@@ -1098,9 +1100,8 @@ func configResponse(status netcommdef.NetworkCommissioningStatusEnum, index int)
 
 // maxNetworksInScanResponse bounds the results of a ScanNetworksResponse:
 // connectedhomeip's kMaxNetworksInScanResponse
-// (src/app/clusters/network-commissioning/constants.h:26-28 at 043d5633,
-// "each item will cost ~60 bytes in TLV, thus 15 is a safe upper bound of
-// scan results"), at which WifiScanResponseToTLV::EncodeTo stops
+// (src/app/clusters/network-commissioning/constants.h:26-28 at 043d5633:
+// a result takes about 60 bytes), at which WifiScanResponseToTLV::EncodeTo stops
 // (WifiScanResponse.cpp:65-69), so the response fits its message whatever
 // the number of access points in range (review II, R2-P3-net-04).
 const maxNetworksInScanResponse = 15
@@ -1179,7 +1180,8 @@ func (w *WiFiNetworkCommissioning) scanNetworks(ctx context.Context, req netcomm
 	return resp, nil
 }
 
-// validCredentials is the credential length rule of :417-445.
+// validCredentials is the credential length rule of
+// NetworkCommissioningCluster.cpp:400-431.
 func validCredentials(c []byte) bool {
 	switch n := len(c); {
 	case n == wifiCredOpen, n == wifiCredWEP64, n >= wifiCredMinWPAPSK && n <= wifiCredMaxWPAPSK:
@@ -1216,7 +1218,7 @@ func (w *WiFiNetworkCommissioning) expiryWindow() uint64 {
 	return w.expiries
 }
 
-// addOrUpdate is HandleAddOrUpdateWiFiNetwork (:373-451) over the Linux
+// addOrUpdate is HandleAddOrUpdateWiFiNetwork (:373-450) over the Linux
 // driver's AddOrUpdateNetwork (NetworkCommissioningWiFiDriver.cpp:186-210):
 // a failsafe is required; an empty or overlong SSID and an invalid
 // credential length are ConstraintError; an SSID in the list is updated,
@@ -1265,7 +1267,7 @@ func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommd
 }
 
 // remove is HandleRemoveNetwork (:603-632) over the driver's
-// RemoveNetwork (:201-210): a failsafe is required; an unknown network
+// RemoveNetwork (NetworkCommissioningWiFiDriver.cpp:212-221): a failsafe is required; an unknown network
 // is NetworkIDNotFound; with the last network gone the last status,
 // network id and connect error are cleared.
 func (w *WiFiNetworkCommissioning) remove(ctx context.Context, req netcommdef.RemoveNetworkRequest) (any, error) {
@@ -1316,7 +1318,7 @@ func (w *WiFiNetworkCommissioning) reorder(req netcommdef.ReorderNetworkRequest)
 }
 
 // connect is HandleConnectNetwork (:634-683, the concurrent path) and
-// OnResult (:848-907) over the driver's ConnectNetwork (:221-259): a
+// OnResult (:848-907) over the driver's ConnectNetwork (:232-281): a
 // network id over 32 bytes is a ConstraintError; a failsafe is required;
 // an unknown network is NetworkIDNotFound; the result is the
 // ConnectNetworkResponse, the last networking status and network id,
@@ -1416,7 +1418,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 
 // OnCommissioningComplete keeps the staged networks and stores them
 // (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995; the Linux
-// driver's KVS put, NetworkCommissioningWiFiDriver.cpp:135-167). ctx is the
+// driver's KVS put, NetworkCommissioningWiFiDriver.cpp:135-168). ctx is the
 // CommissioningComplete request's context; the store write runs under it.
 //
 // When StoreNetworks wrote the list ahead of the fabric's commit, the
@@ -1446,9 +1448,10 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, 
 // network the revert removed — the first committed network is rejoined
 // at once and, while that fails, with the backoff of
 // [WiFiNetworkCommissioning.Start]. connectedhomeip's Linux driver
-// restores its record only (RevertConfiguration,
-// src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:169-173 at
-// 6170af84); the Thread server here restores its dataset
+// connects to its saved network again once a ConnectNetwork was tried, and
+// clears the station when it has none (RevertConfiguration,
+// src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:170-184 at
+// 043d5633); the Thread server here restores its dataset
 // (network_commissioning_thread.go) (review II, R2-P3-net-02). With a
 // [contract.WiFiDisconnector] driver the radio leaves the network it is
 // on when no committed network is left, and when it is on a network the

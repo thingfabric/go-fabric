@@ -189,7 +189,7 @@ var serverRelaxations = []struct {
 		// 10"; chip's server answers INVALID_COMMAND on a camera with
 		// PERZONESENS, where the field is not expected whatever its value,
 		// which TC-PAVST-2.3 step 25 expects; without PERZONESENS it judges
-		// 1 to 10 itself (CONSTRAINT_ERROR, :556-569).
+		// 1 to 10 itself (CONSTRAINT_ERROR, :740-754).
 		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
 	}},
 	{"cluster/camera AvStream", []relaxation{
@@ -197,7 +197,7 @@ var serverRelaxations = []struct {
 		// would answer a StreamUsage the enum does not define with
 		// CONSTRAINT_ERROR. chip's handler answers INVALID_IN_STATE while a
 		// stream is allocated, then INVALID_COMMAND for an unknown usage
-		// (:2577-2578, :2583-2585), which its test expects
+		// (:2688-2690, :2695-2698), which its test expects
 		// (TestCameraAVStreamManagementCluster.cpp:1478-1483). The server's
 		// check is cluster/camera/avstream.go's setStreamPriorities.
 		{kind: relaxRequestListEntry, key: "CameraAvStreamManagement.SetStreamPriorities.StreamPriorities", ref: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697 at 043d5633 (BD-chip-CameraAvStreamManagement-RulesInServer)"},
@@ -206,8 +206,8 @@ var serverRelaxations = []struct {
 		// A value written inside an atomic write goes to the pending state,
 		// which matter.js does not validate against the model at the write;
 		// the server's $AtomicChanging reactor judges it
-		// (#validatePresetWriteRequest, ThermostatServer.ts:1367-1375:
-		// RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
+		// (#validatePresetWriteRequest, ThermostatServer.ts:1903-1908 at
+		// effbe2151: RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
 		// the server's — as Schedules' is (schedules_write.go).
 		{kind: relaxAttribute, key: "Thermostat.Presets", ref: thermostatAtomic},
 		{kind: relaxAttribute, key: "Thermostat.Schedules", ref: thermostatAtomic},

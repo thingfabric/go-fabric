@@ -473,12 +473,12 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // transaction to its caller: an error that leaves the act rolls back the
 // credential setCredential added before the user
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:60-65
-// at db91886c, act: a thrown actor rejects the transaction;
-// packages/general/src/transaction/Tx.ts:377-392 at db91886c, reject:
+// at effbe2151, act: a thrown actor rejects the transaction;
+// packages/general/src/transaction/Tx.ts:399-451 at effbe2151, reject:
 // rollback), one a local caller catches inside the act is committed with
 // the act
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:84 at
-// db91886c, resolve). Here every invoke is one
+// effbe2151, resolve). Here every invoke is one
 // commit, so a refused user always takes the credential added before it
 // with it — this module's transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {

@@ -337,7 +337,7 @@ func marshalPub(priv *ecdsa.PrivateKey) []byte {
 }
 
 // nowEpoch returns the current time in Matter-epoch seconds (offsets
-// from 2000-01-01T00:00:00Z per §6.5.1.5) for use as cert
+// from 2000-01-01T00:00:00Z per §6.5.7) for use as cert
 // NotBefore / NotAfter values in tests.
 func nowEpoch() uint64 {
 	const matterEpochUnix = 946684800 // 2000-01-01T00:00:00Z

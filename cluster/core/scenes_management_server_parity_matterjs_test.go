@@ -32,7 +32,7 @@ import (
 )
 
 // TestScenesManagementServerAddAndRecallOnOff ports "add and recall onoff
-// boolean scene value" (ScenesManagementServerTest.ts:20-98).
+// boolean scene value" (ScenesManagementServerTest.ts:78-156 at effbe2151).
 func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

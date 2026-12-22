@@ -22,7 +22,7 @@ import (
 // names no transport — is searched for over DNS-SD and BLE at once, the
 // device answers on both, and the first transport to establish PASE wins
 // (matter.js CommissioningDiscovery over ParallelPaseDiscovery,
-// packages/node/src/behavior/system/controller/discovery/ at 862ad75f).
+// packages/node/src/behavior/system/controller/discovery/ at effbe2151).
 // Each transport reports its sub-step of Discovery 2.1: started, then
 // succeeded for the winner and skipped for the other; PASE 2.2 is reported
 // once, and the node is commissioned once.

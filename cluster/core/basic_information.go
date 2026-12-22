@@ -112,7 +112,7 @@ type BasicInformation struct {
 	emitter  contract.EventEmitter
 
 	// dataVersion tracks the per-cluster monotonic counter (Matter
-	// §10.6.5). Bumped on every successful NodeLabel / Location write so
+	// §7.10.3). Bumped on every successful NodeLabel / Location write so
 	// subscribers see the change. Without
 	// the bump, controllers that cache via DataVersionFilter never
 	// re-read post-write.
@@ -275,7 +275,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		// Apple Home and chip-tool never batch invokes in practice, so
 		// the previous default of 1 had no live symptom; matter.js
 		// parity makes the bridge robust against a future commissioner
-		// that DOES batch (Matter Spec §11.1.5.20 allows 1..65535).
+		// that DOES batch (Matter Spec §11.1.5.23 allows 1..65535).
 		// im.DefaultMaxPathsPerInvoke is the single source of truth so
 		// this advertisement and im.ValidateInvokeBatch's enforcement
 		// ceiling cannot drift apart.
@@ -515,15 +515,11 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 	}
 }
 
-// defaultCapabilityMinima floors both fields at the Matter §11.1.5.18
-// minimum of 3 (constraint "3 to 10000"). Mirrors matter.js
-// packages/model/src/standard/elements/basic-information.element.ts:165-169
-// (`CapabilityMinima.CaseSessionsPerFabric default 3`,
-//
-//	`CapabilityMinima.SubscriptionsPerFabric default 3`) and the
-//
-// `setDefault` floor used by BasicInformationServer.ts. Without this
-// floor, the zero value `{0, 0}` reaches the wire and controllers
+// defaultCapabilityMinima floors CaseSessionsPerFabric and
+// SubscriptionsPerFabric at the Matter §11.1.5.20 minimum of 3, as matter.js
+// packages/model/src/standard/elements/basic-information.element.ts:164-171
+// at effbe2151 constrains them (default 3), and gives the four revision-6
+// minima their default. Without the floor, the zero value `{0, 0}` reaches the wire and controllers
 // that interpret 0 strictly (e.g. Apple Home) refuse to establish any
 // subscription against the bridge even after a clean CASE handshake.
 func defaultCapabilityMinima(in CapabilityMinimaStruct) CapabilityMinimaStruct {
@@ -651,9 +647,11 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 			return nil, false
 		}
 		return b.serialNumber, true
-	// LocalConfigDisabled (0x10) and ConfigurationVersion (0x18) are
-	// OPTIONAL on the *root* BasicInformation cluster and matter.js's
-	// bridge sample does NOT emit them on Root. Reachable (0x11) IS
+	// LocalConfigDisabled (0x10) is optional
+	// (basic-information.element.ts:79) and matter.js's
+	// BasicInformationServer sets no value for it
+	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
+	// none. Reachable (0x11) IS
 	// emitted as `true` — verified empirically (Run 15 vs Run 16):
 	// omitting Reachable on Root flips Apple's HMAccessory
 	// back to Reachable=NO + Controllable=NO. Apple consults the Root
@@ -719,7 +717,7 @@ func DeriveUniqueID(vendorID datatype.VendorID, productID uint16, label, serialN
 // fixed at construction — in particular the configured label, never the
 // live [BasicInformation.nodeLabel] a controller can write, because
 // UniqueID carries quality F (fixed for the lifetime of the device,
-// Matter §11.1.5.19) and SerialNumber falls back to a UniqueID slice.
+// Matter §11.1.5.19).
 func (b *BasicInformation) uniqueID() string {
 	if b.pinnedUniqueID != "" {
 		return b.pinnedUniqueID
@@ -757,7 +755,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 	return false, refusedWrite(fmt.Errorf("%w: 0x%04X", errBasicInfoUnknown, attrID), err)
 }
 
-// MatterWrite accepts NodeLabel and Location (Matter §11.1.7). Other
+// MatterWrite accepts NodeLabel and Location (Matter §11.1.5). Other
 // attributes are read-only, and LocalConfigDisabled is not served (the
 // bridge has no local configuration UI; matter.js's bridge sample leaves
 // the optional attribute off the root as well, BasicInformationServer.ts

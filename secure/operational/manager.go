@@ -111,10 +111,10 @@ type Manager struct {
 	// (`observers.on(session.gracefulClose, () =>
 	// this.#sendCloseSession(session))`) — the session emits
 	// gracefulClose while its keys are still live
-	// (packages/protocol/src/session/NodeSession.ts:368) and the
-	// exchange layer ships the CloseSession report. Deliberately NOT
-	// fired for peer-initiated closes ([Manager.Close] — the peer
-	// already knows; NodeSession.ts:406 handlePeerClose marks the peer
+	// (packages/protocol/src/session/NodeSession.ts:490-496, close(), both
+	// at effbe2151) and the exchange layer ships the CloseSession report.
+	// Deliberately NOT fired for peer-initiated closes ([Manager.Close] — the
+	// peer already knows; NodeSession.ts:406 handlePeerClose marks the peer
 	// lost so close() skips the gracefulClose emit) nor for the fabric
 	// teardown paths (CloseFabric / CloseFabricExcept /
 	// ClosePASESessions), where the close is the protocol-visible
@@ -319,7 +319,8 @@ func (m *Manager) SetReapExemption(fn func(sessionID datatype.SessionID) bool) {
 // invoke this BEFORE closeStaleEntries — the hook encrypts the
 // CloseSession StatusReport under the session's still-live keys, the
 // same ordering matter.js guarantees by emitting gracefulClose from
-// NodeSession.ts:368 close() before the key state is dropped.
+// NodeSession.ts:490-496 (close(), at effbe2151) before the key state is
+// dropped.
 //
 // A non-zero deadline bounds the sweep: once passed, the remaining
 // notifications are skipped so a shutdown never blocks on a slow or
@@ -681,11 +682,11 @@ const SessionIdleTimeout = 5 * time.Minute
 //
 // matter.js has no equivalent because it stakes nothing:
 // `getNextAvailableSessionId`
-// (packages/protocol/src/session/SessionManager.ts:627-645 at db91886c)
+// (packages/protocol/src/session/SessionManager.ts:627-645 at effbe2151)
 // returns the next id no session holds and moves its cursor on
 // (#takeSessionId, :648-652); a handshake takes its id before its
-// session exists (the CASE responder for Sigma2, case/CaseServer.ts:264,
-// the session created at :314) and nothing records the id until then.
+// session exists (the CASE responder for Sigma2, case/CaseServer.ts:274,
+// the session created at :324) and nothing records the id until then.
 // Our CASE responder stakes the id it announces in Sigma2, so an aborted
 // handshake leaves an id behind and something has to reclaim it —
 // otherwise a peer that opens exchanges and never answers Sigma2 walks
@@ -728,7 +729,7 @@ type Entry struct {
 	// attestationChallenge is the 16-byte HKDF-derived challenge
 	// chip-tool's commissioning flow signs over together with the
 	// AttestationElements (Matter §11.18.4.7) and NOCSRElements
-	// (§11.18.7.6). For PASE it's the third 16-byte slice of the
+	// (§11.18.4.8). For PASE it's the third 16-byte slice of the
 	// HKDF-SHA256(IKM=Ke, info="SessionKeys") output; for CASE it
 	// comes from the Sigma key schedule. Written before the entry is
 	// published, never rewritten; read as a copy via
@@ -781,8 +782,8 @@ type Entry struct {
 	// isPase marks a session established via the PASE handshake. The
 	// marker survives [Manager.AdoptFabricIndex] (the session stays a
 	// PASE session even after AddNOC rewrites its FabricIndex) so
-	// [Manager.ClosePASESessions] can honour Matter §11.10.6.6 step 4.
-	// Mirrors matter.js SessionManager.ts:484 getPaseSession, which
+	// [Manager.ClosePASESessions] can honour Matter §11.10.7.6 step 4.
+	// Mirrors matter.js SessionManager.ts:660-664 (at effbe2151) getPaseSession, which
 	// identifies the PASE session by type, not by fabric.
 	isPase bool
 	// isInitiator marks a session this node opened as the CASE
@@ -1113,8 +1114,8 @@ func NewManager(s ResumptionStore) *Manager {
 
 // randomInitialSessionID picks a random starting point in [1, 0xFFFE]
 // for the session-id allocator. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:213
-// (`this.#nextSessionId = crypto.randomUint16`). Starting at a random
+// packages/protocol/src/session/SessionManager.ts:306 at effbe2151
+// (`(crypto.randomUint16 % ID_SPACE_UPPER_BOUND) + 1`). Starting at a random
 // slot rather than always at 1 reduces the chance that, after a daemon
 // restart, the bridge re-issues a low session id that a peer still has
 // cached from a prior session — which would otherwise let the peer's
@@ -1328,7 +1329,7 @@ func (m *Manager) ReleaseStake(s Stake) {
 // resolves the session in its own table. peerCATs is the set of CASE
 // Authenticated Tags lifted out of the peer's NOC subject; stored on the
 // session so the IM dispatcher's ACL gate can match CAT-bearing ACEs
-// (Matter §9.10.5.6). Pass nil when the peer NOC carried no CATs.
+// (Matter §9.10.5.7). Pass nil when the peer NOC carried no CATs.
 //
 // peer is what the responder stated in Sigma2 or Sigma2Resume (nil: no
 // SessionParameters); known is what the initiator knew of the peer's
@@ -1426,10 +1427,11 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 	// AttestationChallenge is the third 16-byte slice of the 48-byte
 	// HKDF-SHA256(IKM=sharedSecret, salt=sessionKeysSalt, info="SessionKeys")
 	// output produced by the Sigma key schedule.
-	// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:82 —
-	// `const attestationKey = keys.slice(32, 48)` — and
-	// chip CASESession.cpp:615 — derived from the same 48-byte block.
-	// OpenFromPase sets this identically (manager.go:241); CASE must match.
+	// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:98 at
+	// effbe2151 — `const attestationKey = keys.slice(32, 48)` — and chip
+	// CASESession.cpp:648-650 at 043d5633, whose InitFromSecret derives the
+	// challenge with the two session keys (src/transport/CryptoContext.cpp:83).
+	// OpenFromPase sets this identically; CASE must match.
 	entry := &Entry{
 		sessionID:            id,
 		fabricIndex:          fabricIndex,
@@ -1564,7 +1566,7 @@ var secretHook = func(string, []byte) {}
 // (Ke) and registers it under the id s reserved (see
 // [Manager.AllocateStake]), in place of s's placeholder. PASE keys are
 // derived via HKDF-SHA256(IKM=Ke, salt="", info="SessionKeys", L=48) per
-// Matter §4.13.4.2 — the resulting 48 bytes split into I2RKey (16) ||
+// Matter §4.14.1.2 — the resulting 48 bytes split into I2RKey (16) ||
 // R2IKey (16) || AttestationChallenge (16).
 //
 // PASE sessions never carry a fabric (commissioning happens before the
@@ -1640,7 +1642,7 @@ func (m *Manager) openFromPase(id datatype.SessionID, stake *Stake, localNodeID,
 // against an id that now belongs to somebody else, so the report pump
 // would keep serving the old peer's subscriptions under the new peer's
 // keys. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:490-508, where
+// packages/protocol/src/session/SessionManager.ts:637-644 at effbe2151, where
 // getNextAvailableSessionId closes a session before reusing its id.
 //
 // The install is the session's registration ([Manager.registerLocked]).
@@ -1699,8 +1701,8 @@ func (m *Manager) RegistrationCount() uint64 {
 // swallowed by the listener's per-datagram recover, so the only symptom
 // is a controller whose messages vanish.
 //
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:513
-// getSession, whose map holds only constructed sessions — it reserves an
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:654-658
+// (at effbe2151) getSession, whose map holds only constructed sessions — it reserves an
 // id by asserting getSession(id) is undefined rather than by staking a
 // stub, so a reserved id resolves to nothing there. The stub is ours
 // alone (it keeps two concurrent allocators apart); keeping it out of
@@ -1716,7 +1718,7 @@ func (m *Manager) Get(sessionID datatype.SessionID) (*Entry, error) {
 }
 
 // AttestationChallengeFor returns the attestation challenge of the session
-// sessionID (Matter §4.13.2.6), or false when the session is unknown or has
+// sessionID (Matter §4.14.2.6), or false when the session is unknown or has
 // none. SignVIDVerificationRequest signs over the challenge of the session
 // it arrived on (matter.js session.attestationChallengeKey).
 func (m *Manager) AttestationChallengeFor(sessionID datatype.SessionID) ([]byte, bool) {
@@ -1889,7 +1891,7 @@ func (m *Manager) finishClose(entry *Entry) {
 // sessions "to prevent re-announces when removing sessions" (at effbe2151,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:450-453).
 //
-// The CloseSession per session departs from matter.js at db91886c, whose
+// The CloseSession per session departs from matter.js at effbe2151, whose
 // shutdown flushes each session's subscriptions and then force-closes the
 // session without a CloseSession (SessionManager.ts:1189-1205
 // closeAllSessions: closeSubscriptionsForShutdown, then

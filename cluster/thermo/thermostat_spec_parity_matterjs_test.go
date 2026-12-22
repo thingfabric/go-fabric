@@ -65,8 +65,8 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // connectedhomeip's ThermostatCluster.h:82 static_assert at 043d5633) —
 // with ErrFeatures.
 // MatterScheduleConfiguration (released in matter.js since #5044), the events
-// (which matter.js does not emit) and the suggestions (which it does not
-// implement) are served (schedules.go, events.go, suggestions.go).
+// (behind a forward gate in matter.js) and the suggestions are served
+// (schedules.go, events.go, suggestions.go).
 func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tdef.Feature{tdef.FeatureSetback, tdef.FeatureThermostatSuggestions} {

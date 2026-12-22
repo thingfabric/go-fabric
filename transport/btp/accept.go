@@ -43,32 +43,31 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 
 // Accept serves the peripheral's side of the Matter GATT service on c —
 // matter.js BlenoBleServer (packages/nodejs-ble/src/BlenoBleServer.ts at
-// db91886c), with the platform cut away. It registers its handlers on c
+// effbe2151), with the platform cut away. It registers its handlers on c
 // and returns at once:
 //
 //   - The accept starts the handshake timer of [ConnRspTimeout]: a central
 //     that has not completed the handshake — its C2 subscription has not
 //     started the session — when it ends is disconnected, a silent one
 //     included. Ahead of matter.js, whose accept handler starts no timer
-//     (BlenoBleServer.ts:202-206 at effbe2151; its timer starts at the
-//     handshake request, :271), so a central that never writes holds the
+//     (:202-206; its timer starts at the handshake request, :271), so a central that never writes holds the
 //     connection; review II, R2-P1-req-07, owner decision 31.
 //   - A C1 write of a handshake request (a 9-byte value starting 0x65 0x6C)
-//     is kept (:251-264); the central must subscribe C2 before the timer
-//     the accept started ends, or the connection is dropped (:148-150,
-//     :413-416; BleConsts.ts:56). A request does not start the timer
+//     is kept (:269-277); the central must subscribe C2 before the timer
+//     the accept started ends, or the connection is dropped (:160-162,
+//     :433-436; BleConsts.ts:59). A request does not start the timer
 //     again, so a central that repeats it does not extend the bound, and
 //     one written on an open session — kept as matter.js keeps it (its
-//     TODO at :264) — arms no timer that would close the session's
-//     connection (review II, R2-P6-fsm-0205, R2-P6-fsm-0206). Any other C1
+//     TODO at BlenoBleServer.ts:277) — arms no timer that would close the
+//     session's connection (review II, R2-P6-fsm-0205, R2-P6-fsm-0206). Any other C1
 //     write feeds the session; one without a session is refused
-//     (:265-275).
+//     (:278-288).
 //   - The C2 subscription starts the session from the kept request, its
 //     segment size bounded by the ATT_MTU less the 3-byte ATT header
-//     (:288-323) — refused before a handshake request and while a
-//     session runs (:289-296). The session's handshake response and
+//     (:301-347) — refused before a handshake request and while a
+//     session runs (:302-309). The session's handshake response and
 //     every later packet go out as indications, each complete once the
-//     central confirmed it (:304-310, :329-336). The server's lock is
+//     central confirmed it (:318-324, :349-356). The server's lock is
 //     not held while the handshake response waits for its confirmation,
 //     so the accept timer still drops a central that never confirms it
 //     (review II, R2-P6-fsm-0204); a C1 write that arrives meanwhile
@@ -78,15 +77,15 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     ([NewPeripheral]).
 //   - open receives the connection once the session is established, before
 //     any of its messages, and returns the receiver of every reassembled
-//     Matter message, in order; nil drops them (:316-322).
+//     Matter message, in order (:330-336); nil drops them.
 //   - The end of the C2 subscription closes the session and drops the
-//     connection (:81-84, :461-475); so does the session's own close — a
-//     missed acknowledgement, a protocol violation (:312-313). A dropped
-//     connection closes the session (:195-213).
+//     connection (:93-96, :481-495); so does the session's own close — a
+//     missed acknowledgement, a protocol violation (:326-327). A dropped
+//     connection closes the session (:208-226).
 //
 // A refused write or subscription is logged: the platform has answered
 // the central's GATT operation already (matter.js answers a refused write
-// with RESULT_UNLIKELY_ERROR, :51-57, which a platform that delivers C1
+// with RESULT_UNLIKELY_ERROR, :63-69, which a platform that delivers C1
 // over a socket cannot). opts paces the timer and the session and names
 // the logger.
 func Accept(c GATTConnection, open func(conn *Conn) (handle func(msg []byte)), opts Options) error {
@@ -114,7 +113,7 @@ func Accept(c GATTConnection, open func(conn *Conn) (handle func(msg []byte)), o
 }
 
 // gattServer is one connection's BTP server — the per-connection state of
-// matter.js BlenoBleServer (:136-157).
+// matter.js BlenoBleServer (:148-169 at effbe2151).
 type gattServer struct {
 	c     GATTConnection
 	open  func(conn *Conn) (handle func(msg []byte))
@@ -195,12 +194,12 @@ func (s *gattServer) closeFor(r CloseReason) {
 }
 
 // isHandshakeRequest is matter.js's test for a handshake request on C1:
-// the first two bytes and the length (:256).
+// the first two bytes and the length (:269).
 func isHandshakeRequest(data []byte) bool {
 	return len(data) == 9 && data[0] == 0x65 && data[1] == 0x6c
 }
 
-// handleC1Write is handleC1WriteRequest (:251-277).
+// handleC1Write is handleC1WriteRequest (:264-290).
 func (s *gattServer) handleC1Write(data []byte) {
 	data = append([]byte(nil), data...)
 	s.mu.Lock()
@@ -214,8 +213,8 @@ func (s *gattServer) handleC1Write(data []byte) {
 	if isHandshakeRequest(data) {
 		// A handshake request is kept until the subscription; one that
 		// arrives on an open session is kept too, as matter.js does (its
-		// TODO at :264). Neither starts the timer: the bound counts from
-		// the accept (matter.js restarts its timer here, :258).
+		// TODO at :277). Neither starts the timer: the bound counts from
+		// the accept (matter.js restarts its timer here, :271).
 		s.handshake = data
 		s.mu.Unlock()
 		s.log.Debug("matter.btp.handshake_request", slog.String("peer", s.c.Remote()))
@@ -238,7 +237,7 @@ func (s *gattServer) handleC1Write(data []byte) {
 	}
 }
 
-// handleC2Subscribe is handleC2SubscribeRequest (:288-327). A kept
+// handleC2Subscribe is handleC2SubscribeRequest (:301-347). A kept
 // handshake request that opens no session drops the connection.
 func (s *gattServer) handleC2Subscribe(attMTU int) {
 	ok, opened := s.subscribe(attMTU)
@@ -278,7 +277,7 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 	handshake := s.handshake
 	s.subscribing = true
 	s.mu.Unlock()
-	// matter.js takes min(Bleno.mtu - 3, maxValueSize) (:300): the ATT_MTU
+	// matter.js takes min(Bleno.mtu - 3, maxValueSize) (:314): the ATT_MTU
 	// less the ATT header is both.
 	session, err := NewPeripheral(attMTU-3, handshake, Callbacks{
 		Write:      s.indicate,
@@ -304,13 +303,12 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 	if err != nil {
 		// No session: the connection goes, and the accept timer with it
 		// (review II, R2-P1-dr-req-03). matter.js stops its timer before
-		// the session is created (BlenoBleServer.ts:297, :299 at
-		// db91886c). A request that names no supported version is
-		// disconnected there too (BtpSessionHandler.ts:106-108); one
-		// whose version nibbles are all zero fails in the decode before
-		// that (BtpCodec.ts:219-222, called at BtpSessionHandler.ts:95),
-		// is only logged (BlenoBleServer.ts:76-78) and keeps the
-		// connection with no timer left.
+		// the session is created (BlenoBleServer.ts:310, :313 at
+		// effbe2151) and closes on a protocol error only (:338-343): a
+		// request without a supported version (BtpSessionHandler.ts:113-116)
+		// or with version nibbles all zero (BtpCodec.ts:219-222). A
+		// handshake response it fails to write leaves the connection
+		// there, with no timer.
 		s.log.Warn("matter.btp.session_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
 		var pe *ProtocolError
 		if errors.As(err, &pe) && strings.HasPrefix(pe.Message, "No supported BTP version") {
@@ -332,18 +330,18 @@ func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
 	}
 	// A close the session starts itself (the acknowledgement timeout, a
 	// protocol violation) drops the connection through its Disconnect
-	// callback (:313, :326).
+	// callback (BlenoBleServer.ts:327, :346).
 	return true, opened
 }
 
-// handleC2Unsubscribe is the C2 unsubscribe: the server closes (:81-84).
+// handleC2Unsubscribe is the C2 unsubscribe: the server closes (:93-96).
 func (s *gattServer) handleC2Unsubscribe() {
 	s.log.Debug("matter.btp.c2_unsubscribe", slog.String("peer", s.c.Remote()))
 	s.closeFor(CloseCentralUnsubscribed)
 }
 
 // indicate is the session's write callback: an indication on C2 that
-// completes with the central's confirmation (:304-310). A connection gone
+// completes with the central's confirmation (:318-324). A connection gone
 // meanwhile is ErrDisconnected, which ends the session without an error.
 func (s *gattServer) indicate(packet []byte) error {
 	if err := s.c.Indicate(s.ctx, packet); err != nil {
@@ -361,7 +359,7 @@ func (s *gattServer) indicate(packet []byte) error {
 }
 
 // deliver hands one reassembled Matter message to the receiver open
-// returned (:316-322).
+// returned (:330-336).
 func (s *gattServer) deliver(msg []byte) error {
 	s.mu.Lock()
 	handle := s.handle
@@ -390,7 +388,7 @@ func (s *gattServer) disconnect() error {
 	return nil
 }
 
-// close is BlenoBleServer.close (:461-475): once, the timer stopped, the
+// close is BlenoBleServer.close (:481-495): once, the timer stopped, the
 // connection dropped, the session closed.
 func (s *gattServer) close() {
 	s.mu.Lock()
@@ -421,7 +419,7 @@ func (s *gattServer) close() {
 }
 
 // watch closes the session when the connection drops — the platform's
-// disconnect event (:195-213) — and ends the wait of an indication.
+// disconnect event (:208-226) — and ends the wait of an indication.
 func (s *gattServer) watch() {
 	<-s.c.Disconnected()
 	s.cancel()
@@ -441,8 +439,8 @@ func (s *gattServer) watch() {
 }
 
 // startTimerLocked starts the handshake timer at the accept ([Accept];
-// matter.js starts it at each handshake request, :258): when it fires
-// before the subscription, the connection is dropped (:413-416).
+// matter.js starts it at each handshake request, :271): when it fires
+// before the subscription, the connection is dropped (:433-436).
 func (s *gattServer) startTimerLocked() {
 	s.stopTimerLocked()
 	gen := s.timerGen
@@ -463,7 +461,7 @@ func (s *gattServer) startTimerLocked() {
 	})
 }
 
-// stopTimerLocked stops the handshake timer (:297, :467).
+// stopTimerLocked stops the handshake timer (:310, :487).
 func (s *gattServer) stopTimerLocked() {
 	if s.timer != nil {
 		s.timer.Stop()

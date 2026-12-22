@@ -29,9 +29,9 @@ import (
 // [OTAUpdateAttempts] it came from, which its owner, the [OTAUpdateManager],
 // calls under its own lock. The provider holds the attempt of its query and
 // calls only Touch, OnEnd and the getters, as matter.js's provider does
-// (OtaSoftwareUpdateProviderServer.ts:281, :286-289, :296 at db91886c); a
-// small lock of the attempt's own keeps those calls, which arrive on BDX
-// goroutines, from racing the owner's.
+// (OtaSoftwareUpdateProviderServer.ts:285, :288-297, :300-303 at
+// effbe2151); a small lock of the attempt's own keeps those calls, which
+// arrive on BDX goroutines, from racing the owner's.
 //
 // An attempt comes from [OTAUpdateAttempts.Begin]. The zero value is an
 // attempt of no requestor that never begins: its getters answer zero

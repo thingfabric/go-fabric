@@ -414,7 +414,7 @@ func TestAccessControl_CASESubjectCATVersionZeroRejected(t *testing.T) {
 // prefix + type suffix 0xFC00..0xFFFE; a DeviceType needs a type suffix
 // 0x0000..0xBFFF. Mirrors matter.js
 // packages/node/src/behaviors/access-control/AccessControlServer.ts:254-265 at effbe2151
-// (ClusterId.isValid / DeviceTypeId.isValid). Matter §7.10 / §7.19.2.29.
+// (ClusterId.isValid / DeviceTypeId.isValid). Matter §7.21.2.2 / §7.19.2.29.
 func TestAccessControl_TargetClusterAndDeviceTypeValidity(t *testing.T) {
 	t.Parallel()
 
@@ -695,7 +695,7 @@ func TestAccessControl_ACLWrite_FabricFromContext(t *testing.T) {
 		t.Fatalf("persisted entries = %d, want 1", len(store.lastWriteEntries))
 	}
 	if got := store.lastWriteEntries[0].FabricIndex; got != sessionFabric {
-		t.Errorf("persisted entry FabricIndex = %d, want %d (server stamps caller fabric per §9.10.5.3)", got, sessionFabric)
+		t.Errorf("persisted entry FabricIndex = %d, want %d (server stamps caller fabric per §7.5.2)", got, sessionFabric)
 	}
 }
 

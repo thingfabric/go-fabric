@@ -57,7 +57,7 @@ func (r *Subscriptions) Register(mgr *exchange.Manager) {
 //     deadline restarts (:146-149).
 //
 // The chunks are acknowledged as readDataReports does
-// (readDataReports, InteractionMessenger.ts:1025-1062).
+// (readDataReports, InteractionMessenger.ts:1038-1075).
 func (r *Subscriptions) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	m := &messenger{x: x, maxReport: r.maxReport}
 	ctx := r.readingCtx
@@ -90,8 +90,8 @@ func (r *Subscriptions) sendStatus(ctx context.Context, m *messenger, status con
 	}
 }
 
-// handleReport is ClientSubscriptionHandler.#handleExchange (:62-160 at
-// db91886c).
+// handleReport is ClientSubscriptionHandler.#handleExchange
+// (ClientSubscriptionHandler.ts:62-160 at effbe2151).
 //
 // An interrupted report — our status the peer never acknowledged, or a
 // continuation chunk it never sent — is handed to the subscription once

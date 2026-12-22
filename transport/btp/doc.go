@@ -17,14 +17,14 @@
 // roles). The central role is what the commissioner uses
 // (controller/ble); the peripheral role is the node's, served on a GATT
 // connection by [Accept] — matter.js's BlenoBleServer
-// (packages/nodejs-ble/src/BlenoBleServer.ts at db91886c) without its
+// (packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151) without its
 // platform, so every BLE platform and the tests' in-memory radio share
 // it.
 //
 // A BTP session is a reliable channel: Matter's MRP does not run over
 // it. matter.js's BleChannel declares `isReliable = true`
 // (packages/protocol/src/ble/Ble.ts:38) and a session on a reliable
-// channel does not use MRP (packages/protocol/src/session/Session.ts:355-356,
+// channel does not use MRP (packages/protocol/src/session/Session.ts:368-370 at effbe2151,
 // `usesMrp = supportsMRP && !channel?.isReliable`). [Conn] therefore
 // reports [Conn.Reliable] true, as transport/tcp does.
 //

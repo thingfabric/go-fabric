@@ -16,8 +16,8 @@ import (
 )
 
 // The goodbye scope and the goodbye retry, ported by meaning from matter.js
-// at db91886c (#4844): the describe "Goodbye" of packages/protocol/test/
-// mdns/MdnsServerTest.ts (:1663-2640), the retry cases of
+// at effbe2151 (#4844): the describe "Goodbye" of packages/protocol/test/
+// mdns/MdnsServerTest.ts (:1715-2692), the retry cases of
 // MdnsServerTransportTest.ts (:215-541) and the goodbye-scope cases of
 // MdnsTest.ts (:911-952, :998-1044). The fake wire stands in for the UDP transport;
 // its failure rule is the test network's failing multicast (reachFailed) and

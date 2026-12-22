@@ -24,8 +24,8 @@ import (
 // "directly to storage" is saved to the store and taken in with
 // ReloadNetworks — this server serves its table, chip reads the storage
 // on every read (ThreadNetworkDirectoryCluster.cpp:153-183). The
-// migration case (:514) tests chip's SafeAttributePersistenceProvider
-// migration, a storage format this module never had, and is left out.
+// migration case (TestThreadNetworkDirectoryCluster.cpp:514 at 6170af84) tests chip's
+// SafeAttributePersistenceProvider migration, a storage format this module never had, and is left out.
 
 // tlvSuffix is every sub-TLV of chip's kDataset1 after the Extended PAN
 // ID: Mesh-Local Prefix, Network Key, "OpenThread-5938", PAN ID 0x5938,

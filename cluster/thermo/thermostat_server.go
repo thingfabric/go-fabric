@@ -13,7 +13,7 @@
 // and ThermostatRunningState. MatterScheduleConfiguration (the device's
 // week programs, the active one, SetActiveScheduleRequest and the atomic
 // write of Schedules) follows matter.js, which serves it released since
-// #5044 (no forward gate at db91886c), with a [tdef.SchedulePort]
+// #5044 (no forward gate at effbe2151), with a [tdef.SchedulePort]
 // (schedules.go); and ThermostatSuggestions (the presets a
 // controller suggests for a span of time, the one the thermostat follows)
 // after matter.js's ThermostatSuggestions (the server reconciled onto it,
@@ -75,12 +75,12 @@ import (
 // serves it released (no forward gate in ThermostatServer.ts's initialize,
 // :253, at effbe2151; schedules.go). The Events feature's events are served
 // as matter.js implements them behind its thermostat-events forward gate
-// (:264-268; #setupEvents :2078, called at :368, the events emitted at
-// :2086-2164 and :2238; events.go; the BD-chip-Thermostat-Events row,
+// (:262-266; #setupEvents :2070, called at :366, the events emitted at
+// :2078-2156 and :2230; events.go; the BD-chip-Thermostat-Events row,
 // ahead.go), and ThermostatSuggestions as matter.js serves it
-// (#setupSuggestions, :2253, called at :367; suggestions.go).
+// (#setupSuggestions, :2245, called at :365; suggestions.go).
 // ScheduleConfiguration (removed from the specification, refused,
-// :256-260) and Setback (deprecated, refused, :261-263) are not.
+// :254-258) and Setback (deprecated, refused, :259-261) are not.
 const servedFeatures = tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeatureLocalTemperatureNotExposed |
 	tdef.FeatureOccupancy | tdef.FeaturePresets | tdef.FeatureMatterScheduleConfiguration | tdef.FeatureEvents | tdef.FeatureThermostatSuggestions
 
@@ -199,7 +199,7 @@ type ThermostatConfig struct {
 	// TemperatureSetpointHoldDuration, null, as matter.js initialises it
 	// (ThermostatServer.ts:851-855 at effbe2151) — stored as written, with no
 	// hold timer. SetpointHoldExpiryTimestamp is not served (matter.js
-	// leaves it unset, :866-873). A controller's write of the hold reaches
+	// leaves it unset, :858-866). A controller's write of the hold reaches
 	// the [Sink]; the device's own change comes back through
 	// [ThermostatServer.SetTemperatureSetpointHold].
 	TemperatureSetpointHold *tdef.TemperatureSetpointHoldEnum
@@ -280,8 +280,8 @@ type ThermostatConfig struct {
 // nothing is stored. It is the Go form of a matter.js host refusing by
 // throwing in occupied*Setpoint$Changing / systemMode$Changing: the
 // validation runs before the state changes
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:1076-1085,
-// :1096 at db91886c). For comparison, onoff's Sink answers every
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068-1077,
+// :1088 at effbe2151). For comparison, onoff's Sink answers every
 // error, a status error included, with FAILURE.
 //
 // With [ThermostatConfig.TemperatureSetpointHold] a write of
@@ -332,7 +332,7 @@ type Sink interface {
 	// wrote — and the companions are what the reconcile moves besides it. A SetpointRaiseLower makes one call: in Both
 	// mode on a HEAT+COOL thermostat the cooling setpoint is the primary
 	// and the heating setpoint its companion (matter.js assigns cooling
-	// first, ThermostatServer.ts:440-441 at db91886c); when only one of them moves it
+	// first, ThermostatServer.ts:437-438 at effbe2151); when only one of them moves it
 	// travels alone, and a single-mode command moves one with no
 	// companions.
 	//
@@ -401,7 +401,7 @@ type ThermostatServer struct {
 	inst        *specserver.Elements
 	sink        Sink
 
-	localTemp      *int16 // nullable per Matter §4.3.6.1
+	localTemp      *int16 // nullable per Matter §4.3.11.2
 	localTempCalib int16
 
 	// HEAT-gated state
@@ -779,7 +779,7 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 // LocalTemperatureNotExposed (:990-993; the guard :991), a null
 // measurement setting the attribute null (:992) and leaving the internal
 // value (:997). The internal value that
-// handler keeps beside the attribute (:1004-1008) feeds matter.js's
+// handler keeps beside the attribute (:996-1000) feeds matter.js's
 // automatic mode handling, which this server does not implement, so the
 // server keeps none apart from the attribute.
 //
@@ -1291,7 +1291,7 @@ func (s *ThermostatServer) writePresets(ctx context.Context, v any) error {
 // derives or which forbid nothing the enum allows.
 //
 // With a [Sink] the mode goes to the host first (matter.js
-// systemMode$Changing, ThermostatServer.ts:1096 at db91886c, runs before
+// systemMode$Changing, ThermostatServer.ts:1088 at effbe2151, runs before
 // the state changes); a refusal stores nothing. The Sink runs without
 // s.mu; once it consented the mode is stored over whatever
 // [ThermostatServer.SetSystemMode] stored meanwhile. The caller holds
@@ -1569,12 +1569,12 @@ func absInt(x int) int {
 }
 
 // handleSetpointRaiseLower implements the SetpointRaiseLower command per
-// matter.js ThermostatServer.ts:setpointRaiseLower (lines 409-495 at
-// db91886c).
+// matter.js ThermostatServer.ts:setpointRaiseLower (:406-492 at
+// effbe2151).
 // mode=Heat without HEAT feature → InvalidCommand; mode=Cool without COOL
 // feature → InvalidCommand; otherwise apply amount*10 delta, clamped to
 // limits; Heat or Cool on an AUTO thermostat moves the other setpoint to
-// keep the deadband, InvalidCommand when it cannot (:450-490).
+// keep the deadband, InvalidCommand when it cannot (:447-489).
 //
 // Mode values are SetpointRaiseLowerModeEnum
 // (thermostat-cluster.element.ts:518-521 at effbe2151): Heat 0x0, Cool 0x1, Both 0x2 —
@@ -1597,7 +1597,8 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	}
 	mode, amount := req.Mode, req.Amount
 
-	// matter.js ThermostatServer.ts:189-198: reject Heat/Cool modes when feature absent.
+	// matter.js ThermostatServer.ts:407-416 at effbe2151: reject Heat/Cool
+	// modes when feature absent.
 	switch mode {
 	case tdef.SetpointRaiseLowerModeHeat:
 		if s.features&tdef.FeatureHeating == 0 {
@@ -1630,9 +1631,9 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 	prevHeat, prevCool := occupHeat, occupCool
 
 	// amount is in 0.1°C steps in the command; setpoints are in 0.01°C units.
-	// matter.js ThermostatServer.ts:200: amount *= 10. The sums run in int
+	// matter.js ThermostatServer.ts:418 at effbe2151: amount *= 10. The sums run in int
 	// and are narrowed after the clamp, as matter.js computes in numbers
-	// and crops (cropValueRange, :1319-1329 at db91886c): an int16 sum near
+	// and crops (cropValueRange, :1311-1321): an int16 sum near
 	// the top wrapped and the clamp then snapped it to the minimum
 	// (W3-clua1-04).
 	delta := int(amount) * 10
@@ -1666,7 +1667,7 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 			// setpoint's overshoot past its limit, then subtract the more
 			// limiting overshoot from BOTH setpoints so their spacing is
 			// kept. Clamping each independently would skew the deadband.
-			// matter.js ThermostatServer.ts:203-220.
+			// matter.js ThermostatServer.ts:421-438 at effbe2151.
 			desiredCool := int(occupCool) + delta
 			coolLimit := desiredCool - int(clampCool(desiredCool))
 			desiredHeat := int(occupHeat) + delta
@@ -1723,11 +1724,13 @@ func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields 
 
 // applyRaiseLower hands what SetpointRaiseLower moves to the Sink in one
 // call — the cooling setpoint as the primary and the heating setpoint as
-// its companion when both move, matter.js's order (ThermostatServer.ts:440-441,
-// :443, :445, :468, :490 at db91886c), the one that moves alone otherwise —
-// and stores once the call succeeded. A setpoint that does not move is no
-// change (Datasource.ts:1692-1697, :1399-1409 at effbe2151): when neither moves, the Sink is
-// not called. prevHeat / prevCool are the setpoints the command read.
+// its companion when both move, matter.js's order in Both mode
+// (ThermostatServer.ts:437-438 at effbe2151; in Cool and Heat mode it
+// assigns the setpoint the deadband moves first, :457, :465, :479, :487),
+// the one that moves alone otherwise — and stores once the call succeeded.
+// A setpoint that does not move is no change (Datasource.ts:1692-1697,
+// :1399-1409 at effbe2151): when neither moves, the Sink is not called.
+// prevHeat / prevCool are the setpoints the command read.
 //
 // The Sink runs without s.mu. Once it consented, what the command moved is
 // stored as the Sink saw it, over whatever an inbound setter stored for it

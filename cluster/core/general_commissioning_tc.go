@@ -25,7 +25,7 @@ import (
 // no terms-and-conditions logic (`class GeneralCommissioningServer`,
 // GeneralCommissioningServer.ts:32 at effbe2151, 289 lines). The behaviour
 // is connectedhomeip's, `src/app/clusters/general-commissioning-server/
-// GeneralCommissioningCluster.cpp` at 6170af84 with its
+// GeneralCommissioningCluster.cpp` at 043d5633 with its
 // TermsAndConditionsProvider (`src/app/server/TermsAndConditionsProvider.h`,
 // `DefaultTermsAndConditionsProvider.cpp`):
 //
@@ -38,12 +38,12 @@ import (
 //     RequiredTCNotAccepted) before it records the acceptance
 //     (HandleSetTCAcknowledgements :617-650); the acceptance is tentative
 //     while the fail-safe is armed and committed at CommissioningComplete,
-//     committed at once otherwise (:663-672, DefaultTermsAndConditionsProvider
+//     committed at once otherwise (:662-669, DefaultTermsAndConditionsProvider
 //     CommitAcceptance :153-164);
 //   - CommissioningComplete refuses without an acceptance
 //     (TCAcknowledgementsNotReceived), with one below the version
 //     (TCMinVersionNotMet) or missing a bit (RequiredTCNotAccepted)
-//     (:476-510), then commits a tentative one (:512-525);
+//     (:476-510), then commits a tentative one (:512-526);
 //   - a fail-safe that expires reverts a tentative acceptance
 //     (OnPlatformEventHandler :149-157, RevertAcceptance :243-246);
 //   - the last fabric's removal resets the acceptance (OnFabricRemoved

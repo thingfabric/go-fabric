@@ -257,13 +257,14 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 		}
 		// TagList (Matter 1.4 §9.5.6.5) is conformance "TAGLIST" —
 		// only present when the TAGLIST feature bit is set in the
-		// FeatureMap. We advertise FeatureMap=0 (no TAGLIST), so the
-		// attribute MUST be reported as unsupported. Returning a
+		// FeatureMap. Without [Descriptor.EnableTagList] FeatureMap is 0
+		// and the attribute is reported as unsupported. Returning a
 		// generic `[]datatype.ClusterID{}` here makes Apple's iOS Matter SDK
 		// reject the whole Descriptor cluster (Apple does not yet
 		// ship a `semtag` struct schema) and HAP-Service-Build
-		// aborts with HAPErrorDomain Code=14. matter.js / chip-tool
-		// tolerate the absence; re-enable when we surface tags.
+		// aborts with HAPErrorDomain Code=14. chip lists TagList only
+		// when the endpoint has tags (DescriptorCluster.cpp:197-198 at
+		// 043d5633).
 		return nil, false
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return d.def().ReadGlobal(attrID)

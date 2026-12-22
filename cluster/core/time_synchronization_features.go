@@ -40,9 +40,10 @@ import (
 // handlers (:1141-1278) with the setters they call (:573-832) and the
 // state updates LocalTime runs (:877-1010), and the fabric removal
 // (:1023-1031). The node's UTC is an offset over the server's clock: chip's
-// SetUTCTime sets the system clock (:74-86, :856-872); this server sets
-// the offset, and so do the trusted-time-source client and the NTP
-// fallback (:379-569, time_synchronization_client.go).
+// SetUTCTime sets the system clock (TimeSynchronizationCluster.cpp:74-86,
+// :858-875); this server sets the offset, and so do the
+// trusted-time-source client and the NTP fallback
+// (TimeSynchronizationCluster.cpp:379-571, time_synchronization_client.go).
 
 // TimeSynchronizationConfig selects the features a [TimeSynchronization]
 // serves and what each needs of the host.
@@ -64,7 +65,7 @@ type TimeSynchronizationConfig struct {
 	// named, true when it has them; SetTimeZoneResponse then states that
 	// no DSTOffset is required and the offsets are stored. chip's
 	// Delegate::HandleUpdateDSTOffset (TimeSynchronizationCluster.cpp:
-	// 1191-1199); nil knows none. ctx is the SetTimeZone command's, with
+	// 1194-1202 at 043d5633); nil knows none. ctx is the SetTimeZone command's, with
 	// its cancellation.
 	DSTOffsetsFor func(ctx context.Context, name string) ([]timesyncdef.DSTOffsetStruct, bool)
 	// SupportsDNSResolve is the SupportsDNSResolve attribute (NTPC): the
@@ -83,7 +84,7 @@ type TimeSynchronizationConfig struct {
 	// TimeSource and Granularity the node serves for it until SetUTCTime,
 	// the trusted time source or the NTP fallback set the node's UTC.
 	// connectedhomeip's Delegate::UpdateTimeFromPlatformSource
-	// (time-synchronization-delegate.h:68-84). NoTimeGranularity says the
+	// (time-synchronization-delegate.h:68-86 at 043d5633). NoTimeGranularity says the
 	// host clock is no source: UTCTime is null and the node asks the
 	// trusted time source (TSC), then the default NTP server (NTPC), at
 	// Start and whenever a trusted time source is set. nil is chip's
@@ -108,7 +109,7 @@ type TimeSynchronizationConfig struct {
 // The list capacities chip configures (CHIPConfig.h:1683, :1696 at
 // 043d5633, CHIP_CONFIG_TIME_ZONE_LIST_MAX_SIZE and
 // CHIP_CONFIG_DST_OFFSET_LIST_MAX_SIZE) and the bounds the handlers hold
-// (TimeSynchronizationCluster.cpp:660, :680, TimeSyncDataProvider.h:37;
+// (TimeSynchronizationCluster.cpp:660, :682, TimeSyncDataProvider.h:37;
 // DefaultNTP's "max 128").
 const (
 	timeZoneListMaxSize  = 2
@@ -391,7 +392,7 @@ func (t *TimeSynchronization) updateDSTOffsetStateLocked(ctx context.Context, p 
 			return timeStateInvalid
 		}
 		previous := cur.Offset
-		cur.Offset = 0 // not stored, as chip keeps it in memory (:991)
+		cur.Offset = 0 // not stored, as chip keeps it in memory (:995)
 		if previous == 0 {
 			return timeStateStopped
 		}
@@ -819,7 +820,7 @@ func (t *TimeSynchronization) handleSetTrustedTimeSource(ctx context.Context, fi
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "TrustedTimeSource"), slog.String("reason", err.Error()))
 	}
 	t.flush(ctx, contract.OriginFrom(ctx), &p)
-	t.requestTime() // :584-587
+	t.requestTime() // :586-589
 	return nil
 }
 
@@ -863,7 +864,7 @@ func (t *TimeSynchronization) MatterDropFabric(ctx context.Context, fabricIndex 
 		t.emit(ctx, timesyncdef.EventMissingTrustedTimeSource, timesyncdef.MissingTrustedTimeSourceEvent{})
 	})
 	t.flush(ctx, contract.OriginHostSet, &p)
-	t.requestTime() // SetTrustedTimeSource, :584-587
+	t.requestTime() // SetTrustedTimeSource, :586-589
 	return err
 }
 
@@ -1119,7 +1120,7 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 		return err
 	}
 	// Stored first, served once stored: chip stores the address and holds
-	// no copy (TimeSynchronizationCluster.cpp:602-607 at 043d5633), so a
+	// no copy (TimeSynchronizationCluster.cpp:597-608 at 043d5633), so a
 	// refused store leaves the previous address served (review II,
 	// R2-P6-store-1207).
 	var p pending
@@ -1197,17 +1198,17 @@ func (t *TimeSynchronization) DefaultNTP() (string, bool) {
 // or a time SetUTCTime refuses is TimeNotAccepted; otherwise the node's
 // UTC is set with the request's granularity and TimeSource Admin — not
 // the request's time source (:1130-1134) — and the answer is SUCCESS.
-// chip sets the system clock (:856-872); here the offset over the
+// chip sets the system clock (:858-875); here the offset over the
 // server's clock.
 func (t *TimeSynchronization) handleSetUTCTime(ctx context.Context, fields any) error {
 	req, ok := requestFields[timesyncdef.SetUtcTimeRequest](fields)
 	if !ok {
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime carried %T", fields)
 	}
-	if req.Granularity > timesyncdef.GranularityMicrosecondsGranularity { // :1119-1122
+	if req.Granularity > timesyncdef.GranularityMicrosecondsGranularity { // :1121-1124
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime granularity %d", req.Granularity)
 	}
-	if ts := req.TimeSource; ts != nil && *ts > timesyncdef.TimeSourceGnss { // :1126-1129
+	if ts := req.TimeSource; ts != nil && *ts > timesyncdef.TimeSourceGnss { // :1125-1128
 		return spec.Errorf(contract.StatusInvalidCommand, "core: SetUTCTime time source %d", *ts)
 	}
 	var p pending

@@ -6,11 +6,12 @@
 // thermostat_suggestions_parity_matterjs_test.go) does not hold: chip's
 // unit test TestSuggestionsAttributesAndAddRemoveCommands
 // (src/app/clusters/thermostat-server/tests/TestThermostatSuggestionsAndHold.cpp:161-242
-// at 6170af84) — a 17-byte handle, a lifetime above 1440 minutes and the
-// change notifications of the commands — and the certification case
-// src/python_testing/TC_TSTAT_4_3.py, which the chip-tool harness runs
-// against the reference daemon; its steps here pin the server's answers
-// at the API. Kept because neither appears in the matter.js port.
+// at 043d5633) — a lifetime above 1440 minutes and the change
+// notifications of the commands, and besides it chip's refusal of a
+// 17-byte handle — and the certification case
+// src/python_testing/TC_TSTAT_4_3.py at 043d5633, which the chip-tool
+// harness runs against the reference daemon; its steps here pin the
+// server's answers at the API. Kept because neither appears in the matter.js port.
 package thermo_test
 
 import (
@@ -186,7 +187,7 @@ func TestChipSuggestionsTC_TSTAT_4_3(t *testing.T) { //nolint:funlen // one case
 	if cur, ok := readCurrent(t, srv); !ok || cur.UniqueId != id {
 		t.Errorf("step 7a: CurrentThermostatSuggestion %+v, %v; want id %d", cur, ok, id)
 	}
-	// The commented asserts of step 7a (TC_TSTAT_4_3.py:368-375): OngoingHold,
+	// The commented asserts of step 7a (TC_TSTAT_4_3.py:367-374): OngoingHold,
 	// and the active preset not the suggestion's.
 	if r := readReason(t, srv); r == nil || *r != uint16(tdef.ThermostatSuggestionNotFollowingReasonOngoingHold) {
 		t.Errorf("step 7a: ThermostatSuggestionNotFollowingReason %v, want OngoingHold", r)

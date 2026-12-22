@@ -63,7 +63,7 @@ type AccessControl struct {
 	mu sync.RWMutex
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped after every successful ACL replace so subscribers
+	// §7.10.3. Bumped after every successful ACL replace so subscribers
 	// can detect changes. Satisfies [contract.ClusterDataVersion].
 	dataVersion contract.DataVersionTracker
 
@@ -214,13 +214,13 @@ const (
 	accessControlTargetsPerEntry       uint16 = 4
 	accessControlEntriesPerFabricLimit uint16 = 4
 
-	// accessControlEventEntryChanged is the Matter §9.10.7.1 event
+	// accessControlEventEntryChanged is the Matter §9.10.9.1 event
 	// (id 0x0, priority Info) emitted after every ACL mutation. Mirrors
-	// matter.js packages/model/src/standard/elements/access-control.element.ts:62.
+	// matter.js packages/model/src/standard/elements/access-control.element.ts:73 at effbe2151.
 	accessControlEventEntryChanged datatype.EventID = 0x0000
-	// accessControlEventExtensionChanged is the Matter §9.10.7.2 event
-	// (id 0x1, conformance EXTS). chip emits this event per spec §9.10.7
-	// and matter.js element.ts:77-88 lists it as conformance "EXTS".
+	// accessControlEventExtensionChanged is the Matter §9.10.9.2 event
+	// (id 0x1, conformance EXTS). chip emits this event per spec §9.10.9.2
+	// and matter.js access-control.element.ts:88 at effbe2151 lists it as conformance "EXTS".
 	// Emitted from the Extension write path alongside the DataVersion
 	// bump, mirroring how accessControlEventEntryChanged rides the ACL
 	// write.
@@ -238,7 +238,7 @@ const (
 )
 
 // AccessControlEntryChangedEvent is the payload for event 0x0000 on
-// cluster 0x001F. Mirrors Matter §9.10.7.1 and matter.js
+// cluster 0x001F. Mirrors Matter §9.10.9.1 and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:72-85 at effbe2151.
 // Priority: Info (MatterEventPriorityInfo).
 //
@@ -256,7 +256,7 @@ type AccessControlEntryChangedEvent struct {
 }
 
 // AccessControlExtensionChangedEvent is the payload for event 0x0001
-// on cluster 0x001F. Mirrors Matter §9.10.7.2 and matter.js
+// on cluster 0x001F. Mirrors Matter §9.10.9.2 and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
 // (same field set as AccessControlEntryChanged, but LatestValue is an
 // AccessControlExtensionStruct). Priority: Info
@@ -659,7 +659,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 }
 
 // readScoped is MatterRead's read by its reader.
-// AccessControl.ACL is a fabric-scoped attribute per Matter §9.10.5.3
+// AccessControl.ACL is a fabric-scoped attribute per Matter §9.10.6.3
 // — every entry carries a FabricIndex and the wire MUST return only
 // entries for the requesting fabric when FabricFiltered=true. Apple
 // Home reads ACL on the CASE session immediately after Subscribe-
@@ -976,10 +976,11 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	//   6. CASE-AuthMode: each non-zero subject must be a valid CASE
 	//      NodeID (operational range) or CASE Auth Tag.
 	//      Mirrors chip AccessControl.cpp:736 at 043d5633 IsValidCaseNodeId check.
-	//   7. Group-AuthMode: each subject must be a valid Group NodeID
-	//      (0xFFFF_FFFF_FFFF_FF00 .. 0xFFFF_FFFF_FFFF_FFFF range).
-	//      Mirrors chip AccessControl.cpp:736 at 043d5633 IsValidGroupNodeId check.
-	//   8. Target ClusterId must be ≤ 0xFFFF_FFFF (Matter §7.18.2.4).
+	//   7. Group-AuthMode: each subject must be a group id
+	//      (0x0001 .. 0xFFFF). Mirrors chip AccessControl.cpp:736 at
+	//      043d5633, where IsValidGroupNodeId checks the id chip wraps
+	//      into a group node id.
+	//   8. Target ClusterId must be ≤ 0xFFFF_FFFF (Matter §7.19.2.30).
 	//      Mirrors chip AccessControl.cpp:747 at 043d5633 IsValidClusterId.
 	//   9. Target EndpointId must be ≤ 0xFFFE (0xFFFF is wildcard/invalid).
 	//      Mirrors chip AccessControl.cpp:748 at 043d5633 IsValidEndpointId.
@@ -994,10 +995,10 @@ func (a *AccessControl) validateACLEntries(entries []store.ACLEntry) error {
 	// per-fabric limit — the FabricIndex a client puts on the wire is
 	// raw input, not a scope. matter.js reaches the same count through
 	// its fabric-scoped write machinery, which has already stamped the
-	// accessing fabric before AccessControlServer.ts:178-181 at db91886c filters on
-	// it; counting the client's own value here instead let a list of
-	// entries tagged with a foreign index pass the limit and then be
-	// stored, all of them, on the writer's fabric.
+	// accessing fabric before AccessControlServer.ts:178-181 at effbe2151
+	// filters on it; counting the client's own value here instead would
+	// let a list of entries tagged with a foreign index pass the limit and
+	// then be stored, all of them, on the writer's fabric.
 	if fabricACLs := len(entries); fabricACLs > int(a.entriesPerFabric()) {
 		return spec.Errorf(contract.StatusResourceExhausted, "core: AccessControl.ACL write: resource exhausted: AccessControlEntriesPerFabric=%d > limit=%d", fabricACLs, a.entriesPerFabric())
 	}
@@ -1436,8 +1437,8 @@ func describeAccessControlAttributes(auxiliary bool) []datatype.AttributeID {
 // dispatcher synthesises the global EventList (0xFFFA) attribute
 // correctly for this cluster. Includes AccessControlExtensionChanged
 // (0x0001) per matter.js
-// packages/model/src/standard/elements/access-control.element.ts:77-88
-// and chip's AccessControl cluster server (spec §9.10.7). The Extension
+// packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
+// and chip's AccessControl cluster server (spec §9.10.9.2). The Extension
 // write emits it ([AccessControl.MatterWrite]).
 func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 	events := []datatype.EventID{accessControlEventEntryChanged, accessControlEventExtensionChanged}
@@ -1458,8 +1459,8 @@ func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 // dispatcher synthesises the global EventList (0xFFFA) attribute
 // correctly for this cluster. Includes AccessControlExtensionChanged
 // (0x0001) per matter.js
-// packages/model/src/standard/elements/access-control.element.ts:77-88
-// and chip's AccessControl cluster server (spec §9.10.7). The Extension
+// packages/model/src/standard/elements/access-control.element.ts:87-103 at effbe2151
+// and chip's AccessControl cluster server (spec §9.10.9.2). The Extension
 // write emits it ([AccessControl.MatterWrite]).
 //
 // The description's Reportable returns the attributes that emit reports on
@@ -1468,15 +1469,15 @@ func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 // AddNOC.
 //
 // ReadPrivilege: ACL (0x0000), Extension (0x0001) and AuxiliaryACL
-// require Administer (5) per Matter §9.10.5.3. Mirrors chip
-// src/app/clusters/access-control-server/access-control-server.cpp
-// AttributeReadAclRequired guard, and matter.js
-// packages/model/src/standard/elements/access-control.element.ts
-// access: "administer" on acl + extension attributes.
+// require Administer (5) per Matter §9.10.6. Mirrors chip
+// zzz_generated/app-common/clusters/AccessControl/Metadata.h:24-33 at
+// 043d5633 (kMetadataEntry of Acl and Extension; AuxiliaryACL :66-69), and
+// matter.js packages/model/src/standard/elements/access-control.element.ts:31,35,66
+// at effbe2151 (access "RW F A", "R F A").
 //
 // WritePrivilege: ACL (0x0000) and Extension (0x0001) require Administer (5) per Matter
-// §9.10.5.3 (access "RW … A"). Mirrors matter.js
-// packages/model/src/standard/elements/access-control.element.ts:28,32.
+// §9.10.6 (access "RW … A"). Mirrors matter.js
+// packages/model/src/standard/elements/access-control.element.ts:31,35 at effbe2151.
 func (a *AccessControl) MatterDescribe() contract.ClusterDescription {
 	if a.auxiliaryEnabled() {
 		return accessControlDescriptions[1]
@@ -1563,7 +1564,7 @@ func aclIsValidCASESubject(id uint64) bool {
 // zero vendor prefix (upper 16 bits) and a type suffix (low 16 bits) in
 // 0x0000..0x7FFF; a manufacturer-specific cluster has a non-zero vendor prefix
 // (≤ 0xFFF4) and a type suffix in 0xFC00..0xFFFE. Everything else is invalid.
-// Matter §7.10.
+// Matter §7.21.2.2.
 func aclIsValidClusterID(id datatype.ClusterID) bool {
 	vendorPrefix := id >> 16
 	typeSuffix := id & 0xFFFF
@@ -1591,7 +1592,7 @@ func aclIsValidDeviceTypeID(id datatype.DeviceTypeID) bool {
 
 // aclIsValidGroupSubject reports whether id is valid as a Group-AuthMode ACL
 // subject: a Group ID, 0x0001..0xFFFF. The subject of a Group entry is the
-// group id the message is addressed to (Matter §9.10.5.6), which is also
+// group id the message is addressed to (Matter §9.10.5.7), which is also
 // what a group message's Incoming Subject Descriptor carries. Mirrors
 // matter.js AccessControlServer.ts (#validateAccessControlListChanges:
 // `GroupId(Number(subject)) === GroupId.NO_GROUP_ID` → ConstraintError,
@@ -1747,8 +1748,8 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // AccessControlEntryChanged event, because matter.js emits none for a
 // change without a remote actor
 // (packages/node/src/behaviors/access-control/AccessControlServer.ts:
-// 286-302 at db91886c, #handleAccessControlListChange returns when the
-// context has no session's fabric). No callback runs while the lock is held: the version
+// 286-301 at effbe2151, #handleAccessControlListChange returns when the
+// change has no remote actor's fabric). No callback runs while the lock is held: the version
 // moves after its release.
 func (a *AccessControl) EnsureEntry(ctx context.Context, entry contract.ACLEntry) (added bool, err error) {
 	fabric := entry.FabricIndex

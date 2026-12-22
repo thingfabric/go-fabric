@@ -982,11 +982,11 @@ var reClientWriteChunks = regexp.MustCompile(`msg=matter\.controller\.interactio
 // 512-byte entries, written to UnitTesting.listLongOctetString and read
 // back (isLongListValue, TC-IDM-3.1.test.ts:85, :107-113). matter.js
 // proves the chunking on its TH's log (expectChunkedWrite,
-// tc-idm-3.1-support.ts:158-162); mirrored, the TH is the Go controller
+// tc-idm-3.1-support.ts:119, :158-162); mirrored, the TH is the Go controller
 // and the step's evidence is its own count of WriteRequest messages, at
 // least two (owner decision C-21; the leg's rule for log-proved steps,
 // gocert_test.go). The TS's n/a over a TCP session
-// (chunkedWriteNotApplicable, tc-idm-3.1-support.ts:77-93) is not
+// (chunkedWriteNotApplicable, tc-idm-3.1-support.ts:77-92) is not
 // mirrored: the Go TH's sessions are UDP, and a write that went as one
 // message fails the step.
 func idm31WriteLongList(th *goTH, n *client.Node) error {

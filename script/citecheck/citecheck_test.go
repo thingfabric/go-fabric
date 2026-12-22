@@ -240,7 +240,9 @@ import (
 // re-cited (cert wave U1 F2/F3): 362 (measured by make cite-report).
 // 246 after -moves: citations without a commit followed from the pin they
 // were read at to effbe2151.
-const citecheckDriftRatchet = 246
+// Lower with the reading of the rows -moves left: ranges corrected at the
+// pin, unit by unit.
+const citecheckDriftRatchet = 150
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -443,7 +445,9 @@ const citecheckDriftRatchet = 246
 // effbe2151, moved there. What is left is to be read: a text the lift
 // changed, a line part whose file the sentence leaves open, a sentence
 // comparing commits, a citation recorded as wrong.
-const citecheckOffPinRatchet = 448
+// Lower with that reading. What stays off the pin says where a test port
+// was taken from, compares commits, or waits for a change of the code.
+const citecheckOffPinRatchet = 62
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1276,9 +1280,13 @@ func TestCitecheckChipTree(t *testing.T) {
 // or of the harness image. 21 of the citations now resolved have drifted.
 // 66 / 124 after -moves: ambiguous names written out once per Go file; 618
 // more citations are at the harness commit and so checked.
+// The reading of the rows -moves left lowers the first. The second grows
+// where a citation moved to the harness commit is checked for the first
+// time: each new row was read, and its lines hold the statement although no
+// name of the sentence stands near them.
 const (
-	citecheckChipHardRatchet  = 66
-	citecheckChipDriftRatchet = 124
+	citecheckChipHardRatchet  = 29
+	citecheckChipDriftRatchet = 131
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1316,7 +1324,8 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
-const citecheckBareRatchet = 5090
+// Lower with the reading of the rows -moves left.
+const citecheckBareRatchet = 4989
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

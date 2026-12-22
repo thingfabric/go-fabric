@@ -1354,7 +1354,8 @@ func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {
 // second question: the DefaultOTAProviders write reports the change from
 // OriginControllerWrite, once, and a write of the same list reports
 // nothing and advances no DataVersion (matter.js reacts to
-// defaultOtaProviders$Changed, OtaSoftwareUpdateRequestorServer.ts:188).
+// defaultOtaProviders$Changed, OtaSoftwareUpdateRequestorServer.ts:197 at
+// effbe2151).
 func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

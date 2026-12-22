@@ -276,8 +276,8 @@ func copyUint8(v *uint8) *uint8 {
 //
 // It serves ThermostatSuggestions (cluster/thermo suggestions.go), as
 // matter.js's ThermostatServer serves the feature
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2253-2285 at
-// db91886c, #setupSuggestions): five suggestions of its presets, on the
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
+// effbe2151, #setupSuggestions): five suggestions of its presets, on the
 // host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
 // effbe2151; owner decision 2026-12-20).
 type demoThermostat struct {

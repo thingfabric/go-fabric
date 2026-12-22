@@ -24,9 +24,9 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:471-478
+// TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:551-558
 // stepLogic (current + stepSize * direction) under the transition bounds
-// minLevel..maxLevel (:186-195).
+// minLevel..maxLevel (:190-200), at effbe2151.
 func TestStepLevel(t *testing.T) {
 	t.Parallel()
 	up, down := uint8(lvldef.StepModeUp), uint8(lvldef.StepModeDown)
@@ -42,7 +42,7 @@ func TestStepLevel(t *testing.T) {
 		{254, up, 255, 0, 254}, // no uint8 overflow
 		{200, down, 255, 0, 0}, // no uint8 underflow
 		{100, up, 0, 0, 100},   // a zero step stays
-		{120, 7, 10, 0, 110},   // any mode but Up steps down (`=== Up ? 1 : -1`, :471)
+		{120, 7, 10, 0, 110},   // any mode but Up steps down (`=== Up ? 1 : -1`, :551)
 	} {
 		want := c.want
 		if got := levelcontrol.StepLevel(c.current, c.mode, c.size, c.min); got != want {
@@ -52,7 +52,7 @@ func TestStepLevel(t *testing.T) {
 }
 
 // TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:304 /
-// :291 cropValueRange(level, minLevel, maxLevel).
+// :321 cropValueRange(level, minLevel, maxLevel) at effbe2151.
 func TestCropLevel(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ level, min, want uint8 }{
@@ -66,7 +66,8 @@ func TestCropLevel(t *testing.T) {
 
 // TestTransitionDuration holds TransitionDuration to matter.js
 // moveToLevelLogic (a falsy transition time is at once,
-// LevelControlServer.ts:332-338) in tenths (Transitions.ts:698).
+// LevelControlServer.ts:395-402) in tenths (transitionTimeOf :994-996), at
+// effbe2151.
 func TestTransitionDuration(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -86,8 +87,8 @@ func TestTransitionDuration(t *testing.T) {
 }
 
 // TestMoveTransition holds MoveTransition to matter.js Transitions.ts:628
-// (distance / changePerMs) in tenths, Math.round (:645-647), a zero rate at
-// once (:133).
+// (distance / changePerMs) in tenths, Math.round (:911-913), a zero rate at
+// once (:260), at effbe2151.
 func TestMoveTransition(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -236,8 +237,8 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 
 // TestNativeSourceCommands drives every command through the server and
 // checks the one ramp each becomes. Mirrors matter.js
-// LevelControlServer.ts moveToLevelLogic :326-342, moveLogic :456-473,
-// stepLogic :464-479 and stopLogic :505-506.
+// LevelControlServer.ts moveToLevelLogic :389-406, moveLogic :456-473,
+// stepLogic :544-559 and stopLogic :585-599 at effbe2151.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -378,7 +379,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 }
 
 // TestNativeSourceOnOffCoupling holds the "with On/Off" coupling to
-// matter.js LevelControlServer.ts:529-550 transition and :557-633: on
+// matter.js LevelControlServer.ts:611-645 transition and :661-757 at effbe2151: on
 // before a ramp whose target lies above the minimum (the switch-on applies
 // OnLevel, from which the ramp's duration is taken), off once a ramp to
 // the minimum has arrived, and a later command cancels a pending
@@ -422,7 +423,7 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 
 		// StepWithOnOff up from off: on (OnLevel 51) — the target was
 		// taken from the level before the coupling (1 + 20), as matter.js
-		// evaluates it (:478), and the rest of the way at 20 per 2 s.
+		// evaluates it (:558), and the rest of the way at 20 per 2 s.
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)
@@ -560,8 +561,8 @@ func TestNativeSourceAttributesAndRefusals(t *testing.T) {
 		t.Errorf("refused ramp: %v, want %v", err, fail)
 	}
 	// A null level cannot be stepped (matter.js stepLogic reads the
-	// currentLevel getter, LevelControlServer.ts:478, which throws
-	// Failure, :103-111).
+	// currentLevel getter, LevelControlServer.ts:558, which throws
+	// Failure, :104-112).
 	d.mu.Lock()
 	d.refuse, d.known = nil, false
 	d.mu.Unlock()
@@ -597,7 +598,8 @@ func (s *silentRamp) Ramp(_ context.Context, l uint8, d time.Duration, w bool) e
 func (s *silentRamp) Stop(context.Context) error { s.log = append(s.log, "stop"); return nil }
 
 // TestNativeSourceWithoutOnOff: no On/Off cluster means every command
-// executes and none couples (matter.js LevelControlServer.ts:733, :558).
+// executes and none couples (matter.js LevelControlServer.ts:862, :834 at
+// effbe2151).
 func TestNativeSourceWithoutOnOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -700,7 +702,7 @@ func (m *moverDevice) MoveLevel(_ context.Context, req lvldef.MoveRequest, _ boo
 
 // TestNativeSourceMover (#129): a device implementing NativeMover takes
 // Move and MoveWithOnOff itself (matter.js moveLogic override,
-// LevelControlServer.ts:446-471) — no ramp, no stop, no coupling; one
+// LevelControlServer.ts:456-473 at effbe2151) — no ramp, no stop, no coupling; one
 // without it ramps to the bound.
 func TestNativeSourceMover(t *testing.T) {
 	t.Parallel()
@@ -749,8 +751,8 @@ func (s *slowReportDevice) Ramp(_ context.Context, level uint8, dur time.Duratio
 // TestNativeSourceImmediateSwitchOff (#129): MoveToLevelWithOnOff to the
 // minimum with no transition switches off before the command returns,
 // without waiting for the device's report — matter.js sets the target in
-// state at once (Transitions.ts:147, :238-241) and couples off on that
-// commit (LevelControlServer.ts:624-627).
+// state at once (Transitions.ts:274, :377-380) and couples off on that
+// commit (LevelControlServer.ts:744-757, :820), at effbe2151.
 func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -840,8 +842,8 @@ func TestNativeSourceSwitcher(t *testing.T) {
 
 // TestNativeSourceSettlesAtDeadline (#131): a "with On/Off" ramp to the
 // minimum with a duration switches off when the duration has elapsed even
-// if the device never reports a level — matter.js's transition ends at
-// its target by construction (LevelControlServer.ts:624-627).
+// if the device never reports a level — matter.js's last step
+// writes the target itself (Transitions.ts:705-716 at effbe2151).
 func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

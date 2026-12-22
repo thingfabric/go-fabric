@@ -48,9 +48,9 @@ func init() {
 // state the capability as CHIP names it, MCORE.SC.S.TCP=1
 // (testdata/reference-bridge.pics); MCORE.SC.TCP is matter.js's name for
 // the same claim (support/chip-testing/patched-test-files/certification/
-// ci-pics-values:2061, packages/testing/src/chip/
+// ci-pics-values:2089, packages/testing/src/chip/
 // matter-js-pics.properties:124), which no case of the CHIP image at
-// 6170af84 names. The case declares it from the daemon's own statement
+// 043d5633 names. The case declares it from the daemon's own statement
 // (tcpDeclared checks that it holds).
 var (
 	tcpPICS    = []string{"MCORE.SC.TCP"}

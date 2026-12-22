@@ -383,12 +383,12 @@ func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 // constraint on all three slots: CONSTRAINT_ERROR. In matter.js the length
 // is the request schema's, not the handler's — the model bounds each epoch
 // key to 16 bytes (packages/model/src/standard/elements/group-key-management.element.ts:117-120,
-// :122-125, :127-130 at db91886c), TlvOfModel builds the bound into the request
+// :122-125, :127-130 at effbe2151), TlvOfModel builds the bound into the request
 // TLV (packages/types/src/tlv/TlvOfModel.ts:213-214, :320-326), and
 // CommandInvokeResponse validates it before the handler
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:486), a
 // ValidationOutOfBoundsError answered CONSTRAINT_ERROR (TlvString.ts:92-100,
-// ValidationError.ts:16-20); GroupKeyManagementServer.ts:291-357 has no
+// ValidationError.ts:16-20); GroupKeyManagementServer.ts:431-522 has no
 // length check. chip answers the same
 // (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:300-305,
 // :332-337, :371-376 at 043d5633). Storing a short key would leave the
@@ -476,11 +476,11 @@ func TestGKMKeySetWriteDisablesASlotOnTheSentinelStartTime(t *testing.T) {
 }
 
 // TestGKMKeySetWriteEpochSlotOrdering pins the ordering rules matter.js
-// GroupKeyManagementServer.ts:291-357 at db91886c enforces between the three epoch
+// GroupKeyManagementServer.ts:431-522 at effbe2151 enforces between the three epoch
 // slots, each answered INVALID_COMMAND by the handler: EpochStartTime1 not
-// after EpochStartTime0 :329-334, EpochStartTime1 without EpochKey1
-// :335-337, EpochKey2 without EpochKey1 :339-341, EpochStartTime2 not after
-// EpochStartTime1 :342-350, EpochStartTime2 without EpochKey2 :351-353.
+// after EpochStartTime0 :469-474, EpochStartTime1 without EpochKey1
+// :475-477, EpochKey2 without EpochKey1 :479-481, EpochStartTime2 not after
+// EpochStartTime1 :482-490, EpochStartTime2 without EpochKey2 :491-493.
 // Each case names one broken relationship; a bridge that accepted them
 // would rotate onto a key at a time no controller agreed on.
 func TestGKMKeySetWriteEpochSlotOrdering(t *testing.T) {
