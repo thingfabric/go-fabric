@@ -77,7 +77,7 @@ func TestOperational_ResolveFindsTheSRVTargetsAddress(t *testing.T) {
 		t.Fatalf("SII = %v", sii)
 	}
 	// The resolution's discoveries ended with it.
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if len(n.solicitor.discovering) != 0 {
 			t.Errorf("discoveries left running: %d", len(n.solicitor.discovering))
 		}
@@ -138,7 +138,7 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 	if asked(t, conn, "old.local", mdns.DNSTypeA) {
 		t.Fatal("the old host had an address and was never resolved")
 	}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		if _, ok := n.solicitor.discovering[n.get("new.local")]; !ok {
 			t.Error("the new target must be resolving")
 		}
@@ -186,7 +186,7 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 	go func() { _, err := s.Resolve(ctx); done <- err }()
 	waitFor(t, func() bool { return asked(t, conn, opQ, mdns.DNSTypeSRV) })
 	running := func(names ...string) (n0 int) {
-		onLoop(t, n, func() {
+		inTurn(t, n, func() {
 			for _, nm := range names {
 				if _, ok := n.solicitor.discovering[n.get(nm)]; ok {
 					n0++

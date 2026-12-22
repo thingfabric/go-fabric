@@ -39,17 +39,17 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ended chan struct{}
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		ended = svc.status.resolving
 		// The new address ends the resolution and marks the service
-		// reachable, in the microtask the packet queues; the next one
-		// makes it unreachable again, before the resolution's cleanup.
+		// reachable; the observer after the resolution's own makes it
+		// unreachable again in the same turn, before the cleanup.
+		svc.onChanged(func() { svc.setReachable(false) })
 		n.handleMessage(mdns.QueryResponse{Msg: b})
-		n.loop.microtask(func() { svc.setReachable(false) })
 	})
 	eventually(t, "the completed resolution's cleanup", func() bool {
 		var cur chan struct{}
-		onLoop(t, n, func() { cur = svc.status.resolving })
+		inTurn(t, n, func() { cur = svc.status.resolving })
 		return cur != ended
 	})
 	if st.Reachable() {

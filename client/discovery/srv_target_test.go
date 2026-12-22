@@ -181,7 +181,7 @@ func TestService_AddressFromTwoTargetsKeepsTheFirstOwner(t *testing.T) {
 		t.Fatalf("hosts = %v", got)
 	}
 	var targets string
-	onLoop(t, n, func() { targets = s.targets() })
+	inTurn(t, n, func() { targets = s.targets() })
 	if targets != "first.local,second.local" {
 		t.Fatalf("targets = %q", targets)
 	}

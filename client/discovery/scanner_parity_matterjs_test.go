@@ -52,7 +52,7 @@ type cmsSearch struct {
 func cmsFind(ctx context.Context, t *testing.T, n *Names, s *Scanner, id Identifier) *cmsSearch {
 	t.Helper()
 	var before int
-	onLoop(t, n, func() { before = len(s.waiters) })
+	inTurn(t, n, func() { before = len(s.waiters) })
 	r := &cmsSearch{done: make(chan []Device, 1), errDone: make(chan error, 1)}
 	go func() {
 		d, err := s.FindCommissionable(ctx, id, r.found.add)
@@ -61,7 +61,7 @@ func cmsFind(ctx context.Context, t *testing.T, n *Names, s *Scanner, id Identif
 	}()
 	waitFor(t, func() bool {
 		var l int
-		onLoop(t, n, func() { l = len(s.waiters) })
+		inTurn(t, n, func() { l = len(s.waiters) })
 		return l > before
 	})
 	return r
@@ -191,7 +191,7 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 	t.Run("re-discovers device after TTL expiry eviction", func(t *testing.T) {
 		t.Parallel()
 		n, _, clk := testNames(t)
-		onLoop(t, n, func() { n.minTTL = 0 }) // minTtl: Millis(0), :422
+		inTurn(t, n, func() { n.minTTL = 0 }) // minTtl: Millis(0), :422
 		s := NewScanner(n)
 		defer s.Close()
 		deliver(t, n, 0, cmsRecords(2))
@@ -295,11 +295,9 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 		// The TXT alone identifies the device, so it is cached first.
 		deliver(t, n, 0, []dns.RR{txtRR(cmsInstanceQ, 120, false, "D=3840", "CM=1")})
 		clk.advance(n, 10*time.Millisecond)
-		onLoop(t, n, func() {
-			if !s.cache.has(lowerOf(cmsInstanceQ)) {
-				t.Error("the TXT alone must cache the device")
-			}
-		})
+		if deviceCount(t, s) != 1 {
+			t.Error("the TXT alone must cache the device")
+		}
 		deliver(t, n, 0, []dns.RR{
 			srvRR(cmsInstanceQ, cmsHostname, cmsPort, 120, false),
 			aRR(cmsHostname, cmsServerIPv4, 120, false),
@@ -431,7 +429,7 @@ func TestCommissionableMdnsScanner(t *testing.T) {
 	t.Run("re-solicits A/AAAA when cached entry's addresses expired before next discovery", func(t *testing.T) {
 		t.Parallel()
 		n, conn, clk := testNames(t)
-		onLoop(t, n, func() { n.minTTL = 0 }) // minTtl: Millis(0), :1156
+		inTurn(t, n, func() { n.minTTL = 0 }) // minTtl: Millis(0), :1156
 		s := NewScanner(n)
 		defer s.Close()
 		deliver(t, n, 0, []dns.RR{

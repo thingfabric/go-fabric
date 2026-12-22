@@ -28,7 +28,7 @@ func TestSolicitor_SolicitationsOfOneTaskShareAPacket(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	s := n.Solicitor()
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		a, b := n.get(instQ), n.get(hostQ)
 		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeSRV}})
 		s.solicit(&solicitation{name: a, types: []mdns.DNSType{mdns.DNSTypeTXT, mdns.DNSTypeSRV}})
@@ -88,7 +88,7 @@ func TestSolicitor_DiscoverRunsOneScheduleForAllCallers(t *testing.T) {
 	go func() { done2 <- s.Discover(ctx2, d) }()
 	waitFor(t, func() bool {
 		joined := false
-		onLoop(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
+		inTurn(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
 		return joined
 	})
 	if got := len(conn.queries(t)); got != 1 {
@@ -147,20 +147,16 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	if err := s.Discover(t.Context(), Discovery{}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("discover after close: %v", err)
 	}
-	onLoopClosed := n.loop.call(func() {})
-	if !errors.Is(onLoopClosed, ErrClosed) {
-		t.Fatal("loop must be stopped")
-	}
 }
 
 func TestSolicitor_ClosedSolicitorSendsNothing(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
-	onLoop(t, n, func() {
-		n.solicitor.close()
+	inTurn(t, n, func() {
+		// Asked before the close and after it, both in the turn it ends.
 		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeSRV}})
-		n.solicitor.scheduled = true
-		n.solicitor.emit()
+		n.solicitor.close()
+		n.solicitor.solicit(&solicitation{name: n.get(instQ), types: []mdns.DNSType{mdns.DNSTypeTXT}})
 	})
 	if len(conn.queries(t)) != 0 {
 		t.Fatal("a closed solicitor must not send")
@@ -190,7 +186,7 @@ func TestSolicitor_SplitQuerySendsEveryDatagram(t *testing.T) {
 	}
 	conn.mu.Unlock()
 	s := n.Solicitor()
-	onLoop(t, n, func() {
+	inTurn(t, n, func() {
 		for i := range 60 {
 			s.solicit(&solicitation{name: n.get(fmt.Sprintf("%s%d._matter._tcp.local", strings.Repeat("q", 40), i)), types: []mdns.DNSType{mdns.DNSTypePTR}})
 		}
