@@ -869,17 +869,20 @@ func (p camPushPort) AllocatePushTransport(_ context.Context, id uint16, _ datat
 	return nil
 }
 
-func (p camPushPort) DeallocatePushTransport(_ context.Context, id uint16) error {
+// DeallocatePushTransport ends the recording first: its PushTransportEnd
+// is reported after the connection left, by its session number.
+func (p camPushPort) DeallocatePushTransport(ctx context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	if t, ok := p.c.transports[id]; ok {
+		p.c.endTransportLocked(ctx, id)
 		t.stop.stopLocked()
 	}
 	delete(p.c.transports, id)
 	return nil
 }
 
-func (p camPushPort) ModifyPushTransport(_ context.Context, id uint16, options padef.TransportOptionsStruct) error {
+func (p camPushPort) ModifyPushTransport(_ context.Context, id uint16, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	if t, ok := p.c.transports[id]; ok {
@@ -977,9 +980,10 @@ func (c *demoCamera) beginTransport(ctx context.Context, id uint16, reason *pade
 		t.stop.armLocked(d, func(gen uint64) { c.endTriggered(armed, id, t, gen) })
 	}
 	if !already {
+		session := t.session
 		// Posted under c.mu: the queue keeps the transitions' order.
 		c.pushEvents.post(func() {
-			if err := c.pushTransport().TransportStarted(ctx, id, trigger, reason); err != nil {
+			if err := c.pushTransport().TransportStarted(ctx, id, trigger, reason, &session); err != nil {
 				c.logger.Info("camerasim.pushbegin", slog.Uint64("connection", uint64(id)), slog.Any("err", err))
 			}
 		})
@@ -1020,9 +1024,10 @@ func (c *demoCamera) endTransportLocked(ctx context.Context, id uint16) {
 	}
 	t.streaming = false
 	t.stop.stopLocked()
+	session := t.session
 	// Posted under c.mu: the queue keeps the transitions' order.
 	c.pushEvents.post(func() {
-		if err := c.pushTransport().TransportStopped(ctx, id); err != nil {
+		if err := c.pushTransport().TransportStopped(ctx, id, &session); err != nil {
 			c.logger.Info("camerasim.pushend", slog.Uint64("connection", uint64(id)), slog.Any("err", err))
 		}
 	})

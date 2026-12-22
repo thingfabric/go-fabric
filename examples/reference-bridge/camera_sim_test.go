@@ -645,7 +645,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	if err := port.AllocatePushTransport(ctx, 4, 1, padef.TransportOptionsStruct{TriggerOptions: padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeCommand}}, padef.TLSCredentials{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := port.ModifyPushTransport(ctx, 4, padef.TransportOptionsStruct{TriggerOptions: padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeContinuous}}); err != nil {
+	if err := port.ModifyPushTransport(ctx, 4, padef.TransportOptionsStruct{TriggerOptions: padef.TransportTriggerOptionsStruct{TriggerType: padef.TransportTriggerTypeContinuous}}, padef.TLSCredentials{}); err != nil {
 		t.Fatal(err)
 	}
 	c.mu.Lock()

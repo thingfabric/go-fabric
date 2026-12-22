@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
 // serial runs a command handler under op: a server's commands, and the
@@ -28,8 +29,9 @@ func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHand
 	}
 }
 
-// afterOp collects the [specserver.Tx] of every change made while a
-// holder of op holds it, committed once op is released (reentry): a
+// afterOp collects the telling of every change made while a holder of op
+// holds it — the [specserver.Tx] of its own changes, and what another
+// server changed for it ([hostcall.TellLater]) — run once op is released (reentry): a
 // change listener may call the server back — a host setter, which takes
 // pub, or a command, which takes op — on the goroutine that tells it
 // (specserver.AroundStore's rule, server.go). Each change stores under
@@ -41,7 +43,7 @@ func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHand
 // told at once, as outside a holder (begin).
 type afterOp struct {
 	mu   sync.Mutex
-	txs  []*specserver.Tx
+	tell []func()
 	done bool
 }
 
@@ -64,12 +66,36 @@ func holdOp(ctx context.Context) (held context.Context, tell func()) {
 
 func (a *afterOp) commit() {
 	a.mu.Lock()
-	txs := a.txs
-	a.txs, a.done = nil, true
+	tells := a.tell
+	a.tell, a.done = nil, true
 	a.mu.Unlock()
-	for _, tx := range txs {
-		tx.Commit()
+	for _, tell := range tells {
+		tell()
 	}
+}
+
+// add keeps tell for commit, false once commit ran.
+func (a *afterOp) add(tell func()) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.done {
+		a.tell = append(a.tell, tell)
+	}
+	return !a.done
+}
+
+// tellAfterOp is ctx for a call of another server under op: that server's
+// observers hear of its change with this one's, once op is released.
+func tellAfterOp(ctx context.Context) context.Context {
+	a, ok := ctx.Value(afterOpKey{}).(*afterOp)
+	if !ok {
+		return ctx
+	}
+	return hostcall.TellLater(ctx, func(tell func()) {
+		if !a.add(tell) {
+			tell()
+		}
+	})
 }
 
 // begin opens a change's [specserver.Tx] on srv under ctx, and tell, which
@@ -79,13 +105,8 @@ func (a *afterOp) commit() {
 // commits it, after pub is released.
 func begin(ctx context.Context, srv *specserver.Server) (tx *specserver.Tx, tell func()) {
 	tx = srv.Begin(ctx)
-	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if !a.done {
-			a.txs = append(a.txs, tx)
-			return tx, func() {}
-		}
+	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok && a.add(tx.Commit) {
+		return tx, func() {}
 	}
 	return tx, tx.Commit
 }

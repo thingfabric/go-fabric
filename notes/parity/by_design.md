@@ -7069,7 +7069,7 @@ Review II, phase 4 (2026-11-14): connectedhomeip's
 is outside the exports the review read and was not re-read; what this entry
 says of it is unverified.
 
-Review II, phase 6a (R2-P6-fsm-1108, owner decision 150): ProvisionEndpoint of an existing EndpointID replaces the entry with ReferenceCount 0, as chip's example delegate (`examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp:320` at `6170af84`, `endpointStruct.referenceCount = 0;` after both the new and the update branch, `:307-313`). Mirrored though it breaks the module's own dependency check: an endpoint a push transport holds can be re-provisioned and then removed, and its root and client certificates after it.
+Review II, phase 6a (R2-P6-fsm-1108, owner decision 150), closed with `043d5633`: chip's example delegate no longer resets the ReferenceCount of a re-provisioned endpoint (`a65c571b7d5`, #75135; `examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp:304`, `:309-326`), and neither does this module: an endpoint a push transport holds stays in use through a ProvisionEndpoint, and its certificates with it. Pinned by `cluster/tls:TestProvisionEndpointRules`.
 
 ### BD-chip-OccupancySensing-HoldTimer — the hold timer is connectedhomeip's; matter.js has none
 
@@ -7185,7 +7185,9 @@ are entries of the relaxation table (`script/clustergen/relaxed.go:124-139`,
 2.4 step 5, 2.6 step 8, 2.11 step 21a — by unit test, not run against the
 certification cases).
 
-Review II, phase 6a (R2-P6-sec-1602, owner decision 150): ModifyPushTransport runs the transport options' constraint checks and the stream checks only, as chip's HandleModifyPushTransport (`PushAVStreamTransportLogic.cpp:1291`, `:1326-1332`, delegate `:1335` at `6170af84`): Allocate's TLS-endpoint lookup, URL-form, stream-usage, zone-id, segment-duration, bandwidth and pre-roll checks (`:1005`, `:1016`, `:1074`, `:1088`, `:1124`, `:1159`, `:1173`) are not run on the new options; the connection keeps its fabric. The port doc says so (`PushTransportPort`, generated from `script/clustergen/ports_camera.go`).
+Review II, phase 6a (R2-P6-sec-1602, owner decision 150), read again at `043d5633`: ModifyPushTransport runs the transport options' constraint checks, the stream checks and, since that commit, the TLS endpoint's as at the allocation, whose certificates the port gets anew (`PushAVStreamTransportLogic.cpp:1445`, `:1480`, `:1499`). Allocate's URL-form, stream-usage, zone-id, segment-duration, bandwidth and pre-roll checks are still not run on the new options, as in chip's HandleModifyPushTransport (`:1430-1563`); the connection keeps its fabric. The port doc says so (`PushTransportPort`, generated from `script/clustergen/ports_camera.go`).
+
+A transport is counted on its TLS endpoint, as in chip (`:285-294`, `:327-384`, `:1331-1376`, `:1506-1558` at `043d5633`): up before the camera allocates it or moves it to another endpoint, down when it leaves, not for a removed fabric, whose endpoints leave with it. A camera restored from a store without counts raises them to its own transports. As in chip each camera compares with its own transports alone, so two cameras restored on one uncounted endpoint raise it to the larger number, not the sum. What the count tells the TLS server's observers waits until the camera's command released its lock (`internal/hostcall.TellLater`). Pinned by `cluster/camera/push_reference_test.go`.
 
 Review II, close-out C3 (R2-C2-err-1602, decision 534): when a table
 refuses an entry the port has already created, the server undoes it at the

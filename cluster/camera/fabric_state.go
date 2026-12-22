@@ -168,11 +168,19 @@ func (p *PushTransport) MatterDropFabric(ctx context.Context, fabricIndex dataty
 	}
 	p.mu.Unlock()
 	var errs []error
+	if len(ids) > 0 {
+		// A camera refuses to deallocate a transport that uploads; an
+		// inactive one ends its upload (OnFabricRemoved,
+		// PushAVStreamTransportLogic.cpp:212-246 at 043d5633).
+		if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), padef.TransportStatusInactive); err != nil {
+			errs = append(errs, fmt.Errorf("camera: SetTransportStatus of removed fabric %d: %w", fabricIndex, err))
+		}
+	}
 	for _, id := range ids {
 		if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
 			errs = append(errs, fmt.Errorf("camera: DeallocatePushTransport %d of removed fabric %d: %w", id, fabricIndex, err))
 		}
-		if err := p.remove(ctx, id); err != nil {
+		if err := p.remove(ctx, id, false); err != nil {
 			errs = append(errs, err)
 		}
 	}

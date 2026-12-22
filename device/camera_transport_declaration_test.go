@@ -43,7 +43,7 @@ func (transportPorts) AllocatePushTransport(context.Context, uint16, datatype.Fa
 	return nil
 }
 func (transportPorts) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (transportPorts) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (transportPorts) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 

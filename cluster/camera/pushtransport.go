@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -178,6 +179,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
+	p.raiseReferences(context.Background()) // no request: the constructor
 	// no request: the constructor's initial store, before any observer.
 	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
@@ -223,6 +225,60 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 	p.mu.Lock()
 	p.conns = conns
 	p.mu.Unlock()
+	p.raiseReferences(ctx)
+	return nil
+}
+
+// raiseReferences raises the reference count of each TLS endpoint to the
+// transports this server restored on it, where it is lower: a store
+// written before the transports were counted has 0 there
+// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384
+// at 043d5633). A count above stays: another camera's transports are in
+// it. An endpoint that is gone or cannot be counted is left.
+func (p *PushTransport) raiseReferences(ctx context.Context) {
+	p.mu.Lock()
+	endpoints := p.tlsEP
+	p.mu.Unlock()
+	if endpoints == nil {
+		return
+	}
+	type use struct {
+		fabric   datatype.FabricIndex
+		endpoint uint16
+	}
+	uses := map[use]int{}
+	for _, c := range p.Connections() {
+		if c.TransportOptions != nil {
+			uses[use{c.FabricIndex, c.TransportOptions.TlsEndpointId}]++
+		}
+	}
+	for u, n := range uses {
+		ep, ok := endpoints.ProvisionedEndpoint(u.fabric, u.endpoint)
+		if !ok {
+			continue
+		}
+		for missing := n - int(ep.ReferenceCount); missing > 0; {
+			delta := min(missing, math.MaxInt8)
+			if endpoints.MutateEndpointReferenceCount(ctx, u.fabric, u.endpoint, int8(delta)) != nil {
+				break
+			}
+			missing -= delta
+		}
+	}
+}
+
+// reference counts a transport on its TLS endpoint, up or down; the caller
+// holds op, and the TLS server's observers hear of it after.
+func (p *PushTransport) reference(ctx context.Context, fabric datatype.FabricIndex, endpointID uint16, delta int8) error {
+	p.mu.Lock()
+	endpoints := p.tlsEP
+	p.mu.Unlock()
+	if endpoints == nil {
+		return errors.New("camera: no TLS client management")
+	}
+	if err := endpoints.MutateEndpointReferenceCount(tellAfterOp(ctx), fabric, endpointID, delta); err != nil {
+		return fmt.Errorf("camera: ReferenceCount of TLS endpoint %d: %w", endpointID, err)
+	}
 	return nil
 }
 
@@ -239,14 +295,21 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 // it for every PushAvStreamTransport of its topology when it mounts the
 // TLS servers on endpoint 0 (node.Config.TLS); chip wires the same
 // delegates (CodegenIntegration.cpp:124, :133).
+//
+// With the endpoints set, the connections the server was built with are
+// counted on theirs ([PushTransport.raiseReferences]).
 func (p *PushTransport) AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.tlsEP == nil {
+	first := p.tlsEP == nil && endpoints != nil
+	if first {
 		p.tlsEP = endpoints
 	}
 	if p.tlsCerts == nil {
 		p.tlsCerts = certificates
+	}
+	p.mu.Unlock()
+	if first {
+		p.raiseReferences(context.Background()) // no request: the node assembles its topology
 	}
 }
 
@@ -755,15 +818,33 @@ func (p *PushTransport) allocate(ctx context.Context, fields any) (any, error) {
 	if !ok {
 		return nil, pushf(contract.StatusResourceExhausted, "every connection id is in use")
 	}
-	if err := p.port.AllocatePushTransport(ctx, id, fabric, stored, cred); err != nil { // :1193-1194
-		return nil, portError("AllocatePushTransport", err)
-	}
 	opts := stored
 	conn := padef.TransportConfigurationStruct{ConnectionId: id, TransportStatus: padef.TransportStatusInactive, TransportOptions: &opts, FabricIndex: fabric} // :1198-1200
-	if err := p.commitAllocation(ctx, conn, o.ExpiryTime); err != nil {
+	if err := p.allocateAtPort(ctx, conn, cred, o.ExpiryTime); err != nil {
 		return nil, err
 	}
 	return padef.AllocatePushTransportResponse{TransportConfiguration: conn}, nil
+}
+
+// allocateAtPort has the camera allocate the connection and stores it. Its
+// TLS endpoint is in use before the camera is asked, so that it is not
+// removed meanwhile, and no longer when either refuses
+// (PushAVStreamTransportLogic.cpp:1331-1378 at 043d5633).
+func (p *PushTransport) allocateAtPort(ctx context.Context, conn padef.TransportConfigurationStruct, cred padef.TLSCredentials, expirySeconds *uint32) error {
+	endpointID := conn.TransportOptions.TlsEndpointId
+	if err := p.reference(ctx, conn.FabricIndex, endpointID, 1); err != nil {
+		return commitError(err)
+	}
+	err := p.port.AllocatePushTransport(ctx, conn.ConnectionId, conn.FabricIndex, *conn.TransportOptions, cred)
+	if err != nil {
+		err = portError("AllocatePushTransport", err)
+	} else {
+		err = p.commitAllocation(ctx, conn, expirySeconds)
+	}
+	if err != nil {
+		_ = p.reference(ctx, conn.FabricIndex, endpointID, -1) // the refusal is the answer
+	}
+	return err
 }
 
 // commitAllocation stores an allocated connection and arms its expiry
@@ -775,10 +856,7 @@ func (p *PushTransport) commitAllocation(ctx context.Context, conn padef.Transpo
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		return append(next, conn.Clone()), true
 	}); err != nil {
-		if derr := p.port.DeallocatePushTransport(ctx, conn.ConnectionId); derr != nil {
-			return commitError(fmt.Errorf("%w (deallocating at the port: %v)", err, derr)) //nolint:errorlint // the port's error is context, not a cause
-		}
-		return commitError(err)
+		return undoneError(err, p.port.DeallocatePushTransport(ctx, conn.ConnectionId))
 	}
 	if expirySeconds != nil {
 		p.mu.Lock()
@@ -848,11 +926,16 @@ func (p *PushTransport) expire(ctx context.Context, id uint16, e *expiry) {
 	if err := p.port.DeallocatePushTransport(ctx, id); err != nil {
 		return
 	}
-	_ = p.remove(ctx, id) // a shorter table the store held before cannot be refused
+	_ = p.remove(ctx, id, true) // a shorter table the store held before cannot be refused
 }
 
 // remove drops a connection and its expiry under ctx; the caller holds op.
-func (p *PushTransport) remove(ctx context.Context, id uint16) error {
+// With release its TLS endpoint is counted down once the connection is
+// gone — not for a removed fabric, whose endpoints leave with it; a count
+// the TLS server cannot store stays too high, which keeps the endpoint
+// (RemoveStreamTransportConnection, :177-210 at 043d5633).
+func (p *PushTransport) remove(ctx context.Context, id uint16, release bool) error {
+	var removed *padef.TransportConfigurationStruct
 	p.mu.Lock()
 	if e, ok := p.timers[id]; ok { // RemoveTimerAppState, :188-202
 		if e.timer != nil {
@@ -861,13 +944,20 @@ func (p *PushTransport) remove(ctx context.Context, id uint16) error {
 		delete(p.timers, id)
 	}
 	p.mu.Unlock()
-	return p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
 		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { return c.ConnectionId == id })
 		if i < 0 {
 			return next, false
 		}
+		removed = new(next[i])
 		return slices.Delete(next, i, i+1), true
-	})
+	}); err != nil {
+		return err
+	}
+	if release && removed != nil && removed.TransportOptions != nil {
+		_ = p.reference(ctx, removed.FabricIndex, removed.TransportOptions.TlsEndpointId, -1)
+	}
+	return nil
 }
 
 // deallocate carries out DeallocatePushTransport. Mirrors chip
@@ -889,44 +979,78 @@ func (p *PushTransport) deallocate(ctx context.Context, fields any) (any, error)
 	if err := p.port.DeallocatePushTransport(ctx, req.ConnectionId); err != nil { // :1256-1273
 		return nil, portError("DeallocatePushTransport", err)
 	}
-	if err := p.remove(ctx, req.ConnectionId); err != nil {
+	if err := p.remove(ctx, req.ConnectionId, true); err != nil {
 		return nil, commitError(err)
 	}
 	return nil, nil
 }
 
 // modify carries out ModifyPushTransport. Mirrors chip
-// HandleModifyPushTransport (:1277-1360): the options' validation, the
-// fabric's connection, not busy, the streams; then the port, and the
-// connection takes the options.
+// HandleModifyPushTransport (PushAVStreamTransportLogic.cpp:1430-1563 at
+// 043d5633): the options' validation, the fabric's connection, not busy,
+// the streams, the TLS endpoint as at the allocation — its certificates may
+// have changed since; then the port, and the connection takes the options.
+// A transport that changes its endpoint is counted on the new one before
+// the port is asked, and leaves the one it does not end on.
 func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.ModifyPushTransportRequest](fields, "ModifyPushTransport")
 	if err != nil {
 		return nil, err
 	}
-	if err := p.validateOptions(req.TransportOptions); err != nil { // :1290-1297
+	if err := p.validateOptions(req.TransportOptions); err != nil {
 		return nil, err
 	}
 	fabric := accessingFabricOf(ctx)
 	p.mu.Lock()
-	found := p.indexLocked(req.ConnectionId, fabric, false) >= 0
+	var previous *padef.TransportOptionsStruct
+	i := p.indexLocked(req.ConnectionId, fabric, false)
+	if i >= 0 && p.conns[i].TransportOptions != nil {
+		previous = new(p.conns[i].TransportOptions.Clone())
+	}
 	p.mu.Unlock()
 	switch {
-	case !found: // :1306
+	case previous == nil:
 		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId)
-	case p.port.TransportBusy(ctx, req.ConnectionId): // :1311-1313
+	case p.port.TransportBusy(ctx, req.ConnectionId):
 		return nil, pushf(contract.StatusBusy, "connection %d is busy", req.ConnectionId)
 	}
-	stored, err := p.validateStreams(req.TransportOptions) // :1326-1332
+	stored, err := p.validateStreams(req.TransportOptions)
 	if err != nil {
 		return nil, err
 	}
-	if err := p.port.ModifyPushTransport(ctx, req.ConnectionId, stored); err != nil { // :1334
-		return nil, portError("ModifyPushTransport", err)
+	cred, err := p.credentials(fabric, stored.TlsEndpointId)
+	if err != nil {
+		return nil, err
 	}
-	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
-		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool { // :1337-1352
-			return c.ConnectionId == req.ConnectionId && c.FabricIndex == fabric
+	moved := stored.TlsEndpointId != previous.TlsEndpointId
+	if moved {
+		if err := p.reference(ctx, fabric, stored.TlsEndpointId, 1); err != nil {
+			return nil, pushErr(padef.StatusCodeInvalidTlsEndpoint, "%v", err)
+		}
+	}
+	err = p.applyModification(ctx, req.ConnectionId, fabric, stored, cred, *previous)
+	if moved {
+		left := previous.TlsEndpointId
+		if err != nil {
+			left = stored.TlsEndpointId
+		}
+		_ = p.reference(ctx, fabric, left, -1) // the modification is the answer
+	}
+	return nil, err
+}
+
+// applyModification has the port take the options and the connection keep
+// them. When the connection cannot, the port is given the previous options
+// again, with their endpoint's certificates; without those there is no
+// undo, or the camera would upload with the old options to the new
+// endpoint's credentials. An undo's failure joins the FAILURE's message.
+func (p *PushTransport) applyModification(ctx context.Context, id uint16, fabric datatype.FabricIndex, stored padef.TransportOptionsStruct, cred padef.TLSCredentials, previous padef.TransportOptionsStruct) error {
+	if err := p.port.ModifyPushTransport(ctx, id, stored, cred); err != nil {
+		return portError("ModifyPushTransport", err)
+	}
+	err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
+		i := slices.IndexFunc(next, func(c padef.TransportConfigurationStruct) bool {
+			return c.ConnectionId == id && c.FabricIndex == fabric
 		})
 		if i < 0 {
 			return next, false
@@ -934,44 +1058,57 @@ func (p *PushTransport) modify(ctx context.Context, fields any) (any, error) {
 		opts := stored.Clone()
 		next[i].TransportOptions = &opts
 		return next, true
-	}); err != nil {
-		return nil, commitError(err)
+	})
+	if err == nil {
+		return nil
 	}
-	return nil, nil
+	old, uerr := p.credentials(fabric, previous.TlsEndpointId)
+	if uerr == nil {
+		uerr = p.port.ModifyPushTransport(ctx, id, previous, old)
+	}
+	return undoneError(err, uerr)
+}
+
+// undoneError answers a command whose change the store refused after the
+// port took it, undo being what taking it back from the port answered.
+func undoneError(err, undo error) error {
+	if undo != nil {
+		return commitError(fmt.Errorf("%w (undoing at the port: %v)", err, undo)) //nolint:errorlint // the port's error is context, not a cause
+	}
+	return commitError(err)
 }
 
 // setStatus carries out SetTransportStatus. Mirrors chip
-// HandleSetTransportStatus (:1361-1439): a null id is every connection of
-// the fabric.
+// HandleSetTransportStatus (PushAVStreamTransportLogic.cpp:1565-1663 at
+// 043d5633): a null id is every connection of the fabric. chip takes the
+// status back at the camera when its store refuses the connections; here
+// the host persists them from the change, and a table that differs in
+// statuses alone is not refused.
 func (p *PushTransport) setStatus(ctx context.Context, fields any) (any, error) {
 	req, err := pushRequest[padef.SetTransportStatusRequest](fields, "SetTransportStatus")
 	if err != nil {
 		return nil, err
 	}
-	if req.TransportStatus > maxTransportStatus { // :1374-1377
+	if req.TransportStatus > maxTransportStatus {
 		return nil, pushf(contract.StatusConstraintError, "TransportStatus %d", req.TransportStatus)
 	}
 	fabric := accessingFabricOf(ctx)
 	var ids []uint16
 	p.mu.Lock()
-	if req.ConnectionId.Null { // :1381-1390
-		for _, c := range p.conns {
-			if c.FabricIndex == fabric {
-				ids = append(ids, c.ConnectionId)
-			}
+	for _, c := range p.conns {
+		if c.FabricIndex == fabric && (req.ConnectionId.Null || c.ConnectionId == req.ConnectionId.Value) {
+			ids = append(ids, c.ConnectionId)
 		}
-	} else if p.indexLocked(req.ConnectionId.Value, fabric, false) >= 0 {
-		ids = []uint16{req.ConnectionId.Value}
 	}
 	p.mu.Unlock()
-	if !req.ConnectionId.Null && len(ids) == 0 { // :1398-1402
+	if !req.ConnectionId.Null && len(ids) == 0 {
 		return nil, pushf(contract.StatusNotFound, "connection %d not found", req.ConnectionId.Value)
 	}
-	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil { // :1406
+	if err := p.port.SetTransportStatus(ctx, slices.Clone(ids), req.TransportStatus); err != nil {
 		return nil, portError("SetTransportStatus", err)
 	}
 	if err := p.change(ctx, func(next []padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool) {
-		for i := range next { // :1410-1419
+		for i := range next {
 			if slices.Contains(ids, next[i].ConnectionId) {
 				next[i].TransportStatus = req.TransportStatus
 			}
@@ -1062,17 +1199,24 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 }
 
 // TransportStarted implements [padef.Host]. Mirrors chip
-// NotifyTransportStarted (:1978-2015) and GeneratePushTransportBeginEvent
-// (:1903-1926): the container type, and for CMAF the port's session
-// number.
+// NotifyTransportStarted and GeneratePushTransportBeginEvent
+// (PushAVStreamTransportLogic.cpp:2197-2230, :2125-2154 at 043d5633): the
+// ActivationReason of a Command trigger — CONSTRAINT_ERROR without one, and
+// none in any other trigger's event —, the container type, and for CMAF the
+// session number.
 // ctx is the host's: entered (internal/hostcall.Enter); the port's
 // session number is asked and the event emitted under it, and the call is
 // not abortable.
-func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum) error {
+func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum, cmafSessionNumber *uint64) error {
 	ctx = hostcall.Enter(ctx)
-	container, number, err := p.eventFields(ctx, connectionID)
+	container, number, err := p.eventFields(ctx, connectionID, cmafSessionNumber)
 	if err != nil {
 		return err
+	}
+	if triggerType != padef.TransportTriggerTypeCommand {
+		activationReason = nil
+	} else if activationReason == nil {
+		return pushf(contract.StatusConstraintError, "a command trigger without ActivationReason")
 	}
 	return p.srv.EmitEvent(ctx, padef.EventPushTransportBegin, padef.PushTransportBeginEvent{
 		ConnectionId: connectionID, TriggerType: triggerType, ActivationReason: activationReason,
@@ -1081,13 +1225,13 @@ func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint1
 }
 
 // TransportStopped implements [padef.Host]. Mirrors chip
-// NotifyTransportStopped (:2016-2031) and GeneratePushTransportEndEvent
-// (:1927-1976).
+// NotifyTransportStopped and GeneratePushTransportEndEvent (:2247-2264,
+// :2156-2195 at 043d5633).
 // ctx is the host's, entered as [PushTransport.TransportStarted] enters
 // it.
-func (p *PushTransport) TransportStopped(ctx context.Context, connectionID uint16) error {
+func (p *PushTransport) TransportStopped(ctx context.Context, connectionID uint16, cmafSessionNumber *uint64) error {
 	ctx = hostcall.Enter(ctx)
-	container, number, err := p.eventFields(ctx, connectionID)
+	container, number, err := p.eventFields(ctx, connectionID, cmafSessionNumber)
 	if err != nil {
 		return err
 	}
@@ -1096,10 +1240,12 @@ func (p *PushTransport) TransportStopped(ctx context.Context, connectionID uint1
 	})
 }
 
-// eventFields are an event's container type and CMAF session number; an
-// unknown connection is NOT_FOUND (:1985-1990, :2022-2027). The port is
-// asked under ctx.
-func (p *PushTransport) eventFields(ctx context.Context, connectionID uint16) (padef.ContainerFormatEnum, *uint64, error) {
+// eventFields are an event's container type and CMAF session number: the
+// host's, or without one the port's, asked under ctx. A connection that
+// left before its event was reported — deallocated or expired — still has
+// one when the host names the session, with the CMAF container, the only
+// one served; an unknown connection is NOT_FOUND otherwise.
+func (p *PushTransport) eventFields(ctx context.Context, connectionID uint16, session *uint64) (padef.ContainerFormatEnum, *uint64, error) {
 	p.mu.Lock()
 	i := p.indexLocked(connectionID, 0, true)
 	var conn padef.TransportConfigurationStruct
@@ -1108,16 +1254,21 @@ func (p *PushTransport) eventFields(ctx context.Context, connectionID uint16) (p
 	}
 	p.mu.Unlock()
 	if i < 0 || conn.TransportOptions == nil {
+		if session != nil {
+			return padef.ContainerFormatCmaf, session, nil
+		}
 		return 0, nil, pushf(contract.StatusNotFound, "connection %d not found", connectionID)
 	}
 	container := conn.TransportOptions.ContainerOptions.ContainerType
-	var number *uint64
-	if container == padef.ContainerFormatCmaf {
+	if container != padef.ContainerFormatCmaf {
+		return container, nil, nil
+	}
+	if session == nil {
 		if n, ok := p.port.CMAFSessionNumber(ctx, connectionID); ok {
-			number = &n
+			session = &n
 		}
 	}
-	return container, number, nil
+	return container, session, nil
 }
 
 // accessingFabricOf is the invoking fabric; 0 without one.
