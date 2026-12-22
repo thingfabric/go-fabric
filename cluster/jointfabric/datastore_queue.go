@@ -246,8 +246,9 @@ type entrySync[E any, P synced[E]] struct {
 
 // syncOf is the sync of one entry. The entry is looked up when the sync
 // starts: it sends what the entry is by then — its removal, or its value
-// unless that is committed already — and settles the entry only if it is
-// still being added, or removed, as when the sync started.
+// unless that is committed already. The answer to an add settles an add and
+// the answer to a removal a removal: an entry that went from one to the
+// other meanwhile is its next sync's.
 func syncOf[E any, P synced[E]](d *Datastore, s entrySync[E, P]) nodeSync {
 	return func(ctx context.Context) error {
 		d.mu.Lock()

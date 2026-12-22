@@ -189,7 +189,7 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: anchor.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("AdministratorFabricIndex %d", got)
 	}
@@ -205,7 +205,7 @@ func TestAdministratorFabricIndexAfterRemoval(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), next.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 5: {NOC: next.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 5 || d.AnchorFabricIndex() != 5 {
 		t.Fatalf("after the next anchor: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -234,7 +234,7 @@ func TestAdministratorFabricIndexAfterRestart(t *testing.T) {
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: anchor.noc}},
 	}
 	fx.a.AttachNode(table, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("before the restart: %d", got)
 	}
@@ -459,7 +459,7 @@ func TestAnnouncementClearsOnlyItsOwn(t *testing.T) {
 		first <- err
 	}()
 	<-r.entered[0]
-	fx.a.OnFailSafeExpired(context.Background())
+	fx.a.OnFailSafeExpired(context.Background(), 3)
 	go func() {
 		_, err := fx.a.MatterInvoke(caseCtx(context.Background(), 3), AdministratorCmdAnnounce, announce(1))
 		second <- err
@@ -551,7 +551,7 @@ func TestAnchorIsRecordedBeforeTheAttribute(t *testing.T) {
 	st.fail = true
 	st.fmu.Unlock()
 	fx.a.AttachNode(table, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 0 || d.AnchorFabricIndex() != 0 {
 		t.Fatalf("a refused save: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -579,7 +579,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), other.record(), old.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: old.noc}, 5: {NOC: other.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 || d.AnchorFabricIndex() != 4 {
 		t.Fatalf("anchor held: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}
@@ -589,7 +589,7 @@ func TestAnchoredDatastoreIsNeverRepointed(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), other.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 5: {NOC: other.noc}},
 	}, fx.window)
-	a2.OnCommissioningComplete(ctx)
+	a2.OnCommissioningComplete(ctx, 3)
 	if got := a2.administratorFabricIndex(); got != 0 || d.AnchorFabricIndex() != 4 {
 		t.Fatalf("anchor gone: AdministratorFabricIndex %d, datastore anchor %d", got, d.AnchorFabricIndex())
 	}

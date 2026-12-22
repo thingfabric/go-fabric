@@ -71,7 +71,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := first.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	first.OnCommissioningComplete(ctx)
+	first.OnCommissioningComplete(ctx, 0)
 
 	// The restart: the network is back, not connected, the last values
 	// null (Init :200-214); Start rejoins it with the stored credentials.
@@ -104,7 +104,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	// The link never left lab: the restored network is connected
 	// (WiFiNetworkIterator::Next, :275-310), and the revert is reported.
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || !n[0].Connected {
@@ -121,7 +121,7 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("lab")}); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(t.Context())
+	w.OnCommissioningComplete(t.Context(), 0)
 	empty := &simDriver{}
 	none := wifiOn(t, st, empty)
 	none.Start(ctx)
@@ -205,8 +205,8 @@ func TestWiFiStoreNetworksAheadOfTheCommit(t *testing.T) {
 	if _, err := w.StoreNetworks(ctx); err != nil {
 		t.Fatal(err)
 	}
-	w.OnCommissioningComplete(ctx)
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(ctx, 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if n := wifiNetworks(t, w); len(n) != 1 {
 		t.Fatalf("after the commit and a later expiry Networks = %v, want lab committed", n)
 	}

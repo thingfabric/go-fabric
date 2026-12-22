@@ -40,7 +40,7 @@ func TestThreadNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			n.AttachFailSafe(func() (datatype.FabricIndex, bool) {
 				if !expired {
 					expired = true
-					n.OnFailSafeExpired(context.Background())
+					n.OnFailSafeExpired(context.Background(), 0)
 				}
 				return 1, true
 			}, nil)

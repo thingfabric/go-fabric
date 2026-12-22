@@ -113,7 +113,7 @@ reported. chip reports only NodeList.
   fabric whose NOC carries the administrator and anchor CATs completes
   commissioning. That fabric then becomes the datastore's anchor, as chip's
   administrator application records it
-  (`examples/jf-admin-app/linux/JFAManager.cpp:95-157` at `6170af84`). The application's
+  (`examples/jf-admin-app/jfa-common/src/JFAManagerBase.cpp:380-403` at `043d5633`). The application's
   other setup stays the host's: the default groups, the key set and the
   admin entry.
 - **OpenJointCommissioningWindow** opens the node's enhanced window as a
@@ -125,14 +125,20 @@ reported. chip reports only NodeList.
   TrustedRootCertificates and NOCs through `CommissionerReach`, verifies
   the vendor id of its administrator fabric, and checks that fabric
   against the accessing one. On success the accessing fabric's VID is
-  verified. A fail-safe expiry ends a verification in progress.
+  verified. One fabric at a time: while its verification runs or its
+  fail-safe is armed, another fabric's announcement answers `BUSY`. The
+  expiry of that fail-safe discards what the announcement recorded; the
+  expiry of another fabric's does not. After a joint commissioning
+  completed, announcements answer `INVALID_IN_STATE` until the joined
+  fabric is removed or the node restarts.
 - **ICACCSRRequest** returns the `AdministratorPort`'s CSR. It works only
   over CASE, under the fail-safe and after the VID verification.
   **AddICAC** checks an ICAC against the accessing fabric's root and the
-  CSR's key, once per fail-safe. As in chip, it keeps nothing; installing
-  the ICAC is the host's job.
-- **TransferAnchorRequest** and **TransferAnchorComplete** answer
-  `SUCCESS` without effect. chip's handlers are empty.
+  CSR's key, once per fail-safe. It keeps nothing, and the port does not
+  hand the ICAC to the host yet.
+- **TransferAnchorRequest** refuses the transfer with `NoUserConsent`,
+  **TransferAnchorComplete** answers `SUCCESS` without effect. chip's
+  handlers are empty.
 
 The global trust anchors of a vendor come from the DCL.
 `AdministratorConfig.TrustAnchors` and `JointFabricOptions.TrustAnchors`

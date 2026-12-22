@@ -505,7 +505,7 @@ func (s *ManagementServer) complete(ctx context.Context, op *operation, err erro
 // answered TIMEOUT for an activation and FAILURE for a
 // SetPendingDatasetRequest (:388, :395-399), and the border router reverts the
 // activation. A revert that fails is logged and not retried.
-func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
+func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
 		s.mu.Unlock()
@@ -539,7 +539,7 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 // OnCommissioningComplete is the kCommissioningComplete event (:405-413):
 // the border router commits an uncommitted active dataset; a failure is
 // logged. It does nothing during a revert, which takes that dataset away.
-func (s *ManagementServer) OnCommissioningComplete(ctx context.Context) {
+func (s *ManagementServer) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
 		s.mu.Unlock()

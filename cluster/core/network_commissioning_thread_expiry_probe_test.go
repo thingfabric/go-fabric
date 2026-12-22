@@ -42,13 +42,13 @@ func TestThreadExpiryProbeDoesNotOverwriteALaterOne(t *testing.T) {
 	first := make(chan struct{})
 	go func() {
 		defer close(first)
-		n.OnFailSafeExpired(ctx) // reads the interface down
+		n.OnFailSafeExpired(ctx, 0) // reads the interface down
 	}()
 	<-br.entered
 	br.mu.Lock()
 	br.enabled = true
 	br.mu.Unlock()
-	n.OnFailSafeExpired(ctx) // reads it up
+	n.OnFailSafeExpired(ctx, 0) // reads it up
 	close(br.release)
 	<-first
 	n.mu.Lock()

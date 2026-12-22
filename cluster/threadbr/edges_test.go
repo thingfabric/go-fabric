@@ -42,8 +42,8 @@ func TestManagementEdges(t *testing.T) {
 		t.Error("no border router")
 	}
 	for _, end := range []func(*threadbr.ManagementServer){
-		func(f *threadbr.ManagementServer) { f.OnCommissioningComplete(context.Background()) },
-		func(f *threadbr.ManagementServer) { f.OnFailSafeExpired(context.Background()) },
+		func(f *threadbr.ManagementServer) { f.OnCommissioningComplete(context.Background(), 0) },
+		func(f *threadbr.ManagementServer) { f.OnFailSafeExpired(context.Background(), 0) },
 	} {
 		none := newFake()
 		none.notFound = true

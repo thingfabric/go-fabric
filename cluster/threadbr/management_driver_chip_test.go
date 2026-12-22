@@ -202,7 +202,7 @@ func TestDriver_FailedActivationIsRevertedARejectedOneIsNot(t *testing.T) {
 			br.set(func(f *fakeBorderRouter) { f.activateErr = err })
 			setActive(s, chipDataset)
 		}
-		s.OnFailSafeExpired(context.Background())
+		s.OnFailSafeExpired(context.Background(), 0)
 		if reverts, _ := br.counts(); reverts != c.want {
 			t.Errorf("%s: %d reverts, want %d", name, reverts, c.want)
 		}
@@ -240,7 +240,7 @@ func TestDriver_FailSafeExpiryWithoutMarkerDoesNothing(t *testing.T) {
 	br := newFake()
 	s := newManagement(t, br, tbrm.FeaturePanChange, true, nil)
 	held := holdPending(t, s, br)
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
 	if reverts, _ := br.counts(); reverts != 0 {
 		t.Errorf("%d reverts, want none", reverts)
 	}
@@ -260,15 +260,15 @@ func TestDriver_FailSafeExpiryTimesOutSetActiveAndReverts(t *testing.T) {
 	held := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb})
 	awaitStarted(t, br)
 	expired := make(chan struct{})
-	go func() { defer close(expired); s.OnFailSafeExpired(context.Background()) }()
+	go func() { defer close(expired); s.OnFailSafeExpired(context.Background(), 0) }()
 	wantSt(t, "the held SetActive", awaitStatus(t, held), contract.StatusTimeout)
 	if _, called := bc.get(); called {
 		t.Error("a breadcrumb was written")
 	}
 	wantSt(t, "SetActive while reverting", setActive(s, chipDataset), contract.StatusBusy)
 	wantSt(t, "SetPending while reverting", setPending(s, pendingDataset(7)), contract.StatusBusy)
-	s.OnFailSafeExpired(context.Background()) // starts no second revert
-	s.OnCommissioningComplete(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0) // starts no second revert
+	s.OnCommissioningComplete(context.Background(), 0)
 	close(br.holdRevert)
 	<-expired
 	if reverts, commits := br.counts(); reverts != 1 || commits != 0 {
@@ -284,7 +284,7 @@ func TestDriver_FailSafeExpiryFailsHeldSetPending(t *testing.T) {
 	s := newManagement(t, br, tbrm.FeaturePanChange, true, nil)
 	wantSt(t, "SetActive", setActive(s, chipDataset), contract.StatusSuccess)
 	held := holdPending(t, s, br)
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
 	wantSt(t, "the held SetPending", awaitStatus(t, held), contract.StatusFailure)
 	if reverts, _ := br.counts(); reverts != 1 {
 		t.Errorf("%d reverts, want 1", reverts)
@@ -305,7 +305,7 @@ func TestDriver_ActivatedDatasetIsReportedAsGoneWhileReverting(t *testing.T) {
 		}
 	})
 	expired := make(chan struct{})
-	go func() { defer close(expired); s.OnFailSafeExpired(context.Background()) }()
+	go func() { defer close(expired); s.OnFailSafeExpired(context.Background(), 0) }()
 	<-gone // a change is reported while the revert is held
 	wantTimestamp(t, s, tbrm.AttrActiveDatasetTimestamp, nil)
 	if ds := activeOf(t, s); len(ds) != 0 {
@@ -321,8 +321,8 @@ func TestDriver_FailedClearIsNotRetried(t *testing.T) {
 	br.revertErr = spec.Errorf(contract.StatusFailure, "no")
 	s := newManagement(t, br, 0, true, nil)
 	wantSt(t, "SetActive", setActive(s, chipDataset), contract.StatusSuccess)
-	s.OnFailSafeExpired(context.Background())
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
+	s.OnFailSafeExpired(context.Background(), 0)
 	if reverts, _ := br.counts(); reverts != 1 {
 		t.Errorf("%d reverts, want 1", reverts)
 	}
@@ -334,14 +334,14 @@ func TestDriver_CommissioningCompleteCommitsOnlyAnUncommittedDataset(t *testing.
 	t.Parallel()
 	br := emptyRouter()
 	s := newManagement(t, br, 0, true, nil)
-	s.OnCommissioningComplete(context.Background())
+	s.OnCommissioningComplete(context.Background(), 0)
 	if _, commits := br.counts(); commits != 0 {
 		t.Errorf("%d commits without an activation", commits)
 	}
 	wantSt(t, "SetActive", setActive(s, chipDataset), contract.StatusSuccess)
-	s.OnCommissioningComplete(context.Background())
-	s.OnCommissioningComplete(context.Background())
-	s.OnFailSafeExpired(context.Background())
+	s.OnCommissioningComplete(context.Background(), 0)
+	s.OnCommissioningComplete(context.Background(), 0)
+	s.OnFailSafeExpired(context.Background(), 0)
 	if reverts, commits := br.counts(); reverts != 0 || commits != 1 {
 		t.Errorf("%d reverts and %d commits, want 0 and 1", reverts, commits)
 	}

@@ -214,7 +214,7 @@ func TestAddICAC(t *testing.T) {
 	if _, err := call(fx.f.icac); statusOf(err) != contract.StatusConstraintError { // :372
 		t.Errorf("second AddICAC: %v", err)
 	}
-	fx.a.OnCommissioningComplete(t.Context())
+	fx.a.OnCommissioningComplete(t.Context(), 3)
 	other := newJFFabric(t, 3)
 	for name, c := range map[string]struct {
 		icac []byte
@@ -229,7 +229,7 @@ func TestAddICAC(t *testing.T) {
 		if err != nil || !ok || r.StatusCode != c.want {
 			t.Errorf("%s: %v %v", name, resp, err)
 		}
-		fx.a.OnFailSafeExpired(t.Context())
+		fx.a.OnFailSafeExpired(t.Context(), 3)
 		fx.arm(true)
 	}
 	fx.a.port = &fakePort{csr: other.csr(t)}
@@ -268,7 +268,7 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
 		ids:     map[uint8]store.IdentityRecord{3: {NOC: fx.f.noc}, 4: {NOC: anchor.noc}},
 	}, fx.window)
-	fx.a.OnCommissioningComplete(ctx)
+	fx.a.OnCommissioningComplete(ctx, 3)
 	if got := fx.a.administratorFabricIndex(); got != 4 {
 		t.Fatalf("AdministratorFabricIndex %d", got)
 	}

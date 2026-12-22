@@ -46,8 +46,8 @@ func (s *joiningOnOff) MatterHeldFabrics() []datatype.FabricIndex {
 	return slices.Clone(s.held)
 }
 
-func (*joiningOnOff) OnFailSafeExpired(context.Context)       {}
-func (*joiningOnOff) OnCommissioningComplete(context.Context) {}
+func (*joiningOnOff) OnFailSafeExpired(_ context.Context, _ datatype.FabricIndex)       {}
+func (*joiningOnOff) OnCommissioningComplete(_ context.Context, _ datatype.FabricIndex) {}
 
 func (s *joiningOnOff) AttachFailSafe(func() (datatype.FabricIndex, bool), func(uint64)) {
 	s.mu.Lock()

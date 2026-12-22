@@ -543,8 +543,8 @@ func groupAfter(g dsdef.DatastoreGroupInformationEntryStruct, req dsdef.UpdateGr
 
 // changeOf is what the update makes of an ACL entry, false for nothing. An
 // entry names the group by its group id in a Group entry, by its CAT at any
-// version in a CASE entry; an entry being removed keeps the value its
-// removal is sent with (:2037-2090).
+// version in a CASE entry. An entry on its way out is left alone: its value
+// is what finds it on the node (:2037-2090).
 func (p groupACLs) changeOf(a *aclEntry, group datatype.GroupID, before dsdef.DatastoreGroupInformationEntryStruct, catChanged bool) (groupACLChange, bool) {
 	if removing(a) {
 		return groupACLChange{}, false

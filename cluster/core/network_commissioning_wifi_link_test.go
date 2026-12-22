@@ -54,7 +54,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 
 	armed.Store(false)
 	before := d.joinCount()
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	clk.Advance(0)
 	if n := d.joinCount() - before; n != 0 {
 		t.Fatalf("the expiry joined %d times with the radio on the committed network home", n)

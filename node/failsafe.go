@@ -7,7 +7,10 @@ import (
 	"context"
 	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -27,9 +30,20 @@ type failSafeParticipant interface {
 	// (connectedhomeip FailSafeContext::IsFailSafeArmed(accessingFabricIndex),
 	// src/app/FailSafeContext.h:76-79 at 6170af84).
 	AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64))
-	OnFailSafeExpired(ctx context.Context)
-	OnCommissioningComplete(ctx context.Context)
+	// OnFailSafeExpired and OnCommissioningComplete are the end of a
+	// fail-safe; fabricIndex is the fabric it was for, 0 for one armed over
+	// PASE that no AddNOC gave a fabric.
+	OnFailSafeExpired(ctx context.Context, fabricIndex datatype.FabricIndex)
+	OnCommissioningComplete(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
+
+// The module's participants: attachFailSafe finds them by type assertion,
+// which a changed signature would fail without a word.
+var (
+	_ failSafeParticipant = (*core.ThreadNetworkCommissioning)(nil)
+	_ failSafeParticipant = (*threadbr.ManagementServer)(nil)
+	_ failSafeParticipant = (*jointfabric.Administrator)(nil)
+)
 
 // failSafeSync is the topology's participants.
 type failSafeSync struct {
@@ -79,16 +93,16 @@ func (n *Node) failSafeParticipants() []failSafeParticipant {
 // after this one — matter.js
 // packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
 // (rollback step 1: closePaseSession with the current exchange).
-func (n *Node) failSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
+func (n *Node) failSafeExpired(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	for _, p := range n.failSafeParticipants() {
-		p.OnFailSafeExpired(ctx)
+		p.OnFailSafeExpired(ctx, fabricIndex)
 	}
 }
 
 // failSafeCommitted commits every participant at CommissioningComplete
 // (kCommissioningComplete).
-func (n *Node) failSafeCommitted(ctx context.Context) {
+func (n *Node) failSafeCommitted(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	for _, p := range n.failSafeParticipants() {
-		p.OnCommissioningComplete(ctx)
+		p.OnCommissioningComplete(ctx, fabricIndex)
 	}
 }

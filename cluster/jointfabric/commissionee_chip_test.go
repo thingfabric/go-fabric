@@ -257,7 +257,7 @@ func TestFailSafeAsyncReadUseAfterFree(t *testing.T) {
 		done <- err
 	}()
 	<-reach.waiting
-	fx.a.OnFailSafeExpired(t.Context())
+	fx.a.OnFailSafeExpired(t.Context(), 3)
 	if err := <-done; statusOf(err) != 0x01 {
 		t.Fatalf("announce = %v, want FAILURE", err)
 	}

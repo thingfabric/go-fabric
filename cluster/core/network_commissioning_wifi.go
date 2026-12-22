@@ -1423,7 +1423,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 //
 // A link on none of the committed networks starts their rejoin
 // ([WiFiNetworkCommissioning.Start]).
-func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) {
+func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	defer w.rejoinNowLocked()
@@ -1457,7 +1457,7 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) 
 // ctx is the expiry's — the fail-safe's timer or the command that ended
 // it —, as [ThreadNetworkCommissioning.OnFailSafeExpired] takes it; the
 // listeners see it.
-func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
+func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	w.mu.Lock()
 	w.expiries++
 	w.stored = nil
