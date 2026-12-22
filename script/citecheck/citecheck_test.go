@@ -1277,7 +1277,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // 66 / 124 after -moves: ambiguous names written out once per Go file; 618
 // more citations are at the harness commit and so checked.
 const (
-	citecheckChipHardRatchet  = 66
+	citecheckChipHardRatchet  = 64
 	citecheckChipDriftRatchet = 124
 )
 
@@ -1316,7 +1316,7 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
-const citecheckBareRatchet = 5090
+const citecheckBareRatchet = 5088
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")

@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12343 across 328 test packages, and 416 package initializers.
+Entry points: 12387 across 330 test packages, and 419 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29608 |
-| Reached by a test | 22751 |
-| Whitelisted | 6838 |
+| Total exported | 29643 |
+| Reached by a test | 22774 |
+| Whitelisted | 6850 |
 | **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -35,7 +35,7 @@ Entry points: 12343 across 328 test packages, and 416 package initializers.
 | bdx | ServerSession.Scope | bdx/responder.go | 683 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 735 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 738 |
 | cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1058 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 668 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 769 |
