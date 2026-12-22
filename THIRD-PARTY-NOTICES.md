@@ -171,7 +171,6 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/jointfabric/datastore_ops.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_refresh.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/jcm_attempt.go` | `src/app/clusters/joint-fabric-administrator-server/JCMAttemptOwner.h` | 2025 Project CHIP Authors |
-| `cluster/modebase/modebase_server.go` | `examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp` | 2023-2026 Project CHIP Authors |
 | `cluster/netinfra/wifimgmt.go` | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` | 2024-2026 Project CHIP Authors |
 |  | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h` | 2024-2026 Project CHIP Authors |
 | `cluster/sensing/ambient.go` | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp` | 2026 Project CHIP Authors |
@@ -180,7 +179,6 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/sensing/occupancy.go` | `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |
 | `cluster/spec/cameraavstreammanagement/server_gen.go` | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 Project CHIP Authors |
-| `cluster/spec/json.go` | `examples/chip-tool/commands/clusters/ComplexArgument.h` | 2022 Project CHIP Authors |
 | `cluster/spec/pushavstreamtransport/server_gen.go` | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 Project CHIP Authors |
 | `cluster/spec/webrtctransportprovider/server_gen.go` | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
 | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 Project CHIP Authors |

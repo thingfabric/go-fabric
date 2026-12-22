@@ -25,12 +25,12 @@ import (
 // taken (a file renamed, a source that adopted the words at a pin lift) goes
 // through make header-accept with its reason.
 const (
-	headercheckRunsRatchet      = 1219
-	headercheckWordsRatchet     = 17810
-	headercheckShortRatchet     = 1609
-	headercheckShortWordRatchet = 12366
-	headercheckTextsRatchet     = 667
-	headercheckTextWordsRatchet = 6073
+	headercheckRunsRatchet      = 1110
+	headercheckWordsRatchet     = 16149
+	headercheckShortRatchet     = 1503
+	headercheckShortWordRatchet = 11565
+	headercheckTextsRatchet     = 588
+	headercheckTextWordsRatchet = 5358
 )
 
 func TestHeadercheckRunsOnRatchet(t *testing.T) {

@@ -17423,35 +17423,35 @@
       "identifier": "TestSoilMaterializedReadKeepsNoPreviousReading",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 158
+      "line": 157
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementIsReadOnlyAndHasNoCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 117
+      "line": 116
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementMeasuredValueFollowsChipBounds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 78
+      "line": 77
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMeasurementReadsLimitsAsGiven",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 50
+      "line": 49
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestSoilMoistureMaterializes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/soil_test.go",
-      "line": 136
+      "line": 135
     },
     {
       "package": "cluster/measurement",
@@ -22540,7 +22540,7 @@
       "identifier": "TestSwitchServerMSASMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1272
+      "line": 1278
     },
     {
       "package": "cluster/switch",
@@ -22554,35 +22554,35 @@
       "identifier": "TestSwitchServerMSMSRMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 865
+      "line": 866
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 782
+      "line": 783
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSMSRNotMSLMSM",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1612
+      "line": 1622
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerMSNotMSRNotMSL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 837
+      "line": 838
     },
     {
       "package": "cluster/switch",
       "identifier": "TestSwitchServerResetState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/switch_parity_matterjs_test.go",
-      "line": 1666
+      "line": 1676
     },
     {
       "package": "cluster/switch",
@@ -22687,7 +22687,7 @@
       "identifier": "TestParityMatterJS_AtomicWriteHandlerCommitTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/thermo/atomic_commit_parity_matterjs_test.go",
-      "line": 158
+      "line": 160
     },
     {
       "package": "cluster/thermo",

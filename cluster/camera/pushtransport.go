@@ -294,7 +294,7 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 // configuration left nil is set, one the host set stays. The node calls it
 // for every PushAvStreamTransport of its topology when it mounts the TLS
 // servers on endpoint 0 (node.Config.TLS); chip wires the same delegates
-// (CodegenIntegration.cpp:140, :149).
+// (push-av-stream-transport-server/CodegenIntegration.cpp:140, :149).
 //
 // The server states its share of the endpoints when they are not the ones it
 // has: at the first call, and under another node.

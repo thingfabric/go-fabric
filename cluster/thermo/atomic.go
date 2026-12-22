@@ -117,7 +117,7 @@ func (a *atomicWriteState) live(now time.Time) bool {
 }
 
 // stagePresets records the Presets written inside the write
-// (AtomicWriteHandler.ts:264).
+// (AtomicWriteHandler.ts:272).
 func (a *atomicWriteState) stagePresets(list []tdef.PresetStruct) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -162,7 +162,7 @@ type atomicWrites struct {
 	states []*atomicWriteState
 }
 
-// add keeps st until it closes (AtomicWriteHandler.ts:227-228).
+// add keeps st until it closes (AtomicWriteHandler.ts:235-236).
 func (w *atomicWrites) add(st *atomicWriteState) {
 	st.onClosed = func() {
 		w.mu.Lock()
@@ -699,11 +699,11 @@ func statusOf(err error, step string, log *slog.Logger) contract.Status {
 
 // heldByPeer is the atomic write that holds attrID, for the peer of ctx to
 // stage its value in: matter.js AtomicWriteHandler.writeAttribute
-// (AtomicWriteHandler.ts:243-266) with #assertPendingWriteForAttributeAndPeer
-// (:452-472). No atomic write holding the attribute, or a request without an
+// (AtomicWriteHandler.ts:251-274) with #assertPendingWriteForAttributeAndPeer
+// (:460-482). No atomic write holding the attribute, or a request without an
 // Atomic Writer, is INVALID_IN_STATE; another peer's hold is answered
-// otherPeer — BUSY for Presets (CHIP and TC-TSTAT-4.2 step 15, :467-469),
-// INVALID_IN_STATE for Schedules (answersBusyToOtherPeer, :54-56, :474-479
+// otherPeer — BUSY for Presets (CHIP and TC-TSTAT-4.2 step 15),
+// INVALID_IN_STATE for Schedules (answersBusyToOtherPeer, :54-56
 // at effbe2151). The caller validates the value against the stored one — the
 // attribute's $AtomicChanging — before it stages it.
 func (s *ThermostatServer) heldByPeer(ctx context.Context, attrID datatype.AttributeID, otherPeer contract.Status) (*atomicWriteState, error) {
@@ -741,7 +741,7 @@ func (s *ThermostatServer) stagedByPeer(ctx context.Context, attrID datatype.Att
 // MatterDropFabric implements [contract.FabricScopedState], the port the
 // node calls on every server when a fabric is removed: the atomic writes
 // of fabricIndex's peers close — matter.js AtomicWriteHandler observes
-// FabricManager.events.deleting (AtomicWriteHandler.ts:75, :378-388).
+// FabricManager.events.deleting (AtomicWriteHandler.ts:83, :386-396).
 // They live in memory only, so it never fails.
 func (s *ThermostatServer) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.atomic.closeFabric(fabricIndex, s.logger())

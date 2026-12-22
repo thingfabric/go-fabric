@@ -56,7 +56,8 @@ var (
 // construction (in chip the TlsCertificateManagement cluster holds the
 // checker — tls-certificate-management-server/TLSCertificateManagementCluster.h:105,
 // consulted at TLSCertificateManagementCluster.cpp:370 and :547, and is not
-// created without one, CodegenIntegration.cpp:103-109; the interface is
+// created without one,
+// tls-certificate-management-server/CodegenIntegration.cpp:103-109; the interface is
 // CertificateTable.h:212-238 and the TlsClientManagement delegate implements
 // it, tls-client-management-server/TLSClientManagementCluster.h:120).
 type CertificateLookup interface {

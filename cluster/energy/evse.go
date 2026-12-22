@@ -88,7 +88,7 @@ const (
 // the change has finished and the lock is released — chip calls it
 // synchronously from within; the host may call the server from it, as
 // chip's app recomputes NextChargeStartTime there
-// (examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:495-535).
+// (EVSEManufacturerImpl.cpp:495-535, by ComputeChargingSchedule, :345-433).
 type EvseHost interface {
 	// EvseEnergyMeter returns the cumulative imported (discharging false)
 	// or exported energy in mWh. The transfer events read it; the session

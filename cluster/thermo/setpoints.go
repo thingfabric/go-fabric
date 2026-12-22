@@ -21,7 +21,7 @@ import (
 // on a copy and the copy stored only when the result is valid
 // ([ThermostatServer.commitSetpoints]).
 //
-// Mirrors matter.js packages/node/src/behaviors/thermostat/
+// Ported from matter.js packages/node/src/behaviors/thermostat/
 // ThermostatServer.ts — #reconcileSetpoints and its helpers
 // (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
 // #setpointsValid), themselves ports of chip's FixUserLimits /

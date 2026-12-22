@@ -30,6 +30,9 @@ import (
 // [LevelSource.MoveToLevel] with TransitionTime 0 and ExecuteIfOff forced
 // for every level it applies — at once, or step by step every
 // StepInterval.
+//
+// The coupling, the steps and the reactions in this file are ported from
+// matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts.
 type Transitions struct {
 	// OnOff is the endpoint's On/Off cluster. The server reads it for the
 	// ExecuteIfOff gate and drives it for the "with On/Off" commands, with or

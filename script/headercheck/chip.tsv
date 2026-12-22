@@ -52,7 +52,6 @@ cluster/jointfabric/jcm_attempt.go	src/app/clusters/joint-fabric-administrator-s
 cluster/jointfabric/jcm_attempt_chip_test.go	src/app/clusters/joint-fabric-administrator-server/tests/TestJCMAttemptOwner.cpp,src/app/clusters/joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp
 cluster/jointfabric/review2_p6_test.go	src/app/server/tests/TestJointFabricDatastore.cpp
 cluster/measurement/temperature_parity_test.go	src/app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.cpp
-cluster/modebase/modebase_server.go	examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp
 cluster/netinfra/threaddir_chip_test.go	src/app/clusters/thread-network-directory-server/tests/TestThreadNetworkDirectoryCluster.cpp
 cluster/netinfra/wifimgmt.go	src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp,src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h
 cluster/netinfra/wifimgmt_chip_test.go	src/app/clusters/wifi-network-management-server/tests/TestWiFiNetworkManagementCluster.cpp
@@ -63,7 +62,6 @@ cluster/sensing/occupancy.go	src/app/clusters/occupancy-sensor-server/OccupancyS
 cluster/sensing/occupancy_chip_test.go	src/app/clusters/occupancy-sensor-server/tests/TestOccupancySensingCluster.cpp
 cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h
 cluster/spec/cameraavstreammanagement/server_gen.go	src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h
-cluster/spec/json.go	examples/chip-tool/commands/clusters/ComplexArgument.h
 cluster/spec/pushavstreamtransport/server_gen.go	src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h
 cluster/spec/webrtctransportprovider/server_gen.go	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h
 cluster/thermo/schedules_chip_test.go	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp

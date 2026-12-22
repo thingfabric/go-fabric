@@ -422,9 +422,8 @@ func TestNativeSourceOnOffCoupling(t *testing.T) {
 		wantLog(t, d)
 
 		// StepWithOnOff up from off: on (OnLevel 51) — the target was taken
-		// from the level before the coupling (1 + 20), as matter.js evaluates
-		// it (LevelControlServer.ts:558), and the rest of the way at 20 per 2
-		// s.
+		// from the level before the coupling (1 + 20), as in stepLogic
+		// (LevelControlServer.ts:558), and the rest of the way at 20 per 2 s.
 		if _, err := srv.MatterInvoke(ctx, lvldef.CmdStepWithOnOff,
 			lvldef.StepWithOnOffRequest{StepMode: lvldef.StepModeUp, StepSize: 20, TransitionTime: nullable(u16(20))}); err != nil {
 			t.Fatal(err)

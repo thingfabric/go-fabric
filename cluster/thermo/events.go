@@ -29,7 +29,7 @@ import (
 // [specserver.Events.Emit] answers [specserver.ErrNotEmitted] for one outside it).
 // Every event reacts to a committed change of its attribute, never to a
 // write that could still be refused, and none to a value that did not
-// change. Mirrors matter.js
+// change. Ported from matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:2066-2132 at effbe2151
 // (#setupEvents):
 //

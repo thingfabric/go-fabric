@@ -63,8 +63,8 @@ func shiftedZone(offset uint16) zmdef.TwoDCartesianZoneStruct {
 	return z
 }
 
-// mjConfig is ATTRIBUTES (ZoneManagementServerTest.ts:87-95) on
-// UserZoneServer's features (:35).
+// mjConfig is ATTRIBUTES (ZoneManagementServerTest.ts:87-95) with the
+// features of :35.
 func mjConfig(port zmdef.ZonePort, edit ...func(*camera.ZonesConfig)) camera.ZonesConfig {
 	cfg := camera.ZonesConfig{
 		Features:            zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeatureUserDefined,

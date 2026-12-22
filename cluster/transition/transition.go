@@ -194,11 +194,11 @@ type Transition struct {
 	OnStep func(value float64)
 	// OnEnd is the hook for the end of the transition (matter.js onEnd):
 	// called after the last value is settled, or when the command that
-	// cancels or replaces it concludes, and before [Engine.Stop] returns. Of
-	// a gradual replacement only the new transition's hook is called, when it
-	// has one, since the movement goes on. [Engine.Close] and a step that
-	// fails call none. A server reports there what followed the transition, a
-	// coupled attribute of another cluster for example. Optional.
+	// cancels or replaces it concludes, and before [Engine.Stop] returns. A
+	// gradual replacement with a hook of its own goes on with the movement,
+	// and only its hook is called. [Engine.Close] and a step that fails call
+	// none. A server reports there what followed the transition, a coupled
+	// attribute of another cluster for example. Optional.
 	OnEnd func()
 }
 

@@ -94,7 +94,7 @@ func presetsValue(v any) ([]tdef.PresetStruct, error) {
 func handleKey(h []byte) string { return hex.EncodeToString(h) }
 
 // presetName is a preset's name, nil for "no name": absent and null are
-// one value (ThermostatServer.ts:1396-1398).
+// one value (ThermostatServer.ts:1859).
 func presetName(p tdef.PresetStruct) *string {
 	if p.Name == nil || p.Name.Null {
 		return nil
@@ -143,11 +143,11 @@ func (s *ThermostatServer) presetRules() presetRules {
 // (ThermostatServer.ts:1834-1959 at effbe2151): it checks a client's Presets
 // write against the stored presets (seeding — old undefined — admits the
 // handles the application states). issued are the handles this write's
-// normalisation issued. A preset's own checks come first, handle before
-// scenario before name support, then the total and per-scenario counts, then
-// the duplicate name (:1896-1919), so an unknown handle in an over-long list
-// is NOT_FOUND and one more unnamed preset for a full scenario
-// RESOURCE_EXHAUSTED.
+// normalisation issued. Preset by preset the handle is checked first, then
+// the scenario and whether its type takes a name, then the total and
+// per-scenario counts, then the duplicate name (:1896-1919), so an unknown
+// handle in an over-long list is NOT_FOUND and one more unnamed preset for a
+// full scenario RESOURCE_EXHAUSTED.
 func (r presetRules) validatePresetWrite(presets, old []tdef.PresetStruct, seeding bool, issued map[string]bool) error {
 	oldByHandle := map[string]tdef.PresetStruct{}
 	for _, p := range old {
