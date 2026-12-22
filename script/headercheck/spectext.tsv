@@ -5854,7 +5854,7 @@ script/headercheck/carried.tsv	3dbca20318fe	0
 script/headercheck/chip.tsv	64291ea29c7d	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	d937ce6ad459	0
+script/headercheck/decided.tsv	5f6c5603ce6a	0
 script/headercheck/exempt.tsv	c341efeeaaa5	0
 script/headercheck/fileheader/annotated.go	8fc32f2939d1	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0
