@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12588,
-  "initializers": 421,
+  "entry_points": 12627,
+  "initializers": 424,
   "entry_packages": [
     ".",
     "bdx",
@@ -260,16 +260,19 @@
     "internal/paritytest",
     "internal/portbind",
     "internal/reportchunk",
+    "internal/restticker",
     "internal/serialqueue",
     "internal/serverlife",
     "internal/sessionseam",
     "internal/sessionturn",
     "internal/specbase",
+    "internal/storeimage",
     "internal/tracing",
     "internal/tracing/tracetest",
     "internal/valueenc",
     "internal/valuejson",
     "internal/wrapseam",
+    "internal/writetx",
     "logring",
     "mdns",
     "node",
@@ -338,9 +341,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29807,
-    "reachable": 22824,
-    "whitelisted": 6965,
+    "total_exported": 29845,
+    "reachable": 22836,
+    "whitelisted": 6991,
     "unreachable": 18
   },
   "by_package": [
@@ -424,7 +427,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1294,
+      "line": 1295,
       "kind": "method"
     },
     {
@@ -924,105 +927,126 @@
       "identifier": "TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 383
+      "line": 385
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_Discharge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 248
+      "line": 250
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAckPump_DropsAnExpiredPairingsRepliesAtItsEnd",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/ackpump_test.go",
+      "line": 884
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_EchoesPeerSourceNodeID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 149
+      "line": 151
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_ExpediteDuplicateAck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 550
+      "line": 552
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 610
+      "line": 612
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAckPump_LivenessKickWakesThePump",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/ackpump_test.go",
+      "line": 849
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_MultipleExchanges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 449
+      "line": 451
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_NoSrcDropsObligation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 477
+      "line": 479
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_NoTrackerNoOp",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 59
+      "line": 61
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_OweAndEmit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 79
+      "line": 81
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_PeerAckLeavesTheAckTheBridgeOwes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 629
+      "line": 631
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAckPump_RestsUntilARetransmission",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/ackpump_test.go",
+      "line": 801
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_SessionScopedExchangeCollision",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 285
+      "line": 287
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_SleepsWhileIdle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 704
+      "line": 706
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_SourceFromTheInboundDestination",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 209
+      "line": 211
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_TimedRequestWakesThePump",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 735
+      "line": 737
     },
     {
       "package": "bridge",
       "identifier": "TestAckPump_TrackedMessageWakesThePump",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 723
+      "line": 725
     },
     {
       "package": "bridge",
@@ -9954,7 +9978,7 @@
       "identifier": "TestTickOutboundReliable_NilListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 515
+      "line": 517
     },
     {
       "package": "bridge",
@@ -10220,7 +10244,7 @@
       "identifier": "TestUnsecuredStandaloneAckCarriesOneNodeID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
-      "line": 750
+      "line": 752
     },
     {
       "package": "bridge",
@@ -16629,6 +16653,34 @@
     },
     {
       "package": "cluster/jointfabric",
+      "identifier": "TestCommissioneeCrossCheckUsesTheAccessingFabric",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/commissionee_exits_test.go",
+      "line": 337
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestCommissioneeEveryExit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/commissionee_exits_test.go",
+      "line": 249
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestCommissioneeStageOrder",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/commissionee_exits_test.go",
+      "line": 137
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestCommissioneeVerifiedOnlyAfterSuccess",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/commissionee_exits_test.go",
+      "line": 298
+    },
+    {
+      "package": "cluster/jointfabric",
       "identifier": "TestDatastoreAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_rules_test.go",
@@ -16758,7 +16810,7 @@
       "identifier": "TestErrorDuringStagePropagatesToCompletion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 86
+      "line": 35
     },
     {
       "package": "cluster/jointfabric",
@@ -16772,7 +16824,7 @@
       "identifier": "TestFailSafeAsyncReadUseAfterFree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 250
+      "line": 192
     },
     {
       "package": "cluster/jointfabric",
@@ -16874,13 +16926,6 @@
     },
     {
       "package": "cluster/jointfabric",
-      "identifier": "TestNextStageFollowsExpectedOrder",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 57
-    },
-    {
-      "package": "cluster/jointfabric",
       "identifier": "TestNodeKeySetListIsBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/nodekeyset_bound_test.go",
@@ -16905,14 +16950,14 @@
       "identifier": "TestPerformVendorIdVerificationCompletesOnceOnReadFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 218
+      "line": 167
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 238
+      "line": 180
     },
     {
       "package": "cluster/jointfabric",
@@ -16933,14 +16978,14 @@
       "identifier": "TestReadAdminCertsPopulatesCommissionerRcac",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 158
+      "line": 107
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestReadAdminFabricsPopulatesCommissionerInfo",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 141
+      "line": 90
     },
     {
       "package": "cluster/jointfabric",
@@ -16954,14 +16999,14 @@
       "identifier": "TestReadAdminNOCsPopulatesCommissionerCerts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 175
+      "line": 124
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestReadCommissionerAdminFabricIndexSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 119
+      "line": 68
     },
     {
       "package": "cluster/jointfabric",
@@ -17185,21 +17230,14 @@
       "identifier": "TestStoreEndpointIdError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 107
+      "line": 56
     },
     {
       "package": "cluster/jointfabric",
       "identifier": "TestStoreEndpointIdSuccess",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 96
-    },
-    {
-      "package": "cluster/jointfabric",
-      "identifier": "TestSuccessfulProgressionAdvancesAllStages",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 67
+      "line": 45
     },
     {
       "package": "cluster/jointfabric",
@@ -17297,7 +17335,7 @@
       "identifier": "TestValidateAdministratorIdsMatch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/commissionee_chip_test.go",
-      "line": 188
+      "line": 137
     },
     {
       "package": "cluster/jointfabric",
@@ -27094,6 +27132,13 @@
     },
     {
       "package": "controller/client/sqlstore",
+      "identifier": "TestDueStepsOfAnUpgradedRegistry",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/sqlstore/upgrade_concurrent_internal_test.go",
+      "line": 17
+    },
+    {
+      "package": "controller/client/sqlstore",
       "identifier": "TestEntryCallsRefuse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/entries_errors_internal_test.go",
@@ -27185,6 +27230,13 @@
     },
     {
       "package": "controller/client/sqlstore",
+      "identifier": "TestUpgradeOfOneDatabaseTwiceAtOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/sqlstore/upgrade_concurrent_internal_test.go",
+      "line": 40
+    },
+    {
+      "package": "controller/client/sqlstore",
       "identifier": "TestV3Entry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/sqlstore/entries_errors_internal_test.go",
@@ -27262,6 +27314,20 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestAcceptedFailureUsesTheDACKeyOrFails",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 114
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestAcceptedFailureWithholdsAttestedPair",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 105
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestAddressesToCandidates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
@@ -27321,7 +27387,7 @@
       "identifier": "TestBLERearmInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 627
+      "line": 621
     },
     {
       "package": "controller/commissioner",
@@ -27349,7 +27415,7 @@
       "identifier": "TestChannelDropFallback",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 577
+      "line": 575
     },
     {
       "package": "controller/commissioner",
@@ -27413,6 +27479,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/signer_test.go",
       "line": 115
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestCommissionerZeroPolicyProceeds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 74
     },
     {
       "package": "controller/commissioner",
@@ -27510,49 +27583,56 @@
       "identifier": "TestConsentAwaitsAReArmInFlight",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 204
+      "line": 212
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConsentEndsAfterTheReArm",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_consent_test.go",
+      "line": 252
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentEndsWhenTheFailSafeCannotBeKept",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 164
+      "line": 173
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentEndsWithTheContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 105
+      "line": 114
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentErrorFailsTheStage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 128
+      "line": 137
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentKeepsAShortFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 141
+      "line": 150
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentOnBLE",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 244
+      "line": 279
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConsentOutlivesTheFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_consent_test.go",
-      "line": 72
+      "line": 81
     },
     {
       "package": "controller/commissioner",
@@ -27587,7 +27667,7 @@
       "identifier": "TestDecodeNetworksReadsAReportedValueByShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 661
+      "line": 655
     },
     {
       "package": "controller/commissioner",
@@ -27755,7 +27835,7 @@
       "identifier": "TestFlowRearmsBeforeNetworkStep",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/network_test.go",
-      "line": 609
+      "line": 604
     },
     {
       "package": "controller/commissioner",
@@ -27808,10 +27888,73 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestJCMConsentEndsWhenRearmLapses",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 199
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMConsentEndsWithContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 184
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestJCMParseRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_rules_test.go",
       "line": 23
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMParseRefusesWhatItNeeds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 275
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMParseStatementAfterMatchIsNotRead",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 265
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMParseStatementBeforeMatchRejects",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 256
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMParseTakesTheNextEndpoint",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 317
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMTrustEveryExit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 44
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMTrustFailureExpiresFailsafeAndSendsNoAddNOC",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 402
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestJCMTrustStepRunsAfterAttestationBeforeCertificates",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/jcm_exits_test.go",
+      "line": 338
     },
     {
       "package": "controller/commissioner",
@@ -27923,7 +28066,7 @@
       "identifier": "TestParityAddNOCFields",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/parity_matterjs_test.go",
-      "line": 181
+      "line": 180
     },
     {
       "package": "controller/commissioner",
@@ -27937,14 +28080,14 @@
       "identifier": "TestParityErrorClassification",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/parity_matterjs_test.go",
-      "line": 98
+      "line": 97
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestParityOperationalCredentialsResults",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/parity_matterjs_test.go",
-      "line": 139
+      "line": 138
     },
     {
       "package": "controller/commissioner",
@@ -27958,28 +28101,28 @@
       "identifier": "TestParseAdminFabricIndexAndEndpointId",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_chip_test.go",
-      "line": 216
+      "line": 228
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestParseExtraCommissioningInfo",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_chip_test.go",
-      "line": 261
+      "line": 276
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestParseOperationalCredentials",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_chip_test.go",
-      "line": 227
+      "line": 240
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestParseTrustedRoot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_chip_test.go",
-      "line": 243
+      "line": 257
     },
     {
       "package": "controller/commissioner",
@@ -27994,6 +28137,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/no_shared_trust_roots_parity_matterjs_test.go",
       "line": 23
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestPolicyNotAskedWhenContextEnded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 145
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestPolicyNotAskedWithoutFindings",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 184
     },
     {
       "package": "controller/commissioner",
@@ -28113,6 +28270,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
       "line": 338
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestRejectedErrorShape",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/attestation_policy_test.go",
+      "line": 83
     },
     {
       "package": "controller/commissioner",
@@ -28294,7 +28458,7 @@
       "identifier": "TestTrustVerificationStageFinishedHandlesError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/jcm_chip_test.go",
-      "line": 206
+      "line": 211
     },
     {
       "package": "controller/commissioner",
@@ -35343,7 +35507,14 @@
       "identifier": "TestAFarStepWaitsForAWorkingGoroutine",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 201
+      "line": 202
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestAdvance",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/pacing_internal_test.go",
+      "line": 277
     },
     {
       "package": "fabrictest",
@@ -35357,7 +35528,7 @@
       "identifier": "TestBuildHoldsTheClockPastTheBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 163
+      "line": 164
     },
     {
       "package": "fabrictest",
@@ -35385,14 +35556,14 @@
       "identifier": "TestCountedWorkHoldsTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 57
+      "line": 58
     },
     {
       "package": "fabrictest",
       "identifier": "TestDrainHoldsTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 122
+      "line": 123
     },
     {
       "package": "fabrictest",
@@ -35511,7 +35682,7 @@
       "identifier": "TestStoreCallsAndUnreadTimersHoldTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 235
+      "line": 236
     },
     {
       "package": "fabrictest",
@@ -35525,7 +35696,7 @@
       "identifier": "TestWaitNamesTheWorkInHand",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 107
+      "line": 108
     },
     {
       "package": "groups",
@@ -38451,7 +38622,14 @@
       "identifier": "TestEngineIdlesWithoutSubscriptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/engine_idle_internal_test.go",
-      "line": 19
+      "line": 22
+    },
+    {
+      "package": "im/subscription",
+      "identifier": "TestEngineRestsUntilSomethingIsDue",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/subscription/engine_idle_internal_test.go",
+      "line": 71
     },
     {
       "package": "im/subscription",
@@ -46074,7 +46252,7 @@
       "identifier": "ApplyScript",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/export_test.go",
-      "line": 21
+      "line": 25
     },
     {
       "package": "store",
@@ -46089,6 +46267,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/export_test.go",
       "line": 15
+    },
+    {
+      "package": "store",
+      "identifier": "RebuildGroupKeyMap",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/export_test.go",
+      "line": 22
     },
     {
       "package": "store",
