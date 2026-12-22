@@ -2338,8 +2338,8 @@ cluster/spec/spectest/handwritten_test.go	c191dda7c59d	0
 cluster/spec/spectest/origin.go	5ae61affd5fa	0
 cluster/spec/spectest/origin_test.go	7952cb1e0144	0
 cluster/spec/spectest/origin_write_test.go	8398f812ef32	0
-cluster/spec/spectest/spectest.go	a21e16aa012b	0
-cluster/spec/spectest/spectest_test.go	fab5e01dbc54	0
+cluster/spec/spectest/spectest.go	47e7b9de3527	0
+cluster/spec/spectest/spectest_test.go	fb9ee4816c6a	0
 cluster/spec/spectest/state.go	6a19b645b105	0
 cluster/spec/spectest/state_test.go	7d895aacf09b	0
 cluster/spec/spectest/values.go	3283cf70cbff	0
@@ -4516,7 +4516,7 @@ internal/chiptool/harness_test.go	3275bfff11e3	0
 internal/chiptool/image/Dockerfile	d186f5aa3c1a	0
 internal/chiptool/image_pin_test.go	4b7dae420021	0
 internal/chiptool/interactive_test.go	93fccf770db4	0
-internal/chiptool/long-exercised-paths.txt	e2a329534dfd	0
+internal/chiptool/long-exercised-paths.txt	a514daf07ff7	0
 internal/chiptool/matterjs_cert_cases_test.go	87349605933c	0
 internal/chiptool/matterjs_test.go	256c2f3a68cf	0
 internal/chiptool/notported_test.go	46b18d8e81a1	0
