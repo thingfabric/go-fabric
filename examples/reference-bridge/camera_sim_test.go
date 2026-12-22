@@ -675,7 +675,6 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	port := camPushPort{c}
 	ctx := context.Background()
 	f := &fleet{camera: c}
-	automation := padef.TriggerActivationReasonAutomation
 
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:616-641 at 6170af84:
 	// a motion before the transport went Active starts its recording for
@@ -686,8 +685,8 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	if err := port.SetTransportStatus(ctx, []uint16{2}, padef.TransportStatusActive); err != nil {
 		t.Fatal(err)
 	}
-	if b := wantPush(t, rec, padef.EventPushTransportBegin, 2, 1).data.(padef.PushTransportBeginEvent); b.ActivationReason == nil || *b.ActivationReason != automation {
-		t.Fatalf("the motion begin = %+v, want reason Automation", b)
+	if b := wantPush(t, rec, padef.EventPushTransportBegin, 2, 1).data.(padef.PushTransportBeginEvent); b.ActivationReason != nil {
+		t.Fatalf("the motion begin = %+v, want no reason: it is a Command trigger's", b)
 	}
 	fake.Advance(2 * time.Second)
 	rec.none(t)
