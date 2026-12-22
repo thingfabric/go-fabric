@@ -21,7 +21,7 @@ import (
 )
 
 // Matter Attestation Certificate Subject DN attributes
-// (Matter §6.5.6.1).
+// (Matter §6.2.2.2).
 //
 // Both attributes are UTF8String holding the upper-case 4-hex-character
 // representation of the unsigned 16-bit ID. Commissioners parse them
@@ -131,14 +131,14 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 	// The PAI is rooted at the VID-less CSA test PAA, never at the
 	// VID-0xFFF1 one: the attestation validator compares the PAA's
 	// subject VID with the PAI's when the PAA carries one (matter.js
-	// DeviceAttestationValidator.ts:328-334 VendorIdMismatch, Matter
+	// DeviceAttestationValidator.ts:468-475 at effbe2151, Matter
 	// §6.2.3.1 step 4), so a PAI whose subject VID is the operator's
 	// vendor id under the FFF1 PAA fails attestation for every
 	// vendor_id != 0xFFF1 — exactly the value a production operator is
 	// told to set. matter.js's own device-side generator roots every PAI
-	// at the NoVID PAA for this reason (AttestationCertificateManager.ts:
-	// 38-44 #paaKeyPair / #paaKeyIdentifier, :121-123 issuer without
-	// vendorId, :136-139 signed by the NoVID key).
+	// at the NoVID PAA too (AttestationCertificateManager.ts:37-44
+	// #paaKeyPair / #paaKeyIdentifier, :120-122 issuer without vendorId,
+	// :141-144 signed by the NoVID key, at effbe2151).
 	paaCert, err := x509.ParseCertificate(TestPAANoVIDCert)
 	if err != nil {
 		return nil, fmt.Errorf("parse PAA: %w", err)

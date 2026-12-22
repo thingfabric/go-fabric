@@ -344,41 +344,27 @@ func (s *otaSite) storedInProgress(t *testing.T, d *fabrictest.Device) bool {
 	return has && string(v) != "null"
 }
 
-// otaStep is the step the OTA cases move the site's fake clock by. The
-// requestor's waits are minutes long (an announcement's query 1-600 s
-// later, the minimum query interval) and the nodes keep timers of a few
-// hundred milliseconds running, so stepping deadline by deadline
-// (Site.Eventually) would take minutes of wall time; a second at a time,
-// settling after each, every exchange still completes within its step —
-// matter.js's MockTime.advance stepping the timers in order.
-const otaStep = time.Second
-
-// eventually waits for cond, moving the site's clock a step at a time
-// (Site.Step: quiet, advance, quiet).
+// eventually waits for cond, moving the site's clock from deadline to
+// deadline (Site.Eventually). The requestor's waits are minutes long (an
+// announcement's query 1-600 s later, the minimum query interval); nodes
+// without work or a subscription hold no short timer, so they take few steps.
 func (s *otaSite) eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	ctx := parityCtx(t)
-	if err := s.site.Settle(ctx); err != nil {
-		t.Fatalf("waiting for %s: %v", what, err)
-	}
-	for !cond() {
-		if err := s.site.Step(ctx, otaStep); err != nil {
-			t.Fatalf("waiting for %s: %v", what, err)
-		}
+	if err := s.site.Eventually(parityCtx(t), what, cond); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// advance moves the site's clock by d a step at a time (Site.Step). The
-// first step waits for the site to be quiet before it moves the clock: a
-// provider the test just released answers before time passes (the
-// TestOtaParityMatterJS flake, brief CG §3).
+// advance moves the site's clock by d, deadline by deadline. The site is
+// quiet before the clock moves: a provider the test just released answers
+// before time passes (the TestOtaParityMatterJS flake, brief CG §3).
 func (s *otaSite) advance(t *testing.T, d time.Duration) {
 	t.Helper()
-	ctx := parityCtx(t)
-	for ; d > 0; d -= otaStep {
-		if err := s.site.Step(ctx, min(d, otaStep)); err != nil {
-			t.Fatal(err)
-		}
+	var passed atomic.Bool
+	s.site.Fake().AfterFunc(d, func() { passed.Store(true) })
+	s.eventually(t, d.String()+" to pass", passed.Load)
+	if err := s.site.Settle(parityCtx(t)); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -41,7 +41,7 @@ type Cluster struct {
 	cache *cache
 
 	// in are the shape's inputs as the structure last read them
-	// (ClientStructure.ts:762-808).
+	// (ClientStructure.ts:898-944).
 	in shapeInput
 	// current is the shape the structure built and keeps (the cluster's
 	// behavior), nil until there is one or after a definition change reset
@@ -81,7 +81,7 @@ type shape struct {
 }
 
 // newCluster is the structure of cluster id over its cache — #clusterFor
-// (ClientStructure.ts:1039-1057) — named as D3 of the brief: the
+// (ClientStructure.ts:1150-1168) — named as D3 of the brief: the
 // definition's name, schema's, or "Cluster$<hex>" (PeerBehavior.ts:399-401,
 // :426-427).
 func newCluster(mu *sync.RWMutex, id datatype.ClusterID, c *cache) *Cluster {
@@ -103,11 +103,11 @@ func unknownName[T ~uint32](prefix string, id T) string {
 }
 
 // readInput updates the shape's inputs from the cache's global attributes —
-// #synchronizeCluster's reading (ClientStructure.ts:762-808): the revision
-// only when a number (:771-773), the FeatureMap when a number (:775-777;
+// #synchronizeCluster's reading (ClientStructure.ts:898-944): the revision
+// only when a number (:907-909), the FeatureMap when a number (:911-913;
 // the TypeScript value is the decoded bitmap), a non-empty AttributeList
-// authoritative and else the ids received (:779-795), the command lists
-// when lists (:797-807). The caller holds the lock.
+// authoritative and else the ids received (:915-931), the command lists
+// when lists (:933-943). The caller holds the lock.
 func (c *Cluster) readInput() {
 	values := c.cache.values
 	if v, ok := values[spec.AttrClusterRevision]; ok && isUint(v) {
@@ -137,7 +137,7 @@ func (c *Cluster) readInput() {
 }
 
 // buildable: something useful exists — any attributes, commands or
-// generated commands (ClientStructure.ts:810-817).
+// generated commands (ClientStructure.ts:946-953).
 func (c *Cluster) buildable() bool {
 	return len(c.in.attributes) > 0 || len(c.in.commands) > 0 || len(c.in.generated) > 0
 }
@@ -189,7 +189,7 @@ func isUint(n spec.Node) bool {
 func isList(n spec.Node) bool { return n.El.Type == tlv.TypeArray || n.El.Type == tlv.TypeList }
 
 // idList is the sorted numeric entries of a list node — the
-// filter(typeof === "number") and sort of ClientStructure.ts:782-806; nil
+// filter(typeof === "number") and sort of ClientStructure.ts:918-942; nil
 // for a node that is not a list.
 func idList[T ~uint32](n spec.Node) []T {
 	if !isList(n) {
@@ -224,7 +224,7 @@ func (c *Cluster) exposed() *shape {
 }
 
 // Ready reports whether the cluster has a shape: something useful arrived
-// (ClientStructure.ts:810-817). A cluster that is not ready is not
+// (ClientStructure.ts:946-953). A cluster that is not ready is not
 // announced.
 func (c *Cluster) Ready() bool { return c.exposed() != nil }
 
@@ -268,7 +268,7 @@ func (c *Cluster) Features() []string {
 
 // AttributeList is the peer's AttributeList, sorted — or, when
 // AttributeListReported is false, the ids of the values received
-// (ClientStructure.ts:779-795).
+// (ClientStructure.ts:915-931).
 func (c *Cluster) AttributeList() []datatype.AttributeID {
 	if s := c.exposed(); s != nil {
 		return slices.Clone(s.attributes)

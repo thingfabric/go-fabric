@@ -76,7 +76,7 @@ const (
 	groupcastTestingEnableSender   uint8 = 2
 
 	// DurationSeconds: "10 to 1200", default 60 (matter.js
-	// DEFAULT_TESTING_DURATION_SECONDS, 452d6f5c).
+	// DEFAULT_TESTING_DURATION_SECONDS, GroupcastServer.ts:83 at effbe2151).
 	groupcastTestingDefaultSeconds uint16 = 60
 	groupcastTestingMinSeconds     uint16 = 10
 	groupcastTestingMaxSeconds     uint16 = 1200
@@ -221,9 +221,8 @@ type Groupcast struct {
 	// mu guards the fields below it except dataVersion: the endpoint, the
 	// emitter, the GroupcastTesting period (fabricUnderTest, testingGen,
 	// stopTesting, unlisten) and the change notifiers. It is taken inside
-	// cmdMu, and held across the timer and the stopTesting call of
-	// GroupcastTesting; the notifiers, the emitter and unlisten run after
-	// it is released.
+	// cmdMu; the timer, stopTesting, the notifiers, the emitter and unlisten
+	// run outside it.
 	mu              sync.RWMutex
 	endpoint        datatype.EndpointNumber
 	emitter         contract.EventEmitter
@@ -607,11 +606,12 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 
 	// The policy lands before the endpoints, so the endpoint-driven
 	// multicast join binds the group's own address up front instead of
-	// joining the default one and rebinding. Mirrors matter.js
-	// packages/node/src/behaviors/groupcast/GroupcastServer.ts:253-258
-	// (fabric.groups.setGroupMulticastPolicy before the group table
-	// writes); the auxiliary-ACL flag follows with the properties at the
-	// end, :280-283.
+	// joining the default one and rebinding. Mirrors matter.js, whose
+	// sync of the fabric's groups installs the policies before the
+	// endpoints
+	// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:153-155,
+	// :173-183 at effbe2151); the auxiliary-ACL flag follows with the
+	// properties at the end (GroupcastServer.ts:332-335).
 	if err := g.groups.SetGroupProperties(ctx, fabric, req.GroupID, &policy, nil); err != nil {
 		return g.groupStateErr("JoinGroup", err)
 	}
@@ -816,11 +816,11 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 // Without an endpoint list the group is removed with its binding and its
 // properties; a list that removes the last endpoint keeps the group as a
 // sender-only member (the Sender feature's kKeepGroupIfEmpty). Mirrors
-// matter.js GroupcastServer #leave (GroupcastServer.ts:328-369): :340-342
-// all endpoints and the entry; :344-351 the listed ones, the group kept
-// sender-only when none remains and one was removed; :354-358 its
-// properties written first, with the entry's policy, so a group the Groups
-// cluster created stays a member; :359-366 the removals.
+// matter.js GroupcastServer #leave (GroupcastServer.ts:378-419 at
+// effbe2151): :390-392 all endpoints and the entry; :394-401 the listed
+// ones, the group kept sender-only when none remains and one was removed;
+// :404-408 its properties written first, with the entry's policy, so a
+// group the Groups cluster created stays a member; :409-416 the removals.
 func (g *Groupcast) leave(ctx context.Context, fabric datatype.FabricIndex, entry groups.GroupcastMembership, req leaveGroupRequest) ([]datatype.EndpointNumber, error) {
 	var (
 		removed         []datatype.EndpointNumber
@@ -930,24 +930,35 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 			return groupcastErr(contract.StatusConstraintError, "DurationSeconds %d is outside 10 to 1200", seconds)
 		}
 	}
+	// The timer is the embedder's: it is stopped and armed outside g.mu,
+	// which its callback takes, and the generation keeps a late one out. The
+	// period starts before its timer, so that one that fires at once ends it.
 	g.mu.Lock()
-	if g.stopTesting != nil {
-		g.stopTesting()
-		g.stopTesting = nil
-	}
+	stop := g.stopTesting
+	g.stopTesting = nil
 	g.testingGen++
 	gen := g.testingGen
+	g.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 	if req.TestOperation == groupcastTestingDisable {
-		g.mu.Unlock()
 		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
 	}
+	g.setFabricUnderTest(ctx, fabric, gen)
 	// The period's end reports under the host values of the command that
 	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
 	armed := hostcall.Enter(ctx)
-	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	stop = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	g.mu.Lock()
+	if gen == g.testingGen {
+		g.stopTesting, stop = stop, nil
+	}
 	g.mu.Unlock()
-	g.setFabricUnderTest(ctx, fabric, gen)
+	if stop != nil { // superseded meanwhile
+		stop()
+	}
 	return nil
 }
 
@@ -1081,6 +1092,7 @@ func ipv6EventAddress(ip net.IP) []byte {
 // Mirrors matter.js GroupcastServer [Symbol.asyncDispose].
 func (g *Groupcast) Close() {
 	g.mu.Lock()
+	g.testingGen++ // a period being armed now stops its timer itself
 	stop, unlisten := g.stopTesting, g.unlisten
 	g.stopTesting, g.unlisten = nil, nil
 	g.mu.Unlock()

@@ -24,7 +24,7 @@ import "net"
 // a reliable connection Matter's MRP is not used: no retransmission,
 // no acknowledgement requested, no standalone or piggybacked
 // acknowledgement sent. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:355-356
+// packages/protocol/src/session/Session.ts:368-370 at effbe2151
 // (`usesMrp = supportsMRP && !channel?.isReliable`).
 //
 // MaxMessageSize is the largest Matter message — headers and MIC

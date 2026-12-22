@@ -19,13 +19,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/thread"
 )
 
 // ThreadNetworkDirectory (0x0453) after connectedhomeip
 // src/app/clusters/thread-network-directory-server/
-// ThreadNetworkDirectoryCluster.cpp at 6170af84, cited below by line; the
+// ThreadNetworkDirectoryCluster.cpp at 043d5633, cited below by line; the
 // store after ThreadNetworkDirectoryStorage.h there.
 
 // ExtendedPanIDLen is the size of a Thread Extended PAN ID
@@ -57,10 +58,9 @@ var ErrInvalidThreadNetworks = errors.New("netinfra: the Thread network store ho
 type MemoryThreadNetworkStore struct {
 	capacity uint8
 
-	// mu guards ids, datasets, preferred and hasPreferred.
+	// mu guards datasets, by Extended PAN ID, preferred and hasPreferred.
 	mu           sync.Mutex
-	ids          []string
-	datasets     map[string][]byte
+	datasets     ordered.Map[string, []byte]
 	preferred    []byte
 	hasPreferred bool
 }
@@ -71,7 +71,7 @@ func NewMemoryThreadNetworkStore(capacity uint8) *MemoryThreadNetworkStore {
 	if capacity == 0 {
 		capacity = DefaultThreadNetworkCapacity
 	}
-	return &MemoryThreadNetworkStore{capacity: capacity, datasets: map[string][]byte{}}
+	return &MemoryThreadNetworkStore{capacity: capacity}
 }
 
 // Capacity implements [tdir.ThreadNetworkStore].
@@ -81,9 +81,9 @@ func (m *MemoryThreadNetworkStore) Capacity() uint8 { return m.capacity }
 func (m *MemoryThreadNetworkStore) LoadNetworks(context.Context) ([][]byte, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([][]byte, 0, len(m.ids))
-	for _, id := range m.ids {
-		out = append(out, slices.Clone(m.datasets[id]))
+	out := make([][]byte, 0, m.datasets.Len())
+	for ds := range m.datasets.Values() {
+		out = append(out, slices.Clone(ds))
 	}
 	return out, nil
 }
@@ -98,13 +98,10 @@ func (m *MemoryThreadNetworkStore) SaveNetwork(_ context.Context, extendedPanID,
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	id := string(extendedPanID)
-	if _, ok := m.datasets[id]; !ok {
-		if len(m.ids) >= int(m.capacity) {
-			return ErrStoreFull
-		}
-		m.ids = append(m.ids, id)
+	if !m.datasets.Has(id) && m.datasets.Len() >= int(m.capacity) {
+		return ErrStoreFull
 	}
-	m.datasets[id] = slices.Clone(dataset)
+	m.datasets.Set(id, slices.Clone(dataset))
 	return nil
 }
 
@@ -132,9 +129,7 @@ func (m *MemoryThreadNetworkStore) SavePreferred(_ context.Context, extendedPanI
 func (m *MemoryThreadNetworkStore) RemoveNetwork(_ context.Context, extendedPanID []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	id := string(extendedPanID)
-	delete(m.datasets, id)
-	m.ids = slices.DeleteFunc(m.ids, func(s string) bool { return s == id })
+	m.datasets.Delete(string(extendedPanID))
 	return nil
 }
 
@@ -161,6 +156,11 @@ type directoryEntry struct {
 	timestamp uint64
 }
 
+// threadNetworks are the stored networks by Extended PAN ID, in the store's
+// order. A table a server holds is not changed: a change builds the next one
+// ([ThreadDirectoryServer.checkedList]).
+type threadNetworks = ordered.Map[string, directoryEntry]
+
 // ThreadDirectoryServer implements [contract.ClusterServer] for
 // ThreadNetworkDirectory: AddNetwork, RemoveNetwork and
 // GetOperationalDataset with chip's checks and status codes, and the
@@ -178,8 +178,10 @@ type ThreadDirectoryServer struct {
 	srv    *specserver.Server
 	store  tdir.ThreadNetworkStore
 	logger *slog.Logger
+	// capacity is the store's, read once: ThreadNetworkTableSize is fixed.
+	capacity uint8
 
-	// mu guards order and entries and serialises the commands, the
+	// mu guards networks and serialises the commands, the
 	// preferred network's writes and the store's calls.
 	//
 	// reentry: a change made under mu is stored under it through a
@@ -190,9 +192,8 @@ type ThreadDirectoryServer struct {
 	// store under mu keeps the stored value in mu's order, so two calls
 	// cannot store out of order; only the telling may be, and a
 	// [contract.Change] names attributes, not values.
-	mu      sync.Mutex
-	order   []string
-	entries map[string]directoryEntry
+	mu       sync.Mutex
+	networks *threadNetworks
 }
 
 // Compile-time assertions.
@@ -219,7 +220,9 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 	if s.logger == nil {
 		s.logger = slog.Default()
 	}
-	if err := s.load(ctx); err != nil {
+	s.capacity = s.store.Capacity()
+	var err error
+	if s.networks, err = s.load(ctx); err != nil {
 		return nil, err
 	}
 	preferred, err := s.loadPreferred(ctx, cfg.PreferredExtendedPanID)
@@ -229,8 +232,8 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 	srv, err := specserver.New(tdir.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
 			tdir.AttrPreferredExtendedPanId: preferred,
-			tdir.AttrThreadNetworkTableSize: s.store.Capacity(),
-			tdir.AttrThreadNetworks:         s.networksLocked(),
+			tdir.AttrThreadNetworkTableSize: s.capacity,
+			tdir.AttrThreadNetworks:         listed(s.networks),
 		},
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{
 			tdir.CmdAddNetwork:            s.addNetwork,
@@ -257,7 +260,7 @@ func (s *ThreadDirectoryServer) loadPreferred(ctx context.Context, fallback []by
 		if len(fallback) == 0 {
 			return nil, nil
 		}
-		if _, held := s.entries[string(fallback)]; !held {
+		if !s.networks.Has(string(fallback)) {
 			return nil, fmt.Errorf("netinfra: the preferred Extended PAN ID %X names no stored network", fallback)
 		}
 		return slices.Clone(fallback), nil
@@ -265,7 +268,7 @@ func (s *ThreadDirectoryServer) loadPreferred(ctx context.Context, fallback []by
 	if len(saved) == 0 {
 		return nil, nil
 	}
-	if _, held := s.entries[string(saved)]; !held {
+	if !s.networks.Has(string(saved)) {
 		s.logger.WarnContext(ctx, "netinfra.thread_directory.preferred.cleared", slog.String("reason", "the saved preferred network names no stored network"))
 		if err := s.store.SavePreferred(ctx, nil); err != nil {
 			return nil, fmt.Errorf("%w: the preferred network: %w", ErrInvalidThreadNetworks, err)
@@ -295,31 +298,39 @@ func (s *ThreadDirectoryServer) savePreferredLocked(ctx context.Context, next an
 	}, nil
 }
 
-// load reads the store into the server's table.
-func (s *ThreadDirectoryServer) load(ctx context.Context) error {
+// load reads the store's networks.
+func (s *ThreadDirectoryServer) load(ctx context.Context) (*threadNetworks, error) {
 	datasets, err := s.store.LoadNetworks(ctx)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrInvalidThreadNetworks, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidThreadNetworks, err)
 	}
-	if len(datasets) > int(s.store.Capacity()) {
-		return fmt.Errorf("%w: %d networks, capacity %d", ErrInvalidThreadNetworks, len(datasets), s.store.Capacity())
+	if len(datasets) > int(s.capacity) {
+		return nil, fmt.Errorf("%w: %d networks, capacity %d", ErrInvalidThreadNetworks, len(datasets), s.capacity)
 	}
-	order := make([]string, 0, len(datasets))
-	entries := make(map[string]directoryEntry, len(datasets))
+	out := &threadNetworks{}
 	for i, ds := range datasets {
 		e, err := parseDataset(ds)
 		if err != nil {
-			return fmt.Errorf("%w: dataset %d: %w", ErrInvalidThreadNetworks, i, err)
+			return nil, fmt.Errorf("%w: dataset %d: %w", ErrInvalidThreadNetworks, i, err)
 		}
 		id := string(e.network.ExtendedPanId)
-		if _, dup := entries[id]; dup {
-			return fmt.Errorf("%w: Extended PAN ID %X stored twice", ErrInvalidThreadNetworks, e.network.ExtendedPanId)
+		if out.Has(id) {
+			return nil, fmt.Errorf("%w: Extended PAN ID %X stored twice", ErrInvalidThreadNetworks, e.network.ExtendedPanId)
 		}
-		order = append(order, id)
-		entries[id] = e
+		out.Set(id, e)
 	}
-	s.order, s.entries = order, entries
-	return nil
+	return out, nil
+}
+
+// checkedList is ThreadNetworks of next, held to the definition: a
+// caller asks before it changes the store, so the attribute cannot refuse
+// what the store already holds.
+func (s *ThreadDirectoryServer) checkedList(next *threadNetworks) (spec.List[tdir.ThreadNetworkStruct], error) {
+	list := listed(next)
+	if _, err := s.CheckSet(tdir.AttrThreadNetworks, list, s.srv.Value); err != nil {
+		return nil, err
+	}
+	return list, nil
 }
 
 // ReloadNetworks re-reads the store after the host changed it outside
@@ -341,23 +352,25 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	defer tx.Commit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	prevOrder, prevEntries := s.order, s.entries
-	if err := s.load(ctx); err != nil {
+	next, err := s.load(ctx)
+	if err != nil {
+		return err
+	}
+	list, err := s.checkedList(next)
+	if err != nil {
 		return err
 	}
 	changes := map[datatype.AttributeID]any{}
-	if cur, _ := s.srv.Value(tdir.AttrThreadNetworks); !sameNetworks(cur, s.networksLocked()) {
-		changes[tdir.AttrThreadNetworks] = s.networksLocked()
+	if cur, _ := s.srv.Value(tdir.AttrThreadNetworks); !sameNetworks(cur, list) {
+		changes[tdir.AttrThreadNetworks] = list
 	}
-	if p, ok := s.preferredLocked(); ok {
-		if _, held := s.entries[string(p)]; !held {
-			if err := s.store.SavePreferred(ctx, nil); err != nil {
-				s.order, s.entries = prevOrder, prevEntries
-				return fmt.Errorf("netinfra: clearing the preferred network: %w", err)
-			}
-			changes[tdir.AttrPreferredExtendedPanId] = nil
+	if p, ok := s.preferredLocked(); ok && !next.Has(string(p)) {
+		if err := s.store.SavePreferred(ctx, nil); err != nil {
+			return fmt.Errorf("netinfra: clearing the preferred network: %w", err)
 		}
+		changes[tdir.AttrPreferredExtendedPanId] = nil
 	}
+	s.networks = next
 	if len(changes) == 0 {
 		return nil
 	}
@@ -380,13 +393,13 @@ func sameNetworks(cur any, next spec.List[tdir.ThreadNetworkStruct]) bool {
 	return true
 }
 
-// networksLocked is ThreadNetworks from the table, in the store's order
+// listed is ThreadNetworks of a table, in the store's order
 // (:155-178: the Extended PAN ID, the network name, the channel and the
 // active timestamp of each dataset).
-func (s *ThreadDirectoryServer) networksLocked() spec.List[tdir.ThreadNetworkStruct] {
-	out := make(spec.List[tdir.ThreadNetworkStruct], 0, len(s.order))
-	for _, id := range s.order {
-		n := s.entries[id].network
+func listed(networks *threadNetworks) spec.List[tdir.ThreadNetworkStruct] {
+	out := make(spec.List[tdir.ThreadNetworkStruct], 0, networks.Len())
+	for e := range networks.Values() {
+		n := e.network
 		n.ExtendedPanId = slices.Clone(n.ExtendedPanId)
 		out = append(out, n)
 	}
@@ -409,11 +422,11 @@ func datasetError(format string, args ...any) error {
 // parseDataset holds an AddNetwork dataset to chip's checks
 // (ThreadNetworkDirectoryCluster.cpp:231-245) through chip's dataset view
 // ([thread.DatasetView], src/lib/support/ThreadOperationalDataset.cpp:
-// 149-310): it frames as a dataset (IsValid, :152-165) and carries the
+// 150-317): it frames as a dataset (IsValid, :152-165) and carries the
 // sub-TLVs of an active dataset — its timestamp, Channel and Channel Mask,
 // PAN ID and Extended PAN ID, Network Name and Network Key, Mesh-Local
-// Prefix, PKSc and Security Policy — in the sizes chip's getters demand (:193-301), the first of
-// each type (Locate, :173-186). On top it refuses an empty Network Name,
+// Prefix, PKSc and Security Policy — in the sizes chip's getters demand (:209-317), the first of
+// each type (Locate, :174-187). On top it refuses an empty Network Name,
 // which the ThreadNetworkStruct's constraint "1 to 16" could not serve
 // (chip's GetNetworkName checks the maximum only, :273-281).
 func parseDataset(blob []byte) (directoryEntry, error) {
@@ -421,19 +434,19 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 	if err != nil {
 		return directoryEntry{}, datasetError("not a framed dataset of at most %d bytes", maxDatasetLen)
 	}
-	extPANID, err := view.ExtPANID() // :230-237
+	extPANID, err := view.ExtPANID() // :246-253
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	timestamp, err := view.ActiveTimestamp() // :193-200
+	timestamp, err := view.ActiveTimestamp() // :209-216
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	channel, err := view.Channel() // :202-211
+	channel, err := view.Channel() // :218-227
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
-	name, err := view.NetworkName() // :257-265
+	name, err := view.NetworkName() // :273-281
 	if err != nil {
 		return directoryEntry{}, datasetError("%w", err)
 	}
@@ -441,12 +454,12 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 		return directoryEntry{}, datasetError("an empty Network Name")
 	}
 	for _, check := range []func() error{
-		func() error { _, err := view.ChannelMask(); return err },     // :285-292
-		func() error { _, err := view.NetworkKey(); return err },      // :248-255
-		func() error { _, err := view.MeshLocalPrefix(); return err }, // :239-246
-		func() error { _, err := view.PANID(); return err },           // :267-274
-		func() error { _, err := view.PSKc(); return err },            // :276-283
-		func() error { _, err := view.SecurityPolicy(); return err },  // :294-301
+		func() error { _, err := view.ChannelMask(); return err },     // :301-308
+		func() error { _, err := view.NetworkKey(); return err },      // :264-271
+		func() error { _, err := view.MeshLocalPrefix(); return err }, // :255-262
+		func() error { _, err := view.PANID(); return err },           // :283-290
+		func() error { _, err := view.PSKc(); return err },            // :292-299
+		func() error { _, err := view.SecurityPolicy(); return err },  // :310-317
 	} {
 		if err := check(); err != nil {
 			return directoryEntry{}, datasetError("%w", err)
@@ -484,13 +497,19 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := string(e.network.ExtendedPanId)
-	old, exists := s.entries[id]
+	old, exists := s.networks.Get(id)
 	if exists && e.timestamp <= old.timestamp {
 		return nil, spec.Errorf(contract.StatusInvalidInState, "netinfra: AddNetwork: the Active Timestamp is not newer than the stored network's")
 	}
-	if !exists && len(s.order) >= int(s.store.Capacity()) {
+	if !exists && s.networks.Len() >= int(s.capacity) {
 		s.logger.InfoContext(ctx, "netinfra.thread_directory.add_network.refused", slog.String("reason", "table full"))
 		return nil, spec.Errorf(contract.StatusResourceExhausted, "netinfra: AddNetwork: the Thread network table is full")
+	}
+	next := s.networks.Clone()
+	next.Set(id, e)
+	list, err := s.checkedList(next)
+	if err != nil {
+		return nil, spec.Errorf(contract.StatusFailure, "netinfra: AddNetwork: %w", err)
 	}
 	if err := s.store.SaveNetwork(ctx, e.network.ExtendedPanId, e.dataset); err != nil {
 		s.logger.ErrorContext(ctx, "netinfra.thread_directory.add_network.store", slog.Any("err", err))
@@ -499,11 +518,8 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 		}
 		return nil, spec.Errorf(contract.StatusFailure, "netinfra: AddNetwork: %w", err)
 	}
-	s.entries[id] = e
-	if !exists {
-		s.order = append(s.order, id)
-	}
-	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	s.networks = next
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: list})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -526,17 +542,20 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 		s.logger.InfoContext(ctx, "netinfra.thread_directory.remove_network.refused", slog.String("reason", "preferred network"))
 		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: RemoveNetwork: the preferred network cannot be removed")
 	}
-	id := string(req.ExtendedPanId)
-	if _, ok := s.entries[id]; !ok {
+	next := s.networks.Clone()
+	if _, ok := next.Delete(string(req.ExtendedPanId)); !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "netinfra: RemoveNetwork: no network of Extended PAN ID %X", req.ExtendedPanId)
+	}
+	list, err := s.checkedList(next)
+	if err != nil {
+		return nil, spec.Errorf(contract.StatusFailure, "netinfra: RemoveNetwork: %w", err)
 	}
 	if err := s.store.RemoveNetwork(ctx, req.ExtendedPanId); err != nil {
 		s.logger.ErrorContext(ctx, "netinfra.thread_directory.remove_network.store", slog.Any("err", err))
 		return nil, spec.Errorf(contract.StatusFailure, "netinfra: RemoveNetwork: %w", err)
 	}
-	delete(s.entries, id)
-	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: s.networksLocked()})
+	s.networks = next
+	return nil, tx.SetAttributes(contract.OriginCommand, specbase.Values{tdir.AttrThreadNetworks: list})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -557,7 +576,7 @@ func (s *ThreadDirectoryServer) getOperationalDataset(ctx context.Context, field
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e, ok := s.entries[string(req.ExtendedPanId)]
+	e, ok := s.networks.Get(string(req.ExtendedPanId))
 	if !ok {
 		return nil, spec.Errorf(contract.StatusNotFound, "netinfra: GetOperationalDataset: no network of Extended PAN ID %X", req.ExtendedPanId)
 	}
@@ -582,7 +601,7 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 	if len(b) != ExtendedPanIDLen {
 		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: PreferredExtendedPanID of %d bytes", len(b))
 	}
-	if _, ok := s.entries[string(b)]; !ok {
+	if !s.networks.Has(string(b)) {
 		return nil, spec.Errorf(contract.StatusConstraintError, "netinfra: PreferredExtendedPanID %X names no stored network", b)
 	}
 	return slices.Clone(b), nil
@@ -633,7 +652,7 @@ func (s *ThreadDirectoryServer) SetAttributes(ctx context.Context, patch specser
 			undo()
 			return fmt.Errorf("%w: netinfra: ThreadNetworks follows the store (ReloadNetworks)", specserver.ErrNotHeld)
 		case tdir.AttrThreadNetworkTableSize:
-			if c, ok := v.(uint8); ok && c == s.store.Capacity() {
+			if c, ok := v.(uint8); ok && c == s.capacity {
 				continue
 			}
 			undo()

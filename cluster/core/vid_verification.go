@@ -145,9 +145,9 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	switch {
 	case errors.Is(err, store.ErrFabricNotFound):
 		// ConstraintError only for a fabric that does not exist: matter.js
-		// OperationalCredentialsServer.ts:485-488 at db91886c
+		// OperationalCredentialsServer.ts:485-488 at effbe2151
 		// (!fabrics.has(fabricIndex)); chip FabricTable.cpp:2228-2229 and
-		// OperationalCredentialsCluster.cpp:922-925 at 6170af84.
+		// OperationalCredentialsCluster.cpp:922-925 at 043d5633.
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: SignVIDVerificationRequest: fabric %d does not exist", req.FabricIndex)
 	case err != nil:
 		// Any other store error — the read failed, the fabric may exist —
@@ -183,7 +183,7 @@ type invokeAttestationChallengeKey struct{}
 func (invokeAttestationChallengeKey) ModuleRequestKey() {}
 
 // WithInvokeAttestationChallenge returns ctx carrying the attestation
-// challenge of the session the invoke arrived on (Matter §4.13.2.6,
+// challenge of the session the invoke arrived on (Matter §4.14.2.6,
 // matter.js session.attestationChallengeKey); the bridge stamps it when its
 // session table can name it. SignVIDVerificationRequest signs over it.
 func WithInvokeAttestationChallenge(ctx context.Context, challenge []byte) context.Context {

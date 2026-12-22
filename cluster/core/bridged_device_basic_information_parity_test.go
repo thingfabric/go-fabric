@@ -37,7 +37,7 @@ import (
 // TestParityMatterJS_BridgedServer_ClusterID pins 0x0039.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// bridged-device-basic-information.element.ts:5 (id: 0x0039).
+// bridged-device-basic-information.element.ts:19 (id: 0x0039).
 func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)

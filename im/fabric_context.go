@@ -45,7 +45,7 @@ func checkSubjectACL(ctx context.Context, c ACLChecker, subject contract.Subject
 // subject's access check, the fabric-scoped write and invoke gates, the
 // group authorizer. Matter constrains a fabric index to "1 to 254" (matter.js
 // packages/model/src/standard/elements/fabric-index.element.ts:12-14 at
-// db91886c); 0 is a session without a fabric — PASE before AddNOC,
+// effbe2151); 0 is a session without a fabric — PASE before AddNOC,
 // matter.js FabricIndex.NO_FABRIC (packages/types/src/datatype/FabricIndex.ts:28
 // at effbe2151) — and anything above 254 an index the caller could not
 // resolve (endpoint.FabricIndexUnresolvable). Neither is an accessing

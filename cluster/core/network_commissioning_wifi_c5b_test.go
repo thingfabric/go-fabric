@@ -47,7 +47,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 				FailSafe: func() (datatype.FabricIndex, bool) {
 					if expireNext {
 						expireNext = false
-						w.OnFailSafeExpired(context.Background())
+						w.OnFailSafeExpired(context.Background(), 0)
 					}
 					return 1, true
 				},
@@ -59,7 +59,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 				if _, err := w.MatterInvoke(ctx, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12")}); err != nil {
 					t.Fatal(err)
 				}
-				w.OnCommissioningComplete(ctx)
+				w.OnCommissioningComplete(ctx, 0)
 			}
 			w.mu.Lock()
 			wantStaged := len(w.committed)
@@ -82,7 +82,7 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			}
 			// The next window's completion stores what is committed, not
 			// the refused command's change.
-			w.OnCommissioningComplete(ctx)
+			w.OnCommissioningComplete(ctx, 0)
 			restarted := wifiOn(t, st, &simDriver{})
 			n := wifiNetworks(t, restarted)
 			if (len(n) == 1) != cmd.committed || cmd.committed && !bytes.Equal(n[0].NetworkId, []byte("lab")) {

@@ -395,8 +395,8 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	// An "in" constraint names a sibling, so it is judged once every
 	// initial value is in place, not in id order — matter.js validates the
 	// whole state after the initializer has run. Mirrors matter.js
-	// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:60-63
-	// (invokeInitializer: finalizeState → datasource.validate). So is a
+	// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:50-68
+	// (invokeInitializer: finalizeState → datasource.validate, at effbe2151). So is a
 	// bound that names a sibling ("holdTimeLimits.holdTimeMin to …",
 	// DotQualifiedConstraintTest.ts at effbe2151): an initial value is held
 	// to it with every sibling in place ([Server.checkInState]).
@@ -1345,10 +1345,10 @@ func (s *Server) Accepts(cmdID datatype.CommandID) bool {
 
 // MatterDescribe implements [contract.ClusterServer]: the instance's
 // description ([Elements.MatterDescribe]) with the accepted commands that
-// have a handler (ServerBehaviorBacking.ts:124-140 at db91886c lists the
+// have a handler (ServerBehaviorBacking.ts:126-139 at effbe2151 lists the
 // implemented commands only) and the responses of those
-// (ServerBehaviorBacking.ts:142-153). A command a host installs a handler
-// for later ([Server.Handle]) is listed from then on.
+// (ServerBehaviorBacking.ts:133-136, :140 at effbe2151). A command a host
+// installs a handler for later ([Server.Handle]) is listed from then on.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
 	d := s.Elements.MatterDescribe()
 	s.mu.Lock()

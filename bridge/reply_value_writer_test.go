@@ -394,7 +394,7 @@ func TestDefaultAttributeValueWriter_EnergyMeasurementStruct(t *testing.T) {
 	// CumulativeEnergyImported must encode as EnergyMeasurementStruct
 	// (anonymous struct container carrying Energy at context tag 0) —
 	// a bare int64 is rejected by chip-tool's typed StructDecodeIterator
-	// with "Wrong TLV type". Matter §2.14.5.2; matter.js
+	// with "Wrong TLV type". Matter §2.12.5.2; matter.js
 	// electrical-energy-measurement.element.ts:88-96.
 	b := verifyNonEmpty(t, "EnergyMeasurementStruct",
 		callAttributeWriter(im.AttributeValue{Value: electricalenergymeasurement.EnergyMeasurementStruct{Energy: 1500000}}))

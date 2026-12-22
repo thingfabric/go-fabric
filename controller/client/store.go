@@ -18,7 +18,7 @@ import (
 // the cluster's DataVersion; and beside it, in a key space of its own, the
 // node's own entries ([Store.LoadEntry]). It replaces matter.js's ClientNodeStore,
 // ClientEndpointStore and LocalWriter (packages/node/src/storage/client/ at
-// 0ceb202d), whose layout is nodes/<id>/endpoints/<ep>/<cluster>/<attr>
+// effbe2151), whose layout is nodes/<id>/endpoints/<ep>/<cluster>/<attr>
 // with the version under "__version__". A value is the attribute's TLV
 // encoding. Implementations must be safe for concurrent use.
 type Store interface {

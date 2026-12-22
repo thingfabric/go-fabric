@@ -355,8 +355,8 @@ func compareReadResultPaths(a, b ReadResult) int {
 // cluster model's members ([schema.AttributeOrder]) — ClusterRevision,
 // FeatureMap, the cluster's own attributes as the model defines them, then
 // AttributeList, AcceptedCommandList and GeneratedCommandList for OnOff.
-// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:457-531
-// at db91886c — clusterTypeProtocolOf builds a cluster's attribute list in
+// Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:450-524
+// at effbe2151 — clusterTypeProtocolOf builds a cluster's attribute list in
 // Scope.membersOf order — and AttributeReadResponse.ts:379-381, which walks
 // that list as built (review II, R2-P4-imread-12).
 //

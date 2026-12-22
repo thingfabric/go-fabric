@@ -952,26 +952,25 @@ func (c *AmbientContext) SetEndpoint(endpoint datatype.EndpointNumber) {
 	c.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)
 }
 
-// Close stops the hold-time timer (chip Shutdown, .cpp:90-98); it is
-// [AmbientContext.MatterClose].
+// Close is [AmbientContext.MatterClose].
 func (c *AmbientContext) Close() { _ = c.MatterClose(context.Background()) }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
-// when the server leaves the topology or stops, and it cancels the
-// hold-time timer, so no AmbientContextDetectEnded is emitted after the
-// bridge let the server go. Mirrors connectedhomeip
-// src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:90-98
-// at 6170af84 (Shutdown: mHoldTimeDelegate.CancelTimer); it used to have
-// no caller (W3-club2-02).
+// when the server leaves the topology or stops. Its detections, the object
+// count and what is derived of them end, without an
+// AmbientContextDetectEnded: the timer that would end them is stopped, and
+// a server that comes back must not show what it saw before it left. The
+// settings and the supported types stay. Mirrors connectedhomeip
+// src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp:91-118
+// at 043d5633 (Shutdown), which clears the supported types as well: its
+// application sets them again at the start.
 func (c *AmbientContext) MatterClose(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.gen++
-	if c.timer != nil {
-		c.timer.Stop()
-		c.timer = nil
-	}
-	return nil
+	return c.mutate(ctx, func(st *acState, _ *[]event) error {
+		st.detections, st.predicted = nil, nil
+		st.count, st.countStart, st.countEnd = 0, time.Time{}, time.Time{}
+		st.human, st.object, st.audio, st.reached = false, false, false, false
+		return nil
+	})
 }
 
 // MatterStart implements [contract.Lifecycle]: AmbientContext arms nothing ahead;

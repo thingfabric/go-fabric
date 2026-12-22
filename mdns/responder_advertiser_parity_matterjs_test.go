@@ -377,7 +377,7 @@ func TestMdnsAdvertisementHostOwnedByOS(t *testing.T) {
 // platform (MdnsServer.ts:87, :620-622 at effbe2151); a served one is kept
 // and its address records left to the OS responder. The verdict is taken
 // again on an interface change, and a moved host name is published on
-// every interface (MdnsServer.ts:40-43, :321-339).
+// every interface (MdnsServer.ts:44-47, :328-346).
 func TestMdnsAdvertisementOSHostNameVerdict(t *testing.T) {
 	t.Parallel()
 	osName := osHostName()

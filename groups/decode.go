@@ -471,9 +471,10 @@ func (m *Manager) firstRefusal(key []byte) bool {
 // matter.js keeps one reception state per operational key and source node
 // without a bound (packages/protocol/src/groups/MessagingState.ts:19,
 // :80-90 at effbe2151); connectedhomeip bounds the senders per fabric — 15
-// data, 2 control by default (src/lib/core/CHIPConfig.h:832-844) — and
-// replaces the least recently used sender when the table is full
-// (src/transport/GroupPeerMessageCounter.cpp:59-98). A table that evicts
+// data, 2 control by default (src/lib/core/CHIPConfig.h:832-844) — and,
+// when the table is full, replaces the least recently used sender of the
+// key set that holds the most places
+// (src/transport/GroupPeerMessageCounter.cpp:53-98 at 043d5633). A table that evicts
 // must trust the first counter of a sender it no longer holds, and a
 // party without the key can then replay what it recorded; this package
 // did while it was bounded that way (review II, R2-P0-rv-B01; pinned by

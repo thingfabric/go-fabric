@@ -34,8 +34,8 @@ import (
 
 // Device types of the two system endpoints.
 const (
-	deviceTypeRootNode   datatype.DeviceTypeID = 0x0016 // Matter §10.3
-	deviceTypeAggregator datatype.DeviceTypeID = 0x000E // Matter §13.2
+	deviceTypeRootNode   datatype.DeviceTypeID = 0x0016 // Device Library §2.1
+	deviceTypeAggregator datatype.DeviceTypeID = 0x000E // Device Library §11.2
 )
 
 // Settings keys of the root's and the Aggregator's UserLabel lists, the
@@ -761,7 +761,8 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{ //nolint:contextcheck // the constructor takes no context; it reads the store once
 			Driver: drv, OnConnected: d.onWiFiConnected, FailSafe: generalCom.FailSafeFabric,
 			// The committed network survives a restart, as chip's driver
-			// keeps it (Linux/NetworkCommissioningWiFiDriver.cpp:135-167);
+			// keeps it (Linux/NetworkCommissioningWiFiDriver.cpp:135-168 at
+			// 043d5633);
 			// Node.Start reconnects to it.
 			Store: d.st, Logger: d.logger, Clock: cfg.Clock,
 			SetBreadcrumb: func(v uint64) {
@@ -777,7 +778,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 		// role commits and reverts it (failSafeRole).
 		role.wifi = wifiNC
 		complete = func(ctx context.Context, fi datatype.FabricIndex) {
-			wifiNC.OnCommissioningComplete(ctx)
+			wifiNC.OnCommissioningComplete(ctx, fi)
 			commissioned(ctx, fi)
 		}
 		return wifiNC, complete, nil
@@ -793,7 +794,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 // (wiring.go:118-128 at b4ea1f96^). NetworkInterfaces types every entry
 // with the root's network — matter.js's fallback for an interface the
 // platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db91886c), which every entry takes here because the module has no
+// effbe2151), which every entry takes here because the module has no
 // platform mapping; matter.js's Node.js platform types every interface
 // Ethernet unless configured (cluster/core enumerateNetworkInterfaces) —
 // and calls the interfaces the node's own advertiser is restricted to the
@@ -955,7 +956,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 		r.participants(ctx, fi)
 	}
 	if r.wifi != nil {
-		r.wifi.OnFailSafeExpired(ctx)
+		r.wifi.OnFailSafeExpired(ctx, fi)
 	}
 }
 

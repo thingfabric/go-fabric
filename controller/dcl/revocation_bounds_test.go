@@ -47,7 +47,7 @@ func TestRevocationPointsPerIssuerBounded(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
 	const path = "/crl/pai.crl"
-	// The points share a vendor, so each CRL names its point (§6.2.6.1).
+	// The points share a vendor, so each CRL names its point (§6.2.4.1).
 	crl := signCRL(t, x.pki.pai, crlSpec{revoked: []*big.Int{x.pki.dac.cert.SerialNumber}, extensions: []pkix.Extension{idpExtension(t, x.f.url(path))}})
 	x.f.bytes(path, crl)
 	point := revocationPoint(x.pki.pai, x.pki.pai, nil, false, 0xFFF1, 0x8000, x.f.url(path), crl)

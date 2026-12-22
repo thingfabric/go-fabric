@@ -125,9 +125,10 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //   - matter_group_key_map loses the foreign key from
 //     (fabric_index, group_key_set_id) to matter_group_keys. A GroupKeyMap
 //     entry may name a key set that does not exist yet — matter.js accepts
-//     the write (GroupKeyManagementServer.ts #validateGroupKeyMap, the
-//     key-set check left commented out because certification tests write
-//     the map first) — and the constraint turned that write into a Failure.
+//     the write (GroupKeyManagementServer.ts:384-391 at effbe2151,
+//     #validateGroupKeyMap: the key-set check is commented out, since
+//     the specification does not ask for it and tests write the map first)
+//     — and the constraint turned that write into a Failure.
 //   - matter_fabrics and matter_node_identities gain the columns of
 //     migration v8 (the pending mark, the VID verification data, the prior
 //     values of an uncommitted UpdateNOC), and matter_server_subscriptions

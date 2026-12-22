@@ -38,10 +38,10 @@ func CASEGrant(e contract.ACLEntry, node datatype.NodeID, cats []uint32, endpoin
 
 // SubjectMatches reports whether an ACL entry's Subjects list covers
 // the requesting (subjectNodeID, subjectCATs). An empty list means
-// "any subject on this fabric" (Matter §9.10.5.6).
+// "any subject on this fabric" (Matter §9.10.5.7).
 //
-// Mirrors connectedhomeip/src/access/AccessControl.cpp:463-509 — for each
-// listed subject:
+// Mirrors connectedhomeip src/access/AccessControl.cpp:464-510 at 043d5633 —
+// for each listed subject:
 //   - operational node id (0x0000'0000'0000'0001..0xFFFF'FFEF'FFFF'FFFF):
 //     match when the requester's node id equals it exactly.
 //   - CAT (0xFFFF'FFFD'0000'0000..0xFFFF'FFFD'FFFF'FFFF): unpack to
@@ -57,10 +57,9 @@ func SubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCAT
 		return true
 	}
 	for _, s := range subjects {
-		// A subject of another kind
-		// under AuthMode=CASE (a group id, say) matches no one here and the
-		// check goes on to the entry's other subjects and the other
-		// entries. chip ends the whole check instead — its
+		// A subject of another kind under AuthMode=CASE (a group id, say)
+		// matches no one here and the check goes on to the entry's other
+		// subjects and the other entries. chip ends the whole check instead — its
 		// VerifyOrReturnError(..., CHIP_ERROR_INCORRECT_STATE) at
 		// src/access/AccessControl.cpp:475, :484, :493 (and :500-504 for
 		// any other subject) at 043d5633 returns an error out of CheckACL,
@@ -75,9 +74,9 @@ func SubjectMatches(subjects []uint64, subjectNodeID datatype.NodeID, subjectCAT
 }
 
 // TargetMatches reports whether an ACL entry's target list covers
-// (endpoint, cluster). An empty list means "all targets" (Matter §9.10.4.5).
+// (endpoint, cluster). An empty list means "all targets" (Matter §6.6.2.2).
 // A DeviceType field restricts the target to endpoints hosting that
-// device type — chip access/AccessControl.cpp:529-530
+// device type — chip src/access/AccessControl.cpp:529-530 at 043d5633
 // `IsDeviceTypeOnEndpoint(target.deviceType, requestPath.endpoint)`;
 // hasDeviceType answers that for the requested endpoint and is asked only
 // for a device-type-restricted target. A caller that cannot tell (an

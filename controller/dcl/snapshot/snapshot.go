@@ -95,7 +95,7 @@ type Entry struct {
 
 // ErrMalformed is a snapshot entry that does not fit its manifest: the
 // load of that kind stops there, as #consumeCertSeed aborts the stream
-// (:1407-1410); the entries before it are kept.
+// (DclCertificateService.ts:1521-1524); the entries before it are kept.
 var ErrMalformed = errors.New("snapshot: malformed entry")
 
 // Snapshot is a loaded trust set. It is an [attestation.PAAStore] and
@@ -130,10 +130,10 @@ func Embedded() (*Snapshot, error) {
 
 // Load reads the snapshot of fsys: SOURCE, then each entry's file. No
 // SOURCE is an empty snapshot ("no snapshot"), not an error. Per entry, as
-// #consumeCertSeed (:1352-1422): a test entry is skipped (the production
+// #consumeCertSeed (:1466-1536): a test entry is skipped (the production
 // set, fetchTestCertificates off), an expired one is skipped, one whose
 // DER does not parse as its kind or does not carry its stated key
-// identifier is skipped (#parseAndCheckSkid, :492-515), a key identifier
+// identifier is skipped (#parseAndCheckSkid, :507-531), a key identifier
 // already loaded is skipped; an entry of the wrong shape, a missing file
 // or a file whose SHA-256 differs from the manifest stops that kind's load
 // with [ErrMalformed] — the snapshot returned beside the error holds the

@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Parity with matter.js packages/model/test/aspects at 862ad75f — the
+// Parity with matter.js packages/model/test/aspects at effbe2151 — the
 // runtime half of the model aspects. matter.js parses an aspect's text
 // (Access, Conformance, Constraint, Quality) into its model; the module
 // receives the parsed form in parity/schema.json and evaluates it in

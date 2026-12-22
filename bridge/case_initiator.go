@@ -175,6 +175,7 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 		return peerLink{}, fmt.Errorf("bridge: prepare CASE: %w", err)
 	}
 	if init == nil || init.Initiator == nil {
+		abandon(init)
 		return peerLink{}, errors.New("bridge: CASE initiator provider returned no initiator")
 	}
 	// The resolution has no other trace: a query that waits on it until
@@ -196,7 +197,11 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 		if i > 0 {
 			// An initiator runs one handshake; each further address gets
 			// a fresh one.
-			if init, err = provider(ctx, fabricIndex, peerNodeID); err != nil || init == nil || init.Initiator == nil {
+			if init, err = provider(ctx, fabricIndex, peerNodeID); err != nil {
+				break
+			}
+			if init == nil || init.Initiator == nil {
+				abandon(init)
 				break
 			}
 		}

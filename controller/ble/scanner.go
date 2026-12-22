@@ -125,9 +125,9 @@ type ScannerOptions struct {
 }
 
 // Scanner finds commissionable devices by their BLE advertisements —
-// matter.js BleScanner (packages/protocol/src/common/BleScanner.ts:124-674) at db91886c. One radio
-// serves every discovery: the scan starts with the first and stops with
-// the last. It is safe for concurrent use.
+// matter.js BleScanner (packages/protocol/src/common/BleScanner.ts:124-674) at
+// effbe2151. One radio serves every discovery: the scan starts with the first
+// and stops with the last. It is safe for concurrent use.
 type Scanner struct {
 	client Central
 	clock  clock.Clock
@@ -138,7 +138,10 @@ type Scanner struct {
 	// :160-172).
 	scans scanQueue
 
-	// mu guards activeDiscoveries, byData, closed, epochs, lastScanEndedAt, records, scanning, seen and waiters.
+	// mu guards activeDiscoveries, byData, closed, epochs, lastScanEndedAt,
+	// records, scanning, seen and waiters. The client is never called with
+	// it held: a client may answer from a lock it also holds while it
+	// reports an advertisement.
 	mu      sync.Mutex
 	records map[string]*record
 	// byData indexes records by their service data, and seen holds their
@@ -223,6 +226,7 @@ func (s *Scanner) handleDiscovered(p Peripheral, serviceData []byte) {
 	}
 	dev := Device{Peripheral: p, Discriminator: adv.Discriminator, VendorID: datatype.VendorID(adv.VendorID), ProductID: adv.ProductID, HasAdditionalAdvertisementData: adv.HasAdditionalAdvertisementData}
 	listening, hasListening := s.listeningTime()
+	reachable := s.isReachable(p.Address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.forgetAgedOutLocked(listening, hasListening)
@@ -238,7 +242,7 @@ func (s *Scanner) handleDiscovered(p Peripheral, serviceData []byte) {
 		s.forgetLocked(addr)
 	}
 	s.storeLocked(&record{device: dev, serviceDataHex: dataHex, lastSeen: s.clock.Now(), seenAt: listening, hasSeenAt: hasListening})
-	if !s.isReachable(p.Address) {
+	if !reachable {
 		return
 	}
 	dd := dev.Commissionable()
@@ -343,15 +347,37 @@ func (s *Scanner) forgetAgedOutLocked(listening time.Duration, hasListening bool
 	}
 }
 
-// devicesLocked is #getCommissionableDevices (:497-541): the records the
-// identifier selects, newest first; unreachable and stale ones only with
-// includeUnavailable.
-func (s *Scanner) devicesLocked(id discovery.Identifier, includeUnavailable bool) []*record {
-	listening, hasListening := s.listeningTime()
-	s.forgetAgedOutLocked(listening, hasListening)
+// listenedTime is a reading of the client's listening clock, taken before
+// the scanner's lock.
+type listenedTime struct {
+	at time.Duration
+	ok bool
+}
+
+func (s *Scanner) listened() listenedTime {
+	at, ok := s.listeningTime()
+	return listenedTime{at, ok}
+}
+
+// devices is #getCommissionableDevices (:497-541): the records the
+// identifier selects, newest first, without unreachable and stale ones.
+func (s *Scanner) devices(id discovery.Identifier) []*record {
+	now := s.listened()
+	s.mu.Lock()
+	rs := s.selectLocked(id, now, false)
+	s.mu.Unlock()
+	return s.reachable(rs)
+}
+
+// selectLocked is devices before the client is asked which of them it
+// reaches ([Scanner.reachable], once mu is released); stale records only
+// with includeStale. A record is not changed once stored, so the caller may
+// read it without mu.
+func (s *Scanner) selectLocked(id discovery.Identifier, now listenedTime, includeStale bool) []*record {
+	s.forgetAgedOutLocked(now.at, now.ok)
 	var out []*record
 	for _, r := range s.records {
-		if !includeUnavailable && (!s.isReachable(r.device.Peripheral.Address) || s.isStaleLocked(r, listening, hasListening)) {
+		if !includeStale && s.isStaleLocked(r, now.at, now.ok) {
 			continue
 		}
 		dd := r.device.Commissionable()
@@ -361,6 +387,11 @@ func (s *Scanner) devicesLocked(id discovery.Identifier, includeUnavailable bool
 	}
 	slices.SortStableFunc(out, func(a, b *record) int { return b.lastSeen.Compare(a.lastSeen) })
 	return out
+}
+
+// reachable are the records of rs the client can reach now.
+func (s *Scanner) reachable(rs []*record) []*record {
+	return slices.DeleteFunc(rs, func(r *record) bool { return !s.isReachable(r.device.Peripheral.Address) })
 }
 
 func devicesOf(rs []*record) []Device {
@@ -374,9 +405,7 @@ func devicesOf(rs []*record) []Device {
 // Discovered is getDiscoveredCommissionableDevices (:652-654): the
 // stored devices the identifier selects, newest first.
 func (s *Scanner) Discovered(id discovery.Identifier) []Device {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return devicesOf(s.devicesLocked(id, false))
+	return devicesOf(s.devices(id))
 }
 
 // Device is the stored record of a peripheral — getDiscoveredDevice
@@ -553,41 +582,44 @@ func (s *Scanner) Find(ctx context.Context, id discovery.Identifier, timeout tim
 	if timeout == 0 {
 		timeout = DefaultDiscoveryTimeout
 	}
-	s.mu.Lock()
 	if ignoreExisting {
-		for _, r := range s.devicesLocked(id, true) {
+		now := s.listened()
+		s.mu.Lock()
+		for _, r := range s.selectLocked(id, now, true) {
 			s.forgetLocked(r.device.Peripheral.Address)
 		}
-	}
-	var found []*record
-	if !ignoreExisting {
-		found = s.devicesLocked(id, false)
-	}
-	s.mu.Unlock()
-	if len(found) > 0 {
+		s.mu.Unlock()
+	} else if found := s.devices(id); len(found) > 0 {
 		return devicesOf(found), nil
 	}
 	if err := s.startDiscovering(ctx); err != nil {
 		return nil, err
 	}
 	defer s.stopDiscovering(ctx)
-	s.mu.Lock()
 	// An advertisement may have arrived while the scan started (:563-564).
-	found = s.devicesLocked(id, false)
-	if len(found) > 0 || s.closed {
+	// The waiter is registered in the section that reads the records, so
+	// one that arrives after it wakes the wait.
+	now := s.listened()
+	s.mu.Lock()
+	stored := s.selectLocked(id, now, false)
+	if s.closed {
 		s.mu.Unlock()
-		return devicesOf(found), nil
+		return devicesOf(s.reachable(stored)), nil
 	}
 	expired, stop := s.expiry(timeout)
 	defer stop()
 	w := s.addWaiterLocked(id)
 	s.mu.Unlock()
+	if found := s.reachable(stored); len(found) > 0 {
+		s.mu.Lock()
+		s.finishLocked(w, nil)
+		s.mu.Unlock()
+		return devicesOf(found), nil
+	}
 	if err := s.wait(ctx, w, expired); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return devicesOf(s.devicesLocked(id, false)), nil
+	return devicesOf(s.devices(id)), nil
 }
 
 // FindContinuously is findCommissionableDevicesContinuously (:576-644):
@@ -666,16 +698,7 @@ func (s *Scanner) FindContinuously(ctx context.Context, id discovery.Identifier,
 			break
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return devicesOf(s.devicesLocked(id, false)), nil
-}
-
-// candidate is a device a round of FindContinuously read, with its
-// record's epoch.
-type candidate struct {
-	device Device
-	epoch  uint64
+	return devicesOf(s.devices(id)), nil
 }
 
 // nextRound is one turn of findCommissionableDevicesContinuously's loop
@@ -690,15 +713,15 @@ type candidate struct {
 // TestBleScannerCloseDuringContinuousCallback). A nil waiter ends the
 // discovery once the callbacks for news ran; closed and ctx end it before
 // them, as the loop's condition does (:617).
-func (s *Scanner) nextRound(ctx context.Context, id discovery.Identifier, end time.Time) (news []candidate, w *waiter, expired <-chan struct{}, stop func()) {
+func (s *Scanner) nextRound(ctx context.Context, id discovery.Identifier, end time.Time) (news []*record, w *waiter, expired <-chan struct{}, stop func()) {
+	now := s.listened()
+	defer func() { news = s.reachable(news) }() // once mu is released
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || ctx.Err() != nil {
 		return nil, nil, nil, nil
 	}
-	for _, r := range s.devicesLocked(id, false) {
-		news = append(news, candidate{device: r.device, epoch: r.epoch})
-	}
+	news = s.selectLocked(id, now, false)
 	var remaining time.Duration
 	if !end.IsZero() {
 		if remaining = end.Sub(s.clock.Now()); remaining <= 0 {

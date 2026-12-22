@@ -24,8 +24,8 @@ const (
 	// eventStartup is a new or changed publish: the full schedule.
 	eventStartup broadcastEvent = iota
 	// eventReconnect follows the loss of the last session of a peer
-	// (MdnsAdvertisement.ts:132-134 serviceDisconnected): the full
-	// schedule again.
+	// (MdnsAdvertisement.ts:134-136 at effbe2151, serviceDisconnected):
+	// the full schedule again.
 	eventReconnect
 	// eventRetransmit follows an MRP retransmission: one broadcast
 	// (MdnsAdvertiser.ts:237-242 RetransmissionBroadcastSchedule).
@@ -126,7 +126,7 @@ type broadcastRun struct {
 	sched *retrySchedule
 	timer clock.Timer
 	// stopAt ends the run at the first step at or past it; zero is none
-	// (#stopAt, :65, :68-70).
+	// (#stopAt, :46, :67, :70-72).
 	stopAt time.Time
 }
 
@@ -146,7 +146,7 @@ func (r *Responder) startLocked(e *entry, event broadcastEvent) {
 	r.stepLocked(e, run)
 }
 
-// stepLocked is one turn of the run loop (MdnsAdvertisement.ts:67-79):
+// stepLocked is one turn of the run loop (MdnsAdvertisement.ts:69-81):
 // the next interval, the stop check, the broadcast, the sleep. A run whose
 // schedule is exhausted ends after its last sleep, as matter.js keeps the
 // run's broadcasting flag set through it (Advertisement.ts:278-290). Caller
@@ -182,7 +182,7 @@ func (r *Responder) stopLocked(e *entry) {
 }
 
 // broadcastLocked announces e's service on every listed interface
-// (MdnsServer.broadcast, MdnsServer.ts:215-226 at effbe2151), with the
+// (MdnsServer.broadcast, MdnsServer.ts:217-230 at effbe2151), with the
 // other announcements of the same turn. Caller holds r.mu.
 func (r *Responder) broadcastLocked(e *entry) { r.announceLocked([]string{e.key}, false) }
 
@@ -192,7 +192,7 @@ func (r *Responder) broadcastAllLocked() { r.announceLocked(nil, true) }
 
 // pendingAnnouncement collects the announcements requested before it goes
 // out (MdnsServer.ts PendingAnnouncement, #announce and
-// #startAnnouncement, :228-253 at effbe2151).
+// #startAnnouncement, :232-259 at effbe2151).
 type pendingAnnouncement struct {
 	services map[string]bool
 	all      bool

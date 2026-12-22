@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// ReadRequestMessage tag numbers (Matter Core Spec §10.6.4).
+// ReadRequestMessage tag numbers (Matter Core Spec §10.7.2).
 const (
 	tagReadReqAttributeRequests  uint8 = 0
 	tagReadReqEventRequests      uint8 = 1
@@ -25,7 +25,7 @@ const (
 	tagReadReqDataVersionFilters uint8 = 4
 )
 
-// ReportDataMessage tag numbers (Matter Core Spec §10.6.6).
+// ReportDataMessage tag numbers (Matter Core Spec §10.7.3).
 const (
 	tagReportSubscriptionID      uint8 = 0
 	tagReportAttributeReports    uint8 = 1
@@ -62,7 +62,7 @@ var (
 // DataVersionFilter is a single (endpoint, cluster, version) triple
 // the controller sends to tell the bridge "I have this version cached;
 // skip encoding attributes for this cluster if your DataVersion still
-// matches". Matter Core Spec §10.6.5.
+// matches". Matter Core Spec §10.6.3.
 type DataVersionFilter struct {
 	Endpoint    datatype.EndpointNumber
 	Cluster     datatype.ClusterID
@@ -75,7 +75,7 @@ type DataVersionFilter struct {
 }
 
 // ReadRequest is the in-memory form of a ReadRequestMessage.
-// EventRequests carries the §10.6.4 EventPathIB list when the
+// EventRequests carries the §10.7.2.2 EventPathIB list when the
 // controller requests historical events (e.g. chip-tool's
 // `read-event-by-id`). AttributeRequests and EventRequests may both
 // be present in the same ReadRequest.
@@ -83,7 +83,7 @@ type ReadRequest struct {
 	AttributeRequests []ConcreteAttributePath
 	EventRequests     []ConcreteEventPath
 	// EventFilters carries per-source minimum-event-number hints per
-	// Matter §10.6.4 EventFilterIB. The bridge skips events with
+	// Matter §10.7.2.3 EventFilterIB. The bridge skips events with
 	// Number < EventMin in [NewEventReports] (EventMin is an inclusive
 	// lower bound — see [EventLog.Query]).
 	EventFilters       []EventMinimumNumber
@@ -173,7 +173,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			}
 			req.EventRequests = paths
 		case tagReadReqEventFilters:
-			// EventFilters: Array of EventFilterIB structs per Matter §10.6.9.
+			// EventFilters: Array of EventFilterIB structs per Matter §10.6.6.
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.
@@ -194,7 +194,7 @@ func UnmarshalReadRequestTLV(dec *tlv.Decoder) (ReadRequest, error) { //nolint:g
 			}
 			hasFabricFiltered = true
 		case tagReadReqDataVersionFilters:
-			// DataVersionFilters is an Array of structs per Matter §10.6.4.
+			// DataVersionFilters is an Array of structs per Matter §10.7.2.4.
 			if !el.IsContainer || el.Type != tlv.TypeArray {
 				return ReadRequest{}, fmt.Errorf("%w: DataVersionFilters not array", ErrInvalidReadRequest)
 			}
@@ -277,7 +277,7 @@ func readAttributePathFields(dec *tlv.Decoder) (ConcreteAttributePath, error) {
 // W2-wire-03). Mirrors matter.js
 // packages/types/src/protocol/types/TlvAttributePath.ts:19-26 (bounded
 // TlvEndpointNumber / TlvClusterId / TlvAttributeId, nullable TlvUInt16
-// listIndex) and chip src/app/MessageDef/AttributePathIB.cpp:220-275. A
+// listIndex) and chip src/app/MessageDef/AttributePathIB.cpp:220-275 at 043d5633. A
 // member with a context tag the switch does not know is skipped whole, a
 // member of any other tag refuses the path ([contextMember]): the path is
 // a TlvTaggedList (TlvAttributePath.ts:19), the same ObjectSchema as
@@ -354,13 +354,13 @@ type ReportData struct {
 	SubscriptionID  uint32
 	HasSubscription bool
 	Reports         []AttributeReport
-	// EventReports carries the §10.6.6 EventReportIB list. Bridge
+	// EventReports carries the §10.6.10 EventReportIB list. Bridge
 	// emits these when a subscribed cluster fires an event (e.g.
 	// GenericSwitch InitialPress, DoorLock LockOperation).
 	EventReports []EventReport
 	// MoreChunkedMessages signals that this ReportDataMessage is one
 	// of several chunks for the same logical report. Per Matter
-	// §10.6.6 the sender splits oversized ReportData into multiple
+	// §10.7.3.2 the sender splits oversized ReportData into multiple
 	// datagrams, sets the flag on every chunk except the last, and
 	// the receiver re-assembles by concatenating attribute / event
 	// arrays in arrival order.
@@ -378,7 +378,7 @@ type AttributeReport struct {
 	// Value ignored) from a data entry (Value meaningful, Status zero).
 	IsStatus bool
 	// DataVersion is the per-cluster version tag chip emits in
-	// AttributeDataIB.DataVersion (Matter §10.6.1.4), encoded as it is.
+	// AttributeDataIB.DataVersion (Matter §10.6.4.1), encoded as it is.
 	DataVersion datatype.DataVersion
 	// HasDataVersion reports that a received AttributeDataIB carried a
 	// DataVersion — it is optional on the wire (TlvAttributeReportData.ts).
@@ -417,7 +417,7 @@ type AttributeValueWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) 
 func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) {
 	enc.StartStruct(tlv.AnonymousTag())
 	if r.HasSubscription {
-		// SubscriptionId is `TlvUInt32` per Matter §10.6.4.1.
+		// SubscriptionId is `TlvUInt32` per Matter §10.7.3.
 		// Apple Home's IM-decoder rejects the whole ReportDataMessage
 		// when this slot arrives as TypeUnsignedInt1 (which the
 		// magnitude-driven PutUint emits for sub-IDs ≤ 0xFF). Use the
@@ -461,14 +461,14 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// effbe2151). Apple Home's IM layer treats an absent SuppressResponse
 	// differently from an explicit `false` — without the
 	// field the controller answers with only a Standalone MRP-ACK and never
-	// emits the StatusResponse the spec §10.6.4.1 mandates for
+	// emits the StatusResponse the spec §8.4.3.4 mandates for
 	// non-suppressed reports, which leaves matter.js's waitForSuccess gate
 	// open indefinitely (irrelevant here) but also drops the report's
 	// "delivery + parse OK" half-handshake the HMOutlet projection appears
 	// to gate on. Always-emitting locks the wire shape to matter.js HEAD's
 	// behavior.
 	enc.PutBool(tlv.ContextTag(tagReportSuppressResponse), r.SuppressResponse)
-	// Global IM revision marker (Matter 1.x §10.6, Tag 0xFF). matter.js
+	// Global IM revision marker (Matter 1.x §10.2.2.2, Tag 0xFF). matter.js
 	// emits this on every IM message — Apple Home decodes strictly and
 	// times subscribe transactions out when it is absent.
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
@@ -492,14 +492,14 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		_ = enc.EndContainer()
 	} else {
 		enc.StartStruct(tlv.ContextTag(tagAttributeReportData))
-		// DataVersion is mandatory in AttributeDataIB per Matter
-		// §10.6.1.4. chip-tool's ClusterStateCache expects to find
+		// DataVersion is mandatory in a report's AttributeDataIB per
+		// Matter §8.9.2.8. chip-tool's ClusterStateCache expects to find
 		// it at context tag 0 — without it the controller surfaces
 		// CHIP_ERROR_KEY_NOT_FOUND on every read. Every cluster
 		// instance has a version (endpoint.TopologyDispatcher, review
 		// II decision 46), and it goes out as it is, 0 included.
 		dataVersion := rep.DataVersion
-		// DataVersion is `TlvUInt32` per Matter §10.6.1.4. Apple Home's
+		// DataVersion is `TlvUInt32` per Matter §10.6.4.1. Apple Home's
 		// MTRDevice IM-decoder rejects the whole AttributeDataIB when
 		// DataVersion arrives as TypeUnsignedInt1 — and the v1.x
 		// constant 1 always fits in one byte, so the magnitude-driven
@@ -561,7 +561,7 @@ func (rep AttributeReport) failure() AttributeReport {
 // req.DataVersionFilters, if the cluster's current DataVersion matches
 // the cached version the controller sent, the cluster's attributes are
 // omitted from the report — the controller already has a fresh copy.
-// Matter §10.6.5 / mirrors matter.js InteractionServer.ts
+// Matter §10.7.2.4 / mirrors matter.js InteractionServer.ts
 // startReadInteraction DataVersionFilter check.
 //
 // ACL gate: when d implements [ACLChecker], every RESOLVED result is
@@ -583,7 +583,8 @@ func (rep AttributeReport) failure() AttributeReport {
 // a request without a fabric that is not PASE, and the zero subject, are
 // refused (checkSubjectACL). Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:238-274
-// (addConcrete → error status) and readAttributeForWildcard (bare return).
+// at effbe2151 (addConcrete → error status) and readAttributeForWildcard
+// (:408-415, bare return).
 func HandleReadRequest(ctx context.Context, d Dispatcher, subject contract.Subject, req ReadRequest) ReportData {
 	// The gates run per result in [ReadReports]; this is its drained
 	// form. A responder that sends the reports chunk by chunk pulls them
@@ -674,12 +675,12 @@ func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumbe
 // path that overlaps with a concrete path does not produce duplicates.
 //
 // filters carries the EventFilterIB minimum-event-number constraint for
-// this node (Matter §10.6.9), selected from the request's with
+// this node (Matter §10.6.6), selected from the request's with
 // eventFiltersFor. Pass nil to return all buffered events. The first
 // entry's EventMin is the INCLUSIVE lower bound — events with Number <
 // minNumber are excluded.
 // The returned [EventReport].Timestamp is sourced from
-// [EventRecord].EpochMS (POSIX milliseconds — Matter §10.6.6.1
+// [EventRecord].EpochMS (POSIX milliseconds — Matter §7.14.1.2
 // EpochTimestamp, encoded at tag 3), matching the millisecond timestamp
 // the subscribe path emits so the same event reads identically live and
 // out-of-band. [NewEventReports] is its one caller.
@@ -951,7 +952,7 @@ func isGlobalAttributeID(attrID datatype.AttributeID) bool {
 // validateReadEventPath :130-136; #3926) at :373, then the path-count
 // ceiling (:375-381). The read dispatcher runs this before building any
 // report and answers with the returned status. A Subscribe checks in
-// another order — the count first (:635-641), the paths at :699 after the
+// another order — the count first (:645-651), the paths at :709 after the
 // KeepSubscriptions teardown and the no-paths check — so its dispatcher
 // counts before it calls this.
 func ValidateReadPaths(attrs []ConcreteAttributePath, events []ConcreteEventPath) contract.Status {

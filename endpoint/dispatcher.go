@@ -56,9 +56,9 @@ func ownDataVersion(ep *Endpoint, srv contract.ClusterServer) (contract.ClusterD
 // persistent [Endpoint] keeps for the cluster otherwise — every cluster
 // instance has a version, the root's and the Aggregator's included
 // (review II, decision 46). Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:597 (every
-// Datasource samples a version once per lifetime). ok is false only
-// without an endpoint to keep one.
+// packages/node/src/behavior/state/managed/Datasource.ts:763 at effbe2151
+// (every Datasource starts its version at a random uint32). ok is false
+// only without an endpoint to keep one.
 func clusterDataVersionFor(ep *Endpoint, srv contract.ClusterServer) (version datatype.DataVersion, ok bool) {
 	if own, has := ownDataVersion(ep, srv); has {
 		return own.MatterDataVersion(), true
@@ -525,8 +525,8 @@ func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.C
 
 	servers := d.serversFor(ep, path)
 	if len(servers) == 0 {
-		// Wildcard endpoint expansion (Matter §4.5.4 "Path
-		// Generation"): paths that match no concrete cluster on
+		// Wildcard endpoint expansion (Matter
+		// §8.2.1.6): paths that match no concrete cluster on
 		// this endpoint are SILENTLY SKIPPED, not surfaced as
 		// UnsupportedCluster — the spec says the generator only
 		// emits paths where the cluster/attribute actually
@@ -671,7 +671,7 @@ func (w *attributeWrite) writeEndpoint(ctx context.Context, results []im.WriteRe
 	servers := w.d.serversFor(ep, w.path)
 	if len(servers) == 0 {
 		// Wildcard endpoint expansion: skip endpoints that don't
-		// host the requested cluster (Matter §4.5.4). Concrete
+		// host the requested cluster (Matter §8.2.1.6). Concrete
 		// endpoint addressing keeps the explicit error surface.
 		if w.wildcardEndpoint {
 			return results
@@ -712,7 +712,7 @@ func (w *attributeWrite) writeAttribute(ctx context.Context, ep *Endpoint, srv c
 // attributeGate is the existence and writability gate of one resolved
 // attribute.
 func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID datatype.ClusterID, attrID datatype.AttributeID) writeGate {
-	// Read-only-attribute write gate (Matter §8.6). matter.js
+	// Read-only-attribute write gate (Matter §8.7.3.2). matter.js
 	// rejects a WriteRequest to a non-writable attribute BEFORE
 	// any behavior runs, so the write never reaches the cluster
 	// server (and, downstream, the host). The writability verdict
@@ -783,8 +783,8 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// (im.UndecodableValue) — meets the timed and fabric checks
 	// before authorize, so the gate fires where the value would
 	// be written, which matter.js does in writeValue
-	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:250-258,
-	// :350-352 before :426-436 at db91886c). The order against
+	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:250-259,
+	// :350-352 before :426-436 at effbe2151). The order against
 	// the access check is kept: on a concrete path im decided
 	// access before dispatch and the authorizer is the gate
 	// alone, on a wildcard path every refusal skips the
@@ -801,9 +801,10 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// Access-control gate at the RESOLVED location, evaluated
 	// after the writability verdict and before the value is
 	// applied — the order matter.js uses in
-	// ../matter.js/packages/protocol/src/action/server/AttributeWriteResponse.ts:324-343
-	// (`if (!attribute.limits.writable) return;` then
-	// `session.authorityAt(attribute.limits.writeLevel, location)`).
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:338-348
+	// at effbe2151 (`if (!attribute.limits.writable) return;` then
+	// `session.authorityAt(attribute.limits.writeLevel, …)`; the concrete
+	// path :238-248).
 	// A denied wildcard-endpoint location is skipped silently so
 	// the response discloses only authorized endpoints; a denied
 	// concrete path keeps the explicit status.
@@ -817,10 +818,10 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// timed interaction, after the access gate: a concrete path
 	// answers NEEDS_TIMED_INTERACTION, a wildcard one skips the
 	// attribute. Mirrors matter.js
-	// packages/protocol/src/action/server/AttributeWriteResponse.ts:243-247
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:251-254
 	// (`if (limits.timed && !this.session.timed) … Status.NeedsTimedInteraction`)
-	// and :343-345 for the wildcard path; chip
-	// src/app/WriteHandler.cpp:798-802.
+	// and :350-352 for the wildcard path at effbe2151; chip
+	// src/app/WriteHandler.cpp:796-801 at 043d5633.
 	if timedRefused {
 		return refuseWrite(contract.StatusNeedsTimedInteraction, w.concrete(), pairsignal.OriginTimed), scope
 	}
@@ -1216,7 +1217,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	if path.HasAttribute {
 		return []datatype.AttributeID{path.Attribute}
 	}
-	// All six global attributes per Matter Core Spec §7.13.2 are
+	// All six global attributes per Matter Core Spec §7.13 are
 	// mandatory on every cluster server. matter.js's behaviour layer
 	// auto-generates them at the cluster level; we synthesize them in
 	// the dispatcher (see [synthesizeGlobalRead]) when the cluster
@@ -1231,7 +1232,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	// then drops the entire ReportData stream — the post-Subscribe-
 	// Initial Descriptor.PartsList read returns empty, HAP-Service-
 	// Build aborts with HAPErrorDomain Code=14 "No Endpoints In Use",
-	// and the controller fires RemoveFabric ~5 s later. Spec §7.13.2
+	// and the controller fires RemoveFabric ~5 s later. Spec §7.13
 	// allows omitting unsupported global attributes; we drop EventList
 	// from wildcard expansion (chip-tool / matter.js controllers do
 	// not require it). Re-enable when Apple advances to Matter 1.4.
@@ -1268,7 +1269,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // outcome. An attribute that is neither global nor in the server's
 // description ([contract.ClusterDescription.Attributes]) is answered
 // UNSUPPORTED_ATTRIBUTE without reading the server: the description is the
-// attribute set, as a behavior's schema is matter.js's. Global attributes (Matter §7.13.2) that the cluster server
+// attribute set, as a behavior's schema is matter.js's. Global attributes (Matter §7.13) that the cluster server
 // does not implement directly fall through to [synthesizeGlobalRead],
 // so every cluster surfaces a consistent global-attribute set without
 // each cluster server having to repeat the boilerplate.
@@ -1391,8 +1392,8 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 // reports failed=false.
 //
 // Mirrors matter.js
-// packages/protocol/src/interaction/InteractionMessenger.ts:426-460 at
-// db91886c (InteractionServerMessenger.handleRequest: a read that throws
+// packages/protocol/src/interaction/InteractionMessenger.ts:439-474 at
+// effbe2151 (InteractionServerMessenger.handleRequest: a read that throws
 // is answered with Status.Failure, no other read stands in for it). There
 // the whole interaction answers it; here the attribute's path does.
 func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) (contract.Status, bool) {
@@ -1406,7 +1407,7 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 }
 
 // synthesizeGlobalRead returns the default value for a Matter global
-// attribute (Spec §7.13.2) when the cluster server does not handle it
+// attribute (Spec §7.13) when the cluster server does not handle it
 // itself. Returns (value, true) for handled IDs; (nil, false) for any
 // non-global attribute. The synthesized values are computed from the
 // server's description ([contract.ClusterDescription]) — an empty list
@@ -1573,7 +1574,7 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:710-726
 // at effbe2151 (completeResponse; the response validated as `data ?? {}`,
-// :624-625).
+// :617-618).
 func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
 	switch response.(type) {
 	case im.NoResponse, *im.NoResponse:
@@ -1669,7 +1670,7 @@ func writeOne(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, 
 // status it answers: a host's [contract.StatusError] its Status (and
 // ClusterStatus), an [im.MatterClusterStatusError] that reports a
 // cluster-specific code carries it into StatusIB.ClusterStatus as well
-// (Matter §10.6.2.2), an [im.StatusCodeError] its IM status, and any other error
+// (Matter §10.6.17), an [im.StatusCodeError] its IM status, and any other error
 // is FAILURE — a server names its status by type, never by the wording of
 // its message (ADR 0026 principle 8). A [spec.StatusError] is an
 // [im.MatterClusterStatusError] and is found at that step, so the
@@ -1873,7 +1874,7 @@ func (d *TopologyDispatcher) IsTimedCommand(endpoint datatype.EndpointNumber, cl
 // fabric 0 that is not PASE is refused (review 2026-11 W2-sec-03).
 const FabricIndexUnresolvable datatype.FabricIndex = 255
 
-// CheckACL implements [im.ACLChecker] (Matter §9.10). It grants the request
+// CheckACL implements [im.ACLChecker] (Matter §6.6). It grants the request
 // when the requesting fabric holds a CASE ACL entry whose subject covers
 // (subjectNodeID, subjectCATs), whose target covers (endpoint, clusterID),
 // and whose privilege is at least requiredPrivilege; otherwise it returns
@@ -2006,7 +2007,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 	return false
 }
 
-// checkGroupACL is the access check for a group message (Matter §9.10.5.6
+// checkGroupACL is the access check for a group message (Matter §9.10.5.7
 // with the Group auth mode). Mirrors matter.js FabricAccessControl:
 // #getIsdFromMessage gives a group message the Group auth mode and the
 // group id as its only subject — but only while the authenticating key is

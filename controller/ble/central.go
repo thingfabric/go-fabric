@@ -65,11 +65,11 @@ type MTUExchange interface {
 // Connection is a GATT connection to one peripheral's Matter service.
 type Connection interface {
 	// ATTMTU is the negotiated ATT_MTU; 0 when still unknown, which
-	// selects the minimum BTP segment size (NobleBleChannel.ts:679-681).
+	// selects the minimum BTP segment size (NobleBleChannel.ts:681-683).
 	ATTMTU() int
 	// WriteC1 writes C1 (a write with response). A write that fails
 	// because the peripheral is gone returns an error wrapping
-	// btp.ErrDisconnected (NobleBleChannel.ts:770-781). It must not
+	// btp.ErrDisconnected (NobleBleChannel.ts:780-789). It must not
 	// deliver C2 data on the calling goroutine.
 	WriteC1(ctx context.Context, data []byte) error
 	// SubscribeC2 subscribes to C2's indications; on receives each one,

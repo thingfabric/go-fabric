@@ -25,13 +25,13 @@ const DefaultPollInterval = 500 * time.Millisecond
 // BorderRouterConfig carries a [BorderRouter]'s settings.
 type BorderRouterConfig struct {
 	// Name is BorderRouterName, the border router's MeshCoP service name
-	// (ThreadBorderRouterManagementDelegate.h:81); the REST surface does
+	// (ThreadBorderRouterManagementDelegate.h:81-82 at 043d5633); the REST surface does
 	// not serve it, so the host names it. 1 to 63 bytes.
 	Name string
 	// ThreadVersion is the Thread version the border router reports when
 	// its own diagnostics record carries no Version TLV (the Version TLV
-	// mapping, Delegate.h:78; 4 is Thread 1.3, 5 Thread 1.4). Zero is
-	// refused then.
+	// mapping, ThreadBorderRouterManagementDelegate.h:91-92 at 043d5633; 4
+	// is Thread 1.3, 5 Thread 1.4). Zero is refused then.
 	ThreadVersion uint16
 	// PollInterval is how often an activation reads /node/state; 0 is
 	// [DefaultPollInterval].
@@ -53,11 +53,11 @@ var ErrNoThreadVersion = fmt.Errorf("otbr: the border router reports no Thread v
 // cluster servers' [threadborderroutermanagement.BorderRouter]: connectedhomeip's
 // GenericOpenThreadBorderRouterDelegate
 // (src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp at
-// 6170af84) over the REST API instead of an in-process OpenThread
+// 043d5633) over the REST API instead of an in-process OpenThread
 // instance. It holds what that delegate keeps in its storage — whether
 // the active dataset is configured (kFailsafeActiveDatasetConfigured,
-// :180-184) — in memory; a border router restarted with an activation
-// pending is not reverted (Init, :56-64).
+// :190-194) — in memory; a border router restarted with an activation
+// pending is not reverted, where chip's Init reverts one (:56-70).
 type BorderRouter struct {
 	c   *Client
 	cfg BorderRouterConfig
@@ -70,9 +70,9 @@ type BorderRouter struct {
 	// active dataset is uncommitted. A CommissioningComplete sets it true
 	// when the border router is attached and otherwise leaves it as it
 	// is; a clear returns it to true. chip saves IsThreadAttached() at
-	// every CommissioningComplete (:196-199;
-	// ThreadBorderRouterManagementCluster.cpp:319-322); over REST the border router
-	// has other writers, so a commit while it is not attached must not arm
+	// every CommissioningComplete (GenericThreadBorderRouterDelegate.cpp:196-199,
+	// called from ThreadBorderRouterManagementDelegate.h:295-299, at 043d5633);
+	// over REST the border router has other writers, so a commit while it is not attached must not arm
 	// the fail-safe's revert against a dataset no activation of this node
 	// set.
 	configured bool

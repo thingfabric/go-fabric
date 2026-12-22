@@ -2112,8 +2112,9 @@ func compactJSON(raw json.RawMessage) string {
 
 // encodedUnit is a celsius or percent field value in the encoding units of
 // typeName — matter.js FieldValue.numericValue (FieldValue.ts:227-256 at
-// effbe2151) — rounded to the unit an integer encoding counts
-// (EncodedValue.ts:27-40).
+// effbe2151) — rounded to a whole unit for an integer encoding. matter.js
+// rounds only a value next to a whole unit (EncodedValue.ts:27-40), which
+// every such value of the snapshot is.
 func encodedUnit(fv map[string]any, typeName, metatype string) (float64, bool) {
 	value, ok := fv["value"].(float64)
 	if !ok {
@@ -2594,7 +2595,7 @@ func sortedClusterNames(s *snapshot) []string {
 // structDefault is the default of a struct-typed element that states none
 // of its own, built from the defaults its fields state. matter.js builds an
 // object's default from every conformant child that has one
-// (packages/model/src/logic/DefaultValue.ts:153-179 at db91886c, reached
+// (packages/model/src/logic/DefaultValue.ts:153-179 at effbe2151, reached
 // through ClusterDerivation.ts:178 and SelectDefaultValue.ts:143, the
 // DefaultValue call :155); for OperationalError, whose
 // ErrorStateStruct.ErrorStateId has `default: 0`

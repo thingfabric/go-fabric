@@ -86,15 +86,22 @@ type Config struct {
 	// (SoftwareUpdateManager.ts:1045-1047 at effbe2151); nil knows
 	// none.
 	SessionID func(p exchange.PeerAddress) (datatype.SessionID, bool)
+	// SessionActivity is when the peer last sent on the session of the id,
+	// false for one that is gone: the admission of a query compares a
+	// running transfer's session with the query's by it
+	// (SoftwareUpdateManager.ts:1845, :1863 at effbe2151). Without it, or
+	// without either session, the transfer's last block stands in for its
+	// session's activity and the query's session is active now. It is
+	// called with the manager's lock held.
+	SessionActivity func(sessionID datatype.SessionID) (time.Time, bool)
 
 	// AllowTestImages asks the test-net ledger beside the production one
 	// and offers stored test-net images, in the check and at QueryImage
 	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2159-2160 at
 	// effbe2151, default false). It does not offer stored local images:
 	// AllowLocalImages does. matter.js gates both behind
-	// allowTestOtaImages ("Stored test-net and local images are only
-	// offered while it is true", SoftwareUpdateManager.ts:224-226 at
-	// effbe2151); both switches on are matter.js's true
+	// allowTestOtaImages (SoftwareUpdateManager.ts:224-226 at effbe2151); both
+	// switches on are matter.js's true
 	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
 	// AllowLocalImages offers the stored local images — those the host

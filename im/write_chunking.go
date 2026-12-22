@@ -19,7 +19,7 @@ const (
 // ListChunkedByDefault reports whether a client writes a list value of
 // the attribute list-chunked — REPLACE-ALL with the empty list, then one
 // append per element — by default: every attribute but AccessControl ACL
-// and Extension (Write.ts:24-27 isAclOrExtensionPath, :155-166). Unicast
+// and Extension (Write.ts:26-29 isAclOrExtensionPath, :162-173). Unicast
 // (client/interaction) and group (groups) writes share it.
 func ListChunkedByDefault(cluster datatype.ClusterID, attribute datatype.AttributeID) bool {
 	return cluster != accessControlCluster || (attribute != accessControlACL && attribute != accessControlExtension)

@@ -887,11 +887,12 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // (packages/model/src/standard/resources/rvc-run-mode.resource.ts:24-28);
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
-// (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:71-77);
-// this mirrors connectedhomeip's RVC example, the device the CSA case
-// TC_RVCRUNM_2_2 (steps 6-7) is written against
-// (examples/rvc-app/rvc-common/src/rvc-device.cpp:53-57 at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20). RvcCleanMode's rule reads
+// (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:75-81 at
+// effbe2151); this mirrors connectedhomeip's robotic vacuum, the
+// device the CSA case TC_RVCRUNM_2_2 (steps 6-7) runs against
+// (SimulatedRoboticVacuumCleaner.cpp:702-707, :721-726), and its
+// all-clusters app, which asks for the feature too (rvc-modes.cpp:45-54),
+// both at the harness pin 043d5633. RvcCleanMode's rule reads
 // RvcRunMode's CurrentMode, which this server cannot see: there the host's
 // [ModeChanger] answers InvalidInMode.
 func (s *Server) runModeLocked(current, newMode uint8) bool {

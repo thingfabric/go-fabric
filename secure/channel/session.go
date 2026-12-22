@@ -51,7 +51,7 @@ type Session struct {
 	// peerCATs is the set of CASE Authenticated Tags lifted out of the
 	// peer's NOC subject during CASE establishment. Used by the IM
 	// dispatcher's ACL gate to evaluate per-subject ACEs that target
-	// administrator groups (Matter §9.10.5.6 + chip
+	// administrator groups (Matter §9.10.5.7 + chip
 	// src/access/AccessControl.cpp:481). nil / empty for PASE.
 	peerCATs []uint32
 
@@ -94,7 +94,7 @@ type Config struct {
 	PeerNodeID datatype.NodeID
 	// PeerCATs is the set of CASE Authenticated Tags from the peer's
 	// NOC subject. Used by the ACL gate to evaluate CAT-bearing ACE
-	// subjects (Matter §9.10.5.6). PASE leaves this nil.
+	// subjects (Matter §9.10.5.7). PASE leaves this nil.
 	PeerCATs []uint32
 	// PeerSessionID is the SessionID the peer expects on its inbound
 	// (i.e. our outbound) — InitiatorSessionID from PBKDFParamRequest
@@ -157,13 +157,13 @@ func New(cfg Config) (*Session, error) {
 // packages/protocol/src/protocol/MessageCounter.ts:13
 // `const ROLLOVER_INFO_DIFFERENCE = 100_000;`, the margin NodeSession's
 // counter calls #scheduleRolloverClose at (MessageCounter.ts:71-76,
-// NodeSession.ts:123).
+// NodeSession.ts:132, both at effbe2151).
 const rolloverInfoDifference = 100_000
 
 // RolloverDue reports, once, that the session's outbound counter has
 // come within 100 000 messages of 0xFFFFFFFF (or is used up): the caller
 // then ends the session gracefully while its keys still seal, as matter.js
-// does (packages/protocol/src/session/NodeSession.ts:398-412,
+// does (packages/protocol/src/session/NodeSession.ts:469-483 at effbe2151,
 // #scheduleRolloverClose → initiateClose with closeSubscriptions). Every
 // later call returns false. A session that is not closed keeps sending
 // until [Encrypt] refuses with [mrp.ErrCounterExhausted].
@@ -208,7 +208,7 @@ func (s *Session) Encrypt(header *message.Header, plaintext []byte) (*EncryptRes
 	// reuses an AES-CCM nonce under the live key (Matter §4.6.6). An
 	// exhausted counter makes the session permanently unusable; the
 	// peer re-establishes via CASE/PASE. matter.js closes the session
-	// before rollover (NodeSession.ts:398-412); [Session.RolloverDue]
+	// before rollover (NodeSession.ts:469-483 at effbe2151); [Session.RolloverDue]
 	// tells the caller when.
 	counter, err := s.out.NextNoRollover()
 	if err != nil {
@@ -273,7 +273,7 @@ func (s *Session) Decrypt(header *message.Header, ciphertext []byte) (plain []by
 	// Authenticate the exact raw received header bytes, not a re-encoded
 	// copy — a reserved wire bit that does not round-trip through Marshal
 	// must not change the AAD. Mirrors matter.js authenticating the raw
-	// received header (ExchangeManager.ts:196-197). Falls back to Marshal
+	// received header (ExchangeManager.ts:295-296 at effbe2151). Falls back to Marshal
 	// for in-memory headers (Raw nil).
 	aad := header.AAD()
 	decCipher := s.decCipher.Load()
@@ -345,7 +345,7 @@ func (s *Session) Close() {
 }
 
 // buildNonce assembles the 13-byte Matter Secure Channel nonce per
-// Core Spec §4.4.3:
+// Core Spec §4.8.1.1:
 //
 //	nonce[0]    = secFlags
 //	nonce[1:5]  = counter (LE)

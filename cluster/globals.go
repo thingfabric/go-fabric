@@ -14,9 +14,8 @@ package cluster
 // 1.6.1 pin; BasicInformationServer.ts:initialize sets it as the
 // specificationVersion default) so the
 // bridge rides on the same wire baseline as the reference
-// implementation. Matter §1.4 is explicit that revisions are strictly
-// superset-compatible — a 1.3 / 1.4 / 1.5 commissioner MUST tolerate a 1.6
-// bridge by ignoring unknown attributes, not by rejecting the
+// implementation. A commissioner of an earlier release is expected to
+// ignore the attributes it does not know, not to reject the
 // connection. Apple Home's HAP-service-mapper rejection
 // (`MTRErrorDomain Code=12 "No known schema for decoding attribute
 // value"`) lives one layer above the spec-compliant decoder; pinning

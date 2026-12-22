@@ -828,7 +828,7 @@ func (n *Node) advertisement() (bridge.CommissioningAdvertisement, error) {
 		NodeLabel:     name,
 		// RotatingID is set per advertised window
 		// (commissioningHost.rotatingID, [Commissioning].RotatingDeviceID).
-		CommissioningMode:  1, // §4.3.1.4 CM=1: standard commissioning window
+		CommissioningMode:  1, // §4.3.1.7 CM=1: standard commissioning window
 		DeviceTypeID:       pd.DeviceType,
 		Hints:              n.cfg.Commissioning.PairingHints,
 		PairingInstruction: n.cfg.Commissioning.PairingInstruction,
@@ -858,9 +858,9 @@ const (
 // (GenericConfigurationManagerImpl.h:128-130), the unique id here is
 // random and persisted, so no two nodes share it and it survives a
 // restart. connectedhomeip starts its advertisement again after each
-// failed PASE attempt inside a window (CommissioningWindowManager.cpp:160-173,
-// :313) and advances the counter then too, where
-// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:547); here the counter
+// failed PASE attempt inside a window (CommissioningWindowManager.cpp:171-189,
+// :356) and advances the counter then too, where
+// CHIP_ENABLE_ADDITIONAL_DATA_ADVERTISING is set (:547-550); here the counter
 // advances once per advertised window (own, enhanced, basic) — this
 // module's rule, the counter advanced and persisted before the window's
 // record is published, as connectedhomeip advances before it advertises.
@@ -1027,7 +1027,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
-	// (FabricScopedDataHandler.ts:114-170 at db91886c).
+	// (FabricScopedDataHandler.ts:111-159 at effbe2151).
 	if log := n.br.EventLog(); log != nil {
 		log.DropFabric(fabricIndex)
 	}
@@ -1489,10 +1489,10 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.failSafeCommitted(ctx)
+	n.failSafeCommitted(ctx, fabricIndex)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
-	// Matter §11.10.6.6 step 4, the PASE sessions cleared after the
+	// Matter §11.10.7.6 step 4, the PASE sessions cleared after the
 	// response, is the bridge's: it reads the command's response on its
 	// invoke path (bridge/pase_close.go), for a host without this facade
 	// too.
@@ -2179,7 +2179,7 @@ func (n *Node) advertisedInterfaces() []string {
 // or SoftwareUpdateCompleted for a start into the update the node's OTA
 // requestor recorded. A host passes it to a lighting OnOff server it builds
 // (onoff.Config.BootReason), which skips StartUpOnOff after a software
-// update (OnOffServer.ts:33-37, :324-329 at db91886c).
+// update (OnOffServer.ts:33-39, :325-330 at effbe2151).
 func (n *Node) BootReason() gendiagdef.BootReasonEnum { return n.bootReason }
 
 // Store returns the credential store the node runs on.
@@ -2272,7 +2272,7 @@ func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
 
 // checkDataModelTest holds the DataModelTest feature against the node's
 // MaxPathsPerInvoke (GeneralDiagnosticsServer.ts #assertDataModelTest,
-// :125-143).
+// :186-204 at effbe2151).
 func (n *Node) checkDataModelTest() error {
 	maxPaths := n.cfg.Limits.MaxPathsPerInvoke
 	if maxPaths == 0 {

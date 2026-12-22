@@ -45,7 +45,7 @@ type CertificateOptions struct {
 	// (fetchTestCertificates, default false).
 	FetchTestCertificates bool
 	// AcceptTestCertificates trusts test roots as such; nil is
-	// FetchTestCertificates (acceptsTestCertificates, :418-420).
+	// FetchTestCertificates (acceptsTestCertificates, :433-435).
 	AcceptTestCertificates *bool
 	// FetchGitHubCertificates also fetches connectedhomeip's development
 	// PAAs and CD signers from GitHub, with FetchTestCertificates. Off by
@@ -294,7 +294,7 @@ func (s *CertificateStore) isClosed() bool {
 }
 
 // AcceptsTestCertificates implements attestation.PAAStore —
-// acceptsTestCertificates (:418-420).
+// acceptsTestCertificates (:433-435).
 func (s *CertificateStore) AcceptsTestCertificates() bool {
 	if s.opts.AcceptTestCertificates != nil {
 		return *s.opts.AcceptTestCertificates
@@ -488,8 +488,9 @@ func (s *CertificateStore) GetOrFetchCertificate(ctx context.Context, skid strin
 		return CertificateMetadata{}, ErrCertificateNotFound
 	}
 	if !s.tryLockFetch() {
-		// An update is running: its outcome is the answer (:764-768 at
-		// 862ad75f), unless the caller's context ends first.
+		// An update is running: its outcome is the answer
+		// (DclCertificateService.ts:772-776 at effbe2151), unless the caller's
+		// context ends first.
 		if err := s.awaitUpdate(ctx); err != nil {
 			return CertificateMetadata{}, err
 		}
@@ -788,8 +789,8 @@ func (s *CertificateStore) saveIndex(ctx context.Context) {
 	}
 }
 
-// storeCertificate is #storeCertificate (DclCertificateService.ts:1442 ff.
-// at db91886c): never downgrade a production certificate to test, keep
+// storeCertificate is #storeCertificate (DclCertificateService.ts:1442-1464
+// at effbe2151): never downgrade a production certificate to test, keep
 // the first FetchedAt. A non-production source (the test ledger, GitHub, a
 // test AddCertificate) never replaces a production entry: the entry, its
 // DER included, stays as the production source stored it, so the bytes
@@ -893,7 +894,7 @@ func (s *CertificateStore) fetchCertificates(ctx context.Context, force bool) er
 // is not fetched, logged once (review II, R2-P6-bound-1911; an
 // Ahead-of-matter.js row: matter.js loops every listed root and file,
 // DclCertificateService.ts:1144-1147, :1304-1307, :1335-1338 at
-// db91886c). The value 1024 is this module's judgement, not a measured
+// effbe2151). The value 1024 is this module's judgement, not a measured
 // figure: it is meant to sit well above both lists; the ledger's current
 // root count was not measured.
 const (
@@ -1009,7 +1010,7 @@ func (s *CertificateStore) fetchAndStoreCertificate(ctx context.Context, client 
 	return stored
 }
 
-// parseAndCheckSkid is #parseAndCheckSkid (:492-515): the DER parses as
+// parseAndCheckSkid is #parseAndCheckSkid (:507-531): the DER parses as
 // kind and its own key identifier is the one stated for it.
 func (s *CertificateStore) parseAndCheckSkid(der []byte, kind Kind, statedSkid, source string) bool {
 	c, err := parseTrustStoreCertificate(der, kind)

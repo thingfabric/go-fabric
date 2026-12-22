@@ -31,14 +31,14 @@ import (
 
 // matterEpochUTCSeconds is the Matter epoch (2000-01-01T00:00:00Z)
 // expressed in Unix seconds. Matter cert NotBefore / NotAfter fields
-// are unsigned-uint32 second offsets from this epoch (§6.5.1.5).
+// are unsigned-uint32 second offsets from this epoch (§6.5.7).
 const matterEpochUTCSeconds int64 = 946684800
 
 // matterEpochToTime converts a Matter epoch timestamp into a Go
 // time.Time. matterToJsDate in matter.js does the same.
 func matterEpochToTime(matterSecs uint64) time.Time {
 	if matterSecs == 0 {
-		// Per Matter §6.5.1.5 NotAfter = 0 means "no well-defined
+		// Per Matter §6.5.7 NotAfter = 0 means "no well-defined
 		// expiration"; X.509 encodes that as 99991231235959Z (RFC
 		// 5280 §4.1.2.5).
 		return time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
@@ -160,7 +160,7 @@ func standardDNAttribute(tag uint8) (oid asn1.ObjectIdentifier, asn1Tag int, ok 
 }
 
 // buildDN encodes a Matter Distinguished Name as an X.509 RDNSequence
-// — a SEQUENCE OF SET OF AttributeTypeAndValue. Matter §6.5.6 places
+// — a SEQUENCE OF SET OF AttributeTypeAndValue. Matter §6.5.6.3 places
 // each attribute in its own SET (one attribute per RDN), so we emit
 // one SET per present field.
 //
@@ -397,7 +397,7 @@ type extension struct {
 }
 
 // buildExtensions encodes the Matter cert extensions as the X.509
-// extension list (Matter §6.5.1.4 → RFC 5280 §4.2) in the order they
+// extension list (Matter §6.5.11 → RFC 5280 §4.2) in the order they
 // arrived in the TLV (ext.Order). This mirrors matter.js's
 // `extensionsToAsn1` (packages/protocol/src/certificate/kinds/Certificate.ts:199),
 // which walks Object.entries(extensions) in insertion order — the wire
@@ -477,14 +477,15 @@ func canonicalExtensionOrder(ext *CertificateExtensions) []uint8 {
 func buildBasicConstraints(ext *CertificateExtensions) (asn1.RawValue, error) {
 	// BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE,
 	// pathLenConstraint INTEGER OPTIONAL }. cA is omitted when false
-	// (RFC 5280 appendix B; matter.js X509.ts:156 deletes isCa === false).
+	// (RFC 5280 appendix B; matter.js X509.ts:156-160 deletes isCa === false).
 	// pathLenConstraint is written whenever the TLV carried it — also
 	// when it is 0: matter.js passes the number through DerCodec
-	// (DerCodec.ts:224 encodes every number as INTEGER) and chip's
-	// DecodeConvertBasicConstraintsExtension (CHIPCertToX509.cpp:243-249)
-	// writes the INTEGER on tag presence, not on value. The Amazon and
-	// SmartThings ICACs carry path-len 0 and their signatures cover the
-	// `02 01 00`; an `optional` int that drops the zero fails them.
+	// (DerCodec.ts:224-225 at effbe2151 encodes every number as INTEGER)
+	// and chip's DecodeConvertBasicConstraintsExtension
+	// (CHIPCertToX509.cpp:243-249 at 043d5633) writes the INTEGER on tag
+	// presence, not on value. The Amazon and SmartThings ICACs carry path-len
+	// 0 and their signatures cover the `02 01 00`; an `optional` int that
+	// drops the zero fails them.
 	var (
 		val []byte
 		err error

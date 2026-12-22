@@ -11,8 +11,9 @@
 // FabricAccessControl.aclList installs (recordAcl). The Go AccessControl has
 // no installed list: its provider is the node's group state (Groupcast,
 // AuxiliaryACLSource), and the access check composes the stored entries and
-// the provider's at every request (endpoint.TopologyDispatcher.CheckACL,
-// AccessControlServer #applyFabricAcl's `[...realAcl, ...auxiliary]`). So
+// the provider's at every request (endpoint.TopologyDispatcher.CheckACL),
+// in the order AccessControlServer.ts:463-473 at effbe2151 installs them
+// (#applyFabricAcl: the real entries, then the auxiliary ones). So
 // the cases that read the installed list run on a fabrictest device and
 // assert what the installed list decides — the device's access check for
 // the group subject and for the CASE subject the case writes — and the
@@ -37,11 +38,12 @@
 // there is no untyped provider entry to ignore. "keeps the applied real
 // entries when auxiliary entries change during a controller ACL write" —
 // the Go ACL write lands in the store at once, where matter.js applies the
-// effective list when the interaction ends (AccessControlServer.ts:545-605,
-// #handleInteractionEnd, #delayAclUpdateFor). "applies an overridden
+// effective list when the interaction ends (AccessControlServer.ts:554-560,
+// :642-655, :690-700 at effbe2151, #handleInteractionEnd,
+// #delayAclUpdateFor, #applyDelayedAclUpdateFor). "applies an overridden
 // extension access check to a fabric commissioned after startup" — the Go
 // server has no overridable extensionEntryAccessCheck
-// (AccessControlServer.ts:441-450).
+// (AccessControlServer.ts:439-447 at effbe2151).
 package core_test
 
 import (

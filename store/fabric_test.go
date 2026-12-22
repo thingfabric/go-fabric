@@ -517,7 +517,7 @@ func TestAddFabric_MetadataCounterOutOfRange(t *testing.T) {
 	s := store.New(db)
 
 	// Corrupt the persisted counter by writing an out-of-range value.
-	// 0 is invalid per Matter §11.18.5 (fabric_index must be 1..254).
+	// 0 is invalid per Matter §11.18.4.5 (fabric_index must be 1..254).
 	_, err := db.ExecContext(ctx,
 		`INSERT INTO matter_metadata (key, value) VALUES ('next_fabric_index', 0)
 		 ON CONFLICT(key) DO UPDATE SET value = 0`)

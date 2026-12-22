@@ -117,7 +117,7 @@ func (a *demoSmokeAlarm) SelfTest(ctx context.Context) error {
 }
 
 // selfTestBusy are the ExpressedStates in which the alarm refuses a self
-// test (resource :201-204: SmokeAlarm, CoAlarm, Testing,
+// test (smoke-co-alarm-cluster.resource.ts:201-204 at effbe2151: SmokeAlarm, CoAlarm, Testing,
 // InterconnectSmoke, InterconnectCO — BUSY to a SelfTestRequest).
 var selfTestBusy = []smokedef.ExpressedStateEnum{
 	smokedef.ExpressedStateSmokeAlarm, smokedef.ExpressedStateCoAlarm, smokedef.ExpressedStateTesting,

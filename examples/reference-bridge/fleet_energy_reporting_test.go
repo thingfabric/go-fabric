@@ -73,7 +73,7 @@ func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 // across a stop and a start, the cumulative energy adds each interval's,
 // and the endpoint bits select the endpoint. The values stay inside
 // TC_EPM_2_2.py's ranges and change with every reading (steps 4a-4c,
-// 5a-5c; connectedhomeip at 6170af84).
+// 5a-5c; connectedhomeip at 043d5633).
 func TestEnergyReportingFakeReadings(t *testing.T) { //nolint:gocognit,cyclop,funlen // one sequence per subtest, checked per endpoint
 	t.Run("the 1 kW load steps through nine values every 2 s", func(t *testing.T) {
 		g := newFakeReadingsRig(t)

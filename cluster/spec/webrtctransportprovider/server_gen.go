@@ -281,7 +281,7 @@ type OfferArgs struct {
 // stored as the port returns it — its Id, PeerNodeId and FabricIndex
 // are the port's to keep to the OfferArgs — and only when the schema
 // admits it. Other than chip, which stores the delegate's session
-// unconditionally (WebRTCTransportProviderCluster.cpp:811, :1111), a
+// unconditionally (WebRTCTransportProviderCluster.cpp:875, :1204), a
 // session the schema refuses — one naming no stream ("O.a+") — is
 // not stored and the command answers FAILURE; the port has then
 // started a session the server does not list, and ends it itself.

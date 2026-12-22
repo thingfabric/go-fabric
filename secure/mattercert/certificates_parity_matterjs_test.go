@@ -183,7 +183,7 @@ func certificatesVerifyCases(t *testing.T, sets []certificatesSet) {
 }
 
 // TestCertificatesSpecialNocEncodingCases is the describe "special Noc
-// encoding cases" (CertificatesTest.ts:442). matter.js refuses more than
+// encoding cases" (CertificatesTest.ts:513-619). matter.js refuses more than
 // three or duplicate CATs when encoding (CaseAuthenticatedTag
 // validateNocTagList); Go never encodes a NOC it receives and refuses the
 // same lists in Certificate.CheckCASEAuthTags, which AddNOC and UpdateNOC
@@ -195,7 +195,8 @@ func TestCertificatesSpecialNocEncodingCases(t *testing.T) {
 		t.Helper()
 		noc := certificatesDecode(t, general.nocTLV)
 		// The spread {...subject, caseAuthenticatedTags} keeps the
-		// subject's key order and appends the tags (CertificatesTest.ts:494).
+		// subject's key order and appends the tags
+		// (CertificatesTest.ts:567-574).
 		noc.Subject.Order = slices.DeleteFunc(noc.Subject.Order, func(tag uint8) bool { return tag == dnTagMatterCASEAuth })
 		for range cats {
 			noc.Subject.Order = append(noc.Subject.Order, dnTagMatterCASEAuth)

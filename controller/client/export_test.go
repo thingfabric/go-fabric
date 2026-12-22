@@ -81,7 +81,7 @@ func SaveSettingsAutoSubscribe(n *Node) error {
 
 // KnownVersions is the version filters a read of req sends — matter.js
 // clientStructureOf(peer).injectVersionFilters(request)
-// (node/src/testing/node-helpers.ts:540, ClientStructure.ts:286-323).
+// (node/src/testing/node-helpers.ts:544-546, ClientStructure.ts:300-338).
 func KnownVersions(n *Node, req interaction.ReadRequest) []im.DataVersionFilter {
 	n.mu.RLock()
 	defer n.mu.RUnlock()

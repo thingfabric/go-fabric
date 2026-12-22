@@ -458,7 +458,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if state(t, srv) != opstate.StateError {
 		t.Errorf("state after an error = 0x%02X, want Error", uint8(state(t, srv)))
 	}
-	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrOperationalError, opdef.AttrOperationalState}) {
+	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opdef.AttrOperationalState, opdef.AttrOperationalError}) {
 		t.Errorf("changes after an error = %v", got)
 	}
 	if err := srv.SetOperationalError(context.Background(), jam); err != nil {

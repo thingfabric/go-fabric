@@ -4,7 +4,7 @@
 package core
 
 // The Thread NetworkCommissioning server against connectedhomeip at the
-// harness pin 6170af84: src/app/clusters/network-commissioning/
+// harness pin 043d5633: src/app/clusters/network-commissioning/
 // NetworkCommissioningCluster.cpp and src/platform/OpenThread/
 // GenericNetworkCommissioningThreadDriver.cpp (GTD). matter.js's server is
 // a generated stub (NetworkCommissioningServer.ts at effbe2151).
@@ -26,7 +26,7 @@ import (
 )
 
 // threadDataset is the dataset of chip's
-// TestThreadBorderRouterManagementCluster.cpp:303-308 (Channel 11, PAN ID
+// TestThreadBorderRouterManagementCluster.cpp:313-318 (Channel 11, PAN ID
 // 0xc115, Extended PAN ID dead00beef00cafe, "OpenThread").
 var threadDataset = []byte{
 	0x0e, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x0b, 0x35, 0x06,
@@ -179,7 +179,7 @@ func TestThreadNetworkCommissioningAttributes(t *testing.T) {
 	}
 }
 
-// ScanNetworks (:309-371, :904-928) under ADR 0027 owner decision 3: the
+// ScanNetworks (:309-371, :909-933) under ADR 0027 owner decision 3: the
 // border router's own network from its active dataset; an empty list
 // without one.
 func TestThreadNetworkCommissioningScan(t *testing.T) {
@@ -219,7 +219,7 @@ func TestThreadNetworkCommissioningScan(t *testing.T) {
 }
 
 // AddOrUpdate, Remove, Reorder, Connect and the fail-safe (GTD :101-250;
-// NetworkCommissioningCluster.cpp :561-730, :843-902, :984-1014).
+// NetworkCommissioningCluster.cpp :560-730, :848-907, :989-1019).
 func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{}
@@ -293,7 +293,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	}
 	// The fail-safe expires: the backup (no network) is restored and the
 	// border router's active dataset cleared.
-	n.OnFailSafeExpired(ctx)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 0 || len(br.active) != 0 {
 		t.Errorf("after the fail-safe: Networks %v, active %x", networksOf(t, n), br.active)
 	}
@@ -303,8 +303,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	// Commissioned: the backup goes, and a later expiry keeps the network.
 	invoke(netcommdef.CmdAddOrUpdateThreadNetwork, add)
 	invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
-	n.OnCommissioningComplete(ctx)
-	n.OnFailSafeExpired(ctx)
+	n.OnCommissioningComplete(ctx, 0)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 1 {
 		t.Error("a committed network was reverted")
 	}

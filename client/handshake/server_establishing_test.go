@@ -184,8 +184,8 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// The fabric's sessions are closed between Sigma2_Resume and the
 		// initiator's Success: the session is never established, not
 		// handed over, its record not moved, and the handshake answered
-		// with InvalidParam — CaseServer.ts:204-211, :367-376, :84-96 at
-		// db91886c with Fabric.ts:493-496.
+		// with InvalidParam — CaseServer.ts:213-220, :377-386, :84-96 at
+		// effbe2151 with Fabric.ts:493-497.
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()

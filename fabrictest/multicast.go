@@ -19,7 +19,7 @@ import (
 // network records the groups per host address and delivers a datagram
 // sent to a group to the socket open on the datagram's port of every host
 // that holds it. It mirrors matter.js MockNetwork
-// (packages/general/src/net/mock/MockNetwork.ts at 862ad75f):
+// (packages/general/src/net/mock/MockNetwork.ts at effbe2151):
 // addMembership / dropMembership / isMemberOf on the host, and
 // shouldReceive, which takes a multicast datagram for a host that joined
 // its group. As there, the membership is the host's: it outlives the

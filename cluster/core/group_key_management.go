@@ -25,7 +25,7 @@ import (
 )
 
 // GroupKeyManagement implements the Matter GroupKeyManagement cluster
-// (0x003F) per Matter Core Specification 1.6.1 §11.2.10 (cluster revision 4). Mandatory on
+// (0x003F) per Matter Core Specification 1.6.1 §11.2 (cluster revision 4). Mandatory on
 // the Root endpoint; fabric-scoped attributes (GroupKeyMap,
 // GroupTable) are filtered to the requesting fabric by the IM layer
 // before the cluster sees them.
@@ -103,7 +103,7 @@ type GroupKeyManagement struct {
 	logger *slog.Logger
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
-	// §10.6.5. Bumped at construction (non-zero sentinel) and after every
+	// §7.10.3. Bumped at construction (non-zero sentinel) and after every
 	// successful GroupKeyMap / GroupKeySet mutation so DataVersionFilter
 	// evaluation works correctly. Satisfies
 	// [contract.ClusterDataVersion]. Mirrors matter.js behavior
@@ -688,10 +688,10 @@ type GroupKeySetStruct struct {
 	// GroupKeyMulticastPolicy is field 8 (GroupKeyMulticastPolicyEnum).
 	// It has no effect: KeySetWrite accepts any value and does not store
 	// it, and KeySetRead reports PerGroupID while the model still defines
-	// the field. Mirrors matter.js 452d6f5c,
+	// the field. Mirrors matter.js
 	// packages/node/src/behaviors/group-key-management/
-	// GroupKeyManagementServer.ts:withoutMulticastPolicy / keySetRead
-	// (reportsMulticastPolicy).
+	// GroupKeyManagementServer.ts:48-49, :201-204, :500, :546-548 at
+	// effbe2151 (withoutMulticastPolicy, reportsMulticastPolicy).
 	GroupKeyMulticastPolicy uint8
 }
 
@@ -974,17 +974,19 @@ func checkMappedKeySet(id uint16) error {
 // (see MatterWrite), so the per-fabric count is the list length. The
 // mapped key set is deliberately not required to exist — matter.js leaves
 // that check commented out because certification tests write it first.
-// Mirrors GroupKeyManagementServer.ts:#validateGroupKeyMap.
+// Mirrors GroupKeyManagementServer.ts:344-399 at effbe2151
+// (#validateGroupKeyMap).
 //
 // Before those rules every entry meets its field constraint: GroupKeySetId
 // is "1 to 65535", so key set 0 (the IPK) cannot be mapped
 // (ConstraintError). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:109
-// at db91886c, enforced per entry as the list accepts it
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-374,
+// at effbe2151, enforced per entry as the list accepts it
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-375,
 // #acceptEntry), before the groupKeyMap$Changing reactor
-// (GroupKeyManagementServer.ts:96); connectedhomeip 6170af84 refuses it
-// the same way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200.
+// (GroupKeyManagementServer.ts:236); connectedhomeip refuses it the same
+// way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200
+// and :213-214 at 043d5633.
 func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct) error {
 	for _, m := range list {
 		if err := checkMappedKeySet(m.GroupKeySetId); err != nil {
@@ -1211,7 +1213,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // group-key-management.element.ts:28.
 //
 // InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
-// §11.2.10 (access "F A"). Mirrors matter.js
+// §11.2.7 (access "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
 func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
 	return groupKeyMgmtDescription
@@ -1268,8 +1270,8 @@ func (g *GroupKeyManagement) handleKeySetWrite(ctx context.Context, fabric datat
 		return nil, err
 	}
 	// GroupKeyMulticastPolicy (field 8) is accepted whatever its value and
-	// never stored — matter.js 452d6f5c dropped the PerGroupID-only check
-	// (GroupKeyManagementServer.ts:keySetWrite → withoutMulticastPolicy).
+	// never stored, as in matter.js (GroupKeyManagementServer.ts:500 at
+	// effbe2151, keySetWrite → withoutMulticastPolicy).
 
 	g.keySetMu.Lock()
 	if err := g.enforceKeySetBudget(ctx, fabric, gks.GroupKeySetID); err != nil {
@@ -1366,23 +1368,23 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// (GroupKeyManagementCluster.cpp:492-496 at 043d5633); matter.js
 		// reads the key set from memory and answers NotFound only for one
 		// it does not hold
-		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:388-398
-		// at db91886c).
+		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:524-538
+		// at effbe2151).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
 	}
 	return KeySetReadResponse{
 		GroupKeySet: GroupKeySetStruct{
 			GroupKeySetID:          rec.GroupKeySetID,
 			GroupKeySecurityPolicy: uint8(rec.SecurityPolicy),
-			// Per Matter §11.2.10.6.3, EpochKey* fields are nulled out
+			// Per Matter §11.2.7.3, EpochKey* fields are nulled out
 			// in the response (the keys never leave the bridge after
 			// initial write). We intentionally omit them.
 			EpochStartTime0: rec.EpochStart0,
 			EpochStartTime1: rec.EpochStart1,
 			EpochStartTime2: rec.EpochStart2,
-			// matter.js 452d6f5c: KeySetRead reports PerGroupID while the
-			// model defines the field (GroupKeyManagementServer.ts:keySetRead,
-			// reportsMulticastPolicy).
+			// KeySetRead reports PerGroupID while the model defines the
+			// field, as matter.js does (GroupKeyManagementServer.ts:49,
+			// :546-548 at effbe2151, reportsMulticastPolicy).
 			GroupKeyMulticastPolicy: GroupKeyMulticastPolicyPerGroupID,
 		},
 	}, nil
@@ -1531,13 +1533,14 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 
 // setGroupKeyMapping binds groupID to key set keySetID on the fabric,
 // replacing an earlier binding, and brings the operational key map along.
-// Mirrors matter.js GroupcastServer #setGroupKeyMapping /
-// #syncOperationalKeyMap.
+// Mirrors matter.js GroupcastServer #setGroupKeyMapping, whose change
+// GroupKeyManagementServer syncs into the fabric's groups after the commit
+// (GroupKeyManagementServer.ts:240, :302-320 at effbe2151).
 //
 // It writes the GroupKeyMap under writeMu, as a controller's write of the
 // attribute does: matter.js's Groupcast helpers assign the GroupKeyMap
-// state (packages/node/src/behaviors/groupcast/GroupcastServer.ts:777-793
-// at db91886c), and a managed write adds that state's datasource to its
+// state (packages/node/src/behaviors/groupcast/GroupcastServer.ts:826-840
+// at effbe2151), and a managed write adds that state's datasource to its
 // transaction as a resource
 // (packages/node/src/behavior/state/managed/Datasource.ts:1554-1559), the
 // same resource a controller's write of the attribute takes: one writer

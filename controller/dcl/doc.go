@@ -6,14 +6,13 @@
 // (ADR 0020 stage 6) — [CertificateStore] the parts of
 // DclCertificateService.ts the attestation check consults (the PAA and CD
 // signer trust store, refreshed daily, and the CRL revocation check of
-// Matter Core §6.2.6.1).
+// Matter Core §6.2.4.1).
 //
 // The ledger client itself — [dcl.Client], the OTA answers [dcl.OTAVersions],
 // the vendor information and the trust store's [dcl.Store] — moved to the
 // role-neutral package thingfabric.dev/go-fabric/dcl (review II,
-// R3-api-3780, decision 553). Its names still resolve here, deprecated, for
-// the deprecation window (moved.go); the CRL download and the GitHub
-// fallback reach its guarded download client through internal/dclseam
+// R3-api-3780, decision 553); the CRL download and the GitHub fallback
+// reach its guarded download client through internal/dclseam
 // (decision 577).
 //
 // Privacy: nothing in this package reaches the network unless the host

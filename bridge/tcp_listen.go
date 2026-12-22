@@ -19,7 +19,7 @@ import (
 // node may open TCP connections itself. Both are advertised in the
 // operational record's T key (bit 1 client, bit 2 server), which is
 // absent when neither is set. The zero value is TCP off — matter.js NetworkServer.resolveTcpConfig with
-// nothing configured (NetworkServer.ts:261-272) — and leaves the bridge
+// nothing configured (NetworkServer.ts:276-291 at effbe2151) — and leaves the bridge
 // exactly as it was before TCP existed.
 type TCPConfig struct {
 	// Incoming accepts TCP connections (the "tcpServer" role).
@@ -52,7 +52,7 @@ func (t TCPConfig) maxInboundConnections() int {
 // both UDP and TCP when the port is auto-assigned. Mirrors matter.js
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:54
 // (MAX_PORT_ASSIGNMENT_RETRIES = 10), applied only to an auto-assigned
-// port (:164).
+// port (:165), at effbe2151.
 const maxPortAssignmentRetries = 10
 
 // tcpListen is the TCP listener's constructor; a test replaces it to make

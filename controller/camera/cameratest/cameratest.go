@@ -202,9 +202,9 @@ func NewPort() *Port {
 // AnswerAfterResponse makes the camera answer each ProvideOffer with sdp
 // as soon as the offer's response is on the wire, as chip's camera app
 // schedules its Answer once the response is out
-// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:865-889
-// at 6170af84); "" stops it. AnsweredAfterResponse reports each such
-// Answer. A port without a [Camera] sends none.
+// (examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:966-985,
+// :1241, :1293-1295 at 043d5633); "" stops it. AnsweredAfterResponse reports
+// each such Answer. A port without a [Camera] sends none.
 func (p *Port) AnswerAfterResponse(sdp string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

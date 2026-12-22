@@ -224,7 +224,7 @@ func newWiredResponder(addrsByLink map[int][]string) (*Responder, *fakeWire, *cl
 }
 
 // setRecords installs a record-generator fixture under key, as matter.js
-// MdnsServer.setRecordsGenerator does (MdnsServer.ts:277-280).
+// MdnsServer.register does (MdnsServer.ts:142-162 at effbe2151).
 func setRecords(r *Responder, key string, rrs ...dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

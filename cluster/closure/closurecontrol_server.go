@@ -441,7 +441,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 			return spec.Errorf(contract.StatusInvalidInState, "closure: MoveTo Latch %t is not allowed remotely (LatchControlModes 0x%X)", *latch, s.latchModes)
 		}
 	}
-	// chip :592-597: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
+	// chip :597-602: a Speed outside ThreeLevelAutoEnum is CONSTRAINT_ERROR.
 	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
@@ -516,7 +516,7 @@ func (s *ControlServer) recordMove(ctx context.Context, target *closuredef.Targe
 // it out: an unlatch before the motion, the speed, the motion, a latch
 // after it (connectedhomeip's closure-app orders a panel's actions so,
 // examples/closure-app/linux/ClosureManager.cpp HandlePanelUnlatchAction,
-// HandlePanelSetTargetAction at 6170af84). The capability interfaces are
+// HandlePanelSetTargetAction at 043d5633). The capability interfaces are
 // present: the advertised features required them at construction.
 func (s *ControlServer) drive(ctx context.Context, target *closuredef.TargetPositionEnum, latch *bool, speed *closuredef.ThreeLevelAutoEnum) error {
 	latcher, _ := s.mover.(closuredef.Latcher)

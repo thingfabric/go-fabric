@@ -138,9 +138,9 @@ const (
 	diaglogsCmdRetrieveLogsResponse = diaglogsdef.CmdRetrieveLogsResponse
 
 	// MatterDiagnosticLogsInlineCap is the largest LogContent a response
-	// carries: chip's kMaxLogContentSize (src/protocols/bdx/
-	// bdx/DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
-	// §11.11.7.2).
+	// carries: chip's kMaxLogContentSize
+	// (src/protocols/bdx/DiagnosticLogs.h:29-30, 1024), the field's `octstr<= 1024` (Matter
+	// §11.11.5.2).
 	MatterDiagnosticLogsInlineCap = 1024
 
 	// MaxLogFileDesignatorLength is chip's kMaxFileDesignatorLen
@@ -219,7 +219,7 @@ func (RetrieveLogsResponse) ResponseCommand() (clusterID datatype.ClusterID, com
 }
 
 // matterEpochMicros converts a wall-clock instant to Matter epoch-us
-// (§A.2: epoch 2000-01-01 00:00:00 UTC, 946684800 s after the Unix
+// (§7.19.2.3: epoch 2000-01-01 00:00:00 UTC, 946684800 s after the Unix
 // epoch). A pre-epoch host clock yields 0 rather than wrapping.
 func matterEpochMicros(t time.Time) uint64 {
 	const matterEpochOffsetSec int64 = 946684800
@@ -260,7 +260,7 @@ type DiagnosticLogsConfig struct {
 	// Matter epoch seconds cannot carry. Pass [TimeSynchronization.UTC]
 	// when both are mounted, as the node does, so after SetUTCTime the
 	// stamp follows the node's UTCTime as connectedhomeip's single system
-	// clock does (TimeSynchronizationCluster.cpp:856-872 at 6170af84;
+	// clock does (TimeSynchronizationCluster.cpp:74-83, :858-875 at 043d5633;
 	// issue 445).
 	UTCClock func() (time.Time, bool)
 }

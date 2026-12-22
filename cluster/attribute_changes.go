@@ -191,8 +191,8 @@ const QuietMinimumInterval = time.Second
 // change: matter.js
 // advances the cluster's DataVersion at the commit that changed the value,
 // a quieter property's as any other's
-// (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457,
-// #noteIfChanged :1692-1709), and the quiet emit adds an advance for a
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
+// #noteIfChanged :1692-1711), and the quiet emit adds an advance for a
 // dynamic property alone (advanceVersionFor, Datasource.ts:845-854) — so
 // the version is advanced at the change, by the throttle's user, and not
 // by Report. The throttle stands in front of the wire only: the host's

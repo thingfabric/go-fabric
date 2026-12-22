@@ -55,8 +55,8 @@ func TestUnreadableStoredNetworksAreNeverOverwritten(t *testing.T) {
 	if _, err := w.StoreNetworks(ctx); !errors.Is(err, store.ErrUnseal) {
 		t.Fatalf("StoreNetworks over an unreadable stored list = %v, want store.ErrUnseal", err)
 	}
-	w.OnCommissioningComplete(ctx)
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(ctx, 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if n := st.writes.Load(); n != 0 {
 		t.Errorf("the unreadable stored networks were written %d times", n)
 	}

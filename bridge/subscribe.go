@@ -55,7 +55,7 @@ const (
 // one ReportData chunk before abandoning the interaction — the ongoing
 // report and the read and initial-report chunks. Takes matter.js's bound
 // for this wait — MRP.maxPeerResponseTimeOf for a UDP/MRP session
-// (MRP.ts:100-108 at db91886c): this node's own retransmission schedule on
+// (MRP.ts:94-109 at effbe2151): this node's own retransmission schedule on
 // its own session intervals, active at first and idle once the wait passes
 // its active threshold, with its sender-side pad (maxResponseTimeOf,
 // :198-224), plus the default expected processing time and the response
@@ -363,10 +363,10 @@ func (b *Bridge) subscribeWith(
 	req im.SubscribeRequest,
 ) error {
 	// The order is matter.js InteractionServer.handleSubscribeRequest's
-	// at db91886c (F-db021da0-14, review II R2-P2-sess-04): the path
-	// count (:635-641), the KeepSubscriptions=false teardown (:647-665),
-	// the request naming no path (:667-672), the illegal paths
-	// (validateReadPaths, :699). A request refused for naming no path or
+	// at effbe2151 (F-db021da0-14, review II R2-P2-sess-04): the path count
+	// (InteractionServer.ts:645-651), the KeepSubscriptions=false teardown
+	// (:657-675), the request naming no path (:677-682), the illegal paths
+	// (validateReadPaths, :709). A request refused for naming no path or
 	// an illegal one has cost the peer its subscriptions, as there.
 	if len(req.AttributeRequests)+len(req.EventRequests) > im.MaxReadPaths {
 		return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, "path", contract.StatusPathsExhausted)
@@ -404,7 +404,7 @@ func (b *Bridge) subscribeWith(
 
 	// Stamp the FabricFiltered flag + requesting FabricIndex into the
 	// context for the initial ReportData pass. Subscribe requests carry
-	// FabricFiltered the same way ReadRequests do (Matter §10.6.3);
+	// FabricFiltered the same way ReadRequests do (Matter §10.7.4);
 	// fabric-scoped cluster servers (OperationalCredentials.Fabrics,
 	// AccessControl.ACL) must project their lists accordingly.
 	// Mirrors matter.js InteractionServer.ts:startReadInteraction →
@@ -446,8 +446,9 @@ func (b *Bridge) subscribeWith(
 		// is InvalidAction (src/app/InteractionModelEngine.cpp:890-897 at
 		// 043d5633), as it is here with room (no_match below) — then the
 		// eviction that makes room, so the request is admitted in the
-		// place of the fabric's oldest subscription (:900-904,
-		// :1358-1367). A subject that may read nothing takes nobody's
+		// place of a subscription of the fabric (:900-904, :1358-1367; one
+		// over its path share first, then the oldest, :1232-1247). Here it is
+		// the oldest. A subject that may read nothing takes nobody's
 		// place (review II, R2-P3-admin-03, owner decision 53).
 		if !b.primingMatches(subCtx, dispatcher, req) {
 			return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")

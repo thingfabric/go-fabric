@@ -118,7 +118,7 @@ func (b *Bridge) secureEntryEvicted(sessionID datatype.SessionID, exchangeID dat
 // 0 does not come here: it carries the initiator's own timing
 // ([outboundReliableTracker.trackUnsecured]); the bridge's own handshakes
 // as initiator stay on the idle default, as matter.js assumes an idle
-// peer for them (UnsecuredSession.ts:30).
+// peer for them (UnsecuredSession.ts:36 at effbe2151).
 func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Time) time.Duration {
 	b.mu.RLock()
 	sessions := b.sessions
@@ -136,7 +136,7 @@ func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Tim
 // UDP address, we remember the peer's SourceNodeID so the synthesised
 // reply can echo it as DestNodeID — chip-tool's commissioner sets
 // HasSourceNodeID on inbound PASE traffic and rejects unsecured
-// replies that don't echo the value (Matter §4.4.1.2). Same constraint
+// replies that don't echo the value (Matter §4.13.2.1). Same constraint
 // as [Bridge.sendReply].
 type exchangeReplyTarget struct {
 	src                 net.Addr
@@ -191,8 +191,8 @@ func (t exchangeReplyTarget) initiator() datatype.NodeID {
 // production; daemons should always wire a tracker.
 func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) {
 	// Over a reliable connection the R flag is ignored and no
-	// acknowledgement is owed (matter.js MessageExchange.ts:448-452;
-	// transport/mrp UsesMRP).
+	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
+	// effbe2151; transport/mrp UsesMRP).
 	if !routeUsesMRP(src) {
 		return
 	}
@@ -259,9 +259,9 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// controller's IM StatusResponse answers a report we initiated. The
 	// pump stamps the flag verbatim, and a StandaloneAck that does not
 	// invert the peer's flag is discarded as unsolicited (chip
-	// src/messaging/ExchangeContext.cpp:384; matter.js states the role rule
-	// at packages/protocol/src/protocol/MessageExchange.ts:218-233), leaving
-	// the peer to retransmit until its cap fires.
+	// src/messaging/ExchangeContext.cpp:384 at 043d5633; matter.js states the
+	// role rule at packages/protocol/src/protocol/MessageExchange.ts:218-233
+	// at effbe2151), leaving the peer to retransmit until its cap fires.
 	tracker.Owe(key, hdr.MessageCounter, b.clk().Now())
 	b.routing.ackRouteMu.Unlock()
 	b.wakeAckPump()
@@ -453,7 +453,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 
 // armStatusResponseWait registers a per-exchange rendezvous channel
 // the caller can <-receive on to block until the peer's next
-// IM:StatusResponse arrives on this exchange (Matter §8.6.2). Used by
+// IM:StatusResponse arrives on this exchange (Matter §10.2.3). Used by
 // the Subscribe-Initial chunk-streaming loop in [bridge/subscribe.go]
 // to synchronise with Apple's ReadClient between chunks — see
 // [exchangeRouting.statusResponseWaits] for the full rationale. The caller

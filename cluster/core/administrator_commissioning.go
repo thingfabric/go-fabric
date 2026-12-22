@@ -441,13 +441,13 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// (cluster-specific 0x04) if no window is open. Snapshot the
 		// window state BEFORE calling RevokeWindow so the PASE close still
 		// fires when the window is already closed — matter.js
-		// AdministratorCommissioningServer.ts:140-147 + chip
-		// AdministratorCommissioningLogic.cpp:108-119.
+		// AdministratorCommissioningServer.ts:137-161 at effbe2151 + chip
+		// AdministratorCommissioningLogic.cpp:113-121 at 043d5633.
 		//
 		// A window the node opened itself counts as open although
 		// WindowStatus reads WindowNotOpen for it (matter.js
 		// revokeCommissioning consults DeviceCommissioner.windowStatus,
-		// 9397828d): a controller that reports it through
+		// AdministratorCommissioningServer.ts:139-141 at effbe2151): a controller that reports it through
 		// [AnyWindowReporter] has it closed here, not answered
 		// WindowNotOpen.
 		wasOpen := c.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen
@@ -588,8 +588,8 @@ func openBasicWindowTimeout(fields any) (uint16, bool) {
 // AdministratorCommissioningServer.ts StatusResponseError usage.
 //
 //   - [ErrAdmCommBusy]                → FAILURE, cluster status Busy (0x02)
-//   - [ErrAdmCommUnsupportedCommand]  → §10.6.7.4 UnsupportedCommand (0x81)
-//   - [ErrAdmCommInvalidFields]       → §10.6.7.4 InvalidCommand   (0x85)
+//   - [ErrAdmCommUnsupportedCommand]  → §8.10.1 UnsupportedCommand (0x81)
+//   - [ErrAdmCommInvalidFields]       → §8.10.1 InvalidCommand   (0x85)
 //   - [ErrAdmCommWindowNotOpen]       → §11.19.8.3 WindowNotOpen cluster-specific failure
 var (
 	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
@@ -601,14 +601,14 @@ var (
 	errAdmCommBusy               = spec.ClusterErrorf(contract.StatusFailure, 0x02, "core: AdministratorCommissioning busy: a commissioning is in progress, or none can start")
 	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
 	// errAdmCommInvalidFields: a malformed command field is
-	// InvalidCommand (0x85) per Matter §10.6.7.4 — matter.js
+	// InvalidCommand (0x85) per Matter §8.10.1 — matter.js
 	// AdministratorCommissioningServer.ts validates the same fields and
 	// raises StatusResponseError(InvalidCommand).
 	errAdmCommInvalidFields = spec.Errorf(contract.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
 	// errAdmCommPakeParameter mirrors Matter §11.19.6.1
 	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
 	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
-	// the spec-mandated ranges. Matter §11.19.7.3 mandates a
+	// the spec-mandated ranges. Matter §11.19.6.1 mandates a
 	// cluster-specific status code for PAKEParameterError returned via
 	// StatusIB.ClusterStatus alongside the generic IM Status code. matter.js
 	// packages/model/src/standard/elements/
@@ -653,9 +653,9 @@ func statusCodeError(err error) im.StatusCodeError {
 const (
 	pakeIterationsMin uint32 = 1000   // spec lower bound (Matter §3.10)
 	pakeIterationsMax uint32 = 100000 // spec upper bound
-	pakeSaltMinBytes         = 16     // spec §3.10.3
-	pakeSaltMaxBytes         = 32     // spec §3.10.3
-	pakeVerifierBytes        = 97     // spec §3.10.5 — fixed length
+	pakeSaltMinBytes         = 16     // spec §3.9
+	pakeSaltMaxBytes         = 32     // spec §3.9
+	pakeVerifierBytes        = 97     // spec §11.19.8.1 — fixed length
 )
 
 // MatterDescribe implements [contract.ClusterServer].

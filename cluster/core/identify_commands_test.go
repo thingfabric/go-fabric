@@ -353,7 +353,7 @@ func TestIdentify_CloseStopsTheCountdownAndIsIdempotent(t *testing.T) {
 // TestCoreClustersRejectUnknownCommandsWithTypedStatus pins that the
 // default branch of MatterInvoke carries the typed
 // [im.ErrUnsupportedCommand] rather than a plain error whose wording the
-// dispatcher has to guess at. Matter §10.6.7.4 wants UnsupportedCommand
+// dispatcher has to guess at. Matter §8.10.1 wants UnsupportedCommand
 // (0x81) for a command a cluster does not implement; FAILURE (0x01) —
 // what an unrecognised error string maps to — reads as a device fault.
 func TestCoreClustersRejectUnknownCommandsWithTypedStatus(t *testing.T) {
@@ -423,12 +423,12 @@ func (r *effectRecorder) MatterTriggerEffect(_ context.Context, effect, variant 
 }
 
 // TestIdentifyTriggerEffectUndefinedValuesParityMatterJS ports
-// ProtocolServiceTest.ts:505-514 and :516-538 at db91886c
+// ProtocolServiceTest.ts:505-514 and :516-538 at effbe2151
 // ("with cluster-specific handling of invalid requests"): TriggerEffect's
-// fields are not validated (IdentifyServer.ts:162-166, validate = false),
+// fields are not validated (IdentifyServer.ts:212-216, validate = false),
 // so an EffectIdentifier the enum does not define is answered SUCCESS and
 // handed over as received, and an EffectVariant it does not define runs
-// as Default (:134-139).
+// as Default (:157-160).
 func TestIdentifyTriggerEffectUndefinedValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	invoke := func(t *testing.T, req identifydef.TriggerEffectRequest) [][2]uint8 {

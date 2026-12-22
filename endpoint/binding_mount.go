@@ -25,9 +25,9 @@ const bindingClusterID datatype.ClusterID = 0x001E
 // states Binding as "Simple & Client", and the Client condition holds for
 // a declared client application cluster a binding may direct — matter.js
 // ResolvedEndpoint.hasBindableApplicationClient
-// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:120-139),
+// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139),
 // which ownStructuralConditionsOf turns into the condition
-// (ConditionAssertions.ts:600-602). The conditions are those the
+// (ConditionAssertions.ts:623-625). The conditions are those the
 // endpoint's own device types and client declarations decide (Node, App,
 // Simple, Dynamic, Client); Base's requirement is evaluated against them,
 // not hand-coded. A device type the schema does not define decides

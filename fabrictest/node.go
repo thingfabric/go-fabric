@@ -50,8 +50,10 @@ const commissionDiscoveryTimeout = 3 * time.Minute
 
 // CommissionNode commissions d through the controller's client node
 // registry — matter.js controller.peers.commission({ passcode,
-// discriminator }) (node/client/Peers.ts:211-213, a CommissioningDiscovery)
-// as MockSite.addCommissionedPair runs it: the device is discovered by its
+// discriminator }) (node/client/Peers.ts:217-219 at effbe2151, a
+// CommissioningDiscovery) as MockSite.addCommissionedPair runs it, there
+// with a timeout of 90 s (mock-site.ts:169-172), here with the discovery's
+// default: the device is discovered by its
 // long discriminator, the registry's node for it (client.Registry.ForDevice)
 // is commissioned (client.Registry.Commission) with d's passcode unless o
 // names one, and started. As [Controller.Commission], it returns only once

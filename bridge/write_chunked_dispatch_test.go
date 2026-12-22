@@ -33,7 +33,7 @@ import (
 // encodeWriteChunkedTestRequest encodes a WriteRequestMessage with
 // explicit SuppressResponse, TimedRequest, and MoreChunkedMessages
 // flags for exercising the two chunked-write InvalidAction rules
-// (Matter §10.6.5; matter.js InteractionServer.ts:415-420 and
+// (Matter §10.7.6; matter.js InteractionServer.ts:415-420 and
 // :424-429 at effbe2151). Tag layout mirrors the production decoder
 // (im.UnmarshalWriteRequestTLV's tagWriteReq{SuppressResponse,
 // TimedRequest,WriteRequests,MoreChunked}). Each path in writes gets
@@ -105,17 +105,15 @@ func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) contract.Status 
 }
 
 // TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently mirrors
-// matter.js InteractionServer.ts:415-420 at db91886c: a WriteRequest that sets both
+// matter.js InteractionServer.ts:415-420 at effbe2151: a WriteRequest that sets both
 // MoreChunkedMessages and SuppressResponse is rejected with InvalidAction
-// before any timed-interaction handling or dispatch — and since matter.js
-// 4bf21e80 (#4570, the CHIP SDK 1.6.1 behaviour) that error status is
-// suppressed like every other one of a SuppressResponse request
-// (InteractionMessenger.ts sendStatus): nothing goes on the wire.
+// before any timed-interaction handling or dispatch, and that error status
+// is suppressed like every other one of a SuppressResponse request
+// (InteractionMessenger.ts:331-336, sendStatus): nothing goes on the wire.
 //
-// Expectation changed with #4570: the test used to require a
-// StatusResponse(InvalidAction). It now requires silence, and that the
-// rejection — not a dispatched write whose WriteResponse was suppressed —
-// is what produced it (the suppression is logged with its stage).
+// The test requires silence, and that the rejection — not a dispatched
+// write whose WriteResponse was suppressed — is what produced it (the
+// suppression is logged with its stage).
 func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -482,8 +482,9 @@ func TestDispatch_IMReadRoutes(t *testing.T) {
 // opcode (ReportData=0x05) opening an exchange is answered
 // StatusResponse(InvalidAction), and that one sent as the responder on an
 // exchange nothing waits for is dropped with ErrUnsupportedOpcode
-// (matter.js InteractionMessenger.ts:415-419; chip
-// InteractionModelEngine.cpp:1095-1099). Review 2026-11 W2-wire-02.
+// (matter.js InteractionMessenger.ts:429-433 at effbe2151; chip
+// InteractionModelEngine.cpp:1121-1125, and for a ReportData without a
+// SubscriptionId :1026, at 043d5633). Review 2026-11 W2-wire-02.
 func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

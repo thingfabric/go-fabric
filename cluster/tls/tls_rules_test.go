@@ -302,12 +302,17 @@ func TestProvisionEndpointRules(t *testing.T) {
 	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointInUse) {
 		t.Fatalf("in use: %v", err)
 	}
-	// An update keeps the id and resets the count (instance :315-321).
+	// An update keeps the id and the count, so the endpoint stays in use
+	// (instance :309-326 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
 	resp, err := invoke[tcldef.ProvisionEndpointResponse](ctx, t, m, tcldef.CmdProvisionEndpoint, upd)
 	wantStatus(t, "update", err, contract.StatusSuccess)
-	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 0 || e.Port != 8443 {
+	if e, _ := m.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); resp.EndpointId != id || e.ReferenceCount != 2 || e.Port != 8443 {
 		t.Fatalf("update %+v", e)
+	}
+	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
+	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointInUse) {
+		t.Fatalf("in use after the update: %v", err)
 	}
 	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
 		t.Fatal(err)

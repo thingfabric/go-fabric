@@ -29,7 +29,7 @@ type ReadRequest struct {
 	EventFilters []im.EventMinimumNumber
 	// DataVersionFilters skip clusters whose data the client holds; dropped
 	// or trimmed when the request would not fit one message
-	// (InteractionMessenger.ts:998-1050).
+	// (InteractionMessenger.ts:1203-1256).
 	DataVersionFilters []im.DataVersionFilter
 	// NoFabricFilter reads fabric-scoped lists unfiltered; a read is
 	// fabric-filtered by default (fabricFilter = true, Read.ts:40).
@@ -50,15 +50,15 @@ type ReadRequest struct {
 
 // ErrRequestTooLarge is a request that does not fit one message even
 // without its DataVersionFilters — matter.js's MatterFlowError of
-// InteractionMessenger.ts:1010-1014.
+// InteractionMessenger.ts:1215-1219.
 var ErrRequestTooLarge = errors.New("interaction: request does not fit one message")
 
 // Read reads attributes and events on a fresh exchange and returns the
 // report, its chunks merged. Mirrors matter.js ClientInteraction.read
-// (ClientInteraction.ts:332-368) at db91886c: more paths than the
+// (ClientInteraction.ts:332-368) at effbe2151: more paths than the
 // provider's readPathsSupported is only logged (:333-338); the request is
-// encoded to fit one message (InteractionMessenger.ts:1181-1243); the
-// reports are read as readDataReports does (:1025-1062) and each chunk
+// encoded to fit one message (InteractionMessenger.ts:1194-1256); the
+// reports are read as readDataReports does (:1038-1075) and each chunk
 // goes through InputChunk (action/client/InputChunk.ts) — a list continued
 // in the next chunk is reassembled, a malformed entry skipped. Errors of
 // the exchange layer pass through unchanged.
@@ -86,7 +86,7 @@ func (c *Interaction) Read(ctx context.Context, r ReadRequest) (rep *Report, err
 	defer m.close()
 	traceExchange(sp, m.x)
 	// Fitted to the exchange's session, after the exchange chose it
-	// (InteractionMessenger.ts:1145-1165, W4-ctlim-11).
+	// (InteractionMessenger.ts:1205-1223, W4-ctlim-11).
 	req, err := encodeFitting(readRequest(im.ReadRequest{
 		AttributeRequests: r.Attributes, EventRequests: r.Events, EventFilters: r.EventFilters,
 		FabricFiltered: !r.NoFabricFilter, DataVersionFilters: r.DataVersionFilters,
@@ -139,9 +139,9 @@ func encodeReadingRequest(r im.ReadRequest) ([]byte, error) {
 const emptyArraySize = 3
 
 // encodeFitting is #encodeReadingRequest and #shortenDataVersionFilters
-// (InteractionMessenger.ts:998-1050): the request as it is when it fits
+// (InteractionMessenger.ts:1203-1256): the request as it is when it fits
 // maxPayload — the exchange's session's, this.exchange.maxPayloadSize
-// (:1145-1165), larger on TCP (W4-ctlim-11); otherwise without filters,
+// (:1205-1223), larger on TCP (W4-ctlim-11); otherwise without filters,
 // an error when even that does not fit; otherwise with as many filters,
 // in order, as fit the space left, the first that does not fit ending the
 // list.

@@ -35,7 +35,7 @@ type ServerConfig struct {
 	// attribute beyond the globals.
 	Qualities im.ElementQualities
 	// MaxPathsPerInvoke bounds the invokes of one InvokeRequest
-	// (InteractionServer.ts:970-1021); 0 is 1, the Matter default.
+	// (InteractionServer.ts:1022-1027); 0 is 1, the Matter default.
 	MaxPathsPerInvoke int
 	// FieldsReader, FieldsWriter and ValueWriter are the codecs of the
 	// served clusters; nil is the application codec of the generated
@@ -72,13 +72,13 @@ type ServerConfig struct {
 // SubscribeRequest: it goes to the registry with every other first
 // message the server does not serve and is answered InvalidAction there,
 // the status matter.js gives a message type it does not know
-// (InteractionMessenger.ts:416-420). The controller role composes the
+// (InteractionMessenger.ts:429-433). The controller role composes the
 // endpoints (a camera controller's WebRtcTransportRequestor, an OTA
 // provider), builds the server over its registry with [NewServer] and
 // installs it in place of the registry's report-only handler with
 // [Server.Register]; a camera then reaches the requestor over the
 // session the controller opened, as chip's camera-app attaches to the
-// newest live session with its peer (OperationalSessionSetup.cpp:75-96
+// live session its peer used last (OperationalSessionSetup.cpp:75-96
 // at 043d5633). It is safe for concurrent use.
 type Server struct {
 	cfg     ServerConfig
@@ -362,7 +362,7 @@ func (s *Server) dispatcher() im.Dispatcher {
 // session's fabric, so a path that names another node is answered as the
 // device side answers it (UnsupportedNode for a concrete path, nothing for
 // a wildcard; review II, R2-P3-ctl-dev-03; matter.js
-// AttributeReadResponse.ts:160-162 and :205-208 at db91886c); the
+// AttributeReadResponse.ts:160-162 and :205-208 at effbe2151); the
 // session's largest payload; whether the session carries Large Messages —
 // exactly when it is bound to a TCP channel; and the request's
 // FabricFiltered flag and timed interaction.
@@ -455,17 +455,17 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 	return err == nil && st.Status == contract.StatusSuccess
 }
 
-// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-606
-// at db91886c): the timed flag must match the exchange's timed interaction
+// write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-611
+// at effbe2151): the timed flag must match the exchange's timed interaction
 // (TimedRequestMismatch, :436-441), then the writes run and the response goes
 // back unless suppressed. An interaction that ended at a data element
 // ([im.WriteResponse.Status]) is answered with that status in a
 // StatusResponse instead, unless suppressed: matter.js throws it out of
 // AttributeWriteResponse.process
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
-// db91886c) and the messenger answers it
-// (packages/protocol/src/interaction/InteractionMessenger.ts:459-461),
-// sending no status for a request that suppressed its response (:318-323).
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:62-96) and the
+// messenger answers it
+// (packages/protocol/src/interaction/InteractionMessenger.ts:472-474), sending
+// no status for a request that suppressed its response (:331-336).
 //
 // A chunked write (MoreChunkedMessages) is refused whole with FAILURE
 // before any of it is applied: this server answers one WriteRequest per
@@ -505,10 +505,10 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	return contract.StatusSuccess
 }
 
-// invoke is InteractionServer.handleInvokeRequest (InteractionServer.ts:970-1025):
+// invoke is InteractionServer.handleInvokeRequest (InteractionServer.ts:975-1205):
 // the timed flag must match the exchange's timed interaction
 // (TimedRequestMismatch, :1004-1008), the batch is bounded by
-// maxPathsPerInvoke (InvalidAction, :1017-1021), the invokes run, each
+// maxPathsPerInvoke (InvalidAction, :1022-1027), the invokes run, each
 // response names its own command, and the response goes back in chunks of
 // the session's payload size unless suppressed; a response alone in its
 // message may exceed it ([reportchunk.SplitInvoke]).
@@ -570,11 +570,11 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 }
 
 // timedInteraction is handleTimedRequest as the messenger runs it
-// (InteractionMessenger.ts:401-415 at db91886c): the request is answered Success and
-// the exchange waits for the write or invoke it announces, which must
-// arrive before the timeout — a message after it is answered Timeout, as
-// an expired timed interaction is (InteractionServer.ts:994-997) — and
-// must carry the timed flag (:999-1003, checked by invoke and write).
+// (InteractionMessenger.ts:414-428 at effbe2151): the request is answered
+// Success and the exchange waits for the write or invoke it announces, which
+// must arrive before the timeout — a message after it is answered Timeout, as
+// an expired timed interaction is (InteractionServer.ts:999-1002) — and
+// must carry the timed flag (:1004-1009, checked by invoke and write).
 func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req im.TimedRequest, tr *served) contract.Status {
 	s.sendStatus(ctx, x, contract.StatusSuccess, nil)
 	window := time.Duration(req.TimeoutMs) * time.Millisecond

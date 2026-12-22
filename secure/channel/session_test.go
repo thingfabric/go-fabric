@@ -122,7 +122,7 @@ func TestNewKeepsItsOwnKeys(t *testing.T) {
 // TestReplayDuplicateFlagged — second copy of the same frame still
 // authenticates (we need the plaintext to extract the ProtocolHeader
 // for the StandaloneAck) but Decrypt flags it as duplicate so the
-// caller skips re-processing. Per Matter §4.12 + matter.js
+// caller skips re-processing. Per Matter §4.12.5.2 + matter.js
 // MessageExchange.ts:294-300.
 func TestReplayDuplicateFlagged(t *testing.T) {
 	aCfg, bCfg := aliceBobConfigs()
@@ -299,7 +299,7 @@ func TestSecurityFlagsBindToNonce(t *testing.T) {
 }
 
 // TestNonceConstructionMatchesSpec locks the byte layout per Matter
-// Core Spec §4.4.3 — secFlags || counter (LE) || srcNodeID (LE).
+// Core Spec §4.8.1.1 — secFlags || counter (LE) || srcNodeID (LE).
 func TestNonceConstructionMatchesSpec(t *testing.T) {
 	got := buildNonce(0x05, 0x11223344, 0xAABBCCDD_EEFF0011)
 	want := []byte{

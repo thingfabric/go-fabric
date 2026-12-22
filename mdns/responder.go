@@ -27,7 +27,7 @@ import (
 // Responder is the production [Advertiser]: the module's own mDNS
 // responder on UDP/5353, modelled on matter.js's MdnsServer and
 // MdnsAdvertisement (packages/protocol/src/mdns/MdnsServer.ts,
-// packages/protocol/src/advertisement/mdns/ at 862ad75f).
+// packages/protocol/src/advertisement/mdns/ at effbe2151).
 //
 // For every published [Service] it holds the full record set — the
 // service-type enumeration PTRs, the service and subtype PTRs (`_L`, `_S`,
@@ -175,7 +175,7 @@ type wire interface {
 	// listing, handed down to every interface of a publication round, as
 	// matter.js lists the interfaces once per round and hands each
 	// responder its own (MdnsServer.ts #publishOnListedInterfaces and
-	// #listInterfaces, :255-282, :420-428 at effbe2151).
+	// #listInterfaces, :261-291, :421-429 at effbe2151).
 	links() []link
 	// link is one interface's entry, the zero link for one not listed:
 	// the answer path's single interface.
@@ -346,7 +346,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	}
 	r.services[key] = e
 	if !replacing {
-		// A Map keeps a replaced key's position (MdnsServer.ts:142).
+		// A Map keeps a replaced key's position (MdnsServer.ts:149).
 		r.order = append(r.order, key)
 	}
 	r.resetLocked()

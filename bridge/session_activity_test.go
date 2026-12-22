@@ -4,17 +4,18 @@
 package bridge
 
 // White-box tests for the session-activity chokepoints feeding the
-// operational idle reaper, mirroring matter.js HEAD:
+// operational idle reaper, mirroring matter.js at effbe2151:
 //
 //   - packages/protocol/src/session/Session.ts:142-148
 //     notifyActivity(messageReceived) — `timestamp` refreshes in both
 //     directions, `activeTimestamp` only on receive.
-//   - packages/protocol/src/protocol/MessageExchange.ts:429 —
-//     #notifyActivity(true) fires for EVERY received message, before
-//     the duplicate branch (:432), so MRP retransmits count as
-//     activity.
-//   - packages/protocol/src/protocol/MessageExchange.ts:562/:814 —
-//     #notifyActivity(false) accompanies every send.
+//   - packages/protocol/src/protocol/ExchangeManager.ts:353-363 —
+//     notifyActivity(true) runs for EVERY decoded message, after the
+//     duplicate check and whatever its result, so MRP retransmits count
+//     as activity.
+//   - packages/protocol/src/protocol/MessageExchange.ts:428-431 —
+//     #notifySent calls notifyActivity(false) for every new message
+//     (:723) and every retransmission (:1011).
 
 import (
 	"context"
@@ -108,8 +109,8 @@ func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSess
 // TestDispatch_AuthenticatedInboundMarksRxActivity verifies the single
 // inbound chokepoint: a message that decrypts + authenticates refreshes Rx
 // activity for the LOCAL session id — and an MRP retransmit (authentic
-// duplicate) counts too, exactly like matter.js MessageExchange.ts:429
-// notifying activity before the duplicate branch. Without the duplicate
+// duplicate) counts too, exactly like matter.js ExchangeManager.ts:353-363 at
+// effbe2151 notifying activity for a duplicate too. Without the duplicate
 // half, a controller stuck retransmitting into a slow exchange would be
 // reaped as idle while demonstrably alive.
 func TestDispatch_AuthenticatedInboundMarksRxActivity(t *testing.T) {
@@ -178,7 +179,8 @@ func TestDispatch_FailedDecryptDoesNotMarkActivity(t *testing.T) {
 // TestSendReplyOpts_SecureReplyMarksTxActivity verifies the single outbound
 // chokepoint ([Bridge.encryptSecureOutbound]): a secure IM reply refreshes
 // Tx activity keyed on the BRIDGE-LOCAL session id — not the peer's view
-// stamped into the outbound header (matter.js MessageExchange.ts:562).
+// stamped into the outbound header (matter.js MessageExchange.ts:428-431, :723
+// at effbe2151).
 func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

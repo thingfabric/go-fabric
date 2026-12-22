@@ -84,7 +84,7 @@ func decodeStatus(t *testing.T, b []byte) contract.Status {
 
 // TestInvokeChunkedResponse: a response with fields over two chunks, the
 // first acknowledged with a StatusResponse Success
-// (InteractionMessenger.ts:1082-1105); the single command carries no
+// (InteractionMessenger.ts:1293-1320); the single command carries no
 // commandRef (ClientInteraction.ts:529-536).
 func TestInvokeChunkedResponse(t *testing.T) {
 	t.Parallel()
@@ -122,7 +122,7 @@ func TestInvokeChunkedResponse(t *testing.T) {
 
 // TestInvokeStatuses: a CommandStatusIB Success is a result, another
 // status a *StatusError with its cluster status, a StatusResponse in place
-// of the InvokeResponse a *StatusError (InteractionMessenger.ts:201-214),
+// of the InvokeResponse a *StatusError (InteractionMessenger.ts:273-286),
 // a StatusResponse Success in its place an unexpected message, an empty
 // response ErrNoResponse.
 func TestInvokeStatuses(t *testing.T) {
@@ -180,7 +180,7 @@ func TestInvokeStatuses(t *testing.T) {
 }
 
 // TestTimedInvoke: a TimedRequest of the default 10 s first, its Success
-// awaited, then the invoke marked timed (ClientInteraction.ts:438-440).
+// awaited, then the invoke marked timed (ClientInteraction.ts:510-512).
 func TestTimedInvoke(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestTimedInvoke(t *testing.T) {
 
 // TestInvokeTimeouts: the wait for the response is MaxPeerResponseTime of
 // the processing time — the option's, else 30 s with the extended failsafe
-// timeout, else the 2 s default (ClientInteraction.ts:466-474) — and its
+// timeout, else the 2 s default (ClientInteraction.ts:538-546) — and its
 // expiry a *PeerMessageMissingError.
 func TestInvokeTimeouts(t *testing.T) {
 	t.Parallel()
@@ -305,7 +305,7 @@ func attrStatus(path im.ConcreteAttributePath, status contract.Status) func(e *t
 // fabric-filtered, the revision), a report in two chunks with a list
 // that ends the first and is continued by a null ListIndex in the second,
 // the Success after the first chunk and after the last
-// (InteractionMessenger.ts:938-972).
+// (InteractionMessenger.ts:1038-1075).
 func TestReadTwoChunks(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -331,7 +331,7 @@ func TestReadTwoChunks(t *testing.T) {
 		appendPath := parts
 		appendPath.ListAppend = true
 		// The list ends the first chunk and continues in the second
-		// (InputChunk.ts:233-241).
+		// (InputChunk.ts:242-250).
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(
 			t, true, false,
 			data(vendor, func(e *tlv.Encoder, tag tlv.Tag) { e.PutUint(tag, 0xFFF1) }),
@@ -421,7 +421,7 @@ func TestReadSuppressedAndRefused(t *testing.T) {
 
 // TestReadEvents: Read sends the event paths, the event filters and the
 // DataVersionFilters, unfiltered when asked (Read.ts:40, :171-176), and
-// decodes the event reports (InputChunk.ts:356-432).
+// decodes the event reports (InputChunk.ts:417-498).
 func TestReadEvents(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -30,13 +30,13 @@ import (
 // the hardware address of the first up, non-loopback, multicast interface
 // with addresses and a non-zero MAC, kept while that MAC stays present
 // ([hostNameChooser]), as 12 uppercase hex digits, followed by "0000" — matter.js
-// MdnsAdvertisement.ts:155 (`addrs.mac.replace(/:/g, "").toUpperCase() +
-// "0000"`), which satisfies the Matter host-name rule TC-SC-4.3 checks (12
-// or 16 uppercase hexadecimal characters derived from the MAC). Without a
-// hardware address the name is the same 16-digit shape, derived from the OS
-// host name so it is stable across restarts. It is the same on every
-// platform and asks no resolver: the Build* helpers put it in and mark the
-// Service ([Service] hostNameDefaulted).
+// hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the MAC without
+// colons, upper case, and "0000"), which satisfies the Matter host-name
+// rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters derived
+// from the MAC). Without a hardware address the name is the same 16-digit
+// shape, derived from the OS host name so it is stable across restarts. It
+// is the same on every platform and asks no resolver: the Build* helpers
+// put it in and mark the Service ([Service] hostNameDefaulted).
 //
 // On macOS the [Responder] takes the verdict on the OS host name for a
 // Service so marked, at Publish and again on every interface change
@@ -330,7 +330,7 @@ type Service struct {
 	// for both service records.
 	HostName string
 	// Addresses are the local IP addresses the bridge is reachable at.
-	// IPv6 first per Matter §4.3.1.5.
+	// IPv6 first: Matter is reached over IPv6 (§4.2).
 	Addresses []net.IP
 	// TXT records carry the discovery metadata. Order is not
 	// significant — [Service.MarshalTXT] sorts before emit.
@@ -468,11 +468,11 @@ func (s Service) HostFQDN() string {
 // OperationalServiceConfig drives [BuildOperationalService].
 type OperationalServiceConfig struct {
 	// CompressedFabricID is the 8-byte derived fabric identifier
-	// (HKDF over the root public key + fabric ID, Matter §4.13.2.4).
+	// (HKDF over the root public key + fabric ID, Matter §4.3.2.2).
 	CompressedFabricID [8]byte
 	// NodeID is the 64-bit operational node identifier.
 	NodeID datatype.NodeID
-	// Port is the TCP listener port (typically 5540 per Matter §4.4).
+	// Port is the TCP listener port (typically 5540).
 	Port uint16
 	// HostName is the bridge hostname.
 	HostName string
@@ -480,16 +480,16 @@ type OperationalServiceConfig struct {
 	Addresses []net.IP
 	// SessionActiveThreshold is the Matter 1.4 SAT TXT key — the
 	// minimum time the node SHOULD stay active after network activity
-	// (matter.js packages/protocol/src/session/SessionIntervals.ts:29
+	// (matter.js packages/protocol/src/session/SessionIntervals.ts:48
 	// default 4000 ms). Apple Home + chip-tool's MRP timer reads SAT
 	// to size its retry budget; absence collapses retries to a stale
 	// 4000 ms hardcode. Zero triggers the matter.js default.
 	SessionActiveThreshold uint32
 	// SessionIdleInterval / SessionActiveInterval are the MRP idle /
-	// active retransmission tuning hints (Matter §4.3.1.6 SII / SAI).
+	// active retransmission tuning hints (Matter §4.3.4 SII / SAI).
 	SessionIdleInterval   uint32
 	SessionActiveInterval uint32
-	// TCPClient / TCPServer flag bits (Matter 1.5 §4.3.1.6 TCPCommon).
+	// TCPClient / TCPServer flag bits (Matter 1.5 §4.3.4 TCPCommon).
 	// 0 = unsupported, 1 = supported (TCPSupport feature).
 	TCPClient bool
 	TCPServer bool
@@ -509,16 +509,16 @@ type OperationalServiceConfig struct {
 // record from the bridge's runtime state.
 func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	instance := fmt.Sprintf("%s-%016X", strings.ToUpper(hex.EncodeToString(cfg.CompressedFabricID[:])), cfg.NodeID)
-	// Matter §4.3.1.7 `T` (TCP Support) bitmap: bit0 is reserved/deprecated,
+	// Matter §4.3.4 `T` (TCP Support) bitmap: bit0 is reserved/deprecated,
 	// bit1 = TCP client supported, bit2 = TCP server supported. Mirrors chip
 	// src/lib/dnssd/Advertiser.h:63-64 (kTCPClient=1<<1, kTCPServer=1<<2).
 	// The key is written only when a mode is advertised: matter.js sets the
 	// advertiser's supportedTransports only when TCP is configured
-	// (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:334-338)
+	// (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:342-346)
 	// and emits `T` only then, and only on the operational record
-	// (packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:204-206);
-	// chip at 6170af84 writes it only for a mode other than kNone
-	// (src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp:279-285). The
+	// (packages/protocol/src/advertisement/mdns/MdnsAdvertisement.ts:212-215 at effbe2151);
+	// chip at 043d5633 writes it only for a mode other than kNone
+	// (src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp:290-297). The
 	// commissionable record never carries it.
 	tcpFlag := uint8(0)
 	if cfg.TCPClient {
@@ -531,14 +531,15 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	if sat == 0 {
 		sat = defaultSessionActiveThreshold
 	}
-	// Matter §4.3.1.6: SII (SessionIdleInterval) and SAI
+	// Matter §4.3.4: SII (SessionIdleInterval) and SAI
 	// (SessionActiveInterval) are the MRP retransmission tuning hints.
 	// Apple Home reads them post-CommissioningComplete to size its CASE
 	// retry budget; SII=0 / SAI=0 on the wire collapses to a default
 	// the controller cannot interpret and the bridge appears
-	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. Mirrors
-	// matter.js's per-session SII/SAI emission (NodeSession.ts:172
-	// `Duration.format(this.idleInterval)`).
+	// "Reachable: NO / Nodeid: (null)" in the iPhone Home app. matter.js
+	// writes each key only off its default, an ICD apart
+	// (MdnsAdvertisement.ts:192-208 at effbe2151); here SII, SAI and SAT
+	// are always written (BD-mDNS-SAT-AlwaysEmitted).
 	//
 	// The operational defaults are SII=500ms / SAI=300ms
 	// (defaultOperationalSII / defaultOperationalSAI), the same values the
@@ -564,8 +565,8 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	if tcpFlag != 0 {
 		txt = append(txt, TXTRecord{Key: "T", Value: strconv.FormatUint(uint64(tcpFlag), 10)})
 	}
-	// ICD operating-mode hint per Matter §4.3.1.6, matter.js
-	// MdnsAdvertisement.ts:209-211. A node that is no ICD omits it (nil).
+	// ICD operating-mode hint per Matter §4.3.4, matter.js
+	// MdnsAdvertisement.ts:217-219. A node that is no ICD omits it (nil).
 	if cfg.ICD != nil {
 		txt = append(txt, TXTRecord{Key: "ICD", Value: strconv.FormatUint(uint64(*cfg.ICD), 10)})
 	}
@@ -580,7 +581,7 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 		HostName:     host,
 		Addresses:    append([]net.IP(nil), cfg.Addresses...),
 		TXT:          txt,
-		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.1.4 + matter.js
+		// `_I<COMPRESSED-FABRIC-ID>` per Matter §4.3.2.5 + matter.js
 		// MdnsConsts.ts:34. Apple Home / chip-tool's operational
 		// discovery scans `_I<myCompressedFabric>._sub._matter._tcp.local`
 		// to enumerate every node belonging to its fabric — the
@@ -601,7 +602,7 @@ type CommissionableServiceConfig struct {
 	// Caller is responsible for cycling it on every window-open.
 	InstanceID [8]byte
 	// Discriminator is the 12-bit short discriminator (Matter
-	// §4.3.1.5.1). Embedded in the `_S<short>` subtype.
+	// §4.3.1.3). Embedded in the `_S<short>` subtype.
 	Discriminator uint16
 	// VendorID is the bridge's IANA-assigned vendor identifier.
 	VendorID datatype.VendorID
@@ -622,7 +623,8 @@ type CommissionableServiceConfig struct {
 	// DeviceName is the operator-visible name (`DN` TXT key, max 32
 	// utf-8 bytes).
 	DeviceName string
-	// Hints and PairingInstruction follow Matter §4.3.1.6 (`PH` / `PI`).
+	// Hints and PairingInstruction follow Matter §4.3.1.11 (`PH`) and
+	// §4.3.1.12 (`PI`).
 	// Hints is the full pairing hint bitmap ([PairingHints]); zero sends
 	// [PairingHintsDefault] (powerCycle | deviceManual = 0x21), matching
 	// matter.js CommissionableMdnsAdvertisement.ts:81 at effbe2151
@@ -723,7 +725,7 @@ const PairingHintsDefault = PairingHintPowerCycle | PairingHintDeviceManual
 // { powerCycle: true, deviceManual: true }. Per
 // packages/protocol/src/advertisement/PairingHintBitmap.ts, powerCycle
 // is bit 0 (0x01) and deviceManual is bit 5 (0x20) of the Matter
-// §4.3.1.6 PairingHintBitmap — combined value 0x21. Bit 4
+// §4.3.1.11 PairingHintBitmap — combined value 0x21. Bit 4
 // (customInstruction) is NOT part of the default: it requires a PI
 // (custom instruction) value the bridge never supplies, so setting it
 // without one is non-conformant.
@@ -789,7 +791,7 @@ func (c CommissionableServiceConfig) pairingHints() PairingHints {
 }
 
 // defaultCommissionableSII is the Session Idle Interval in milliseconds
-// advertised on the commissionable record (Matter §4.3.1.6). matter.js
+// advertised on the commissionable record (Matter §4.3.4). matter.js
 // uses the same idle interval for every advertisement — 500 ms per
 // packages/protocol/src/session/SessionIntervals.ts
 // (SessionIntervals.defaults.idleInterval = Millis(500)); there is no
@@ -799,22 +801,24 @@ func (c CommissionableServiceConfig) pairingHints() PairingHints {
 const defaultCommissionableSII uint32 = 500
 
 // defaultCommissionableSAI is the recommended Session Active Interval
-// in milliseconds per Matter §4.3.1.6 and matter.js
-// packages/protocol/src/session/SessionIntervals.ts MATTER_COMMISSION_SAI_DEFAULT.
+// in milliseconds per Matter §4.3.4 and matter.js
+// SessionIntervals.defaults.activeInterval
+// (packages/protocol/src/session/SessionIntervals.ts:47 at effbe2151).
 const defaultCommissionableSAI uint32 = 300
 
 // defaultOperationalSII is the recommended Session Idle Interval for
-// the operational `_matter._tcp` record (Matter §4.3.1.6). chip emits
+// the operational `_matter._tcp` record (Matter §4.3.4). chip emits
 // 500 ms (src/lib/dnssd/Advertiser_ImplMinimalMdns.cpp) and matter.js
-// emits 500 ms (packages/protocol/src/session/SessionIntervals.ts
-// MATTER_OPERATION_SII_DEFAULT). It equals defaultCommissionableSII;
-// the two constants are kept apart because the two records are
-// configured apart.
+// defaults to 500 ms (SessionIntervals.defaults.idleInterval,
+// packages/protocol/src/session/SessionIntervals.ts:46 at effbe2151). It
+// equals defaultCommissionableSII; the two constants are kept apart because
+// the two records are configured apart.
 const defaultOperationalSII uint32 = 500
 
 // defaultOperationalSAI is the recommended Session Active Interval for
-// the operational record (matter.js packages/protocol/src/session/SessionIntervals.ts
-// MATTER_OPERATION_SAI_DEFAULT, chip Advertiser_ImplMinimalMdns.cpp).
+// the operational record (matter.js SessionIntervals.defaults.activeInterval,
+// packages/protocol/src/session/SessionIntervals.ts:47 at effbe2151, chip
+// Advertiser_ImplMinimalMdns.cpp).
 const defaultOperationalSAI uint32 = 300
 
 // defaultSessionActiveThreshold is the recommended Session Active
@@ -864,11 +868,13 @@ func capAdvertisedIntervals(log *slog.Logger, sii, sai, sat uint32) (cappedSII, 
 //   - `_L<long>`         long discriminator  (always)
 //   - `_S<short>`        short discriminator (always)
 //   - `_V<vendor-id>`    vendor filter       (always)
-//   - `_CM`              commissioning-mode  (per Matter §4.3.1.5.3)
-//   - `_T<deviceTypeID>` device-type filter  (per Matter §4.3.1.5.4)
+//   - `_CM`              commissioning-mode  (per Matter §4.3.1.3)
+//   - `_T<deviceTypeID>` device-type filter  (per Matter §4.3.1.3)
 //
 // TXT keys include `SII` and `SAI` per §4.3.1.6 and matter.js
-// packages/protocol/src/session/SessionIntervals.ts defaults.
+// packages/protocol/src/session/SessionIntervals.ts:45-49 at effbe2151
+// where the config leaves them zero; matter.js omits a key at its default
+// (BD-mDNS-SAT-AlwaysEmitted).
 func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	instance := strings.ToUpper(hex.EncodeToString(cfg.InstanceID[:]))
 	long := cfg.Discriminator
@@ -926,14 +932,14 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	if cfg.PairingInstruction != "" {
 		txt = append(txt, TXTRecord{Key: "PI", Value: cfg.PairingInstruction})
 	}
-	// RI (Rotating Device Identifier) per Matter §4.3.1.6, matter.js
+	// RI (Rotating Device Identifier) per Matter §4.3.1.10, matter.js
 	// Scanner.ts:47 `RI?: string` — emitted only when the platform
 	// supplies it. Absent on a non-RI bridge; present once a rotating
 	// ID generator is wired.
 	if cfg.RotatingID != "" {
 		txt = append(txt, TXTRecord{Key: "RI", Value: cfg.RotatingID})
 	}
-	// ICD operating-mode hint per Matter §4.3.1.6.
+	// ICD operating-mode hint per Matter §4.3.4.
 	if cfg.ICD != nil {
 		txt = append(txt, TXTRecord{Key: "ICD", Value: strconv.FormatUint(uint64(*cfg.ICD), 10)})
 	}
@@ -941,12 +947,13 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 		fmt.Sprintf("_L%d", long),
 		fmt.Sprintf("_S%d", short),
 		// _CM._sub._matterc._udp.local — commissioners filtering by
-		// commissioning-mode browse for this subtype per Matter §4.3.1.5.3.
-		// Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts subtype logic.
+		// commissioning-mode browse for this subtype per Matter §4.3.1.3.
+		// Mirrors matter.js CommissionableMdnsAdvertisement.ts:43-71 (ptrRecords)
+		// at effbe2151.
 		"_CM",
 		// _T<deviceTypeID>._sub._matterc._udp.local — device-type subtype
-		// per Matter §4.3.1.5.4; lets commissioners pre-filter bridge vs.
-		// sensor vs. plug. Mirrors matter.js packages/protocol/src/mdns/MdnsServer.ts.
+		// per Matter §4.3.1.3; lets commissioners pre-filter bridge vs.
+		// sensor vs. plug. Mirrors the same ptrRecords (:48, :60).
 		fmt.Sprintf("_T%d", cfg.DeviceTypeID),
 	}
 	// _V<vendor> vendor-filter subtype only when a vendor id is set

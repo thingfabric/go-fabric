@@ -275,7 +275,7 @@ func TestThreadBorderRouterManagementCluster_TestFailSafeTimerExpired(t *testing
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Fatalf("SetActiveDatasetRequest = %v", st)
 	}
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
 	if reverts, _ := br.counts(); reverts != 1 {
 		t.Errorf("RevertActiveDataset called %d times, want 1", reverts)
 	}
@@ -293,7 +293,7 @@ func TestThreadBorderRouterManagementCluster_TestFailSafeExpiryRespondsTimeoutWh
 	crumb := uint64(42)
 	answer := invokeAsync(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb})
 	awaitStarted(t, br)
-	s.OnFailSafeExpired(context.Background())
+	s.OnFailSafeExpired(context.Background(), 0)
 	if st := awaitStatus(t, answer); st != contract.StatusTimeout {
 		t.Errorf("SetActiveDatasetRequest = %v, want TIMEOUT", st)
 	}
@@ -368,7 +368,7 @@ func TestThreadBorderRouterManagementCluster_TestCommissioningComplete(t *testin
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
 		t.Fatalf("SetActiveDatasetRequest = %v", st)
 	}
-	s.OnCommissioningComplete(context.Background())
+	s.OnCommissioningComplete(context.Background(), 0)
 	if _, commits := br.counts(); commits != 1 {
 		t.Errorf("CommitActiveDataset called %d times, want 1", commits)
 	}

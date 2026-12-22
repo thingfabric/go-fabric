@@ -23,14 +23,11 @@ import (
 // commissioner-opened Subscribe exchange), and the recovered IM
 // payload equals the input.
 //
-// matter.js's `ServerSubscription.#sendUpdateMessage`
-// (ServerSubscription.ts:931, :938 at db91886c) opens a fresh exchange for
-// every ongoing report; that pattern works against chip-tool but Apple Home's
-// MTRDevice times the subscription out 10 s after SubscribeResponse if
-// no further ReportData lands on the **original** Subscribe exchange
-// (empirically validated). We therefore stay on the
-// commissioner-opened exchange for ongoing reports, matching Apple's
-// expectation.
+// The target has peerInitiator=true: sendUnsolicitedIM answers on the
+// exchange the peer opened. No reporter sends that way: an ongoing report
+// opens a fresh exchange ([Bridge.sendInitiatedReportArmed]), as matter.js's
+// `ServerSubscription.#sendUpdateMessage` does (ServerSubscription.ts:931,
+// :938 at effbe2151).
 //
 // Drives sendUnsolicitedIM through a real udp.Listener so the
 // encryption / counter / wire-framing path is exercised end-to-end.

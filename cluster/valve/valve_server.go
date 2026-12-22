@@ -532,7 +532,7 @@ func (s *Server) autoCloseFor(ctx context.Context, req valvedef.OpenRequest) *ui
 // no time): connectedhomeip's valve asks the node's TimeSynchronization
 // whether the time is valid and reads the system clock SetUTCTime sets
 // (ValveConfigurationAndControlCluster.cpp:391-400, valve-configuration-and-control-server/CodegenIntegration.cpp:
-// 46-58, TimeSynchronizationCluster.cpp:856-872 at 6170af84). A TS server
+// 46-58, TimeSynchronizationCluster.cpp:858-875 at 043d5633). A TS server
 // outside a node has no Matter time until its host attaches one: every
 // Open leaves AutoCloseTime null, where chip's Startup refuses TS without
 // a time tracker (ValveConfigurationAndControlCluster.cpp:46-50). nil

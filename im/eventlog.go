@@ -16,16 +16,16 @@ import (
 // Mirrors matter.js packages/protocol/src/events/Occurrence.ts at effbe2151
 // (Occurrence, NumberedOccurrence; review II, R2-P6-doc-0703).
 //
-// EpochMS is milliseconds since the Unix epoch (Matter §10.6.6.1
+// EpochMS is milliseconds since the Unix epoch (Matter §7.14.1.2
 // EpochTimestamp is POSIX milliseconds — matter.js TlvPosixMs); Priority
 // mirrors the [EventPriority] constants.
 type EventRecord struct {
 	// Number is the bridge-wide monotonic event counter stamped onto
-	// every emitted event. Matter §10.6.6.5 requires the number to be
+	// every emitted event. Matter §7.14.1.1 requires the number to be
 	// globally monotonic across the node; a single bridge-wide counter
 	// satisfies that constraint and is simpler than per-cluster counters.
 	Number datatype.EventNumber
-	// Priority is the Matter §10.6.6.1 priority class.
+	// Priority is the Matter §7.14.1.3 priority class.
 	Priority EventPriority
 	// Endpoint is the Matter endpoint ID that emitted the event.
 	Endpoint datatype.EndpointNumber
@@ -33,7 +33,7 @@ type EventRecord struct {
 	Cluster datatype.ClusterID
 	// EventID is the event ID within the cluster.
 	EventID datatype.EventID
-	// EpochMS is milliseconds since the Unix epoch (Matter §10.6.6.1
+	// EpochMS is milliseconds since the Unix epoch (Matter §7.14.1.2
 	// EpochTimestamp, POSIX milliseconds).
 	EpochMS uint64
 	// Payload is the cluster-specific event struct (e.g. StartUpEvent,
@@ -82,8 +82,8 @@ func ownedBy(f datatype.FabricIndex, has bool, accessing datatype.FabricIndex) b
 //
 // The floors deliberately cover only Info and Debug. Critical has none
 // because it needs none: the harvest drops Critical last, so it keeps
-// whatever the other two classes leave — which is what Matter §10.6.6 asks
-// for when it requires Critical events to survive.
+// whatever the other two classes leave — as Matter §7.14.2 ranks
+// the classes when the buffer is full.
 type bufferConfig struct {
 	// MinEventAllowance is the size the buffer is harvested down to.
 	MinEventAllowance int
@@ -149,7 +149,7 @@ func (c bufferConfig) normalized() bufferConfig {
 // a class before its newer ones ([EventLog.harvestLocked]; review II,
 // N5-fxdocs-2). Thread-safe.
 //
-// Matter §10.6.6 requires Critical events to be persisted; this
+// Matter §7.14.2 has a node buffer its events by priority; this
 // implementation is an in-memory buffer (survives the session, not
 // reboots). The records are not persisted. What is, once the host wires
 // [EventLog.SetCeilingPersistence] and seeds the log from the stored
@@ -179,7 +179,7 @@ type EventLog struct {
 	buf         bufferConfig
 
 	// persistCeiling / persistEpoch / persistFn implement the
-	// crash-safe monotonic EventNumber (Matter §7.14.2.1: event
+	// crash-safe monotonic EventNumber (Matter §7.14.1.1: event
 	// numbers SHALL be monotonic and SHALL NOT reset on reboot —
 	// controllers use EventMin filters keyed on the last number they
 	// saw, so a reset makes them silently drop every fresh event).
@@ -316,11 +316,11 @@ func (l *EventLog) raiseCeiling() bool {
 // went. A record of another event keeps its place, whatever its payload
 // says (BasicInformation's Leave carries the index of the fabric it left).
 // Mirrors matter.js
-// packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:114-170 at
-// db91886c (limitNodeDataToAllowedFabrics: the occurrences of events whose
+// packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:111-159 at
+// effbe2151 (limitNodeDataToAllowedFabrics: the occurrences of events whose
 // access is fabric-scoped or fabric-sensitive, bound to a fabric that is
 // not allowed, are removed), run when a fabric is deleted
-// (ServerEnvironment.ts:186-195). They stayed in the log.
+// (ServerEnvironment.ts:187-195).
 func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -419,7 +419,7 @@ func (l *EventLog) harvestLocked() {
 // SeedNumber raises the event-number counter to at least base. Called
 // at boot with the persisted ceiling so numbering resumes past every
 // number that may have been handed out before the previous shutdown
-// (Matter §7.14.2.1 monotonicity). A base at or below the current
+// (Matter §7.14.1.1 monotonicity). A base at or below the current
 // counter is ignored — the counter never moves backwards.
 func (l *EventLog) SeedNumber(base datatype.EventNumber) {
 	l.mu.Lock()
@@ -455,7 +455,8 @@ func (l *EventLog) SetUTCClock(utc func() (time.Time, bool)) {
 // SetCeilingPersistence wires the durable half of the EventNumber
 // counter: persist is invoked (with the log's lock released, at most once
 // per epoch; an Append that needs the new ceiling waits for it) with the
-// new ceiling whenever the counter reaches the current one. epoch <= 0 selects the default 0x10000, chip's
+// new ceiling whenever the counter reaches the current one. epoch 0
+// selects the default 0x10000, chip's
 // CHIP_DEVICE_CONFIG_EVENT_ID_COUNTER_EPOCH. Pass nil to detach.
 //
 // An error from persist means the store does not hold the ceiling: the
@@ -478,7 +479,7 @@ func (l *EventLog) SetCeilingPersistence(persist func(ceiling datatype.EventNumb
 // match the supplied (endpoint, cluster, eventID) filter.
 //
 // The lower bound is INCLUSIVE: minNumber is the EventFilterIB.EventMin
-// the controller sent, and Matter §10.6.9 treats EventMin as the minimum
+// the controller sent, and Matter §10.6.6 treats EventMin as the minimum
 // EventNumber of interest — the record whose Number == EventMin is
 // returned, not skipped. Mirrors matter.js
 // packages/protocol/src/events/OccurrenceManager.ts

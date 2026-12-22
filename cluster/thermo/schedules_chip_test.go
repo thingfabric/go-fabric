@@ -3,13 +3,12 @@
 
 // MatterScheduleConfiguration, a port of connectedhomeip's cases of
 // src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp
-// at 043d5633. matter.js's three Schedules suites at db91886c have no
+// at 043d5633. matter.js's three Schedules suites at effbe2151 have no
 // counterpart for them (schedules_*_parity_matterjs_test.go hold the rules
 // since matter.js implements the feature, released since #5044). They are the attributes
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
-// sizes, and a second peer's write. The chip line numbers are this port's
-// earlier reading at 645b267a, not re-read at the pin. chip's fixture
+// sizes, and a second peer's write. chip's fixture
 // (:37-98) is a HEAT+MSCH thermostat with NumberOfSchedules 2,
 // NumberOfScheduleTransitions 4, NumberOfScheduleTransitionPerDay 2 and
 // one schedule type, Heat, of two schedules supporting names and
@@ -43,7 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
 
-// mschConfig is chip's ThermostatSchedulesTestFixture (:84-98) on the
+// mschConfig is chip's ThermostatSchedulesTestFixture (:81-99) on the
 // module's default limits.
 func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	cfg := thermo.DefaultThermostatConfig()
@@ -60,7 +59,7 @@ func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig 
 	return cfg
 }
 
-// heatTransition is chip's MakeScheduleTransition (:43-50): heating to
+// heatTransition is chip's MakeScheduleTransition (:42-49): heating to
 // 20.00 °C at minute on day.
 func heatTransition(minute uint16, day tdef.ScheduleDayOfWeekBitmap) tdef.ScheduleTransitionStruct {
 	heat := int16(2000)
@@ -210,8 +209,8 @@ func TestChipActiveScheduleHandleDefaultsToNull(t *testing.T) {
 // TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent ports
 // SetActiveScheduleRequestSucceedsAndGeneratesEvent (:170-197): the port
 // switches the device, the handle is stored and reported (chip's
-// IsAttributeDirty). The test enables Events (TEVT), which this server
-// does not serve: without it chip generates no event either
+// IsAttributeDirty). chip's test enables Events (TEVT), this case
+// does not: without it chip generates no event either
 // (ThermostatClusterEvents.cpp:189-195), so ActiveScheduleChange stays out
 // of the EventList and nothing is emitted.
 func TestChipSetActiveScheduleRequestSucceedsAndGeneratesEvent(t *testing.T) {
@@ -281,7 +280,7 @@ func TestChipReadScheduleTypesReturnsConfiguredTypes(t *testing.T) {
 	}
 }
 
-// chipSchedule is chip's MakeSchedule (:52-63) with a null handle and
+// chipSchedule is chip's MakeSchedule (:57-68) with a null handle and
 // BuiltIn: a new Heat schedule with one transition.
 func chipSchedule(transitions ...tdef.ScheduleTransitionStruct) tdef.ScheduleStruct {
 	if len(transitions) == 0 {
@@ -345,7 +344,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("BeginWriteSeedsPendingSchedulesFromExistingList (:214)", func(t *testing.T) {
 		// The peer holding the write reads the stored list until it writes
 		// (matter.js's schedules getter falls back to the stored value
-		// without a pending one, ThermostatServer.ts:3249-3261).
+		// without a pending one, ThermostatServer.ts:3222-3243 at effbe2151).
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		pending := p.readSchedules(t, p.pair)

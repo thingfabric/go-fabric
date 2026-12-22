@@ -177,7 +177,7 @@ func TestResponder_ScheduleEndsAtTheCommissioningTimeout(t *testing.T) {
 // is announced in one message that first says goodbye to the record that
 // left — the old TXT, without the cache-flush bit as its set still has a
 // record — and then carries the new set (InterfaceResponder.ts:445-490 at
-// db91886c; MdnsServerTest.ts "announces a changed record on the broadcast
+// effbe2151; MdnsServerTest.ts "announces a changed record on the broadcast
 // after a refresh and says goodbye to its old value").
 func TestResponder_RepublishChangedSaysGoodbyeFirst(t *testing.T) {
 	t.Parallel()

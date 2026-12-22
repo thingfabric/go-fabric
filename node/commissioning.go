@@ -333,7 +333,7 @@ func (h *commissioningHost) publishUnlocked(ctx, bleCtx context.Context, window 
 		adv.CommissioningMode = 2 // §4.3.1.3 CM=2: enhanced window opened by an admin
 		if st.JointFabric {
 			// CM=3: a joint commissioning window (connectedhomeip
-			// CommissioningWindowManager.cpp:491, kEnabledJointFabric).
+			// CommissioningWindowManager.cpp:534 at 043d5633, kEnabledJointFabric).
 			adv.CommissioningMode = 3
 		}
 		if live {
@@ -653,7 +653,7 @@ func (h *commissioningHost) reopenIfDecommissioned(ctx context.Context, st store
 // acceptor goes with the transition ([commissioningHost.settleAcceptor]),
 // which knows whose acceptor is attached.
 func (h *commissioningHost) InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
-	const want = spake2.VerifierW0Size + spake2.VerifierLSize // 97 bytes, Matter §3.10.5
+	const want = spake2.VerifierW0Size + spake2.VerifierLSize // 97 bytes, Matter §11.19.8.1
 	if len(verifier) != want {
 		return nil, fmt.Errorf("node: PAKE passcode verifier is %d bytes, want %d", len(verifier), want)
 	}
@@ -793,9 +793,9 @@ func (c *WindowCredentials) validate() error {
 // matter.js has no per-window basic credentials: openBasicCommissioningWindow
 // opens the window with the node's own passcode
 // (packages/node/src/behaviors/administrator-commissioning/
-// AdministratorCommissioningServer.ts:105-121), and DeviceCommissioner
+// AdministratorCommissioningServer.ts:115-127), and DeviceCommissioner
 // #openWindow advertises `discriminator ?? commissioningConfig.discriminator`
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:236-256). This is a
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:269-301 at effbe2151). This is a
 // host extension, exposed as the facade's own API rather than as a cluster
 // command.
 func (n *Node) OpenBasicWindow(ctx context.Context, creds WindowCredentials) error {
@@ -876,9 +876,9 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 //
 // Mirrors matter.js DeviceCommissioner.endCommissioning ("Close the open
 // commissioning window, whoever opened it",
-// packages/protocol/src/protocol/DeviceCommissioner.ts:315-325), whose
+// packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at effbe2151), whose
 // #closeWindow removes the PASE commissioner and exits commissioning mode
-// (:283-297); ADR 0025 principle 3.
+// (:318-334); ADR 0025 principle 3.
 func (n *Node) CloseWindow(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

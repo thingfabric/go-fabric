@@ -391,7 +391,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		}
 
 		// Peer-side keys: same HKDF split as OpenFromPase — I2R (peer
-		// encrypt) || R2I (peer decrypt) per Matter §4.13.4.2.
+		// encrypt) || R2I (peer decrypt) per Matter §4.14.1.2.
 		derived, err := hkdf.Key(sha256.New, secret, nil, "SessionKeys", 48)
 		if err != nil {
 			t.Fatalf("hkdf: %v", err)

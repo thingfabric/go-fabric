@@ -33,7 +33,7 @@ type ClusterDescription struct {
 	// [ClusterServer.MatterRead], in id order, without the global ones the
 	// dispatcher synthesises (AttributeList, AcceptedCommandList,
 	// GeneratedCommandList, EventList; FeatureMap and ClusterRevision the
-	// server reads itself). They expand a wildcard read (Matter §8.4.3.1)
+	// server reads itself). They expand a wildcard read (Matter §8.2.1.6)
 	// and are AttributeList (§7.13.3): a read, write or subscription of
 	// an attribute not listed answers UNSUPPORTED_ATTRIBUTE.
 	Attributes []datatype.AttributeID
@@ -45,7 +45,7 @@ type ClusterDescription struct {
 	AcceptedCommands  []datatype.CommandID
 	GeneratedCommands []datatype.CommandID
 
-	// Events are the events the server may emit (EventList, §7.13.2.5).
+	// Events are the events the server may emit (EventList, §7.13).
 	// They decide which event paths exist on the cluster: a path that
 	// names an event not listed, and one that names any event on a server
 	// that lists none, is UNSUPPORTED_EVENT. An event the server emits
@@ -77,7 +77,7 @@ type ClusterDescription struct {
 	SelfReported []datatype.AttributeID
 
 	// ReadPrivilege, WritePrivilege and InvokePrivilege raise the privilege
-	// (Matter §9.10.4.4: [datatype.PrivilegeView] 1, [datatype.PrivilegeOperate] 3,
+	// (Matter §9.10.5.2: [datatype.PrivilegeView] 1, [datatype.PrivilegeOperate] 3,
 	// [datatype.PrivilegeManage] 4, [datatype.PrivilegeAdminister] 5) an attribute's read or
 	// write, or a command's invoke, needs above the data model's. The
 	// dispatcher takes the data model's privilege of the element as the

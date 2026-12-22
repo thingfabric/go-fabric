@@ -12,7 +12,7 @@ import (
 // at effbe2151: a zone is a simple polygon, so a repeated vertex, three
 // collinear vertices of a triangle, or two non-adjacent edges that share
 // a point make it self-intersecting. connectedhomeip's ZoneGeometry
-// (zone-geometry.h at 6170af84) states the same rules.
+// (zone-geometry.h:59-198 at 043d5633) states the same rules.
 
 // orientation is the sign of the cross product of pq and pr: 1 or -1 for
 // the two sides of the line through p and q, 0 when r is on that line.

@@ -24,7 +24,7 @@ const maximumSequenceNumber = 255
 // ErrDisconnected marks a GATT write that failed because the peer is gone
 // — matter.js BleDisconnectedError (packages/protocol/src/ble/Ble.ts:15).
 // A [Callbacks].Write error wrapping it ends the session without being
-// reported to the sender (BtpSessionHandler.ts:539-555).
+// reported to the sender (BtpSessionHandler.ts:557-577).
 var ErrDisconnected = errors.New("btp: BLE disconnected")
 
 // Role is the side of the BTP session: the GATT client (central) that
@@ -46,7 +46,7 @@ func (r Role) String() string {
 
 // Callbacks are the session's way out — matter.js's writeBleCallback,
 // disconnectBleCallback and handleMatterMessagePayload
-// (BtpSessionHandler.ts:205-213). Each is called with no session lock
+// (BtpSessionHandler.ts:228-236). Each is called with no session lock
 // held, as matter.js awaits each.
 type Callbacks struct {
 	// Write ships one BTP packet: on C1 for the central, as an indication
@@ -173,8 +173,8 @@ type outgoing struct {
 }
 
 // Session is one BTP session — matter.js BtpSessionHandler
-// (packages/protocol/src/ble/BtpSessionHandler.ts:31-715) at db91886c. It
-// is safe for concurrent use.
+// (packages/protocol/src/ble/BtpSessionHandler.ts:31-738 at effbe2151, as
+// every reference to it in this file). It is safe for concurrent use.
 type Session struct {
 	role         Role
 	cb           Callbacks
@@ -202,7 +202,7 @@ type Session struct {
 	sendInProgress bool
 	active         bool
 	// pendingFirstAck are the messages sent while the peer has sent
-	// nothing yet; nil once any packet arrived (:54-60).
+	// nothing yet; nil once any packet arrived (:55-60).
 	pendingFirstAck [][]byte
 	pendingLive     bool
 	onStall         func(replay [][]byte)
@@ -258,7 +258,7 @@ func (t *sessionTimer) stop() {
 
 // NewPeripheral answers a central's handshake request and returns the
 // peripheral's session — matter.js createFromHandshakeRequest
-// (BtpSessionHandler.ts:87-157): the highest version both support, else
+// (BtpSessionHandler.ts:95-164): the highest version both support, else
 // the request is refused with a [*ProtocolError] over [ErrVersion]; the
 // segment size the minimum, or with maxDataSize above it the smallest of
 // maxDataSize, the offered size (when above the minimum) and the maximum;
@@ -267,8 +267,8 @@ func (t *sessionTimer) stop() {
 // maxDataSize 0 is matter.js's undefined. One departure: a request that
 // states a window of 0 is refused, as connectedhomeip does.
 //
-// It never drops the connection: the caller of a refused request does, once
-// it has recorded why.
+// It never drops the connection, nor does matter.js's (:89-90): the caller
+// of a refused request does, once it has recorded why.
 func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts Options) (*Session, error) {
 	req, err := DecodeHandshakeRequest(handshakeRequest)
 	if err != nil {
@@ -354,7 +354,7 @@ func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int
 	return newSession(RoleCentral, resp.Version, fragment, int(resp.WindowSize), cb, opts)
 }
 
-// newSession is the constructor (BtpSessionHandler.ts:205-227): version 4
+// newSession is the constructor (BtpSessionHandler.ts:228-250): version 4
 // only; the peripheral has nothing to acknowledge yet (the handshake
 // request is unsequenced) and its handshake response was sequence 0; the
 // central owes the acknowledgement of that response (sequence 0), so its
@@ -437,7 +437,7 @@ func (s *Session) Stalled() bool {
 
 // HandleIncoming takes one BTP packet from the GATT layer and hands every
 // completed Matter message to [Callbacks].Message — matter.js
-// handleIncomingBleData (BtpSessionHandler.ts:229-370). Ignored on an
+// handleIncomingBleData (BtpSessionHandler.ts:258-393). Ignored on an
 // inactive session. On any error the session closes; a protocol
 // violation is then swallowed, every other error returned.
 func (s *Session) HandleIncoming(data []byte) error {
@@ -472,7 +472,7 @@ func (s *Session) HandleIncoming(data []byte) error {
 // that overflows it, CHIP_ERROR_INBOUND_MESSAGE_TOO_BIG
 // (src/ble/BtpEngine.cpp:305, :312-314, :326-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
-// (packages/protocol/src/ble/BtpSessionHandler.ts:337, :345-353 at
+// (packages/protocol/src/ble/BtpSessionHandler.ts:337, :346-354 at
 // effbe2151). The controller's channel holds the same bound
 // (controller/ble Channel.deliver).
 const maxInboundMessage = udp.MaxDatagramSize
@@ -480,7 +480,7 @@ const maxInboundMessage = udp.MaxDatagramSize
 func (s *Session) handleIncomingLocked(data []byte) error {
 	if len(data) > s.fragmentSize {
 		// Apple seems to read the ATT_MTU as the size of one ATT packet
-		// (:240-252): three bytes over are accepted.
+		// (:264-275): three bytes over are accepted.
 		if len(data) > s.fragmentSize+3 {
 			return protocolError(fmt.Sprintf("Received data %d bytes exceeds fragment size of %d bytes", len(data), s.fragmentSize))
 		}
@@ -507,7 +507,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 	}
 	if h.HasAckNumber && p.AckNumber != nil {
 		// A valid ack lies in the outstanding interval
-		// (prevIncomingAck, seq], as a wrap-safe distance (:287-304).
+		// (prevIncomingAck, seq], as a wrap-safe distance (:311-318).
 		// The interval is open at prevIncomingAck: an ack number already
 		// received acknowledges nothing and is refused, as is any ack
 		// while nothing is outstanding — connectedhomeip
@@ -564,7 +564,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 		}
 	}
 	// A received ack may have reopened the remote window: flush what was
-	// held back, which piggybacks the ack (:359-362).
+	// held back, which piggybacks the ack (:382-385).
 	if err := s.processSendQueueLocked(); err != nil {
 		return err
 	}
@@ -573,7 +573,7 @@ func (s *Session) handleIncomingLocked(data []byte) error {
 
 // Send fragments one Matter message into BTP segments and sends what the
 // peer's window allows now — matter.js sendMatterMessage
-// (BtpSessionHandler.ts:395-415). The rest goes out as acknowledgements
+// (BtpSessionHandler.ts:402-415). The rest goes out as acknowledgements
 // reopen the window.
 func (s *Session) Send(msg []byte) error {
 	s.mu.Lock()
@@ -599,7 +599,7 @@ func (s *Session) Send(msg []byte) error {
 	return s.processSendQueueLocked()
 }
 
-// processSendQueueLocked is processSendQueue (BtpSessionHandler.ts:394-512).
+// processSendQueueLocked is processSendQueue (BtpSessionHandler.ts:417-537).
 func (s *Session) processSendQueueLocked() error {
 	if s.sendInProgress || !s.active || len(s.queue) == 0 {
 		return nil
@@ -608,7 +608,7 @@ func (s *Session) processSendQueueLocked() error {
 	for len(s.queue) > 0 {
 		hasAck := s.prevIncomingSeq != s.prevAckedSeq
 		// §4.19.4.7: not into a full window, and not into the reserved
-		// last slot without an ack (:403-408).
+		// last slot without an ack (:425-432).
 		if !s.canSend(hasAck) {
 			break
 		}
@@ -642,7 +642,7 @@ func (s *Session) processSendQueueLocked() error {
 			a := uint8(s.prevIncomingSeq) //nolint:gosec // a sequence number, 0..255
 			pk.Payload.AckNumber = &a
 			// Commit the ack before the write, so a concurrent send cannot
-			// ack the same sequence twice (:467-471).
+			// ack the same sequence twice (:490-494).
 			s.prevAckedSeq = s.prevIncomingSeq
 		}
 		if isBeginning {
@@ -659,14 +659,14 @@ func (s *Session) processSendQueueLocked() error {
 		s.mu.Lock()
 		if werr != nil {
 			// The sequence number is spent whether or not the packet
-			// arrived: the session cannot go on (:475-482).
+			// arrived: the session cannot go on (:496-505).
 			s.queue = nil
 			s.sendInProgress = false
 			return s.handleFailedWriteLocked(werr)
 		}
 		if !s.active {
 			// Suspended during the write: the transport is someone else's
-			// now (:484-490).
+			// now (:507-513).
 			s.queue = nil
 			s.sendInProgress = false
 			return nil
@@ -675,7 +675,7 @@ func (s *Session) processSendQueueLocked() error {
 			s.ackReceiveTimer.start()
 		}
 		if s.role == RoleCentral {
-			// Unique data restarts the central's idle timer (:495-502).
+			// Unique data restarts the central's idle timer (:518-524).
 			// It is the "Central Device Idle Timer" (:48): a peripheral
 			// session runs none, so a central that completed the
 			// handshake and then goes silent is not bounded here. Above
@@ -696,12 +696,12 @@ func (s *Session) processSendQueueLocked() error {
 	s.sendInProgress = false
 	// An ack that could not be piggybacked would otherwise wait for the
 	// send-ack timer, which may have fired while the send held the lock
-	// (:510-513).
+	// (:533-536).
 	return s.sendStandaloneAckLocked()
 }
 
 // Close closes the session: timers stopped, the BLE connection dropped,
-// Closed closed — matter.js close (BtpSessionHandler.ts:514-532). The
+// Closed closed — matter.js close (BtpSessionHandler.ts:539-555). The
 // session is closed whether or not the disconnect succeeds; its error is
 // returned.
 func (s *Session) Close() error {
@@ -719,7 +719,7 @@ func (s *Session) Close() error {
 }
 
 // handleFailedWriteLocked ends the session after a failed write and
-// returns the error unless it is a disconnect (BtpSessionHandler.ts:534-556).
+// returns the error unless it is a disconnect (BtpSessionHandler.ts:557-577).
 // A write that fails after the session ended is only logged.
 func (s *Session) handleFailedWriteLocked(err error) error {
 	if !s.active {
@@ -745,7 +745,7 @@ func (s *Session) handleFailedWriteLocked(err error) error {
 
 // Suspend ends the session without touching the transport, so the same
 // BLE connection can carry a renegotiated session; Closed stays open and
-// Disconnect is not called (BtpSessionHandler.ts:558-563).
+// Disconnect is not called (BtpSessionHandler.ts:579-586).
 func (s *Session) Suspend() {
 	s.mu.Lock()
 	s.stopTimersLocked()
@@ -760,7 +760,7 @@ func (s *Session) stopTimersLocked() {
 }
 
 // sendAckTimeoutTriggered sends the pending acknowledgement when the
-// send-ack timer expires (BtpSessionHandler.ts:571-579).
+// send-ack timer expires (BtpSessionHandler.ts:594-601).
 func (s *Session) sendAckTimeoutTriggered() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -774,7 +774,7 @@ func (s *Session) sendAckTimeoutTriggered() {
 
 // sendImmediateAckIfWindowLowLocked acknowledges at once when the local
 // receive window runs low, unless queued data will carry the ack
-// (§4.19.4.8, BtpSessionHandler.ts:580-586).
+// (§4.19.4.8, BtpSessionHandler.ts:603-608).
 func (s *Session) sendImmediateAckIfWindowLowLocked() error {
 	if len(s.queue) > 0 || s.sendInProgress {
 		return nil
@@ -786,7 +786,7 @@ func (s *Session) sendImmediateAckIfWindowLowLocked() error {
 }
 
 // sendStandaloneAckLocked sends a stand-alone acknowledgement when one is
-// pending and the remote window has room (BtpSessionHandler.ts:587-640).
+// pending and the remote window has room (BtpSessionHandler.ts:610-661).
 func (s *Session) sendStandaloneAckLocked() error {
 	if s.sendInProgress || !s.active {
 		return nil
@@ -823,12 +823,12 @@ func (s *Session) sendStandaloneAckLocked() error {
 		s.ackReceiveTimer.start()
 	}
 	s.sendInProgress = false
-	// Flush a message queued while the ack held the send lock (:636-637).
+	// Flush a message queued while the ack held the send lock (:659-660).
 	return s.processSendQueueLocked()
 }
 
 // ackTimeoutTriggered is the acknowledgement-received timer: the session
-// closes, or reports a stall (BtpSessionHandler.ts:642-665).
+// closes, or reports a stall (BtpSessionHandler.ts:663-686).
 func (s *Session) ackTimeoutTriggered() {
 	s.mu.Lock()
 	if !s.active || s.prevIncomingAck == s.seq {
@@ -876,7 +876,7 @@ func (s *Session) closeReason() CloseReason {
 }
 
 // messagesToReplayOnStallLocked is #messagesToReplayOnStall
-// (BtpSessionHandler.ts:667-680).
+// (BtpSessionHandler.ts:688-701).
 func (s *Session) messagesToReplayOnStallLocked() [][]byte {
 	if !s.pendingLive || len(s.pendingFirstAck) == 0 || s.onStall == nil {
 		return nil
@@ -902,18 +902,18 @@ func modularDistance(from, to int) int {
 	return ((to-from)%256 + 256) % 256
 }
 
-// remoteWindowFreeSlots gates our sending (§4.19.4.7, :696-699).
+// remoteWindowFreeSlots gates our sending (§4.19.4.7, :719-722).
 func (s *Session) remoteWindowFreeSlots() int {
 	return s.windowSize - modularDistance(s.prevIncomingAck, s.seq)
 }
 
-// localWindowFreeSlots drives the immediate acknowledgement (§4.19.4.8, :701-706).
+// localWindowFreeSlots drives the immediate acknowledgement (§4.19.4.8, :724-729).
 func (s *Session) localWindowFreeSlots() int {
 	return s.windowSize - modularDistance(s.prevAckedSeq, s.prevIncomingSeq)
 }
 
 // canSend is §4.19.4.7: a data-only packet leaves the last slot free; an
-// ack-bearing one may use it (:708-714).
+// ack-bearing one may use it (:731-737).
 func (s *Session) canSend(carriesAck bool) bool {
 	free := s.remoteWindowFreeSlots()
 	if free <= 0 {

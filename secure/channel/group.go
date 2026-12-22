@@ -48,7 +48,7 @@ const privacyHeaderOffset = 4
 //     [message.Header.MarshalPacket], with its group constraint;
 //   - :307 securityFlags = headerBytes[3];
 //   - :310 nonce = Session.generateNonce(securityFlags, messageId,
-//     header.sourceNodeId) — the 13-byte nonce of Matter §4.7.1.1 with the
+//     header.sourceNodeId) — the 13-byte nonce of Matter §4.8.1.1 with the
 //     header's source node id (below);
 //   - :311 ciphertext = crypto.encrypt(operationalGroupKey, payload,
 //     nonce, headerBytes) — AES-CCM, the unobfuscated header bytes as AAD.

@@ -89,7 +89,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/camera", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/cluster/tls", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/cluster/sensing", min: 93},
-	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 88}, // pin lift b25ed960 P1-B: the model gate refuses an undefined security policy before validSecurityPolicy
+	{pkg: "thingfabric.dev/go-fabric/cluster/jointfabric", min: 93}, // 93.4 measured with the node sync queue and the cases of the datastore and the joint commissioning; 88 before
 	{
 		pkg: "thingfabric.dev/go-fabric/cluster/transition",
 		min: 93,
@@ -267,6 +267,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/reportchunk", min: 91, why: "#635: measured 91.2 with the resolver scratch and the Encoded short-cuts tested"},
 	{pkg: "thingfabric.dev/go-fabric/internal/serialqueue", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/internal/observe", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/deviceseam",

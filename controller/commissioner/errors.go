@@ -24,24 +24,24 @@ var (
 	// ErrCommissioning is CommissioningError, the class of every kind.
 	ErrCommissioning = errors.New("commissioner: commissioning failed")
 	// ErrMaximumCommissionedFabricsReached: the device has no room for
-	// another fabric (:224).
+	// another fabric (:240).
 	ErrMaximumCommissionedFabricsReached = errors.New("commissioner: maximum commissioned fabrics reached")
 	// ErrCommissioningTimeout: commissioning took longer than the
-	// device's maximum cumulative failsafe (:227).
+	// device's maximum cumulative failsafe (:243).
 	ErrCommissioningTimeout = errors.New("commissioner: commissioning timeout")
 	// ErrDeviceAlreadyCommissionedToThisFabric: AddNOC answered
-	// FabricConflict (:230).
+	// FabricConflict (:246).
 	ErrDeviceAlreadyCommissionedToThisFabric = errors.New("commissioner: device already commissioned to this fabric")
 	// ErrFabricLabelConflict: UpdateFabricLabel answered LabelConflict
-	// (:233).
+	// (:249).
 	ErrFabricLabelConflict = errors.New("commissioner: fabric label conflict")
 	// ErrNodeIDConflict: the node id is already a peer of the fabric
-	// (:245).
+	// (:261).
 	ErrNodeIDConflict = errors.New("commissioner: node id conflict")
 	// ErrOperativeConnectionFailed: the operational CASE connection after
-	// AddNOC failed (:248).
+	// AddNOC failed (:264).
 	ErrOperativeConnectionFailed = errors.New("commissioner: operative connection failed")
-	// errRecoverable is RecoverableCommissioningError (:251, not
+	// errRecoverable is RecoverableCommissioningError (:267, not
 	// exported there either): the flow logs it and continues.
 	errRecoverable = errors.New("commissioner: recoverable commissioning error")
 	// ErrAttestationRejected: the device's attestation produced findings

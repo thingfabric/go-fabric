@@ -15,7 +15,7 @@ import (
 // requests a controller sends and the decoders of the answers it receives
 // (ADR 0020, stage 3). The shapes are matter.js's TLV message definitions,
 // packages/types/src/protocol/messages/Tlv*.ts and the information blocks
-// of packages/types/src/protocol/types/ at 0ceb202d; the tags are the
+// of packages/types/src/protocol/types/ at effbe2151; the tags are the
 // server side's.
 
 // Errors of the client decoders.

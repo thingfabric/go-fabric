@@ -23,13 +23,13 @@ import (
 // (cluster/core.OTAProvider) — what matter.js's
 // OtaSoftwareUpdateProviderServer asks its SoftwareUpdateManager
 // (packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
-// at db91886c): checkUpdateAvailable → updateExistsFor
-// (OtaSoftwareUpdateProviderServer.ts:395-414 at db91886c), the consent
-// hook (OtaSoftwareUpdateProviderServer.ts:383-393 at db91886c) and the
+// at effbe2151): checkUpdateAvailable → updateExistsFor
+// (OtaSoftwareUpdateProviderServer.ts:402-421), the consent
+// hook (OtaSoftwareUpdateProviderServer.ts:390-400) and the
 // update attempts (beginQuery … updateApplied,
-// OtaSoftwareUpdateProviderServer.ts:152-379 at db91886c), which the
+// OtaSoftwareUpdateProviderServer.ts:153-386), which the
 // manager owns under its lock with its queue
-// (SoftwareUpdateManager.ts:1733-2089 at db91886c).
+// (SoftwareUpdateManager.ts:1733-2105 at effbe2151).
 
 // ProviderConfig is what the OTA provider that serves the manager's
 // updates runs with: the ports and hooks of node/'s provider
@@ -158,16 +158,17 @@ func (s providerPorts) EndQuery(_ context.Context, a *mattercore.OTAUpdateAttemp
 // of a node that queries below its target fails the update (row 2), and
 // the startUp of a restart is suppressed only while the node has a queued
 // update (rows 1a and 5). A transfer of a node with no attempt any more
-// is cancelled and the query admitted (row 1a).
+// is cancelled and the query admitted (row 1a). The transfer is read in the
+// step that decides, and its session compared with the query's by
+// [Config].SessionActivity, as matter.js compares their activeTimestamp.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
 // (admitQuery).
 func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
-	transfer := m.admissionTransferOf(p)
 	m.mu.Lock()
-	ad := m.attempts.AdmitQuery(op, sessionID, transfer, nil, m.clock.Now())
+	ad := m.admitLocked(op, sessionID)
 	running := ad.Running
 	if running != nil && ad.Admitted && running.Ended() {
 		if e := m.linkedEntryLocked(running); e != nil && running.Status() == mattercore.OTAUpdateApplying &&
@@ -204,28 +205,15 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 	return true
 }
 
-// admissionTransferOf is the node's running "ota" transfer, as an untyped
-// nil when none runs.
-func (m *Manager) admissionTransferOf(p exchange.PeerAddress) admissionTransfer {
-	return m.deps.admissionOf(p)
+// admitLocked is the admission table over the node's attempts and its
+// running transfer.
+func (m *Manager) admitLocked(op mattercore.OTAPeer, sessionID datatype.SessionID) mattercore.OTAAdmission {
+	return m.attempts.AdmitQuery(op, sessionID, m.deps.admissionOf(peerOf(op), m.bdxResponderLocked()), m.cfg.SessionActivity, m.clock.Now())
 }
 
-// responderAdmission is admissionTransferOf from the BDX responder
-// (liveDeps).
-func (m *Manager) responderAdmission(p exchange.PeerAddress) admissionTransfer {
-	r := m.bdxResponder()
-	if r == nil {
-		return nil
-	}
-	t := r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
-	if t == nil {
-		return nil // no typed nil in the interface
-	}
-	return t
-}
-
-// cancelTransferForRestart cancels the node's transfer for its restart
-// (SoftwareUpdateManager.ts:1863-1872 at db91886c), outside m.mu.
+// cancelTransferForRestart cancels the node's transfer for its restart, or
+// one the node has no attempt for any more
+// (SoftwareUpdateManager.ts:1878-1884 at effbe2151), outside m.mu.
 func (m *Manager) cancelTransferForRestart(p exchange.PeerAddress) error {
 	return m.deps.disablePeer(p)
 }

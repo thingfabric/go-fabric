@@ -86,7 +86,7 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 // Sigma1, which its own case judges — a copy of the Sigma1 that began the
 // resumption (same bytes, [Bridge.markSigma1Replied]) leaves the wait, as
 // matter.js never reads a duplicate (ExchangeManager.ts:353-359,
-// MessageExchange.ts:514-524 at db91886c), and any other Sigma1 ends it.
+// MessageExchange.ts:514-524 at effbe2151), and any other Sigma1 ends it.
 func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 	switch opcode {
 	case mrp.SCOpcodeStatusReport, mrp.StandaloneAckOpcode, mrp.SCOpcodeSigma1:
@@ -192,8 +192,8 @@ func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 // included — force-closes the session, which was registered before the
 // send and is not yet established
 // (packages/protocol/src/session/case/CaseServer.ts:186-199, :206-219 at
-// effbe2151). A session a host installed establishing was closed by entry
-// by entry, where the handshake key is known ([Bridge.endAwaitedResume]),
+// effbe2151). A session a host installed establishing was closed by entry,
+// where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
 // ([Bridge.handleCase], F-b25ed960-38). The controller's CASE
 // responder closes such a session too (client/handshake). It is a liveness

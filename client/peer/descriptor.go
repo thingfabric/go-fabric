@@ -14,7 +14,9 @@ import (
 
 // Descriptor is what is known about a peer — a node on one of our
 // fabrics — and what a [Store] keeps of it. It is matter.js PeerDescriptor
-// (packages/protocol/src/peer/PeerDescriptor.ts:39-75 at effbe2151).
+// (packages/protocol/src/peer/PeerDescriptor.ts:39-75 at effbe2151)
+// without its caseAuthenticatedTags, which matter.js stores and does not
+// apply (:68-74).
 type Descriptor struct {
 	// Address is the peer's logical address: our fabric index and its node
 	// id (:40-43).

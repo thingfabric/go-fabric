@@ -30,7 +30,7 @@ import (
 //   - src/platform/Linux/bluez/BluezEndpoint.cpp: AcquireWrite, AcquireNotify and their error texts.
 
 // The peripheral's BlueZ plumbing follows connectedhomeip's Linux
-// platform at 6170af84 (src/platform/Linux/bluez/), the authority where
+// platform at 043d5633 (src/platform/Linux/bluez/), the authority where
 // matter.js — whose peripheral is bleno on a raw HCI socket — has nothing
 // to mirror: a GATT application under an ObjectManager root, registered
 // with GattManager1.RegisterApplication; C1 written through AcquireWrite
@@ -439,7 +439,7 @@ func (p *peripheral) forget(c *pconn) {
 }
 
 // dropAll ends every connection; disconnect also asks BlueZ to drop each
-// device (chip CloseConnectionImpl, BluezConnection.cpp:148-160).
+// device (chip CloseConnectionImpl, BluezConnection.cpp:148-163).
 func (p *peripheral) dropAll(disconnect bool) {
 	p.mu.Lock()
 	conns := make([]*pconn, 0, len(p.conns))
@@ -463,13 +463,14 @@ func (p *peripheral) dropAll(disconnect bool) {
 // payload, Discoverable (so BlueZ sets "BR/EDR not supported"), the name
 // MATTER-<discriminator>, no appearance and the interval as both minimum
 // and maximum (chip BluezAdvertisement.cpp:43-90, :144-189;
-// Linux/BLEManagerImpl.cpp:377 for the name). The first registers it
-// (LEAdvertisingManager1.RegisterAdvertisement, :256-260); a later one
-// changes its properties, which BlueZ applies to the running
-// advertisement (:144-152; BLEManagerImpl.cpp:781-801). matter.js hands
-// bleno the payload's AD structures as they are and sets no name
-// (BlenoBleServer.ts:372-407 at effbe2151); BlueZ composes the
-// advertisement from properties, so it gets the service data as one of them.
+// Linux/BLEManagerImpl.cpp:379 for the name). The first registers it
+// (LEAdvertisingManager1.RegisterAdvertisement,
+// BluezAdvertisement.cpp:259-265); a later one changes its properties,
+// which BlueZ applies to the running advertisement (:144-152;
+// BLEManagerImpl.cpp:781-801). matter.js hands bleno the payload's AD
+// structures as they are and sets no name (BlenoBleServer.ts:372-407 at
+// effbe2151); BlueZ composes the advertisement from properties, so it gets
+// the service data as one of them.
 func (p *peripheral) Advertise(ctx context.Context, adv contract.BLEAdvertisement) error {
 	sd, ok := matterServiceData(adv.Data)
 	if !ok || len(sd) < 3 {
@@ -1090,8 +1091,8 @@ func matterServiceData(data []byte) ([]byte, bool) {
 // AcquireWrite, C2 with "indicate" through AcquireNotify and Confirm, C3
 // with "read" (chip BluezEndpoint.cpp:490-562; C3 always, as matter.js
 // serves it, BlenoBleServer.ts:92-120) — is exported under its
-// ObjectManager root (:522-534) and registered with
-// GattManager1.RegisterApplication (:267-294). An unregister owed by the
+// ObjectManager root (:564-576) and registered with
+// GattManager1.RegisterApplication (:268-295). An unregister owed by the
 // previous registration is retried first. c3 is copied. ctx bounds the
 // registration only: the service stays registered until its Serve
 // returned, or — never served — until Close. A registration while one is
@@ -1610,7 +1611,7 @@ func (p *peripheral) acquireNotify(sender dbus.Sender, options map[string]dbus.V
 // confirm is C2's Confirm, the indication confirmation of BlueZ up to
 // 5.73, which names no device (chip BluezCharacteristicConfirm,
 // BluezEndpoint.cpp:208-218, takes the connection of the device seen last,
-// :398-401). It completes the indication of the live connection that waits
+// :440-443). It completes the indication of the live connection that waits
 // for one: the bridge serves one central at a time, so a refused second
 // central, gone already, cannot take the served one's confirmation.
 func (p *peripheral) confirm(sender dbus.Sender) *dbus.Error {
@@ -1752,7 +1753,7 @@ func (c *pconn) setWrite(f *os.File) bool {
 		_ = old.Close()
 	}
 	go func() {
-		buf := make([]byte, 512) // the characteristic's maximum size (:179)
+		buf := make([]byte, 512) // the characteristic's maximum size (BluezConnection.cpp:182)
 		defer func() {
 			// The socket ended — the central closed it, the link went, or
 			// the connection was dropped; a newer AcquireWrite may have
@@ -1992,7 +1993,7 @@ func (c *pconn) Indicate(ctx context.Context, value []byte) error {
 }
 
 // Disconnect implements contract.BLEConnection: Device1.Disconnect (chip
-// CloseConnectionImpl, BluezConnection.cpp:148-160), the connection gone
+// CloseConnectionImpl, BluezConnection.cpp:148-163), the connection gone
 // whatever BlueZ answers.
 func (c *pconn) Disconnect(ctx context.Context) error {
 	if c.isGone() {

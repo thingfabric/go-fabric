@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// SubscribeRequestMessage tag numbers (Matter Core Spec §10.6.9).
+// SubscribeRequestMessage tag numbers (Matter Core Spec §10.7.4).
 const (
 	tagSubReqKeepSubscriptions  uint8 = 0
 	tagSubReqMinIntervalFloor   uint8 = 1
@@ -56,7 +56,7 @@ var (
 // commissioner sends to tell the bridge "the lowest event number I still
 // want is EventMin; everything below it I already have."
 //
-// Mirrors Matter Core Spec §10.6.9 EventFilterIB and matter.js
+// Mirrors Matter Core Spec §10.6.6 EventFilterIB and matter.js
 // packages/types/src/protocol/types/TlvEventFilter.ts. chip
 // src/app/ReadHandler.cpp:598 ProcessEventFilters stores EventMin
 // from EventFilterIB.EventMin and uses it to gate the event query.
@@ -86,13 +86,13 @@ type SubscribeRequest struct {
 	MaxIntervalCeiling uint16
 	AttributeRequests  []ConcreteAttributePath
 	// EventRequests carries the subscription's interest in cluster
-	// events (Matter §10.6.6). Wildcards work the same way as
+	// events (Matter §10.7.4.1). Wildcards work the same way as
 	// AttributeRequests: leaving HasEndpoint / HasCluster / HasEvent
 	// false matches every value.
 	EventRequests []ConcreteEventPath
 	// EventFilters carries per-source minimum-event-number hints the
 	// controller sends to avoid re-receiving events it has already seen
-	// (Matter §10.6.9 EventFilterIB). The bridge evaluates the filters
+	// (Matter §10.6.6 EventFilterIB). The bridge evaluates the filters
 	// in [NewEventReports] and skips events whose Number < the
 	// supplied EventMin: EventMin is inclusive (review II,
 	// R2-P6-doc-0562).
@@ -100,7 +100,7 @@ type SubscribeRequest struct {
 	FabricFiltered bool
 	// DataVersionFilters carries per-cluster version hints the
 	// controller sends to avoid re-receiving attribute data it already
-	// has cached (Matter §10.6.5). The bridge evaluates the filters
+	// has cached (Matter §10.6.3). The bridge evaluates the filters
 	// during the initial ReportData assembly and skips clusters whose
 	// current DataVersion matches the cached one.
 	DataVersionFilters []DataVersionFilter
@@ -212,7 +212,7 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			req.EventRequests = eventPaths
 		case tagSubReqEventFilters:
-			// EventFilters: Array of EventFilterIB structs per Matter §10.6.9.
+			// EventFilters: Array of EventFilterIB structs per Matter §10.6.6.
 			// Each entry carries NodeID (tag 0, optional) and EventMin (tag 1,
 			// mandatory) — matter.js
 			// packages/types/src/protocol/types/TlvEventFilter.ts:16-17.

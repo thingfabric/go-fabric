@@ -67,7 +67,7 @@ func TestCommissioningIdentityParity(t *testing.T) {
 }
 
 // TestAdvertisedIdentity: the VP record's vendor and product, the
-// "<vendor>" form without one (§ 4.3.1).
+// "<vendor>" form without one (§ 4.3.1.6).
 func TestAdvertisedIdentity(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) discovery.Device { return discovery.Device{TXTData: discovery.TXTData{VP: &s}} }

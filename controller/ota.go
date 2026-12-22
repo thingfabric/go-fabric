@@ -22,7 +22,7 @@ import (
 // controller's own node (packages/node/src/behavior/system/software-update/
 // SoftwareUpdateManager.ts, packages/node/src/behaviors/
 // ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at
-// 862ad75f; docs/OTA.md "Enable OTA Provider on Controller Creation").
+// effbe2151; docs/OTA.md "Enable OTA Provider on Controller Creation").
 //
 // The controller serves the provider itself, under its one operational
 // identity: [New] builds the update manager (controller/softwareupdate)
@@ -101,6 +101,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 			}
 			return 0, false
 		},
+		SessionActivity: c.sessionActivity,
 		AllowTestImages: o.AllowTestImages, AllowLocalImages: o.AllowLocalImages, UpdateCheck: o.UpdateCheck,
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
@@ -125,6 +126,17 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	mgr.SetBDX(provider.bdx)
 	mgr.SetProvider(c.fabric.RootNodeID, OTAProviderEndpoint)
 	return nil
+}
+
+// sessionActivity is when the peer last sent on the session of the id;
+// false for one the stack no longer holds or has heard nothing on.
+func (c *Controller) sessionActivity(id datatype.SessionID) (time.Time, bool) {
+	s := c.mgr.Session(id)
+	if s == nil {
+		return time.Time{}, false
+	}
+	at := s.ActiveTimestamp()
+	return at, !at.IsZero()
 }
 
 // startOTA retires a former own node, seeds the address NodeDeleted gets

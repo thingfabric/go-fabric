@@ -224,7 +224,7 @@ type CommissioningAdvertisement struct {
 }
 
 // AnnounceCommissioning publishes the `_matterc._udp` record (with
-// `_L<long>`, `_S<short>`, `_V<vendor>` subtypes per Matter §4.3.1.4)
+// `_L<long>`, `_S<short>`, `_V<vendor>` subtypes per Matter §4.3.1.3)
 // so commissioners discover the bridge by service-type filter while
 // the window is open. Idempotent — a second call replaces the prior
 // publish. A pairing hint and pairing instruction that do not belong

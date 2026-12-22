@@ -370,7 +370,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 
 // TestEventLog_SeedNumber_AdvancesCounter verifies that SeedNumber raises
 // the event-number counter so the next Append is assigned base+1 — used at
-// boot to resume numbering past the persisted ceiling (Matter §7.14.2.1
+// boot to resume numbering past the persisted ceiling (Matter §7.14.1.1
 // monotonicity).
 func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 	t.Parallel()

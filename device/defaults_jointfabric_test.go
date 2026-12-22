@@ -33,10 +33,6 @@ func (fakeDatastoreSync) SyncEndpointBindings(context.Context, datatype.NodeID, 
 	return nil
 }
 
-func (fakeDatastoreSync) SyncACL(context.Context, datatype.NodeID, dsdef.DatastoreACLEntryStruct) error {
-	return nil
-}
-
 func (fakeDatastoreSync) SyncACLs(context.Context, datatype.NodeID, []dsdef.DatastoreACLEntryStruct) error {
 	return nil
 }

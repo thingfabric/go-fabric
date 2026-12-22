@@ -79,7 +79,8 @@ func TestProductIDsOfReadsTheOIDsElseTheCommonName(t *testing.T) {
 // fallback off, and the fallback's own rule is unchanged. The DNs are the
 // struct_dac_cert_version_v3 vector's as crypto/x509 parses them: the DAC
 // subject commonName "Matter Test DAC", VendorID FFF1, ProductID 8000
-// (:490); the PAI subject a commonName and VendorID FFF1.
+// (AttestationCertificateProfileTest.ts:490); the PAI subject a commonName
+// and VendorID FFF1.
 func TestProductIDsAcceptMalformed(t *testing.T) {
 	t.Parallel()
 	cn, vid, pid := attr(oidCommonName, "Matter Test DAC"), attr(oidMatterVendorID, "FFF1"), attr(oidMatterProductID, "8000")

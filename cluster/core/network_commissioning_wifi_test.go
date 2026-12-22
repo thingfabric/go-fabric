@@ -4,7 +4,7 @@
 package core
 
 // The Wi-Fi NetworkCommissioning server against connectedhomeip at the
-// harness pin (6170af8461b10b1766044122ac83332c6d00ab20):
+// harness pin (043d5633):
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp. matter.js's
 // server is a generated stub (NetworkCommissioningServer.ts at effbe2151).
@@ -312,12 +312,12 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		resp, _ := r.(netcommdef.NetworkConfigResponse)
 		return resp, err
 	}
-	// No failsafe: FailsafeRequired (:155-162).
+	// No failsafe: FailsafeRequired (:155-163).
 	if _, err := add("lab", "secret12", nil); wifiStatusOf(t, err) != contract.StatusFailsafeRequired {
 		t.Fatal("added without a failsafe")
 	}
 	armed = true
-	// The SSID and credential rules (:383-445).
+	// The SSID and credential rules (:382-431).
 	for _, c := range [][2]string{{"", "secret12"}, {strings.Repeat("s", 33), "secret12"}, {"lab", "1234"}, {"lab", strings.Repeat("x", 64)}} {
 		if _, err := add(c[0], c[1], nil); wifiStatusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("add(%q, %q) not refused", c[0], c[1])
@@ -331,7 +331,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if r, _ := add("lab", strings.Repeat("a1", 32), nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess || *r.NetworkIndex != 0 {
 		t.Fatalf("update = %+v", r)
 	}
-	// A second SSID on a one-network list: BoundsExceeded (driver :180).
+	// A second SSID on a one-network list: BoundsExceeded (driver :191).
 	if r, _ := add("other", "", nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusBoundsExceeded || r.NetworkIndex != nil {
 		t.Fatalf("second network = %+v", r)
 	}
@@ -356,7 +356,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if len(d.connects) != 1 || string(d.connects[0]) != "lab" {
 		t.Fatalf("driver connects %q", d.connects)
 	}
-	// A refused connect records the error value (OnResult :864-873).
+	// A refused connect records the error value (OnResult :876-880).
 	d.connStatus = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
 	r, _ = w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")})
 	if cr := r.(netcommdef.ConnectNetworkResponse); cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusAuthFailure || cr.ErrorValue.Value != -7 {
@@ -380,7 +380,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		}
 	}
 	// The failsafe expires before CommissioningComplete: the list reverts.
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
 		t.Fatalf("Networks after the revert %v", v)
 	}
@@ -389,8 +389,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 	// Committed by CommissioningComplete, a revert keeps it; Remove empties it.
 	_, _ = add("lab", "secret12", nil)
-	w.OnCommissioningComplete(t.Context())
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(t.Context(), 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
 		t.Fatalf("committed Networks %v", v)
 	}
@@ -424,7 +424,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 }
 
 // TestWiFiNetworkCommissioningScan: HandleScanNetworks (:309-371) and
-// OnFinished (:930-961).
+// OnFinished (:935-966).
 func TestWiFiNetworkCommissioningScan(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	armed := false

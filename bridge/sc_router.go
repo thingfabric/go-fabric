@@ -41,8 +41,8 @@ type scRouter struct {
 	// opcode is refused.
 	paseProvider PaseHandlerProvider
 	// paseInFlight / paseInFlightSince implement the
-	// single-active-PASE invariant (Matter §4.13.1): while one PASE
-	// handshake is in progress the bridge SHALL NOT accept another —
+	// single-active-PASE invariant (Matter §5.5): while one PASE
+	// handshake is in progress the bridge accepts no other —
 	// otherwise a second commissioner's PBKDFParamRequest silently
 	// replaces the first one's in-flight verifier state. Guarded by
 	// mu; zero key + zero time = idle. The claim names the handshake
@@ -94,8 +94,8 @@ type scRouter struct {
 	// ([Bridge.sigma3Handled]).
 	// The gate is this module's own: matter.js's CASE server has no
 	// replay step (its entry points are onNewExchange and #handleSigma1,
-	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-148
-	// at db91886c). A retransmitted Sigma1 meets its exchange layer,
+	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-143 at
+	// effbe2151). A retransmitted Sigma1 meets its exchange layer,
 	// where a duplicate is acknowledged
 	// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 	// retransmission sent in the acknowledgement's place is for BDX

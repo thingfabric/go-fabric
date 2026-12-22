@@ -11,27 +11,27 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TimedRequestMessage tag numbers per Matter Core Spec §10.6.10.
+// TimedRequestMessage tag numbers per Matter Core Spec §10.7.8.
 const (
 	tagTimedReqTimeout                  uint8 = 0
 	tagTimedReqInteractionModelRevision uint8 = 0xFF
 )
 
-// StatusResponseMessage tag numbers per Matter Core Spec §10.6.9.
+// StatusResponseMessage tag numbers per Matter Core Spec §10.7.1.
 const (
 	tagStatusResponseStatus                   uint8 = 0
 	tagStatusResponseInteractionModelRevision uint8 = 0xFF
 )
 
-// InteractionModelRevision is kept for back-compat with timed.go's
-// existing call sites. Use [MatterInteractionModelRevision] (defined
-// in subscribe.go) for new code.
+// InteractionModelRevision is the revision [StatusResponse.MarshalTLV]
+// writes. Use [MatterInteractionModelRevision] (defined in subscribe.go)
+// for new code.
 //
 // It is the IM protocol revision the bridge advertises in TimedRequest
-// replies and StatusResponses (Matter §8.1.4) and always equals
-// [MatterInteractionModelRevision]: 12, matter.js HEAD
-// packages/model/src/common/Specification.ts INTERACTION_MODEL_REVISION
-// at the Matter 1.6.1 pin. matter.js caps the value at 12 because
+// replies and StatusResponses (Matter §10.2.2.2) and always equals
+// [MatterInteractionModelRevision]: 12, matter.js
+// packages/model/src/common/Specification.ts:127 INTERACTION_MODEL_REVISION
+// at effbe2151. matter.js caps the value at 12 because
 // revision 13's only delta is the provisional
 // WildcardFilterConfigurationVersion (§8.2.1.7.1). The value 11 once made
 // Apple Home treat subscribe transactions as stale-protocol; 12 is what
@@ -56,11 +56,11 @@ var (
 // disagrees with the window (set without one, clear within one) with
 // TIMED_REQUEST_MISMATCH (0xC9), as matter.js answers
 // (packages/node/src/node/server/InteractionServer.ts:431-441 write,
-// :994-1004 invoke at db91886c).
+// :999-1009 invoke at effbe2151).
 type TimedRequest struct {
 	// TimeoutMs is the maximum number of milliseconds the bridge
 	// must wait between this TimedRequest and the follow-up
-	// Write / Invoke that it gates. Per Matter §10.7.1 the value is
+	// Write / Invoke that it gates. Per Matter §10.7.8 the value is
 	// uint16 (max 65 535 ms ≈ 65 s).
 	TimeoutMs uint16
 }

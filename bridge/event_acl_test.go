@@ -43,7 +43,7 @@ func acEntryChangedReport(recordFabric uint8) im.EventReport {
 // fabric-2 subject holding Administer does NOT receive a fabric-1
 // AccessControlEntryChanged event, while the owning fabric-1 subject does —
 // path-ACL alone (both hold Administer) would otherwise leak the record across
-// fabrics (Matter §8.4.3.2 / §9.10.7.1).
+// fabrics (Matter §8.4.3.2 / §9.10.9.1).
 func TestAuthorizedEventReports_FabricSensitiveDroppedCrossFabric(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -91,7 +91,7 @@ func TestAuthorizedEventReports_NonAdministerDenied(t *testing.T) {
 // the ACL gate — an empty ACL grants it nothing — while the fabric-sensitive
 // record stays with its fabric: before AddNOC (fabricIndex==0) the record of
 // fabric 1 is not disclosed, once AddNOC adopted the session onto fabric 1
-// it is (matter.js EventReadResponse.ts:79, :344-352 at db91886c; review II,
+// it is (matter.js EventReadResponse.ts:79, :344-352 at effbe2151; review II,
 // R2-P4-imread-01).
 func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 	t.Parallel()

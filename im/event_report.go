@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// EventPathIB tag numbers (Matter Core Spec §10.6.6 EventPathIB).
+// EventPathIB tag numbers (Matter Core Spec §10.6.8 EventPathIB).
 const (
 	tagEventPathNode     uint8 = 0
 	tagEventPathEndpoint uint8 = 1
@@ -39,19 +39,19 @@ const (
 	tagEventDataData                 uint8 = 7
 )
 
-// EventStatusIB tag numbers (Matter Core Spec §10.6.6.2).
+// EventStatusIB tag numbers (Matter Core Spec §10.6.15).
 const (
 	tagEventStatusPath   uint8 = 0
 	tagEventStatusStatus uint8 = 1
 )
 
-// EventReportIB tag numbers (Matter Core Spec §10.6.6).
+// EventReportIB tag numbers (Matter Core Spec §10.6.10).
 const (
 	tagEventReportStatus uint8 = 0
 	tagEventReportData   uint8 = 1
 )
 
-// EventPriority is the Matter §10.6.6.1 priority enum.
+// EventPriority is the Matter §7.14.1.3 priority enum.
 type EventPriority uint8
 
 const (
@@ -133,8 +133,8 @@ func (p ConcreteEventPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // EventReport is one (path, value | status) tuple inside the
 // EventReports array of a ReportDataMessage.
 //
-// Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts
-// (EventReadResponse.#asValue / EventReadResponse.#asStatus) — the two
+// Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts:397,
+// :412 at effbe2151 (#asStatus, #asValue) — the two
 // constructors that produce the ReadResult.EventValue / EventStatus shapes
 // that the IM layer eventually encodes into EventDataIB / EventStatusIB.
 type EventReport struct {

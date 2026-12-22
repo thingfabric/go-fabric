@@ -7,7 +7,7 @@
 // and matter_client_versions, the nodes' own entries in
 // matter_client_entries. It is the place of matter.js's storage contexts
 // under nodes/<id>/endpoints/<ep>/<cluster>/<attr> with the version under
-// "__version__" (packages/node/src/storage/client/ at db91886c).
+// "__version__" (packages/node/src/storage/client/ at effbe2151).
 //
 // The schema ships the way store/ ships the device's: [Schema] is the DDL
 // as one idempotent script, [Apply] runs it, [Migrations] are the same

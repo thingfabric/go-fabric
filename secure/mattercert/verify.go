@@ -76,13 +76,14 @@ var (
 	ErrInvalidRCAC = errors.New("mattercert: RCAC structural validation failed")
 )
 
-// KeyUsage bit masks per Matter §6.5.1.4 (mirrors RFC 5280 §4.2.1.3).
+// KeyUsage bit masks per Matter §6.5.11.2 (mirrors RFC 5280 §4.2.1.3).
 const (
 	// KeyUsageKeyCertSign must be set on every CA certificate.
 	// Mirrors chip src/credentials/CHIPCert.cpp ValidateChipRCAC keyCertSign check.
 	KeyUsageKeyCertSign uint16 = 1 << 5
 	// KeyUsageCRLSign is defined for completeness; chip does NOT require it
-	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1143.
+	// on an RCAC — only keyCertSign is mandatory per CHIPCert.cpp:1143
+	// at 043d5633.
 	// Kept as a named constant so callers can inspect the bit without
 	// hard-coding the mask, but ValidateRCAC intentionally omits it.
 	KeyUsageCRLSign uint16 = 1 << 6
@@ -100,31 +101,33 @@ const (
 //   - KeyUsage extension present with keyCertSign set (cRLSign is NOT required).
 //   - No extendedKeyUsage extension.
 //   - BasicConstraints PathLenConstraint, when PRESENT, must be ≤ 1 (Matter
-//     restricts depth to one ICAC). chip CHIPCert.cpp:1138-1141 wraps the
-//     bound in `if (mCertFlags.Has(kPathLenConstraintPresent))` — an RCAC
-//     without an explicit PathLenConstraint passes (a missing constraint
-//     means "no caller-imposed depth limit"), and PathLen=0 is also
-//     accepted because chip imposes no lower bound.
+//     restricts depth to one ICAC). chip CHIPCert.cpp:1138-1141 at
+//     043d5633 wraps the bound in
+//     `if (mCertFlags.Has(kPathLenConstraintPresent))` — an RCAC without an
+//     explicit PathLenConstraint passes (a missing constraint means "no
+//     caller-imposed depth limit"), and PathLen=0 is also accepted because
+//     chip imposes no lower bound.
 //   - ECDSA self-signature verification: the RCAC must be signed by its own key.
 //
-// Follows connectedhomeip/src/credentials/CHIPCert.cpp:1118-1146
-// ValidateChipRCAC. The certificate-type test is IsRoot (an rcac-id and no
-// node-id) and refuses a root subject with an icac-id, a fabric id of 0 or
-// CATs — the refusals chip (:1131, ChipDN::GetCertType :606-687) and
-// matter.js (Rcac.ts:69-71, :74-76, :84-86) share. Differences: the
-// self-signed test compares the subject's and issuer's RCAC-IDs, where
-// chip compares the whole subject and issuer DN (:1131); a root subject
-// with a firmware-signing-id is admitted, as matter.js admits it, where
-// chip's certificate-type test refuses it; and the key usage needs
-// keyCertSign only, as chip (:1141), where matter.js's Rcac.ts (:100-105)
-// refuses a key usage other than 0x0060 or 0x0061. An extendedKeyUsage
-// extension is refused, as matter.js's Rcac.ts (:107-110) refuses it, where
-// chip's ValidateChipRCAC (:1116-1144) reads none (decision 539). The previous
-// "PathLen must be present AND > 0" guards were stricter than chip and rejected the chip-tool / openssl
-// commissioner default RCAC (Path­LenConstraint absent), breaking
-// commissioning at SendTrustedRootCert with `BasicConstraints
-// PathLenConstraint absent on RCAC`.
-// Returns [ErrInvalidRCAC] (wrapping a descriptive message) when any check fails.
+// Follows connectedhomeip/src/credentials/CHIPCert.cpp:1118-1146 at
+// 043d5633, ValidateChipRCAC; matter.js lines are at effbe2151. The
+// certificate-type test is IsRoot (an rcac-id and no node-id) and refuses
+// a root subject with an icac-id, a fabric id of 0 or CATs — the refusals
+// chip (:1131, ChipDN::GetCertType :607-689) and matter.js (Rcac.ts:69-71,
+// :74-76, :84-86) share. Differences: the self-signed test compares the
+// subject's and issuer's RCAC-IDs, where chip compares the whole subject and
+// issuer DN (:1133); a root subject with a firmware-signing-id is admitted,
+// as matter.js admits it, where chip's certificate-type test refuses it; and
+// the key usage needs keyCertSign only, as chip (:1143), where matter.js's
+// Rcac.ts (:100-105) refuses a key usage other than 0x0060 or 0x0061. An
+// extendedKeyUsage extension is refused, as matter.js's Rcac.ts (:107-110)
+// refuses it, where chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads
+// none (decision 539). The previous "PathLen must be present AND > 0" guards
+// were stricter than chip and rejected the chip-tool / openssl commissioner
+// default RCAC (Path­LenConstraint absent), breaking commissioning at
+// SendTrustedRootCert with `BasicConstraints PathLenConstraint absent on
+// RCAC`. Returns [ErrInvalidRCAC] (wrapping a descriptive message) when any
+// check fails.
 func ValidateRCAC(c *Certificate) error {
 	if !c.IsRoot() {
 		return fmt.Errorf("%w: cert is not a Root CA", ErrInvalidRCAC)
@@ -134,9 +137,9 @@ func ValidateRCAC(c *Certificate) error {
 	}
 	// A root subject carries no icac-id, no fabric id of 0 and no CATs:
 	// the refusals chip's certificate-type test (CHIPCert.cpp:1131,
-	// ChipDN::GetCertType :606-687) and matter.js's Rcac.ts (:69-71,
-	// :74-76, :84-86) share (R2-C2-par-0150, decision 516). A
-	// firmware-signing-id stays admitted, as matter.js admits it.
+	// ChipDN::GetCertType :607-689, at 043d5633) and matter.js's Rcac.ts
+	// (:69-71, :74-76, :84-86, at effbe2151) share (R2-C2-par-0150,
+	// decision 516). A firmware-signing-id stays admitted, as matter.js admits it.
 	if c.Subject.HasICACID {
 		return fmt.Errorf("%w: root subject carries a matter-icac-id", ErrInvalidRCAC)
 	}
@@ -199,7 +202,8 @@ func ValidateRCAC(c *Certificate) error {
 		return fmt.Errorf("%w: extendedKeyUsage present on a root", ErrInvalidRCAC)
 	}
 	// BasicConstraints PathLenConstraint, when present, must be ≤ 1
-	// (Matter restricts depth to at most one ICAC per §6.5.2.3).
+	// (an operational chain has at most one ICAC below its root; the field is
+	// Core §6.5.11.1's).
 	// chip CHIPCert.cpp:1138-1141 ONLY checks the upper bound and ONLY
 	// when the constraint is present — an RCAC without an explicit
 	// PathLenConstraint (chip-tool / openssl default) is accepted.
@@ -278,7 +282,7 @@ func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 // NewVerifierFromCertificate is [NewVerifierFromRCAC] on a decoded root
 // certificate: its public key, its subject key identifier, and its
 // matter-fabric-id when it carries one, which every NOC the verifier
-// accepts must then match (matter.js Noc.ts:119-128 at db91886c,
+// accepts must then match (matter.js Noc.ts:119-128 at effbe2151,
 // rootFabricId), and its matter-rcac-id, which the issuer of an ICAC must
 // name (Icac.ts:110-117 at effbe2151).
 func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
@@ -539,7 +543,7 @@ func checkNOCShape(c *Certificate) error {
 	}
 	// The DN limits after the CAT rules: a NOC with four CATs is "too many
 	// CATs" (matter.js validateFields at decode, Noc.ts), not "too many
-	// RDNs" (generalVerify, OperationalBase.ts:92-97 at db91886c).
+	// RDNs" (generalVerify, OperationalBase.ts:91-97 at effbe2151).
 	if err := checkDNLimits(c, "NOC"); err != nil {
 		return err
 	}
@@ -645,10 +649,10 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 // commissioner's (an RTC-less board before its first NTP sync, or a
 // controller that mints the NOC with NotBefore = its own now) must not
 // refuse AddNOC and every later CASE until the clock catches up. The
-// spec's answer is Last-Known-Good-Time (§11.18.5); until that exists the
+// spec's answer is Last-Known-Good-Time (§3.5.6.1); until that exists the
 // gold standard's behaviour is the one to mirror. NotBefore / NotAfter
 // are Matter-epoch seconds (offsets from 2000-01-01T00:00:00Z per
-// §6.5.1.5).
+// §6.5.7).
 func matterTimeRepresentable(matterSecs uint64) bool {
 	const epoch = uint64(matterEpochUTCSeconds)
 	return matterSecs <= ^uint64(0)-epoch

@@ -278,8 +278,8 @@ func TestValveAutoCloseTimeChip(t *testing.T) {
 // TestValveTimeSyncTakesTheNodesTime: a TS valve without a time leaves
 // AutoCloseTime null, as connectedhomeip's SetAutoCloseTime does while
 // the node's TimeSynchronization has no time
-// (ValveConfigurationAndControlCluster.cpp:391-400, CodegenIntegration.cpp:
-// 46-58 at 6170af84); AttachMatterTime is its one input of the time, and
+// (ValveConfigurationAndControlCluster.cpp:391-400, valve-configuration-and-control-server/CodegenIntegration.cpp:
+// 46-58 at 043d5633); AttachMatterTime is its one input of the time, and
 // a nil attach changes nothing.
 func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 	t.Parallel()

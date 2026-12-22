@@ -37,13 +37,13 @@ import (
 //
 // This file ports parts of matter.js
 // packages/node/src/behaviors/ota-software-update-provider/
-// OtaSoftwareUpdateProviderServer.ts at db91886c (OP below). What matter.js
+// OtaSoftwareUpdateProviderServer.ts at effbe2151 (OP below). What matter.js
 // decides in its SoftwareUpdateManager — which query is admitted, whether
 // an apply proceeds, what a status moves — is the [OTAUpdateManager]'s
 // ([OTAProviderConfig].Manager, by default [NewOTAStandaloneManager]); the
 // host's ports are the image catalogue ([OTAImageSource],
-// checkUpdateAvailable, OP:395-414) and the user's consent ([OTAConsent],
-// requestUserConsentForUpdate, OP:382-393). The DCL lookups and the
+// checkUpdateAvailable, OP:402-421) and the user's consent ([OTAConsent],
+// requestUserConsentForUpdate, OP:389-400). The DCL lookups and the
 // peer's BasicInformation validation of SoftwareUpdateManager.updateExistsFor
 // are the image source's to do, or not.
 type OTAProvider struct {
@@ -82,7 +82,7 @@ type OTAPeer struct {
 }
 
 // OTAImage is the update an [OTAImageSource] offers: matter.js
-// OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:95-102).
+// OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:161-168 at effbe2151).
 type OTAImage struct {
 	// FileDesignator names the image in the provider's "ota" storage scope
 	// — matter.js names it `ota/${filename}` (SoftwareUpdateManager.ts:711)
@@ -93,26 +93,26 @@ type OTAImage struct {
 	SoftwareVersion       uint32
 	SoftwareVersionString string
 	// HTTPSURI is offered to a requestor that does not support BDX
-	// synchronous download but HTTPS (OP:233-244); empty offers none.
+	// synchronous download but HTTPS (OP:234-245); empty offers none.
 	HTTPSURI string
 	// ConsentRequired asks the user's consent before the update: the
 	// provider asks [OTAConsent] when the requestor cannot consent itself
-	// (OP:199-231), and tells the requestor it is needed only when it
-	// delegates the consent to it (OP:312).
+	// (OP:200-232), and tells the requestor it is needed only when it
+	// delegates the consent to it (OP:319).
 	// false states that the consent exists, as SoftwareUpdateManager does
 	// for a peer it holds one for.
 	ConsentRequired bool
 	// MetadataForRequestor is passed back in the QueryImageResponse
-	// (OP:313); at most 512 bytes.
+	// (OP:320); at most 512 bytes.
 	MetadataForRequestor []byte
 }
 
 // OTAImageSource is the host's image catalogue: matter.js's
-// checkUpdateAvailable extension point (OP:395-414) and the blob storage
-// behind the "ota" scope (SoftwareUpdateManager.storage, OP:92-97).
+// checkUpdateAvailable extension point (OP:402-421) and the blob storage
+// behind the "ota" scope (SoftwareUpdateManager.storage, OP:93-98).
 type OTAImageSource interface {
 	// QueryImage returns the image for the requestor's vendor, product and
-	// version — false when there is none (NotAvailable, OP:173-178).
+	// version — false when there is none (NotAvailable, OP:174-179).
 	QueryImage(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest) (OTAImage, bool, error)
 	// Open returns the bytes of an image QueryImage offered, named by its
 	// FileDesignator text; an error wrapping fs.ErrNotExist is answered
@@ -121,7 +121,7 @@ type OTAImageSource interface {
 	Open(ctx context.Context, file string) (bdx.Blob, error)
 }
 
-// OTAConsentState is matter.js OtaSoftwareUpdateConsentState (OP:43-48).
+// OTAConsentState is matter.js OtaSoftwareUpdateConsentState (OP:44-49).
 type OTAConsentState uint8
 
 // The consent states.
@@ -134,9 +134,9 @@ const (
 
 // OTAConsent asks the user's consent for an update the requestor cannot
 // consent to itself: matter.js's requestUserConsentForUpdate extension
-// point (OP:382-393). The delay is how long a requestor told
+// point (OP:389-400). The delay is how long a requestor told
 // Obtaining waits before it asks again; zero is matter.js's 120 s
-// (OP:205). A nil OTAConsent answers Unknown, which declines (OP:392).
+// (OP:206). A nil OTAConsent answers Unknown, which declines (OP:399).
 type OTAConsent interface {
 	RequestConsent(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest, img OTAImage) (OTAConsentState, time.Duration, error)
 }
@@ -212,14 +212,14 @@ type OTAProviderConfig struct {
 	// (State.delegateConsentToRequestor, default false).
 	DelegateConsentToRequestor bool
 	// BDX is the node's BDX responder the images are served through
-	// (matter.js BdxProtocol, OP:254-296); nil offers no BDX download.
+	// (matter.js BdxProtocol, OP:255-303); nil offers no BDX download.
 	BDX *bdx.Responder
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers the default manager offers (bdxTransferOptionsFor
 	// maxBlockSize, SoftwareUpdateManager.ts:1530-1536 at effbe2151).
 	BDXMaxBlockSize uint16
 	// NodeID returns this node's id on a fabric, which the BDX URI names
-	// (OP:300: the session's associatedFabric.rootNodeId); mandatory with
+	// (OP:307: the session's associatedFabric.rootNodeId); mandatory with
 	// BDX.
 	NodeID func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
 	// OnAttemptStatus observes the requestors' update statuses, whichever
@@ -248,26 +248,26 @@ type OTAProviderConfig struct {
 
 // The constants of the provider.
 const (
-	// otaMaxDelayedActionTime caps DelayedActionTime (OP:34-39,
+	// otaMaxDelayedActionTime caps DelayedActionTime (OP:35-40,
 	// MAX_DELAYED_ACTION_TIME = 86_400 s).
 	otaMaxDelayedActionTime = 86_400
-	// otaUpdateTokenLength is OTA_UPDATE_TOKEN_LENGTH_BYTES (OP:41).
+	// otaUpdateTokenLength is OTA_UPDATE_TOKEN_LENGTH_BYTES (OP:42).
 	otaUpdateTokenLength = 32
 	// otaBusyRetry is the Busy answer's DelayedActionTime of a query the
-	// manager does not admit (OP:192: Seconds.of(Minutes(2))) and the
-	// Discontinue answer's (OP:356).
+	// manager does not admit (OP:193: Seconds.of(Minutes(2))) and the
+	// Discontinue answer's (OP:363).
 	otaBusyRetry = 2 * time.Minute
 	// otaBdxBusyRetry is the Busy answer when BDX could not be enabled
-	// (OP:267: Minutes(5)).
+	// (OP:271: Minutes(5)).
 	otaBdxBusyRetry = 5 * time.Minute
 	// otaConsentRetry is the default delay of an Obtaining consent
-	// (OP:205: Seconds(120)).
+	// (OP:206: Seconds(120)).
 	otaConsentRetry = 120 * time.Second
 	// otaProgressTimeout makes an update attempt stale: matter.js
 	// OTA_PROGRESS_TIMEOUT (OtaProgress.ts:14 at effbe2151, Minutes(15),
 	// read at OtaUpdateAttempts.ts:109).
 	otaProgressTimeout = 15 * time.Minute
-	// otaBdxMessageTimeout is the image transfer's idle timeout (OP:259:
+	// otaBdxMessageTimeout is the image transfer's idle timeout (OP:262:
 	// Minutes(5)).
 	otaBdxMessageTimeout = 5 * time.Minute
 	// otaScope is the storage scope the images are served under
@@ -460,7 +460,7 @@ func (p *OTAProvider) signalQuery(peer OTAPeer, req provdef.QueryImageRequest, r
 // answerQuery answers the query; the offer is recorded after the last wait
 // on a host port, so nothing changes the decision before the answer goes.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:161-315 at db91886c
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:162-322 at effbe2151
 // (#answerQuery).
 //
 // why receives the reason of the answer (the diagreport Reason… names)
@@ -473,21 +473,21 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 	}
 	if !ok {
 		why.why = "no-image"
-		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil // OP:173-178
+		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil // OP:174-179
 	}
 	if fd := img.FileDesignator; len(fd) == 0 || fd.Text() != string(fd) || slices.Contains(fd, '/') {
 		return provdef.QueryImageResponse{}, fmt.Errorf("core: OTA image designator %q is not a plain file name", fd.Text())
 	}
-	if !p.mgr.AdmitQuery(ctx, peer, sessionID, req.SoftwareVersion) { // OP:188-194
+	if !p.mgr.AdmitQuery(ctx, peer, sessionID, req.SoftwareVersion) { // OP:189-195
 		why.why = "transfer-running"
 		return provdef.QueryImageResponse{Status: provdef.StatusBusy, DelayedActionTime: seconds(otaBusyRetry)}, nil
 	}
-	token := make([]byte, otaUpdateTokenLength) // OP:196-197
+	token := make([]byte, otaUpdateTokenLength) // OP:197-198
 	if _, err := io.ReadFull(p.cfg.Rand, token); err != nil {
 		return provdef.QueryImageResponse{}, err
 	}
 
-	// OP:199-231: a requestor that may obtain the consent itself gets the
+	// OP:200-232: a requestor that may obtain the consent itself gets the
 	// update without asking; else a required consent is asked for.
 	delegated := img.ConsentRequired && p.mgr.MayDelegateConsentTo(ctx, peer, req)
 	if img.ConsentRequired && !delegated {
@@ -496,7 +496,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 		}
 	}
 
-	// OP:233-244: BDX synchronous preferred, HTTPS when that is all the
+	// OP:234-245: BDX synchronous preferred, HTTPS when that is all the
 	// requestor supports and the image has a URI.
 	viaBDX := p.cfg.BDX != nil && slices.Contains(req.ProtocolsSupported, provdef.DownloadProtocolBdxSynchronous)
 	httpsURI := ""
@@ -508,11 +508,11 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 		return provdef.QueryImageResponse{Status: provdef.StatusDownloadProtocolNotSupported}, nil
 	}
 
-	if !p.mgr.OfferUpdate(ctx, attempt, token, img.SoftwareVersion) { // OP:246-248
+	if !p.mgr.OfferUpdate(ctx, attempt, token, img.SoftwareVersion) { // OP:247-249
 		why.why = "offer-refused"
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
 	}
-	p.reportStatus(ctx, attempt, OTAUpdateQuerying) // OP:249
+	p.reportStatus(ctx, attempt, OTAUpdateQuerying) // OP:250
 
 	imageURI := httpsURI
 	if viaBDX {
@@ -532,7 +532,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 		return provdef.QueryImageResponse{Status: provdef.StatusNotAvailable}, nil
 	}
 
-	// OP:305-314.
+	// OP:312-321.
 	why.why = "offered"
 	if delegated {
 		why.why = "consent-delegated" // diagreport.ReasonConsentDelegated
@@ -548,7 +548,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 	}
 	if delegated {
 		yes := true
-		resp.UserConsentNeeded = &yes // OP:312: only a delegated consent is the requestor's to obtain
+		resp.UserConsentNeeded = &yes // OP:319: only a delegated consent is the requestor's to obtain
 	}
 	if len(img.MetadataForRequestor) > 0 {
 		md := slices.Clone(img.MetadataForRequestor)
@@ -653,13 +653,13 @@ func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, 
 			return
 		}
 		// A failed download is retried on a fresh session, so the listener
-		// stays until the attempt ends (OP:277-283); a transfer in flight
+		// stays until the attempt ends (OP:281-287); a transfer in flight
 		// keeps the attempt alive.
 		p.reportStatus(armed, attempt, OTAUpdateDownloading)
 		s.OnProgress(func(context.Context, uint64, *uint64) { attempt.Touch() })
 		s.OnFinished(func(context.Context, uint64) { p.reportStatus(armed, attempt, OTAUpdateWaitForApply) })
 		s.OnCancelled(func(context.Context) { p.reportStatus(armed, attempt, OTAUpdateCancelled) })
-		// OP:284-293: the closed transfer cancels an attempt not yet
+		// OP:288-297: the closed transfer cancels an attempt not yet
 		// settled; the check and the report are one step of the manager.
 		s.OnClosed(func(context.Context) {
 			p.reportStatus(armed, attempt, OTAUpdateCancelled,
@@ -744,7 +744,7 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 	}
 	attempt := p.mgr.AttemptFor(ctx, peer, req.UpdateToken)
 	if p.cfg.BDX != nil {
-		// OP:334-344: a transfer not known as completed is forced closed. A
+		// OP:341-351: a transfer not known as completed is forced closed. A
 		// completed transfer is known: its final BlockAckEof finished it —
 		// WaitForApply — at its arrival, before the receive path took the
 		// ApplyUpdateRequest sent after it.
@@ -756,13 +756,13 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		p.scopeMu.Unlock()
 	}
 	delay := p.cfg.ApplyDelay
-	// OP:346-351: whole seconds rounded up, at most a day.
+	// OP:353-358: whole seconds rounded up, at most a day.
 	delayed := min(*seconds(delay), otaMaxDelayedActionTime)
 	version := req.NewVersion
 	if version == 0 && attempt != nil {
 		version, _ = attempt.Version()
 	}
-	if !p.mgr.ApplyUpdate(ctx, peer, req.UpdateToken, req.NewVersion, time.Duration(delayed)*time.Second) { // OP:352-358
+	if !p.mgr.ApplyUpdate(ctx, peer, req.UpdateToken, req.NewVersion, time.Duration(delayed)*time.Second) { // OP:359-365
 		resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionDiscontinue, DelayedActionTime: *seconds(otaBusyRetry)}
 		// The signal before the status: the status ends the attempt's
 		// record, which then holds the refusal's reason.

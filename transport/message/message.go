@@ -88,7 +88,7 @@ type Header struct {
 	HasExtension bool
 
 	// MessageExtension carries the Message Extensions block (Core Spec
-	// §4.4.1.8) when HasExtension is set. The block is reserved in Matter
+	// §4.4.1.7) when HasExtension is set. The block is reserved in Matter
 	// 1.x, but it is part of the message header and therefore part of the
 	// AEAD additional authenticated data ([Header.AAD] feeds the AAD in
 	// channel.Session.Decrypt), so it MUST round-trip through encode/decode
@@ -98,8 +98,8 @@ type Header struct {
 	// Raw holds the exact on-the-wire header bytes UnmarshalHeader
 	// consumed. It is the AEAD additional authenticated data: matter.js
 	// authenticates the raw received header, not a re-encoded copy
-	// (packages/protocol/src/protocol/ExchangeManager.ts:196-197 —
-	// aad = bytes.slice(0, len - applicationPayload.length)), so a
+	// (packages/protocol/src/protocol/ExchangeManager.ts:295-296 at
+	// effbe2151: the datagram less the application payload), so a
 	// reserved wire bit that does not round-trip through the encoder cannot
 	// break authentication. Nil for headers built in memory; [Header.AAD]
 	// falls back to the encoder of [Header.MarshalPacket] in that case.
@@ -134,17 +134,15 @@ var (
 	// whose DSIZ names a destination group id. Mirrors matter.js
 	// packages/protocol/src/codec/MessageCodec.ts:233-235 at effbe2151
 	// ("Unicast session cannot have destination group
-	// id.") and chip src/transport/raw/MessageHeader.cpp:209-212
-	// (kDestinationGroupIdPresent outside a group session).
+	// id.") and chip src/transport/raw/MessageHeader.cpp:212-217
+	// at 043d5633 (kDestinationGroupIdPresent outside a group session).
 	ErrUnicastGroupDestination = errors.New("message: unicast session cannot have a destination group id")
 
 	// ErrGroupSessionHeader is returned for a group session type without
 	// a destination group id — none, or a destination node id, which is
 	// MCSP — or without a source node id. Mirrors matter.js
-	// MessageCodec.ts:242-249 at effbe2151 ("Group session must have
-	// destination group id." — "A group session message to a destination
-	// node is MCSP, which the CHIP SDK does not process either" — /
-	// "Group session must have source node id."); chip's SessionManager
+	// MessageCodec.ts:242-250 at effbe2151, whose comment names MCSP as
+	// what the CHIP SDK leaves out too; chip's SessionManager
 	// leaves an MCSP message unprocessed (src/transport/SessionManager.cpp:1289-1297
 	// at 043d5633). Until the db021da0 pin lift a destination node id was
 	// accepted here.
@@ -256,7 +254,7 @@ func (h Header) SecurityFlags() uint8 {
 }
 
 // NonceSecurityFlags returns the Security Flags byte that feeds the AEAD
-// nonce (Core Spec §4.7.1.1: nonce[0] is the Security Flags byte as
+// nonce (Core Spec §4.8.1.1: nonce[0] is the Security Flags byte as
 // received). For a header decoded off the wire that is the exact byte
 // the peer sent, reserved bits included — the peer built its nonce from
 // that byte, and re-deriving it from the typed fields would zero bits
@@ -480,7 +478,7 @@ func UnmarshalHeader(buf []byte) (Header, int, error) {
 	return h, pos, nil
 }
 
-// Exchange Flags bit layout (Core Spec §4.4.2.1).
+// Exchange Flags bit layout (Core Spec §4.4.3.1).
 //
 //	Bit 7-5: reserved
 //	Bit 4:   V — Vendor (VID present)
@@ -510,7 +508,7 @@ type ProtocolHeader struct {
 	AckCounter    datatype.MessageCounter // valid when HasAck
 
 	// SecuredExtension carries the Secured Extensions block (Core Spec
-	// §4.4.2.1) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
+	// §4.4.3.7) when HasSecuredExt is set. Reserved in Matter 1.x; it sits
 	// inside the encrypted payload between the protocol header and the
 	// application payload, so it must be consumed to locate the payload.
 	SecuredExtension []byte

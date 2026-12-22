@@ -60,7 +60,7 @@ type scheduleRules struct {
 	st             setpointState
 	// presets are the presets a preset handle names: the writing peer's
 	// own pending Presets, else the stored ones — matter.js's presets
-	// getter (ThermostatServer.ts:3188-3214 at db91886c), which consults
+	// getter (ThermostatServer.ts:3169-3195 at effbe2151), which consults
 	// AtomicWriteHandler.pendingValueForAttributeAndPeer
 	// (AtomicWriteHandler.ts:433-458: another peer's staged value is never
 	// seen, :449-452). Without PRES no handle is present.
@@ -149,9 +149,9 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 			return nil, err
 		}
 		sc.BuiltIn = builtIn
-		// The schedule type of the SystemMode (:2750-2756): a mode no type
+		// The schedule type of the SystemMode (:2723-2728): a mode no type
 		// names — ScheduleTypes holds only Auto, Heat and Cool
-		// (#assertScheduleTypes, :2666-2687) — is CONSTRAINT_ERROR; a type
+		// (#assertScheduleTypes, :2639-2661) — is CONSTRAINT_ERROR; a type
 		// of NumberOfSchedules 0 passes and is exhausted by the count below.
 		typ, ok := r.scheduleType(sc.SystemMode)
 		if !ok {
@@ -185,7 +185,7 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 		}
 		pending = append(pending, sc)
 	}
-	// The count limits, after every schedule (:2793-2806).
+	// The count limits, after every schedule (:2766-2779).
 	if len(pending) > r.maxSchedules {
 		return nil, exhausted("%d schedules exceed NumberOfSchedules %d", len(pending), r.maxSchedules)
 	}
@@ -548,12 +548,12 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.Sc
 }
 
 // presetsInUseBySchedules is the schedules half of matter.js
-// #validatePresetCommit (ThermostatServer.ts:2016-2064; its schedules half :2032-2049 at effbe2151): with
-// MSCH, a preset the new list drops that a schedule or a schedule
-// transition of schedules names is INVALID_IN_STATE. schedules are the
-// ones of the change's own transaction: the Schedules the same commit
-// staged when they passed, the stored ones otherwise (:2043 reads
-// persistedSchedules).
+// #validatePresetCommit (ThermostatServer.ts:2016-2064, its schedules half
+// :2032-2049, at effbe2151): with MSCH, a preset the new list drops that a
+// schedule or a schedule transition of schedules names is INVALID_IN_STATE.
+// schedules are the ones of the change's own transaction: the Schedules the
+// same commit staged when they passed, the stored ones otherwise (:2035
+// reads persistedSchedules).
 func (s *ThermostatServer) presetsInUseBySchedules(old, next []tdef.PresetStruct, schedules []tdef.ScheduleStruct) error {
 	if s.features&tdef.FeatureMatterScheduleConfiguration == 0 {
 		return nil

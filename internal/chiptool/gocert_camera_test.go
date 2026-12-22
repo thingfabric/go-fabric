@@ -34,7 +34,7 @@ import (
 // harness, one WebRTC session end to end, the SDP over TCP. The Go
 // controller with the camera service (controller/camera) is the DUT — the
 // WebRtcTransportRequestor and the stream manager — and chip-camera-app,
-// built at 6170af84, the TH_SERVER, as matter.js's TC-WEBRTCR cases place
+// built at 043d5633, the TH_SERVER, as matter.js's TC-WEBRTCR cases place
 // them (support/chip-testing/test/cert/tc-webrtcr-support.ts:139-145 at
 // effbe2151). It is no matter.js case file: matter.js's WEBRTCR files drive
 // chip's prompt-driven Python scripts, which stay the harness's follow-up
@@ -79,8 +79,8 @@ var cameraGoFingerprint = "sha-256 " + strings.TrimSuffix(strings.Repeat("5A:", 
 // at 0bd06f2) with the fields chip-camera-app requires of every SDP —
 // a=fingerprint beside the ICE credentials (ValidateSdpFields,
 // examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:66-104
-// at 6170af84) — and the a=mid, a=setup and a=rtcp-mux lines a WebRTC
-// offer carries for libdatachannel to answer it (:500-513 takes the video section's mid).
+// at 043d5633) — and the a=mid, a=setup and a=rtcp-mux lines a WebRTC
+// offer carries for libdatachannel to answer it (:577-589 takes the video section's mid).
 var cameraGoOffer = strings.Join([]string{
 	"v=0",
 	"o=- 1 1 IN IP4 127.0.0.1",

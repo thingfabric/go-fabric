@@ -21,13 +21,14 @@ import (
 // peer's operational certificate is scoped to a different fabric than
 // the one the responder selected for this exchange — its NOC subject
 // fabric-id does not equal [Identity.FabricID]. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:304-306
-// (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
+// packages/protocol/src/session/case/CaseServer.ts:313-315 at
+// effbe2151 (`if (fabric.fabricId !== peerFabricId) throw new
+// UnexpectedDataError`).
 var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match responder fabric")
 
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
 // `IPK || responderRandom || responderEphPubKey || SHA256(sigma1)`
-// (Matter Core §4.13.2.5 / §4.14.2.3). Without the IPK prefix the
+// (Matter Core §4.14.2.6 / §4.14.2.3). Without the IPK prefix the
 // responder derives a different S2K than the initiator and Apple
 // surfaces SecureChannel/INVALID_PARAMETER on Sigma2.
 func sigma2Salt(ipk, responderRandom, responderEphPub, sigma1Bytes []byte) []byte {
@@ -71,9 +72,9 @@ func sessionKeysSalt(ipk, sigma1Bytes, sigma2Bytes, sigma3Bytes []byte) []byte {
 }
 
 // nonceForTBE returns the 13-byte AES-CCM nonce used to encrypt
-// TBE2 / TBE3. Per Matter Core Spec §4.13.2.3 the nonces are
-// hard-coded constants — the transcript binding rides in the AAD,
-// not the nonce.
+// TBE2 / TBE3. Per Matter Core Spec §4.14.2.3 the nonces are
+// hard-coded constants — the transcript binding rides in the key's salt,
+// not in the nonce or the AAD.
 func nonceForTBE(label string) []byte {
 	n := make([]byte, aesccm.NonceSize)
 	copy(n, label)
@@ -104,7 +105,7 @@ type ResumptionRecord struct {
 	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the peer's operational NodeID from the original
 	// session. It feeds the AES-CCM nonce of the resumed session
-	// (Matter §4.5.1.4 builds the nonce from the source NodeID);
+	// (Matter §4.8.1.1 builds the nonce from the source NodeID);
 	// leaving it zero makes every inbound decrypt fail.
 	PeerNodeID datatype.NodeID
 	// PeerCATs carries the CASE Authenticated Tags from the peer's NOC
@@ -211,13 +212,13 @@ type Established struct {
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
 	// resumption record for a resume. The Matter AES-CCM nonce per
-	// §4.5.1.4 is `securityFlags || messageCounter || sourceNodeID` and
+	// §4.8.1.1 is `securityFlags || messageCounter || sourceNodeID` and
 	// the peer's outbound nonce uses ITS OWN NodeID, so the peer's
 	// packets verify only with PeerNodeID in
 	// [channel.Config.PeerNodeID]. PeerCATs is nil when the NOC carried
 	// none; CASE callers route it into [channel.Config.PeerCATs] so the
 	// IM dispatcher's ACL gate can match CAT-bearing ACEs (Matter
-	// §9.10.5.6).
+	// §9.10.5.7).
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
@@ -325,7 +326,8 @@ type Responder struct {
 	peerCATs      []uint32           // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
-	// retransmission backoff to the peer (matter.js MRP.ts:129).
+	// retransmission backoff to the peer (matter.js MRP.ts:162-190 at
+	// effbe2151).
 	peerSessionParams *sessionparams.Parameters
 	sigma2            Sigma2
 	sigma2Bytes       []byte // full Sigma2 wire bytes; reused for S3K + final salts
@@ -373,7 +375,7 @@ type ResumeInfo struct {
 // Sigma1 (tag 5) and whether the initiator supplied any. Session-open
 // callers copy them onto the operational entry so the retransmission
 // backoff honours the peer's advertised idle/active intervals
-// (matter.js MRP.ts:129 retransmissionIntervalOf).
+// (matter.js MRP.ts:162-190 at effbe2151, retransmissionIntervalOf).
 func (r *Responder) PeerSessionParameters() (sessionparams.Parameters, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -463,8 +465,8 @@ func (r *Responder) SessionID() datatype.SessionID {
 // verified) and carried a valid ephemeral key — so a Sigma1 that starts
 // no handshake stakes nothing (review II, R2-P3-dr-dev-08): matter.js
 // takes the id after the destination check and the key agreement
-// (packages/protocol/src/session/case/CaseServer.ts:237, :264 at
-// db91886c) and, resuming, after the resume MIC decrypted (:163-175).
+// (packages/protocol/src/session/case/CaseServer.ts:246, :251, :274 at
+// effbe2151) and, resuming, after the resume MIC decrypted (:170-184).
 //
 // matter.js takes the responder session id inside each Sigma1
 // handling (packages/protocol/src/session/case/CaseServer.ts:274
@@ -559,7 +561,7 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 
 // ProcessSigma1 consumes the initiator's Sigma1 bytes and produces the
 // reply: Sigma2, or Sigma2_Resume on the resumption fast path.
-// It first attempts the Sigma2_Resume fast path (Matter §4.13.2.4)
+// It first attempts the Sigma2_Resume fast path (Matter §4.14.2.3)
 // when Sigma1 carries resumptionId + initiatorResumeMic AND a
 // ResumptionStore is wired; on any miss or MIC failure it falls
 // through to Full Sigma automatically.
@@ -581,8 +583,8 @@ func (r *Responder) SetIdentityResolver(resolver IdentityResolver) {
 // unreachable` ~16 s later. The cache holds while the handshake is in
 // progress ([Responder.processSigma1Locked]) and is this module's own:
 // matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:104-148 at
-// db91886c); its exchange layer acknowledges a duplicate
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at
+// effbe2151); its exchange layer acknowledges a duplicate
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 // retransmission it sends in the acknowledgement's place is for BDX
 // alone, :593-596), and answers a message whose id the pending reply
@@ -688,7 +690,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// with empty plaintext is deterministic under a fixed key+nonce.
 	// matter.js CaseServer.ts line 153.
 	if !verifyResumeMIC(peerResumeKey, sigma1.InitiatorResumeMIC, nonceResume1MIC) {
-		// Bad MIC → fall through to Full Sigma per spec §4.13.2.4.
+		// Bad MIC → fall through to Full Sigma per spec §4.14.2.3.
 		return Sigma1ProcessResult{}, false, nil
 	}
 
@@ -809,7 +811,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// `caseAuthenticatedTags`, then persists the fresh resumption id
 	// (`:214`). Without these the
 	// resumed session registers with peerNodeID=0 (every inbound
-	// AES-CCM verify fails, Matter §4.5.1.4 nonce) and peerSessionID=0
+	// AES-CCM verify fails, Matter §4.8.1.1 nonce) and peerSessionID=0
 	// (every outbound reply stamps a session id the initiator never
 	// allocated) — a dead session until the controller gives up on
 	// resumption and re-runs Full Sigma.
@@ -926,10 +928,10 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// any more (review II, R2-P4-fr-sec-01). matter.js never sends the
 	// first Sigma2 again: on the handshake's live exchange the message
 	// is a duplicate or a flow error (MessageExchange.ts:514-524,
-	// :534-547 at db91886c), and once that exchange is gone
+	// :534-547 at effbe2151), and once that exchange is gone
 	// (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
-	// :104-148, :234, :239). Apple Home opens new CASE sessions on the
+	// :104-143, :243, :249). Apple Home opens new CASE sessions on the
 	// SAME ExchangeID after CommissioningComplete (the iCloud Hub
 	// Companion fabric grafts onto the existing exchange).
 	//
@@ -1226,8 +1228,8 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	// not that its subject fabric-id equals the fabric we signed Sigma2
 	// under. matter.js compares the two and rejects a mismatch BEFORE the
 	// transcript signature check. Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:303-305 (the
-	// comparison) and :317 (verifyEcdsa after it).
+	// packages/protocol/src/session/case/CaseServer.ts:313-315 at
+	// effbe2151 (the comparison) and :317 (verifyEcdsa after it).
 	if peer.FabricID != r.identity.FabricID {
 		return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
 			ErrFabricIDMismatch, peer.FabricID, r.identity.FabricID)
@@ -1259,7 +1261,7 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	// The peer is authenticated and the keys are derived; its subject
 	// becomes the session's, last, so a failed derivation leaves none. The
 	// NodeID rides into the secure channel's AES-CCM nonce (Matter
-	// §4.5.1.4). The tag set is replaced, never merged: a peer whose NOC
+	// §4.8.1.1). The tag set is replaced, never merged: a peer whose NOC
 	// carries no CATs ends up with none, otherwise it would inherit every
 	// CAT-scoped ACE written for whoever held this responder before it.
 	r.peerNodeID = peer.NodeID

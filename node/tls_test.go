@@ -41,7 +41,7 @@ func (pushPort) AllocatePushTransport(context.Context, uint16, datatype.FabricIn
 	return nil
 }
 func (pushPort) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (pushPort) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (pushPort) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 

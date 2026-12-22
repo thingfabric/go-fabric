@@ -29,9 +29,9 @@ import (
 // [OTAUpdateAttempts] it came from, which its owner, the [OTAUpdateManager],
 // calls under its own lock. The provider holds the attempt of its query and
 // calls only Touch, OnEnd and the getters, as matter.js's provider does
-// (OtaSoftwareUpdateProviderServer.ts:281, :286-289, :296 at db91886c); a
-// small lock of the attempt's own keeps those calls, which arrive on BDX
-// goroutines, from racing the owner's.
+// (OtaSoftwareUpdateProviderServer.ts:285, :288-297, :300-303 at
+// effbe2151); a small lock of the attempt's own keeps those calls, which
+// arrive on BDX goroutines, from racing the owner's.
 //
 // An attempt comes from [OTAUpdateAttempts.Begin]. The zero value is an
 // attempt of no requestor that never begins: its getters answer zero
@@ -260,8 +260,10 @@ type OTAUpdateAttempts struct {
 	clock    clock.Clock
 	attempts []*OTAUpdateAttempt
 	// ended are the attempts a rule ended (EndAttempt) that the owner
-	// has not taken yet (TakeEnded).
-	ended []*OTAUpdateAttempt
+	// has not taken yet (TakeEnded); none are kept with keepsNone, for an
+	// owner without a queue to reset.
+	ended     []*OTAUpdateAttempt
+	keepsNone bool
 }
 
 // OTAUpdateAttemptsConfig is an [OTAUpdateAttempts] set's configuration.
@@ -405,7 +407,9 @@ func (s *OTAUpdateAttempts) EndAttempt(a *OTAUpdateAttempt) {
 		return
 	}
 	a.end()
-	s.ended = append(s.ended, a)
+	if !s.keepsNone {
+		s.ended = append(s.ended, a)
+	}
 }
 
 // TakeEnded returns the attempts the rules ended since the last call, in

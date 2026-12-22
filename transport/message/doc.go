@@ -7,7 +7,7 @@
 // A Matter wire frame is structured as:
 //
 //	+------------------+
-//	| Message Header   | 8–18 bytes (variable per Source / Dest flags)
+//	| Message Header   | 8–24 bytes (variable per Source / Dest flags)
 //	|   - Flags (1B)   |
 //	|   - Session ID   | 2B
 //	|   - SecFlags     | 1B

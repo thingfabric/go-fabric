@@ -7,7 +7,8 @@ package bridge
 // resetPaseFailures, and paseMaxErrors. Lives in package bridge (not
 // bridge_test) so it can call the unexported counter methods directly
 // instead of driving them indirectly through dispatchSecureChannel.
-// Mirrors matter.js PaseServer.ts PASE_COMMISSIONING_MAX_ERRORS — see
+// Mirrors matter.js DeviceCommissioner.ts:44, :181-199 at effbe2151
+// (MAX_FAILED_COMMISSIONING_ATTEMPTS, #countFailedAttempt) — see
 // securechannel.go's recordFailedAttempt doc comment for the full citation.
 
 import (

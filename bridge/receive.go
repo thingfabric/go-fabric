@@ -35,7 +35,7 @@ import (
 var (
 	// ErrUnknownProtocol is logged when ProtocolHeader.ProtocolID is
 	// neither [im.InteractionModelProtocolID] nor
-	// [mrp.SecureChannelProtocolID]. Per Matter §4.10 the bridge
+	// [mrp.SecureChannelProtocolID]. Per Matter §4.10.4 the bridge
 	// silently drops these.
 	ErrUnknownProtocol = errors.New("bridge: unknown protocol id")
 	// ErrUnsupportedOpcode is logged when an IM datagram carries an
@@ -44,7 +44,7 @@ var (
 	ErrUnsupportedOpcode = errors.New("bridge: unsupported IM opcode")
 	// ErrSessionMissing is logged when an encrypted datagram references
 	// a SessionID that the operational session manager does not know.
-	// Per Matter §4.6 the bridge silently drops the datagram.
+	// Per Matter §4.7.2 the bridge silently drops the datagram.
 	ErrSessionMissing = errors.New("bridge: session not found")
 	// ErrUnsecuredIM is logged when an Interaction Model message arrives
 	// on the unsecured session 0. The Interaction Model requires a secure
@@ -178,8 +178,8 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 	// captured datagram decrypts again from anywhere and is reported as
 	// a duplicate for the session's lifetime, so binding a duplicate
 	// would let a third party choose where this session's traffic goes.
-	// connectedhomeip src/transport/SessionManager.cpp:1054-1068 at
-	// 6170af84 sets the peer address only inside `if (isDuplicate ==
+	// connectedhomeip src/transport/SessionManager.cpp:1072-1085 at 043d5633
+	// sets the peer address only inside `if (isDuplicate ==
 	// SessionMessageDelegate::DuplicateMessage::No)`; matter.js
 	// packages/protocol/src/protocol/ExchangeManager.ts:456-480 at
 	// effbe2151 adopts the address ("the new message wins") only for a
@@ -732,7 +732,7 @@ func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 // commissioner retries per MRP.
 //
 // The mapping from request opcode → response opcode follows Matter
-// §10.5 Table 18:
+// §10.2.1:
 //   - ReadRequest      → ReportData
 //   - WriteRequest     → WriteResponse
 //   - InvokeRequest    → InvokeResponse
@@ -765,7 +765,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, src net.Addr, requestHdr *m
 		// two from diverging). matter.js throws InvalidAction and sends
 		// the status only `if (!isGroupSession)`
 		// (packages/protocol/src/interaction/InteractionMessenger.ts
-		// :368-372, :471-473 at effbe2151); chip returns without one
+		// :368-372, :472-474 at effbe2151); chip returns without one
 		// (src/app/InteractionModelEngine.cpp:1085-1092 at 043d5633).
 		b.logger.DebugContext(ctx, "matter.rx.im.group_reject",
 			slog.String("src", srcString(src)),
@@ -1013,19 +1013,19 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 	return nil
 }
 
-// replyTimedStatus is the rejection path for a checkTimedGate hit. It
-// emits a StatusResponse with the supplied code and discharges the
-// owed ACK so the commissioner doesn't retransmit.
 // replyStatusUnlessSuppressed answers a Write or Invoke request that fails
 // before it is dispatched with a StatusResponse — unless the request set
 // SuppressResponse. Then the transaction ends silently: only the owed MRP
-// acknowledgement goes out. Mirrors matter.js InteractionMessenger.ts
-// InteractionServerMessenger (4bf21e80, #4570): #decodeRequest records the
+// acknowledgement goes out. Mirrors matter.js
+// packages/protocol/src/interaction/InteractionMessenger.ts:325-356 at
+// effbe2151 (InteractionServerMessenger): #decodeRequest records the
 // request's SuppressResponse and the sendStatus override sends nothing while
-// it is set, so every error status handleRequest's catch raises for a
-// suppressed Write or Invoke — timed mismatch or timeout, a chunked or
-// batch InvalidAction, a decode failure — is suppressed, as the CHIP SDK
-// 1.6.1 does. Read, Subscribe and Timed requests have no such field.
+// it is set, so every error status handleRequest's catch raises (:439-474)
+// for a suppressed Write or Invoke — timed mismatch or timeout, a chunked or
+// batch InvalidAction, a decode failure — is suppressed. connectedhomeip
+// holds back both as well (src/app/WriteHandler.cpp:147-157,
+// src/app/CommandResponseSender.h:182-189 at 043d5633). Read, Subscribe and
+// Timed requests have no such field.
 //
 // The status is the request's outcome on its span (concept v16 §E).
 func (b *Bridge) replyStatusUnlessSuppressed(ctx context.Context, suppress bool, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
@@ -1064,6 +1064,9 @@ func (b *Bridge) ackUnansweredRequest(requestHdr *message.Header, proto message.
 	b.runAckPumpOnce(b.clk().Now())
 }
 
+// replyTimedStatus is the rejection path for a checkTimedGate hit. It
+// emits a StatusResponse with the supplied code and discharges the
+// owed ACK so the commissioner doesn't retransmit.
 func (b *Bridge) replyTimedStatus(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {

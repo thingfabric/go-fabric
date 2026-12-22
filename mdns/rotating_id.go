@@ -47,7 +47,7 @@ const rotatingIDSuffixLength = 16
 //     (generateRotatingDeviceIdAsBinary)
 //   - chip `src/setup_payload/AdditionalDataPayloadGenerator.cpp:113`
 //     (generateRotatingDeviceIdAsHexString)
-//   - Matter Core Spec §5.4.2.4 "Rotating Device Identifier"
+//   - Matter Core Spec §5.4.2.4.4.1 "Rotating Device Identifier"
 func GenerateRotatingID(uniqueID []byte, lifetimeCounter uint16) string {
 	if len(uniqueID) < RotatingIDUniqueIDLength {
 		return ""

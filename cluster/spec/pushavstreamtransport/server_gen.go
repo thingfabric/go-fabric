@@ -263,10 +263,15 @@ type Host interface {
 	// TransportStarted emits PushTransportBegin for a connection the
 	// host started; an unknown connection is NOT_FOUND
 	// (connectedhomeip NotifyTransportStarted).
-	TransportStarted(ctx context.Context, connectionID uint16, triggerType TransportTriggerTypeEnum, activationReason *TriggerActivationReasonEnum) error
+	// activationReason is a Command trigger's and required for one; any
+	// other trigger's event carries none. cmafSessionNumber is the
+	// session's, nil to ask the port: with it the event is emitted for a
+	// connection that is gone already.
+	TransportStarted(ctx context.Context, connectionID uint16, triggerType TransportTriggerTypeEnum, activationReason *TriggerActivationReasonEnum, cmafSessionNumber *uint64) error
 	// TransportStopped emits PushTransportEnd for a connection the
 	// host stopped (chip's NotifyTransportStopped).
-	TransportStopped(ctx context.Context, connectionID uint16) error
+	// cmafSessionNumber is as TransportStarted's.
+	TransportStopped(ctx context.Context, connectionID uint16, cmafSessionNumber *uint64) error
 }
 
 // Host returns the mounted server's host methods when it implements
@@ -280,7 +285,7 @@ func (s *Server) Host() Host {
 // TLSCredentials are what a transport uploads with: its TLS
 // endpoint and the endpoint's root and client certificates, DER
 // (connectedhomeip's SetTLSCerts, PushAVStreamTransportLogic.cpp
-// :920-1011, which runs just before AllocatePushTransport). The
+// :281-314, called at :1103, which runs just before AllocatePushTransport). The
 // certificates are empty without a TLSCertificates lookup.
 type TLSCredentials struct {
 	Endpoint                 tlsclientmanagement.TLSEndpointStruct
@@ -293,7 +298,7 @@ type TLSCredentials struct {
 // PushTransport). Its method set is ported from connectedhomeip's
 // PushAvStreamTransportDelegate (src/app/clusters/
 // push-av-stream-transport-server/
-// push-av-stream-transport-delegate.h:42-348). The kit's server
+// push-av-stream-transport-delegate.h:60-368). The kit's server
 // validates each command before it calls the port, and keeps
 // CurrentConnections. AllocatePushTransport is checked whole — the
 // transport options, the accessing fabric's TLS endpoint, the URL, the
@@ -301,15 +306,15 @@ type TLSCredentials struct {
 // CameraAvStreamManagement, the motion zones against its
 // ZoneManagement, the segment, bandwidth and pre-roll rules.
 // ModifyPushTransport, as connectedhomeip's HandleModifyPushTransport
-// (PushAVStreamTransportLogic.cpp:1291, :1326-1332, :1335 at
-// 6170af84), runs the transport options' constraint checks and the
-// stream checks only. What AllocatePushTransport checks beyond them is
-// not checked: the TLS endpoint is not looked up, the URL's form, the
-// stream usage against the supported ones, the zone ids against
-// ZoneManagement, the segment duration and the pre-roll length are not
-// validated, and ValidateBandwidthLimit is not called. The port
-// resolves a TLS endpoint within the connection's fabric (fabricIndex
-// of AllocatePushTransport). TransportBusy reports a
+// (PushAVStreamTransportLogic.cpp:1430-1563 at 043d5633), runs the
+// transport options' constraint checks, the stream checks and the TLS
+// endpoint's, whose certificates it hands over anew. What
+// AllocatePushTransport checks beyond them is not checked: the URL's
+// form, the stream usage against the supported ones, the zone ids
+// against ZoneManagement, the segment duration and the pre-roll length
+// are not validated, and ValidateBandwidthLimit is not called. Options
+// the server cannot keep it undoes with a second ModifyPushTransport
+// of the previous ones. TransportBusy reports a
 // connection that uploads now; ValidateBandwidthLimit refuses a
 // transport the network cannot carry; CMAFSessionNumber is the CMAF
 // session number of the events. An error answers its status,
@@ -322,7 +327,7 @@ type TLSCredentials struct {
 type PushTransportPort interface {
 	AllocatePushTransport(ctx context.Context, connectionID uint16, fabricIndex datatype.FabricIndex, options TransportOptionsStruct, credentials TLSCredentials) error
 	DeallocatePushTransport(ctx context.Context, connectionID uint16) error
-	ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct) error
+	ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct, credentials TLSCredentials) error
 	SetTransportStatus(ctx context.Context, connectionIDs []uint16, status TransportStatusEnum) error
 	ManuallyTriggerTransport(ctx context.Context, connectionID uint16, reason TriggerActivationReasonEnum, timeControl *TransportMotionTriggerTimeControlStruct) error
 	TransportBusy(ctx context.Context, connectionID uint16) bool
@@ -335,6 +340,9 @@ type PushTransportPort interface {
 // accessing fabric with a client certificate (its typed server's
 // Host is one). Without it every AllocatePushTransport is
 // InvalidTLSEndpoint, as chip answers without a TLS client delegate.
+// MutateEndpointReferenceCount counts a transport on its endpoint up
+// and down, so that the server does not remove an endpoint in use;
+// an error of the count up refuses the command.
 //
 // Every method takes the context of the server's work that calls it,
 // first: a read's or a command's with its cancellation, which ends
@@ -342,6 +350,7 @@ type PushTransportPort interface {
 // the request that armed it, else the server's run values.
 type TLSEndpoints interface {
 	ProvisionedEndpoint(fabricIndex datatype.FabricIndex, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)
+	MutateEndpointReferenceCount(ctx context.Context, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error
 }
 
 // TLSCertificates is the node's TlsCertificateManagement server, which

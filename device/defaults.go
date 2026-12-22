@@ -286,9 +286,9 @@ func newOnOffServer(b defaultBuild) (contract.ClusterServer, error) {
 // ColorControl servers to couple to: its "with On/Off" commands switch
 // OnOff, OnOff turning on moves to OnLevel, and the CoupleColorTempToLevel
 // option moves the colour temperature — matter.js LevelControlServer's
-// couplings (LevelControlServer.ts:141-143, :556-617, :658-670). The level
-// changes at once, matter.js's default (managedTransitionTimeHandling
-// false, :782-790), unless the declaration asks for Transitions. A
+// couplings (LevelControlServer.ts:144-146, :661-757, :786-797 at
+// effbe2151). The level changes at once, matter.js's default
+// (managedTransitionTimeHandling false, :917), unless the declaration asks for Transitions. A
 // declared LevelSource (levelcontroldef.Declare) is the device's level:
 // the server drives it instead of holding one. A declared Ramp is a device
 // that ramps by itself: the server drives the kit's NativeSource on it.
@@ -330,8 +330,8 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // (managedTransitionTimeHandling false). Bridged as onoff.Config and
 // levelcontrol.HeldConfig are: every device the kit builds is added under
 // the Aggregator, where matter.js does not apply
-// StartUpColorTemperatureMireds (ColorControlServer.ts:378-381 at
-// db91886c, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+// StartUpColorTemperatureMireds (ColorControlServer.ts:427-431 at
+// effbe2151, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true, Logger: b.logger}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {

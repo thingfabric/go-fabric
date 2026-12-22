@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
@@ -220,9 +221,9 @@ func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, f
 // stored CurrentLevel recalled through MoveToLevel with ExecuteIfOff and
 // the scene's transition in tenths, as the OnOff and ColorControl
 // fallbacks drive theirs through their commands. Mirrors matter.js
-// packages/node/src/behaviors/level-control/LevelControlServer.ts:757 at
-// db91886c (#applySceneValues recalls the level through moveToLevelLogic
-// with executeIfOff and the scene's transition in tenths).
+// packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881 at
+// effbe2151 (#applySceneValues recalls the level through moveToLevelLogic
+// with executeIfOff and the scene's transition).
 func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) {
 	t.Parallel()
 	lvl := uint8(77)
@@ -245,6 +246,58 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 	req, ok := level.fields[0].(lvldef.MoveToLevelRequest)
 	if !ok || req.Level != 77 || req.TransitionTime.Null || req.TransitionTime.Value != 15 || req.OptionsMask != 1 || req.OptionsOverride != 1 {
 		t.Fatalf("MoveToLevel %+v, want level 77 over 15 tenths with ExecuteIfOff", level.fields[0])
+	}
+}
+
+// typedColor is a host's ColorControl server that answers EnhancedColorMode
+// with the generated enum and CurrentSaturation as a nullable.
+type typedColor struct{ sceneColor }
+
+func (s *typedColor) MatterRead(ctx context.Context, a datatype.AttributeID) (any, bool) {
+	switch a {
+	case 0x0001:
+		return spec.ValueOf(uint8(100)), true
+	case 0x4001:
+		return colordef.EnhancedColorModeEnum(s.mode), true
+	}
+	return s.sceneColor.MatterRead(ctx, a)
+}
+
+// TestScenesKeepEveryValueOfAForeignServer: StoreScene keeps a value
+// whatever Go type the server gives it, and AddScene a color temperature up
+// to its type's largest: its bounds are other attributes, which matter.js's
+// schema does not apply (TestSceneableAttributesParityMatterJS).
+func TestScenesKeepEveryValueOfAForeignServer(t *testing.T) {
+	t.Parallel()
+	s, _ := scenesWith(t, &typedColor{sceneColor{mode: 2, mired: 250}})
+	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
+	view := func(scene uint8) map[datatype.AttributeID]uint64 {
+		t.Helper()
+		r, err := s.MatterInvoke(ctx, 0x01, scenesdef.ViewSceneRequest{SceneId: scene})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[datatype.AttributeID]uint64{}
+		for _, set := range r.(core.ViewSceneResponse).ExtensionFieldSets {
+			for _, pair := range set.AttributeValueList {
+				got[pair.AttributeID] = pair.Unsigned
+			}
+		}
+		return got
+	}
+	if _, err := s.MatterInvoke(ctx, 0x04, scenesdef.StoreSceneRequest{SceneId: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := view(1), map[datatype.AttributeID]uint64{0x0001: 100, 0x0007: 250, 0x4000: 0x2000, 0x4001: 2}; !maps.Equal(got, want) {
+		t.Errorf("stored scene %v, want %v", got, want)
+	}
+	if r, err := s.MatterInvoke(ctx, 0x00, scenesdef.AddSceneRequest{SceneId: 2, ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
+		ClusterId: 0x0300, AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0x0007, ValueUnsigned16: new(uint16(65300))}},
+	}}}); err != nil || r.(core.SceneStatusResponse).Status != contract.StatusSuccess {
+		t.Fatalf("AddScene: %+v, %v", r, err)
+	}
+	if got := view(2)[0x0007]; got != 65300 {
+		t.Errorf("ColorTemperatureMireds %d, want 65300", got)
 	}
 }
 

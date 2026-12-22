@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd/checkin"
+	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // ErrUnknownPeer reports a peer the table holds no registration of —
@@ -70,14 +72,15 @@ type PeerTable struct {
 	clock  clock.Clock
 	logger *slog.Logger
 
-	// mu guards peers, order, wakefulness and fed. The handler, the
-	// wakefulness and the fed observers run outside it.
-	mu          sync.Mutex
-	peers       map[datatype.NodeID]*peerEntry
-	order       []datatype.NodeID // registration order, as matter.js's Map iterates
+	// mu guards peers and wakefulness. The handler, the wakefulness and the
+	// fed observers run outside it.
+	mu sync.Mutex
+	// peers iterates in registration order, as matter.js's Map does.
+	peers ordered.Map[datatype.NodeID, *peerEntry]
+	// wakefulness outlives a registration, until the peer leaves the
+	// fabric.
 	wakefulness map[datatype.NodeID]*PeerWakefulness
-	fed         map[uint64]func(peerNodeID datatype.NodeID)
-	nextFed     uint64
+	fed         observe.Listeners[datatype.NodeID]
 }
 
 // NewPeerTable returns an empty table whose wakefulness timers run on c
@@ -87,8 +90,7 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 		logger = slog.Default()
 	}
 	return &PeerTable{
-		clock: clock.Or(c), logger: logger,
-		peers: map[datatype.NodeID]*peerEntry{}, wakefulness: map[datatype.NodeID]*PeerWakefulness{}, fed: map[uint64]func(datatype.NodeID){},
+		clock: clock.Or(c), logger: logger, wakefulness: map[datatype.NodeID]*PeerWakefulness{},
 	}
 }
 
@@ -96,18 +98,11 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 // ([PeerTable.AddPeer] of an unregistered peer), the moment
 // WakefulnessFor starts returning the peer's wakefulness: a sustained
 // subscription running without one races this signal
-// (FabricIcd.ts:35-42, peerFed). It returns the unsubscribe function.
+// (FabricIcd.ts:35-42, peerFed). Observers run in the order they were
+// registered; one that panics is logged and the others still run. It
+// returns the unsubscribe function.
 func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe func()) {
-	t.mu.Lock()
-	id := t.nextFed
-	t.nextFed++
-	t.fed[id] = fn
-	t.mu.Unlock()
-	return func() {
-		t.mu.Lock()
-		delete(t.fed, id)
-		t.mu.Unlock()
-	}
+	return t.fed.Add(fn)
 }
 
 // AddPeer registers a peer's key and handler. A peer keeps one
@@ -117,26 +112,17 @@ func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe 
 // (FabricIcd.ts:66-78).
 func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 	t.mu.Lock()
-	_, was := t.peers[p.PeerNodeID]
-	t.peers[p.PeerNodeID] = &peerEntry{peer: p.clone(), handler: handler}
-	if !was {
-		t.order = append(t.order, p.PeerNodeID)
-	}
+	was := t.peers.Has(p.PeerNodeID)
+	t.peers.Set(p.PeerNodeID, &peerEntry{peer: p.clone(), handler: handler})
 	w := t.wakefulness[p.PeerNodeID]
 	if w == nil {
 		w = NewPeerWakefulness(t.clock)
 		t.wakefulness[p.PeerNodeID] = w
 	}
-	var fed []func(datatype.NodeID)
-	if !was {
-		fed = slices.Collect(maps.Values(t.fed))
-	}
 	t.mu.Unlock()
 	if !was {
 		w.Resume()
-		for _, fn := range fed {
-			fn(p.PeerNodeID)
-		}
+		t.fed.Emit(t.logger, "icd.peer.observer_failed", "peer_fed", p.PeerNodeID)
 	}
 }
 
@@ -147,7 +133,7 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	e, ok := t.peers[peerNodeID]
+	e, ok := t.peers.Get(peerNodeID)
 	if !ok {
 		return fmt.Errorf("%w: %#x", ErrUnknownPeer, peerNodeID)
 	}
@@ -160,7 +146,7 @@ func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error 
 func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	e, ok := t.peers[peerNodeID]
+	e, ok := t.peers.Get(peerNodeID)
 	return ok && checkin.RefreshNeededAt(e.peer.LastOffset)
 }
 
@@ -172,7 +158,7 @@ func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 func (t *PeerTable) ConfirmKey(peerNodeID datatype.NodeID, key []byte, counterStart uint32) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	e, ok := t.peers[peerNodeID]
+	e, ok := t.peers.Get(peerNodeID)
 	if !ok {
 		return false, fmt.Errorf("%w: %#x", ErrUnknownPeer, peerNodeID)
 	}
@@ -199,7 +185,7 @@ func (t *PeerTable) ConfirmKey(peerNodeID datatype.NodeID, key []byte, counterSt
 func (t *PeerTable) PeerFor(peerNodeID datatype.NodeID) (Peer, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	e, ok := t.peers[peerNodeID]
+	e, ok := t.peers.Get(peerNodeID)
 	if !ok {
 		return Peer{}, false
 	}
@@ -211,7 +197,7 @@ func (t *PeerTable) PeerFor(peerNodeID datatype.NodeID) (Peer, bool) {
 func (t *PeerTable) WakefulnessFor(peerNodeID datatype.NodeID) *PeerWakefulness {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if _, ok := t.peers[peerNodeID]; !ok {
+	if !t.peers.Has(peerNodeID) {
 		return nil
 	}
 	return t.wakefulness[peerNodeID]
@@ -221,9 +207,8 @@ func (t *PeerTable) WakefulnessFor(peerNodeID datatype.NodeID) *PeerWakefulness 
 // until the peer registers again (FabricIcd.ts:159-163).
 func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
-	_, ok := t.peers[peerNodeID]
+	_, ok := t.peers.Delete(peerNodeID)
 	w := t.wakefulness[peerNodeID]
-	t.deleteLocked(peerNodeID)
 	t.mu.Unlock()
 	if ok && w != nil {
 		w.Suspend()
@@ -235,20 +220,12 @@ func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 func (t *PeerTable) RemovePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	w := t.wakefulness[peerNodeID]
-	t.deleteLocked(peerNodeID)
+	t.peers.Delete(peerNodeID)
 	delete(t.wakefulness, peerNodeID)
 	t.mu.Unlock()
 	if w != nil {
 		w.Close()
 	}
-}
-
-func (t *PeerTable) deleteLocked(peerNodeID datatype.NodeID) {
-	if _, ok := t.peers[peerNodeID]; !ok {
-		return
-	}
-	delete(t.peers, peerNodeID)
-	t.order = slices.DeleteFunc(t.order, func(n datatype.NodeID) bool { return n == peerNodeID })
 }
 
 // NotePeerActive records a message received from the peer
@@ -266,7 +243,7 @@ func (t *PeerTable) NotePeerActive(peerNodeID datatype.NodeID) {
 func (t *PeerTable) HasPeers() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return len(t.peers) > 0
+	return t.peers.Len() > 0
 }
 
 // Close tears the table down for shutdown: every wakefulness's timers stop
@@ -275,8 +252,7 @@ func (t *PeerTable) Close() {
 	t.mu.Lock()
 	ws := slices.Collect(maps.Values(t.wakefulness))
 	clear(t.wakefulness)
-	clear(t.peers)
-	t.order = nil
+	t.peers = ordered.Map[datatype.NodeID, *peerEntry]{}
 	t.mu.Unlock()
 	for _, w := range ws {
 		w.Close()
@@ -299,11 +275,11 @@ func (t *PeerTable) Close() {
 // 16 bytes — is returned, as matter.js rethrows it (:266-268).
 func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 	t.mu.Lock()
-	order := slices.Clone(t.order)
+	ids := slices.Collect(t.peers.Keys())
 	t.mu.Unlock()
-	for _, id := range order {
+	for _, id := range ids {
 		t.mu.Lock()
-		e, ok := t.peers[id]
+		e, ok := t.peers.Get(id)
 		var p Peer
 		if ok {
 			p = e.peer.clone()
@@ -320,7 +296,7 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 			continue
 		}
 		t.mu.Lock()
-		e, ok = t.peers[id]
+		e, ok = t.peers.Get(id)
 		if !ok {
 			t.mu.Unlock()
 			continue

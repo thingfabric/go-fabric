@@ -240,9 +240,10 @@ func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 // TestAckTrackerExpediteDue verifies that ExpediteDue rewrites a pending
 // obligation's DueAt to immediately-due without waiting out the piggyback
 // grace delay, and that it reports false for a (session, exchange) pair with
-// no pending obligation. Mirrors matter.js MessageExchange.ts:428-433, where
-// a duplicate + requiresAck message triggers sendStandaloneAckForMessage
-// without delay rather than through the normal piggyback path.
+// no pending obligation. Mirrors matter.js MessageExchange.ts:514-524 at
+// effbe2151, where a duplicate that requires an acknowledgement gets a
+// standalone one without delay, unless a retransmission of the pending
+// message, which carries it, goes out instead.
 func TestAckTrackerExpediteDue(t *testing.T) {
 	const delay = 200 * time.Millisecond
 	tracker := mrp.NewAckTracker(delay)
@@ -281,9 +282,9 @@ func TestAckTrackerExpediteDue(t *testing.T) {
 // controller drives its own requests on peer-opened ones — and with the
 // role missing from the key the second Owe overwrites the first, so one
 // peer's reliable message never gets its StandaloneAck and retransmits
-// to its cap. Mirrors matter.js ExchangeManager.ts:138, which ORs
-// 0x10000 into the key precisely because "the exchangeID can be the
-// same" for an initiated and a received exchange.
+// to its cap. Mirrors matter.js ExchangeManager.ts:171 at effbe2151, which
+// ORs 0x10000 into the key of an initiated exchange because a received
+// one can carry the same id.
 func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {
 	tracker := mrp.NewAckTracker(0)
 	const (

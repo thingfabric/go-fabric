@@ -82,7 +82,7 @@ func TestSessionCloseZeroesKeys(t *testing.T) {
 }
 
 // TestDecryptFallsBackToPeerWhenSourceNodeIDAbsent verifies the
-// HasSourceNodeID=false branch in Decrypt. Per Matter §4.4.3, the
+// HasSourceNodeID=false branch in Decrypt. Per Matter §4.8.1.1, the
 // implementation falls back to the configured peerNodeID when the
 // sender does not include a source node ID.
 //

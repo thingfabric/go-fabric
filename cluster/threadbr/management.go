@@ -341,7 +341,7 @@ func answer(status contract.Status, format string, args ...any) error {
 }
 
 // getDataset is GetActiveDatasetRequest and GetPendingDatasetRequest
-// (:213-234): a session that is not CASE is UNSUPPORTED_ACCESS (:193-196);
+// (:214-236): a session that is not CASE is UNSUPPORTED_ACCESS (:182-185);
 // the border router's dataset, the empty one when it has none and for an
 // active one that is hidden (:218), FAILURE when it cannot be read
 // (:225-229).
@@ -499,13 +499,13 @@ func (s *ManagementServer) complete(ctx context.Context, op *operation, err erro
 	op.result <- status
 }
 
-// OnFailSafeExpired is the kFailSafeTimerExpired event (:380-403). It acts
+// OnFailSafeExpired is the kFailSafeTimerExpired event (:381-404). It acts
 // only while a dataset is uncommitted and no revert runs yet (:384): the
 // operation in flight is cancelled and its completion ignored, its request
 // answered TIMEOUT for an activation and FAILURE for a
 // SetPendingDatasetRequest (:388, :395-399), and the border router reverts the
 // activation. A revert that fails is logged and not retried.
-func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
+func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
 		s.mu.Unlock()
@@ -536,10 +536,10 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context) {
 	s.refreshAfter(ctx)
 }
 
-// OnCommissioningComplete is the kCommissioningComplete event (:405-413):
+// OnCommissioningComplete is the kCommissioningComplete event (:406-413):
 // the border router commits an uncommitted active dataset; a failure is
 // logged. It does nothing during a revert, which takes that dataset away.
-func (s *ManagementServer) OnCommissioningComplete(ctx context.Context) {
+func (s *ManagementServer) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
 		s.mu.Unlock()

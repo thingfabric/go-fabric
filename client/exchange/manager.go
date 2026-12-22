@@ -95,8 +95,8 @@ type Config struct {
 	Logger *slog.Logger
 	// PeerLost is called when a send or a wait on an exchange of a secure
 	// session fails in a way that shows the peer is gone — matter.js
-	// MessageExchangeContext.peerLost (ExchangeManager.ts:556-579), fired
-	// from MessageExchange.ts:613-621 and :822-832. Nil ignores it.
+	// MessageExchangeContext.peerLost (ExchangeManager.ts:630-653), fired
+	// from MessageExchange.ts:656-667 and :882-892, at effbe2151. Nil ignores it.
 	PeerLost func(s *Session, cause error)
 	// Retransmitted is called once per message the manager sends again
 	// because its acknowledgement did not arrive in time — the hook a
@@ -297,14 +297,15 @@ type ProtocolHandler func(x *Exchange, first *Message)
 
 // SetProtocolHandler installs h for the exchanges the peer opens with
 // protocol — matter.js ExchangeManager.addProtocolHandler, consulted for
-// the first message of an exchange at ExchangeManager.ts:391-440. A nil h
-// removes it. The Secure Channel protocol is special:
+// the first message of an exchange at ExchangeManager.ts:440-489 (this and
+// the lines below at effbe2151). A nil h removes it. The Secure Channel
+// protocol is special:
 //
 //   - on a secure session its handler stays the built-in one (the
 //     StatusReport-only handler of SecureChannelProtocol.ts:30-88), h is
 //     not consulted;
 //   - on an unsecured session h receives a Sigma1 — matter.js
-//     SecureChannelProtocol.ts:146-148 hands it to the CaseServer — and a
+//     SecureChannelProtocol.ts:132-134 hands it to the CaseServer — and a
 //     PBKDFParamRequest is refused with InvalidParam, the controller having
 //     no PASE server (:121-129).
 //
@@ -312,7 +313,7 @@ type ProtocolHandler func(x *Exchange, first *Message)
 // secure session only, as matter.js's InteractionServer and
 // ClientSubscriptionHandler require (requiresSecureSession,
 // ExchangeManager.ts:442-454). A message no handler takes is acknowledged
-// when it asks for it and dropped (:441-473).
+// when it asks for it and dropped (:490-531).
 func (m *Manager) SetProtocolHandler(protocol uint16, h ProtocolHandler) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -425,7 +426,7 @@ func randomOperationalNodeID() (datatype.NodeID, error) {
 // CASE session: the cursor's next id that no session holds, cycling
 // through 1..0xFFFF; when every id is taken the least recently used
 // session is closed (the peer is told) and its id reused. Mirrors matter.js
-// SessionManager.ts:504-557 (getNextAvailableSessionId,
+// SessionManager.ts:599-652 at effbe2151 (getNextAvailableSessionId,
 // findOldestInactiveSession, #takeSessionId).
 func (m *Manager) AllocateSessionID(ctx context.Context) (datatype.SessionID, error) {
 	m.mu.Lock()
@@ -1161,7 +1162,7 @@ func (m *Manager) newInboundSession(hdr *message.Header, src route.Route) *Sessi
 // used entry makes room for a new one where its pools are static
 // (src/transport/UnauthenticatedSessionTable.h:341-355); matter.js ends
 // the unsecured session of an inbound message that no protocol handler
-// adopts (packages/protocol/src/protocol/ExchangeManager.ts:243-255 at
+// adopts (packages/protocol/src/protocol/ExchangeManager.ts:244-256 at
 // effbe2151). Each bound evicts the oldest entry and never touches a
 // secure session or an unsecured session this node opened.
 const (
@@ -1462,7 +1463,7 @@ const busyDefaultWait = 5000 * time.Millisecond
 // src/protocols/secure_channel/CASEServer.cpp:99-121 at 043d5633, where the
 // wait in kSentSigma2 is the responder's Sigma2 response timeout
 // (CASESession.cpp:2779-2783) and the cast to Milliseconds16 is clamped
-// (:105-114).
+// (CASEServer.cpp:105-114).
 func busyWait(running *Exchange) uint16 {
 	wait := busyDefaultWait
 	if running != nil {
@@ -1480,16 +1481,16 @@ func busyWait(running *Exchange) uint16 {
 
 // answerBusy answers msg, a Sigma1 on s refused for the handshake running
 // holds, with a StatusReport Busy whose protocol data is the minimum wait
-// time ([busyWait]), sent reliably on an exchange of its own that the
-// handshake bound does not count; the running handshake continues.
+// time ([busyWait]), on an exchange of its own that the handshake bound does
+// not count; the running handshake continues. The report asks for no
+// acknowledgement (Core §4.11.1.5; matter.js sends its Busy so,
+// packages/protocol/src/securechannel/SecureChannelMessenger.ts:186-197 at
+// effbe2151): one that is lost is answered by the initiator's next Sigma1.
 // connectedhomeip answers a Sigma1 that meets a running handshake so
-// (src/protocols/secure_channel/CASEServer.cpp:85-122,
-// StatusReport.cpp:112-130 at 043d5633); matter.js's CASE server has no
+// (src/protocols/secure_channel/CASEServer.cpp:85-121, :225-237 at
+// 043d5633); matter.js's CASE server has no
 // such bound (packages/protocol/src/session/case/CaseServer.ts:62-65 at
-// effbe2151). The report waits for its acknowledgement in one of the
-// [inboundUnsecuredAckWaitLimit] places, so sixteen refused Sigma1 end the
-// wait of an earlier message on an inbound unsecured session — which then
-// loses only its retransmissions (review II, R2-P6-par-2902). released
+// effbe2151). released
 // is [Manager.route]'s: the session was released meanwhile.
 func (m *Manager) answerBusy(s *Session, msg *Message, running *Exchange) (released bool) {
 	x := m.acceptAs(s, msg, false)
@@ -1525,7 +1526,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 	var data [2]byte
 	binary.LittleEndian.PutUint16(data[:], wait)
 	report := mrp.StatusReport{General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusBusy), Data: data[:]}
-	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
 		m.log.Debug("matter.controller.busy_answer_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }

@@ -106,7 +106,7 @@ func requestBoolField(el tlv.Element, name string) (bool, error) {
 // integer included — throws UnexpectedDataError
 // (packages/types/src/tlv/TlvNumber.ts:124-131), which is no
 // StatusResponseError (packages/general/src/MatterError.ts:188), so
-// handleRequest answers Failure (InteractionMessenger.ts:425-460, :432).
+// handleRequest answers Failure (InteractionMessenger.ts:439-474, :445).
 // A value out of bounds throws ValidationOutOfBoundsError
 // (TlvNumber.ts:145-155), a ValidationError whose code is ConstraintError
 // (packages/types/src/common/ValidationError.ts:16-29). A request decoder

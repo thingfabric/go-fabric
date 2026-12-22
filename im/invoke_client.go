@@ -347,11 +347,11 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 // no endpoint is accepted and read on endpoint 0: matter.js decodes the
 // response with the endpoint optional
 // (packages/types/src/protocol/types/TlvCommandPath.ts:16,
-// packages/protocol/src/interaction/InteractionMessenger.ts:1286 at
-// db91886c) and copies the path into its result unchecked
-// (packages/protocol/src/action/client/ClientInteraction.ts:595-599,
-// :624-628), the answer matched to its command by position or CommandRef
-// (:556-557, :609-610), never by this path. connectedhomeip refuses the
+// packages/protocol/src/interaction/InteractionMessenger.ts:1299 at
+// effbe2151) and copies the path into its result unchecked
+// (packages/protocol/src/action/client/ClientInteraction.ts:596-600,
+// :625-629), the answer matched to its command by position or CommandRef
+// (:557-558, :610-611), never by this path. connectedhomeip refuses the
 // whole response (src/app/CommandSender.cpp:445, :458, :489 at 043d5633).
 // Endpoint 0 stands where matter.js's result holds no endpoint.
 func responsePath(p CommandPath) ConcreteCommandPath {

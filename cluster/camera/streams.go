@@ -18,7 +18,7 @@ import (
 // CameraAvStreamManagement server. chip's transports ask their delegates,
 // which the camera app answers from its CameraAvStreamManagement server
 // (examples/camera-app/linux/src/clusters/camera-avstream-mgmt/
-// camera-av-stream-manager.cpp, push-av-stream-manager.cpp at 6170af84);
+// camera-av-stream-manager.cpp, push-av-stream-manager.cpp at 043d5633);
 // the rules below are those answers. A nil StreamSource is a camera
 // without streams.
 type StreamSource interface {
@@ -111,15 +111,15 @@ func (v streamView) allocated(id uint16, video bool) bool {
 }
 
 // autoSelect is the stream manager's ValidateStreamUsage selection
-// (camera-av-stream-manager.cpp:61-144): for a requested kind whose list
+// (camera-av-stream-manager.cpp:61-153): for a requested kind whose list
 // is empty, the first allocated stream of the usage, else the last
 // allocated stream of another usage; a list with ids stays. The usage
 // must be supported (false otherwise).
 func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
-	if !v.usageSupported(usage) { // :66-72
+	if !v.usageSupported(usage) { // :74-81
 		return false
 	}
-	if videos != nil && len(*videos) == 0 { // :82-95, :128-131
+	if videos != nil && len(*videos) == 0 { // :88-103, :147-150
 		vs := v.videos()
 		ids := make([]uint16, len(vs))
 		for i, s := range vs {
@@ -127,7 +127,7 @@ func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
 		}
 		*videos = pick(ids, func(i int) bool { return uint8(vs[i].StreamUsage) == usage })
 	}
-	if audios != nil && len(*audios) == 0 { // :108-121, :123-126
+	if audios != nil && len(*audios) == 0 { // :117-132, :141-145
 		as := v.audios()
 		ids := make([]uint16, len(as))
 		for i, s := range as {

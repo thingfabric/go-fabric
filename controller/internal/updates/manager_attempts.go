@@ -118,7 +118,7 @@ func (m *Manager) bdxSessionFor(p exchange.PeerAddress) bdxTransfer {
 
 // bdxSessionForLocked is bdxSessionFor with m.mu held.
 func (m *Manager) bdxSessionForLocked(p exchange.PeerAddress) bdxTransfer {
-	return m.bdxSessionWith(p, m.cfg.BDX)
+	return m.bdxSessionWith(p, m.bdxResponderLocked())
 }
 
 func (m *Manager) bdxSessionWith(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
@@ -127,15 +127,11 @@ func (m *Manager) bdxSessionWith(p exchange.PeerAddress, r *bdx.Responder) bdxTr
 
 // responderSession is the "ota" transfer of p on r (liveDeps); nil when
 // none runs.
-func responderSession(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
+func responderSession(p exchange.PeerAddress, r *bdx.Responder) *bdx.ServerSession {
 	if r == nil {
 		return nil
 	}
-	s := r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
-	if s == nil {
-		return nil // no typed nil in the interface
-	}
-	return s
+	return r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
 }
 
 // isTransferring is #isTransferring (SoftwareUpdateManager.ts:440-447 at

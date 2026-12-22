@@ -15,7 +15,8 @@ import (
 // TestSubscribeResponse_MarshalTLV_FieldPresence verifies that
 // SubscribeResponse encodes SubscriptionID (tag 0), MaxInterval (tag 2),
 // and IM-revision (tag 0xFF) per matter.js
-// packages/types/src/protocol/types/TlvSubscribeResponse.ts.
+// packages/types/src/protocol/messages/TlvSubscribeResponse.ts:13-21 at
+// effbe2151.
 func TestSubscribeResponse_MarshalTLV_FieldPresence(t *testing.T) {
 	t.Parallel()
 	sr := SubscribeResponse{

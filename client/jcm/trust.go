@@ -217,7 +217,8 @@ func (m *Machine) complete(result Result) {
 
 // Run performs stage with fn and finishes it with fn's result unless it
 // is Async — chip's PerformTrustVerificationStage pattern
-// (JCMCommissionee.cpp:147-150, jcm/DeviceCommissioner.cpp:470-473).
+// (JCMCommissionee.cpp:147-150, jcm/DeviceCommissioner.cpp:470-473 at
+// 043d5633).
 func (m *Machine) Run(stage Stage, fn func() Result) {
 	if r := fn(); r != Async {
 		m.Finished(stage, r)

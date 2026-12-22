@@ -129,11 +129,11 @@ func (d *testDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTrans
 	return d.live.transferOf(p, r)
 }
 
-func (d *testDeps) admissionOf(p exchange.PeerAddress) admissionTransfer {
+func (d *testDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
 	if d.admitTransfer != nil {
 		return d.admitTransfer(p)
 	}
-	return d.live.admissionOf(p)
+	return d.live.admissionOf(p, r)
 }
 
 func (d *testDeps) disablePeer(p exchange.PeerAddress) error {

@@ -166,8 +166,11 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/app/server/JointFabricAdministrator.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/commissionee.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h` | 2025 Project CHIP Authors |
+| `cluster/jointfabric/datastore_entries.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
+|  | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_ops.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
 | `cluster/jointfabric/datastore_refresh.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 Project CHIP Authors |
+| `cluster/jointfabric/jcm_attempt.go` | `src/app/clusters/joint-fabric-administrator-server/JCMAttemptOwner.h` | 2025 Project CHIP Authors |
 | `cluster/modebase/modebase_server.go` | `examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp` | 2023-2026 Project CHIP Authors |
 | `cluster/netinfra/wifimgmt.go` | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` | 2024-2026 Project CHIP Authors |
 |  | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h` | 2024-2026 Project CHIP Authors |
