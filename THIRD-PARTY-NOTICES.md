@@ -4,9 +4,10 @@ go-fabric is licensed under the Apache License 2.0 (see [`LICENSE`](./LICENSE)
 and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). On the Matter side it
 follows `matter.js` as its reference implementation, and it depends on a
 small set of Go modules. No matter.js source file is in this tree. The parts
-derived from matter.js are listed under its heading below; the Go files that
-mirror or port matter.js cite the upstream file and function in a file-top
-or inline comment, so the provenance stays auditable.
+derived from matter.js, from connectedhomeip and from matterjs-server are
+listed under their headings below; the Go files that mirror or port one of
+them cite the upstream file and function in a file-top or inline comment, so
+the provenance stays auditable.
 
 This file records the upstream projects, their licenses, and the verbatim
 copyright notices they carry, so that the people behind them are credited and
@@ -16,7 +17,8 @@ Full license texts referenced below live under [`licenses/`](./licenses/):
 [`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt)
 and [`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
 alongside the reproduced upstream
-[`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt).
+[`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
+[`NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt).
 
 ---
 
@@ -54,7 +56,29 @@ its package doc or file comments.
   `parity/schema.json` (3,893,995 bytes) by the `//go:embed` in
   `parity/parity.go`.
 
-### connectedhomeip — test vectors only, nothing distributed
+### connectedhomeip — Apache-2.0
+
+connectedhomeip is the CSA's reference implementation. It decides where
+matter.js leaves a behaviour open. Derived from it:
+
+- **Ported:** the joint commissioning code — `client/jcm`
+  (`src/credentials/jcm`) and `controller/commissioner/jcm.go`
+  (`src/controller/jcm`). Both reach a build that imports them.
+- **Ported tests:** unit tests and cases of connectedhomeip in the
+  `*_chip_test.go` files (`client/jcm`, `controller/commissioner`, `device`
+  and the packages under `cluster/`); each names its source.
+- **Mirrored:** the behaviour of cluster servers matter.js serves without
+  logic of its own, and tool and controller behaviour; the Go files cite the
+  connectedhomeip file and lines.
+- **Test vectors:** see below.
+
+- Source: <https://github.com/project-chip/connectedhomeip>
+- Copyright: Project CHIP Authors, as the headers of its source files state
+  it; its `LICENSE` names no holder.
+- License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
+- Upstream `NOTICE`, reproduced verbatim (commit `043d5633`) as required by
+  its own final line:
+  [`licenses/NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt).
 
 `controller/attestation/testdata/chip-commissioner-dut/vectors.json` holds
 connectedhomeip's commissioner DUT attestation vectors
@@ -93,7 +117,22 @@ CRL check stays online. The same directory holds `vendors.json`, the
 ledger's public vendor records (id, name, company names, landing page,
 creator address), fetched from the ledger's `/dcl/vendorinfo/vendors`.
 
-### matterjs-server — test fixtures
+### matterjs-server — Apache-2.0
+
+Derived from it, at commit `0bd06f2`:
+
+- **Ported:** `controller/topology` (its `NetworkTopologyService` and the
+  derivation its dashboard shares, `packages/ws-client/src/topology`) and
+  `controller/camera` (its stream management,
+  `packages/ws-controller/src/camera`). Both reach a build that imports them.
+- **Ported tests:** the `*_parity_matterjsserver_test.go` files of
+  `controller/camera` and the tests of `controller/topology`; each names its
+  source.
+
+- Source: <https://github.com/matter-js/matterjs-server>
+- Copyright: Copyright 2025-2026 Open Home Foundation (`LICENSE:189`).
+- License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
+  The project has no `NOTICE` file at that commit.
 
 `controller/client/testdata/compat/` holds JSON examples from the
 documentation of matterjs-server (`docs/websockets_api.md`,

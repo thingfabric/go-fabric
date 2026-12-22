@@ -319,8 +319,8 @@ matter.js and connectedhomeip, with their patent grant; `v0.4.0` and earlier
 were released under MIT and stay so, except that what they contain from
 matter.js — the extracted data model and the code mirrored from it — stays
 under matter.js's Apache-2.0 licence and its NOTICE, which those versions
-carried too). Upstream notices and the dependency
-licences are recorded in
+carried too). Parts are ported from connectedhomeip and matterjs-server,
+both Apache-2.0. Upstream notices and the dependency licences are recorded in
 [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md). Contributions need
 the contributor licence agreement in [`CLA.md`](./CLA.md), agreed once per
 account in the first pull request. The use of AI tools when
