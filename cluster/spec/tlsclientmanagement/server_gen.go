@@ -327,6 +327,7 @@ func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
+	decl.KitOnly = d.EndpointStore != nil
 	decl.Elements.Commands = append(decl.Elements.Commands, d.Commands.ids()...)
 	if d.HandleProvisionEndpoint != nil {
 		decl.Elements.Commands = append(decl.Elements.Commands, CmdProvisionEndpoint)

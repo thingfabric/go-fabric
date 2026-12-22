@@ -19,9 +19,9 @@ import (
 )
 
 // TestSettingsOfEachStatement holds what each kind of statement about a
-// cluster counts as: whether it names the cluster ([settings.names]), opts
-// into it alone ([onlyOptIn]), supplies the host's server alone
-// ([onlyHostServer]), states anything at all ([declaredAt]), and is allowed
+// cluster counts as: whether it names the cluster ([clusterSettings.names]), opts
+// into it alone ([clusterSettings.onlyOptIn]), supplies the host's server alone
+// ([clusterSettings.onlyHostServer]), states anything at all ([clusterSettings.states]), and is allowed
 // for a cluster the type lists, one it does not and one the assembler
 // mounts ([checkOptedClusters]).
 func TestSettingsOfEachStatement(t *testing.T) {
@@ -75,15 +75,16 @@ func TestSettingsOfEachStatement(t *testing.T) {
 		if err := s.declare(st.make(onoffdef.ClusterID)); err != nil {
 			t.Fatalf("%s: %v", st.name, err)
 		}
+		c := s.at(onoffdef.ClusterID)
 		var got []string
 		for _, q := range []struct {
 			name string
 			is   bool
 		}{
-			{"names", s.names(onoffdef.ClusterID)},
-			{"optIn", onlyOptIn(s, onoffdef.ClusterID)},
-			{"hostServer", onlyHostServer(s, onoffdef.ClusterID)},
-			{"declared", declaredAt(s, onoffdef.ClusterID)},
+			{"names", c.names()},
+			{"optIn", c.onlyOptIn()},
+			{"hostServer", c.onlyHostServer()},
+			{"declared", c.states()},
 		} {
 			if q.is {
 				got = append(got, q.name)
@@ -92,7 +93,7 @@ func TestSettingsOfEachStatement(t *testing.T) {
 		if strings.Join(got, " ") != st.want {
 			t.Errorf("%s: %q, want %q", st.name, strings.Join(got, " "), st.want)
 		}
-		if s.names(lcdef.ClusterID) || declaredAt(s, lcdef.ClusterID) || onlyOptIn(s, lcdef.ClusterID) || onlyHostServer(s, lcdef.ClusterID) {
+		if s.at(lcdef.ClusterID).states() {
 			t.Errorf("%s: a statement about OnOff states something about LevelControl", st.name)
 		}
 	}

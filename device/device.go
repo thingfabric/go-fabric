@@ -244,7 +244,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	d.identifyType = s.identifyType
 	d.reachable.Store(true)
 	for id := range optInMounted {
-		if s.optional[id] {
+		if s.at(id).optIn {
 			d.optIn = append(d.optIn, id)
 		}
 	}
@@ -258,7 +258,9 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	// they keep (compose, surface.go): the defaults in [buildOrder] — a
 	// default that couples to the endpoint's other servers after them —
 	// mounted in the type's order.
-	s.measured = m.ids
+	for id := range m.ids {
+		s.at(id).measured = true
+	}
 	if d.servers, d.report, err = compose(ctx, eff, s, opts); err != nil {
 		if errors.Is(err, surface.ErrWithheld) {
 			// The level withheld the device: it serves nothing and
@@ -274,8 +276,8 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	if err := d.checkDeclaredCommands(s); err != nil {
 		return nil, err
 	}
-	d.hosted = make(map[datatype.ClusterID]bool, len(s.servers))
-	for id := range s.servers {
+	d.hosted = make(map[datatype.ClusterID]bool, len(s.serverOrder))
+	for _, id := range s.serverOrder {
 		d.hosted[id] = true
 	}
 	// An attribute matter.js requires a value of when the server
@@ -285,7 +287,12 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 		return nil, initialError(t, refused)
 	}
 
-	d.ports = maps.Clone(s.ports)
+	d.ports = map[datatype.ClusterID]any{}
+	for id, c := range s.clusters {
+		if c.ports != nil {
+			d.ports[id] = c.ports
+		}
+	}
 	d.bindings = s.bindings
 	if d.identify, err = newIdentifyHandlers(s); err != nil {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
@@ -322,12 +329,16 @@ const identifyClusterID datatype.ClusterID = 0x0003
 // attachHooks installs every declaration's hooks on its cluster's server,
 // in cluster order.
 func (d *Device) attachHooks(s *settings) error {
-	for _, id := range slices.Sorted(maps.Keys(s.attach)) {
+	for _, id := range s.ids() {
+		hooks := s.at(id).attach
+		if len(hooks) == 0 {
+			continue
+		}
 		srv := d.Server(id)
 		if srv == nil {
 			return fmt.Errorf("%w: %s: cluster 0x%04X is declared but not mounted", ErrConfiguration, d.typ.Name, id)
 		}
-		for _, attach := range s.attach[id] {
+		for _, attach := range hooks {
 			if err := attach(srv); err != nil {
 				return fmt.Errorf("%w: %s: %w", ErrConfiguration, d.typ.Name, err)
 			}
@@ -353,39 +364,33 @@ func (n *notifyingSource) OnMatterValueChanged(cb func(ctx context.Context)) (un
 // not allow as a server — a host's server (a declared HostServer)
 // excepted — or one the assembler mounts itself.
 func checkOptedClusters(t *Type, s *settings) error {
-	ids := make([]datatype.ClusterID, 0, len(s.optional)+len(s.servers)+len(s.initial))
-	for id := range s.optional {
-		ids = append(ids, id)
-	}
-	for id := range s.servers {
-		ids = append(ids, id)
-	}
-	for id := range s.initial {
-		ids = append(ids, id)
-	}
-	for id, o := range s.elements {
-		ids = append(ids, id)
-		if o.Features != 0 {
+	ids := s.ids()
+	for _, id := range ids {
+		if s.at(id).elements.Features != 0 {
 			return fmt.Errorf("%w: %s: elements for cluster 0x%04X state features; select them as the declaration's Features", ErrConfiguration, t.Name, id)
 		}
 	}
-	slices.Sort(ids)
-	for _, id := range slices.Compact(ids) {
-		if name, ok := assemblerMounted[id]; ok && (!optInMounted[id] || !onlyOptIn(s, id)) {
+	for _, id := range ids {
+		c := s.at(id)
+		if !c.optIn && c.server == nil && c.initial == nil && !selects(c.elements) {
+			continue
+		}
+		if name, ok := assemblerMounted[id]; ok && (!optInMounted[id] || !c.onlyOptIn()) {
 			return fmt.Errorf("%w: %s: the endpoint assembler mounts %s (0x%04X) itself", ErrConfiguration, t.Name, name, id)
 		}
-		if _, ok := t.Server(id); !ok && !onlyHostServer(s, id) {
+		if _, ok := t.Server(id); !ok && !c.onlyHostServer() {
 			return fmt.Errorf("%w: %s has no server cluster requirement for cluster 0x%04X", ErrConfiguration, t.Name, id)
 		}
 	}
-	for id := range s.servers {
-		if _, ok := s.features[id]; ok {
+	for _, id := range ids {
+		c := s.at(id)
+		switch {
+		case c.server == nil:
+		case c.features != nil:
 			return fmt.Errorf("%w: %s: Features for cluster 0x%04X, whose server the host supplies (HostServer)", ErrConfiguration, t.Name, id)
-		}
-		if _, ok := s.elements[id]; ok {
+		case selects(c.elements):
 			return fmt.Errorf("%w: %s: elements for cluster 0x%04X, whose server the host supplies (HostServer)", ErrConfiguration, t.Name, id)
-		}
-		if _, ok := s.initial[id]; ok {
+		case c.initial != nil:
 			return fmt.Errorf("%w: %s: Initial for cluster 0x%04X, whose server the host supplies (HostServer)", ErrConfiguration, t.Name, id)
 		}
 	}
@@ -398,27 +403,6 @@ func checkOptedClusters(t *Type, s *settings) error {
 var optInMounted = map[datatype.ClusterID]bool{
 	0x0004: true, // Groups
 	0x0062: true, // ScenesManagement
-}
-
-// onlyOptIn reports whether the host opts into id and states nothing else
-// about it.
-func onlyOptIn(s *settings, id datatype.ClusterID) bool {
-	_, host := s.servers[id]
-	_, initial := s.initial[id]
-	_, elements := s.elements[id]
-	_, features := s.features[id]
-	return s.optional[id] && !host && !initial && !elements && !features
-}
-
-// onlyHostServer reports whether the host supplies its own server for id
-// and states nothing else about it: no feature selection, initial values,
-// elements or opt-in, which need a requirement to apply to.
-func onlyHostServer(s *settings, id datatype.ClusterID) bool {
-	_, host := s.servers[id]
-	_, initial := s.initial[id]
-	_, elements := s.elements[id]
-	_, features := s.features[id]
-	return host && !initial && !elements && !features && !s.optional[id]
 }
 
 // defaultServer builds the default server of one cluster — its self-held
@@ -439,6 +423,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	// spec.CheckFeatures demands of every selection — EnergyEvse's PREF
 	// (owner's decision, 2026-10-11) — and the ones matter.js's default
 	// server enables ([serverEnabledFeatures]).
+	c := s.at(r.ID)
 	features, err := selection(t, r, s)
 	if err != nil {
 		return nil, err
@@ -450,7 +435,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 		return nil, fmt.Errorf("%w: %s %s needs a feature selection (the declaration's Features): %w", ErrConfiguration, t.Name, r.Name, err)
 	}
 	opts := specserver.Selection{Features: features}
-	for _, extra := range []specserver.Selection{s.elements[r.ID], s.implied[r.ID]} {
+	for _, extra := range []specserver.Selection{c.elements, c.implied} {
 		opts.Attributes = append(opts.Attributes, extra.Attributes...)
 		opts.Commands = append(opts.Commands, extra.Commands...)
 		opts.Events = append(opts.Events, extra.Events...)
@@ -471,7 +456,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 			initial[datatype.AttributeID(e.ID)] = v
 		}
 	}
-	maps.Copy(initial, s.cut.initial(r.ID, s.initial[r.ID]))
+	maps.Copy(initial, s.cut.initial(r.ID, c.initial))
 	if factory, held := selfHeldDefaults[r.ID]; held {
 		// The self-held server consumes the values it takes; a server
 		// that then declines the selection leaves the generated one the
@@ -481,7 +466,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
 			ctx: ctx, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
-			ports: s.ports[r.ID], transitions: s.transitions[r.ID], initial: heldInitial,
+			ports: c.ports, transitions: c.transitions, initial: heldInitial,
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})
 		if err == nil {
@@ -497,7 +482,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 			return srv, nil
 		case !errors.Is(err, ErrSelectionNotServed):
 			return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
-		case s.declared[r.ID] && (hasPorts(s.ports[r.ID]) || !errors.Is(err, errNoPort)):
+		case c.kitOnly || c.features != nil && !errors.Is(err, errNoPort):
 			// The host declared the cluster — a port, or features the
 			// kit's server takes without one — and so asked for the
 			// self-held server.
@@ -524,7 +509,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
 	}
 	fillSelectDefaults(ctx, def, srv)
-	s.generated[r.ID] = srv
+	c.generated = srv
 	return srv, nil
 }
 
@@ -544,23 +529,24 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 // device-type validator, not here.
 func (d *Device) checkDeclaredCommands(s *settings) error {
 	var missing []error
-	for _, id := range slices.Sorted(maps.Keys(s.generated)) {
-		srv := s.generated[id]
-		if d.Server(id) != contract.ClusterServer(srv) {
+	for _, id := range s.ids() {
+		c := s.at(id)
+		srv := c.generated
+		if srv == nil || d.Server(id) != contract.ClusterServer(srv) {
 			continue
 		}
 		stubs := srv.UnimplementedMandatoryCommands()
 		// A generated Declare's commands are its implied elements; a
 		// declaration of elements alone states them in elements.
-		declared := append(slices.Clone(s.implied[id].Commands), s.elements[id].Commands...)
+		declared := slices.Concat(c.implied.Commands, c.elements.Commands)
 		slices.Sort(declared)
 		for _, cmd := range slices.Compact(declared) {
 			if !srv.Elements.Accepts(cmd) || srv.Handles(cmd) || slices.Contains(stubs, cmd) {
 				continue
 			}
 			name := fmt.Sprintf("0x%02X", cmd)
-			if c := srv.Definition().Command(cmd, spec.Request); c != nil {
-				name = fmt.Sprintf("%s (0x%02X)", c.Name, cmd)
+			if def := srv.Definition().Command(cmd, spec.Request); def != nil {
+				name = fmt.Sprintf("%s (0x%02X)", def.Name, cmd)
 			}
 			missing = append(missing, fmt.Errorf("%w: %s %s: the declaration selects command %s and nothing handles it; set its Handle field, or leave it out of Commands",
 				ErrConfiguration, d.typ.Name, srv.Definition().Name, name))
@@ -575,7 +561,8 @@ func (d *Device) checkDeclaredCommands(s *settings) error {
 // policies removed (compose).
 func selection(t *Type, r *ClusterRequirement, s *settings) (uint32, error) {
 	features := defaultSelection(r)
-	if sel, ok := s.features[r.ID]; ok {
+	if selected := s.at(r.ID).features; selected != nil {
+		sel := *selected
 		if missing := r.Features &^ sel; missing != 0 {
 			return 0, fmt.Errorf("%w: %s requires %s feature %s (conformance M); the selection 0x%X leaves it out",
 				ErrConfiguration, t.Name, r.Name, strings.Join(featureNames(r, missing), ", "), sel)

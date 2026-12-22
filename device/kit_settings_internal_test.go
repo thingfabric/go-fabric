@@ -67,4 +67,4 @@ func TestEveryDeclareSaysWhatOnlyTheKitServerTakes(t *testing.T) {
 }
 
 // kitOnly is what the device layer reads of d.
-func kitOnly(d Declaration) bool { return hasPorts(d.ClusterDeclaration().Ports) }
+func kitOnly(d Declaration) bool { return d.ClusterDeclaration().KitOnly }
