@@ -1023,7 +1023,7 @@ func (c *comparer) requirements(path []string, chip, ours, superset *DeviceType)
 	// A composed device type may contain one device type more than once
 	// (Battery Storage: matter.js states two Electrical Sensor instances,
 	// battery-storage.element.ts:21-24, :41-44 at effbe2151). CHIP states one
-	// <deviceType> without a count — at 6170af84 with each of its cluster
+	// <deviceType> without a count — at 043d5633 with each of its cluster
 	// rows twice —, so which row belongs to which instance is not stated:
 	// every CHIP row is compared with every instance (a module rule). Any
 	// other key is one requirement.

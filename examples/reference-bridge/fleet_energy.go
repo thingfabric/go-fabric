@@ -361,10 +361,11 @@ func (w *demoWaterHeater) testEventTrigger(ctx context.Context, trigger uint64) 
 // more: the energy readings it may carry are ElectricalMeter parts
 // ("[ElectricalEnergy].a+", optional) it does not have.
 //
-// MeterType starts null, as CHIP's server starts every attribute
-// (meter-identification-server.cpp:59-65 at 6170af84, Instance::Init): TC-MTRID-3.1
+// MeterType starts null, as in CHIP's energy-gateway app, whose Instance::Init
+// gives the cluster no start value (meter-identification-server/
+// CodegenIntegration.cpp:30-41 at 043d5633): TC-MTRID-3.1
 // requires the first test event to change MeterType, PointOfDelivery and
-// MeterSerialNumber (TC_MTRIDTestBase.py:113-120, :152-158 at 6170af84), and the
+// MeterSerialNumber (mtrid_testbase.py:113-120, :152-158 at 043d5633), and the
 // first preset's MeterType is Utility (MeterIdentificationEventTriggers.cpp:56).
 type demoMeter struct {
 	name string
@@ -406,7 +407,7 @@ func identification(st mtrid.State) mtrid.Patch {
 
 // The MeterIdentification test event triggers (connectedhomeip
 // src/app/clusters/meter-identification-server/
-// MeterIdentificationTestEventTriggerHandler.h:44-51). The handler clears
+// MeterIdentificationTestEventTriggerHandler.h:43-50). The handler clears
 // the endpoint bits first (:63, clearEndpointInEventTrigger), the same
 // mask the SmokeCoAlarm triggers use here (control.go smokeTriggerMask).
 const (
@@ -415,7 +416,7 @@ const (
 )
 
 // meterPresets and [demoMeter.testEventTrigger] are a port of
-// connectedhomeip's energy-gateway app at 6170af84, transcribed rule by
+// connectedhomeip's energy-gateway app at 043d5633, transcribed rule by
 // rule. meterPresets are its TestsDataPresets
 // (examples/energy-gateway-app/meter-identification/src/
 // MeterIdentificationEventTriggers.cpp:55-68), for the attributes this

@@ -42,16 +42,17 @@
       "candidates": 159
     },
     {
-      "file": "examples/reference-bridge/fleet_node.go",
-      "line": 88,
-      "citation": "examples/all-clusters-app/all-clusters-common/include/all-clusters-common/include/bridged-actions-stub.h:36-40",
+      "file": "examples/reference-bridge/control_actions.go",
+      "line": 17,
+      "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
     },
     {
-      "file": "examples/reference-bridge/media.go",
-      "line": 543,
-      "citation": "application-launcher-server.cpp",
-      "kind": "file not found"
+      "file": "examples/reference-bridge/tls.go",
+      "line": 30,
+      "citation": "all-clusters-app.matter:8072",
+      "kind": "ambiguous",
+      "candidates": 2
     },
     {
       "file": "internal/chipdm/acknowledged.go",
@@ -76,32 +77,45 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
+      "line": 354,
+      "citation": "test_env.yaml",
+      "kind": "file not found"
+    },
+    {
+      "file": "internal/chiptool/chipcases_test.go",
       "line": 681,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 573,
+      "line": 572,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 623,
-      "citation": "src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528",
-      "kind": "line beyond end of file"
+      "line": 619,
+      "citation": "NetworkCommissioningWiFiDriver.cpp",
+      "kind": "ambiguous",
+      "candidates": 11
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 835,
+      "line": 834,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 214,
-      "citation": "AccountLoginManager.h:35",
+      "file": "internal/chiptool/families_table_test.go",
+      "line": 910,
+      "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
+      "kind": "file not found"
+    },
+    {
+      "file": "internal/chiptool/gocert_light_test.go",
+      "line": 251,
+      "citation": "all-clusters-app.matter:8917",
       "kind": "ambiguous",
       "candidates": 2
     },
@@ -128,52 +142,59 @@
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 566,
+      "line": 567,
       "citation": "MediaInputManager.cpp:93-114",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 687,
-      "citation": "MediaPlaybackManager.cpp:245-257",
+      "line": 688,
+      "citation": "MediaPlaybackManager.cpp:264-276",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 698,
-      "citation": "MediaPlaybackManager.cpp:230-243",
+      "line": 699,
+      "citation": "MediaPlaybackManager.cpp:249-262",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 713,
-      "citation": "MediaPlaybackManager.cpp:305-333",
+      "line": 714,
+      "citation": "MediaPlaybackManager.cpp:324-352",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 765,
-      "citation": "TargetNavigatorManager.cpp:58-74",
+      "line": 766,
+      "citation": "TargetNavigatorManager.cpp:57-81",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
-      "file": "internal/chiptool/interactive_test.go",
-      "line": 49,
-      "citation": "Commands.cpp",
+      "file": "internal/chiptool/groups_proof_test.go",
+      "line": 26,
+      "citation": "CHIPCommand.cpp:539",
       "kind": "ambiguous",
-      "candidates": 3
+      "candidates": 5
     },
     {
-      "file": "internal/chiptool/parse_test.go",
-      "line": 212,
-      "citation": "PairingCommand.cpp:489-539",
+      "file": "internal/chiptool/groups_proof_test.go",
+      "line": 43,
+      "citation": "ModelCommand.cpp:28-37",
       "kind": "ambiguous",
       "candidates": 4
+    },
+    {
+      "file": "internal/chiptool/otaplumbing_test.go",
+      "line": 50,
+      "citation": "ota_image_tool.py",
+      "kind": "ambiguous",
+      "candidates": 2
     },
     {
       "file": "internal/chiptool/subscription_proof_test.go",
@@ -185,7 +206,7 @@
     {
       "file": "internal/chiptool/subscription_proof_test.go",
       "line": 32,
-      "citation": "InteractiveCommands.h:33-46",
+      "citation": "InteractiveCommands.h:34-44",
       "kind": "ambiguous",
       "candidates": 4
     },
@@ -1205,6 +1226,17 @@
       "occurrences": 18
     },
     {
+      "file": "examples/reference-bridge/fleet_energy.go",
+      "tree": "connectedhomeip",
+      "line": 366,
+      "citation": "meter-identification-server/CodegenIntegration.cpp:30-41",
+      "resolved": "src/app/clusters/meter-identification-server/CodegenIntegration.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "MeterType",
+      "nearest": 62,
+      "occurrences": 0
+    },
+    {
       "file": "examples/reference-bridge/fleet_esa.go",
       "tree": "connectedhomeip",
       "line": 18,
@@ -1218,7 +1250,7 @@
     {
       "file": "examples/reference-bridge/fleet_evse.go",
       "tree": "connectedhomeip",
-      "line": 477,
+      "line": 481,
       "citation": "EVSEManufacturerImpl.cpp:73-78",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1229,34 +1261,12 @@
     {
       "file": "examples/reference-bridge/media.go",
       "tree": "connectedhomeip",
-      "line": 59,
-      "citation": "tv-app.matter:4384-4385",
-      "resolved": "examples/tv-app/tv-common/tv-app.matter",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "OnOff",
-      "nearest": 4421,
-      "occurrences": 3
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "tree": "connectedhomeip",
       "line": 94,
       "citation": "AppTv.cpp:687",
       "resolved": "examples/tv-app/tv-common/src/AppTv.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "GetSetupPIN",
       "nearest": 456,
-      "occurrences": 1
-    },
-    {
-      "file": "examples/reference-bridge/wifisim.go",
-      "tree": "connectedhomeip",
-      "line": 113,
-      "citation": "TC_CNET_4_4.py:88-89",
-      "resolved": "src/python_testing/TC_CNET_4_4.py",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DebugText",
-      "nearest": 114,
       "occurrences": 1
     },
     {
@@ -1350,7 +1360,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 280,
+      "line": 279,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1361,7 +1371,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 408,
+      "line": 407,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1372,18 +1382,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 703,
-      "citation": "src/credentials/GroupDataProviderImpl.cpp:1492",
-      "resolved": "src/credentials/GroupDataProviderImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "MaxGroupsPerFabric",
-      "nearest": 1313,
-      "occurrences": 0
-    },
-    {
-      "file": "internal/chiptool/families_table_test.go",
-      "tree": "connectedhomeip",
-      "line": 795,
+      "line": 794,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1394,8 +1393,8 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 858,
-      "citation": "TC_SU_2_5.py:519-537",
+      "line": 857,
+      "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "ApplyUpdateRequest",
@@ -1405,7 +1404,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1060,
+      "line": 1059,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1416,7 +1415,29 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1484,
+      "line": 1424,
+      "citation": "TC_WEBRTCP_2_22.py:143",
+      "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvideOffer",
+      "nearest": 124,
+      "occurrences": 2
+    },
+    {
+      "file": "internal/chiptool/families_table_test.go",
+      "tree": "connectedhomeip",
+      "line": 1424,
+      "citation": "webrtc-provider-manager.cpp:605-609",
+      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvideOffer",
+      "nearest": 518,
+      "occurrences": 1
+    },
+    {
+      "file": "internal/chiptool/families_table_test.go",
+      "tree": "connectedhomeip",
+      "line": 1483,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1427,8 +1448,8 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1496,
-      "citation": "TC_JFADMIN_2_2.py:261-272",
+      "line": 1495,
+      "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "JointFabric",
@@ -1447,10 +1468,21 @@
       "occurrences": 0
     },
     {
+      "file": "internal/chiptool/otaplumbing_test.go",
+      "tree": "connectedhomeip",
+      "line": 125,
+      "citation": "TC_SU_2_2.py:143-152",
+      "resolved": "src/python_testing/TC_SU_2_2.py",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "UpdateState",
+      "nearest": 93,
+      "occurrences": 33
+    },
+    {
       "file": "internal/chiptool/subscription_proof_test.go",
       "tree": "connectedhomeip",
       "line": 30,
-      "citation": "src/app/ReadClient.cpp:595-625",
+      "citation": "src/app/ReadClient.cpp:628-663",
       "resolved": "src/app/ReadClient.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "SubscribeRequest",

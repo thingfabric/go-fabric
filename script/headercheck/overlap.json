@@ -6923,15 +6923,6 @@
     "windows": "bb66db99d7da668041871349c232d95f"
    }
   ],
-  "examples/reference-bridge/ota.go": [
-   {
-    "hash": "b8096f665a0e4f78",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
-    "windows": "17f4c1dd285d2555aa48f120932059cb76c5ff0a350c1e34933192bb"
-   }
-  ],
   "examples/reference-bridge/unit_testing.go": [
    {
     "hash": "acf4a1f12b5acd05",

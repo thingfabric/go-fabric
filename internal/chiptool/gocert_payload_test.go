@@ -16,7 +16,7 @@ import (
 
 // The onboarding payloads the DD cases hand the DUT, built field by field
 // as matter.js's harness builds them (support/chip-testing/test/cert/
-// tc-dd-support.ts at b25ed960): the negative cases need values the
+// tc-dd-support.ts at effbe2151): the negative cases need values the
 // module's own encoders refuse to write — a reserved version, a trivial
 // passcode, a product id of 0 — so the bits and digits are laid out here,
 // not encoded through secure/setup, and read back without judging them.
@@ -196,7 +196,7 @@ func manualPairingCode(p manualParts) (string, error) {
 		chunk1 |= 1 << 2
 	}
 	if p.futureFormat {
-		chunk1 = 8 // FUTURE_FORMAT_DIGIT (:1836)
+		chunk1 = 8 // FUTURE_FORMAT_DIGIT (:1845)
 	}
 	digits := fmt.Sprintf("%d%05d%04d", chunk1, (p.discriminator&0x300)<<6|p.passcode&0x3fff, p.passcode>>14)
 	if p.vendorID != nil {

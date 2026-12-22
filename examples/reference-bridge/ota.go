@@ -24,7 +24,7 @@ import (
 //
 // A product applies an image by installing it and restarting into it; the
 // requestor then reports the update at the next start (matter.js
-// OtaSoftwareUpdateRequestorServer.ts #handlePreviousUpdateOnStart). This
+// OtaSoftwareUpdateRequestorServer.ts:264 #handlePreviousUpdateOnStart). This
 // example cannot flash itself, so it validates the image, keeps it under
 // dir/applied/ for an operator, and keeps running the old version — which
 // the requestor reports as a failed update after the next restart, as it
@@ -33,12 +33,12 @@ import (
 // In harness mode it instead reports the image's version as running at
 // once, without a restart, and runs the requestor's start-up path in place
 // (Restarted): VersionApplied, Applying → Idle, NotifyUpdateApplied. That
-// is what the CHIP SU cases read afterwards (TC_SU_2_7 step 7 at the
-// harness pin reads SoftwareVersion and the VersionApplied event). The
+// is what the CHIP SU cases read afterwards (TC_SU_2_2.py:1771-1809 at
+// 043d5633 reads SoftwareVersion and the VersionApplied event). The
 // matter.js cert requestor does the same through a real restart only when
 // started with --rebootAfterApply (support/chip-testing/src/
-// OtaRequestorTestInstance.ts:43-48, 151-164); without it, it leaves
-// SoftwareVersion alone.
+// OtaRequestorTestInstance.ts:42-47, :151-164, :188, :262-264 at
+// effbe2151); without it, it leaves SoftwareVersion alone.
 type otaApplier struct {
 	vendorID  datatype.VendorID
 	productID uint16
@@ -60,7 +60,7 @@ var _ node.OTAApplier = (*otaApplier)(nil)
 // RequestUserConsent implements [node.OTAApplier]. The daemon has no
 // user to ask; it declares CanConsent only in harness mode, where it
 // consents as the matter.js cert requestor does
-// (OtaRequestorTestInstance.ts:166-168 at db91886c).
+// (OtaRequestorTestInstance.ts:166-168, :340 at effbe2151).
 func (a *otaApplier) RequestUserConsent(context.Context, uint32, string) (bool, error) {
 	return a.harness, nil
 }
@@ -73,11 +73,10 @@ func (a *otaApplier) RequestUserConsent(context.Context, uint32, string) (bool, 
 // abandoned file must be (OtaSoftwareUpdateRequestorServer.ts:153-159).
 //
 // These checks are the image format's, not the image's authenticity:
-// nothing here verifies who made it. matter.js's requestor says the same
-// of its default validation — "The method SHALL be overridden to add
-// additional checks like validating the signature of the file."
+// nothing here verifies who made it. matter.js's requestor leaves a
+// signature check to an override of its default validation, too
 // (packages/node/src/behaviors/ota-software-update-requestor/
-// OtaSoftwareUpdateRequestorServer.ts:1165 at effbe2151). A product
+// OtaSoftwareUpdateRequestorServer.ts:1161-1168 at effbe2151). A product
 // verifies its vendor's signature over the payload before it installs the
 // image (R2-P6-sec-2616).
 func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error {
@@ -106,9 +105,10 @@ func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32,
 	// A device that flashes its image stays in Applying until it reboots;
 	// applied in place, the requestor would leave Applying a millisecond
 	// after entering it, inside one subscription tick, and a subscriber
-	// would only ever see the Idle that follows. TC-SU-2.2 step 5 waits
-	// for Applying on its UpdateState subscription (TC_SU_2_2.py:1232-1262
-	// at the harness pin) and timed out on exactly that (run 38154468426).
+	// would only ever see the Idle that follows. TC-SU-2.2 waits for
+	// Applying on its UpdateState subscription (TC_SU_2_2.py:1712-1718 at
+	// 043d5633); without the hold it timed out on that wait (run
+	// 38154468426, at 6170af84).
 	if err := sleepCtx(ctx, otaHarnessApplyHold); err != nil {
 		return err
 	}

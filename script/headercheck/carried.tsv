@@ -66,7 +66,6 @@ examples/reference-bridge/fleet_kitchen.go	matter.js	support/chip-testing/src/cl
 examples/reference-bridge/fleet_servicearea.go	matter.js	support/chip-testing/src/cluster/TestServiceAreaServer.ts
 examples/reference-bridge/icd.go	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts
 examples/reference-bridge/light_switch.go	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts
-examples/reference-bridge/ota.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts
 examples/reference-bridge/ota.go	matter.js	support/chip-testing/src/OtaRequestorTestInstance.ts
 examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts
 fabrictest/controller.go	matter.js	packages/matter.js/test/util/LegacyControllerSite.ts

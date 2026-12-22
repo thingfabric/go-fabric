@@ -1043,6 +1043,7 @@
     "line": 607,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
+    "at": "effbe2151",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
@@ -1052,7 +1053,7 @@
     "line": 63,
     "citation": "OtaRequestorTestInstance.ts:166-168",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "CanConsent",
     "nearest": 338,
     "occurrences": 0
@@ -1277,15 +1278,6 @@
     "identifier": "invokeWithResponseChecks",
     "nearest": 1633,
     "occurrences": 3
-  },
-  {
-    "file": "internal/chiptool/gocert_idm_test.go",
-    "line": 985,
-    "citation": "tc-idm-3.1-support.ts:158-162",
-    "resolved": "support/chip-testing/test/cert/tc-idm-3.1-support.ts",
-    "identifier": "expectChunkedWrite",
-    "nearest": 119,
-    "occurrences": 2
   },
   {
     "file": "internal/chiptool/gocert_light_test.go",
