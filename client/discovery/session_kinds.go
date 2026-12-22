@@ -214,7 +214,7 @@ func AttemptAnswered(ctx context.Context) {
 //
 //   - the race is decided on a win, an interruption before one, or the
 //     end of the search without one; from then no attempt starts and win
-//     refuses every attempt (:81-125, :167-172, :191-197 — stop and
+//     refuses every attempt (ParallelPaseDiscovery.ts:81-125, :167-172, :191-197 — stop and
 //     onInterrupt; onCancel now sits between them);
 //   - the winner stops the search, the others' contexts end (:88-109:
 //     abortLoser :88-94 ends the others' contexts, winOnPase :96-109);
@@ -223,7 +223,7 @@ func AttemptAnswered(ctx context.Context) {
 //     an [*AggregateError] of the attempts' own errors (a loser's
 //     cancellation is none), else [ErrDiscoveryIncomplete] (:199-238).
 //
-// It reports only after every attempt has finished (:210-221).
+// It reports only after every attempt has finished (ParallelPaseDiscovery.ts:215-221).
 func Race[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W]) *Session[W] {
 	return startRace(ctx, transports, opts, attempt, nil, "No attempt succeeded")
 }
@@ -256,7 +256,7 @@ func PASERace[W any](ctx context.Context, transports []Transport, opts SessionOp
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	return startRace(ctx, transports, opts, attempt, nil, "No PASE session could be established")
+	return startRace(ctx, transports, opts, attempt, nil, "PASE succeeded with none of the devices")
 }
 
 func startRace[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W], accept func(*Session[W], Candidate) bool, failure string) *Session[W] {
@@ -611,16 +611,17 @@ func (k *raceKind[W]) onStop(*Session[W]) {
 	}
 }
 
-// onCancel passes a cancel that comes after a candidate won PASE to the
-// winner: its attempt's context ends with the reason, and the discovery
-// is not interrupted — the winner's outcome decides, and it may still
-// succeed when its operation can no longer be canceled. Before the win it
-// reports false, and the cancel interrupts the discovery. Mirrors matter.js
-// packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
-// at effbe2151 (onCancel; the winner's AbortController kept at :102).
+// onCancel is asked first when a race is canceled. With a winner the race
+// itself goes on, and the reason ends the context of the winner's attempt;
+// what that attempt returns is the outcome, and it may be a success, if it had
+// got too far to stop. Without one it reports false, and the discovery is
+// interrupted.
+// Mirrors matter.js packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
+// at effbe2151 (onCancel; the winner's AbortController kept at
+// ParallelPaseDiscovery.ts:102).
 //
-// Once the winner's attempt has returned, a cancel is taken without effect
-// and logged at DEBUG only (P10-api-6702).
+// Once the winner's attempt has returned, a cancel is taken without effect and
+// logged at DEBUG only (P10-api-6702).
 func (k *raceKind[W]) onCancel(s *Session[W], reason error) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -667,13 +668,13 @@ func (k *raceKind[W]) onComplete(s *Session[W]) (W, error) {
 		return k.winner, nil
 	}
 	if k.attemptCount == 0 {
-		return zero, fmt.Errorf("%w: %s failed: no commissionable device was discovered", ErrDeviceNotDiscovered, s)
+		return zero, fmt.Errorf("%w: %s found no device to commission", ErrDeviceNotDiscovered, s)
 	}
 	if len(k.attemptErrs) > 0 {
 		return zero, &AggregateError{
-			Message: fmt.Sprintf("%s failed: %s (%d of %d started attempt(s) failed, %d discovered)", s, k.failure, len(k.attemptErrs), k.startedCount, k.attemptCount),
+			Message: fmt.Sprintf("%s ended without a result: %s (errors from %d of %d attempts, devices found: %d)", s, k.failure, len(k.attemptErrs), k.startedCount, k.attemptCount),
 			Errs:    append([]error(nil), k.attemptErrs...),
 		}
 	}
-	return zero, fmt.Errorf("%w: %s failed: %s (%d attempt(s) started of %d discovered, all canceled or timed out)", ErrDiscoveryIncomplete, s, k.failure, k.startedCount, k.attemptCount)
+	return zero, fmt.Errorf("%w: %s ended without a result: %s (none of %d attempts was finished, devices found: %d)", ErrDiscoveryIncomplete, s, k.failure, k.startedCount, k.attemptCount)
 }

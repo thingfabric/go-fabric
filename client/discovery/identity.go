@@ -10,30 +10,30 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Identity is what an onboarding payload or a commissionable advertisement
-// says about a device's identity — matter.js CommissioningDiscovery.Identity
+// Identity is a vendor id and a product id, of a payload or of an
+// advertisement — matter.js CommissioningDiscovery.Identity
 // (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:98-101
-// at effbe2151). 0 is unspecified (§ 2.5.2, § 2.5.3): the payload codecs
-// and the advertisement parser report it as absent.
+// at effbe2151). 0 is "none given": Matter keeps the value for that (§ 2.5.2,
+// § 2.5.3), and so our payload codecs and advertisement parser do.
 type Identity struct {
 	VendorID  datatype.VendorID
 	ProductID uint16
 }
 
-// IdentityMismatch is the one identifier on which an advertisement
-// contradicts the payload — CommissioningDiscovery.IdentityMismatch
-// (:103-108): Facet is "vendor" or "product".
+// IdentityMismatch says why a device was not taken: Facet, "vendor" or
+// "product", is where it differs from the payload
+// (CommissioningDiscovery.IdentityMismatch,
+// CommissioningDiscovery.ts:103-108).
 type IdentityMismatch struct {
 	Facet               string
 	Payload, Advertised uint16
 }
 
-// MismatchOf is why advertised is not the device payload names, nil when
-// it may be — CommissioningDiscovery.identityMismatch (:110-141): a
-// discriminator is all discovery narrows by, so the vendor and product a
-// payload names are checked against the device's VP record once it is
-// found; either side may say nothing, and absence never rejects. It
-// mirrors CHIP's SetUpCodePairer::NodeMatchesCurrentFilter.
+// MismatchOf sorts out a device that answered to the discriminator and is
+// another product: nil means that advertised can be the device of payload. An
+// id that either of them leaves out is no mismatch. Mirrors
+// CommissioningDiscovery.identityMismatch (CommissioningDiscovery.ts:110-141)
+// and CHIP's SetUpCodePairer::NodeMatchesCurrentFilter.
 func MismatchOf(payload, advertised Identity) *IdentityMismatch {
 	if payload.VendorID != 0 && advertised.VendorID != 0 && payload.VendorID != advertised.VendorID {
 		return &IdentityMismatch{Facet: "vendor", Payload: uint16(payload.VendorID), Advertised: uint16(advertised.VendorID)}

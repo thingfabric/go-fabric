@@ -31,7 +31,7 @@ var (
 	// (CHIP_ERROR_CERT_NOT_FOUND of the delegate).
 	ErrNoTrustAnchor = errors.New("jcm: no operational trust anchor")
 	// ErrSignature is a signature that does not verify — chip's
-	// CHIP_ERROR_INVALID_SIGNATURE (:95-96).
+	// CHIP_ERROR_INVALID_SIGNATURE (VendorIdVerificationClient.cpp:95-96).
 	ErrSignature = errors.New("jcm: VID verification signature does not verify")
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer
@@ -94,20 +94,20 @@ func (adminRCACKey) ModuleRequestKey() {}
 // response callback :145-162.
 func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup TrustAnchorLookup, random io.Reader) error {
 	if signer == nil {
-		return ErrNoSession // :169-174
+		return ErrNoSession // VendorIdVerificationClient.cpp:169-174
 	}
 	if random == nil {
 		random = rand.Reader
 	}
-	challenge := make([]byte, attestation.VendorChallengeSize) // :135-137
+	challenge := make([]byte, attestation.VendorChallengeSize) // VendorIdVerificationClient.cpp:135-137
 	if _, err := io.ReadFull(random, challenge); err != nil {
 		return fmt.Errorf("jcm: client challenge: %w", err)
 	}
-	resp, sessionChallenge, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // :142-143, :178-179
+	resp, sessionChallenge, err := signer.SignVIDVerification(ctx, info.AdminFabricIndex, challenge) // VendorIdVerificationClient.cpp:142-143, :178-179
 	if err != nil {
-		return err // :164-167
+		return err // VendorIdVerificationClient.cpp:164-167
 	}
-	return Verify(ctx, info, challenge, sessionChallenge, resp, lookup) // :158-161
+	return Verify(ctx, info, challenge, sessionChallenge, resp, lookup) // VendorIdVerificationClient.cpp:158-161
 }
 
 // Verify checks a SignVIDVerificationResponse against info: the fabric
@@ -125,17 +125,17 @@ func VerifyVendorID(ctx context.Context, signer Signer, info *Info, lookup Trust
 func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallenge []byte, resp opcreds.SignVidVerificationResponse, lookup TrustAnchorLookup) error {
 	// The administrator's RCAC travels to SelfAnchored in the context.
 	ctx = context.WithValue(ctx, adminRCACKey{}, info.AdminRCAC)
-	rcac, err := mattercert.Decode(info.AdminRCAC) // :64-66
+	rcac, err := mattercert.Decode(info.AdminRCAC) // CHIPCryptoPAL.cpp:64-66
 	if err != nil {
 		return fmt.Errorf("jcm: RCAC: %w", err)
 	}
 	statement := info.AdminVIDVerificationStatement
 	binding := attestation.VendorBinding{RootPublicKey: rcac.PublicKey, FabricID: info.AdminFabricID, VendorID: info.AdminVendorID}
-	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // :68-82
+	tbs, err := binding.ToBeSigned(clientChallenge, attestationChallenge, info.AdminFabricIndex, statement) // CHIPCryptoPAL.cpp:68-82
 	if err != nil {
 		return fmt.Errorf("jcm: %w", err)
 	}
-	noc, err := mattercert.Decode(info.AdminNOC) // :84-87
+	noc, err := mattercert.Decode(info.AdminNOC) // CHIPCryptoPAL.cpp:84-87
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
@@ -143,10 +143,10 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: NOC: %w", err)
 	}
-	if !verifyRaw(nocKey, tbs, resp.Signature) { // :89-96
+	if !verifyRaw(nocKey, tbs, resp.Signature) { // CHIPCryptoPAL.cpp:89-96
 		return ErrSignature
 	}
-	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // :98-101
+	if err := verifyChain(info.AdminNOC, info.AdminICAC, rcac.PublicKey); err != nil { // CHIPCryptoPAL.cpp:98-101
 		return err
 	}
 	if len(statement) > 0 {
@@ -155,7 +155,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if lookup == nil {
 		return ErrNoTrustAnchor
 	}
-	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID) // :110-114
+	root, err := lookup(ctx, info.AdminVendorID, rcac.Extensions.SubjectKeyID) // CHIPCryptoPAL.cpp:110-114
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	if err != nil {
 		return fmt.Errorf("jcm: globally trusted root: %w", err)
 	}
-	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // :116-120
+	return verifyChain(info.AdminNOC, info.AdminICAC, trusted.PublicKey) // CHIPCryptoPAL.cpp:116-120
 }
 
 // verifyStatement is step 12a, the VID Verification Statement path: the

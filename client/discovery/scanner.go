@@ -135,10 +135,10 @@ func queryQNames(id Identifier) []string {
 	return append(base, sub("_CM"))
 }
 
-// CommissionedIdentity identifies a commissioned device independently of
-// the transport that discovered it — matter.js CommissionableDeviceIdentity
-// (packages/protocol/src/common/Scanner.ts:222-239 at effbe2151): the long
-// discriminator and "<vendor>+<product>" or only "<vendor>".
+// CommissionedIdentity is by what a BLE and an mDNS sighting of one device are
+// recognised as the same: the long discriminator and "<vendor>+<product>" or
+// only "<vendor>". Mirrors matter.js CommissionableDeviceIdentity
+// (packages/protocol/src/common/Scanner.ts:222-239 at effbe2151).
 type CommissionedIdentity struct {
 	D  uint16
 	VP string
@@ -154,8 +154,8 @@ type Device struct {
 	D uint16
 	// CM is the commissioning mode.
 	CM uint8
-	// Hostname is the host the node's SRV records agree on, without its
-	// domain; "" while there is none or they disagree.
+	// Hostname is the node's SRV target without ".local"; "" without one, or
+	// with several.
 	Hostname string
 	// Addresses are the node's addresses, most desirable first.
 	Addresses []Address
@@ -268,9 +268,8 @@ func buildDevice(nm *Name) (Device, bool) {
 	}, true
 }
 
-// hostnameOf is the single host the name's SRV records agree on, without
-// its domain, or "" while they disagree. Mirrors matter.js effbe2151
-// CommissionableMdnsScanner.ts:507-515.
+// hostnameOf is what [CommissionableNode].Hostname is filled with. Mirrors
+// matter.js CommissionableMdnsScanner.ts:507-515 at effbe2151.
 func hostnameOf(nm *Name) string {
 	var hosts []string
 	for _, r := range nm.records.values() {
@@ -723,8 +722,8 @@ func (s *Scanner) onDiscovered(nm *Name) {
 		return
 	}
 	// An instance already waiting for a valid TXT keeps its one Service
-	// and observer. matter.js (:344-376) opens another pair per search
-	// start (:173-175) and never releases the earlier one once the TXT
+	// and observer. matter.js (CommissionableMdnsScanner.ts:344-376) opens another pair per search
+	// start (:172-174) and never releases the earlier one once the TXT
 	// arrives — see notes/parity/by_design.md
 	// BD-Matter-ScannerPendingObserverOnce.
 	for _, p := range s.pending {

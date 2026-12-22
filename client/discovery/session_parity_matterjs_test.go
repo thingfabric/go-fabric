@@ -100,7 +100,7 @@ type testRace struct {
 	session             *discovery.Session[discovery.Candidate]
 }
 
-// race is TestDiscovery (:98-146): the winner's result is its candidate.
+// race is TestDiscovery (discovery-helpers.ts:121-160): the winner's result is its candidate.
 func race(ctx context.Context, clk *clocktest.Fake, opts discovery.SessionOptions, attempt func(ctx context.Context, win func() bool, index int) error, transports ...discovery.Transport) *testRace {
 	r := &testRace{}
 	opts.Clock = clk
@@ -134,7 +134,7 @@ func outcome[T any](t *testing.T, s *discovery.Session[T], clk *clocktest.Fake) 
 	}
 }
 
-// winner is :60-68: wins at once, runs afterWin, then commissions until
+// winner is DiscoveryCancelTest.ts:62-69: wins at once, runs afterWin, then commissions until
 // commissioned is closed (nil: at once).
 func winner(afterWin func(), commissioned <-chan struct{}) func(context.Context, func() bool, int) error {
 	return func(_ context.Context, win func() bool, _ int) error {
@@ -151,8 +151,8 @@ func winner(afterWin func(), commissioned <-chan struct{}) func(context.Context,
 	}
 }
 
-// lateWinner is :45-58: an attempt that does not notice the abort; its
-// PASE completes when pase is closed and it then asks to win.
+// lateWinner is DiscoveryCancelTest.ts:48-59. It goes on after the race is
+// over: when pase is closed it asks to win.
 type lateWinner struct {
 	started, pase chan struct{}
 	won           chan bool

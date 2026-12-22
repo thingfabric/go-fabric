@@ -69,7 +69,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 }
 
 // TestStatus_FailedAttemptAndReachabilityStopResolving: a failed or
-// rejected attempt marks the service unreachable (:129-143); clearing
+// rejected attempt marks the service unreachable (IpServiceStatus.ts:129-143); clearing
 // reachability while connecting resolves, setting it with no attempt left
 // stops the resolution (:78-90, :188-194); Close waits for it (:36-41).
 func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
