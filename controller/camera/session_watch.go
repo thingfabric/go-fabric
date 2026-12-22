@@ -184,7 +184,7 @@ func establishingDo[T any](w *sessionWatch, t target, work func() (T, error)) (T
 // reportCompleted is a report batch of the node applied: its state is
 // current. The endpoints that changed are reported first, then, while the
 // node is not swept, the other provider endpoints. Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:118-155
+// packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:123-155
 // at 0bd06f2.
 func (w *sessionWatch) reportCompleted(nodeID datatype.NodeID) {
 	w.mu.Lock()

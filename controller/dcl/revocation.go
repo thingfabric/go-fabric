@@ -94,8 +94,8 @@ func queryIssuer(dn string) issuerQuery {
 }
 
 // lists reports whether the entry is for the issuer and names the serial
-// (:229-247 at effbe2151): an entry or a query without an issuer name
-// matches any issuer, and a name that is no hex matches no named entry.
+// (:229-247 at effbe2151). Without a name on either side the issuer is not
+// compared; a name that is no hex is no entry's.
 func (e *revocationEntry) lists(serial string, issuer issuerQuery) bool {
 	if _, ok := e.serials[serial]; !ok {
 		return false

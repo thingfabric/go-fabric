@@ -68,7 +68,7 @@ func (o offer) request() spec.RequestPayload {
 		return r
 	}
 	r := wpdef.ProvideOfferRequest{
-		// Mandatory and nullable (§11.5.6.3.1): null asks for a new session.
+		// Null names no session, and the camera makes one (§11.5.6.3.1).
 		WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: *o.sdp, StreamUsage: o.usage, OriginatingEndpointId: &o.origin,
 		IceServers: o.iceServers, IceTransportPolicy: o.icePolicy, MetadataEnabled: o.metadata,
 		VideoStreams: o.video.list, VideoStreamId: o.video.id, AudioStreams: o.audio.list, AudioStreamId: o.audio.id,

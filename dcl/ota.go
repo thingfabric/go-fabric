@@ -208,7 +208,7 @@ func lookupAttrs(source Source, vid datatype.VendorID, pid uint16, current uint3
 	return []any{slog.String("source", string(source)), slog.Int("vendor_id", int(vid)), slog.Int("product_id", int(pid)), slog.Uint64("current", uint64(current))}
 }
 
-// oneVersion is #queryDclForUpdate (:187-226 at effbe2151) with a targeted
+// oneVersion is #queryDclForUpdate (:215-232 at effbe2151) with a targeted
 // version: its record when it is applicable, else [ErrNotFound].
 func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, error) {
 	v, ok, err := o.checkVersion(ctx, l.Client, vid, pid, version, current)
@@ -221,7 +221,7 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 	return v, nil
 }
 
-// newest is #queryDclForUpdate (:228-281 at effbe2151) without one: the
+// newest is #queryDclForUpdate (:234-287 at effbe2151) without one: the
 // listed versions above current, highest first, until one is applicable —
 // at most maxOTAVersionsPerCheck of them. Nothing applicable, or the
 // ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and

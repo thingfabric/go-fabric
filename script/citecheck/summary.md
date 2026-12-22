@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12675 |
-| Go files citing | 2067 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3669 |
+| Citations | 12650 |
+| Go files citing | 2069 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3647 |
 | Resolved: unique suffix | 282 |
-| Resolved: unique basename | 8724 |
-| Checked at their own `at <sha>`, the pin | 6523 |
+| Resolved: unique basename | 8721 |
+| Checked at their own `at <sha>`, the pin | 6520 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 59 |
-| Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 669 |
-| Drift-checked (the sentence names a name the file contains) | 5718 |
-| Hard-checked only | 6957 |
+| Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 647 |
+| Drift-checked (the sentence names a name the file contains) | 5717 |
+| Hard-checked only | 6933 |
 | **Hard errors** | 0 |
 | **Drift** | 148 |
 
@@ -57,12 +57,12 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 9953 |
+| Bare line parts in Go files that cite a source | 9950 |
 | … after a file of another language or tree (not checked) | 94 |
-| … no file named before it in the paragraph | 4660 |
+| … no file named before it in the paragraph | 4657 |
 | … file not found or ambiguous | 22 |
 | … beyond the end of the file | 77 |
-| **Bare line parts that cite nothing a reader can open** | 4759 |
+| **Bare line parts that cite nothing a reader can open** | 4756 |
 
 ## connectedhomeip citations at the harness commit
 

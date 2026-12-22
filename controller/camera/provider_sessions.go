@@ -668,8 +668,8 @@ func (p *providerSessions) reconcileUntracked(t target, present map[uint16]bool,
 	}
 }
 
-// unlisted marks the untracked sessions of the endpoint the report lists
-// and returns the ones an earlier report listed and this one does not.
+// unlisted marks the untracked sessions of the endpoint the report has and
+// returns the marked ones it lacks.
 func (p *providerSessions) unlisted(t target, present map[uint16]bool, tracked func(sessionKey) bool) []sessionKey {
 	var out []sessionKey
 	for _, k := range p.untracked(tracked) {

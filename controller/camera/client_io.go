@@ -170,7 +170,7 @@ type allocation struct {
 // allocate sends an allocation and reads the stream list it changed: the
 // camera answers before it reports the changed list. Mirrors
 // matterjs-server
-// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:39-46, :236-253
+// packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:24-31, :240-249
 // at 0bd06f2.
 func allocate[R any, P decoder[R]](ctx context.Context, io *clientIO, t target, req spec.RequestPayload, a allocation) (R, error) {
 	var none R

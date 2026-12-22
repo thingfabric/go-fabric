@@ -35,10 +35,10 @@ type DeviceSession struct {
 
 // deviceIO is what the manager needs from the cameras' stream management:
 // reads of the controller's image and the commands of the AVSM cluster. It
-// is called under the manager's endpoint lock, so calling back into the
-// manager for the same endpoint deadlocks. An allocation the camera accepts
-// without naming a stream is a failure (unanswered): without the id the
-// stream cannot be given back. Mirrors matterjs-server
+// is called under the manager's endpoint lock: a call into the manager
+// with the same target would wait for itself. An allocation the camera accepts
+// without naming a stream is a failure (unanswered), since nothing could
+// free the stream. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:468-498 at
 // 0bd06f2.
 type deviceIO interface {
@@ -72,8 +72,8 @@ type sessionLayer interface {
 	// endSession sends one EndSession and drops the local records once the
 	// camera ended the session or knew none.
 	endSession(ctx context.Context, k sessionKey, reason uint8) error
-	// abandon gives up a session this controller failed to end: its
-	// signalling stops, and the leftover sweep ends it at the node's next
-	// report if the camera still lists it.
+	// abandon forgets a session whose EndSession failed: no signal of it
+	// is routed any more, and the sweep after the node's next report ends
+	// what the camera still lists.
 	abandon(k sessionKey)
 }

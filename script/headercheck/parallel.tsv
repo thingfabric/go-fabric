@@ -60,12 +60,11 @@ controller/attestation/certificates_parity_matterjs_test.go	matter.js	packages/p
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	names
 controller/camera/client_io.go	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	names
 controller/camera/manager.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names
-controller/camera/manager_session.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names, bodies
+controller/camera/manager_session.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names
 controller/camera/manager_slice_a_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
 controller/camera/manager_slice_b_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
 controller/camera/manager_slice_c_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
 controller/camera/manager_slice_d_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/manager_snapshot.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	bodies
 controller/camera/manager_video.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names, bodies
 controller/camera/policy_sdp.go	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	names, bodies
 controller/camera/policy_sdp_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SdpConstraintsTest.ts	bodies
@@ -75,9 +74,7 @@ controller/camera/policy_stream.go	matterjs-server	packages/ws-controller/src/ca
 controller/camera/policy_stream_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/StreamPolicyTest.ts	bodies
 controller/camera/policy_stream_search.go	matterjs-server	packages/ws-controller/src/camera/videoWindowSearch.ts	names, bodies
 controller/camera/policy_stream_search_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/VideoWindowSearchTest.ts	bodies
-controller/camera/provider_sessions.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	names
-controller/camera/registry.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	names, bodies
-controller/camera/registry_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SessionRegistryClientKeyTest.ts	bodies
+controller/camera/registry.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	names
 controller/camera/session_watch.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts	names, bodies
 controller/camera/session_watch_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/WebRtcProviderSessionWatchTest.ts	bodies
 controller/camera/video_allocate_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraVideoAllocateTest.ts	bodies
@@ -93,7 +90,6 @@ controller/commissioner/flow.go	matter.js	packages/protocol/src/peer/ControllerC
 controller/commissioner/network.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names
 controller/commissioner/noc_update.go	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	names, bodies
 controller/dcl/certstore.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
-controller/dcl/crl.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
 controller/dcl/revocation.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
 controller/internal/updates/provider.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names
 dcl/client_parity_matterjs_test.go	matter.js	packages/protocol/test/dcl/DclClientTest.ts	bodies

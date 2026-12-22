@@ -12,9 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// unreportedLeaseGrace is how long a stream this controller allocated may
-// be reused before the camera reports it in Allocated*Streams, so a second
-// request in that gap does not allocate a twin. Mirrors matterjs-server
+// unreportedLeaseGrace is how long a stream this controller allocated is
+// handed out again although the camera does not list it: a camera answers
+// an allocation before its list has the stream, and the next request would
+// allocate the same stream once more. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:339-343 at
 // 0bd06f2.
 const unreportedLeaseGrace = 10 * time.Second
@@ -54,8 +55,8 @@ type streamLease struct {
 	// stream is the camera's report of the stream, or the allocation that
 	// stands in for it until the report arrives.
 	stream allocatedStream
-	// ours: this process run allocated the stream, so it may deallocate it
-	// unasked.
+	// ours: allocated in this run of the process, so a request may free the
+	// stream without anyone asking for it.
 	ours bool
 	// shadowUntil is the instant until which the lease may stand in for a
 	// report; zero for a stream this controller did not allocate.
@@ -132,10 +133,9 @@ func (l *leases) reused(t target, s allocatedStream) (ours bool) {
 	return lease.ours
 }
 
-// reconcile lines the leases up with the camera's report: a lease the
-// camera named and then stopped naming is dropped; one it never named
-// lives for the process run, since silence is no evidence the stream is
-// gone. Mirrors matterjs-server
+// reconcile applies the camera's list of streams: a lease goes when the
+// camera listed its stream before and does not now. A stream it has not
+// listed yet keeps its lease, however long that takes. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:748-771 at
 // 0bd06f2.
 func (l *leases) reconcile(t target, st *cameraState) {
@@ -156,9 +156,9 @@ func (l *leases) drop(t target, ref streamRef) {
 	l.remove(t, func(o *streamLease) bool { return o.ref == ref })
 }
 
-// dropLease drops this lease unless its id was leased anew since: a
-// give-back abandoned by the cleanup budget can land after the reissued id
-// went to a later request. Mirrors matterjs-server
+// dropLease drops this very lease: the answer to a give-back can come when
+// the camera has issued the id again and a newer lease holds it, which
+// stays. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:860-868 at
 // 0bd06f2.
 func (l *leases) dropLease(t target, lease *streamLease) {
@@ -198,8 +198,8 @@ func (l *leases) own(t target, ref streamRef) allocatedStream {
 // owns reports whether this controller allocated the stream.
 func (l *leases) owns(t target, ref streamRef) bool { return l.own(t, ref) != nil }
 
-// unreported are the streams of kind S this controller allocated that
-// reported does not name yet, within unreportedLeaseGrace. Mirrors
+// unreported are the streams of kind S this controller allocated and the
+// camera's list, reported, lacks, each while its grace lasts. Mirrors
 // matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:773-816 at
 // 0bd06f2.

@@ -2416,32 +2416,11 @@
   ],
   "controller/camera/device_io.go": [
    {
-    "hash": "e0af483a2eccb7e2",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "e0af483a"
-   },
-   {
     "hash": "ad553465fa1fda51",
     "words": 11,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
     "windows": "85b530898c4e2212"
-   },
-   {
-    "hash": "187f9a639af89ee5",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "187f9a63"
-   },
-   {
-    "hash": "85616ba40af6446b",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "85616ba4"
    }
   ],
   "controller/camera/errors.go": [
@@ -2541,20 +2520,6 @@
   ],
   "controller/camera/manager.go": [
    {
-    "hash": "f14cb95a61410152",
-    "words": 16,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "065dd505a4ab28e66658396a32740432fbdfb6df79257e96873b00a0"
-   },
-   {
-    "hash": "9401891a0577a3bb",
-    "words": 12,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/cameraTypes.ts",
-    "windows": "bde4cacfa76075994511059b"
-   },
-   {
     "hash": "479e2526aa9c3311",
     "words": 15,
     "source": "matterjs-server",
@@ -2574,27 +2539,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
     "windows": "18b59e61"
-   },
-   {
-    "hash": "f16f50decef8bfd5",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "f16f50de"
-   },
-   {
-    "hash": "59440c5770f04523",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "59440c57"
-   },
-   {
-    "hash": "6e7a0ed3239d741d",
-    "words": 21,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "1ab77256d18029e685558d97da8acda605ccde36a3423e67fc2836d7a5c4dcb6fb2bae99b240172e7a69cda2d5bed624"
    },
    {
     "hash": "5c05ae1d8c7df4f1",
@@ -2725,13 +2669,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
     "windows": "2d69ec14"
-   },
-   {
-    "hash": "3bb7493d66c3da7e",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "3bb7493d"
    },
    {
     "hash": "b70f1db0edac8173",
@@ -4576,15 +4513,6 @@
     "windows": "5fba9979"
    }
   ],
-  "controller/camera/provider_route.go": [
-   {
-    "hash": "91c99f8d090cdc24",
-    "words": 22,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "178ff05e9e62476a191ca06c2e0dae909b2f7376ba11afab5a8a9c385ea143d365ea1d96c92b4fb57a5f22faff7af36242343135"
-   }
-  ],
   "controller/camera/provider_sessions.go": [
    {
     "hash": "1666aaf42ecd2fc2",
@@ -4592,6 +4520,20 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/controller/webRtcSessionStreams.ts",
     "windows": "971f0f88fdfdeaaf67a2169dec007bf669322cf3"
+   },
+   {
+    "hash": "0084db7100b1d34d",
+    "words": 25,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/controller/WebRtcProviderSessions.ts",
+    "windows": "ad361bbddd1325b6b43a4cbb6681ab94c15aff6fe23fe2f20fffe26ecacfa7992a7bb803c63611ebf7aaa93443f05121d7057f316c228f4371821b34eeabd76c"
+   },
+   {
+    "hash": "c1ede329d551349d",
+    "words": 14,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/controller/WebRtcProviderSessions.ts",
+    "windows": "7608e85cdecfe8e65e902a80fce48df676167b9c"
    },
    {
     "hash": "a08f56d37e7f4105",
@@ -4606,27 +4548,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/controller/iceServerClock.ts",
     "windows": "f9766389"
-   },
-   {
-    "hash": "6a67cf5617c15547",
-    "words": 16,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/controller/webRtcSessionStreams.ts",
-    "windows": "8e9f964929e947c891087ed5ddc6a46e3fe581ff01c47f8fda83b90f"
-   },
-   {
-    "hash": "0084db7100b1d34d",
-    "words": 25,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/controller/WebRtcProviderSessions.ts",
-    "windows": "ad361bbddd1325b6b43a4cbb6681ab94c15aff6fe23fe2f20fffe26ecacfa7992a7bb803c63611ebf7aaa93443f05121d7057f316c228f4371821b34eeabd76c"
-   },
-   {
-    "hash": "0c3972f2db6821ad",
-    "words": 22,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/controller/WebRtcProviderSessions.ts",
-    "windows": "bcd62336ef32a5073fc756a023a285ffadd0f1675ce69ff2fd4c0903262669a77608e85cdecfe8e65e902a80fce48df676167b9c"
    },
    {
     "hash": "b26a15fd28b77196",
@@ -4659,6 +4580,13 @@
     "windows": "2d77453b954a89c07c9146cebccbcd4ff23138f56719ed6b25856fc05ca677dd3dcee7b7"
    },
    {
+    "hash": "a604b7ba734e9256",
+    "words": 13,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "7ef896cdc8b858a4505fb1977981d3f8"
+   },
+   {
     "hash": "1289e42112d3621a",
     "words": 13,
     "source": "matterjs-server",
@@ -4666,39 +4594,18 @@
     "windows": "a4018a53b58902f07b0a26a05e0b0d8a"
    },
    {
-    "hash": "8273a059079877ca",
-    "words": 11,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "4562eb73adfea09c"
-   },
-   {
-    "hash": "ed9f28bab84df747",
-    "words": 12,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "ffafc5110253a59ddbb40b38"
-   },
-   {
-    "hash": "692ee0ae852ae518",
-    "words": 19,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "9ed838457c9461035c19bf60cf923c460cc1c39f16aae6eb7cdaf49bd4277a7f07f640ff47160f43"
-   },
-   {
-    "hash": "2be3770f63af3438",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "2be3770f"
-   },
-   {
     "hash": "d1b0025cddcfa3dd",
     "words": 15,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "6bdbb8ff39f77feee6505904bc7525fcfa0bdd66ab7fb3a7"
+   },
+   {
+    "hash": "dbb40b385864c62f",
+    "words": 10,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "dbb40b38"
    },
    {
     "hash": "717447d7479b9f79",
@@ -4715,20 +4622,6 @@
     "windows": "82c39eac2b00405c"
    },
    {
-    "hash": "9b0b4127d9ba5540",
-    "words": 12,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "abdcd3c6da79d152e1a1af9e"
-   },
-   {
-    "hash": "bc0dce2d8cc1905b",
-    "words": 21,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "7b74595ab2b48808ce88559ff2e5cb13f93ed3cd48124741837715b5f5c68caa1ac26ce29c4012575295f2ca38fa73a3"
-   },
-   {
     "hash": "d7c36d3ccbd3908d",
     "words": 11,
     "source": "matterjs-server",
@@ -4741,20 +4634,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "f3ab0be808a48931"
-   },
-   {
-    "hash": "ae228bafc7734316",
-    "words": 15,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "7ef896cdc8b858a4505fb1977981d3f8a950889ab376ca7b"
-   },
-   {
-    "hash": "7f7de338f4253671",
-    "words": 21,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "cd8bd83002a3e1bdde365ca6c73e0f2cc535d87462178aca48bc63cb96dffb2982b708125f5c81d262a8421379ffad8c"
    },
    {
     "hash": "7d26bd542afcae62",
@@ -4771,25 +4650,11 @@
     "windows": "4745679a1a0b05a3875d1af90c4cdbb943d8579d28d74a3f3a539051da7e7ef7532956bdfa4d5278ba1f86904de123fd28d53a45a369168027f95d62eada57cb11190b373c4c7a270122bcde"
    },
    {
-    "hash": "9b7ee298fdc8d231",
-    "words": 11,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "29eeefeb8e914c4a"
-   },
-   {
     "hash": "acbfef27b6ddd432",
     "words": 17,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "36914651a05aabd9ed3cc6d83393c8a71c29ed2f93a6a2ddb4b9411cddd33b6f"
-   },
-   {
-    "hash": "5256986802866287",
-    "words": 11,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "4fb13604ab949299"
    },
    {
     "hash": "9a2fd7ffa38590d0",
@@ -4799,18 +4664,11 @@
     "windows": "a36460712a9eb217"
    },
    {
-    "hash": "22a358eb232caa84",
-    "words": 11,
+    "hash": "779d26cc06a54f7d",
+    "words": 23,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "bfe934854ec945b7"
-   },
-   {
-    "hash": "59eecc3db9425bbe",
-    "words": 24,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "6edf4ee74749dde5f6516d096f535d1bee6df1ac325147738362174297f86b2e9025cc2c27ab75e1229e6d06d838d0db096e72690ebff34d3248ded1"
+    "windows": "4749dde5f6516d096f535d1bee6df1ac325147738362174297f86b2e9025cc2c27ab75e1229e6d06d838d0db096e72690ebff34d3248ded1"
    },
    {
     "hash": "64188d21adf52b88",
@@ -4820,25 +4678,11 @@
     "windows": "da6ed163277509dcd67ff4656fdf13c0a2bd0aabf38b6a13615c4a99"
    },
    {
-    "hash": "1fa9e3bfc1ae213e",
-    "words": 42,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "e14508fcf8a1a8bcadb7c67d6de7d8b9d4d3b54311f0bbbe3d0ebe95f24d87f7de71f0d930b153afe3e84bd350ecc5c60f3dd36c81b43058f147f4ba8ccfb2885b1127df7d7019e0841f3c241f5c456938f2a7b5a46f5c0cc644a97be066ddc9a41a8bdf95618e19f82916f59e01b40283680c90ac8f89249b8e789b2aab83222dce1cb3"
-   },
-   {
     "hash": "086be96cd8ddd4f7",
     "words": 18,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
     "windows": "9b2f7376ba11afab5a8a9c385ea143d365ea1d96c92b4fb57a5f22faff7af36242343135"
-   },
-   {
-    "hash": "11eb8f6c0b9fb1f6",
-    "words": 18,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "f39ccea3019ee2fe509471ee0c372ad3a66bc6951f01c8c3c30985620df5456a281ee19e"
    },
    {
     "hash": "10a07f44bba9c1fa",
@@ -4855,25 +4699,11 @@
     "windows": "8bc615ff44e893f8d644f5b2ce8f7ecaa35e0f1c595de938541e276c477155d38cdf2687c1909b1f"
    },
    {
-    "hash": "b7e7c646a6c47f63",
-    "words": 12,
+    "hash": "c7c9fec8a4e5bdc9",
+    "words": 15,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "3c02ab72bd4bbee02c8b5013"
-   },
-   {
-    "hash": "c2c99841098ca48c",
-    "words": 16,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "6884ab075a1e4ec3cad0977eabe2798c19a14297b26a15fdcb220add"
-   },
-   {
-    "hash": "f41b8529d9162963",
-    "words": 27,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "e31164edddc85270c201d3f435b0543488b0ba1d4300693de39a18d1acc68828c4d87c282b7058d621fcbd0f94e692e82aa9aa908f17be1445da1556d1ac9b3e9084aa2d14be314e"
+    "windows": "5a1e4ec3cad0977eabe2798c19a14297b26a15fdcb220add"
    },
    {
     "hash": "42594448f72b4307",
@@ -4883,11 +4713,11 @@
     "windows": "f26958c7529f7fe42b43678981599aa6e5344dbdcb041187cc168f62f659618e6c26a658f4cdc3017eb176d1a3dc9ceefae6640cab43fe993f14f1e4356692b52695d935"
    },
    {
-    "hash": "ccc1c759a664558a",
-    "words": 15,
+    "hash": "9110b1655bd66ed4",
+    "words": 12,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "755ffd8656412f8109ec714638c41ea3ea4da7a804712ed2"
+    "windows": "38c41ea3ea4da7a804712ed2"
    },
    {
     "hash": "48db21c6762002d1",
@@ -4911,18 +4741,11 @@
     "windows": "ab545fc6726d6f643ce908db57ae3f28ff9c23db"
    },
    {
-    "hash": "f27dd20d1e456889",
-    "words": 36,
+    "hash": "9b9fc440511b0bb9",
+    "words": 30,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "0581f6f0f280ebbd6c58390f2cada08771fe3a1a655a897e9487c72deb5181a463484e622d98c2f8fb452bb7003cade77883391a14cafbac442ad1f3d54db7f09c0e534e2d853011377be8a886699f91675815f65a3e16c2d349dfeda0607c3528c7cab997a2b035865b7359"
-   },
-   {
-    "hash": "268c0719bd816f2e",
-    "words": 15,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "2fc1c4d7581dad37eb64d88cf12725d1050b47cfc705f153"
+    "windows": "9487c72deb5181a463484e622d98c2f8fb452bb7003cade77883391a14cafbac442ad1f3d54db7f09c0e534e2d853011377be8a886699f91675815f65a3e16c2d349dfeda0607c3528c7cab997a2b035865b7359"
    },
    {
     "hash": "f1db1ee6627f1804",
@@ -4939,18 +4762,25 @@
     "windows": "9c631d29f85133cd2fdacf7fd25d0cff9726405106dded6146f033bb71469f99"
    },
    {
-    "hash": "d6c4e1f6119d95a0",
-    "words": 12,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/AGENTS.md",
-    "windows": "3c6c52f0515c934cd9551966"
-   },
-   {
-    "hash": "6a2275003114660a",
-    "words": 10,
+    "hash": "f6fca5cbd19f5c4d",
+    "words": 14,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "6a227500"
+    "windows": "7b74595ab2b48808ce88559ff2e5cb13f93ed3cd"
+   },
+   {
+    "hash": "72ac05f1257933a4",
+    "words": 18,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "e14508fcf8a1a8bcadb7c67d6de7d8b9d4d3b54311f0bbbe3d0ebe95f24d87f7de71f0d9"
+   },
+   {
+    "hash": "ba1472e4de07ed95",
+    "words": 24,
+    "source": "matterjs-server",
+    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
+    "windows": "35b0543488b0ba1d4300693de39a18d1acc68828c4d87c282b7058d621fcbd0f94e692e82aa9aa908f17be1445da1556d1ac9b3e9084aa2d14be314e"
    }
   ],
   "controller/camera/service.go": [
@@ -5117,20 +4947,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/cameraTypes.ts",
     "windows": "1c0e5b120c487e27"
-   },
-   {
-    "hash": "ea73828d986be729",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/cameraTypes.ts",
-    "windows": "ea73828d"
-   },
-   {
-    "hash": "ea73828d986be729",
-    "words": 10,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/cameraTypes.ts",
-    "windows": "ea73828d"
    }
   ],
   "controller/camera/video_allocate_parity_matterjsserver_test.go": [
@@ -6001,13 +5817,6 @@
    }
   ],
   "controller/dcl/revocation.go": [
-   {
-    "hash": "97c3027ddc7da026",
-    "words": 19,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "3c9b4bc8f0373bcd0036c08c26c47685a145dd2ab6d54edaba0e0c7af3c87576fffff15d3b8c70d7"
-   },
    {
     "hash": "1baf889900dcdf4c",
     "words": 11,
@@ -13279,53 +13088,11 @@
   ],
   "controller/camera/manager.go": [
    {
-    "hash": "d71a965a8832e220",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/cameraTypes.ts",
-    "windows": "867342641f765d6a"
-   },
-   {
     "hash": "2f6405faa64fada7",
     "words": 8,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
     "windows": "9b248822678f2e44"
-   },
-   {
-    "hash": "5c6bd23f53d086ea",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "11fe74e62cb18bd2"
-   },
-   {
-    "hash": "0b5606f9a5011c11",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "0b5606f9"
-   },
-   {
-    "hash": "3364178aee620170",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "a8f23f869e427d71"
-   },
-   {
-    "hash": "8948b40611702ddc",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "e3b8cd6b7256d870"
-   },
-   {
-    "hash": "94b356f6ee2353b1",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "94b356f6"
    },
    {
     "hash": "e352549198876dda",
@@ -13402,13 +13169,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
     "windows": "c61a35ace6bb44fe23ee525d"
-   },
-   {
-    "hash": "a3268ab9264b7cc9",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "0cea1beb10e5b444b0fe9c92"
    },
    {
     "hash": "02a6413506e1f7a8",
@@ -13540,13 +13300,6 @@
     "windows": "6bc85c96"
    },
    {
-    "hash": "75853d63228d2f02",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "512ddec3907c7ad7d9a7e1f1"
-   },
-   {
     "hash": "e1183147c051695a",
     "words": 8,
     "source": "matterjs-server",
@@ -13554,11 +13307,11 @@
     "windows": "1d452fa97b4fbc79"
    },
    {
-    "hash": "5a808a75652903e2",
-    "words": 8,
+    "hash": "b1edb012544911d4",
+    "words": 7,
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/camera/CameraStreamManager.ts",
-    "windows": "be316ecbb1edb012"
+    "windows": "b1edb012"
    },
    {
     "hash": "85cb6852078fe316",
@@ -14135,83 +13888,6 @@
     "source": "matterjs-server",
     "file": "packages/ws-controller/src/controller/webRtcSessionTracking.ts",
     "windows": "418ae9eee72eda21"
-   },
-   {
-    "hash": "49b7f428f6340094",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "73224a5fa3e61e3d"
-   },
-   {
-    "hash": "e925531dcafdd5b2",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "a8196db0042776b4"
-   },
-   {
-    "hash": "51a275830c6fdb57",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "4bab07fa432c75b4ed5f74d5"
-   },
-   {
-    "hash": "80b5ec931095cb79",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "80b5ec93"
-   },
-   {
-    "hash": "ba77b9305127bdcf",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "61002530ac30ca0d7ba6f077"
-   },
-   {
-    "hash": "71e93ff6d47a28df",
-    "words": 8,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "db290b9c8a9a7f69"
-   },
-   {
-    "hash": "5c5666610037475d",
-    "words": 9,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/AGENTS.md",
-    "windows": "689e0bb1757efdf338deac0e"
-   },
-   {
-    "hash": "8a2dc9b4e0c60f45",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "8a2dc9b4"
-   },
-   {
-    "hash": "84b0d9c56df17ecc",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "84b0d9c5"
-   },
-   {
-    "hash": "337f3fd21682ef17",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "337f3fd2"
-   },
-   {
-    "hash": "e1572d27f662c91d",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/src/camera/sessionRegistry.ts",
-    "windows": "e1572d27"
    },
    {
     "hash": "bc31943a99d21509",
@@ -15251,13 +14927,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "1a4ac10b068d0b216df84d67"
-   },
-   {
-    "hash": "045a6b6e367027a0",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "667bb938dc8b7a48"
    },
    {
     "hash": "3a6627ef5bd018e6",
@@ -25692,25 +25361,11 @@
     "windows": "81b1ebdc5ec8f85d"
    },
    {
-    "hash": "45a2cce84b77ddf3",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "0d53a1d499697ca7541417df069579d5807418f1"
-   },
-   {
     "hash": "580520ac4f438f3e",
     "words": 14,
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "db054fdce25984f927fc9960e35f7e216c4704a0615f3e22da99a867ba279104843cb09a"
-   },
-   {
-    "hash": "807418f12aa86657",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
-    "windows": "807418f1"
    },
    {
     "hash": "ecd7799666786ec3",
@@ -25746,6 +25401,13 @@
     "source": "matter.js",
     "file": "packages/protocol/src/dcl/DclCertificateService.ts",
     "windows": "7ced2065343cc625"
+   },
+   {
+    "hash": "45a2cce84b77ddf3",
+    "words": 10,
+    "source": "matter.js",
+    "file": "packages/protocol/src/dcl/DclCertificateService.ts",
+    "windows": "0d53a1d499697ca7541417df069579d5807418f1"
    },
    {
     "hash": "29812cb78a90d207",

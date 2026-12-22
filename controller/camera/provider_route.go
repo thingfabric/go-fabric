@@ -108,8 +108,8 @@ func providerSend[R ProviderRequest](p *Provider, req R, send func() error) (not
 }
 
 // establish sends a host's offer through the session layer, which registers
-// its session. The registry does not hold it, and hears its id only: a
-// session still recorded under the id is one the camera lost.
+// its session. The registry does not hold it, and hears its id only, which
+// ends what it recorded under the id before.
 func (p *Provider) establish(ctx context.Context, o offer) (offerAnswer, error) {
 	return p.s.ps.establish(ctx, p.t, o, func(id uint16) *lifecycle {
 		p.s.m.sessions.issued(sessionKey{p.t, id})
