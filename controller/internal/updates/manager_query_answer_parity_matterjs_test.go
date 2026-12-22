@@ -517,8 +517,8 @@ func TestManagerListenerParity(t *testing.T) {
 				panic("simulated listener failure")
 			}
 		})
-		// One change cancels the first node's update and, in its queue run,
-		// gives up the second's as stalled. No timer fires for a wall step.
+		// Both failures have to come out of the one RemoveConsent below, so the
+		// second entry goes stale by a wall step, which fires no queue timer.
 		r.clock.StepWall(20 * time.Minute)
 		r.removeConsent(t, 0)
 		if a, b := receive(t, failed), receive(t, failed); a != testPeer || b != secondPeer {
@@ -614,8 +614,8 @@ func TestManagerAfterAControllerRestartParity(t *testing.T) {
 		t.Run("resets an update that followed an ended attempt when the stall check finds no new attempt, "+tc.suffix, func(t *testing.T) {
 			t.Parallel()
 			r, l, out := reopened(t)
-			// The node does not come back by itself: it is announced again,
-			// unless its update failed before.
+			// No query arrives here. Only a consent that has not failed earns
+			// another announcement.
 			if tc.failed {
 				r.elapse(t, l, 25*time.Minute)
 				wantPhases(t, r, phase{1, "failed", ""})

@@ -138,8 +138,8 @@ func TestManagerUndeliverableUpdateParity(t *testing.T) {
 		}{
 			{"announced", "announced", 0, true},
 			{"queried before the announcement returned", "announcing", 0, true},
-			{"the device already runs the target", "announced", 2, false},
-			{"not announced yet", "queued", 0, false},
+			{"reports the target version itself", "announced", 2, false},
+			{"still queued", "queued", 0, false},
 			{"the device follows an attempt", "progress", 0, false},
 		} {
 			t.Run(tc.what, func(t *testing.T) {
@@ -321,12 +321,12 @@ func firstAnswered(n int) (bool, error) { return n > 1, nil }
 
 // TestManagerConsentDuringAnUpdateParity: the consent for another version
 // given while an update runs takes effect when that update ends
-// (#storeConsent, #retarget; SoftwareUpdateManager.ts:482-507, :1590-1625 at
+// (#retarget, #storeConsent; SoftwareUpdateManager.ts:482-507, :1590-1625 at
 // effbe2151).
 func TestManagerConsentDuringAnUpdateParity(t *testing.T) {
 	t.Parallel()
-	// running starts the update to version 1, has the node report status
-	// for it and then gives the consent for version 2.
+	// running is the common start: 1 underway at status, 2 consented on top,
+	// the entry still on 1.
 	running := func(t *testing.T, status mattercore.OTAUpdateStatus) (*managerRig, *announceLog, *outcomes, *mattercore.OTAUpdateAttempt) {
 		t.Helper()
 		r := newManagerRig(t, nil)
@@ -423,7 +423,7 @@ func TestManagerRestartBeforeTheApplyParity(t *testing.T) {
 		r.consentTo(t, 2)
 		r.settle(t, l)
 		out := r.outcomes()
-		// Version 1, as offered to a node that obtained the consent itself.
+		// The delegated consent is why an offer below the target exists.
 		report(r, reportStatus(t, r, 1, mattercore.OTAUpdateDownloading), mattercore.OTAUpdateCancelled)
 		r.settle(t, l)
 		wantPhases(t, r, phase{2, "announced", ""})

@@ -18,6 +18,9 @@ type ArmerObserver = armerObserver
 // ObserveArmer installs o on c's reboot armer.
 func ObserveArmer(c *Controller, o *ArmerObserver) { c.armerObs.Store(o) }
 
+// Armer is c's reboot armer; nil without a provider.
+func Armer(c *Controller) *peer.RebootResubscribeArmer { return c.armer }
+
 // ArmerSessionOf is the exchange session an observed armer session wraps.
 func ArmerSessionOf(s peer.ArmerSession) *exchange.Session {
 	if a, ok := s.(armerSession); ok {

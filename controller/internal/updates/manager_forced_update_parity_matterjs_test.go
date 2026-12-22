@@ -40,7 +40,7 @@ func (r *managerRig) secondConsentsTo(t *testing.T, version uint32) {
 	}
 }
 
-// countCancels counts the BDX cancels of the manager.
+// countCancels returns a counter of the disablePeer calls from now on.
 func (r *managerRig) countCancels() *int {
 	n := new(int)
 	r.m.seams().disableTransfer = func(exchange.PeerAddress) error { *n++; return nil }

@@ -202,6 +202,26 @@ func TestOTARebootParity(t *testing.T) {
 		if got := r.subscriptionIDs(); !slices.Equal(got, subscriptions) || !r.n.SubscriptionActive() {
 			t.Fatalf("subscriptions %v after the grace, want %v kept", got, subscriptions)
 		}
+		// The armer ends with its controller (OtaTest.ts:993-994): a node it
+		// still waits for leaves no return deadline running.
+		const delay = 7*time.Hour + 13*time.Minute // no other timer's length
+		deadline := peer.RebootReturnTimeout(delay)
+		running := func() bool {
+			return slices.ContainsFunc(r.site.Fake().Armed(), func(left time.Duration) bool {
+				return left <= deadline && left > deadline-5*time.Minute
+			})
+		}
+		if running() {
+			t.Fatal("a timer of the deadline's length runs already")
+		}
+		controller.Armer(r.c).Arm(r.peer(t), delay)
+		if !running() {
+			t.Fatal("no return deadline runs for the armed node: the test shows nothing")
+		}
+		r.run(t, r.c.Close)
+		if running() {
+			t.Fatal("the return deadline outlived the controller")
+		}
 	})
 	t.Run("OTA reboot: force re-subscribes (Mechanism B) when the subscription is not fed within the grace window", func(t *testing.T) {
 		t.Parallel()
@@ -211,10 +231,9 @@ func TestOTARebootParity(t *testing.T) {
 			t.Fatalf("subscriptions %v before the grace ended, want %v kept", got, subscriptions)
 		}
 		r.step(t, 6*time.Second)
-		// matter.js's case ends here too. The new subscription goes out on the
-		// session the device opened, which its client stack serves no
-		// subscription on yet (findings F-db021da0-51).
-		if got := r.subscriptionIDs(); slices.Contains(got, subscriptions[0]) || r.n.SubscriptionActive() {
+		// Whether a new one follows is the device's to answer (findings
+		// F-db021da0-51), as in matter.js's case nothing this one asserts.
+		if got := r.subscriptionIDs(); slices.Contains(got, subscriptions[0]) {
 			t.Fatalf("subscriptions %v after the grace, want %v closed", got, subscriptions)
 		}
 	})
