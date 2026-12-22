@@ -119,5 +119,4 @@ thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/O
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies
 thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies
 thread/otbr/translate.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	bodies
-transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	bodies
 transport/mrp/messagereceptionstate_parity_matterjs_test.go	matter.js	packages/protocol/test/protocol/MessageReceptionStateTest.ts	bodies

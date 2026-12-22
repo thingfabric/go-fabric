@@ -57,7 +57,7 @@ var ErrNoThreadVersion = fmt.Errorf("otbr: the border router reports no Thread v
 // 043d5633) over the REST API instead of an in-process OpenThread
 // instance. It holds what that delegate keeps in its storage — whether
 // the active dataset is configured (kFailsafeActiveDatasetConfigured,
-// :190-194) — in memory; a border router restarted with an activation
+// GenericThreadBorderRouterDelegate.cpp:190-194) — in memory; a border router restarted with an activation
 // pending is not reverted, where chip's Init reverts one (:56-70).
 type BorderRouter struct {
 	c   *Client
@@ -111,7 +111,7 @@ func (b *BorderRouter) Client() *Client { return b.c }
 func (b *BorderRouter) BorderRouterName(context.Context) string { return b.cfg.Name }
 
 // BorderAgentID implements [threadborderroutermanagement.BorderRouter]: /node/ba-id
-// (GetBorderAgentId, :79-99).
+// (GetBorderAgentId, GenericThreadBorderRouterDelegate.cpp:79-99).
 func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 	return b.c.BorderAgentID(ctx)
 }
@@ -120,7 +120,7 @@ func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 // border router's own diagnostics record, the configured one when the
 // border router serves no /diagnostics ([CodeUnsupported], matching
 // [errors.ErrUnsupported]) or no Version
-// in its record (GetThreadVersion, :94-97, reads otThreadGetVersion).
+// in its record (GetThreadVersion, GenericThreadBorderRouterDelegate.cpp:94-97, reads otThreadGetVersion).
 // Every other failure of the read — a cancelled ctx, a transport or
 // protocol error — is the error, never the configured value.
 func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
@@ -138,7 +138,7 @@ func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
 }
 
 // InterfaceEnabled implements [threadborderroutermanagement.BorderRouter]: the role is not
-// disabled (GetInterfaceEnabled, :99-105, reads otIp6IsEnabled).
+// disabled (GetInterfaceEnabled, GenericThreadBorderRouterDelegate.cpp:99-105, reads otIp6IsEnabled).
 func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 	role, err := b.c.State(ctx)
 	if err != nil {
@@ -148,7 +148,7 @@ func (b *BorderRouter) InterfaceEnabled(ctx context.Context) (bool, error) {
 }
 
 // Dataset implements [threadborderroutermanagement.BorderRouter]: /node/dataset/active or
-// /pending, nil for none (GetDataset, :107-131).
+// /pending, nil for none (GetDataset, GenericThreadBorderRouterDelegate.cpp:107-131).
 func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error) {
 	if pending {
 		return b.c.PendingDataset(ctx)
@@ -157,7 +157,7 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 }
 
 // SetActiveDataset implements [threadborderroutermanagement.BorderRouter]: chip's
-// SetActiveDataset (:133-149) attaches the border router to the dataset
+// SetActiveDataset (GenericThreadBorderRouterDelegate.cpp:133-149) attaches the border router to the dataset
 // and completes on kConnectivity_Established (:151-163). Over REST: an
 // activation onto a border router without an active dataset marks the
 // dataset not configured (SaveActiveDatasetConfigured(false), :137); the
@@ -304,7 +304,7 @@ func (b *BorderRouter) clear(ctx context.Context) error {
 
 // CommitActiveDataset implements [threadborderroutermanagement.BorderRouter]: an uncommitted
 // activation is committed when the border router is attached
-// (CommitActiveDataset, :196-199). A border router found not attached
+// (CommitActiveDataset, GenericThreadBorderRouterDelegate.cpp:196-199). A border router found not attached
 // leaves the flag as it is: only an activation of this delegate leaves
 // the dataset to the fail-safe's revert (review II, R3-fsm-3350). An
 // activation that started after the commit began stays uncommitted
@@ -327,7 +327,7 @@ func (b *BorderRouter) CommitActiveDataset(ctx context.Context) error {
 // RevertActiveDataset implements [threadborderroutermanagement.BorderRouter]: a dataset an
 // activation of this delegate set onto a border router that had none, and
 // that no CommissioningComplete committed, is cleared (RevertActiveDataset,
-// :201-222); otherwise nothing changes. A clear that succeeded leaves
+// GenericThreadBorderRouterDelegate.cpp:201-222); otherwise nothing changes. A clear that succeeded leaves
 // nothing armed, unless an activation started while it ran.
 func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 	b.mu.Lock()
@@ -340,7 +340,7 @@ func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 }
 
 // SetPendingDataset implements [threadborderroutermanagement.BorderRouter]: PUT
-// /node/dataset/pending (SetPendingDataset, :224-240).
+// /node/dataset/pending (SetPendingDataset, GenericThreadBorderRouterDelegate.cpp:224-240).
 func (b *BorderRouter) SetPendingDataset(ctx context.Context, dataset []byte) error {
 	return b.c.setDataset(ctx, true, dataset)
 }

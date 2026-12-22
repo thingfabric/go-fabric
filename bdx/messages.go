@@ -192,16 +192,16 @@ func (m Init) Validate() error {
 		return newError(StatusVersionNotSupported, "Unsupported BDX version: %d", m.TransferControl.Version)
 	}
 	if !m.TransferControl.SenderDrive && !m.TransferControl.ReceiverDrive {
-		return newError(StatusBadMessageContent, "BDX transfer protocol needs to allow either sender or receiver drive")
+		return newError(StatusBadMessageContent, "the Init proposes neither sender nor receiver drive")
 	}
 	if len(m.FileDesignator) == 0 {
 		return newError(StatusBadMessageContent, "File Designator cannot be empty")
 	}
 	if len(m.FileDesignator) > 0xFFFF {
-		return newError(StatusBadMessageContent, "File Designator length exceeds maximum allowed size of 65535bytes")
+		return newError(StatusBadMessageContent, "the file designator is longer than 65535 bytes")
 	}
 	if m.MaxBlockSize < 1 {
-		return newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
+		return newError(StatusBadMessageContent, "the max block size is not in 1 to 65535")
 	}
 	return nil
 }
@@ -286,10 +286,10 @@ func validateAccept(tc TransferControl, maxBlockSize uint16) error {
 		}
 	}
 	if modes != 1 {
-		return newError(StatusBadMessageContent, "BDX transfer control needs to specify exactly one of sender drive, receiver drive or asynchronous transfer")
+		return newError(StatusBadMessageContent, "the Accept has none or several of sender drive, receiver drive and asynchronous")
 	}
 	if maxBlockSize < 1 {
-		return newError(StatusBadMessageContent, "Max Block Size must be between 1 and 65535bytes")
+		return newError(StatusBadMessageContent, "the max block size is not in 1 to 65535")
 	}
 	return nil
 }
@@ -473,7 +473,7 @@ func Decode(t MessageType, payload []byte) (Body, error) {
 	case MessageBlockQueryWithSkip:
 		return decoded(DecodeBlockQueryWithSkip(payload))
 	}
-	return nil, fmt.Errorf("bdx: can not decode unknown BDX message type: %d", uint8(t))
+	return nil, fmt.Errorf("bdx: unknown message type %d", uint8(t))
 }
 
 // decoded is a decoder's result as a [Body]: nil when it failed.

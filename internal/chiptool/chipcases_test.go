@@ -89,7 +89,7 @@ type chipCase struct {
 	// commissions the DUT itself in setup_class (commission_device or
 	// CommissionOnNetwork naming dut_node_id): it runs against a
 	// factory-fresh daemon and is handed the setup code only (matter.js
-	// support/chip/support/generate-test-descriptor:222-250, :421-422 and
+	// support/chip/support/generate-test-descriptor, commissions_dut_itself, and
 	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151).
 	StartUncommissioned bool
 }
@@ -254,14 +254,14 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 
 // unnumberedRuns is the case of a multi-run suite none of whose runs is
 // named run<N>, which firstRun cannot pick from: the runs carry the names
-// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, :42 at
+// of the case header's test-runner-runs keys (TC_DA_1_10.py:19-20, TC_DA_1_10.py:42 at
 // chip 043d5633: ml-dsa-44, ml-dsa-65), and the header names no run the
 // first. The case keeps the suite's name and path and no run's arguments
 // (UnchosenRuns). The generator writes every run of a case from one test
 // method's properties and changes only name, app and config per run
-// (matter.js support/chip/support/generate-test-descriptor:393-462 at
-// effbe2151: the properties of the method at :393-438, a member per run
-// at :448-462), so the runs share the case's subpath, PICS and steps; the
+// (matter.js support/chip/support/generate-test-descriptor, lines
+// 393-462 at effbe2151: the properties of the method up to line 438, then a
+// member per run), so the runs share the case's subpath, PICS and steps; the
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping
 // it on one run's expression.
@@ -350,8 +350,7 @@ func descriptorArgs(v any) []string {
 
 // harnessAppPaths are the TH apps a case starts itself, named as CHIP's CI
 // names them (.github/workflows/tests.yaml:1298-1328 at 043d5633, the
-// test_env.yaml entries; the Joint Fabric and Push AV entries are at
-// :1314-1315 and :1321), and where the harness image carries
+// test_env.yaml entries, those of Joint Fabric and Push AV among them), and where the harness image carries
 // them. The Joint Fabric apps, the Push AV server, all-devices-app and the
 // fabric-synchronization apps are in go-fabric's own image
 // (internal/chiptool/image), not in matter.js's; the last two groups from the
@@ -895,12 +894,10 @@ func tail(s string, n int) string {
 }
 
 // tcRevision and tcAcknowledgements are the terms the --tc-required daemon
-// requires, the values connectedhomeip's CI starts its
-// terms-and-conditions app with for the CGEN cases
-// (--tc-min-required-version 1 --tc-required-acknowledgements 1,
-// TC_CGEN_2_5.py's CI arguments at 043d5633). A commissioning of that
-// daemon acknowledges them (tcCommissioningArgs), or CommissioningComplete
-// answers TCAcknowledgementsNotReceived.
+// requires: revision 1 and acknowledgement bit 0, as in connectedhomeip's CI
+// for the CGEN cases (TC_CGEN_2_5.py's CI arguments at 043d5633). A
+// commissioning of that daemon acknowledges them (tcCommissioningArgs), or
+// CommissioningComplete answers TCAcknowledgementsNotReceived.
 const (
 	tcRevision         = "1"
 	tcAcknowledgements = "1"
@@ -909,13 +906,11 @@ const (
 // tcCommissioningArgs are the arguments a commissioning by the runner adds
 // against the --tc-required daemon (variantTC): the terms acknowledged
 // during commissioning, as a TC-aware commissioner sends
-// SetTCAcknowledgements before CommissioningComplete. kind "py" is the
-// Python TH's (--tc-version-to-simulate / --tc-user-response-to-simulate,
-// matter/testing/runner.py:1079-1081 at 043d5633, which TC_CGEN_2_10.py's
-// CI arguments use too), "yaml" chip-tool's pairing
-// (--tc-acknowledgements / --tc-acknowledgements-version,
-// examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at
-// 043d5633). Empty for every other variant.
+// SetTCAcknowledgements before CommissioningComplete. kind "py" is for the
+// Python TH (matter/testing/runner.py:1079-1081 at 043d5633), "yaml" for
+// chip-tool's pairing
+// (examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at 043d5633).
+// Empty for every other variant.
 func tcCommissioningArgs(kind string) []string {
 	if daemonVariant != variantTC {
 		return nil

@@ -43,7 +43,7 @@ var ErrEndpointsExhausted = errors.New("endpoint: no endpoint numbers left below
 //     (:156-158), so a row above the counter is never reissued;
 //   - from the counter, the first number no row holds, wrapping to
 //     FirstBridgedEndpoint after LastBridgedEndpoint (#nextFreeNumber
-//     :169-181, which wraps to 1 after 0xFFFE and skips the numbers held;
+//     :169-181, which goes from 0xFFFE to 1 and passes over numbers held;
 //     1 is the Aggregator here);
 //   - [ErrEndpointsExhausted] only when a full pass finds none (:183).
 //

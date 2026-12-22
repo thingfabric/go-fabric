@@ -976,8 +976,8 @@ inventory regenerated (unreached 5).
 - **§1 `controller/handshake.CASEServer`:** `CaseServer.ts:49-347` over
   `secure/sigma.Responder`, read line by line by the owner: the status
   rule :61-100 (NoSharedTrustRoots for no fabric, nothing when the peer
-  reported or went silent, InvalidParam otherwise, skipped when the
-  exchange is closing or a send unacked), both-or-neither :108-111, the
+  reported or went silent, InvalidParam otherwise, skipped on a
+  closing exchange or while a send is unacked), both-or-neither :108-111, the
   record lookup :113-116, the initiator's timing parameters :120-123,
   resume :148-222 (fresh id in Sigma2_Resume, the record's id replaced,
   Success awaited, record saved), full :224-347 (Sigma2, Sigma3 verified,

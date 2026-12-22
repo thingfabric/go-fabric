@@ -88,9 +88,8 @@ func subscribeOn(t *testing.T, m *Manager, sessionID datatype.SessionID, priming
 	return sub
 }
 
-// owedAgainUncounted is what the bridge's sender does with a report that
-// failed on a session the subscription has left: the data is owed again,
-// no failed update counted.
+// owedAgainUncounted plays the bridge's sender for a report whose session was
+// replaced under it.
 func owedAgainUncounted(sub *Subscription, r Report) {
 	if len(r.Events) > 0 {
 		sub.RequeueAbortedEvents(r.Events[0].Number)
@@ -186,8 +185,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		t.Parallel()
 		m, rs, clk := newSupersessionManager(t)
 		sub := subscribeOn(t, m, 1, false)
-		// The subscriber sets up a new session while each of the first
-		// three sends is under way, and each of them fails.
+		// Three sends in a row lose their session to a new one, and fail.
 		rs.onRep = func(sub *Subscription, r Report, index int) {
 			if index >= 3 {
 				return

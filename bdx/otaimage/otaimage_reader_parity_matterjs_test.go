@@ -155,7 +155,7 @@ func TestOtaImageReaderFile(t *testing.T) {
 		_, err := otaimage.ValidateFile(bytes.NewReader(res.Image), otaimage.FileOptions{
 			ExpectedTotalSize: u64(len(res.Image)), ChecksumType: otaimage.DigestSHA256, ExpectedChecksum: "invalid-checksum",
 		})
-		wantOtaError(t, err, "checksum mismatch")
+		wantOtaError(t, err, "the file's checksum is to be")
 	})
 
 	t.Run("supports custom checksum types", func(t *testing.T) {
@@ -247,6 +247,6 @@ func TestOtaImageReaderErrorHandling(t *testing.T) {
 	t.Run("throws error for size mismatch", func(t *testing.T) {
 		res := otaCreate(t, basic([]byte{0x01, 0x02}))
 		_, err := otaimage.ValidateFile(bytes.NewReader(res.Image), otaimage.FileOptions{ExpectedTotalSize: u64(len(res.Image) + 100)})
-		wantOtaError(t, err, "size")
+		wantOtaError(t, err, "the file is to have")
 	})
 }

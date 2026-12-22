@@ -40,9 +40,9 @@ import (
 
 // --camera-sim (TESTING ONLY): a Camera and a Chime for the certification
 // harness's camera families (WEBRTCP, AVSM, PAVST, AVSUM, ZONEMGMT, CHIME),
-// a simulation of connectedhomeip's camera-app at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20 (examples/camera-app/), whose
-// camera the cases were written against. Nothing is captured, encoded or
+// a simulation of connectedhomeip's camera-app (examples/camera-app/), whose
+// camera the cases were written against; a citation without a commit is at
+// 043d5633, the harness pin. Nothing is captured, encoded or
 // sent: every port answers the way the camera-app's managers answer and
 // keeps the state they keep, and a WebRTC offer gets a synthetic answer
 // but no ICE candidate, connection or media (camera_webrtc.go).
@@ -52,7 +52,7 @@ import (
 //     camera-app's HAL reports (camera-app.cpp
 //     CreateAndInitializeCameraAVStreamMgmt; camera-device.cpp's
 //     GetCameraSupports* all true, Has* all true), its capabilities from
-//     camera-device.h:41-88 and camera-device.cpp:1491-1640, and the
+//     camera-device.h:44-91 and camera-device.cpp:2437-2596, and the
 //     camera-app's available streams (camera-device.cpp
 //     InitializeVideoStreams, InitializeAudioStreams,
 //     InitializeSnapshotStreams); WebRtcTransportProvider (the session the
@@ -61,9 +61,9 @@ import (
 //     says); PushAvStreamTransport over the node's TLS clusters
 //     (--tls-sim); CameraAvSettingsUserLevelManagement with DPTZ, MPAN,
 //     MTILT, MZOOM and MPRESETS, five presets, pan and tilt -90..90 and
-//     zoom 75 (camera-app.cpp:43-64, camera-device.h:87-91); ZoneManagement
+//     zoom 75 (camera-app.cpp:47-73, camera-device.h:87-91); ZoneManagement
 //     with TWODCART, PERZONESENS, USERDEFINED and FOCUSZONES, ten zones and
-//     sensitivity 1..10 (camera-app.cpp:65-77, camera-device.h:69-71).
+//     sensitivity 1..10 (camera-app.cpp:75-96, camera-device.h:72-74).
 //   - "chime" is a Chime with the three sounds the camera-app had at
 //     6170af84 (chime-manager.h:41-45), on its camera endpoint; at 043d5633
 //     it serves none. The Camera device type lists no Chime, so here it is a
@@ -124,7 +124,7 @@ const (
 	camZoomMax                uint8  = 75
 	camMaxPresets             uint8  = 5
 	// camZoneTimerPeriod is the zone manager's trigger timer
-	// (zone-manager.cpp:27 kTimerPeriod, one second).
+	// (zone-manager.h:27 kTimerPeriod, one second).
 	camZoneTimerPeriod = time.Second
 )
 
@@ -310,8 +310,8 @@ func (c *demoCamera) adoptAllocations(st csdef.State) {
 
 // adoptTransports takes the push transports the server holds back into
 // the simulation: one the node's persister restored (a host-set change)
-// is the camera's again, as the camera-app loads its connections
-// (push-av-stream-manager.cpp LoadCurrentConnections, :630-671).
+// is the camera's again, as the camera-app makes a transport for each
+// connection its server restored (push-av-stream-manager.cpp:832-901).
 func (c *demoCamera) adoptTransports(conns []padef.TransportConfigurationStruct) {
 	modes := c.privacyModes()
 	c.mu.Lock()
@@ -341,7 +341,7 @@ func (c *demoCamera) devices(ctx context.Context) ([]node.Endpoint, error) {
 
 //nolint:funlen // one declaration per cluster of the camera
 func (c *demoCamera) build(ctx context.Context) error {
-	// The stream management (camera-app.cpp:185-283).
+	// The stream management (camera-app.cpp:173-344).
 	var avs csdef.Patch
 	maxHDR := cam30fps
 	sensor := csdef.VideoSensorParamsStruct{SensorWidth: camMaxWidth, SensorHeight: camMaxHeight, MaxFps: camMaxVideoFrameRate, MaxHdrfps: &maxHDR}
@@ -387,7 +387,7 @@ func (c *demoCamera) build(ctx context.Context) error {
 	} {
 		defaultBool(p)
 	}
-	// The hard privacy switch is the camera's, not kept (camera-device.h:427).
+	// The hard privacy switch is the camera's, not kept (camera-device.h:470).
 	avs.HardPrivacyModeOn = &no
 	if avs.NightVision == nil {
 		off := csdef.TriStateAutoOff
@@ -441,20 +441,20 @@ func (c *demoCamera) build(ctx context.Context) error {
 		csdef.FeatureImageControl | csdef.FeatureWatermark | csdef.FeatureOnScreenDisplay | csdef.FeatureLocalStorage |
 		csdef.FeatureHighDynamicRange | csdef.FeatureNightVision
 
-	// The camera's pan, tilt and zoom (camera-app.cpp:43-64).
+	// The camera's pan, tilt and zoom (camera-app.cpp:47-73).
 	var avset avdef.Patch
 	panMin, panMax, tiltMin, tiltMax, zoomMax, maxPresets := camPanMin, camPanMax, camTiltMin, camTiltMax, camZoomMax, camMaxPresets
 	avset.PanMin, avset.PanMax, avset.TiltMin, avset.TiltMax, avset.ZoomMax, avset.MaxPresets = &panMin, &panMax, &tiltMin, &tiltMax, &zoomMax, &maxPresets
 	avsetFeatures := avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef.FeatureMechanicalTilt | avdef.FeatureMechanicalZoom | avdef.FeatureMechanicalPresets
 
-	// The zones (camera-app.cpp:62-74).
+	// The zones (camera-app.cpp:75-94).
 	var zm zmdef.Patch
 	maxZones, maxUser, sensMax := camMaxZones, camMaxUserDefinedZones, camSensitivityMax
 	twoDMax := zmdef.TwoDCartesianVertexStruct{X: camMaxWidth - 1, Y: camMaxHeight - 1}
 	zm.MaxZones, zm.MaxUserDefinedZones, zm.SensitivityMax, zm.TwoDCartesianMax = &maxZones, &maxUser, &sensMax, &twoDMax
 	// With PERZONESENS the sensitivity is each trigger's: the cluster
 	// serves no Sensitivity ("!PERZONESENS"), and the camera-app's
-	// SetSensitivity (camera-app.cpp:74) sets nothing a controller reads.
+	// SetSensitivity (camera-app.cpp:96) sets nothing a controller reads.
 	zm.Sensitivity = nil
 	zmFeatures := zmdef.FeatureTwoDimensionalCartesianZone | zmdef.FeaturePerZoneSensitivity | zmdef.FeatureUserDefined | zmdef.FeatureFocusZones
 
@@ -545,7 +545,7 @@ func statusErr(status contract.Status, format string, args ...any) error {
 
 type camVideoPort struct{ c *demoCamera }
 
-// VideoStreamAllocate is the manager's VideoStreamAllocate (:347-411):
+// VideoStreamAllocate is the manager's VideoStreamAllocate (camera-av-stream-manager.cpp:356-419):
 // DYNAMIC_CONSTRAINT_ERROR when no available stream is compatible, an
 // allocated compatible stream reused, else an unused compatible one if
 // the encoders allow it, RESOURCE_EXHAUSTED otherwise.
@@ -598,7 +598,7 @@ func camVideoCompatible(s, in csdef.VideoStreamStruct) bool {
 		s.MinBitRate <= in.MinBitRate && s.MaxBitRate >= in.MaxBitRate && in.KeyFrameInterval != 0
 }
 
-// VideoStreamModify is the manager's VideoStreamModify (:473-498).
+// VideoStreamModify is the manager's VideoStreamModify (camera-av-stream-manager.cpp:473-498).
 func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -610,7 +610,7 @@ func (p camVideoPort) VideoStreamModify(_ context.Context, id uint16, _, _ *bool
 	return statusErr(contract.StatusNotFound, "video stream %d", id)
 }
 
-// VideoStreamDeallocate is the manager's VideoStreamDeallocate (:474-494).
+// VideoStreamDeallocate is the manager's VideoStreamDeallocate (camera-av-stream-manager.cpp:500-521).
 func (p camVideoPort) VideoStreamDeallocate(ctx context.Context, id uint16) error {
 	p.c.mu.Lock()
 	found := false
@@ -631,7 +631,7 @@ func (p camVideoPort) VideoStreamDeallocate(ctx context.Context, id uint16) erro
 
 type camAudioPort struct{ c *demoCamera }
 
-// AudioStreamAllocate is the manager's AudioStreamAllocate (:496-524):
+// AudioStreamAllocate is the manager's AudioStreamAllocate (camera-av-stream-manager.cpp:523-551):
 // the first compatible available stream, allocated or not.
 func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStreamStruct) (uint16, error) {
 	p.c.mu.Lock()
@@ -646,7 +646,7 @@ func (p camAudioPort) AudioStreamAllocate(_ context.Context, args csdef.AudioStr
 	return 0, statusErr(contract.StatusDynamicConstraintError, "no available audio stream is compatible")
 }
 
-// AudioStreamDeallocate is the manager's AudioStreamDeallocate (:553-571).
+// AudioStreamDeallocate is the manager's AudioStreamDeallocate (camera-av-stream-manager.cpp:553-571).
 func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -662,7 +662,7 @@ func (p camAudioPort) AudioStreamDeallocate(_ context.Context, id uint16) error 
 type camSnapshotPort struct{ c *demoCamera }
 
 // SnapshotStreamAllocate is the manager's SnapshotStreamAllocate
-// (:546-625): DYNAMIC_CONSTRAINT_ERROR unless the camera's stream is
+// (camera-av-stream-manager.cpp:573-673): DYNAMIC_CONSTRAINT_ERROR unless the camera's stream is
 // compatible, an allocated compatible stream reused, the encoders
 // checked, then a new stream with the next id (AddSnapshotStream).
 func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.SnapshotStreamStruct) (uint16, error) {
@@ -697,7 +697,7 @@ func (p camSnapshotPort) SnapshotStreamAllocate(_ context.Context, args csdef.Sn
 	return next, nil
 }
 
-// SnapshotStreamModify is the manager's SnapshotStreamModify (:675-700).
+// SnapshotStreamModify is the manager's SnapshotStreamModify (camera-av-stream-manager.cpp:675-700).
 func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _ *bool) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -708,7 +708,7 @@ func (p camSnapshotPort) SnapshotStreamModify(_ context.Context, id uint16, _, _
 }
 
 // SnapshotStreamDeallocate is the manager's SnapshotStreamDeallocate
-// (:654-677); the reference count is the server's check.
+// (camera-av-stream-manager.cpp:702-733); the reference count is the server's check.
 func (p camSnapshotPort) SnapshotStreamDeallocate(_ context.Context, id uint16) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
@@ -799,10 +799,10 @@ func (p camProviderPort) SolicitOffer(ctx context.Context, args wpdef.OfferArgs)
 }
 
 // ProvideOffer returns the session and answers the offer (camera_webrtc.go:
-// the camera-app's HandleProvideOffer, webrtc-provider-manager.cpp:
-// 397-534, SetRemoteDescription and CreateAnswer at :607-608 for a new
+// the camera-app's HandleProvideOffer, webrtc-provider-manager.cpp:426-612,
+// SetRemoteDescription and CreateAnswer at :607-608 for a new
 // session and a re-offer alike): a new session counts its streams first
-// (AcquireAudioVideoStreams, :522), and the Answer command follows the
+// (AcquireAudioVideoStreams, :598), and the Answer command follows the
 // response. A re-offer — its id already in CurrentSessions — keeps what
 // the session has but the peer, the usage and the streams it uses now: the
 // server hands over the streams the re-offer names and, of a kind it does
@@ -865,8 +865,8 @@ func (p camProviderPort) EndSession(ctx context.Context, id uint16, _ wpdef.WebR
 type camPushPort struct{ c *demoCamera }
 
 // The push transports follow the camera-app's PushAvStreamTransportManager
-// and PushAVTransport (push-av-stream-manager.cpp:187-315,
-// pushav-transport.cpp:409-427, :520-627) without a recorder or uploader:
+// and PushAVTransport (push-av-stream-manager.cpp:245-480,
+// pushav-transport.cpp:563-605, :791-932) without a recorder or uploader:
 // a continuous transport begins when set Active and ends when set
 // Inactive; a triggered one — the ManuallyTriggerTransport command, or a
 // ZoneTriggered motion for a motion transport — begins on an Active
@@ -922,7 +922,7 @@ func (p camPushPort) ModifyPushTransport(ctx context.Context, id uint16, options
 	return nil
 }
 
-// SetTransportStatus is the manager's SetTransportStatus (:239-285): no
+// SetTransportStatus is the manager's SetTransportStatus (push-av-stream-manager.cpp:417-480): no
 // Active while a privacy mode is on (INVALID_IN_STATE).
 func (p camPushPort) SetTransportStatus(ctx context.Context, ids []uint16, status padef.TransportStatusEnum) error {
 	if status == padef.TransportStatusActive {
@@ -943,7 +943,7 @@ func (p camPushPort) SetTransportStatus(ctx context.Context, ids []uint16, statu
 		continuous := t.trigger.TriggerType == padef.TransportTriggerTypeContinuous
 		// A motion within its detected duration before the transport
 		// went Active starts the recording for the rest of it
-		// (pushav-transport.cpp:616-638).
+		// (pushav-transport.cpp:904-929).
 		var rest time.Duration
 		if t.trigger.TriggerType == padef.TransportTriggerTypeMotion && !t.activated.IsZero() {
 			rest = t.detected - clock.Since(p.c.clk, t.activated)
@@ -976,8 +976,8 @@ func (p camPushPort) ManuallyTriggerTransport(ctx context.Context, id uint16, re
 		maxClip = max(time.Duration(tc.MaxDuration)*time.Second, d)
 	}
 	if active {
-		// A manual activation (TriggerTransport with the manual flag,
-		// pushav-transport.cpp:344-407 at 6170af84).
+		// A manual activation (HandleTriggerDetected with the manual
+		// flag, pushav-transport.cpp:421-479).
 		t.activated, t.detected, t.manual, t.maxClip = p.c.clk.Now(), d, true, maxClip
 		t.augmented, t.prevDetected = false, 0
 	}
@@ -1069,7 +1069,7 @@ func (c *demoCamera) pushTransport() padef.Host {
 	return c.camera.PushAvStreamTransport().Host()
 }
 
-// motionTriggered is the manager's HandleZoneTrigger (:903-924): every
+// motionTriggered is the manager's HandleZoneTrigger (push-av-stream-manager.cpp:903-924): every
 // Active motion transport begins with the reason Automation and ends after
 // its InitialDuration.
 func (c *demoCamera) motionTriggered(ctx context.Context) {
@@ -1087,13 +1087,14 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 			tc = *t.trigger.MotionTimeControl
 		}
 		sec := func(v uint32) time.Duration { return time.Duration(v) * time.Second }
-		// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:344-407
-		// (HandleTriggerDetected) at 6170af84, whether or not the
-		// transport is Active. The blind check comes first and changes
-		// nothing (:349-354): InBlindPeriod (:330-342) counts the whole
+		// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:421-530
+		// (HandleTriggerDetected) at 043d5633, whether or not the
+		// transport is Active, with the blind period of 6170af84. Its
+		// check comes first and changes nothing (pushav-transport.cpp:349-354 at
+		// 6170af84): InBlindPeriod (pushav-transport.cpp:330-342 at 6170af84) counts the whole
 		// seconds since the recording's end, truncated toward zero, and
-		// is blind for 0 <= elapsed < BlindDuration (:339-341), the
-		// period starting at activation + detected (:392) — so a motion
+		// is blind for 0 <= elapsed < BlindDuration, the
+		// period starting at activation + detected — so a motion
 		// in the last second of a clip falls into it too.
 		if !t.manual && !t.activated.IsZero() && tc.BlindDuration > 0 {
 			elapsed := int64(now.Sub(t.activated.Add(t.detected)) / time.Second)
@@ -1101,12 +1102,12 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 				continue
 			}
 		}
-		// A new activation once the detected duration is over (:357-369,
-		// augmented and the previous duration reset, :362, :367); else
+		// A new activation once the detected duration is over (pushav-transport.cpp:458-478 at 043d5633,
+		// augmented and the previous duration reset, pushav-transport.cpp:426-437); else
 		// the recording is augmented up to the maximum, but only if it
 		// was not augmented yet or ran for at least the previous
-		// detected duration (:370-388, :375). chip compares truncated
-		// whole seconds (:356); the durations here are whole seconds, so
+		// detected duration (pushav-transport.cpp:490-505). chip compares truncated
+		// whole seconds (pushav-transport.cpp:458); the durations here are whole seconds, so
 		// comparing the exact elapsed time gives the same answer.
 		if t.activated.IsZero() || now.Sub(t.activated) >= t.detected {
 			t.activated, t.detected, t.manual = now, sec(uint32(max(tc.InitialDuration, 1))), false

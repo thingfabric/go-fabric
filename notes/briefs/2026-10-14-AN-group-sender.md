@@ -59,8 +59,8 @@ event's sender side beyond EnableSenderTesting's state (GC:405-431).
   `ff35:0040:fd<fabricId>:00<groupId>`, G:98-116 — Go has it), the UDP
   interface for it (none → error, :143-148), channel to port 5540
   (:150-153), privacy key = `MessagePrivacy.deriveKey(operationalGroupKey)`
-  (:160); `usePrivacy` always true (:171-179: "the Security Flags SHALL
-  have the P Flag set"); `supportsMRP = false`, long-lived (:74-75).
+  (:160); `usePrivacy` always true (:171-179, Matter's rule for a
+  group message); `supportsMRP = false`, long-lived (:74-75).
 - **Header** (ME:706-732): sessionType Group, `sessionId` = the group
   session id, `messageId` from the session's counter, `destGroupId`,
   `sourceNodeId` = **our** node id on the fabric, P flag set, no

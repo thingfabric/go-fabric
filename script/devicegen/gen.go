@@ -150,7 +150,7 @@ func (g *generator) model(name string) (*typeModel, error) {
 		switch r.Element {
 		case "serverCluster", "clientCluster", "deviceType", "condition":
 		default:
-			return nil, fmt.Errorf("%s states a %s requirement (%s) that no generator claims", name, r.Element, r.Name)
+			return nil, fmt.Errorf("%s: no generator for its %s requirement %s", name, r.Element, r.Name)
 		}
 	}
 	m := &typeModel{dt: dt}
@@ -211,16 +211,15 @@ func (g *generator) side(dt *deviceType, side string) ([]*clusterReq, error) {
 		if err := g.ingest(dt, cr); err != nil {
 			return nil, err
 		}
-		// Every server endpoint receives a Descriptor server, so a device
-		// type needs a generated one only for what it states beyond the
-		// base implementation (RequirementGenerator.ts:178-183).
+		// The assembler puts a Descriptor on every endpoint. A generated one
+		// is for device types with more to say about it
+		// (RequirementGenerator.ts:178-183).
 		isDescriptor := side == "server" && def.ID == descriptorClusterID
 		if isDescriptor && !cr.specialized() {
 			continue
 		}
-		// The translator states a Descriptor requirement without
-		// conformance, but Base mandates Descriptor
-		// (RequirementGenerator.ts:187-188).
+		// Mandatory by Base, though the snapshot's requirement has no
+		// conformance (RequirementGenerator.ts:187-188).
 		if isMandatory(r.Conformance) || isDescriptor || baseMandated[def.ID] {
 			cr.mandatory = true
 			cr.baseMandated = baseMandated[def.ID]
@@ -316,9 +315,9 @@ func (g *generator) ingest(dt *deviceType, cr *clusterReq) error {
 				return err
 			}
 		case "attribute", "command", "event":
-			// A Descriptor DeviceTypeList requirement states the device type
-			// itself, which the generated type carries as its id and
-			// revision (requirement-coverage.ts:48-60 isModelCarried).
+			// This one is the device type's id and revision, which the
+			// generated type has anyway (requirement-coverage.ts:48-60
+			// isModelCarried).
 			if cr.def.ID == descriptorClusterID && n.Element == "attribute" && n.Name == "DeviceTypeList" {
 				continue
 			}
@@ -364,8 +363,7 @@ func (g *generator) ingestElement(dt *deviceType, cr *clusterReq, n *requirement
 	case dispRelax:
 		er.presence = "PresenceOptional"
 	default:
-		// Nothing the device type says about this element changes whether
-		// it is required.
+		// Required or not as the cluster has it.
 	}
 	if len(n.Default) > 0 {
 		v, ok := numeric(n.Default)

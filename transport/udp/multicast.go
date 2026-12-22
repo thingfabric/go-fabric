@@ -15,10 +15,10 @@ import (
 // interface accepted the membership.
 var ErrNoMulticastInterface = errors.New("udp: no interface joined the multicast group")
 
-// multicastInterfaces lists the interfaces a membership is added on: every
-// interface that is up and multicast-capable. Mirrors matter.js
-// NodeJsNetwork.getMembershipMulticastInterfaces for an IPv6 socket that
-// is not bound to one interface.
+// multicastInterfaces lists where a membership is added: on all interfaces of
+// the host that can take one. Mirrors matter.js
+// NodeJsNetwork.getMembershipMulticastInterfaces for an IPv6 socket that is
+// not bound to one interface.
 var multicastInterfaces = func() []net.Interface {
 	ifaces, err := net.Interfaces()
 	if err != nil {

@@ -262,7 +262,7 @@ func decodeChannel(v []byte) (uint16, error) {
 	case 3:
 		return binary.BigEndian.Uint16(v[1:]), nil
 	}
-	return 0, fmt.Errorf("%w: CHANNEL TLV must be 1 or 3 bytes, got %d", ErrThreadDataset, len(v))
+	return 0, fmt.Errorf("%w: a channel of %d bytes, not 1 or 3", ErrThreadDataset, len(v))
 }
 
 // knownTLV is the canonical encoding and the replay comparison of one

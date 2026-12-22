@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -171,7 +172,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	if err != nil {
 		return nil, fmt.Errorf("core: SignVIDVerificationRequest: sign: %w", err)
 	}
-	return SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: sig}, nil
+	return opcredsdef.SignVidVerificationResponse{FabricIndex: req.FabricIndex, FabricBindingVersion: attestation.FabricBindingVersion, Signature: sig}, nil
 }
 
 // invokeAttestationChallengeKey carries the invoking session's

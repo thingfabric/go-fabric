@@ -56,22 +56,22 @@ const (
 // the mask control.go's smokeTriggerMask applies.
 const (
 	triggerPriceUpdate              = energy.TriggerCommodityPricePriceUpdate                   // CommodityPriceTestEventTriggerHandler.h:48
-	triggerPriceForecastUpdate      = energy.TriggerCommodityPriceForecastUpdate                // :53
+	triggerPriceForecastUpdate      = energy.TriggerCommodityPriceForecastUpdate                // CommodityPriceTestEventTriggerHandler.h:53
 	triggerGridCurrentConditions    = energy.TriggerGridConditionsCurrentConditionsUpdate       // ElectricalGridConditionsTestEventTriggerHandler.h:49
-	triggerGridForecastConditions   = energy.TriggerGridConditionsForecastConditionsUpdate      // :55
+	triggerGridForecastConditions   = energy.TriggerGridConditionsForecastConditionsUpdate      // ElectricalGridConditionsTestEventTriggerHandler.h:55
 	triggerTariffDataUpdated        = energy.TriggerCommodityTariffTariffDataUpdated            // CommodityTariffTestEventTriggerHandler.h:46
-	triggerTariffDataClear          = energy.TriggerCommodityTariffTariffDataClear              // :48
-	triggerTariffTimeShift24h       = energy.TriggerCommodityTariffTimeShift24h                 // :50
-	triggerTariffTimeShift4h        = energy.TriggerCommodityTariffTimeShift4h                  // :52
-	triggerTariffTimeShiftDisable   = energy.TriggerCommodityTariffTimeShiftDisable             // :54
+	triggerTariffDataClear          = energy.TriggerCommodityTariffTariffDataClear              // CommodityTariffTestEventTriggerHandler.h:48
+	triggerTariffTimeShift24h       = energy.TriggerCommodityTariffTimeShift24h                 // CommodityTariffTestEventTriggerHandler.h:50
+	triggerTariffTimeShift4h        = energy.TriggerCommodityTariffTimeShift4h                  // CommodityTariffTestEventTriggerHandler.h:52
+	triggerTariffTimeShiftDisable   = energy.TriggerCommodityTariffTimeShiftDisable             // CommodityTariffTestEventTriggerHandler.h:54
 	triggerMeteringAttributesUpdate = energy.TriggerCommodityMeteringAttributesValueUpdate      // CommodityMeteringTestEventTriggerHandler.h:48
-	triggerMeteringAttributesClear  = energy.TriggerCommodityMeteringAttributesValueUpdateClear // :50
+	triggerMeteringAttributesClear  = energy.TriggerCommodityMeteringAttributesValueUpdateClear // CommodityMeteringTestEventTriggerHandler.h:50
 	// The EnergyReporting triggers (src/app/clusters/
 	// electrical-energy-measurement-server/EnergyReportingTestEventTriggerHandler.h
 	// at 043d5633), in the ElectricalEnergyMeasurement cluster id's space.
 	triggerFakeReadingsStop      = measurement.TriggerEnergyReportingFakeReadingsStop           // EnergyReportingTestEventTriggerHandler.h:47
-	triggerFakeReadingsLoadStart = measurement.TriggerEnergyReportingFakeReadingsLoadStart1kW2s // :49, 1 kW load, 2 s updates
-	triggerFakeReadingsGenStart  = measurement.TriggerEnergyReportingFakeReadingsGenStart3kW5s  // :51, 3 kW generator, 5 s updates
+	triggerFakeReadingsLoadStart = measurement.TriggerEnergyReportingFakeReadingsLoadStart1kW2s // EnergyReportingTestEventTriggerHandler.h:49, 1 kW load, 2 s updates
+	triggerFakeReadingsGenStart  = measurement.TriggerEnergyReportingFakeReadingsGenStart3kW5s  // EnergyReportingTestEventTriggerHandler.h:51, 3 kW generator, 5 s updates
 )
 
 // --- the tariff's test clock ---------------------------------------------------
@@ -102,7 +102,7 @@ func (c *tariffTestClock) Now() time.Time {
 	return time.Now()
 }
 
-// enable is EnableTestTime (:142-172): enabling an enabled clock changes
+// enable is EnableTestTime (CommodityTariffEventTriggers.cpp:142-172): enabling an enabled clock changes
 // nothing; enabling starts it at unixS, or at the real time when unixS
 // is 0 (InitializeMockClock, :64-104); disabling returns to the real
 // time.
@@ -121,7 +121,7 @@ func (c *tariffTestClock) enable(on bool, unixS int64) {
 	}
 }
 
-// advance is AdvanceTestTime (:174-195) up to the sync: the clock moves
+// advance is AdvanceTestTime (CommodityTariffEventTriggers.cpp:174-195) up to the sync: the clock moves
 // only while enabled.
 func (c *tariffTestClock) advance(ctx context.Context, d time.Duration) {
 	c.mu.Lock()
@@ -205,7 +205,7 @@ func (d *demoEnergyTariff) setPriceUpdate(ctx context.Context) {
 	}
 }
 
-// priceDescription is the triggers' description (:55, :119).
+// priceDescription is the triggers' description (CommodityPriceEventTriggers.cpp:55, :119).
 func priceDescription(amount int64) string {
 	switch {
 	case amount < 10000:
@@ -216,8 +216,8 @@ func priceDescription(amount int64) string {
 	return "High"
 }
 
-// priceComponents are the triggers' ExVAT and VAT components (:59-67,
-// :123-131).
+// priceComponents splits a price as the triggers do, 95 % net and 5 % tax
+// (CommodityPriceEventTriggers.cpp:59-67, :123-131).
 func priceComponents(amount int64) []cp.CommodityPriceComponentStruct {
 	return []cp.CommodityPriceComponentStruct{
 		{Price: amount * 95 / 100, Source: cp.TariffPriceTypeStandard, Description: ptr("ExVAT")},
@@ -225,7 +225,7 @@ func priceComponents(amount int64) []cp.CommodityPriceComponentStruct {
 	}
 }
 
-// setForecastUpdate is SetTestEventTrigger_ForecastUpdate (:78-142): 56
+// setForecastUpdate is SetTestEventTrigger_ForecastUpdate (CommodityPriceEventTriggers.cpp:78-142): 56
 // half-hour entries from now, each a random 4 p to 32 p.
 func (d *demoEnergyTariff) setForecastUpdate(ctx context.Context) {
 	start := matterEpochNow()
@@ -279,7 +279,7 @@ func (d *demoEnergyTariff) setGridCurrentConditions(ctx context.Context) {
 }
 
 // setGridForecastConditions is SetTestEventTrigger_ForecastConditionsUpdate
-// (:62-114): 48 half-hour entries from now, each a random 0 to 600 g/kWh.
+// (ElectricalGridConditionsEventTriggers.cpp:62-114): 48 half-hour entries from now, each a random 0 to 600 g/kWh.
 func (d *demoEnergyTariff) setGridForecastConditions(ctx context.Context) {
 	start := matterEpochNow()
 	forecast := make([]egc.ElectricalGridConditionsStruct, 48)
@@ -304,7 +304,7 @@ func (d *demoEnergyTariff) setGridForecastConditions(ctx context.Context) {
 func (d *demoEnergyTariff) setTariffDataUpdated(ctx context.Context) {
 	d.mu.Lock()
 	preset := tariffPresets[d.presetIndex]
-	d.presetIndex = (d.presetIndex + 1) % len(tariffPresets) // GetNextPreset, :200-205
+	d.presetIndex = (d.presetIndex + 1) % len(tariffPresets) // GetNextPreset, CommodityTariffEventTriggers.cpp:200-205
 	d.mu.Unlock()
 	d.clock.enable(true, preset.testTimestamp)
 	if err := d.tariff.Set(ctx, preset.tariff()); err != nil {
@@ -313,7 +313,7 @@ func (d *demoEnergyTariff) setTariffDataUpdated(ctx context.Context) {
 }
 
 // shiftTariffTime is SetTestEventTrigger_TimeShift24h and _TimeShift4h
-// (:297-311): enable the test clock (at the real time, unless it runs) and
+// (CommodityTariffEventTriggers.cpp:297-311): enable the test clock (at the real time, unless it runs) and
 // advance it; the server derives the current attributes again.
 func (d *demoEnergyTariff) shiftTariffTime(ctx context.Context, by time.Duration) {
 	d.clock.enable(true, 0)
@@ -345,7 +345,7 @@ func (d *demoEnergyTariff) testEventTrigger(ctx context.Context, trigger uint64)
 		d.setGridForecastConditions(ctx)
 	case triggerTariffDataUpdated:
 		d.setTariffDataUpdated(ctx)
-	case triggerTariffDataClear: // :286-291
+	case triggerTariffDataClear: // CommodityTariffEventTriggers.cpp:286-291
 		// Every tariff attribute null is the server's ClearTariff.
 		if err := d.tariff.Set(ctx, tariffCleared); err != nil {
 			slog.Warn("tariff.clear", slog.String("device", d.name), slog.Any("err", err))
@@ -354,7 +354,7 @@ func (d *demoEnergyTariff) testEventTrigger(ctx context.Context, trigger uint64)
 		d.shiftTariffTime(ctx, 24*time.Hour)
 	case triggerTariffTimeShift4h:
 		d.shiftTariffTime(ctx, 4*time.Hour)
-	case triggerTariffTimeShiftDisable: // :313-316
+	case triggerTariffTimeShiftDisable: // CommodityTariffEventTriggers.cpp:313-316
 		d.clock.enable(false, 0)
 	default:
 		return false
@@ -438,29 +438,29 @@ func tariffSampleHead() ct.Patch {
 // one Holiday, two components without thresholds, five periods.
 func tariffSample1() ct.Patch {
 	t := tariffSampleHead()
-	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // :33-40
+	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // CommodityTariffSamples.h:33-40
 		TariffLabel: spec.ValueOf("Full Tariff One"), ProviderName: spec.ValueOf("Default Provider"),
 		Currency:  ptr(spec.ValueOf(ct.Currency{Currency: 120, DecimalPoints: 0})),
 		BlockMode: spec.ValueOf(ct.BlockModeNoBlock),
 	}))
-	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // :47-123
+	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // CommodityTariffSamples.h:47-123
 		tariffDayEntry(10, 0, 240), tariffDayEntry(11, 240, 240), tariffDayEntry(12, 480, 240), tariffDayEntry(13, 720, 240),
 		tariffDayEntry(14, 960, 240), tariffDayEntry(15, 1200, 240), tariffDayEntry(16, 1440, 60),
 		tariffDayEntry(20, 0, 240), tariffDayEntry(21, 240, 240), tariffDayEntry(22, 480, 240), tariffDayEntry(23, 720, 240),
 		tariffDayEntry(24, 960, 240), tariffDayEntry(25, 1200, 240), tariffDayEntry(26, 1440, 60),
 		tariffDayEntry(30, 0, 1500),
 	}))
-	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{ // :126-131
+	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{ // CommodityTariffSamples.h:126-131
 		{DayPatternId: 0, DaysOfWeek: 0x55, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}},
 		{DayPatternId: 1, DaysOfWeek: 0x2A, DayEntryIds: []uint32{20, 21, 22, 23, 24, 25, 26}},
 	}))
-	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0, 1}}})) // :136-137
-	t.IndividualDays = new(spec.ValueOf([]ct.DayStruct{{Date: 1745427104, DayType: ct.DayTypeHoliday, DayEntryIds: []uint32{30}}}))       // :139-141
-	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{                                                                     // :143-178
+	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0, 1}}})) // CommodityTariffSamples.h:136-137
+	t.IndividualDays = new(spec.ValueOf([]ct.DayStruct{{Date: 1745427104, DayType: ct.DayTypeHoliday, DayEntryIds: []uint32{30}}}))       // CommodityTariffSamples.h:139-141
+	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{                                                                     // CommodityTariffSamples.h:143-178
 		tariffSampleComponent(10, 15, 1, 2400000, spec.NullOf[int64](), "Tariff Component 1"),
 		tariffSampleComponent(20, 20, 0, 4800000, spec.NullOf[int64](), "Tariff Component 2"),
 	}))
-	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // :180-207
+	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // CommodityTariffSamples.h:180-207
 		tariffSamplePeriod("Period 1", []uint32{10, 14, 21, 25}, 10),
 		tariffSamplePeriod("Period 2", []uint32{11, 15, 22, 26}, 20),
 		tariffSamplePeriod("Period 3", []uint32{12, 16, 23}, 10),
@@ -475,25 +475,25 @@ func tariffSample1() ct.Patch {
 // Combined, three periods, no individual days.
 func tariffSample2() ct.Patch {
 	t := tariffSampleHead()
-	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // :215-222
+	t.TariffInfo = new(spec.ValueOf(ct.TariffInformationStruct{ // CommodityTariffSamples.h:215-222
 		TariffLabel: spec.ValueOf("Full Tariff Two"), ProviderName: spec.ValueOf("Example Provider"),
 		Currency:  ptr(spec.ValueOf(ct.Currency{Currency: 200, DecimalPoints: 1})),
 		BlockMode: spec.ValueOf(ct.BlockModeCombined),
 	}))
-	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // :227-263
+	t.DayEntries = new(spec.ValueOf([]ct.DayEntryStruct{ // CommodityTariffSamples.h:227-263
 		tariffDayEntry(10, 0, 240), tariffDayEntry(11, 240, 240), tariffDayEntry(12, 480, 240), tariffDayEntry(13, 720, 240),
 		tariffDayEntry(14, 960, 240), tariffDayEntry(15, 1200, 240), tariffDayEntry(16, 1440, 60),
 	}))
-	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}})) // :266-268
-	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}}))               // :273-275
-	third := tariffSampleComponent(30, 50, 0, 3200000, spec.ValueOf(int64(320)), "Tariff Component 3")                                               // :313-329
+	t.DayPatterns = new(spec.ValueOf([]ct.DayPatternStruct{{DayPatternId: 0, DaysOfWeek: 0x7F, DayEntryIds: []uint32{10, 11, 12, 13, 14, 15, 16}}})) // CommodityTariffSamples.h:266-268
+	t.CalendarPeriods = new(spec.ValueOf([]ct.CalendarPeriodStruct{{StartDate: spec.ValueOf(uint32(0)), DayPatternIds: []uint32{0}}}))               // CommodityTariffSamples.h:273-275
+	third := tariffSampleComponent(30, 50, 0, 3200000, spec.ValueOf(int64(320)), "Tariff Component 3")                                               // CommodityTariffSamples.h:313-329
 	third.FriendlyCredit, third.Predicted = ptr(true), ptr(true)
-	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{ // :278-330
+	t.TariffComponents = new(spec.ValueOf([]ct.TariffComponentStruct{ // CommodityTariffSamples.h:278-330
 		tariffSampleComponent(10, 15, 1, 2400000, spec.ValueOf(int64(120)), "Tariff Component 1"),
 		tariffSampleComponent(20, 20, 0, 4800000, spec.ValueOf(int64(240)), "Tariff Component 2"),
 		third,
 	}))
-	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // :332-350
+	t.TariffPeriods = new(spec.ValueOf([]ct.TariffPeriodStruct{ // CommodityTariffSamples.h:332-350
 		tariffSamplePeriod("Period 1", []uint32{10, 13, 16}, 10),
 		tariffSamplePeriod("Period 2", []uint32{11, 14}, 20),
 		tariffSamplePeriod("Period 3", []uint32{12, 15}, 30),
@@ -554,7 +554,7 @@ var meteringCleared = commtr.Patch{
 	TariffUnit: new(spec.NullOf[commtr.TariffUnitEnum]()), MaximumMeteredQuantities: new(spec.NullOf[uint16]()),
 }
 
-// update is TestDataManager::Update (:244-252): save the attributes on
+// update is TestDataManager::Update (CommodityMeteringEventTriggers.cpp:244-252): save the attributes on
 // the first update (SaveAttributes, :166-174), then UpdAttrs (:195-238) —
 // the timestamp is now, the tariff unit toggles kWh/kVAh (starting kVAh
 // from null), the sample is the first for kVAh and the second for kWh, and
@@ -587,7 +587,7 @@ func (m *demoElectricalMeter) update(ctx context.Context) {
 	m.log(m.metering.Set(ctx, commtr.Patch{MeteredQuantity: new(spec.ValueOf(sample)), MeteredQuantityTimestamp: new(spec.ValueOf(ts)), TariffUnit: new(spec.ValueOf(unit))}))
 }
 
-// clear is TestDataManager::Clear (:254-258): ClearAttributes nulls the
+// clear is TestDataManager::Clear (CommodityMeteringEventTriggers.cpp:254-258): ClearAttributes nulls the
 // saved values before RestoreAttributes writes them, so every attribute
 // becomes null; the saved state stays (mInstance is not reset).
 func (m *demoElectricalMeter) clear(ctx context.Context) {
@@ -607,7 +607,7 @@ func (m *demoElectricalMeter) log(err error) {
 }
 
 // testEventTrigger handles the CommodityMetering triggers as
-// HandleCommodityMeteringTestEventTrigger does (:264-283), the endpoint
+// HandleCommodityMeteringTestEventTrigger does (CommodityMeteringEventTriggers.cpp:264-283), the endpoint
 // bits cleared, and offers the EnergyReporting triggers to the fake
 // readings of the meter's two measurement endpoints (fakeReadingsTrigger).
 func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint64) bool {
@@ -633,14 +633,14 @@ func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint
 	return true
 }
 
-// fakeReadingsEndpointMask is the bits of a test event trigger that carry
-// the endpoint; endpoint bits of 0 address every endpoint.
-// Mirrors matter.js support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:13-14 at effbe2151 (TRIGGER_ENDPOINT_MASK).
+// fakeReadingsEndpointMask is where a trigger names its endpoint; none, 0, is
+// all of them.
+// Mirrors matter.js support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts:13-14
+// at effbe2151 (TRIGGER_ENDPOINT_MASK).
 const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
 
-// The two fake loads of the start triggers: a 1 kW load read every 2 s and
-// a 3 kW generator read every 5 s. Mirrors matter.js
+// What the start triggers simulate: a 1 kW consumer with a reading each 2 s,
+// or a 3 kW generator with one each 5 s. Mirrors matter.js
 // FakeElectricalReadingsHandler.ts:35-53 at effbe2151 (LOAD_1KW,
 // GENERATOR_3KW).
 var (
@@ -758,14 +758,15 @@ type measurementTarget struct {
 	energy   *eemdef.Server
 }
 
-// fakeReadings is matter.js's FakeElectricalReadingsHandler on one
-// endpoint (support/chip-testing/src/cluster/
-// FakeElectricalReadingsHandler.ts:55-165 at effbe2151): start stops a
-// running load, resets the energy totals and reads at once, then every
-// interval; stop ends the readings and the last ones stay. Instead of
-// random values each reading takes the next of nine steps around the
-// base, so two readings in a row always differ (:61-62); the step runs on
-// across starts (Internal.step, :156, is not reset by #start, :89-100).
+// fakeReadings is matter.js's FakeElectricalReadingsHandler on one endpoint
+// (support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts:55-165 at
+// effbe2151): start stops a running load, resets the energy totals and reads
+// at once, then every interval; stop ends the readings and the last ones stay.
+// The values go round in nine steps about the base, which makes every reading
+// a change, unlike a random one (FakeElectricalReadingsHandler.ts:61-62); the
+// step runs on across starts (Internal.step,
+// FakeElectricalReadingsHandler.ts:156, is not reset by #start,
+// FakeElectricalReadingsHandler.ts:89-100).
 type fakeReadings struct {
 	mu     sync.Mutex
 	target measurementTarget
@@ -809,7 +810,7 @@ func (r *fakeReadings) start(ctx context.Context, load fakeLoad) {
 	r.readLocked(ctx)
 }
 
-// stop is #stop (:102-105): no further reading; the readings stay.
+// stop is #stop (FakeElectricalReadingsHandler.ts:102-105): no further reading; the readings stay.
 func (r *fakeReadings) stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -827,12 +828,12 @@ func (r *fakeReadings) cancelLocked() {
 
 // stepped is the reading at the current step: base + ⌊step × 2 ×
 // randomness / 8⌋ − randomness, from base − randomness at step 0 to base +
-// randomness at step 8 (:114-115).
+// randomness at step 8 (FakeElectricalReadingsHandler.ts:114-115).
 func (r *fakeReadings) stepped(base, randomness int64) int64 {
 	return base + r.step*2*randomness/(fakeLoadSteps-1) - randomness
 }
 
-// readLocked is #read (:107-150): the stepped power, voltage and current,
+// readLocked is #read (FakeElectricalReadingsHandler.ts:107-150): the stepped power, voltage and current,
 // then the next step; the energy of the interval at that power,
 // ⌊|power| × interval / 3600⌋ mWh, imported for a positive power and
 // exported otherwise, added to the totals; ActivePower, Voltage and
@@ -877,7 +878,7 @@ func (r *fakeReadings) readLocked(ctx context.Context) {
 	})
 }
 
-// snapshot is the reading's setMeasurement call (:140-149) on the meter's
+// snapshot is the reading's setMeasurement call (FakeElectricalReadingsHandler.ts:140-149) on the meter's
 // feature set: the meter declares ImportedEnergy and CumulativeEnergy
 // only (electricalDeclarations; the narrower set is the daemon's
 // composition, decision 303), so of the cumulative and periodic, imported

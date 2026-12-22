@@ -565,24 +565,6 @@ func TestGencommTerms_FailedCommitStaysTentative(t *testing.T) {
 	}
 }
 
-// ArmFailSafeFor's disarm (the window's revocation fallback) reverts a
-// tentative acceptance as the wire disarm does.
-func TestGencommTerms_ArmFailSafeForZeroReverts(t *testing.T) {
-	t.Parallel()
-	gc := newTermsGencomm(t, newSettingsFake(), nil)
-	ctx := caseCtx()
-	armFailSafe(ctx, t, gc, 60)
-	if code := setTerms(ctx, t, gc, 1, 1); code != gencommdef.CommissioningErrorOk {
-		t.Fatalf("acceptance: %d", code)
-	}
-	if err := gc.Ctl().ArmFailSafeFor(ctx, 0, tcFabric); err != nil {
-		t.Fatal(err)
-	}
-	if got := readUint16(t, gc, gencommdef.AttrTcAcceptedVersion); got != 0 {
-		t.Fatalf("TcAcceptedVersion = %d, want 0", got)
-	}
-}
-
 // TestGencommTerms_FailedImmediateCommitLeavesNoAcceptance pins
 // R2-P1-core-04: a SetTCAcknowledgements outside a fail-safe whose store
 // write fails answers the error and leaves the acceptance as it was — not

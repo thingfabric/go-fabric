@@ -16,11 +16,10 @@ import (
 // EndpointExpander is the optional [Dispatcher] interface that lets an
 // [AttributeExpansion] expand an attribute path naming no endpoint one
 // endpoint at a time instead of in one Read: a read or a priming report
-// then holds one endpoint's results while it waits for the peer, not the
-// whole node's. Mirrors the unit matter.js generates a wildcard read in —
+// then holds one endpoint's results while it waits for the peer, not the whole
+// node's. matter.js generates a wildcard read endpoint by endpoint too —
 // packages/protocol/src/action/server/AttributeReadResponse.ts:313-333 at
-// effbe2151 (readEndpointForWildcard: "our chunk size is one endpoint worth
-// of data").
+// effbe2151 (readEndpointForWildcard).
 type EndpointExpander interface {
 	// ExpansionEndpoints returns the endpoints Read visits for path, a
 	// path whose endpoint is a wildcard, in the order Read visits them.

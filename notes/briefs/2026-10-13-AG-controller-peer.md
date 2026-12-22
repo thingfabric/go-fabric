@@ -272,8 +272,8 @@ in the doc block `:57-92` and the code:
   `:310-320`), wait `AddressChangeStabilizationDelay`, re-check, then drop
   the fallback with force, clear `lastAttemptAt` (no stagger for the
   replacement) and reschedule. `deleteAddress` (`:417-440`): the
-  operational address stays alive as fallback when it is the last attempt
-  and not forced; otherwise its attempt is aborted and it leaves the
+  operational address stays, as a fallback, if no other attempt is left
+  and it is not forced; otherwise its attempt is aborted and it leaves the
   queue.
 - `connect(address)` (`:469-493`): a non-fallback attempt starting while
   the fallback is attempted aborts the fallback (`:476-484`); then

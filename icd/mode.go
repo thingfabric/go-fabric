@@ -40,13 +40,13 @@ type ModeOptions struct {
 	// ActiveModeThreshold is the extension of the active window each
 	// network activity grants (Core §9.16.6.3).
 	ActiveModeThreshold time.Duration
-	// OnActiveEntered runs on the initial power-up and every idle→active
-	// wake: the Check-In send point.
+	// OnActiveEntered runs at power-up and at each wake. The device sends its
+	// Check-Ins from here.
 	OnActiveEntered func()
 	// OnIdleEntered runs on every active→idle transition.
 	OnIdleEntered func()
-	// OnMayEnterIdle runs when the active window elapsed with no further
-	// activity: the device may now be put to sleep. The mode stays active.
+	// OnMayEnterIdle tells the host that nothing keeps the device awake any
+	// more. The mode stays active until the host acts on it.
 	OnMayEnterIdle func()
 	// Clock times the active window; nil is the system clock.
 	Clock clock.Clock
@@ -194,12 +194,12 @@ func (s *ModeState) remainingLocked(now time.Time) time.Duration {
 // (IcdMode.ts:128-133, #enterActive).
 func (s *ModeState) enterActiveLocked(forAtLeast time.Duration, now time.Time) {
 	s.mode = ModeActive
-	s.activeUntil = time.Time{} // the next schedule sets the floor from now
+	s.activeUntil = time.Time{} // so that the call below starts from now
 	s.scheduleActiveForLocked(max(s.opts.ActiveModeDuration, forAtLeast), now)
 }
 
-// scheduleActiveForLocked extends the active deadline to at least now +
-// fromNow, never shortening it, and re-arms the one-shot window timer
+// scheduleActiveForLocked keeps the device active until now + fromNow, or as
+// long as it was going to be anyway, and re-arms the window timer
 // (IcdMode.ts:136-146, #scheduleActiveFor).
 func (s *ModeState) scheduleActiveForLocked(fromNow time.Duration, now time.Time) {
 	candidate := now.Add(fromNow)

@@ -90,7 +90,8 @@ All below `script/headercheck/`:
 | `compared.tsv` | functions compared with a source's: a portion, the behaviour, or a protocol layout with its section | `make compared FROM=…` |
 | `reads.tsv` | the class a read found, by the hash of the code that was read | by hand |
 | `carried.tsv`, `chip.tsv` | the source files of a portion | by hand |
-| `decided.tsv`, `exempt.tsv` | what was read and is no portion, with the reason | by hand |
+| `decided.tsv` | what was read and is no portion, with the reason | by hand |
+| `exempt.tsv` | shared runs that stay, with the reason: a name, a quotation with its source, a text a peer reads | by hand |
 | `unchecked.tsv` | files a check leaves out, with class and reason | by hand |
 | `works.tsv`, `licences.tsv` | the works, their revisions and licences | by hand |
 

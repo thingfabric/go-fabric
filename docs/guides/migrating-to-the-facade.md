@@ -784,9 +784,8 @@ the values are stored.
 
 `attestation.CdSignerVerificationSkipped` is removed: the validator no
 longer skips a Certification Declaration's signature. A CD whose signer
-is neither built in (`attestation.KnownCDSigner`: the CSA signing keys
-001–005 and the Matter test CD signer) nor a CSA-issued signer the trust
-store knows fails with the error `attestation.CdSignerUnknown`. A policy
+is neither built in (`attestation.KnownCDSigner`: the CSA's five, 001–005, and the
+one for tests) nor in the trust store with a certificate of the CSA's fails with the error `attestation.CdSignerUnknown`. A policy
 (`attestation.Policy.Decide`) or a test that looked for
 `CdSignerVerificationSkipped` looks for `CdSignerUnknown`; a
 `StaticStore` whose `CDSigners` held only the test CD signer can drop the

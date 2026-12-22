@@ -30,7 +30,7 @@ import (
 )
 
 // The camera simulation's behaviours (camera.go) against connectedhomeip's
-// camera-app at the harness pin 6170af84, driven through the cluster
+// camera-app at the harness pin 043d5633, driven through the cluster
 // servers' commands, the ports and the app pipe; the timers run on a fake
 // clock.
 
@@ -137,9 +137,9 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	avsm := c.camera.CameraAvStreamManagement().Underlying()
 	ctx := context.Background()
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:379-405 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:388-413 at 043d5633:
 	// an unused compatible stream is allocated, its viewport the camera's
-	// (:395-396), and DPTZ learns of it (:398-399).
+	// (:405), and DPTZ learns of it (:408).
 	resp, status := simInvoke(avsm, csdef.CmdVideoStreamAllocate, simVideoRequest())
 	if status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamAllocate: %v", status)
@@ -160,7 +160,7 @@ func TestCameraSimVideoStreams(t *testing.T) {
 		t.Fatalf("a second VideoStreamAllocate = %v, %v; want stream 1 reused", resp, status)
 	}
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:384-391 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:393-400 at 043d5633:
 	// a 1080p stream needs a second encoder, the camera has one
 	// (camera-device.h kMaxConcurrentEncoders).
 	hd := camVideo(0, cam60fps, camMaxVideoFrameRate, cam720Width, cam720Height, camMaxWidth, camMaxHeight)
@@ -178,8 +178,8 @@ func TestCameraSimVideoStreams(t *testing.T) {
 	wantStatus(t, "VideoStreamModify of stream 1", camVideoPort{c}.VideoStreamModify(ctx, 1, nil, nil), contract.StatusSuccess)
 	wantStatus(t, "VideoStreamModify of stream 2", camVideoPort{c}.VideoStreamModify(ctx, 2, nil, nil), contract.StatusNotFound)
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:474-494 at 6170af84:
-	// the deallocation frees the stream and leaves DPTZ (:485); a second
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:500-521 at 043d5633:
+	// the deallocation frees the stream and leaves DPTZ (:512); a second
 	// one finds nothing.
 	if _, status := simInvoke(avsm, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 1}); status != contract.StatusSuccess {
 		t.Fatalf("VideoStreamDeallocate: %v", status)
@@ -217,7 +217,7 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 	wantStatus(t, "AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), contract.StatusSuccess)
 	wantStatus(t, "a second AudioStreamDeallocate", camAudioPort{c}.AudioStreamDeallocate(ctx, 2), contract.StatusNotFound)
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:546-600 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:573-673 at 043d5633:
 	// a compatible request reuses or makes a stream (AllocateSnapshotStream:
 	// the next id after the camera-app's stream 0), an incompatible one is
 	// DYNAMIC_CONSTRAINT_ERROR.
@@ -248,7 +248,7 @@ func TestCameraSimAudioAndSnapshotStreams(t *testing.T) {
 		t.Fatalf("an encoded snapshot stream = %d, %v; want stream 2", id, err)
 	}
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:627-677 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp:675-733 at 043d5633:
 	// modify and deallocate find only an allocated stream.
 	wantStatus(t, "SnapshotStreamModify", camSnapshotPort{c}.SnapshotStreamModify(ctx, 1, nil, nil), contract.StatusSuccess)
 	wantStatus(t, "SnapshotStreamModify of stream 0", camSnapshotPort{c}.SnapshotStreamModify(ctx, 0, nil, nil), contract.StatusNotFound)
@@ -298,9 +298,9 @@ func TestCameraSimWebRTCProvider(t *testing.T) {
 		}
 	}
 
-	// Mirrors chip examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:220 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:238 at 043d5633:
 	// DeferredOffer is the --camera-deferred-offer switch; the session
-	// carries the request's peer and streams (:230, :246-259).
+	// carries the request's peer and streams (:241-249, :276-286).
 	s, deferred, err := port.SolicitOffer(ctx, args(1))
 	if err != nil || !deferred {
 		t.Fatalf("SolicitOffer = deferred %v, %v; want a deferred offer", deferred, err)
@@ -579,9 +579,9 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 	port := camPushPort{c}
 	ctx := context.Background()
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:610-615 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:896-903 at 043d5633:
 	// a continuous transport set Active starts recording at once
-	// (StartRecordingAndStreaming, :410-427: PushTransportBegin), each
+	// (:563-605: PushTransportBegin), each
 	// begin a new CMAF session.
 	if err := port.SetTransportStatus(ctx, []uint16{1, 9}, padef.TransportStatusActive); err != nil {
 		t.Fatal(err)
@@ -691,7 +691,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	ctx := context.Background()
 	f := &fleet{camera: c}
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:616-641 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:904-932 at 043d5633:
 	// a motion before the transport went Active starts its recording for
 	// the rest of the detected duration.
 	c.motionTriggered(ctx)
@@ -708,7 +708,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	fake.Advance(time.Second)
 	wantPush(t, rec, padef.EventPushTransportEnd, 2, 1)
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:330-354 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:403-456 at 043d5633:
 	// a motion in the blind period after the recording is ignored.
 	fake.Advance(time.Second / 2)
 	if err := f.applyCameraPipeCommand(ctx, `{"Name":"ZoneTriggered","ZoneId":[]}`); err != nil {
@@ -716,7 +716,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	}
 	rec.none(t)
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:356-392 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:458-508 at 043d5633:
 	// after the blind period a motion starts a new recording, a second
 	// one within it augments the recording, bounded by the maximum clip
 	// duration (4 s + 4 s, at most 7 s).
@@ -731,7 +731,7 @@ func TestCameraSimMotionTransport(t *testing.T) {
 	wantPush(t, rec, padef.EventPushTransportEnd, 2, 2)
 
 	// Set Inactive with an expired motion: nothing records once it is
-	// Active again (pushav-transport.cpp:629-633).
+	// Active again (pushav-transport.cpp:916-920).
 	if err := port.SetTransportStatus(ctx, []uint16{2}, padef.TransportStatusInactive); err != nil {
 		t.Fatal(err)
 	}
@@ -765,9 +765,9 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 		wantPush(t, rec, padef.EventPushTransportEnd, 2, session)
 	}
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:370-388 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:490-505 at 043d5633:
 	// motions at 0 s, 1 s and 2 s — the second augments (not augmented
-	// yet, :375), the third does not (2 s < the previous 4 s): the
+	// yet), the third does not (2 s < the previous 4 s): the
 	// recording ends at 4 s + 2 s.
 	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 1)
@@ -777,9 +777,9 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	c.motionTriggered(t.Context())
 	endsAfter(4*time.Second, 1)
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:330-342 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:403-419 at 043d5633:
 	// a motion at the recording's end instant is inside the blind period
-	// (elapsedSeconds >= 0, :341) and begins nothing.
+	// and begins nothing.
 	c.motionTriggered(t.Context())
 	rec.none(t)
 	// The period ends BlindDuration later, exclusive: a motion then begins
@@ -788,7 +788,7 @@ func TestCameraSimMotionTransportAugmentation(t *testing.T) {
 	c.motionTriggered(t.Context())
 	wantPush(t, rec, padef.EventPushTransportBegin, 2, 2)
 
-	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:375 at 6170af84:
+	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:490 at 043d5633:
 	// motions at 0 s, 1 s and 4 s — the third comes at the previous
 	// detected duration (>=) and augments again: 4 s + 2 s + 2 s.
 	fake.Advance(time.Second)
@@ -976,9 +976,9 @@ func TestCameraSimAVSUM28(t *testing.T) {
 				}
 			}
 
-			// Step 2 (:99-103): an unknown stream.
+			// Step 2 (TC_AVSUM_2_8.py:99-103): an unknown stream.
 			move("2", avdef.DptzRelativeMoveRequest{VideoStreamId: 5, ZoomDelta: i8(50)}, contract.StatusNotFound)
-			// Step 3 (:107): allocate.
+			// Step 3 (TC_AVSUM_2_8.py:107): allocate.
 			req := simVideoRequest()
 			req.MaxResolution = tc.maxRes
 			resp, status := simInvoke(c.camera.CameraAvStreamManagement().Underlying(), csdef.CmdVideoStreamAllocate, req)
@@ -988,10 +988,10 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			if id := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId; id != tc.id {
 				t.Fatalf("allocated stream %d, want %d", id, tc.id)
 			}
-			// Step 4 (:111): a zoom delta out of range.
+			// Step 4 (TC_AVSUM_2_8.py:111): a zoom delta out of range.
 			move("4", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(101)}, contract.StatusConstraintError)
 
-			// Step 5 (:117-137): the viewport at the top right, half the
+			// Step 5 (TC_AVSUM_2_8.py:117-137): the viewport at the top right, half the
 			// stream's width, no smaller than the minimum viewport.
 			st, mw, mh := tc.maxRes, int(camMinWidth), int(camMinHeight)
 			w := max(int(st.Width)/2, mw)
@@ -1007,7 +1007,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			}
 			at("5", tc.step5)
 
-			// Steps 6-10 (:141-170): a move past an edge pins the
+			// Steps 6-10 (TC_AVSUM_2_8.py:141-170): a move past an edge pins the
 			// viewport there with its size kept.
 			move("6", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-2 * (sw - w)), DeltaY: i16(-2 * h)}, contract.StatusSuccess)
 			at("7", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
@@ -1018,7 +1018,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			move("10", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(-sw), DeltaY: i16(-sh)}, contract.StatusSuccess)
 			at("10", vp(0, 0, uint16(w), uint16(h))) //nolint:gosec // inside the sensor
 
-			// Steps 11-15 (:173-195): a move inside the sensor shifts it.
+			// Steps 11-15 (TC_AVSUM_2_8.py:173-195): a move inside the sensor shifts it.
 			prev := viewport()
 			dx := min(100, sw-int(prev.X2))
 			move("11", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx)}, contract.StatusSuccess)
@@ -1029,7 +1029,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			at("15", vp(prev.X1, prev.Y1+uint16(dy), prev.X2, prev.Y2+uint16(dy))) //nolint:gosec // dy ≤ 100
 			at("15 (fact note)", tc.step15)
 
-			// Steps 16-17 (:201-222): to the bottom right, then a full
+			// Steps 16-17 (TC_AVSUM_2_8.py:201-222): to the bottom right, then a full
 			// zoom in, inside the sensor and no smaller than the minimum
 			// viewport; a second one changes nothing.
 			prev = viewport()
@@ -1043,7 +1043,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			move("17", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, ZoomDelta: i8(100)}, contract.StatusSuccess)
 			at("17", in)
 
-			// Step 18 (:227-242): full zooms out, at most 20, until the
+			// Step 18 (TC_AVSUM_2_8.py:227-242): full zooms out, at most 20, until the
 			// viewport stops changing, then the sensor's width or height.
 			out, stable := viewport(), false
 			for range 20 {
@@ -1060,7 +1060,7 @@ func TestCameraSimAVSUM28(t *testing.T) {
 			}
 			at("18 (fact note)", tc.step18)
 
-			// Steps 19-21 (:249-264): a tenth of the sensor, the origin
+			// Steps 19-21 (TC_AVSUM_2_8.py:249-264): a tenth of the sensor, the origin
 			// clamped to the sensor, the size kept.
 			dx, dy = sw/10, sh/10
 			move("19", avdef.DptzRelativeMoveRequest{VideoStreamId: tc.id, DeltaX: i16(dx), DeltaY: i16(dy)}, contract.StatusSuccess)
@@ -1134,7 +1134,7 @@ func TestCameraSimZoneTriggers(t *testing.T) {
 	if !slices.Equal(kept, []uint16{1, 2}) {
 		t.Fatalf("the port keeps zones %v, want [1 2]", kept)
 	}
-	// Mirrors chip examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp:56-72 at 6170af84.
+	// Mirrors chip examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp:79-118 at 043d5633.
 	wantStatus(t, "UpdateTwoDCartesianZone of zone 9", camZonePort{c}.UpdateTwoDCartesianZone(ctx, 9, zmdef.TwoDCartesianZoneStruct{}), contract.StatusNotFound)
 	if err := (camZonePort{c}).UpdateTwoDCartesianZone(ctx, 2, zmdef.TwoDCartesianZoneStruct{}); err != nil {
 		t.Fatal(err)

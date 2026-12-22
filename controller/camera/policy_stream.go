@@ -39,9 +39,9 @@ type videoCapabilities struct {
 	maxNetworkBandwidth  ceiling
 }
 
-// videoRangeBounds are a caller's video bounds. The controller keeps to every
-// field that is stated and chooses the zero ones itself (the command boundary
-// admits no 0).
+// videoRangeBounds are what the caller insists on; 0 leaves a value to the
+// controller (the command boundary admits no 0).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:48-56
 // at 0bd06f2.
 type videoRangeBounds struct {
@@ -62,9 +62,9 @@ type videoHints struct {
 	overlays overlayBounds
 }
 
-// videoCallerBounds are the bounds that hold on all rungs of the ladder: those
-// of the caller and, as limits, what the offer can decode of the resolved
-// codec.
+// videoCallerBounds are what no rung may give up: the caller's bounds and the
+// offer's limits for the codec chosen.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:62-66
 // at 0bd06f2.
 type videoCallerBounds struct {
@@ -85,8 +85,9 @@ func newVideoCallerBounds(limits selectedVideoCodecLimits, hints *videoHints) vi
 	return b
 }
 
-// videoEnvelopeArgs are computeVideoEnvelope's inputs; overlays come out of
-// resolveOverlays, not from the caller directly.
+// videoEnvelopeArgs are computeVideoEnvelope's inputs. overlays must have been
+// through resolveOverlays.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:96-102
 // at 0bd06f2.
 type videoEnvelopeArgs struct {
@@ -114,9 +115,9 @@ func floorInt(v float64) int {
 	}
 }
 
-// scaleToPixels makes a size smaller until it has no more than the given
-// pixels. The aspect ratio stays, and both sides are even, as encoders need
-// it.
+// scaleToPixels cuts a frame down to a pixel count, keeping its shape and
+// giving the encoder even sides.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:108-114
 // at 0bd06f2.
 func scaleToPixels(r resolution, maxPixels float64) resolution {
@@ -141,10 +142,9 @@ func clampUp(r, floor resolution) resolution {
 	return resolution{width: max(r.width, floor.width), height: max(r.height, floor.height)}
 }
 
-// offerFrameRateCeiling is the offer's frame rate ceiling at r, ok false when
-// the offer states none. A window asks for whole frames per second, so H.265's
-// fractional max-fps is rounded, and always down, to 0 if need be: more than
-// the ceiling the peer cannot decode.
+// offerFrameRateCeiling is the most frames per second the offer decodes at r,
+// rounded down, down to 0 too, for a fractional max-fps.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:135-143
 // at 0bd06f2.
 func offerFrameRateCeiling(limits videoCodecLimits, r resolution) (int, bool) {
@@ -161,9 +161,10 @@ func offerFrameRateCeiling(limits videoCodecLimits, r resolution) (int, bool) {
 	return floorInt(slices.Min(ceilings)), true
 }
 
-// videoPlan is the window to ask first, with what it takes to make the next
-// ones. In each window the minimum and maximum frame rate are the same; which
-// rate goes with which frame size is planFrameRate's to say.
+// videoPlan is the search's material: the first window and the limits for
+// deriving smaller ones. A window has one frame rate, planFrameRate's for its
+// size.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:145-174
 // at 0bd06f2.
 type videoPlan struct {
@@ -171,37 +172,36 @@ type videoPlan struct {
 	// frameRateFloor is where lowering the frame rate ends: at the caller's
 	// min_frame_rate, without one at 1.
 	frameRateFloor int
-	// frameRateCeiling is the lower of maxFps and the caller's max_frame_rate;
-	// defaultMaxFrameRate takes the place of a missing one.
+	// frameRateCeiling is never missing: without the caller's max_frame_rate
+	// it is at most defaultMaxFrameRate.
 	frameRateCeiling int
 	// allowedFrameRate is the upper limit at the envelope's size, by the
 	// camera, the offer and the caller. defaultMaxFrameRate is not in it: that
 	// is for new streams, and one already running faster can be reused.
 	allowedFrameRate int
-	// limits are the offer's; they lower the frame rate further, depending on
-	// the frame size.
+	// limits are for planFrameRate: what the offer decodes depends on the
+	// size.
 	limits videoCodecLimits
-	// bitRatePoints are the codec's trade-off points, from which
-	// planBitRateFloor takes the least bit rate for a window. There are none
-	// if the caller has a min_bit_rate, as that applies to all windows.
+	// bitRatePoints are for planBitRateFloor; the caller's min_bit_rate, being
+	// a floor for all sizes, leaves them empty.
 	bitRatePoints []rateDistortionPoint
 	// certificationWindow is the last rung, nil without one
 	// (certificationWindowOf).
 	certificationWindow *videoEnvelope
 }
 
-// certificationMinFrameRate is the least frame rate in a request of the CSA's
-// camera certification scripts.
+// certificationMinFrameRate is certificationWindowOf's 30 fps.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:176-177
 // at 0bd06f2.
 const certificationMinFrameRate = 30
 
-// certificationWindowOf is a window like that of the CSA's certification
-// scripts (TC_AVSM, reference camera-controller): all resolutions, 30 frames
-// per second and more, and one bit rate, that of the codec's first trade-off
-// point. A camera that passed them has accepted it, which makes it a good last
-// attempt. It is cut to fit into envelope; for the bit rate only minBitRate
-// and maxBitRate apply, the bounds of the caller and the offer.
+// certificationWindowOf is a window a certified camera has accepted before,
+// that of the CSA's scripts (TC_AVSM, reference camera-controller), and so
+// worth a last try: 30 fps and more, all sizes, the codec's first trade-off
+// point as the only bit rate. It is nil if it does not go with the caller's
+// and the offer's bounds.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:179-198
 // at 0bd06f2.
 func certificationWindowOf(envelope videoEnvelope, frameRateFloor int, point *rateDistortionPoint, minBitRate, maxBitRate float64) *videoEnvelope {
@@ -220,8 +220,9 @@ func certificationWindowOf(envelope videoEnvelope, frameRateFloor int, point *ra
 	return &w
 }
 
-// planFrameRate is the upper limit of the frame rate for size r; it can rise
-// as r falls, because the offer then decodes more frames in the same time.
+// planFrameRate is the highest rate to ask for at size r. The offer's decoder
+// may manage more frames when they are smaller.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:200-204
 // at 0bd06f2.
 func planFrameRate(plan *videoPlan, r resolution) int {
@@ -231,12 +232,12 @@ func planFrameRate(plan *videoPlan, r resolution) int {
 	return plan.frameRateCeiling
 }
 
-// bitRateFloor is the least bit rate for size r, by the trade-off points
-// (§11.2.6.8): that of the largest point not above r. If r is smaller than all
-// points, it is the lowest of their rates, because the rate of a larger size
-// could be more than the camera has for r. If the result is above maxBitRate,
-// there is no floor (ok false); otherwise the window would have a single bit
-// rate.
+// bitRateFloor reads out of the trade-off points (§11.2.6.8) how little bit
+// rate a size can do with. The next smaller point answers for a size between
+// two. Below them all none does, and the lowest rate is taken lest the camera
+// be asked for more than it needs. ok is false when the answer is above
+// maxBitRate, where it would leave no range.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:206-227
 // at 0bd06f2.
 func bitRateFloor(points []rateDistortionPoint, r resolution, maxBitRate int) (int, bool) {
@@ -265,10 +266,9 @@ func bitRateFloor(points []rateDistortionPoint, r resolution, maxBitRate int) (i
 	return floor, true
 }
 
-// planBitRateFloor is the least bit rate of a window up to maxResolution. It
-// comes from the trade-off points, and from the plan where they have no
-// answer: with a min_bit_rate of the caller, for a camera without points, or
-// when the point's rate is higher than the one the plan starts at.
+// planBitRateFloor is where the search stops halving the bit rate at a size:
+// bitRateFloor's answer, else the plan's own minimum.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:229-236
 // at 0bd06f2.
 func planBitRateFloor(plan *videoPlan, r resolution) int {
@@ -278,9 +278,9 @@ func planBitRateFloor(plan *videoPlan, r resolution) int {
 	return plan.envelope.minBitRate
 }
 
-// videoSelection is computeVideoEnvelope's answer: a plan, or the caller bound
-// no window can meet, whose limit is what was left after the sensor, the offer
-// and the caller each lowered it.
+// videoSelection is computeVideoEnvelope's answer: a plan, or the caller's
+// bound that rules every window out, with the ceiling it met.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:238-246
 // at 0bd06f2.
 type videoSelection struct {
@@ -307,9 +307,8 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	}
 	allowedFrameRate, frameRateCeiling := callerFrameRates(caps.maxFrameRate, &hints)
 
-	// The caller's ceiling comes first: it can cut one side, and a size scaled
-	// to the offer's pixels before that would end up smaller than it has to
-	// be.
+	// The caller's maximum before the offer's pixels: the other way round a
+	// frame could be cut twice.
 	maxResolution := caps.sensor
 	if hints.maxResolution != (resolution{}) {
 		maxResolution = clampDown(maxResolution, hints.maxResolution)
@@ -318,8 +317,7 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 		maxResolution = scaleToPixels(maxResolution, limits.maxPixels.value)
 	}
 	if limits.maxPixelsPerSecond.set {
-		// No rate is below 1 fps, so a frame can have no more pixels than the
-		// camera encodes in a second.
+		// At least one frame per second has to fit the pixel rate.
 		maxResolution = scaleToPixels(maxResolution, limits.maxPixelsPerSecond.value)
 	}
 	underOffer := func(rate int) int {
@@ -412,13 +410,11 @@ func minResolutionOf(caps videoCapabilities, codecPoints []rateDistortionPoint, 
 	return derivedFloor
 }
 
-// bitRatesOf is the window's bit rate range, or the caller floor above every
-// stated ceiling. MaxNetworkBandwidth can make the start lower than the
-// default, never higher: it is about the network and says nothing of the
-// encoder. To start higher takes a floor or a ceiling of the caller's. It is a
-// part of the envelope computation, as
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:318-334 at
-// 0bd06f2 has it.
+// bitRatesOf chooses a window's bit rates, or reports a floor of the caller's
+// that no ceiling allows. A slow network (MaxNetworkBandwidth) starts it below
+// the default; a fast one is no reason to go above, only the caller is.
+// matterjs-server has it inside the envelope computation
+// (packages/ws-controller/src/camera/streamPolicy.ts:318-334 at 0bd06f2).
 func bitRatesOf(caps videoCapabilities, limits selectedVideoCodecLimits, hints *videoHints, codecPoints []rateDistortionPoint, maxResolution resolution) (minBitRate, maxBitRate int, bound *IncompatibleBound) {
 	bitRateCeiling := ceiling{}
 	if hints.maxBitRate != 0 {
@@ -446,12 +442,10 @@ func bitRatesOf(caps videoCapabilities, limits selectedVideoCodecLimits, hints *
 	return minBitRate, maxBitRate, nil
 }
 
-// planCertificationWindow is the plan's last rung. Its frame rate is a range,
-// whose upper end is allowedFrameRate and not the default, as the camera picks
-// the rate itself; its bit rate is held against the caller's and the offer's
-// bounds. It is a part of the envelope computation, as
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:356-368 at
-// 0bd06f2 has it.
+// planCertificationWindow computes the plan's last rung. It offers the camera
+// the whole allowed range of rates, without the default cap. matterjs-server
+// has it inside the envelope computation
+// (packages/ws-controller/src/camera/streamPolicy.ts:356-368 at 0bd06f2).
 func planCertificationWindow(envelope videoEnvelope, allowedFrameRate, frameRateFloor int, codecPoints []rateDistortionPoint, limits selectedVideoCodecLimits, hints *videoHints) *videoEnvelope {
 	certificationRange := envelope
 	certificationRange.maxFrameRate = allowedFrameRate
@@ -490,8 +484,9 @@ func formatNumber(v float64) string {
 	return strconv.FormatFloat(v, 'g', -1, 64)
 }
 
-// withFrameRate is env with rate as minimum and maximum, for the cameras with
-// an unstated frame rate floor.
+// withFrameRate asks for one rate. A range could reach below what the camera
+// can do, which it does not state, and be refused for it.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:373-376
 // at 0bd06f2.
 func withFrameRate(env videoEnvelope, frameRate int) videoEnvelope {
@@ -499,16 +494,17 @@ func withFrameRate(env videoEnvelope, frameRate int) videoEnvelope {
 	return env
 }
 
-// halveResolution divides width and height by 2, the step encoders make from
-// one size to the next; a side that would fall below floor stays at it.
+// halveResolution is the search's step in size, a side stopping at floor's.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:378-384
 // at 0bd06f2.
 func halveResolution(r, floor resolution) resolution {
 	return clampUp(scaleToPixels(r, float64(r.pixels())/4), floor)
 }
 
-// sameVideoEnvelope compares two windows of a search. It looks at the fields
-// in which these differ, and at the ranges only the certification window has.
+// sameVideoEnvelope tells whether the search has asked for a window before.
+// Fields no two windows of a search differ in are left out.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:386-396
 // at 0bd06f2.
 func sameVideoEnvelope(a, b videoEnvelope) bool {
@@ -529,19 +525,21 @@ type videoPixelRateBudget struct {
 	snapshotStreams     []allocatedSnapshotStream
 }
 
-// encodedPixelRate is the share of MaxEncodedPixelRate (§11.2.7.2) a stream of
-// this window takes.
+// encodedPixelRate is what an allocation of this window takes of
+// MaxEncodedPixelRate (§11.2.7.2).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:398-411
 // at 0bd06f2.
 func encodedPixelRate(window videoEnvelope) int64 {
 	return window.maxResolution.pixels() * int64(window.maxFrameRate)
 }
 
-// freeEncodedPixelRate is the part of MaxEncodedPixelRate the camera's streams
-// leave; ok is false if the camera states none. How much a stream takes is not
-// in the specification. This is the formula of the reference server's
-// IsResourceAvailableForStreamAllocation
-// (CameraAVStreamManagementCluster.cpp).
+// freeEncodedPixelRate estimates what is left for a new stream, ok false for a
+// camera without a MaxEncodedPixelRate. The specification does not say what a
+// stream takes of it; the formula is the reference server's
+// (IsResourceAvailableForStreamAllocation in
+// CameraAVStreamManagementCluster.cpp).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:413-427
 // at 0bd06f2.
 func freeEncodedPixelRate(budget videoPixelRateBudget) (float64, bool) {
@@ -568,8 +566,9 @@ func contains(outerMin, outerMax, innerMin, innerMax int) bool {
 	return innerMin >= outerMin && innerMax <= outerMax
 }
 
-// resolutionContains compares widths and heights, not areas, which can be
-// equal for frames of different shape.
+// resolutionContains goes by width and height; an area says nothing of the
+// shape.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:433-444
 // at 0bd06f2.
 func resolutionContains(outerMin, outerMax, innerMin, innerMax resolution) bool {
@@ -579,9 +578,9 @@ func resolutionContains(outerMin, outerMax, innerMin, innerMax resolution) bool 
 		innerMax.height <= outerMax.height
 }
 
-// satisfiesVideoCallerBounds holds an existing stream against the caller's
-// bounds, on the first rung (reuse) and the last (degraded). A new stream
-// needs no such check, as its envelope is within them.
+// satisfiesVideoCallerBounds is for streams that are there already. An
+// allocated one has the bounds in its envelope.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:446-462
 // at 0bd06f2.
 func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) bool {
@@ -608,12 +607,11 @@ func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) b
 	return true
 }
 
-// fitsPlan reports whether a stream can stand in for the plan. It must go up
-// to frameRate, which a new stream would get first, or the request would have
-// a slower stream than it could; its lower end may be anything from the plan's
-// floor on. If no rate is given (hasRate false), a new stream is unlikely, as
-// one has to go for it or the camera has to take more than its budget says,
-// and every rate of the plan is good enough.
+// fitsPlan tells whether c lies within the plan and is not slower than a new
+// stream would be. hasRate false means that there would not be one, short of
+// an eviction or a camera more generous than its budget; then c's rate does
+// not matter.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:464-485
 // at 0bd06f2.
 func fitsPlan(c *allocatedVideoStream, plan *videoPlan, frameRate int, hasRate bool) bool {
@@ -625,8 +623,9 @@ func fitsPlan(c *allocatedVideoStream, plan *videoPlan, frameRate int, hasRate b
 		fitsPlanBitRate(c, plan)
 }
 
-// fitsPlanBitRate reports whether the stream's bit rates are within those of
-// the plan's window for its size, or within the certification window's.
+// fitsPlanBitRate checks the bit rates against the window the plan would have
+// at the stream's size, and against the certification window.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:487-496
 // at 0bd06f2.
 func fitsPlanBitRate(c *allocatedVideoStream, plan *videoPlan) bool {
@@ -637,8 +636,8 @@ func fitsPlanBitRate(c *allocatedVideoStream, plan *videoPlan) bool {
 	return cert != nil && contains(cert.minBitRate, cert.maxBitRate, c.minBitRate, c.maxBitRate)
 }
 
-// usageRank sorts streams of the session's usage, 0, before the others, 1, as
-// §11.2.1.2.1 has it; hasPreferred false prefers none.
+// usageRank puts streams of the session's own usage first (§11.2.1.2.1).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:538-541
 // at 0bd06f2.
 func usageRank(usage, preferred csdef.StreamUsageEnum, hasPreferred bool) int {
@@ -654,14 +653,13 @@ type preferredUsage struct {
 	set   bool
 }
 
-// findReusableVideoStream is the stream a request can have without an
-// allocation. The stream's range has to be within the plan's; an overlap is
-// not enough. firstFrameRate is what an allocation would start with in the
-// free encoder budget, ok false if no window fits. It is computed as if the
-// stream in question were not there, since its share of the budget is spent
-// either way and would only make the new stream look worse. Among several, one
-// that runs already is preferred: that saves the camera the start of an
-// encoder.
+// findReusableVideoStream finds a stream that serves the request as well as a
+// new one would, by satisfiesVideoCallerBounds and fitsPlan. For the
+// comparison firstFrameRate gives the rate a new stream would get if the
+// candidate's part of the encoder budget were free: the candidate has it
+// already, so it must not lose by it. A stream in use is taken before an idle
+// one, whose encoder would have to start.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:498-520
 // at 0bd06f2.
 func findReusableVideoStream(
@@ -693,10 +691,10 @@ func findReusableVideoStream(
 	return candidates[0]
 }
 
-// findDegradedVideoStream is the stream for a request that gets no new one. It
-// must be within the caller's bounds, though not in the envelope; of several,
-// the one that can do most is taken, as the result falls short of the request
-// anyway.
+// findDegradedVideoStream looks for something to show when the ladder ends
+// without a new stream: any stream the caller's bounds allow, the most capable
+// first.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:522-536
 // at 0bd06f2.
 func findDegradedVideoStream(streams []allocatedVideoStream, bounds *videoCallerBounds, preferred preferredUsage) *allocatedVideoStream {
@@ -733,8 +731,9 @@ type audioCapabilities struct {
 	supportedBitDepths   []int
 }
 
-// audioHints are exact values, each a hard bound; 0 (and nil codecs) is
-// unstated. The codecs have their names from SDP's a=rtpmap, "OPUS" for one.
+// audioHints are what the caller insists on; 0 and nil leave the choice to the
+// controller. Codec names are those of SDP, as in "OPUS".
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:552-559
 // at 0bd06f2.
 type audioHints struct {
@@ -758,10 +757,10 @@ func satisfiesAudioCallerBounds(c *allocatedAudioStream, b *audioHints) bool {
 	return true
 }
 
-// audioSelection is computeAudioEnvelope's answer: an envelope, or the caller
-// bound the camera cannot meet, with the camera's ceiling or its list of
-// values as the limit. A nil envelope says that all codecs are excluded, which
-// may or may not be an error to the caller.
+// audioSelection is computeAudioEnvelope's answer. Without a bound set, a nil
+// envelope means that no codec is left; resolveTrack decides whether that
+// matters.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:575-584
 // at 0bd06f2.
 type audioSelection struct {
@@ -777,8 +776,7 @@ func computeAudioEnvelope(caps audioCapabilities, sdp *sdpVideoConstraints, hint
 	if hints != nil {
 		h = *hints
 	}
-	// Before the codecs are narrowed: a value out of range is something the
-	// caller can correct, and should be told of.
+	// First, so the caller learns of a value it can change, not of codecs.
 	if h.sampleRate != 0 && !slices.Contains(caps.supportedSampleRates, h.sampleRate) {
 		rates := make([]string, len(caps.supportedSampleRates))
 		for i, r := range caps.supportedSampleRates {
@@ -835,12 +833,11 @@ func jsMax(values []int) int {
 	return slices.Max(values)
 }
 
-// chooseEvictionVictim is the stream to deallocate to make room. The camera
-// allows that for a stream without references whose usage is not Internal
-// (§11.2.8.7.2), also for one of another controller. This controller's own
-// streams come first; within a group, the usage with the lowest rank in
-// StreamUsagePriorities (§11.2.7.19) does, and a usage without a rank comes
-// last.
+// chooseEvictionVictim picks among the streams the camera would let go
+// (§11.2.8.7.2: no reference, not Internal). It hurts ourselves before another
+// controller, and then the usage the camera's StreamUsagePriorities value
+// least (§11.2.7.19); one they do not list goes last.
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:630-645
 // at 0bd06f2.
 func chooseEvictionVictim(streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, ours func(*allocatedVideoStream) bool) *allocatedVideoStream {

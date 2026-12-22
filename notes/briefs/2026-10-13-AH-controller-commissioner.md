@@ -384,8 +384,8 @@ The minimum of `ClientInteraction` (CI) the flow needs, on an
     `#ensureFailsafeTimerFor(maxProcessingTime)` (`:895-951` without the
     BLE timer: re-arm when less than response wait + 10 s is left,
     `FAILSAFE_PROCESSING_MARGIN` `:298`, `FAILSAFE_MAX_SEND_TIME` `:301`).
-  - 8.1 (`:1102-1188`): only when some NetworkCommissioning instance has
-    the Wi-Fi or Thread feature (`:1109-1112`), else Skipped — the
+  - 8.1 (`:1102-1188`): only for a NetworkCommissioning instance of
+    Wi-Fi or Thread (`:1109-1112`), else Skipped — the
     reference node is Ethernet, so this step is Skipped there; read
     LocationCapability, IndoorOutdoor takes the option else the device's
     value (`:1115-1133`); SetRegulatoryConfig {breadcrumb++, config,

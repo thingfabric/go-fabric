@@ -512,11 +512,10 @@ func (a *demoAirQualitySensor) device(ctx context.Context, opts device.Options) 
 
 // --- device: a soil moisture sensor -------------------------------------------
 
-// demoSoilLimits are the limits connectedhomeip's all-clusters app gives
-// its soil sensor: 0 to 100 %, one accuracy range over the whole span
-// with PercentMax 10 (examples/all-clusters-app/all-clusters-common/src/
-// soil-measurement-stub.cpp:30-41 at the harness pin 043d5633), the shape
-// TC_SOIL_2_1.py checks (steps 3-10).
+// demoSoilLimits are the limits connectedhomeip's all-clusters app gives its
+// soil sensor: 0 to 100 %, one accuracy range over the whole span with
+// PercentMax 10 (all-clusters-common/src/soil-measurement-stub.cpp:30-41 at
+// the harness pin 043d5633), the shape TC_SOIL_2_1.py checks (steps 3-10).
 func demoSoilLimits() soildef.MeasurementAccuracyStruct {
 	percentMax := uint16(10)
 	return soildef.MeasurementAccuracyStruct{

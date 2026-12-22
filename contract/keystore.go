@@ -22,17 +22,16 @@ import (
 // node keeps the key in its store, sealed when the store seals.
 //
 // The method set and its semantics follow connectedhomeip's
-// OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633):
-// "Only one pending operational keypair is supported at a time" (:67); a
-// pending key is usable for signing only after Activate (:62-63), which
-// serves AddNOC and UpdateNOC so the key is used for CASE before it is
-// committed to permanent storage (:87-88); Commit, when
-// CommissioningComplete is received, replaces an earlier committed key
+// OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633): there is
+// one pending key at most (:67); a pending key is usable for signing only
+// after Activate (:62-63), which serves AddNOC and UpdateNOC so the key is
+// used for CASE before it is committed to permanent storage (:87-88); Commit,
+// when CommissioningComplete is received, replaces an earlier committed key
 // (:105-109); RevertPending cannot fail (:184-186), after it the earlier
-// committed key signs again (:179-180); a signature uses the activated
-// pending key first, else the last committed one (:207-209). matter.js
-// has no such seam — its fabric signs with the key pair it holds in its
-// configuration — so this one is ahead of it.
+// committed key signs again (:179-180); a signature uses the activated pending
+// key first, else the last committed one (:207-209). matter.js has no such
+// seam — its fabric signs with the key pair it holds in its configuration — so
+// this one is ahead of it.
 //
 // The node calls the lifecycle methods (New, Activate, Commit, Remove,
 // RevertPending) and HasPending from one goroutine at a time. Has and

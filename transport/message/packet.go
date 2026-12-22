@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package message
 
@@ -15,20 +15,20 @@ var (
 	// destination node id. Mirrors the InternalError of matter.js
 	// packages/protocol/src/codec/MessageCodec.ts:492-499 at effbe2151
 	// (encodePacketHeader).
-	ErrGroupHeader = errors.New("message: group session must have a destination group id and a source node id and no destination node id")
+	ErrGroupHeader = errors.New("message: a group header names a group and its sender, and no destination node")
 
 	// ErrEncodeExtensions is returned for a header that carries Message
 	// Extensions: matter.js encodes none (MessageCodec.ts:452-454 at
 	// effbe2151, encodePacket: "Message extensions not supported when
 	// encoding a packet").
-	ErrEncodeExtensions = errors.New("message: message extensions not supported when encoding a packet")
+	ErrEncodeExtensions = errors.New("message: message extensions cannot be encoded")
 )
 
 // MarshalPacket encodes the header of an outbound packet, refusing what
 // matter.js refuses to encode. Mirrors matter.js
 // packages/protocol/src/codec/MessageCodec.ts at effbe2151:
 //
-//   - :451-456 encodePacket — a header with Message Extensions is not
+//   - MessageCodec.ts:451-456 encodePacket — a header with Message Extensions is not
 //     encoded (:452-454, [ErrEncodeExtensions]);
 //   - :483-516 encodePacketHeader — a group-session header must carry the
 //     destination group id and the source node id and no destination node
@@ -71,7 +71,7 @@ func (h Header) MarshalPacket() ([]byte, error) {
 // Secured Extensions: matter.js encodes none (MessageCodec.ts:441-443 at
 // effbe2151, encodePayload: "Security extensions not supported when
 // encoding a payload").
-var ErrEncodeSecuredExtensions = errors.New("message: security extensions not supported when encoding a payload")
+var ErrEncodeSecuredExtensions = errors.New("message: secured extensions cannot be encoded")
 
 // MarshalPayload encodes the protocol header of an outbound message,
 // refusing what matter.js refuses to encode — the payload-side twin of

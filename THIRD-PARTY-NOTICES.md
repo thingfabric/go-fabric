@@ -138,6 +138,7 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/core/ecosystem_information.go` | `src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp` | 2024 Project CHIP Authors |
 | `cluster/core/general_commissioning_tc.go` | `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp` | 2021-2025 Project CHIP Authors |
 |  | `src/app/server/DefaultTermsAndConditionsProvider.cpp` | 2024 Project CHIP Authors |
+| `cluster/core/network_commissioning_core.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 Project CHIP Authors |
 | `cluster/core/network_commissioning_thread.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 Project CHIP Authors |
 |  | `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp` | 2021 Project CHIP Authors |
 |  | `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h` | 2021 Project CHIP Authors |

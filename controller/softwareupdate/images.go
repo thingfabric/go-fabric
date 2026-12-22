@@ -702,11 +702,11 @@ func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	return opts
 }
 
-// recordMeta records the specification version of the stored image name; 0
-// removes the record. An image is usable without it, so an error here is only
-// logged. Mirrors matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at
-// effbe2151); an unset value is 0 here, the one invalid value a uint32 can
-// carry (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151).
+// recordMeta writes the record beside the stored image name, or removes it for
+// the version 0, which stands for matter.js's unset value
+// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151). It
+// returns no error: the callers have a usable image either way. Mirrors
+// matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at effbe2151).
 func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 	var err error
 	if spec == 0 {
@@ -1101,13 +1101,12 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 	return storedValid, nil
 }
 
-// DownloadUpdate makes info's image available in the store and returns its
-// filename — downloadUpdate (DclOtaUpdateService.ts:636-731 at effbe2151). A
-// stored image that validates is used, unless force asks for a new download,
-// and the specification version info carries is recorded for it; one that does
-// not validate is deleted. With a ledger, an unreadable image and one that
-// force replaces are deleted as well, and the ledger's image is downloaded,
-// verified and stored.
+// DownloadUpdate returns the store's filename of a checked image for info, so
+// the caller can serve it: the image already stored if it validates, else, and
+// always with force, one fetched from info's URL (downloadUpdate,
+// DclOtaUpdateService.ts:636-731 at effbe2151). The stored image it cannot use
+// gives way to the fetched one. The specification version in info is recorded
+// beside the image.
 //
 // Offline (no ledger) nothing is downloaded and the call fails with
 // [ErrOTA] unless a stored image validates: after removing one that failed
@@ -1177,9 +1176,7 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		}
 		return name, nil
 	}
-	// Without a ledger there is no replacement, so an image goes only when it
-	// was read and found invalid (DclOtaUpdateService.ts:667-672 at
-	// effbe2151).
+	// Offline: see DclOtaUpdateService.ts:667-672 at effbe2151.
 	keep := i.offline() && (check == storedUnchecked || check == storedUnreadable)
 	if check != storedMissing && !keep {
 		i.discard(ctx, name)

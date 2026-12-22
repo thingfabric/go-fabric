@@ -11,11 +11,11 @@ package groups
 // from the store's epoch keys: add is a store write and Reload, forId and
 // allKeysForId read the map, currentKeyForId is fabricGroups.currentKey of a
 // group mapped to the key set, and containsOperationalKey is the
-// HasValidMapping Decode reports. Session ids are derived from the keys in
-// Go, not set as matter.js's 100/101/102, so a slot is identified by its
-// start time. Key set 0 is the IPK, which the manager holds apart from the
-// operational key sets (fabricGroups.ipk, read by currentIPK); the forId and
-// allKeysForId cases use key set 1.
+// HasValidMapping Decode reports. Session ids are derived from the keys in Go,
+// not set as matter.js's 100/101/102, so a slot is identified by its start
+// time. The IPK, key set 0, is not among the operational key sets here
+// (fabricGroups.ipk, read by currentIPK); the forId and allKeysForId cases use
+// key set 1.
 
 import (
 	"context"
@@ -138,7 +138,7 @@ func TestKeySetsAllKeysForID(t *testing.T) {
 		m.mu.Lock()
 		_, _, err := f.currentKey(1, 1_700_000_000_000)
 		m.mu.Unlock()
-		if !errors.Is(err, ErrNoKey) || !strings.Contains(err.Error(), "group key set 5") {
+		if !errors.Is(err, ErrNoKey) || !strings.Contains(err.Error(), "key set 5") {
 			t.Fatalf("keys of key set 5: %v, want not found", err)
 		}
 	})
@@ -196,7 +196,7 @@ func TestKeySetsCurrentKeyForID(t *testing.T) {
 		t.Parallel()
 		s := keySetsThree(5, nowUs+keySetsHourUs, nowUs+2*keySetsHourUs, nowUs+3*keySetsHourUs)
 		_, err := current(t, s)
-		if !errors.Is(err, ErrKeyNotStarted) || !strings.Contains(err.Error(), "group key set 5") {
+		if !errors.Is(err, ErrKeyNotStarted) || !strings.Contains(err.Error(), "key set 5") {
 			t.Fatalf("current key: %v, want GroupKeyNotStartedError for key set 5", err)
 		}
 	})
@@ -243,7 +243,7 @@ func TestKeySetsCurrentKeyForID(t *testing.T) {
 		if keys, err := m.IPKKeys(context.Background(), 1); err != nil || len(keys) != 0 {
 			t.Fatalf("IPKKeys without key set 0 = %d keys, %v; want none", len(keys), err)
 		}
-		if _, err := m.CurrentIPK(context.Background(), 1); !errors.Is(err, ErrNoKey) || !strings.Contains(err.Error(), "groupKeySet 0") {
+		if _, err := m.CurrentIPK(context.Background(), 1); !errors.Is(err, ErrNoKey) || !strings.Contains(err.Error(), "key set 0") {
 			t.Fatalf("CurrentIPK without key set 0: %v, want ErrNoKey for groupKeySet 0", err)
 		}
 		if _, err := m.IPKKeys(context.Background(), 9); !errors.Is(err, ErrNoFabric) {

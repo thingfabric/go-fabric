@@ -171,8 +171,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// reportQueuedBehindSlowReport (:851-863): A in flight from 0 to 5 s,
-	// a change at 1 s queues B, which goes out at 5 s.
+	// reportQueuedBehindSlowReport (ServerSubscriptionTest.ts:911-923): report
+	// A takes 5 s to send. B is asked for after 1 s and has to wait for A.
 	queuedBehindSlow := func(t *testing.T, held ...int) *slowReports {
 		t.Helper()
 		r := newSlowReports(t, sendInterval, held...)
@@ -193,8 +193,9 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		return r
 	}
 
-	// :639-725: the keep-alive that falls due behind B goes out within the
-	// send interval after B although a deferral was requested.
+	// ServerSubscriptionTest.ts:699-785: a keep-alive waits behind B, and an
+	// invoke defers reports. The deferral must not push it past the send
+	// interval.
 	t.Run("sends the keep-alive queued behind a slow report within the send interval despite a deferral", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -212,8 +213,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :865-878: the keep-alive that fell due while B was in flight goes
-	// out once B completes, within the send interval after B.
+	// ServerSubscriptionTest.ts:925-938: the keep-alive fell due during B and
+	// follows it, inside the send interval.
 	t.Run("sends the keep-alive that fell due while a report was in flight when that report completes", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -234,8 +235,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :882-898: a pass queued behind A with only a change the subscription
-	// does not select sends nothing.
+	// ServerSubscriptionTest.ts:942-958: the change behind A is none of the
+	// subscription's, so nothing is sent.
 	t.Run("sends nothing for a queued pass with only unselected changes when no keep-alive is owed", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -253,8 +254,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :900-923: once the owed keep-alive went out, a later pass with only
-	// an unselected change behind report D sends nothing either.
+	// ServerSubscriptionTest.ts:960-983: the same behind report D, after the
+	// owed keep-alive went out.
 	t.Run("sends nothing for a later queued pass with only unselected changes once the owed keep-alive went out", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -280,8 +281,8 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// :926-938: a closed subscription does not send the keep-alive that
-	// fell due while B was in flight.
+	// ServerSubscriptionTest.ts:986-998: closed in time, the subscription owes
+	// no keep-alive any more.
 	t.Run("does not send the keep-alive that fell due while a report was in flight once closed", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {

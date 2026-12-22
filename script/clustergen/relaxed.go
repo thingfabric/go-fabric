@@ -66,8 +66,8 @@ var serverRelaxations = []struct {
 		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
 	}},
 	{"cluster/core OperationalCredentials", []relaxation{
-		// "relax constraints on AttestationNonce and CsrNonce … so the
-		// behavior can validate and return InvalidCommand".
+		// A nonce of the wrong length has to reach the server, which answers
+		// INVALID_COMMAND.
 		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
 		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
 		// An undefined CertificateType is answered INVALID_COMMAND, the
@@ -189,7 +189,7 @@ var serverRelaxations = []struct {
 		// 10"; chip's server answers INVALID_COMMAND on a camera with
 		// PERZONESENS, where the field is not expected whatever its value,
 		// which TC-PAVST-2.3 step 25 expects; without PERZONESENS it judges
-		// 1 to 10 itself (CONSTRAINT_ERROR, :740-754).
+		// 1 to 10 itself (CONSTRAINT_ERROR, PushAVStreamTransportLogic.cpp:740-754).
 		{kind: relaxStructField, key: "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionSensitivity", ref: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (owner decision 69, BD-chip-PushAvStreamTransport-RulesInServer)"},
 	}},
 	{"cluster/camera AvStream", []relaxation{
@@ -197,7 +197,7 @@ var serverRelaxations = []struct {
 		// would answer a StreamUsage the enum does not define with
 		// CONSTRAINT_ERROR. chip's handler answers INVALID_IN_STATE while a
 		// stream is allocated, then INVALID_COMMAND for an unknown usage
-		// (:2688-2690, :2695-2698), which its test expects
+		// (CameraAVStreamManagementCluster.cpp:2688-2690, :2695-2698), which its test expects
 		// (TestCameraAVStreamManagementCluster.cpp:1478-1483). The server's
 		// check is cluster/camera/avstream.go's setStreamPriorities.
 		{kind: relaxRequestListEntry, key: "CameraAvStreamManagement.SetStreamPriorities.StreamPriorities", ref: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697 at 043d5633 (BD-chip-CameraAvStreamManagement-RulesInServer)"},
@@ -213,10 +213,10 @@ var serverRelaxations = []struct {
 		{kind: relaxAttribute, key: "Thermostat.Schedules", ref: thermostatAtomic},
 	}},
 	{"cluster/appliance WasherServer", []relaxation{
-		// matter.js answers a NumberOfRinses its enum does not define with
-		// CONSTRAINT_ERROR; chip judges every value against
-		// SupportedRinses and answers INVALID_IN_STATE, which
-		// TC-WASHERCTRL-2.2 step 6 expects (Test_TC_WASHERCTRL_2_2.yaml:86-95).
+		// matter.js answers a NumberOfRinses outside its enum with
+		// CONSTRAINT_ERROR; chip judges every value against SupportedRinses
+		// and answers INVALID_IN_STATE, which TC-WASHERCTRL-2.2 step 6 expects
+		// (Test_TC_WASHERCTRL_2_2.yaml:86-95).
 		{kind: relaxAttribute, key: "LaundryWasherControls.NumberOfRinses", ref: "connectedhomeip src/app/clusters/laundry-washer-controls-server/LaundryWasherControlsCluster.cpp:132-145 at 043d5633 (owner decision 69)"},
 	}},
 }

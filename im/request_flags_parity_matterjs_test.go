@@ -36,9 +36,10 @@ func TestRequestFlagsForSendingParityMatterJS(t *testing.T) {
 			t.Errorf("%s: OmitFalseFlags %v, want %v", tc.name, got.OmitFalseFlags, tc.wantOmitted)
 		}
 	}
-	// The last row is matter.js's characterization (:940-943): it fails
-	// once this module's revision reaches 14, as a reminder that peers then
-	// get fewer flags — and that the one sender outside the rule must take it.
+	// The last row fails once this module's revision reaches 14, on purpose,
+	// as matter.js's does (InteractionClientMessengerTest.ts:1063-1066): flags
+	// then change on the wire, and the one sender outside the rule has to
+	// follow.
 	if MatterInteractionModelRevision >= FalseRequestFlagsOmittedFromRevision {
 		t.Error("this module's revision leaves out false flags now: peers get fewer flags; " +
 			"the OTA requestor's invokes (bridge.PeerSession.Invoke, bridge/ota_provider_link.go) must take RequestFlagsForSending")

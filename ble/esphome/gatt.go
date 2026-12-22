@@ -301,10 +301,10 @@ func (k *connection) ATTMTU() int { return k.mtu }
 // error wraps btp.ErrDisconnected and the [*GATTError]. Mirrors matter.js
 // isNobleDisconnectError (packages/nodejs-ble/src/NobleBleChannel.ts:50-59
 // at effbe2151), which takes a failed C1 write of any status from 2 for the
-// peripheral's disconnect. A proxy has three such answers, none of them
-// told apart from a lost link by its code alone: the stack's status of a
-// write it had sent (bluetooth_connection_bluedroid.cpp:776-781), the
-// error of the call that never sent it (:290-299) and its own
+// peripheral's disconnect. A proxy has three such answers, none of them told
+// apart from a lost link by its code alone: the stack's status of a write it
+// had sent (bluetooth_connection_bluedroid.cpp:776-781), the error of the call
+// that never sent it (bluetooth_connection_bluedroid.cpp:290-299) and its own
 // GATT_NOT_CONNECTED (bluetooth_proxy.cpp:152-158) — and the error
 // reaches the client before the proxy's BluetoothDeviceConnectionResponse
 // does. A device that leaves BLE on ConnectNetwork ends the write this

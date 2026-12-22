@@ -207,7 +207,7 @@ func (w *fakeWire) take() []sentPacket {
 type fakeClock = clocktest.Fake
 
 // testEpoch is more than two minutes past the zero time, as
-// MdnsServerTest's beforeEach advances MockTime past the 120 s TTL (:69).
+// MdnsServerTest's beforeEach advances MockTime past the 120 s TTL (MdnsServerTest.ts:92).
 var testEpoch = time.Unix(1_000_000, 0)
 
 // newWiredResponder is a Responder on a fake wire and the fake clock, with
@@ -360,10 +360,8 @@ func expectSent(t *testing.T, got []sentPacket, n int) {
 	}
 }
 
-// goodbyeRecords is rrs, each anew, with TTL 0, the cache-flush bits
-// kept — the goodbye of a record set whose unique records carry the bit
-// (MdnsTest.ts:361 at effbe2151: "unique records keep the cache-flush
-// bit").
+// goodbyeRecords is rrs, each anew, with TTL 0 and its cache-flush bit as it
+// was — the goodbye of a whole record set (MdnsTest.ts:361 at effbe2151).
 func goodbyeRecords(rrs []dns.RR) []dns.RR {
 	out := make([]dns.RR, len(rrs))
 	for i, rr := range rrs {

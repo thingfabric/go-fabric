@@ -223,9 +223,9 @@ func TestFailsafeCommissioningParity(t *testing.T) {
 		if err == nil {
 			t.Fatal("the commissioning succeeded without its initial ACL")
 		}
-		// The device answers AddNOC InvalidNOC with the store's error as
-		// its debug text.
-		if !creds.failed() || !strings.Contains(err.Error(), "addNoc") || !strings.Contains(err.Error(), "simulated ACL transaction failure") {
+		// The device answers AddNOC InvalidNOC and names the step; the
+		// store's error stays in its log.
+		if !creds.failed() || !strings.Contains(err.Error(), "addNoc") || !strings.Contains(err.Error(), "ACL entry") || strings.Contains(err.Error(), "simulated ACL transaction failure") {
 			t.Fatalf("commissioning: %v, want AddNOC refused for the initial ACL", err)
 		}
 		if err := site.Settle(ctx); err != nil {

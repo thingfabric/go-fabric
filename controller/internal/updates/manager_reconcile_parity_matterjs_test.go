@@ -1033,9 +1033,7 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 		{
 			what: "cancels a BDX transfer that is left without an attempt, on the session of the query", attemptEnded: true,
 			transfer: func(now time.Time) *restartedTransfer { return &restartedTransfer{id: query, at: now} },
-			// The manager does not know that the attempt is over, and still
-			// lists it.
-			want: outcome{admitted: true, ended: true, stillLinked: true, cancels: 1},
+			want:     outcome{admitted: true, ended: true, stillLinked: true, cancels: 1},
 		},
 		{
 			what: "cancels a BDX transfer that a restart left without an attempt and suppresses the startUp", attemptEnded: true,

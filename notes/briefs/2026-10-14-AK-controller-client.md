@@ -270,8 +270,8 @@ Rules:
 - The shape is (re)computed from the cache's global attributes in
   `synchronizeCluster` (CS:762-808): revision only when a number
   (CS:771-773); features (CS:775-777 — the TS value is a decoded bitmap
-  object; here the uint32 of the report); a non-empty AttributeList is
-  authoritative, an empty or absent one falls back to the attribute ids
+  object; here the uint32 of the report); an AttributeList with
+  entries decides alone, an empty or absent one falls back to the attribute ids
   received (CS:779-795, `authoritativeAttributeList` CS:101-108: an empty
   list is ignored); command lists when arrays (CS:797-807). The shape is
   "built" once something useful exists (CS:810-817: any attributes,
@@ -482,8 +482,8 @@ store retries; `Load` round trip of values and version; erase paths;
   with `refreshChangesOmitted` (CS:252-290: for every endpoint/cluster of
   the image that `scope.isRelevant` covers and whose version is known,
   one `im.DataVersionFilter`; skipped when the cluster has a
-  changes-omitted attribute — CS:1668-1692: without the peer's
-  AttributeList every such attribute of the definition counts, with it
+  changes-omitted attribute — CS:1668-1692: if the peer gave
+  no AttributeList, all such attributes the definition has count, with it
   only listed ones; `schema.AttributeChangesOmitted` is the table); then
   `Interaction.ReadWith` and `mutate` over the report. The caller gets
   the report as the peer sent it (chunks merged).

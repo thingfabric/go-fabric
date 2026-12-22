@@ -432,11 +432,11 @@ var (
 // (CHIP_TEST_IMAGE_COMMIT):
 //
 //	6feac778 043d5633
-//	:489     :590      "Secure Pairing Success"
-//	:490     :591      "CASE establishment successful"   — OnStatusUpdate
-//	:503     :604      "Pairing Success"
-//	:504     :605      "PASE establishment successful"   — OnPairingComplete
-//	:539     :644      "Device commissioning completed with success" — OnCommissioningComplete
+//	489      590       "Secure Pairing Success"
+//	490      591       "CASE establishment successful"   — OnStatusUpdate
+//	503      604       "Pairing Success"
+//	504      605       "PASE establishment successful"   — OnPairingComplete
+//	539      644       "Device commissioning completed with success" — OnCommissioningComplete
 //
 // The distinction is the whole point of this guard. "Pairing Success" is
 // printed when PASE alone has finished; a run that establishes PASE and then

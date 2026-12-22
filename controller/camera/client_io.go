@@ -117,8 +117,9 @@ func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatyp
 	return missing
 }
 
-// readWebRTCSessions takes a session's stream ids from the lists of revision 2
-// and from the single ids of revision 1, which those replaced (§11.4.5.5).
+// readWebRTCSessions accepts both forms a provider may list streams in,
+// revision 1's single id and the lists since (§11.4.5.5).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:179-194
 // at 0bd06f2.
 func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSession, bool) {

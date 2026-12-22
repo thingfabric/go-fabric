@@ -111,7 +111,7 @@ that serves as `core.OtaProviderConnector` and `camera.PeerConnector`:
 keep their behaviour until their removal, permissible in `v0.25.0`. The ADR 0008 initiator
 stays in `bridge` for the re-establishment of former subscriptions, its one
 caller again; that re-establishment stays on UDP — matter.js prefers TCP
-there when the peer's last known address was TCP
+there for a peer last reached over TCP
 (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:298-309`),
 a gap recorded in the findings register, not a deliberate divergence.
 

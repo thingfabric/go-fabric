@@ -99,7 +99,7 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SignVIDVerificationRequest with the session challenge: %v", err)
 		}
-		r := resp.(core.SignVidVerificationResponse)
+		r := resp.(opcredsdef.SignVidVerificationResponse)
 		fabric, _ := fs.GetFabric(bg, fabricIndex)
 		id, _ := fs.GetIdentity(bg, fabricIndex)
 		priv, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), id.PrivateKey)

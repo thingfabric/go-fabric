@@ -25,8 +25,7 @@ var snapshotCapabilities = []snapshotCapability{
 	{resolution: resolution{1920, 1080}, maxFrameRate: 1, imageCodec: 0, requiresEncodedPixels: true, requiresHardwareEncoder: true},
 }
 
-// chosen fails the test for an unsatisfiable selection and otherwise is its
-// capabilities, in order.
+// chosen is the selection's capabilities; the test fails if there is none.
 func chosen(t *testing.T, s snapshotSelection) []snapshotCapability {
 	t.Helper()
 	if s.unsatisfiable != "" {
@@ -58,8 +57,7 @@ func TestUsesHardwareEncoderParityMatterjsServer(t *testing.T) {
 		want bool
 	}{
 		{"reports an encoder user only when both flags are set", snapshotCapabilities[1], true},
-		// RequiresHardwareEncoder has no effect while RequiresEncodedPixels is
-		// false (§11.2.6.9.5).
+		// §11.2.6.9.5.
 		{"ignores requiresHardwareEncoder when requiresEncodedPixels is false", unencoded, false},
 		{"reports no encoder use for an encoded capability the device serves without one", softwareEncoded, false},
 	} {
@@ -82,8 +80,6 @@ func TestEncodersExhaustedParityMatterjsServer(t *testing.T) {
 	}
 	idle := live
 	idle.referenceCount = 0
-	// A snapshot stream with HardwareEncoder, which takes one of the camera's
-	// encoders (§11.2.6.13.9).
 	encoding := allocatedSnapshotStream{
 		snapshotStreamID: 8, overlays: noOverlays, imageCodec: 0,
 		minResolution: resolution{1920, 1080}, maxResolution: resolution{1920, 1080},
@@ -102,7 +98,6 @@ func TestEncodersExhaustedParityMatterjsServer(t *testing.T) {
 		{"reports exhaustion once as many streams are live as the camera can encode", stated(1), []allocatedVideoStream{live}, nil, true},
 		{"ignores an allocated video stream nothing references", stated(1), []allocatedVideoStream{idle}, nil, false},
 		{"counts a snapshot stream the camera marks as using a hardware encoder", stated(1), nil, []allocatedSnapshotStream{encoding}, true},
-		// The encoder is in use with or without a viewer.
 		{"counts such a snapshot stream although nothing references it", stated(2), []allocatedVideoStream{live}, []allocatedSnapshotStream{encoding}, true},
 		{"ignores a snapshot stream the camera marks as using no hardware encoder", stated(1), nil, []allocatedSnapshotStream{software}, false},
 		{"treats any live stream as the last encoder when the camera states no budget", ceiling{}, []allocatedVideoStream{live}, nil, true},
@@ -141,19 +136,13 @@ func TestSelectSnapshotCapabilitiesParityMatterjsServer(t *testing.T) {
 		{"orders the highest resolution first when no stream holds the encoder", snapshotCapabilities, snapshotOptions{}, []resolution{r(1920, 1080)}, true},
 		{"offers every eligible capability, so a rejected one has a fallback", snapshotCapabilities, snapshotOptions{}, []resolution{r(1920, 1080), r(640, 480)}, false},
 		{"picks an encoder-free capability while a video stream is live", snapshotCapabilities, snapshotOptions{encodersExhausted: true}, []resolution{r(640, 480)}, true},
-		// Capabilities that need an encoder move to the end; none is dropped.
 		{"keeps the encoder-using capabilities as fallbacks behind the encoder-free ones", snapshotCapabilities, snapshotOptions{encodersExhausted: true}, []resolution{r(640, 480), r(1920, 1080)}, false},
 		{"orders several encoder-free capabilities largest first before the encoder-using ones", append([]snapshotCapability{withRes(snapshotCapabilities[0], r(320, 240))}, snapshotCapabilities...), snapshotOptions{encodersExhausted: true}, []resolution{r(640, 480), r(320, 240), r(1920, 1080)}, false},
-		// Encoded pixels without a hardware encoder.
 		{"keeps an encoded capability the device serves without a hardware encoder while streaming", []snapshotCapability{softwareEncoded, snapshotCapabilities[0]}, snapshotOptions{encodersExhausted: true}, []resolution{r(1920, 1080)}, true},
 		{"clamps a caller ceiling down to a capability the camera offers", snapshotCapabilities, snapshotOptions{maxResolution: r(1280, 720)}, []resolution{r(640, 480)}, true},
-		// About as many pixels as 1920x1080, but one side is too long, which
-		// the camera checks too.
 		{"excludes a capability that exceeds the ceiling on one dimension only", []snapshotCapability{withRes(snapshotCapabilities[0], r(1440, 1440)), snapshotCapabilities[0]}, snapshotOptions{maxResolution: r(1920, 1080)}, []resolution{r(640, 480)}, false},
 		{"excludes a capability wider than the ceiling although it is no taller", []snapshotCapability{withRes(snapshotCapabilities[0], r(2400, 600)), snapshotCapabilities[0]}, snapshotOptions{maxResolution: r(1920, 1080)}, []resolution{r(640, 480)}, false},
 		{"keeps the encoder-free capability under a ceiling that would also admit an encoder one", snapshotCapabilities, snapshotOptions{encodersExhausted: true, maxResolution: r(1920, 1080)}, []resolution{r(640, 480)}, true},
-		// Sparing the encoder is a preference; a bound of the caller goes
-		// before it.
 		{"keeps a capability inside the caller's ceiling even when it takes the busy encoder", []snapshotCapability{withRes(snapshotCapabilities[0], r(2560, 1440)), withRes(snapshotCapabilities[1], r(1280, 720))}, snapshotOptions{encodersExhausted: true, maxResolution: r(1280, 720)}, []resolution{r(1280, 720)}, false},
 		{"filters to a requested codec", append(slices.Clone(snapshotCapabilities), heic320), snapshotOptions{codec: codecOf(1)}, []resolution{r(320, 240)}, true},
 		{"falls back to an encoder capability when the camera offers no encoder-free one", []snapshotCapability{snapshotCapabilities[1]}, snapshotOptions{encodersExhausted: true}, []resolution{r(1920, 1080)}, true},
@@ -339,13 +328,9 @@ func TestChooseSnapshotStreamToFreeParityMatterjsServer(t *testing.T) {
 	}{
 		{"takes nothing while every candidate is referenced", []allocatedSnapshotStream{held(1, func(s *allocatedSnapshotStream) { s.referenceCount = 1 })}, budgeted, -1},
 		{"takes nothing that holds neither an encoder nor a share of the pixel rate", []allocatedSnapshotStream{held(1, func(s *allocatedSnapshotStream) { s.encodedPixels, s.hardwareEncoder = false, false })}, budgeted, -1},
-		// A camera without MaxEncodedPixelRate counts no pixel rate, so no
-		// stream's release adds to it.
 		{"takes nothing for the pixel rate on a camera that states no budget", []allocatedSnapshotStream{pixelRateOnly}, ceiling{}, -1},
 		{"takes nothing for the pixel rate on a camera that states no budget", []allocatedSnapshotStream{pixelRateOnly}, budgeted, 1},
 		{"still takes an encoder holder on a camera that states no pixel-rate budget", []allocatedSnapshotStream{held(1, func(s *allocatedSnapshotStream) { s.encodedPixels = false })}, ceiling{}, 1},
-		// Cameras in need of this rung have one encoder; that is what must
-		// become free.
 		{"takes the encoder holder before a larger stream that holds no encoder", []allocatedSnapshotStream{held(1, func(s *allocatedSnapshotStream) {
 			s.hardwareEncoder, s.maxResolution, s.frameRate = false, resolution{1920, 1080}, 30
 		}), held(2, nil)}, budgeted, 2},
@@ -401,11 +386,7 @@ func TestFindAdoptableSnapshotStreamParityMatterjsServer(t *testing.T) {
 		{"refuses a stream whose overlays are not the ones the request resolved to", []allocatedSnapshotStream{watermarked}, best, snapshotBounds{overlays: noOverlays}, -1},
 		{"adopts a stream carrying exactly those overlays", []allocatedSnapshotStream{watermarked}, best, snapshotBounds{overlays: overlayBounds{watermark: flagOn, osd: flagOff}}, 8},
 		{"refuses a stream smaller than that capability, since adoption may not cost picture size", []allocatedSnapshotStream{plain(8, 640, 480)}, best, snapshotBounds{}, -1},
-		// The camera may answer with every size from the stream's minimum to
-		// its maximum (§11.2.8.13.3).
 		{"refuses a stream whose floor is below the capability, however high its ceiling is", []allocatedSnapshotStream{ranged(plain(8, 1920, 1080), resolution{640, 480})}, best, snapshotBounds{}, -1},
-		// More pixels than 1920x1080 (2.10 to 2.07 million), but with a height
-		// of 700 not large enough.
 		{"refuses a stream that outnumbers the capability in pixels but is shorter", []allocatedSnapshotStream{plain(8, 3000, 700)}, best, snapshotBounds{}, -1},
 		{"refuses a stream that outnumbers the capability in pixels but is narrower", []allocatedSnapshotStream{plain(8, 1000, 2100)}, best, snapshotBounds{}, -1},
 		{"refuses a stream in a codec the caller did not ask for", []allocatedSnapshotStream{stream(8, 1920, 1080, 1, overlayBounds{})}, best, snapshotBounds{codec: codecOf(0)}, -1},
@@ -426,8 +407,6 @@ func TestFindAdoptableSnapshotStreamParityMatterjsServer(t *testing.T) {
 			}
 		})
 	}
-	// The 16:9 stream gives 640x360 and the 4:3 capability 640x480; for a
-	// target of 640 in width alone both are enough.
 	t.Run("fits the target to the candidate's own aspect ratio, not to the capability's", func(t *testing.T) {
 		wide := plain(8, 640, 360)
 		target := &resolutionTarget{width: 640}

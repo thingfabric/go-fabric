@@ -35,13 +35,13 @@ func WalkTLVs(blob []byte) ([]TLV, error) {
 		typ, length, valueStart := frame[0], int(frame[1]), offset+2
 		if length == 0xff {
 			if len(frame) < 4 {
-				return nil, fmt.Errorf("%w: truncated extended-length TLV header at offset %d", ErrThreadTLV, offset)
+				return nil, fmt.Errorf("%w: the extended length at offset %d is cut off", ErrThreadTLV, offset)
 			}
 			length, valueStart = int(binary.BigEndian.Uint16(frame[2:])), offset+4
 		}
 		valueEnd := valueStart + length
 		if valueEnd > len(blob) {
-			return nil, fmt.Errorf("%w: truncated TLV value at offset %d (type=%d, length=%d)", ErrThreadTLV, offset, typ, length)
+			return nil, fmt.Errorf("%w: the value at offset %d is cut off, type %d of %d bytes", ErrThreadTLV, offset, typ, length)
 		}
 		out = append(out, TLV{Type: TLVType(typ), Value: append([]byte{}, blob[valueStart:valueEnd]...)})
 		offset = valueEnd
@@ -60,7 +60,7 @@ func EncodeTLVs(entries []TLV) ([]byte, error) {
 	for _, e := range entries {
 		n := len(e.Value)
 		if n > 0xffff {
-			return nil, fmt.Errorf("%w: invalid TLV length %d: must be <= 0xFFFF", ErrInvalidTLV, n)
+			return nil, fmt.Errorf("%w: a value of %d bytes, 0xFFFF is the most", ErrInvalidTLV, n)
 		}
 		total += n + 2
 		if n >= 0xff {

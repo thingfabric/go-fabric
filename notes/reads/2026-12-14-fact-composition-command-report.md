@@ -75,8 +75,8 @@ production caller besides `BDBI:86`) **still holds at `db91886c`**.
   persisted (`SES:280-286`). Erasing an endpoint's storage releases its number (`SES:238-253`), but
   the allocator still starts at the high-water mark, so a released number is handed out again only
   after the wrap. A closed (not erased) endpoint keeps its reservation (`SEI:67-69`). A preset number
-  held by a stored, not-installed endpoint is taken over with a warning and the old holder gets a new
-  number when it returns (`SES:132-145`); claiming an installed one is an internal error
+  held by a stored, not-installed endpoint is taken over with a warning and the old holder comes
+  back under another number (`SES:132-145`); claiming an installed one is an internal error
   (`SES:135-137`). Factory reset restarts at 1 (`SES:63-80`).
 - chip example bridge: the counter advances only when the candidate exists
   (`BA:304-313`), wraps to the first dynamic id (`BA:310-313`), starts after the last fixed endpoint

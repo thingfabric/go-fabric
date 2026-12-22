@@ -42,7 +42,7 @@ func TestDigestTypes(t *testing.T) {
 	}
 }
 
-// TestRefusals mirrors OtaImageReader's refusals: identifier (:178-180),
+// TestRefusals mirrors OtaImageReader's refusals: identifier (OtaImageReader.ts:178-180),
 // truncation (:159-162), payload size (:258-260), digest (:325-329), total
 // size (:128-134), checksum (:89-93).
 func TestRefusals(t *testing.T) {
@@ -78,7 +78,7 @@ func TestRefusals(t *testing.T) {
 	}
 	sum := sha256.Sum256(good)
 	right := base64.StdEncoding.EncodeToString(sum[:])
-	// A matching checksum wins over a size mismatch (:94-106).
+	// A matching checksum wins over a size mismatch (OtaImageReader.ts:94-106).
 	if _, err := otaimage.ValidateFile(bytes.NewReader(good), otaimage.FileOptions{ExpectedChecksum: right, ExpectedTotalSize: &wrong}); err != nil {
 		t.Fatal(err)
 	}

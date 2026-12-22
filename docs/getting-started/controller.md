@@ -372,8 +372,8 @@ _, err := c.Pair(ctx, code, controller.PairOptions{
 A `Pair` or `Commission` whose context ends — cancelled, or past its
 deadline — after the PASE session was established does not leave the
 device armed, and follows matter.js's cancel (`abort` option,
-`ControllerCommissioningFlow`): the device arms its fail-safe when the
-PASE session is established, and the commissioner sends ArmFailSafe
+`ControllerCommissioningFlow`): the device armed its fail-safe with the
+PASE session, and the commissioner sends ArmFailSafe
 with expiry 0 over the session the commissioning still has (PASE, or
 CASE after `Reconnect`), on a context of its own, and waits for the
 device's answer at most 2 s after the cancel. It then returns the
@@ -555,19 +555,19 @@ neither attribute is present). A violation is
 `PaiFormatInvalid` or `DacFormatInvalid`. The Certification Declaration
 must meet its CMS envelope, `format_version` 1 and a defined
 certification type (`CertificationDeclarationFormatInvalid`), and its
-signer must be a CD signer: the CSA signing keys 001–005 and the Matter
-test CD signer are built in (`attestation.KnownCDSigner`); a
+signer must be a CD signer: the CSA's five, 001–005, and the one for tests
+are built in (`attestation.KnownCDSigner`); a
 `dcl.CertificateStore` answers for a further signer only with a certificate
-the CSA "Matter Certification and Testing CA" issued, which it fetches and
+the CSA's own CA for them issued, which it fetches and
 checks (`attestation.VerifyCDSignerCertificate`), while an
 `attestation.StaticStore` answers with the CD signer keys its host put
 there, unverified. A signer neither built in nor known to the store is
-`CdSignerUnknown`. A CD signed by the test
-signer under a store that refuses test certificates is a
+`CdSignerUnknown`. The test signer's CD under a store that
+refuses test certificates is a
 `TrustedAsTestCertificate` finding, and an official CD signed by it is
 `OfficialCdSignedByTestSigner`.
 
-PQC Phase 1 — ML-DSA-44 and ML-DSA-65 keys in a PAA and a PAI, ML-DSA
+PQC Phase 1 — ML-DSA keys (44 or 65) in a PAA and a PAI, ML-DSA
 signatures on any attestation certificate, the DAC key on EC P-256 — is
 implemented in `controller/attestation` over the standard library's
 `crypto/mldsa`, but off, as in matter.js: an ML-DSA attestation
@@ -652,7 +652,7 @@ doc comment names the fields a host sets.
   attribute, `spec.NullOf[uint16]()`.
   `DataVersion` makes a write conditional. The write goes to the peer
   only, and the image follows when the peer reports the new value. A write
-  that does not fit one message goes in chunks, each answered by its own
+  too long for one message goes in chunks, each answered by its own
   WriteResponse, the statuses concatenated; a timed write must fit one.
   A fabric-scoped list (ACL, Binding, GroupKeyMap) is changed with
   `client.UpdateFabricScopedList(ctx, n, path, update)`: it reads the
@@ -1051,8 +1051,8 @@ idempotent. The controller's diagnostic trace observes first.
 The queue follows matter.js's phases: an update is queued, announcing,
 announced or in progress; a failed update stays queued. An announcement the node does not answer is aborted
 after 15 minutes, and a failed one is retried by the queue run every five
-minutes. A failed update keeps its consent and its queue entry for 24
-hours and is not announced again; `QueuedUpdates` does not list it, and
+minutes. For 24 hours after a failure the consent and the
+queue entry stay, without another announcement; `QueuedUpdates` does not list it, and
 `UpdateFailed` is reported once per consent. After the 24 hours, or when
 the node is deleted, the update ends without an event. `AddUpdateConsent`
 and `ForceUpdate` answer `ErrNoNode` (an `ErrNotApplicable`) for an

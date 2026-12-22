@@ -50,7 +50,9 @@ import (
 //
 // The texts of string literals, error and log texts above all, are measured
 // beside that, from [literalWords] words on and without what they leave open:
-// the three rules hold for them too. Only production code counts on both sides:
+// the three rules hold for them too. A text that has to be the source's, as a
+// peer reads it, leaves the record by a row in exempt.tsv, whatever the
+// copyright line of its file names. Only production code counts on both sides:
 // a test may expect a text of the source, and a text of the specification in
 // a source is not its own.
 //
@@ -279,13 +281,15 @@ func (c *corpus) runs(named func(file string) origin) []run {
 	return out
 }
 
-// shortRuns are the runs of the corpus too short for the other measure,
-// without those exempt settles.
-func (c *corpus) shortRuns(named func(file string) origin, exempt []exemption) (out []run, settled []exemption) {
-	for _, r := range c.runs(named) {
-		if len(r.words) >= runWords {
-			continue
-		}
+// shortRuns are the runs of the corpus too short for the other measure.
+func (c *corpus) shortRuns(named func(file string) origin) []run {
+	return slices.DeleteFunc(c.runs(named), func(r run) bool { return len(r.words) >= runWords })
+}
+
+// settle parts runs from those exempt has a row for: short runs, and texts of
+// string literals. Neither depends on what the file names.
+func settle(runs []run, exempt []exemption) (out []run, settled []exemption) {
+	for _, r := range runs {
 		if e := r.exemption(); slices.Contains(exempt, e) {
 			settled = append(settled, e)
 		} else {
@@ -368,7 +372,8 @@ type measurement struct {
 	tree  *fileheader.Tree
 	trees []sourceTree
 	heads [fileheader.SourceCount]map[string]string
-	// exempt are the rows of [exemptFile], settled those a short run needed.
+	// exempt are the rows of [exemptFile], settled those a short run or a
+	// text needed.
 	exempt, settled []exemption
 	found           []run
 	pairs           map[string][]parallel
@@ -413,8 +418,8 @@ func measureAll(w *bytes.Buffer, root string, trees []sourceTree) (*measurement,
 	named := func(name string) origin {
 		return origin{m.tree.Verdict(name).Sources(), func(p place) bool { return m.tree.Covers(name, p.source, p.file) }}
 	}
-	brief, settled := short.shortRuns(named, m.exempt)
-	m.found, m.settled = slices.Concat(c.runs(named), texts.runs(named), brief), settled
+	rest, settled := settle(slices.Concat(texts.runs(named), short.shortRuns(named)), m.exempt)
+	m.found, m.settled = slices.Concat(c.runs(named), rest), settled
 	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found)
 	return m, err
 }
@@ -761,8 +766,9 @@ func (c *corpus) fill(w *bytes.Buffer, short *corpus, root string, names []strin
 	return findings, nil
 }
 
-// judge, with the exemptions of short runs settled, finds the runs whose source the file does not name and that have no
-// exemption of their own, and the exemptions no run needs.
+// judge, with the exemptions of short runs and texts settled, finds the runs
+// whose source the file does not name and that have no exemption of their own,
+// and the exemptions no run needs.
 func judge(found []run, exempt, settled []exemption, noted func(*run) bool) []string {
 	var findings []string
 	used := map[exemption]bool{}

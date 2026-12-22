@@ -144,10 +144,10 @@ func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uin
 	proposed := proposal.TransferControl
 	if (accepted.SenderDrive && !proposed.SenderDrive) || (accepted.ReceiverDrive && !proposed.ReceiverDrive) ||
 		(accepted.AsynchronousTransfer && !proposed.AsynchronousTransfer) {
-		return newError(StatusTransferMethodNotSupported, "Accepted transfer mode was not proposed in the Init message")
+		return newError(StatusTransferMethodNotSupported, "the Accept has a transfer mode the Init did not propose")
 	}
 	if acceptedBlockSize > proposal.MaxBlockSize {
-		return newError(StatusBadMessageContent, "Accepted max block size %d exceeds the proposed %d", acceptedBlockSize, proposal.MaxBlockSize)
+		return newError(StatusBadMessageContent, "the Accept has max block size %d, the Init proposed %d", acceptedBlockSize, proposal.MaxBlockSize)
 	}
 	return nil
 }
@@ -157,7 +157,7 @@ func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uin
 // effbe2151).
 func checkTransferSize(length *uint64, limit uint64) error {
 	if length != nil && *length > limit {
-		return newError(StatusLengthTooLarge, "Transfer length %dbytes exceeds the maximum transfer size of %dbytes", *length, limit)
+		return newError(StatusLengthTooLarge, "the transfer is of %d bytes, the limit is %d", *length, limit)
 	}
 	return nil
 }
@@ -303,33 +303,31 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	return false, f.m.SendBlockAck(ctx, block.BlockCounter)
 }
 
-// write is InboundFlow.writeDataChunk: it validates a received Block or
-// BlockEof, then writes its data to the sink, and reports true for the
-// BlockEof. Every check runs before the data reaches the sink, so none of
-// an invalid block is written: a Block without data or a block longer than
-// the negotiated max block size is BadMessageContent; with a definite
-// length, a block longer than the bytes left, or a BlockEof that does not
-// end exactly at the length, is LengthMismatch; without one, data past the
-// maximum transfer size is LengthTooLarge.
+// write passes one block on to the sink and tells whether it was the last. It
+// looks at the size first, so the sink never gets a part of a bad block. The
+// three statuses: BadMessageContent for a block that is empty or too big in
+// itself, LengthMismatch when the sum misses the agreed length, LengthTooLarge
+// when there is none and the scope's limit is passed.
 //
-// Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 (at effbe2151).
+// Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 at
+// effbe2151 (writeDataChunk).
 func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
 	n := uint64(len(data))
 	if n == 0 && t == MessageBlock {
 		return false, newError(StatusBadMessageContent, "Received Block without data")
 	}
 	if len(data) > f.blockSize {
-		return false, newError(StatusBadMessageContent, "Received %s with %dbytes, more than the negotiated max block size of %dbytes", t, n, f.blockSize)
+		return false, newError(StatusBadMessageContent, "%s has %d bytes, the max block size is %d", t, n, f.blockSize)
 	}
 	if f.definite {
 		if int64(len(data)) > f.left {
-			return false, newError(StatusLengthMismatch, "Received %s with %dbytes, but only %dbytes of the definite length are left", t, n, f.left)
+			return false, newError(StatusLengthMismatch, "%s has %d bytes, the definite length has %d left", t, n, f.left)
 		}
 		if t == MessageBlockEOF && int64(len(data)) != f.left {
-			return false, newError(StatusLengthMismatch, "Received BlockEof with %dbytes, but %dbytes of the definite length are left", n, f.left)
+			return false, newError(StatusLengthMismatch, "BlockEof has %d bytes, the definite length has %d left", n, f.left)
 		}
 	} else if f.maxTransferSize != 0 && f.transferred+n > f.maxTransferSize {
-		return false, newError(StatusLengthTooLarge, "Received data exceeds the maximum transfer size of %dbytes", f.maxTransferSize)
+		return false, newError(StatusLengthTooLarge, "more data than the maximum transfer size, %d bytes", f.maxTransferSize)
 	}
 	if _, err := f.sink.Write(data); err != nil {
 		return false, err
