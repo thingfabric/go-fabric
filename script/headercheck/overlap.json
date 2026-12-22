@@ -4528,20 +4528,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "windows": "49b05700"
-   },
-   {
-    "hash": "71bc4a1fddb7ce0c",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
-    "windows": "71bc4a1f"
-   },
-   {
-    "hash": "174dc571d7e6a8b1",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
-    "windows": "174dc571"
    }
   ],
   "cluster/core/identify.go": [
@@ -6965,18 +6951,18 @@
     "windows": "1852a697"
    },
    {
-    "hash": "1a2bb5816d0e77f4",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
-    "windows": "f2129f0319b43ae6"
-   },
-   {
     "hash": "aa9e7a465fa04bb0",
     "words": 6,
     "source": "matter.js",
     "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "windows": "aa9e7a46"
+   },
+   {
+    "hash": "1a2bb5816d0e77f4",
+    "words": 7,
+    "source": "matter.js",
+    "file": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
+    "windows": "f2129f0319b43ae6"
    }
   ],
   "cluster/core/groupcast.go": [
