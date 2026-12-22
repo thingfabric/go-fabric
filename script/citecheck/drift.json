@@ -237,7 +237,7 @@
   },
   {
     "file": "client/discovery/parity_matterjs_test.go",
-    "line": 48,
+    "line": 49,
     "citation": "DnssdName.ts:25",
     "resolved": "packages/general/src/net/dns-sd/DnssdName.ts",
     "identifier": "installedAt",
@@ -314,7 +314,7 @@
   },
   {
     "file": "client/interaction/parity_matterjs_test.go",
-    "line": 55,
+    "line": 56,
     "citation": "ClientSubscription.ts:109",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscription.ts",
     "identifier": "SubscriptionId",
@@ -415,7 +415,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1781,
+    "line": 1780,
     "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",

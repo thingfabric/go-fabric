@@ -32,7 +32,7 @@
   {"file":"client/discovery/cancel_device_parity_matterjs_test.go","noFile":3},
   {"file":"client/discovery/identity.go","noFile":2},
   {"file":"client/discovery/names.go","noFile":4},
-  {"file":"client/discovery/operational.go","noFile":5},
+  {"file":"client/discovery/operational.go","noFile":4},
   {"file":"client/discovery/scanner.go","noFile":2},
   {"file":"client/discovery/scanner_parity_matterjs_test.go","noFile":4},
   {"file":"client/discovery/session.go","noFile":20},
