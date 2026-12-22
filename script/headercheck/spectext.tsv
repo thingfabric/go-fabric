@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	4fbf920fbe2a	0
+CHANGELOG.md	8f3ffb02d980	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -199,7 +199,7 @@ bridge/bridge_lifecycle.go	d784c4e4209c	0
 bridge/bridge_test.go	90c42fc3c24a	0
 bridge/bridgetest/bridgetest.go	f5e00ac05ebe	0
 bridge/bridgetest/bridgetest_test.go	38c1239b48d4	0
-bridge/bridgetest/commissioner.go	c846dd2dc8c9	0
+bridge/bridgetest/commissioner.go	c07a27139eb1	0
 bridge/bridgetest/commissioner_drop_test.go	375d293de662	0
 bridge/bridgetest/commissioner_test.go	f3094ac450c0	0
 bridge/bridgetest/conn.go	e5b145f84c3d	0
@@ -2768,8 +2768,8 @@ controller/attestation/pqc_parsing_parity_matterjs_test.go	f03aea612947	0
 controller/attestation/pqcannexhcertificates_parity_matterjs_test.go	7e291ca2c4d1	0
 controller/attestation/pqcattestationcertificates_parity_matterjs_test.go	50750ee8e7ee	0
 controller/attestation/profile.go	bf8ed8f824c8	0
-controller/attestation/staticstore_test.go	792c13c5b8a2	0
-controller/attestation/store.go	1bfd43f2764b	0
+controller/attestation/staticstore_test.go	c635a5f7dd15	0
+controller/attestation/store.go	53f14c2cf4ae	0
 controller/attestation/testdata/chip-commissioner-dut/vectors.json	3fd5f77d6917	5
 controller/attestation/trust.go	05cd17151711	0
 controller/attestation/trust_facts_test.go	5757e512edd0	0
@@ -3213,11 +3213,11 @@ controller/dcl/guard_proxy_dial_test.go	59041ebfb3b9	0
 controller/dcl/harness_node_test.go	c9f47bf0161a	0
 controller/dcl/helpers_test.go	63ab4f6652ec	0
 controller/dcl/ledger.go	cf1f98d5b26b	0
-controller/dcl/revocation.go	1c2c2592a601	0
+controller/dcl/revocation.go	8cfc68d8274c	0
 controller/dcl/revocation_bounds_test.go	19f6b7c7b7bb	0
 controller/dcl/revocation_parity_matterjs_test.go	4533897d8898	0
 controller/dcl/revocation_test.go	3f96e6730295	0
-controller/dcl/revocation_trust_test.go	15e1f74543f7	0
+controller/dcl/revocation_trust_test.go	18afe0a85a07	0
 controller/dcl/snapshot/data/SOURCE	ecfd57e8aedb	0
 controller/dcl/snapshot/data/vendors.json	db86ccae08ec	0
 controller/dcl/snapshot/seed_parity_matterjs_test.go	cdcc4802c7b8	0
@@ -5511,7 +5511,7 @@ notes/handover.md	fc04136411c6	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	055c187e3137	0
+notes/parity/by_design.md	21275f022e4b	0
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	084dda365d40	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5913,7 +5913,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	c41881442712	0
+script/headercheck/reads.tsv	79abde70a3cf	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
