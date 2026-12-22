@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 972,
+    "line": 975,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -78,7 +78,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1018,
+    "line": 1021,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1237,
+    "line": 1240,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -114,15 +114,6 @@
     "at": "effbe2151",
     "identifier": "SecureChannel",
     "nearest": 708,
-    "occurrences": 1
-  },
-  {
-    "file": "bridge/commissioning_window.go",
-    "line": 1449,
-    "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
-    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
-    "identifier": "randomBytes",
-    "nearest": 617,
     "occurrences": 1
   },
   {
@@ -224,6 +215,15 @@
     "identifier": "StatusResponse",
     "nearest": 560,
     "occurrences": 2
+  },
+  {
+    "file": "bridge/window_credentials.go",
+    "line": 33,
+    "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
+    "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
+    "identifier": "randomBytes",
+    "nearest": 617,
+    "occurrences": 1
   },
   {
     "file": "bridge/write_chunked_bound_test.go",
@@ -444,7 +444,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 947,
+    "line": 933,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -454,7 +454,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1431,
+    "line": 1417,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -1195,7 +1195,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1343,
+    "line": 1206,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",

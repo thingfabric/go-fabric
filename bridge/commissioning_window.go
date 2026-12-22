@@ -434,7 +434,7 @@ func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Du
 	return w.open(windowState{kind: windowOwn, timeout: timeout, acceptor: acceptor}, keepLockout)
 }
 
-// ownWindowTimeout is the time of a window the node opens itself.
+// ownWindowTimeout is how long the node's own window stays open by default.
 func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duration {
 	w.mu.RLock()
 	counter := w.fabricCounter
@@ -449,8 +449,8 @@ func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duratio
 
 // OpenWindow implements [core.WindowController]: an administrator's window,
 // enhanced with the verifier params carries, or basic with the node's own
-// passcode. It replaces a window the node opened itself; while an
-// administrator's is open or the fail-safe is armed it is Busy (Matter
+// passcode. The node's own window gives way to it; beside another
+// administrator's, or under an armed fail-safe, it is Busy (Matter
 // §11.19.7.1).
 //
 // The acceptor is made before anything changes: one the source refuses
