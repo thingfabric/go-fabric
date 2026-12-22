@@ -73,9 +73,9 @@ func (n *Node) endDefaultSubscription(ctx context.Context, only *defaultSub) {
 }
 
 // defaultSub is one default subscription, from before it is established
-// until it ends; the pointer is its identity: its callbacks and event emits
-// act only while it is the node's, so a replaced or ended one never acts for
-// its successor. The node's mu guards the fields.
+// until it ends; the pointer is its identity: a callback compares its own
+// with the node's and does nothing once they differ. The node's mu guards
+// the fields.
 type defaultSub struct {
 	// sub is nil until the subscription is adopted.
 	sub *Subscription

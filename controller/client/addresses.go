@@ -89,9 +89,8 @@ func (r *Registry) cull(ctx context.Context) error {
 }
 
 // cullNode drops the expired addresses of h's node, or deletes the node: a
-// closing node or one with a fabric operation is skipped (:702-707); an
-// uncommissioned node with no address left, or past its own lifespan, is
-// deleted (:730-736). It looks at the record inside its claim, so a device
+// closing node or one with a fabric operation is skipped, one that expired
+// ([unexpired]) is deleted. It looks at the record inside its claim, so a device
 // sighted before that ([Registry.ForDevice]) keeps its node, and one
 // sighted after it waits for the answer.
 func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
@@ -212,13 +211,12 @@ func (r *Registry) find(deviceIdentifier string) (n *Node, undecided <-chan stru
 }
 
 // unexpired are the addresses rec keeps at now, nil when it keeps them all;
-// expired reports a node that goes. Mirrors the per-node part of
-// Peers.#cullExpiredNodesAndAddresses: nothing changes without addresses or
-// for a commissioned node with exactly one (Peers.ts:715-718); expired
-// addresses go, one without a discovery time stays (:720-728); an
-// uncommissioned node goes with its last address or at the end of its own
-// lifespan (:730-736); a commissioned node whose every address expired
-// keeps the freshest ones (:738-748).
+// expired reports a node that goes. An address without a discovery time
+// stays. A node not commissioned goes with its last address or at the end
+// of its own lifespan; a commissioned one with a single address keeps it,
+// and one whose addresses all expired keeps the freshest. Mirrors the part
+// of Peers.#cullExpiredNodesAndAddresses that looks at one node
+// (Peers.ts:697-758 at effbe2151).
 func unexpired(rec Record, now time.Time) (kept []NetworkAddress, expired bool) {
 	commissioned := rec.PeerAddress != nil
 	if rec.Addresses == nil || (commissioned && len(rec.Addresses) == 1) {

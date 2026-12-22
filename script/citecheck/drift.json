@@ -197,7 +197,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 674,
+    "line": 673,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -207,7 +207,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 756,
+    "line": 755,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 389,
+    "line": 374,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -850,7 +850,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 476,
+    "line": 466,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -859,7 +859,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 67,
+    "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -869,7 +869,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 256,
+    "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -879,7 +879,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 498,
+    "line": 518,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -888,7 +888,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 522,
+    "line": 542,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -927,7 +927,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 906,
+    "line": 905,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -1032,7 +1032,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 42,
+    "line": 44,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "effbe2151",

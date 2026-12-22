@@ -5485,15 +5485,6 @@
     "windows": "9bef7936"
    }
   ],
-  "controller/client/node.go": [
-   {
-    "hash": "9025b262663d5cd0",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/behavior/system/network/NetworkClient.ts",
-    "windows": "9025b262"
-   }
-  ],
   "controller/client/observers.go": [
    {
     "hash": "b91e8a02b4c275f7",

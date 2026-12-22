@@ -205,7 +205,7 @@ func (r *Registry) registerOperation(ctx context.Context, n *Node, kind operatio
 		case h.op != nil:
 			running := h.op.kind
 			r.mu.Unlock()
-			return nil, nil, fmt.Errorf("%w: cannot %s %s because a %s attempt is already in progress", ErrFabricOperationInProgress, kind.verb(), n.ID(), running)
+			return nil, nil, inProgress(kind, n, running)
 		case h.removal != nil:
 			looking := h.removal.done
 			r.mu.Unlock()

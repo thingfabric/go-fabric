@@ -53,6 +53,11 @@ func (peerShutdownError) Error() string { return "client: peer reports shutdown"
 // Is makes the error match exchange.ErrTransient.
 func (peerShutdownError) Is(target error) bool { return target == exchange.ErrTransient }
 
+// inProgress refuses an operation of kind on n while running is one.
+func inProgress(kind operationKind, n *Node, running operationKind) error {
+	return fmt.Errorf("%w: cannot %s %s because a %s attempt is already in progress", ErrFabricOperationInProgress, kind.verb(), n.ID(), running)
+}
+
 func (n *Node) isClosing() bool {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
