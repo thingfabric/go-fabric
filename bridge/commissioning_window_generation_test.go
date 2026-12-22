@@ -30,7 +30,7 @@ func TestLateEndOfAWindowLeavesTheNextOne(t *testing.T) {
 	t.Parallel()
 	w := NewDisarmedWindowForTest()
 	evicted := 0
-	w.setSessionOwner(func(context.Context) { evicted++ })
+	w.setSessionOwner(func(context.Context) { evicted++ }, nil)
 	first := openAdmin(t, w)
 	w.CloseFor(WindowClosedByHost)
 	second := openAdmin(t, w)

@@ -236,6 +236,11 @@ type CommissioningWindow struct {
 	// sessions' peers with a CloseSession and before it closes them
 	// itself. Set by [Bridge.AttachCommissioningWindow].
 	sessionOwner func(ctx context.Context)
+	// lateSession, when non-nil, closes the PASE session that bridge
+	// established after sessionOwner ran, if it came from the window
+	// generation names or an earlier one, and reports whether there was
+	// one. RevokeWindow calls it once the window is closed.
+	lateSession func(ctx context.Context, generation uint64) bool
 
 	// installVerifier, when non-nil, installs a window-lifetime PASE
 	// acceptor from a commissioner-supplied PAKE verifier on the Enhanced
@@ -306,10 +311,10 @@ func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 }
 
 // setSessionOwner wires (or clears, when nil) the bridge's own close of
-// its PASE sessions; see the sessionOwner field.
-func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context)) {
+// its PASE sessions; see the sessionOwner and lateSession fields.
+func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, generation uint64) bool) {
 	w.mu.Lock()
-	w.sessionOwner = closePASE
+	w.sessionOwner, w.lateSession = closePASE, closeLate
 	w.mu.Unlock()
 }
 
@@ -1109,6 +1114,17 @@ func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	return w.revokeWindow(ctx, WindowClosedRevoked)
 }
 
+// expirePASEFailSafe ends the fail-safe armed over PASE, with its
+// rollback.
+func (w *CommissioningWindow) expirePASEFailSafe(ctx context.Context) {
+	w.mu.RLock()
+	expirer := w.failSafeExpirer
+	w.mu.RUnlock()
+	if expirer != nil {
+		expirer.ExpireFailSafeArmedOverPASE(context.WithoutCancel(ctx))
+	}
+}
+
 // revokeOnly is revokeWindow for the window generation names: it touches
 // nothing once that window closed, whoever's is open now.
 func (w *CommissioningWindow) revokeOnly(ctx context.Context, reason WindowCloseReason, generation uint64) error {
@@ -1163,14 +1179,18 @@ func (w *CommissioningWindow) revoke(ctx context.Context, reason WindowCloseReas
 	// Busy. A fail-safe an administrator armed over CASE is left alone
 	// (owner decision 42; core.FailSafeControl.ExpireFailSafeArmedOverPASE
 	// names where matter.js and connectedhomeip differ).
-	w.mu.RLock()
-	expirer := w.failSafeExpirer
-	w.mu.RUnlock()
-	if expirer != nil {
-		expirer.ExpireFailSafeArmedOverPASE(context.WithoutCancel(ctx))
-	}
+	w.expirePASEFailSafe(ctx)
 
+	// A pairing that completed since step 1 left a session: it goes once
+	// the window is closed and no further one can complete, with the
+	// fail-safe it armed.
 	w.mu.Lock()
+	generation, late := w.generation, w.lateSession
+	defer func() {
+		if late != nil && late(ctx, generation) {
+			w.expirePASEFailSafe(ctx)
+		}
+	}()
 	if !w.open || !closes() {
 		w.mu.Unlock()
 		// Idempotent — internal Bridge.RevokeWindow is callable from

@@ -598,8 +598,13 @@ func (h *commissioningHost) renewSalt(openedAt time.Time) {
 }
 
 // setAcceptor attaches p as the bridge's PASE acceptor (nil: none);
-// installMu is held.
+// installMu is held. The pairing of the acceptor before it ends: its state
+// goes and the session id staked for it returns, so a Pake3 of it still in
+// its handler establishes no session.
 func (h *commissioningHost) setAcceptor(p *bridge.PerExchangePaseProvider) {
+	if prev := h.acceptor; prev != nil {
+		defer prev.Reset()
+	}
 	h.acceptor = p
 	if p == nil {
 		h.br.AttachPaseHandlerProvider(nil)

@@ -159,13 +159,19 @@ type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 // AttachPaseHandlerProvider wires a per-exchange PASE provider. When
 // set, the provider answers every inbound PASE opcode. Pass nil to
 // clear: every PASE opcode then reaches the noop handler, which refuses
-// ([ErrPaseHandlerMissing]).
+// ([ErrPaseHandlerMissing]). Either ends a pairing in progress: its next
+// message begins nothing, what it sent is not retransmitted, and a session
+// its last message establishes while the call runs is closed.
 func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 	// A fresh acceptor marks a commissioning-window boundary; give the new
 	// window its own PASE brute-force budget and a free
 	// single-active-PASE slot.
 	b.resetPaseFailures()
-	b.sc.attachPase(p).end(errPASEEnded)
+	ended, held, tr := b.sc.attachPase(p)
+	tr.end(errPASEEnded)
+	if held {
+		b.abandonHandshakeReplies(ended)
+	}
 }
 
 // resolvePaseHandler picks the PaseHandler for an inbound handshake: the
@@ -738,7 +744,7 @@ func (b *Bridge) dispatchPase(
 		b.holdHandshake(src, key, true)
 		h := b.resolvePaseHandler(key)
 		return b.handlePase(src, requestHdr, proto, payload, "pbkdf_param_req",
-			h.ProcessPBKDFParamRequest, h)
+			b.inPaseStep(key, h, h.ProcessPBKDFParamRequest), h)
 	case mrp.SCOpcodePake1:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
@@ -746,7 +752,7 @@ func (b *Bridge) dispatchPase(
 		}
 		b.paseTraceOf(key).event(contract.SpanEventPake1)
 		return b.handlePase(src, requestHdr, proto, payload, "pake1",
-			h.ProcessPake1, h)
+			b.inPaseStep(key, h, h.ProcessPake1), h)
 	case mrp.SCOpcodePake3:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
@@ -768,7 +774,7 @@ func (b *Bridge) dispatchPase(
 			return reply, err
 		}
 		err := b.handlePase(src, requestHdr, proto, payload, "pake3",
-			processPake3, h)
+			b.inPaseStep(key, h, processPake3), h)
 		// Pake3 terminates the handshake either way (success installs
 		// the session, failure aborts the attempt) — release the
 		// single-active-PASE claim so the next commissioner can start.
@@ -903,6 +909,10 @@ func (b *Bridge) handlePase(
 	// Read before the handler runs: a step may drop what came before it.
 	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
 	reply, err := process(payload)
+	if errors.Is(err, errPairingAborted) {
+		b.pairingAborted(src, handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
+		return nil
+	}
 	if stage == "pake3" && err == nil {
 		// The session is established: free the single-active-PASE slot
 		// before the reply goes out. A commissioner that reads the reply

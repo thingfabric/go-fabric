@@ -4,10 +4,12 @@
 package bridge
 
 import (
+	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // scRouter is the state of the SecureChannel router, a state component of
@@ -53,6 +55,13 @@ type scRouter struct {
 	// pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
+	// paseClaimWindow is the generation of the window the claim was taken
+	// in, paseSteps are the PASE messages in their handlers, and
+	// paseEstablished is the PASE session established last (pase_step.go).
+	// Guarded by mu.
+	paseClaimWindow uint64
+	paseSteps       []*paseStep
+	paseEstablished paseSessionOf
 	// paseBusyRecorded is set once a PBKDFParamRequest refused for the
 	// current claim was recorded into the diagnostics ring
 	// ([Bridge.firstBusyOfClaim]); claimPase clears it when it hands the
@@ -122,17 +131,23 @@ func (r *scRouter) init() {
 }
 
 // attachPase installs p as the PASE acceptor (nil: none) and frees the
-// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]); it returns
-// the span of the handshake the claim held, for the caller to end.
-func (r *scRouter) attachPase(p PaseHandlerProvider) *handshakeTrace {
+// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
+// the handshake that held it, its messages in their handlers included. It
+// returns that handshake, if there was one, and its span, for the caller to
+// end.
+func (r *scRouter) attachPase(p PaseHandlerProvider) (ended HandshakeKey, held bool, _ *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for _, s := range r.paseSteps {
+		s.aborted = true
+	}
+	ended, held = r.paseInFlight, !r.paseInFlightSince.IsZero()
 	r.paseInFlight = HandshakeKey{}
 	r.paseInFlightSince = time.Time{}
 	r.paseProvider = p
 	t := r.paseTrace
 	r.paseTrace = nil
-	return t
+	return ended, held, t
 }
 
 // paseHandlerProvider returns the PASE acceptor, nil when none is attached.
@@ -173,8 +188,9 @@ func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
 // another's ([paseClaimBusy]). Taken, it reports whether it took the place
 // of a claim that ran out (held), that claim's handshake (expired) and its
 // span if it is still open (old), for the caller to end
-// ([Bridge.claimPase]).
-func (r *scRouter) claimPase(key HandshakeKey, now time.Time) (claim paseClaim, expired HandshakeKey, held bool, old *handshakeTrace) {
+// ([Bridge.claimPase]). window is the generation of the commissioning
+// window read before the claim.
+func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (claim paseClaim, expired HandshakeKey, held bool, old *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	held = !r.paseInFlightSince.IsZero()
@@ -187,6 +203,7 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time) (claim paseClaim, 
 	expired = r.paseInFlight
 	r.paseInFlight = key
 	r.paseInFlightSince = now
+	r.paseClaimWindow = window
 	r.paseBusyRecorded = false
 	old = r.paseTrace
 	r.paseTrace = nil
@@ -260,6 +277,43 @@ func (r *scRouter) takeAnyPaseTrace() *handshakeTrace {
 	t := r.paseTrace
 	r.paseTrace = nil
 	return t
+}
+
+// beginPaseStep enters a step of the handshake key; nil when that handshake
+// does not hold the claim, which an acceptor's end takes from it
+// ([scRouter.attachPase]).
+func (r *scRouter) beginPaseStep(key HandshakeKey) *paseStep {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paseInFlightSince.IsZero() || r.paseInFlight != key {
+		return nil
+	}
+	s := &paseStep{window: r.paseClaimWindow}
+	r.paseSteps = append(r.paseSteps, s)
+	return s
+}
+
+// endPaseStep leaves step, which established the session id (0: none), and
+// reports whether the pairing was aborted meanwhile. The session of one that
+// was not is recorded for a revoke of its window
+// ([Bridge.closePASESessionOfWindow]): whichever of the acceptor's end and
+// the step's end comes first, one of the two closes a session that outlived
+// its window's revoke.
+func (r *scRouter) endPaseStep(step *paseStep, id datatype.SessionID) (aborted bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paseSteps = slices.DeleteFunc(r.paseSteps, func(s *paseStep) bool { return s == step })
+	if !step.aborted && id != 0 {
+		r.paseEstablished = paseSessionOf{id: id, window: step.window}
+	}
+	return step.aborted
+}
+
+// lastPaseSession is the PASE session established last.
+func (r *scRouter) lastPaseSession() paseSessionOf {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.paseEstablished
 }
 
 // firstBusyOfClaim reports whether a refused PBKDFParamRequest is the

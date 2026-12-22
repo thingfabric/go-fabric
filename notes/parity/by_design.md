@@ -9747,7 +9747,8 @@ pin.
 This module closes the window at the same cap (`paseMaxErrors` = 20) and in
 addition refuses PASE for a timed cooldown, 15 minutes doubling up to 4 hours
 (`paseLockoutCooldown`, `paseLockoutMaxCooldown`, `bridge/securechannel.go`);
-opening a commissioning window clears it.
+opening a commissioning window clears it, except the own window the node brings
+back by itself after the cap closed a basic one.
 
 Ahead of matter.js (register row `BD-Matter-PASE-TimedLockout`). Reason: an
 uncommissioned daemon answers PASE from its configured passcode with no window
@@ -9764,22 +9765,22 @@ RevokeCommissioning whose fail-safe end is the twentieth engages it too and
 still answers success, as matter.js's does
 (`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:137-158`
 at `db91886c`). The count restarts with every window open
-(`DeviceCommissioner.ts:289-299`); the lockout ends with its cooldown or a
-freshly attached acceptor. PASE failures with no window open are counted as
+(`DeviceCommissioner.ts:289-299`); the lockout ends with its cooldown, a
+window opened after the one it closed, or, when it closed none, a freshly
+attached acceptor. PASE failures with no window open are counted as
 well — matter.js has no PASE commissioner then (`:323-327`). A fail-safe
 armed with no window open is not counted (owner decision O-5, 375; `:162`,
 `:170-172`), nor one that outlives its window (`:181-184`).
 The count is one counter attributed by the window's generation, which
 advances with every open (`bridge/commissioning_window.go`, `OpenOwnWindow`
 and `OpenWindow`): the first attempt recorded after an open starts it at 0
-(`recordFailedAttempt`). A PASE failure carries no window of its own, so the
-failure of a pairing whose window was replaced while it ran — its Pake step
-still in its handler at the change, or its claim running out under a host
-that keeps its acceptor across the change — counts for the new window, at
-most one per change, where matter.js drops it (the handler is bound to the
-window it was set for, `DeviceCommissioner.ts:249-251`, and
-`#countFailedAttempt` returns when `this.#window !== window`, `:182-184`);
-stricter than matter.js, kept. Pinned by
+(`recordFailedAttempt`). A new acceptor ends the pairing in progress, its Pake
+step still in its handler included, and that pairing counts no more, as in
+matter.js (the handler is bound to the window it was set for,
+`DeviceCommissioner.ts:249-251`, and `#countFailedAttempt` returns when
+`this.#window !== window`, `:182-184`). Under a host that keeps its acceptor
+across the change, the old pairing's claim running out counts for the new
+window, at most one per change; stricter than matter.js, kept. Pinned by
 `TestPaseFailureOfAReplacedWindowWithoutReattach`,
 `TestPaseFailureOfAReplacedWindowAfterReattach` and
 `TestPaseFailureOfAReplacedWindowInFlight`.
@@ -9789,6 +9790,26 @@ with a GeneralCommissioning server of its own has the PASE half only. Pinned by 
 `TestBridge_PaseLockoutBacksOffOnRepeatedCaps` and
 `TestBridge_PaseLockoutClosesOnlyTheWindow`. Retire when matter.js keeps
 PASE refused beyond the window.
+
+### BD-Matter-PaseSessionOfAClosedWindow — a pairing whose window closes during its last message leaves no session
+
+matter.js's PASE server aborts the pairing in progress when it closes
+(`packages/protocol/src/session/pase/PaseServer.ts:231-234` at `effbe2151`),
+which ends the wait for the peer's next message. A pairing that has read its
+Pake3 goes on: it creates the session (`:184-202`), also after a
+RevokeCommissioning that looked for a PASE session first
+(`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:145-148`).
+Here that session is closed and the fail-safe it armed ends, whichever of the
+two comes first: when the acceptor went while the Pake3 was handled, as soon
+as its handler returns (`bridge/pase_step.go`, `inPaseStep`); when the pairing
+completed after the revoke closed the open PASE sessions, once the window is
+closed (`closePASESessionOfWindow`). The commissioner gets no success report.
+A session established before the window closed by its timer, by the host or by
+CommissioningComplete is not touched. Stricter than matter.js, and the same to
+a commissioner whose pairing succeeded or never got that far. Reason: a PASE
+session carries the commissioning channel's Administer access, and the revoke
+answers that it is gone. Pinned by `bridge:TestLateSessionGoesWithItsWindow`.
+Retire when matter.js closes the session of such a pairing.
 
 ### BD-Matter-Shutdown-CloseSessionKept — the node's shutdown tells each peer with a CloseSession, where matter.js ends its sessions without one
 
