@@ -59,9 +59,7 @@ type Parameters struct {
 	SupportedTransports uint16 // [8]
 	// MaxTCPMessageSize (matter.js `maxTcpMessageSize`) is the largest message the node accepts over TCP
 	// in bytes (TlvUInt32). Encoded only when SupportedTransports names
-	// TCP (SessionParameters.ts:58-63: "The MAX_TCP_MESSAGE_SIZE field
-	// SHALL only be present if the SUPPORTED_TRANSPORTS field indicates
-	// that TCP is supported").
+	// TCP (SessionParameters.ts:58-63).
 	MaxTCPMessageSize uint32 // [9]
 }
 

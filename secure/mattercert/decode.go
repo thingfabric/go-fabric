@@ -590,7 +590,7 @@ func skipContainer(d *tlv.Decoder) error {
 // validateMandatory checks the spec-required fields are present and
 // well-formed (Matter §6.5.1).
 func validateMandatory(c *Certificate) error {
-	// Matter §6.5 caps the serial number at 20 octets, but matter.js
+	// The cap on the serial number is 20 octets (Matter §6.5); matter.js
 	// tolerates 21 (observed in the wild, e.g. some LG TVs) and only
 	// throws above that. Mirrors OperationalBase.ts:44-57 generalVerify:
 	// it warns (does not reject) at 21 octets and rejects only >21.

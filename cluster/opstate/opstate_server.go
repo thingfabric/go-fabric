@@ -701,9 +701,8 @@ func checkStates(v variant, cfg Config, cmds Command) error {
 	if !seen[StateError] {
 		return ErrNoErrorState
 	}
-	// "All devices shall, at a minimum, expose the set of states matching
-	// the commands that are also supported by the cluster instance, in
-	// addition to Error" (operational-state.resource.ts:98-99).
+	// Beside Error, the list holds the state each supported command leads
+	// to (operational-state.resource.ts:98-99).
 	for _, need := range []struct {
 		cmd Command
 		st  State
@@ -718,8 +717,7 @@ func checkStates(v variant, cfg Config, cmds Command) error {
 			return fmt.Errorf("%w: 0x%02X", ErrStateMissing, uint8(need.st))
 		}
 	}
-	// "This shall be populated with a valid OperationalStateID from the
-	// set of values in the OperationalStateList Attribute"
+	// The current state is one the list names
 	// (operational-state.resource.ts:106-107).
 	if !seen[cfg.State] {
 		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(cfg.State))

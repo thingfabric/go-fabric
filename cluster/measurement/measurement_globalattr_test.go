@@ -462,8 +462,8 @@ func TestElectricalEnergyServer_MatterRead_Unknown(t *testing.T) {
 // has one entry per measurement type the server serves — Voltage,
 // ActiveCurrent, ActivePower and Frequency, each within its attribute's
 // constraint — and NumberOfMeasurementTypes is their count, as the
-// cluster's model text asks ("an entry for ActivePower, as well as any
-// other measurement types implemented by this server").
+// cluster's model text asks (ActivePower's entry and one for each further
+// type served).
 func TestElectricalPowerAccuracyPerServedType(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{val: 1500, obs: true}}))

@@ -447,9 +447,9 @@ func (s *Server) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe
 	})
 }
 
-// holds reports whether the condition behind e is present in st —
-// the "attribute corresponding to the value shall NOT be Normal" rule
-// (resource :30-34) read from the other side.
+// holds reports whether the condition behind e is present in st: an
+// expressed state has its own attribute away from Normal (resource
+// :30-34), read here from the other side.
 func holds(e sdef.ExpressedStateEnum, st snapshot) bool {
 	switch e {
 	case sdef.ExpressedStateSmokeAlarm:
@@ -615,9 +615,9 @@ var selfTestBusy = []sdef.ExpressedStateEnum{
 // MatterInvoke dispatches SelfTestRequest.
 //
 // The specification's rule (resource :201-204): while ExpressedState is
-// SmokeAlarm, CoAlarm, Testing, InterconnectSmoke or InterconnectCO the
-// device "shall NOT execute the self-test, and shall return status code
-// BUSY". Otherwise the request reaches the host; on success the server
+// SmokeAlarm, CoAlarm, Testing, InterconnectSmoke or InterconnectCO no
+// self-test starts and the command answers BUSY. Otherwise the request
+// reaches the host; on success the server
 // refreshes, so the TestInProgress / Testing the host now reports is
 // diffed from here on.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
@@ -692,10 +692,9 @@ type pendingEvent struct {
 //
 // Each rule is the specification's, as matter.js carries it in
 // smoke-co-alarm-cluster.resource.ts (at effbe2151): SmokeAlarm / CoAlarm /
-// LowBattery when the attribute "changes to either Warning or Critical
-// state" (:124, :133, :142-143); the Interconnect events are "generated
-// when the device hosting the server receives a smoke [CO] alarm from an
-// interconnected sensor" (:174-176, :184-186), which connectedhomeip maps
+// LowBattery when the attribute becomes Warning or Critical (:124, :133,
+// :142-143); the Interconnect events stand for a smoke or CO alarm an
+// interconnected sensor passed on (:174-176, :184-186), which connectedhomeip maps
 // onto the Interconnect attribute's change to Warning or Critical
 // (SmokeCoAlarmCluster.cpp:187-192, :210-214 at 6170af84), as here;
 // HardwareFault when

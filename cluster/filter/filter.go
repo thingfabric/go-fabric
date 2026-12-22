@@ -20,9 +20,8 @@
 // behavior state does, checks what the host sets against the model
 // (ChangeIndication Warning needs WRN, Condition is a percent), and carries
 // out ResetCondition as the specification text matter.js ships with it
-// describes (resource-monitoring.resource.ts, cluster §2.8.7.1): "the
-// device shall reset the Condition and ChangeIndicator attributes,
-// indicating full resource availability and readiness for use".
+// describes (resource-monitoring.resource.ts, cluster §2.8.7.1): Condition
+// and ChangeIndication go back to the values of a new, usable resource.
 package filter
 
 import (
@@ -346,9 +345,8 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // resetCondition carries out ResetCondition: the host resets the
 // resource, then Condition shows full availability and ChangeIndication
 // Ok. Full availability is 100 % for a condition that degrades downwards
-// and 0 % for one that degrades upwards (DegradationDirectionEnum Up: "the
-// degradation of the resource is indicated by an upwards
-// moving/increasing value"). The command answers with a status only.
+// and 0 % for one whose value rises as it wears
+// (DegradationDirectionEnum Up). The command answers with a status only.
 func (s *Server) resetCondition(ctx context.Context, _ any) (any, error) {
 	if err := s.cfg.Resetter.ResetCondition(ctx); err != nil {
 		return nil, fmt.Errorf("filter: ResetCondition: %w", err)

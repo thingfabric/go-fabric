@@ -455,8 +455,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 func (s *Server) peer(datatype.AttributeID) (any, bool) { return s.cfg.SpeedMax, true }
 
 // supports reports whether FanMode m is one the FanModeSequence offers:
-// Off and High always, Low "if and only if the FanModeSequence attribute
-// value is less than 4", Medium "if and only if [it] is 0 or 2"
+// Off and High always, Low with the sequences 0 to 3, Medium with 0 and 2
 // (resource :48-51), Auto with the three Auto sequences.
 func (s *Server) supports(m fandef.FanModeEnum) bool {
 	switch m {
@@ -586,9 +585,8 @@ func (s *Server) writeFanMode(ctx context.Context, value any) (set settings, sto
 	return set, true, s.apply(ctx, "FanMode write", set)
 }
 
-// writeRockSetting: "Each bit shall only be set to 1, if the
-// corresponding bit in the RockSupport attribute is set to 1, otherwise a
-// status code of CONSTRAINT_ERROR shall be returned" (resource :162-164).
+// writeRockSetting refuses a rock direction RockSupport does not name with
+// CONSTRAINT_ERROR (resource :162-164).
 // Picking the lowest bit of a supported-but-impossible combination
 // (:166-168) needs to know which combinations the device runs, so the
 // host does that.

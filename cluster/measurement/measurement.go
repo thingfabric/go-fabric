@@ -863,9 +863,8 @@ func (s *ElectricalPowerServer) MatterDescribe() contract.ClusterDescription {
 // measurement type the server serves (its instance: Voltage,
 // ActiveCurrent and Frequency beside ActivePower), in MeasurementType
 // order, each over its attribute's constraint — the cluster's model text
-// asks for "an entry for ActivePower, as well as any other measurement
-// types implemented by this server", and NumberOfMeasurementTypes is the
-// count (R2-P6-par-1466). Every AccuracyRanges carries one range, as
+// asks for ActivePower's entry and one for each further type served, and
+// NumberOfMeasurementTypes is the count (R2-P6-par-1466). Every AccuracyRanges carries one range, as
 // Matter requires; see [AccuracyStruct] for the stub-entry rationale. Each
 // read builds its own list, so no reader shares another's. A
 // direct-current meter (dc) serves no Frequency and lists none.
@@ -1069,9 +1068,7 @@ func whToMilliWattHours(wh float64) int64 {
 // the materializer mounts this server on every air-quality endpoint.
 //
 // Matter §2.9.5.1 states the concentration → level mapping is the
-// implementer's to define ("It is up to the device manufacturer to
-// determine the mapping between the measured values and their
-// corresponding enumeration values"), so the bridge grades against the
+// implementer's to define, so the bridge grades against the
 // pollutant's published guideline values; see [airQualityBands]. The
 // FeatureMap is the grades the source's [contract.ConcentrationSelection]
 // names (AirQuality); without them the reportable levels are the

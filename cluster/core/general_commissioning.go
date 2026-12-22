@@ -1296,9 +1296,8 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
 		// at db91886c (completeCommission), which
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
-		// awaits before :268 builds the response. Its step 4 at :156-157 ("The
-		// Secure Session Context of any PASE session still established at the
-		// Server SHALL be cleared") calls :191-196 (closePaseSession →
+		// awaits before :268 builds the response. Its step 4 at :156-157 (the
+		// PASE sessions left are ended) calls :191-196 (closePaseSession →
 		// initiateForceClose, no current exchange).
 		if sessions != nil {
 			defer sessions.CloseCommissioningSessions()
