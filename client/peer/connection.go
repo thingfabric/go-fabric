@@ -426,8 +426,9 @@ func (c *connection) sleep(ctx context.Context, d time.Duration, wake <-chan str
 
 // adopt takes the session an attempt established and ends the process. Two
 // attempts can establish one each before either is cancelled; the first is
-// the process's and the peer is told that the other is closed, so it does
-// not go on using it.
+// the process's, and the second is closed with a CloseSession, so that it
+// takes no slot of the node's. matter.js keeps both
+// (notes/parity/by_design.md, BD-Matter-SecondSessionClosed).
 func (c *connection) adopt(s *exchange.Session) {
 	p := c.p
 	c.mu.Lock()

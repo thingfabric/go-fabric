@@ -44,6 +44,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `client/peer`: when two connection attempts establish a session at the same moment, the first is kept and the second closed with a CloseSession; the peer had both. matter.js keeps both: `notes/parity/by_design.md`, BD-Matter-SecondSessionClosed.
 - `controller`: error, log and notice texts of the camera, DCL, BLE and software-update parts are worded anew; error values, codes and log keys are unchanged. A host that compares such a text compares the error value instead (`errors.Is`).
 - **Break:** `dcl`: the source of an update is a `dcl.Source`: `SourceLocal`, `SourceProduction` and `SourceTest` are of it, and so are `OTAUpdate.Source`, `softwareupdate.UpdateInfo.Source` and `softwareupdate.SoftwareUpdateInfo.Source`; all were strings, and the values are the same. Migration: compare with the constants, or convert with `string(…)`.
 - **Break:** `dcl`: `OTAVersions.CheckForUpdate` has no target argument; `OTAVersions.CheckForVersion(ctx, vid, pid, current, version)` checks one version. `OTAVersions.CheckVersion` and `OTAVersions.IsApplicable` are removed. Migration: drop the `nil`, or call `CheckForVersion`, which answers for one version what `CheckVersion` answered for one ledger.
@@ -164,8 +165,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 ### Fixed
 
 - `client/interaction`: subscriptions that time out together, or that `Subscriptions.CloseForPeer` or `Subscriptions.Close` closes, close in the order they were made, and `Subscriptions.Active` lists them in it; it was random.
-- `client/peer`: two connection attempts that establish a session at the same moment no longer leave the peer with both; the first is kept, the second closed with a CloseSession.
-- `client/peer`: a stored link-local address whose zone is an interface's index is the same address as the one discovery names by the interface's name; its attempt was ended and begun again. The same link-local address on two interfaces is two addresses wherever the peer compares them.
+- `client/peer`: a stored link-local address whose zone is an interface's index is the same address as the one discovery names by the interface's name; its attempt was ended and begun again, and the address monitor probed it as an alternate of itself. `Peer.Descriptor` names the interface. The same link-local address on two interfaces is two addresses wherever the peer compares them.
 - `client/peer`: of several connection attempts a kick could restart, it restarts the one that began first, as in matter.js; which one was random.
 - `binding`: group entries a key arrives for are established in the order they were registered, by source endpoint, and dormant entries in the order they went dormant, as in matter.js; the first came sorted by endpoint number and entry key, the second by registration.
 - `node`: a controller's SubscribeRequest on a session the node opened itself (to its OTA provider, a camera's requestor, a bound peer) is served by the node's subscription server, as on any other session; it was answered InvalidAction, so a controller that is the node's OTA provider got no subscription after an update's restart while that session was the only one left. The subscription moves to a newer session of the same peer, whichever side opened either, and what it owes, the ShutDown event included, goes out before the node closes its own sessions (F-db021da0-51).
