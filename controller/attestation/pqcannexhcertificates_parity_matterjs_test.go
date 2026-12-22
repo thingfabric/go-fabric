@@ -73,13 +73,17 @@ func TestPqcAnnexHCertificatesParityMatterJS(t *testing.T) {
 		})
 	}
 	pqcFeatureOffCases(t, certs)
+	t.Run("rejects ML-DSA certificates where only traditional certificates are allowed", func(t *testing.T) {
+		attestation.PQCFeatureOffParse(t, certs(t, "paiMlDsa44ByPaaMlDsa44").Raw)
+	})
 	defer forward.Enable(forward.PQCPhase1)()
 	pqcMlDsaCertCases(t, certs)
 	pqcParsingCases(t, certs)
+	pqcIssuerKeyCases(t, certs)
 }
 
-// pqcShape is what an example certificate shares with its counterpart: all
-// but the serial number, the validity, the key, the key identifiers' values
+// pqcShape is what an example certificate shares with its counterpart, the
+// order of the extensions included: all but the serial number, the validity, the key, the key identifiers' values
 // and the signature.
 func pqcShape(c, issuer *x509.Certificate) string {
 	extensions := make([]string, 0, len(c.Extensions))
@@ -90,7 +94,6 @@ func pqcShape(c, issuer *x509.Certificate) string {
 		}
 		extensions = append(extensions, fmt.Sprintf("%s critical=%t %s", e.Id, e.Critical, value))
 	}
-	slices.Sort(extensions)
 	return fmt.Sprintf("version %d\nissuer %x\nsubject %x\nkey %v, %d bytes\nsignature %v, %d bytes\nissuer's subject %t, issuer's key identifier %t\n%s",
 		c.Version, c.RawIssuer, c.RawSubject, c.PublicKeyAlgorithm, len(c.RawSubjectPublicKeyInfo), c.SignatureAlgorithm, len(c.Signature),
 		bytes.Equal(c.RawIssuer, issuer.RawSubject), bytes.Equal(c.AuthorityKeyId, issuer.SubjectKeyId), strings.Join(extensions, "\n"))

@@ -266,27 +266,7 @@ func pqcFixture(t *testing.T, paaAlg, paiAlg attestation.KeyAlgorithm, paiSigner
 // "Annex H examples" and "device attestation" PQC cases.
 func TestPqcAttestationChains(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
-	t.Run("verifies a PAA's self-signature", func(t *testing.T) {
-		// :116-119.
-		for _, n := range []string{"paaMlDsa44", "paaMlDsa65"} {
-			if err := attestation.VerifyIssuedBy(attestation.PQCExample(t, n), attestation.PQCExample(t, n)); err != nil {
-				t.Fatalf("%s: %v", n, err)
-			}
-		}
-	})
-	t.Run("rejects an ML-DSA issuer key for an ECDSA signature", func(t *testing.T) {
-		// :136-144: an ECDSA-signed certificate checked with an ML-DSA key.
-		ecPAA := pqcCert(t, "PAA", nil, pqcKey(t, attestation.KeyECDSAP256))
-		if err := attestation.VerifyIssuedBy(ecPAA, attestation.PQCExample(t, "paaMlDsa65")); err == nil {
-			t.Fatal("an ECDSA signature verified with an ML-DSA key")
-		}
-	})
-	t.Run("rejects an issuer key of another algorithm", func(t *testing.T) {
-		// :121-134: an ML-DSA signature checked with an EC key.
-		if err := attestation.VerifyIssuedBy(attestation.PQCExample(t, "paiEcdsaByPaaMlDsa65"), attestation.PQCExample(t, "paiEcdsaByPaaMlDsa65")); err == nil {
-			t.Fatal("an ML-DSA signature verified with an EC key")
-		}
-	})
+	pqcIssuerKeyCases(t, attestation.PQCExample)
 	t.Run("rejects an ML-DSA key in a DAC", func(t *testing.T) {
 		// :154-156: a DAC with an ML-DSA key is unparseable.
 		f := pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA65, nil)
@@ -337,6 +317,33 @@ func TestPqcAttestationChains(t *testing.T) {
 		}
 		f.data.PAI = der
 		davReject(t, f, attestation.CertificateUnparseable, "600 byte limit")
+	})
+}
+
+// pqcIssuerKeyCases are TestPqcAttestationChains' cases over the
+// certificates of certs, with PQC Phase 1 on.
+func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
+	t.Helper()
+	t.Run("verifies a PAA's self-signature", func(t *testing.T) {
+		// :116-119.
+		for _, n := range []string{"paaMlDsa44", "paaMlDsa65"} {
+			if err := attestation.VerifyIssuedBy(certs(t, n), certs(t, n)); err != nil {
+				t.Fatalf("%s: %v", n, err)
+			}
+		}
+	})
+	t.Run("rejects an ML-DSA issuer key for an ECDSA signature", func(t *testing.T) {
+		// :136-144: an ECDSA-signed certificate checked with an ML-DSA key.
+		ecPAA := pqcCert(t, "PAA", nil, pqcKey(t, attestation.KeyECDSAP256))
+		if err := attestation.VerifyIssuedBy(ecPAA, certs(t, "paaMlDsa65")); err == nil {
+			t.Fatal("an ECDSA signature verified with an ML-DSA key")
+		}
+	})
+	t.Run("rejects an issuer key of another algorithm", func(t *testing.T) {
+		// :121-134: an ML-DSA signature checked with an EC key.
+		if err := attestation.VerifyIssuedBy(certs(t, "paiEcdsaByPaaMlDsa65"), certs(t, "paiEcdsaByPaaMlDsa65")); err == nil {
+			t.Fatal("an ML-DSA signature verified with an EC key")
+		}
 	})
 }
 

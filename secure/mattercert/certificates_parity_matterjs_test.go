@@ -230,48 +230,63 @@ func TestCertificatesSpecialNocEncodingCases(t *testing.T) {
 	})
 }
 
+// certificatesICAC is what "decodeicacificate" expects of an ICAC: the
+// values that differ from certificate to certificate, and the key usage.
+type certificatesICAC struct {
+	serial, pub, ski, aki, sig []byte
+	notBefore, notAfter        uint64
+	rcacID, icacID             uint64
+	keyUsage                   uint16
+}
+
 // TestCertificatesDecodeicacificate is the describe "decodeicacificate"
 // (CertificatesTest.ts:543): every field of an ICAC, that of
-// certificatesOwnSet.
+// certificatesOwnSet. TestCertificatesPinnedSetParityMatterJS decodes
+// matter.js's and holds it to the values matter.js expects.
 func TestCertificatesDecodeicacificate(t *testing.T) {
+	certificatesICACCase(t, certificatesSetByName(t, certificatesOwnSet).icacTLV, certificatesICAC{
+		serial: []byte{71, 6, 227, 168, 93, 194, 25, 191},
+		pub: []byte{
+			4, 85, 183, 216, 163, 32, 243, 198, 142, 159, 198, 24, 220, 193, 229, 65, 149, 126, 5, 66, 62, 82,
+			163, 19, 99, 37, 173, 211, 206, 5, 206, 233, 227, 115, 195, 138, 76, 59, 154, 222, 254, 82, 114, 241,
+			188, 202, 48, 180, 198, 105, 234, 62, 75, 48, 168, 182, 86, 210, 119, 128, 145, 165, 49, 62, 128,
+		},
+		ski: []byte{40, 215, 116, 154, 236, 203, 54, 167, 43, 68, 76, 25, 131, 121, 173, 168, 96, 203, 72, 2},
+		aki: []byte{160, 237, 13, 240, 168, 33, 120, 92, 183, 27, 109, 98, 12, 203, 6, 189, 175, 226, 243, 127},
+		sig: []byte{
+			196, 22, 170, 113, 243, 215, 23, 85, 173, 113, 135, 54, 243, 27, 30, 10, 253, 207, 21, 53, 137, 82,
+			59, 156, 245, 100, 206, 107, 136, 208, 195, 65, 58, 146, 183, 172, 87, 162, 224, 118, 115, 151, 69, 230,
+			155, 69, 90, 131, 107, 17, 77, 222, 83, 163, 201, 157, 202, 41, 98, 117, 251, 52, 228, 124,
+		},
+		notBefore: 699685567, notAfter: 1376043072,
+		rcacID: 12810112911095562305, icacID: 12810112911095562322,
+		keyUsage: KeyUsageKeyCertSign | keyUsageCRLSign,
+	})
+}
+
+func certificatesICACCase(t *testing.T, icacTLV string, want certificatesICAC) {
+	t.Helper()
 	t.Run("decodes a correct ICAC cert", func(t *testing.T) {
-		c := certificatesDecode(t, certificatesSetByName(t, certificatesOwnSet).icacTLV)
-		want := struct {
-			serial, pub, ski, aki, sig []byte
-		}{
-			serial: []byte{71, 6, 227, 168, 93, 194, 25, 191},
-			pub: []byte{
-				4, 85, 183, 216, 163, 32, 243, 198, 142, 159, 198, 24, 220, 193, 229, 65, 149, 126, 5, 66, 62, 82,
-				163, 19, 99, 37, 173, 211, 206, 5, 206, 233, 227, 115, 195, 138, 76, 59, 154, 222, 254, 82, 114, 241,
-				188, 202, 48, 180, 198, 105, 234, 62, 75, 48, 168, 182, 86, 210, 119, 128, 145, 165, 49, 62, 128,
-			},
-			ski: []byte{40, 215, 116, 154, 236, 203, 54, 167, 43, 68, 76, 25, 131, 121, 173, 168, 96, 203, 72, 2},
-			aki: []byte{160, 237, 13, 240, 168, 33, 120, 92, 183, 27, 109, 98, 12, 203, 6, 189, 175, 226, 243, 127},
-			sig: []byte{
-				196, 22, 170, 113, 243, 215, 23, 85, 173, 113, 135, 54, 243, 27, 30, 10, 253, 207, 21, 53, 137, 82,
-				59, 156, 245, 100, 206, 107, 136, 208, 195, 65, 58, 146, 183, 172, 87, 162, 224, 118, 115, 151, 69, 230,
-				155, 69, 90, 131, 107, 17, 77, 222, 83, 163, 201, 157, 202, 41, 98, 117, 251, 52, 228, 124,
-			},
-		}
+		c := certificatesDecode(t, icacTLV)
 		switch {
 		case !bytes.Equal(c.SerialNumber, want.serial):
 			t.Errorf("serialNumber = %x", c.SerialNumber)
 		case c.SignatureAlgorithm != 1 || c.PublicKeyAlgorithm != 1 || c.EllipticCurveID != 1:
 			t.Errorf("algorithms = %d/%d/%d, want 1/1/1", c.SignatureAlgorithm, c.PublicKeyAlgorithm, c.EllipticCurveID)
-		case c.NotBefore != 699685567 || c.NotAfter != 1376043072:
+		case c.NotBefore != want.notBefore || c.NotAfter != want.notAfter:
 			t.Errorf("validity = %d..%d", c.NotBefore, c.NotAfter)
 		case !bytes.Equal(c.PublicKey, want.pub):
 			t.Errorf("ellipticCurvePublicKey = %x", c.PublicKey)
 		case !bytes.Equal(c.Signature, want.sig):
 			t.Errorf("signature = %x", c.Signature)
 		}
-		// issuer: { rcacId: 12810112911095562305 } and nothing else.
-		if is := c.Issuer; !is.HasRCACID || is.MatterRCACID != 12810112911095562305 ||
+		// issuer: { rcacId } and nothing else.
+		if is := c.Issuer; !is.HasRCACID || is.MatterRCACID != want.rcacID ||
 			is.HasICACID || is.HasNodeID || is.HasFabricID || len(is.CASEAuthTags) != 0 {
 			t.Errorf("issuer = %+v", is)
 		}
-		// subject: { icacId: 12810112911095562322 } and nothing else.
-		if s := c.Subject; !s.HasICACID || s.MatterICACID != 12810112911095562322 ||
+		// subject: { icacId } and nothing else.
+		if s := c.Subject; !s.HasICACID || s.MatterICACID != want.icacID ||
 			s.HasRCACID || s.HasNodeID || s.HasFabricID || len(s.CASEAuthTags) != 0 {
 			t.Errorf("subject = %+v", s)
 		}
@@ -279,8 +294,8 @@ func TestCertificatesDecodeicacificate(t *testing.T) {
 		switch {
 		case !ext.HasBasicConstraints || !ext.BasicConstraintsIsCA || ext.BasicConstraintsHasPathLen:
 			t.Errorf("basicConstraints = %+v, want { isCa: true }", ext)
-		case !ext.HasKeyUsage || ext.KeyUsage != KeyUsageKeyCertSign|keyUsageCRLSign:
-			t.Errorf("keyUsage = %#04x, want keyCertSign|cRLSign", ext.KeyUsage)
+		case !ext.HasKeyUsage || ext.KeyUsage != want.keyUsage:
+			t.Errorf("keyUsage = %#04x, want %#04x", ext.KeyUsage, want.keyUsage)
 		case ext.HasExtendedKeyUsage || len(ext.FutureExtensions) != 0:
 			t.Errorf("unexpected extensions: %+v", ext)
 		case !bytes.Equal(ext.SubjectKeyID, want.ski):
@@ -308,8 +323,9 @@ func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 // Certificates", and TEST_NOC_CERT_CAT_ASN1 (:199).
 
 // certificatesOwnSet takes that set's place: a root, an ICAC and a NOC of
-// the same shape, minted for this module with crypto/x509, so the ASN1 is
-// not this package's own output; the TLV beside it was written by hand.
+// the same shape. certificatesMint makes it: the ASN1 is crypto/x509's, the
+// TLV beside it written byte by byte, neither this package's own output;
+// TestCertificatesOwnSetIsMinted holds these literals to it.
 // TestCertificatesPinnedSetParityMatterJS holds the two sets to each other.
 const certificatesOwnSet = "Certificates minted for this test"
 

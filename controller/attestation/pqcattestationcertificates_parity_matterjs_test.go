@@ -171,16 +171,21 @@ func TestPqcAttestationCertificatesAnnexHExamples(t *testing.T) {
 		}
 	})
 	t.Run("rejects ML-DSA certificates where only traditional certificates are allowed", func(t *testing.T) {
-		// Noc.fromAsn1 has no Go counterpart (Go parses no operational
-		// certificate from DER), and the traditional
-		// Certificate.parseAsn1Certificate is the ledger's
-		// (controller/dcl's 600-byte parse). With PQC Phase 1 off — this
-		// test's state — the attestation parser refuses ML-DSA as well.
-		_, err := parseAttCert(PQCExample(t, "paiMlDsa44ByPaaMlDsa44").Raw, kindPAI, true)
-		if !errors.Is(err, ErrMLDSAAttestationDisabled) {
-			t.Fatalf("parseAttCert = %v, want ErrMLDSAAttestationDisabled", err)
-		}
+		PQCFeatureOffParse(t, PQCExample(t, "paiMlDsa44ByPaaMlDsa44").Raw)
 	})
+}
+
+// PQCFeatureOffParse holds parseAttCert to refusing der, an ML-DSA PAI,
+// while PQC Phase 1 is off. Noc.fromAsn1 has no Go counterpart (Go parses no
+// operational certificate from DER), and the traditional
+// Certificate.parseAsn1Certificate is the ledger's (controller/dcl's
+// 600-byte parse); with PQC Phase 1 off the attestation parser refuses
+// ML-DSA as well.
+func PQCFeatureOffParse(t *testing.T, der []byte) {
+	t.Helper()
+	if _, err := parseAttCert(der, kindPAI, true); !errors.Is(err, ErrMLDSAAttestationDisabled) {
+		t.Fatalf("parseAttCert = %v, want ErrMLDSAAttestationDisabled", err)
+	}
 }
 
 // TestPqcAttestationCertificatesParsing is the traditional part of the
