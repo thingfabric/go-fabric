@@ -12233,15 +12233,6 @@
     "windows": "4c1439b4e002ca52"
    }
   ],
-  "cluster/jointfabric/administrator.go": [
-   {
-    "hash": "278c10063216c5ce",
-    "words": 7,
-    "source": "connectedhomeip",
-    "file": "src/darwin/Framework/CHIP/zap-generated/MTRBaseClusters.h",
-    "windows": "278c1006"
-   }
-  ],
   "cluster/jointfabric/datastore.go": [
    {
     "hash": "d83c4fbfd373143c",
@@ -20336,13 +20327,6 @@
     "source": "matter.js",
     "file": "support/chip-testing/test/cert/tc-support.ts",
     "windows": "85a64e04"
-   },
-   {
-    "hash": "85f1da50fabd9077",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/types/src/clusters/joint-fabric-administrator.d.ts",
-    "windows": "278c10068bb02a81"
    },
    {
     "hash": "b59046e76784f062",
