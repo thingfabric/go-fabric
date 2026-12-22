@@ -16,8 +16,6 @@ import (
 	"strings"
 	"testing"
 
-	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
-
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/idvalue"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -329,7 +327,7 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry, ext := aclSamples()
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
 	for _, v := range []any{
-		[]opcredsdef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
+		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},

@@ -868,7 +868,8 @@ func TestRow_RollbackByCommandNamesItsSession(t *testing.T) {
 	if !removed || afterResponse {
 		t.Fatalf("fabric %d reported with the command's session: %t; what waits for the response ran before it: %t", added, removed, afterResponse)
 	}
-	if after.Run(); !afterResponse {
+	after.Run()
+	if !afterResponse {
 		t.Error("what waits for the response did not run after it")
 	}
 }
