@@ -875,6 +875,7 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 func TestServeSubscribe(t *testing.T) {
 	t.Parallel()
 	request := func(t *testing.T) []byte {
+		t.Helper()
 		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
 		return encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) })
 	}

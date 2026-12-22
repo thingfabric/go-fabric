@@ -383,9 +383,11 @@ func TestSubscribeGatesOnEitherStack(t *testing.T) {
 	}{
 		{name: "a request that does not decode", payload: func(*testing.T) []byte { return []byte{0x15, 0x24} }, want: contract.StatusFailure},
 		{name: "over the path ceiling", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: tooMany})
 		}, want: contract.StatusPathsExhausted},
 		{name: "every chunk wait of the session taken", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{good}})
 		}, prepare: func(r *stackRig, id datatype.SessionID) {
 			for range maxChunkWaitsPerSession {
@@ -393,21 +395,26 @@ func TestSubscribeGatesOnEitherStack(t *testing.T) {
 			}
 		}, want: contract.StatusBusy},
 		{name: "no path", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60})
 		}, want: contract.StatusInvalidAction, tornDown: true},
 		{name: "an illegal path", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, HasAttribute: true}}})
 		}, want: contract.StatusInvalidAction, tornDown: true},
 		{name: "an inverted cadence", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MinIntervalFloor: 90, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{good}})
 		}, want: contract.StatusInvalidAction, tornDown: true},
 		{name: "a path the subject may not read", payload: func(t *testing.T) []byte {
+			t.Helper()
 			return subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
 		}, want: contract.StatusInvalidAction, tornDown: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			onBothStacks(t, subscription.Config{}, func(t *testing.T, r *stackRig, onOther bool) {
+				t.Helper()
 				for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
 					if _, err := r.mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: stackPeer, SessionID: id, MaxIntervalCeiling: 60, KeepSubscriptions: true, AttributePaths: []im.ConcreteAttributePath{good}}); err != nil {
 						t.Fatal(err)
@@ -451,6 +458,7 @@ func TestSubscribeQuotaOnEitherStack(t *testing.T) {
 	t.Run("a readable path", func(t *testing.T) {
 		t.Parallel()
 		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+			t.Helper()
 			oldest := fill(t, r)
 			_, resp := established(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
 			if _, err := r.mgr.Get(oldest); err == nil {
@@ -464,6 +472,7 @@ func TestSubscribeQuotaOnEitherStack(t *testing.T) {
 	t.Run("no readable path", func(t *testing.T) {
 		t.Parallel()
 		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+			t.Helper()
 			oldest := fill(t, r)
 			if got := refusal(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}}))); got != contract.StatusInvalidAction {
 				t.Errorf("answered %s, want INVALID_ACTION", got)
@@ -487,6 +496,7 @@ func TestPrimingContentOnEitherStack(t *testing.T) {
 		check func(t *testing.T, rd *im.ReportData)
 	}{
 		{"View on one cluster, a wildcard", stackView(0x0006), []im.ConcreteAttributePath{{}}, func(t *testing.T, rd *im.ReportData) {
+			t.Helper()
 			for _, rep := range rd.Reports {
 				if rep.Path.Cluster != 0x0006 {
 					t.Errorf("a report of cluster %#x, on which the subject holds nothing", rep.Path.Cluster)
@@ -501,6 +511,7 @@ func TestPrimingContentOnEitherStack(t *testing.T) {
 			e.Privilege = datatype.PrivilegeAdminister
 			return e
 		}(), []im.ConcreteAttributePath{accessControlACLPath()}, func(t *testing.T, rd *im.ReportData) {
+			t.Helper()
 			if len(rd.Reports) != 1 || rd.Reports[0].IsStatus {
 				t.Fatalf("reports %+v, want the ACL", rd.Reports)
 			}

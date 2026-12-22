@@ -39,8 +39,8 @@ func watchLabel(t *testing.T, p *fabrictest.Pair) *labelWatch {
 			label := v.El.String
 			w.label.Store(&label)
 		}
-		for _, e := range r.Events {
-			if e.Path.Cluster == basicinfo.ClusterID && e.Path.Event == basicinfo.EventShutDown {
+		for i := range r.Events {
+			if e := &r.Events[i]; e.Path.Cluster == basicinfo.ClusterID && e.Path.Event == basicinfo.EventShutDown {
 				w.shutDown.Store(true)
 			}
 		}

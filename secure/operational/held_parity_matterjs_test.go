@@ -122,6 +122,7 @@ func TestSupersessionAcrossTables(t *testing.T) {
 	t.Parallel()
 	type pair struct{ older, newer datatype.SessionID }
 	setup := func(t *testing.T) (*Manager, *[]pair) {
+		t.Helper()
 		m, _ := newEstablishingManager(t)
 		var got []pair
 		m.SetOnSessionSuperseded(func(older, newer datatype.SessionID) { got = append(got, pair{older, newer}) })
