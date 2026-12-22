@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -207,8 +208,10 @@ type ICDClient struct {
 	log *slog.Logger
 
 	// commitMu is matter.js's ICD state lock: every write of the stored
-	// registration and the receive path holds it. It is never held across
-	// the network.
+	// registration and the receive path holds it, the store's write
+	// included, so what is stored, what is in memory and what the fabric's
+	// table holds change in one order; a slow store delays the next
+	// Check-In. It is never held across the network or a listener.
 	commitMu sync.Mutex
 
 	// mu guards the fields below. It is never held across the network, the
@@ -225,10 +228,11 @@ type ICDClient struct {
 	unwatch         []func()
 	// on are the client's observers (OnCheckIn …).
 	on icdObservers
-	// announce are the registration events of the commit in progress,
-	// emitted once commitMu is released (IcdClient.ts:100-101: announced
-	// after commit, so a listener sees the stored registration).
-	announce []func()
+	// announce carries the registration events of the commits, added under
+	// commitMu and told once it is released (IcdClient.ts:100-101: announced
+	// after commit, so a listener sees the stored registration), those of
+	// two commits in the order of the commits.
+	announce outbox.Queue
 	// closed is set by close before it cancels and waits: an operation or
 	// an automatic registration starts only while it is unset, and adds to
 	// work under mu, so close's Wait never races an Add and no work
@@ -569,19 +573,8 @@ func (c *ICDClient) commitIfOwned(op *icdOperation, write func()) bool {
 		write()
 	}
 	c.commitMu.Unlock()
-	c.flushAnnouncements()
+	c.announce.Deliver(false)
 	return owned
-}
-
-// flushAnnouncements emits the registration events the commit stored.
-func (c *ICDClient) flushAnnouncements() {
-	c.mu.Lock()
-	fns := c.announce
-	c.announce = nil
-	c.mu.Unlock()
-	for _, fn := range fns {
-		fn()
-	}
 }
 
 // persist stores reg, nil to clear it — the only writer of the
@@ -624,9 +617,7 @@ func (c *ICDClient) persist(reg *ICDRegistration) error {
 		fn = func() { c.emitSignal(&c.on.keyRefreshed, "key_refreshed") }
 	}
 	if fn != nil {
-		c.mu.Lock()
-		c.announce = append(c.announce, fn)
-		c.mu.Unlock()
+		c.announce.Add(fn)
 	}
 	return err
 }
@@ -1101,9 +1092,11 @@ func (c *ICDClient) onCheckIn(in icd.ReceivedCheckIn) {
 		_, _ = c.startLocked(icdRefreshing, nil, c.refreshKey)
 	}
 	c.mu.Unlock()
+	c.announce.Add(func() {
+		c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", event[ICDCheckIn]{ctx: c.n.values(), v: ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold}})
+	})
 	c.commitMu.Unlock()
-	c.flushAnnouncements()
-	c.on.checkedIn.Emit(c.log, icdListenerFailed, "checked_in", event[ICDCheckIn]{ctx: c.n.values(), v: ICDCheckIn{Counter: in.Counter, ActiveModeThreshold: in.ActiveModeThreshold}})
+	c.announce.Deliver(false)
 }
 
 // refreshKey never fails: the next Check-In under the old key retries
@@ -1378,7 +1371,7 @@ func (c *ICDClient) onDecommissioned() {
 	}
 	c.unwatchAll()
 	c.commitMu.Unlock()
-	c.flushAnnouncements()
+	c.announce.Deliver(false)
 	if fed != nil {
 		if t := c.env.table(fed.FabricIndex); t != nil {
 			t.RemovePeer(fed.NodeID)
