@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/moved"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -154,6 +155,9 @@ type timeSyncState struct {
 	timeZone      []timesyncdef.TimeZoneStruct
 	dstOffset     []timesyncdef.DSTOffsetStruct
 	ntpServer     bool
+	// told is, per attribute, the value the change listeners know: the one
+	// loaded, then the last one reported.
+	told map[datatype.AttributeID]any
 }
 
 // NewTimeSynchronization returns the server with cfg's features; the
@@ -206,6 +210,27 @@ func (t *TimeSynchronization) loadLocked(ctx context.Context) {
 	if ok := t.load(ctx, timeSyncKeyDSTOffset, &dst); ok {
 		t.state.dstOffset = t.loadedDSTOffset(dst)
 	}
+	t.state.told = map[datatype.AttributeID]any{
+		timesyncdef.AttrTrustedTimeSource: t.state.trusted,
+		timesyncdef.AttrDefaultNtp:        t.state.defaultNTP,
+		timesyncdef.AttrTimeZone:          t.state.timeZone,
+		timesyncdef.AttrDstOffset:         t.state.dstOffset,
+	}
+}
+
+// movedLocked reports attribute id, which was was and is v now, unless v is
+// what was served and what the listeners know. The two differ after a
+// refused store and after a list was settled, neither of which is reported.
+// t.mu is held.
+func (t *TimeSynchronization) movedLocked(p *pending, id datatype.AttributeID, was, v any) {
+	if moved.Equal(was, v) && moved.Equal(t.state.told[id], v) {
+		return
+	}
+	if t.state.told == nil { // nothing loaded yet
+		t.state.told = map[datatype.AttributeID]any{}
+	}
+	t.state.told[id] = v
+	p.changed(id)
 }
 
 // loadedTimeZone holds a stored TimeZone list to SetTimeZone's rules: cut
@@ -389,12 +414,13 @@ func (t *TimeSynchronization) settleDSTOffsetLocked(ctx context.Context, p *pend
 // empty in memory, reports nothing and answers the store's error, which
 // SetDSTOffset([]) returns (R3-store-3151) and the other callers only log.
 func (t *TimeSynchronization) clearDSTOffsetLocked(ctx context.Context, p *pending) error {
+	was := t.state.dstOffset
 	t.state.dstOffset = nil
 	if err := t.save(ctx, timeSyncKeyDSTOffset, []timesyncdef.DSTOffsetStruct{}); err != nil {
 		t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 		return err
 	}
-	p.changed(timesyncdef.AttrDstOffset)
+	t.movedLocked(p, timesyncdef.AttrDstOffset, was, t.state.dstOffset)
 	p.event(func(ctx context.Context) {
 		t.emit(ctx, timesyncdef.EventDstTableEmpty, timesyncdef.DstTableEmptyEvent{})
 	})
@@ -762,6 +788,7 @@ func (t *TimeSynchronization) readFeatureLocked(attrID datatype.AttributeID) (an
 // reported only once the store took it: a refused store leaves the new
 // source served and unreported (review II, R4-store-4152, decision 603).
 func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tts *timesyncdef.TrustedTimeSourceStruct, p *pending) error {
+	was := t.state.trusted
 	t.state.trusted = tts
 	if err := t.save(ctx, timeSyncKeyTrustedTimeSource, tts); err != nil {
 		return err
@@ -770,7 +797,7 @@ func (t *TimeSynchronization) setTrustedTimeSourceLocked(ctx context.Context, tt
 	if tts != nil {
 		t.state.storedTrusted = tts.FabricIndex
 	}
-	p.changed(timesyncdef.AttrTrustedTimeSource)
+	t.movedLocked(p, timesyncdef.AttrTrustedTimeSource, was, tts)
 	return nil
 }
 
@@ -918,8 +945,9 @@ func (t *TimeSynchronization) setTimeZoneLocked(ctx context.Context, list []time
 	if err := t.save(ctx, timeSyncKeyTimeZone, next); err != nil {
 		return false, err
 	}
+	was := t.state.timeZone
 	t.state.timeZone = next
-	p.changed(timesyncdef.AttrTimeZone)
+	t.movedLocked(p, timesyncdef.AttrTimeZone, was, next)
 	return statusChanged, nil
 }
 
@@ -966,11 +994,12 @@ func (t *TimeSynchronization) handleSetTimeZone(ctx context.Context, fields any)
 	if t.timeZoneDatabase() != timesyncdef.TimeZoneDatabaseNone && len(t.state.timeZone) > 0 && t.cfg.DSTOffsetsFor != nil {
 		if name := t.state.timeZone[0].Name; name != nil {
 			if offsets, ok := t.cfg.DSTOffsetsFor(ctx, *name); ok && validDSTOffsets(offsets) == nil && len(offsets) <= dstOffsetListMaxSize {
+				was := t.state.dstOffset
 				t.state.dstOffset = slices.Clone(offsets)
 				if err := t.save(ctx, timeSyncKeyDSTOffset, t.state.dstOffset); err != nil {
 					t.logger().WarnContext(ctx, "matter.timesync.store_failed", slog.String("what", "DSTOffset"), slog.String("reason", err.Error()))
 				}
-				p.changed(timesyncdef.AttrDstOffset)
+				t.movedLocked(&p, timesyncdef.AttrDstOffset, was, t.state.dstOffset)
 				resp.DstOffsetRequired = false
 				t.dstStatusEvent(&p, true)
 			}
@@ -1033,8 +1062,9 @@ func (t *TimeSynchronization) setDSTOffsetLocked(ctx context.Context, list []tim
 	if err := t.save(ctx, timeSyncKeyDSTOffset, next); err != nil {
 		return err
 	}
+	was := t.state.dstOffset
 	t.state.dstOffset = next
-	p.changed(timesyncdef.AttrDstOffset)
+	t.movedLocked(p, timesyncdef.AttrDstOffset, was, next)
 	return nil
 }
 
@@ -1100,8 +1130,9 @@ func (t *TimeSynchronization) handleSetDefaultNTP(ctx context.Context, fields an
 	t.runLocked(ctx, &p)
 	err := t.save(ctx, timeSyncKeyDefaultNTP, ntp)
 	if err == nil {
+		was := t.state.defaultNTP
 		t.state.defaultNTP = ntp
-		p.changed(timesyncdef.AttrDefaultNtp)
+		t.movedLocked(&p, timesyncdef.AttrDefaultNtp, was, ntp)
 	}
 	t.mu.Unlock()
 	t.flush(ctx, contract.OriginFrom(ctx), &p)

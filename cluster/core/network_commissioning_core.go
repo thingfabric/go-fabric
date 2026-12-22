@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/moved"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -469,6 +470,7 @@ func (c *netcommCore) connect(ctx context.Context, req netcommdef.ConnectNetwork
 		}
 		return im.NoResponse{}, nil
 	}
+	before := c.observedLocked()
 	if joined.settleLocked != nil {
 		joined.settleLocked()
 	}
@@ -477,7 +479,7 @@ func (c *netcommCore) connect(ctx context.Context, req netcommdef.ConnectNetwork
 		resp.ErrorValue = spec.ValueOf(joined.errorValue)
 	}
 	c.setLastLocked(joined.status, req.NetworkId, joined.errorValue)
-	c.dataVersion.Bump()
+	c.countLocked(before)
 	c.mu.Unlock()
 	if statusOK(joined.status) {
 		c.breadcrumb(req.Breadcrumb)
@@ -489,8 +491,9 @@ func (c *netcommCore) connect(ctx context.Context, req netcommdef.ConnectNetwork
 // success writes the Breadcrumb crumb.
 func (c *netcommCore) scanned(status netcommdef.NetworkCommissioningStatusEnum, crumb *uint64) {
 	c.mu.Lock()
+	before := c.observedLocked()
 	c.setStatusLocked(status)
-	c.dataVersion.Bump()
+	c.countLocked(before)
 	c.mu.Unlock()
 	if statusOK(status) {
 		c.breadcrumb(crumb)
@@ -507,6 +510,26 @@ func (c *netcommCore) breadcrumb(crumb *uint64) {
 	if crumb != nil && set != nil {
 		set(*crumb)
 	}
+}
+
+// observedLocked is what a networking operation moves, as it reads.
+func (c *netcommCore) observedLocked() moved.State {
+	return moved.State{
+		{ID: netcommAttrNetworks, V: c.backend.networksLocked()},
+		{ID: netcommAttrLastNetworkingStatus, V: c.lastStatus},
+		{ID: netcommAttrLastNetworkID, V: c.lastNetworkID},
+		{ID: netcommAttrLastConnectErrorValue, V: c.lastConnectErr},
+	}
+}
+
+// countLocked advances the DataVersion when an attribute moved since before,
+// and answers those that did.
+func (c *netcommCore) countLocked(before moved.State) []datatype.AttributeID {
+	changed := c.observedLocked().Since(before)
+	if len(changed) > 0 {
+		c.dataVersion.Bump()
+	}
+	return changed
 }
 
 func (c *netcommCore) setStatusLocked(s netcommdef.NetworkCommissioningStatusEnum) {
@@ -556,14 +579,14 @@ func (c *netcommCore) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIn
 		c.connectCancel()
 	}
 	settle := c.backend.revertLocked(connecting)
-	moved := append([]datatype.AttributeID{netcommAttrNetworks}, c.clearLastLocked()...)
+	names := append([]datatype.AttributeID{netcommAttrNetworks}, c.clearLastLocked()...)
 	if settle != nil {
 		c.mu.Unlock()
 		further := settle(ctx)
 		c.mu.Lock()
-		moved = append(moved, further()...)
+		names = append(names, further()...)
 	}
 	c.dataVersion.Bump()
 	c.mu.Unlock()
-	c.changes.Notify(ctx, moved...)
+	c.changes.Notify(ctx, names...)
 }

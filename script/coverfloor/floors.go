@@ -270,6 +270,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/ordered", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/outbox", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetx", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/moved", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/deviceseam",
 		min:          0,
@@ -294,6 +295,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclfetch", min: 73, why: "Fetch and FetchVendors against a fake ledger, read back through snapshot.LoadAt (measured 73.7); the ledger-error and file-write failure paths are not driven (review B-4b, finding #175)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
+	{pkg: "thingfabric.dev/go-fabric/internal/changetest", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/paritytest", min: 97},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/sealseam",
