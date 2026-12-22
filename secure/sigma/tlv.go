@@ -81,8 +81,7 @@ func (e *sigmaEncoder) bytes() []byte {
 }
 
 type sigmaDecoder struct {
-	dec   *tlv.Decoder
-	depth int
+	dec *tlv.Decoder
 }
 
 func sigmaTLVDecoder(b []byte) *sigmaDecoder {
@@ -106,7 +105,6 @@ func (d *sigmaDecoder) openStruct() error {
 	if el.Type != tlv.TypeStructure {
 		return fmt.Errorf("sigma: expected a structure, got TLV type 0x%02X", uint8(el.Type))
 	}
-	d.depth = 1
 	return nil
 }
 
