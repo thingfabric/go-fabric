@@ -22,7 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// EnergyEvse (0x0099). The chip sources, cited below by file name and line:
+// EnergyEvse (0x0099), a port of connectedhomeip transcribed rule by rule, cited by file name and line:
 //
 //   - EvseCluster.cpp — src/app/clusters/energy-evse-server/
 //     EnergyEvseCluster.cpp: the attribute setters' constraints, the

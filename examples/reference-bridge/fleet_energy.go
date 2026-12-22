@@ -64,11 +64,11 @@ const (
 )
 
 // demoWaterHeater is a hot-water tank with two immersion elements. Its
-// tank model is a transcription of connectedhomeip's water-heater app
+// tank model is a port of connectedhomeip's water-heater app
 // (examples/water-heater-app/water-heater-common/src/
 // WaterHeaterDelegateImpl.cpp and WaterHeaterManufacturer.cpp at
-// 6170af84), the device the EWATERHTR certification cases are written
-// against: the tank's average temperature against a target decides the
+// 6170af84) transcribed rule by rule, the device the EWATERHTR certification
+// cases are written against: the tank's average temperature against a target decides the
 // heat demand, the hot-water share is the tank percentage, and a boost
 // heats regardless of the mode until its duration ends or — one-shot —
 // its target is reached.

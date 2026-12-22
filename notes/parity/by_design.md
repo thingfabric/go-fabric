@@ -2342,9 +2342,10 @@ CONSTRAINT_ERROR (`packages/node/src/node/integration/ProtocolService.ts:684-691
 at `effbe2151`); the designator keeps the model's constraint, so one over
 32 characters stays CONSTRAINT_ERROR (`TC_DLOG_2_1.py:416-418`).
 
-By design (ADR 0021). The second EndLogCollection is connectedhomeip's
-behaviour at the pin and has no observable effect; the pin moves on its own
-schedule.
+By design (ADR 0021). connectedhomeip's first EndLogCollection runs at
+the end of the log and invalidates the session handle (`:192-196`), the
+second passes the invalid handle (`:282`; both at `043d5633`); the pin moves
+on its own schedule.
 
 Review II, close-out C3 (R2-C2-sec-2451, owner decision 524): the log a
 RetrieveLogsRequest is served is the node's diagnostic ring with
@@ -4685,14 +4686,14 @@ By design. The lift is what keeps a number a row placed above the counter
 from being reissued (BD-Matter-EndpointNumber-Monotonic); the reuse begins
 only after 65 533 allocations.
 
-### BD-Matter-OTA-MirroredQuirks — a failed provider connection counts as "no update", as in matter.js
+### BD-Matter-OTA-MirroredBehaviour — a failed provider connection counts as "no update", as in matter.js
 
 The requestor treats a failed provider connection as "no update"
 (`OtaSoftwareUpdateRequestorServer.ts:640-645` at `effbe2151`), mirrored; the
 reason of the StateTransition that follows is
 `BD-Spec-OTARequestor-QueryFailureReason`. The consent handling
 (`OtaSoftwareUpdateProviderServer.ts:202-203`, `:319`;
-`cluster/core/ota_provider.go:491-492`, `:550`) and the byte count of a BDX
+`cluster/core/ota_provider.go:491-492`, `:549-551`) and the byte count of a BDX
 failure's DownloadError (`OtaSoftwareUpdateRequestorServer.ts:937`,
 `:1022-1024`, `:1266-1270`; `cluster/core/ota_requestor_query.go:512`,
 `:856`), which this entry recorded until 2026-12-22, are as matter.js at

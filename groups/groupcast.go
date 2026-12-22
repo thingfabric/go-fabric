@@ -28,9 +28,8 @@ const (
 // DefaultMcastAddrPolicy is the policy of a group without Groupcast
 // properties — a group created through the Groups cluster — on a node whose
 // Groupcast server supports the PerGroup feature, the only kind this module
-// builds. Mirrors matter.js GroupcastServer #defaultMcastAddrPolicy
-// ("PerGroup on PerGroupAddr-capable devices, so legacy groups stay on
-// their ff35 per-group address") and Groups.multicastAddress, which uses the
+// builds: such a group keeps the ff35 address it had before Groupcast.
+// Mirrors matter.js GroupcastServer #defaultMcastAddrPolicy and Groups.multicastAddress, which uses the
 // per-group address for a group without a policy.
 const DefaultMcastAddrPolicy = PolicyPerGroup
 

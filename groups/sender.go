@@ -37,8 +37,8 @@ var (
 	// (packages/protocol/src/groups/errors.ts:21-26), thrown by
 	// KeySets.currentKeyForId (KeySets.ts:108-114). Like [ErrNoKey] — its
 	// sibling GroupKeySetMissingError (groups/errors.ts:18-19) for a group
-	// GroupKeyMap does not map, or maps to a key set the fabric does not
-	// hold — it is a NoUsableGroupKeyError: provisioning that is
+	// without a GroupKeyMap entry, or whose entry names a key set the
+	// fabric lacks — it is a NoUsableGroupKeyError: provisioning that is
 	// incomplete or not yet in effect.
 	ErrKeyNotStarted = errors.New("groups: no epoch key of the group's key set has started")
 	// ErrNoInterface is returned when no transport can reach the group's

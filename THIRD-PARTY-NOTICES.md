@@ -63,7 +63,21 @@ matter.js leaves a behaviour open. Derived from it:
 
 - **Ported:** the joint commissioning code — `client/jcm`
   (`src/credentials/jcm`) and `controller/commissioner/jcm.go`
-  (`src/controller/jcm`). Both reach a build that imports them.
+  (`src/controller/jcm`), "Copyright (c) 2025 Project CHIP Authors". Both
+  reach a build that imports them.
+- **Ported, transcribed rule by rule:**
+
+  | File | Source | Its copyright years |
+  | --- | --- | --- |
+  | `cluster/energy/devicemanagement.go` | `src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp` | 2023-2025 |
+  | | `examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp` | 2023-2024 |
+  | `cluster/energy/evse.go` | `src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp` | 2023 |
+  | | `examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp` | 2023-2024 |
+  | | `examples/evse-app/evse-common/src/EnergyEvseTargetsStore.cpp` | 2024 |
+  | `cluster/core/diagnostic_logs.go` | `src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp` | 2025 |
+  | | `src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp` | 2023 |
+  | `examples/reference-bridge/fleet_energy.go` | `examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp`, `WaterHeaterManufacturer.cpp` | 2024 |
+
 - **Ported tests:** unit tests and cases of connectedhomeip in the
   `*_chip_test.go` files (`client/jcm`, `controller/commissioner`, `device`
   and the packages under `cluster/`); each names its source.
@@ -73,8 +87,10 @@ matter.js leaves a behaviour open. Derived from it:
 - **Test vectors:** see below.
 
 - Source: <https://github.com/project-chip/connectedhomeip>
-- Copyright: Project CHIP Authors, as the headers of its source files state
-  it; its `LICENSE` names no holder.
+- Copyright: "Copyright (c) <years> Project CHIP Authors", as the headers of
+  its source files state it: the years above, 2022, 2025 or 2026 for the
+  sources of the ported tests (`src/app/server/tests/TestJointFabricDatastore.cpp`
+  carries no such line); its `LICENSE` names no holder.
 - License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
 - Upstream `NOTICE`, reproduced verbatim (commit `043d5633`) as required by
   its own final line:
@@ -125,8 +141,10 @@ Derived from it, at commit `0bd06f2`:
   derivation its dashboard shares, `packages/ws-client/src/topology`) and
   `controller/camera` (its stream management,
   `packages/ws-controller/src/camera`). Both reach a build that imports them.
-- **Ported tests:** the `*_parity_matterjsserver_test.go` files of
-  `controller/camera` and the tests of `controller/topology`; each names its
+- **Ported tests:** in `controller/camera` the
+  `*_parity_matterjsserver_test.go` files, `device_fabrictest_internal_test.go`
+  and `manager_fixtures_internal_test.go`; in `controller/topology`
+  `build_internal_test.go` and `service_internal_test.go`. Each names its
   source.
 
 - Source: <https://github.com/matter-js/matterjs-server>

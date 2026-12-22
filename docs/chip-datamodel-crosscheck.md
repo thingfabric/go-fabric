@@ -48,7 +48,7 @@ Every difference is classified, none is tolerated silently:
 
 | Class | Meaning | Where |
 | --- | --- | --- |
-| (i) | kept as matter.js models it: matter.js cites the specification text, or one of its overrides states a reasoned divergence | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
+| (i) | kept as matter.js models it: matter.js cites the specification text, one of its overrides states a reasoned divergence, or its own by-design table holds the difference | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
 | (ii) | the snapshot differs from CHIP's data model, which the certification cases use — a certifiability risk wherever go-fabric depends on the value | `acknowledged.go`, each with its impact; open ones in [`matter_behaviour_findings.md`](../notes/parity/matter_behaviour_findings.md) |
 | (iii) | representation only (naming, how base clusters, global types or supersets are expressed) | normalized in `internal/chipdm/compare.go`, counted per rule |
 | (iv) | the certification harness's own data-model parsing corrects or excuses it | `acknowledged.go`, citing `spec_parsing.py` |

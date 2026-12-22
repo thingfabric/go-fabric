@@ -174,7 +174,7 @@ returned nothing.
   of the entry is gone too.
 - go-fabric: `notes/briefs/reports/AQ.md:238-242`; `notes/parity/pin-lifts.md:425` records #4826 as closed in P4b/P5-A;
   `cluster/core/ota_provider.go:550` already follows the new shape.
-- **Stale:** `by_design.md:4581-4587` (`BD-Matter-OTA-MirroredQuirks`) still states both consent clauses "as matter.js
+- **Stale:** `by_design.md:4581-4587` (`BD-Matter-OTA-MirroredBehaviour`) still states both consent clauses "as matter.js
   has them at `db021da0`". Ours to fix (the entry), not upstream.
 
 ## C-07 — `OperationalDataset.redact` keeps `raw`
@@ -283,7 +283,7 @@ returned nothing.
 
 1. `by_design.md:9871-9873` `BD-Matter-ACLRemovedEventEntry` — matter.js caught up (#5113), C-10.
 2. `by_design.md:1282` `L3-FQ64-Decoder` — matter.js caught up (`e21a1e724`), C-11.
-3. `by_design.md:4581-4587` `BD-Matter-OTA-MirroredQuirks`, the two consent clauses — gone with #4826, C-06; the
+3. `by_design.md:4581-4587` `BD-Matter-OTA-MirroredBehaviour`, the two consent clauses — gone with #4826, C-06; the
    byte-count clause needs a re-read (C-02).
 4. `by_design.md:3538-3541` cites `0ceb202d`; lines moved by one at the pin (C-01).
 5. `by_design.md:10129`, `docs/certifiability.md:592` cite chip `6170af84`; lines and one path moved at `043d5633` (C-04).

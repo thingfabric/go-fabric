@@ -30,7 +30,7 @@ import (
 //
 // matter.js answers nothing here — its DiagnosticLogsServer is an empty
 // class — so chip is the behaviour reference, as AGENTS.md provides for
-// what matter.js does not model (ADR 0021): the server mirrors
+// what matter.js does not model (ADR 0021): the server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
 // harness pin 6170af84 (DLC and BDLP below), its statuses and limits line
