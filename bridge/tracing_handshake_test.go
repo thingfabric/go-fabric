@@ -461,7 +461,6 @@ func TestHandshakeTraceOffAllocatesNothing(t *testing.T) {
 	if n := testing.AllocsPerRun(100, func() {
 		b.claimPase(key)
 		b.paseTraceOf(key).event(contract.SpanEventPake1)
-		b.endPaseTrace(key, nil)
 		b.releasePaseInFlight(key)
 	}); n != 0 {
 		t.Fatalf("a PASE claim and release without a tracer allocate %v times, want 0", n)

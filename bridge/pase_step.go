@@ -13,13 +13,16 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// errPairingAborted is the outcome of a PASE step whose pairing ended with
-// its acceptor: the window closed, or another took its place. It is no
-// failure of the pairing: nothing is sent and no attempt is counted.
-var errPairingAborted = errors.New("bridge: the PASE pairing ended with its commissioning window")
+// errPairingAborted is the outcome of a PASE step whose pairing was over when
+// the step was: its window closed or another acceptor took its place, or
+// another of its messages ended it. It is no further failure of the pairing:
+// nothing is sent and no attempt is counted.
+var errPairingAborted = errors.New("bridge: the PASE pairing was over before its message was handled")
 
 // paseStep is one PASE message in its handler. Guarded by the router's mu.
 type paseStep struct {
+	// claim is the pairing's claim of the slot.
+	claim uint64
 	// window is the generation of the window the pairing began in.
 	window uint64
 	// aborted: the acceptor was detached or replaced while it ran.
@@ -32,16 +35,19 @@ type paseSessionOf struct {
 	window uint64
 }
 
-// inPaseStep is the step of stage of the pairing key in its handler h: it
-// answers [errPairingAborted] when the pairing's acceptor went before or
-// while the handler ran. A session the handler established by then is
-// closed, and the fail-safe it armed ends; the one of a session established
-// in the next window meanwhile stays.
+// inPaseStep is the step of stage of the pairing key in its handler h. A
+// step that is refused or establishes the session ends the pairing, and the
+// result carries the pairing's span; so a pairing ends once, by one of its
+// messages, and counts once (matter.js
+// packages/protocol/src/session/pase/PaseServer.ts:98-120 at effbe2151).
 //
-// matter.js aborts the pairing in progress when its PASE server closes
-// (packages/protocol/src/session/pase/PaseServer.ts:231-234 at effbe2151):
-// the message it waits for never comes. A pairing already past its Pake3
-// creates its session all the same (:184-202); here that session goes
+// It answers [errPairingAborted] when the pairing was over before or while
+// the handler ran. A session the handler established by then is closed, and
+// the fail-safe it armed ends; the one of a session established in the next
+// window meanwhile stays. matter.js aborts the pairing in progress when its
+// PASE server closes (PaseServer.ts:231-234 at effbe2151): the message it
+// waits for never comes. A pairing already past its Pake3 creates its session
+// all the same (PaseServer.ts:184-202); here that session goes
 // (BD-Matter-PaseSessionOfAClosedWindow).
 func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) func(payload []byte) (stepResult, error) {
 	return func(payload []byte) (stepResult, error) {
@@ -51,7 +57,10 @@ func (b *Bridge) inPaseStep(key HandshakeKey, stage paseStage, h PaseHandler) fu
 			return stepResult{}, errPairingAborted
 		}
 		res, err := paseStepperOf(h).step(stage, payload)
-		if !b.sc.endPaseStep(running, res.session, b.listPASESessions()) {
+		ends := res.outcome != stepAdvanced
+		span, over := b.sc.endPaseStep(running, res.session, ends, b.listPASESessions())
+		if !over {
+			res.span = span
 			return res, err
 		}
 		switch {

@@ -71,3 +71,11 @@ func (r *scRouter) lockFree() bool {
 	r.mu.Unlock()
 	return true
 }
+
+// paseClaimNamed reports whether the claim names the handshake key,
+// whatever its age.
+func (r *scRouter) paseClaimNamed(key HandshakeKey) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.paseInFlightSince.IsZero() && r.paseInFlight == key
+}

@@ -55,6 +55,9 @@ type stepResult struct {
 	// adapter is the [CaseAdapter] a CASE step ran on, nil for a host's own
 	// handler.
 	adapter *CaseAdapter
+	// span is the span of the PASE pairing the step ended, for the router to
+	// end with the outcome; nil without a tracer.
+	span *handshakeTrace
 }
 
 // began reports whether the step left a handshake in progress or
