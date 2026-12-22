@@ -389,8 +389,8 @@ var changesOmittedAttributes = map[datatype.ClusterID]map[datatype.AttributeID]s
 }
 
 // fabricScopedWritePaths lists every writable attribute whose effective
-// access in parity/schema.json is fabric-scoped ("F") or
-// fabric-sensitive ("S"): a write to it needs an accessing fabric.
+// access in parity/schema.json has an "F" or an "S": a write
+// to it needs an accessing fabric.
 var fabricScopedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{
 	0x001E: { // Binding
 		0x0000: {}, // Binding "RW F VM"

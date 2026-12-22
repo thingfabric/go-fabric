@@ -36,7 +36,7 @@ matter.js HEAD. `SubscriptionsServer`
 (`packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts`)
 records every server subscription of a CASE session, persists it (enabled by
 default, `persistenceEnabled`), and on the next start re-establishes it towards
-the controller: it opens a CASE session to the peer **as the initiator**, then
+the controller: it dials the peer, by CASE **as the initiator**, then
 sends the priming report of the former subscription under its **old
 SubscriptionId**, so the controller's still-waiting `ReadClient` resumes as if
 nothing happened. Recent fixes keep it on that path: #4519 (persist the
@@ -120,7 +120,7 @@ ADR (its liveness timeout, then a fresh subscribe). Nothing fails `Start`.
 - Priming report rejected with `InvalidSubscription`: the controller no longer
   knows the subscription; the remaining subscriptions of that peer are skipped.
 - Transport failure while priming: the remaining subscriptions of that peer are
-  skipped (matter.js: "report sends do not declare peer loss").
+  skipped (in matter.js too, a failed report does not make the peer lost).
 - Any other error: that subscription is dropped, the next one is tried.
 
 ### How a host controls it

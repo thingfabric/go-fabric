@@ -936,7 +936,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 906,
+    "line": 903,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -990,6 +990,45 @@
     "occurrences": 2
   },
   {
+    "file": "dcl/ota.go",
+    "line": 211,
+    "citation": "DclOtaUpdateService.ts:215-232",
+    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
+    "at": "effbe2151",
+    "identifier": "#queryDclForUpdate",
+    "nearest": 188,
+    "occurrences": 3
+  },
+  {
+    "file": "dcl/ota.go",
+    "line": 224,
+    "citation": "DclOtaUpdateService.ts:234-287",
+    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
+    "at": "effbe2151",
+    "identifier": "#queryDclForUpdate",
+    "nearest": 188,
+    "occurrences": 3
+  },
+  {
+    "file": "dcl/ota.go",
+    "line": 348,
+    "citation": "DclOtaUpdateService.ts:688-714",
+    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
+    "identifier": "downloadUpdate",
+    "nearest": 636,
+    "occurrences": 3
+  },
+  {
+    "file": "dcl/ota_test.go",
+    "line": 41,
+    "citation": "DclOtaUpdateService.ts:234-287",
+    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
+    "at": "effbe2151",
+    "identifier": "#queryDclForUpdate",
+    "nearest": 188,
+    "occurrences": 3
+  },
+  {
     "file": "device/device.go",
     "line": 772,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
@@ -998,6 +1037,15 @@
     "identifier": "BridgedNode",
     "nearest": 135,
     "occurrences": 1
+  },
+  {
+    "file": "device/standard_device_type_corpus_parity_matterjs_test.go",
+    "line": 12,
+    "citation": "StandardDeviceTypeCorpusTest.ts:52-169",
+    "resolved": "packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts",
+    "identifier": "RootNode",
+    "nearest": 292,
+    "occurrences": 2
   },
   {
     "file": "device/type.go",
@@ -1010,14 +1058,59 @@
     "occurrences": 9
   },
   {
+    "file": "endpoint/binding_mount_test.go",
+    "line": 268,
+    "citation": "validation/DeviceTypeConformanceTest.ts:599-609",
+    "resolved": "packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts",
+    "identifier": "OnOff",
+    "nearest": 457,
+    "occurrences": 24
+  },
+  {
+    "file": "endpoint/devicetype_service_parity_matterjs_test.go",
+    "line": 117,
+    "citation": "DeviceTypeConformanceServiceTest.ts:136-146",
+    "resolved": "packages/node/test/endpoint/validation/DeviceTypeConformanceServiceTest.ts",
+    "identifier": "DeviceTypeValidation",
+    "nearest": 176,
+    "occurrences": 4
+  },
+  {
     "file": "endpoint/dispatcher.go",
-    "line": 1395,
+    "line": 1394,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
     "identifier": "InteractionServerMessenger",
     "nearest": 320,
     "occurrences": 4
+  },
+  {
+    "file": "examples/reference-bridge/bridge_sim.go",
+    "line": 45,
+    "citation": "BridgeTestInstance.ts:46",
+    "resolved": "support/chip-testing/src/BridgeTestInstance.ts",
+    "identifier": "warmBridgedTemperatureSensors",
+    "nearest": 183,
+    "occurrences": 1
+  },
+  {
+    "file": "examples/reference-bridge/bridge_sim.go",
+    "line": 62,
+    "citation": "BridgeTestInstance.ts:234-237",
+    "resolved": "support/chip-testing/src/BridgeTestInstance.ts",
+    "identifier": "renameBridgedLights",
+    "nearest": 187,
+    "occurrences": 1
+  },
+  {
+    "file": "examples/reference-bridge/bridge_sim.go",
+    "line": 68,
+    "citation": "BridgeTestInstance.ts:207",
+    "resolved": "support/chip-testing/src/BridgeTestInstance.ts",
+    "identifier": "addBridgedLight",
+    "nearest": 191,
+    "occurrences": 1
   },
   {
     "file": "examples/reference-bridge/main.go",
@@ -1041,7 +1134,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 43,
+    "line": 42,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "effbe2151",
@@ -1051,29 +1144,19 @@
   },
   {
     "file": "groups/counter.go",
-    "line": 57,
-    "citation": "SessionManager.ts:981-1007",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "#createGroupDataMessageCounter",
-    "nearest": 1043,
+    "line": 98,
+    "citation": "MessageCounter.ts:60",
+    "resolved": "packages/protocol/src/protocol/MessageCounter.ts",
+    "identifier": "#reserveAhead",
+    "nearest": 151,
     "occurrences": 3
   },
   {
-    "file": "groups/decode.go",
-    "line": 168,
-    "citation": "GroupSession.ts:372-375",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
-    "identifier": "GroupKeyMap",
-    "nearest": 335,
-    "occurrences": 2
-  },
-  {
     "file": "groups/groupcast_test.go",
-    "line": 389,
+    "line": 390,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
@@ -1083,17 +1166,27 @@
     "line": 170,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
+    "file": "groups/manager.go",
+    "line": 1163,
+    "citation": "GroupcastServer.ts:366",
+    "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
+    "at": "effbe2151",
+    "identifier": "joinGroup",
+    "nearest": 243,
+    "occurrences": 1
+  },
+  {
     "file": "groups/manager_test.go",
-    "line": 44,
+    "line": 43,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "DecodeError",
     "nearest": 459,
     "occurrences": 0
@@ -1103,7 +1196,7 @@
     "line": 312,
     "citation": "GroupSession.ts:430-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "decodeWithCandidateKeys",
     "nearest": 345,
     "occurrences": 2
@@ -1113,74 +1206,57 @@
     "line": 234,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
   },
   {
     "file": "groups/request_chunk_test.go",
-    "line": 31,
+    "line": 30,
     "citation": "Write.ts:162-184",
     "resolved": "packages/protocol/src/action/request/Write.ts",
-    "at": "db91886c",
+    "at": "effbe2151",
     "identifier": "AccessControl",
     "nearest": 18,
     "occurrences": 4
   },
   {
     "file": "groups/sender.go",
-    "line": 218,
-    "citation": "SessionManager.ts:712-744",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "groupSessionForAddress",
-    "nearest": 854,
+    "line": 29,
+    "citation": "packages/protocol/src/protocol/MessageExchange.ts:752-796",
+    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
+    "at": "effbe2151",
+    "identifier": "#send",
+    "nearest": 683,
+    "occurrences": 3
+  },
+  {
+    "file": "groups/sender.go",
+    "line": 369,
+    "citation": "ExchangeManager.ts:812-814",
+    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
+    "identifier": "exchangeID",
+    "nearest": 171,
     "occurrences": 1
   },
   {
     "file": "groups/sender.go",
-    "line": 396,
-    "citation": "GroupSession.ts:173-179",
-    "resolved": "packages/protocol/src/session/GroupSession.ts",
-    "identifier": "usePrivacy",
-    "nearest": 220,
-    "occurrences": 1
-  },
-  {
-    "file": "groups/sender_test.go",
-    "line": 352,
-    "citation": "ExchangeManager.ts:736-741",
-    "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
-    "identifier": "ExchangeCounter",
-    "nearest": 803,
+    "line": 385,
+    "citation": "MessageExchange.ts:752-796",
+    "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
+    "identifier": "#send",
+    "nearest": 683,
     "occurrences": 3
   },
   {
     "file": "groups/session_parity_matterjs_test.go",
-    "line": 33,
-    "citation": "SecureSessionTest.ts:122-166",
-    "resolved": "packages/protocol/test/session/SecureSessionTest.ts",
-    "identifier": "groupFabric",
-    "nearest": 233,
-    "occurrences": 24
-  },
-  {
-    "file": "groups/session_parity_matterjs_test.go",
-    "line": 340,
-    "citation": "GroupSession.ts:431-433",
+    "line": 337,
+    "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "GroupKeyMap",
     "nearest": 335,
     "occurrences": 2
-  },
-  {
-    "file": "groups/sessionmanager_parity_matterjs_test.go",
-    "line": 29,
-    "citation": "SessionManagerTest.ts:592-602",
-    "resolved": "packages/protocol/test/session/SessionManagerTest.ts",
-    "identifier": "keySet",
-    "nearest": 926,
-    "occurrences": 7
   },
   {
     "file": "im/authority_test.go",
@@ -1224,7 +1300,7 @@
   },
   {
     "file": "im/read_expansion.go",
-    "line": 358,
+    "line": 357,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:450-524",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "effbe2151",
@@ -1252,6 +1328,42 @@
     "occurrences": 1
   },
   {
+    "file": "internal/attestids/attestids.go",
+    "line": 69,
+    "citation": "DistinguishedName.ts:318-320",
+    "resolved": "packages/protocol/src/certificate/kinds/DistinguishedName.ts",
+    "identifier": "commonName",
+    "nearest": 345,
+    "occurrences": 21
+  },
+  {
+    "file": "internal/attestids/attestids.go",
+    "line": 76,
+    "citation": "DistinguishedName.ts:63-72",
+    "resolved": "packages/protocol/src/certificate/kinds/DistinguishedName.ts",
+    "identifier": "acceptMalformedVidPid",
+    "nearest": 221,
+    "occurrences": 4
+  },
+  {
+    "file": "internal/chiptool/gocert_app_test.go",
+    "line": 286,
+    "citation": "TC-ACT-3.2.test.ts:22",
+    "resolved": "support/chip-testing/test/cert/TC-ACT-3.2.test.ts",
+    "identifier": "transitionTime",
+    "nearest": 215,
+    "occurrences": 1
+  },
+  {
+    "file": "internal/chiptool/gocert_app_test.go",
+    "line": 581,
+    "citation": "TC-S-3.1.test.ts:36",
+    "resolved": "support/chip-testing/test/cert/TC-S-3.1.test.ts",
+    "identifier": "GroupID",
+    "nearest": 235,
+    "occurrences": 7
+  },
+  {
     "file": "internal/chiptool/gocert_appliance_test.go",
     "line": 49,
     "citation": "tc-support.ts:1663-1682",
@@ -1259,6 +1371,87 @@
     "identifier": "invokeWithResponseChecks",
     "nearest": 1633,
     "occurrences": 3
+  },
+  {
+    "file": "internal/chiptool/gocert_br_test.go",
+    "line": 70,
+    "citation": "TC-BR-4.test.ts:99",
+    "resolved": "support/chip-testing/test/cert/TC-BR-4.test.ts",
+    "identifier": "renameBridgedLights",
+    "nearest": 696,
+    "occurrences": 1
+  },
+  {
+    "file": "internal/chiptool/gocert_br_test.go",
+    "line": 107,
+    "citation": "TC-BR-4.test.ts:84-86",
+    "resolved": "support/chip-testing/test/cert/TC-BR-4.test.ts",
+    "identifier": "BridgedDeviceBasicInformation",
+    "nearest": 39,
+    "occurrences": 3
+  },
+  {
+    "file": "internal/chiptool/gocert_commissioning_test.go",
+    "line": 533,
+    "citation": "tc-cadmin-window-support.ts:286-289",
+    "resolved": "support/chip-testing/test/cert/tc-cadmin-window-support.ts",
+    "identifier": "isGiveUpOrRefusedPase",
+    "nearest": 265,
+    "occurrences": 2
+  },
+  {
+    "file": "internal/chiptool/gocert_commissioning_test.go",
+    "line": 539,
+    "citation": "tc-cadmin-window-support.ts:291-303",
+    "resolved": "support/chip-testing/test/cert/tc-cadmin-window-support.ts",
+    "identifier": "noRecordOrNoPase",
+    "nearest": 271,
+    "occurrences": 2
+  },
+  {
+    "file": "internal/chiptool/gocert_commissioning_test.go",
+    "line": 1399,
+    "citation": "tc-cnet-support.ts:22",
+    "resolved": "support/chip-testing/test/cert/tc-cnet-support.ts",
+    "identifier": "ErrorCode",
+    "nearest": 114,
+    "occurrences": 4
+  },
+  {
+    "file": "internal/chiptool/gocert_icd_test.go",
+    "line": 257,
+    "citation": "TC-ICDM-6.1.test.ts:32",
+    "resolved": "support/chip-testing/test/cert/TC-ICDM-6.1.test.ts",
+    "identifier": "stayActive",
+    "nearest": 163,
+    "occurrences": 1
+  },
+  {
+    "file": "internal/chiptool/gocert_icd_test.go",
+    "line": 324,
+    "citation": "TC-ICDB-1.3.test.ts:68-75",
+    "resolved": "support/chip-testing/test/cert/TC-ICDB-1.3.test.ts",
+    "identifier": "TestEventTrigger",
+    "nearest": 99,
+    "occurrences": 5
+  },
+  {
+    "file": "internal/chiptool/gocert_idm_test.go",
+    "line": 708,
+    "citation": "TC-IDM-4.1.test.ts:279-284",
+    "resolved": "support/chip-testing/test/cert/TC-IDM-4.1.test.ts",
+    "identifier": "floatSingle",
+    "nearest": 64,
+    "occurrences": 1
+  },
+  {
+    "file": "internal/chiptool/gocert_light_test.go",
+    "line": 48,
+    "citation": "tc-cc-support.ts:162-167",
+    "resolved": "support/chip-testing/test/cert/tc-cc-support.ts",
+    "identifier": "OnOff",
+    "nearest": 120,
+    "occurrences": 2
   },
   {
     "file": "internal/chiptool/gocert_light_test.go",
@@ -1277,6 +1470,33 @@
     "identifier": "onTime",
     "nearest": 123,
     "occurrences": 2
+  },
+  {
+    "file": "internal/chiptool/gocert_light_test.go",
+    "line": 439,
+    "citation": "TC-OO-3.2.test.ts:28",
+    "resolved": "support/chip-testing/test/cert/TC-OO-3.2.test.ts",
+    "identifier": "offWaitTime",
+    "nearest": 123,
+    "occurrences": 2
+  },
+  {
+    "file": "internal/chiptool/gocert_light_test.go",
+    "line": 452,
+    "citation": "TC-OO-3.2.test.ts:16-17",
+    "resolved": "support/chip-testing/test/cert/TC-OO-3.2.test.ts",
+    "identifier": "OnWithTimedOff",
+    "nearest": 116,
+    "occurrences": 3
+  },
+  {
+    "file": "internal/chiptool/gocert_sc_test.go",
+    "line": 76,
+    "citation": "mdns-check.ts:128",
+    "resolved": "support/chip-testing/src/cert/mdns-check.ts",
+    "identifier": "checkMdns",
+    "nearest": 92,
+    "occurrences": 4
   },
   {
     "file": "node/config.go",
@@ -1379,7 +1599,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 379,
+    "line": 377,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",

@@ -82,7 +82,7 @@ var cameraCatalogue = map[Code]entry{
 		steps:   []StepHint{hintCamReach},
 	},
 	CodeCameraSignalRefused: {
-		responsibility: ResponsibilityOpen, summary: "This controller refused a signal of the camera for a session it does not hold.",
+		responsibility: ResponsibilityOpen, summary: "This controller does not know the session of a signal the camera sent, and refused it.",
 		steps: []StepHint{hintCamRetry},
 	},
 	CodeCameraICEFailed: {

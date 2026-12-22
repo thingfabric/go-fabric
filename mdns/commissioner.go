@@ -54,9 +54,10 @@ type CommissionerServiceConfig struct {
 // CommissionerMdnsAdvertisement (packages/protocol/src/advertisement/
 // mdns/CommissionerMdnsAdvertisement.ts at effbe2151): the instance
 // `<id>._matterd._udp.local` (CommissionerMdnsAdvertisement.ts:24-30, MdnsConsts.ts:46), the `_V<vendor>`
-// subtype unless privacy masked (:41-45), the `_T<deviceType>` subtype when
-// a device type is given (:47-52), and the TXT keys DN, DT and — unless
-// privacy masked — VP as `<vendor>+<product>` (:57-71). The session
+// subtype unless privacy masked (CommissionerMdnsAdvertisement.ts:41-45), the `_T<deviceType>` subtype when
+// a device type is given (CommissionerMdnsAdvertisement.ts:47-52), and the TXT keys DN, DT and — unless
+// privacy masked — VP as `<vendor>+<product>`
+// (CommissionerMdnsAdvertisement.ts:57-71). The session
 // intervals are not advertised: matter.js omits SII, SAI and SAT at their
 // defaults (MdnsAdvertisement.ts:187-208), which a controller of this
 // module uses, and the T key is operational only (:212-215).

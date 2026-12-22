@@ -295,7 +295,7 @@ puts them in three places:
 - the diagnostic web UI's status line, served from `/api/health`.
 
 A Home Assistant entity for the code was left out: the code pairs only
-while the commissioning window is open, and the window is open until the
+while a commissioning window is open; that is until the
 first controller has paired or for 48 hours, and again at each start while
 the node is unpaired.
 

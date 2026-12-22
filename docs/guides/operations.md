@@ -252,7 +252,7 @@ again. While the responder closes (its goodbyes included) every miss logs
 at Debug.
 
 The responder answers a query only from a source on the link of the
-interface the query arrived on: an IPv6 link-local address (`fe80::/10`),
+interface the query arrived on: a link-local one of IPv6 (`fe80::/10`),
 or an address inside one of the prefixes of that interface's own
 addresses. Its socket binds the wildcard address, so a unicast query from
 anywhere reaches port 5353; one from off the link gets no answer, by

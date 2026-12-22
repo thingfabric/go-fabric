@@ -517,9 +517,9 @@ func caseSC87() goCertCase {
 		goStep{n: "1", line: 78, title: tcpStep1, run: r.establish},
 		// invokeOverExistingSession (TC-SC-8.7.test.ts:40-68): the response, the DUT's invoke
 		// on step 1's session, a request MRP could have carried
-		// (regularSizedRequestCheck :387-416 — TimeSnapshot carries no
+		// (regularSizedRequestCheck, tc-sc-8-support.ts:382-411 — TimeSnapshot carries no
 		// fields, its InvokeRequest is a few dozen bytes), and no further
-		// session (noFurtherSessionCheck :430-449).
+		// session (noFurtherSessionCheck, tc-sc-8-support.ts:425-444).
 		goStep{n: "2", line: 86, title: "TH initiates a regularly-sized InvokeCommandRequest with DUT over the existing TCP-based session", run: func(th *goTH) error {
 			from := mark(th)
 			detail, err := r.timeSnapshot(th, from)

@@ -54,7 +54,7 @@ type Result struct {
 // (support/codegen/src/chipdm/compare.ts) unless it says otherwise.
 var normalizationRules = map[string]string{
 	"global-attribute":     "Global attributes (0xFFF8 and up) are not restated by CHIP's cluster files.",
-	"global-datatype":      "CHIP repeats a global data type in each cluster that uses it; the snapshot defines it once.",
+	"global-datatype":      "A global data type is written out per cluster in CHIP's XML and once in the snapshot.",
 	"fabric-index":         "CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it.",
 	"datatype-fabric":      "matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct.",
 	"type-metabase":        "CHIP states the primitive or base type a named type builds on (enum8, map8, uint8); the snapshot names the type.",
@@ -62,7 +62,7 @@ var normalizationRules = map[string]string{
 	"value-table-m":        "An enum value, bitmap bit or status code CHIP marks M where the specification's table has no conformance column.",
 	"feature-o":            "A feature CHIP marks O where the specification's feature table has no conformance column.",
 	"quality-reportable":   "CHIP does not model matter.js's P (reportable) quality.",
-	"null-default":         "CHIP writes an explicit null default for a nullable value whose default the specification leaves implicit.",
+	"null-default":         "A nullable value without a stated default; CHIP's XML says null.",
 	"descriptor-required":  "Every device type requires Descriptor; CHIP's device-type files do not restate it.",
 	"member-access":        "The snapshot carries a struct, command or event field's access only where it is fabric-sensitive.",
 	"scoped-global":        "CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there).",
@@ -80,7 +80,7 @@ var notCarried = map[string]string{
 	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L) since brief CP.",
 	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality since brief CP.",
 	"semantic namespaces":                          "The snapshot carries no semantic namespaces.",
-	"global commands":                              "AtomicRequest / AtomicResponse: matter.js models them in the clusters that use them (load-data-model.ts globalCommands).",
+	"global commands":                              "AtomicRequest / AtomicResponse: in matter.js they belong to clusters (load-data-model.ts globalCommands).",
 	"definitions outside the snapshot":             "CHIP global types matter.js defines in a shared definitions scope (WebRtcTransportDefinitions) that the extractor does not emit.",
 	"members CHIP does not state":                  "A command, event or data type whose fields CHIP leaves unstated because the specification gives them by reference (Level Control's *WithOnOff commands); the snapshot's fields have nothing to be compared with.",
 	"data model files not read":                    "An XML file outside clusters/, device_types/, globals/ and namespaces/, or below a subdirectory of one: the loader does not read it.",

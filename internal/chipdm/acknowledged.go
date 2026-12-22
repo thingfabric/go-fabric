@@ -176,7 +176,7 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassMatterJS, "TlsClientManagement.FindEndpointResponse.Endpoint", "constraint", "0to65534", "none",
-		"The specification bounds a TLSEndpointStruct by the range of TLSEndpointID; no comparison orders a struct against a number",
+		"The bound is TLSEndpointID's, a number's, and stands on a struct, where it cannot be applied",
 		localOverride + "TlsClientManagementOverrides.ts", "",
 	},
 	{
@@ -248,8 +248,8 @@ var Acknowledged = []Acknowledgement{
 	},
 	{
 		ClassCHIP, "semtag.Label", "conformance", "mfgcode!=null,o", "o",
-		"CHIP's data model makes Label mandatory when MfgCode is not null; matter.js relaxes it to O " +
-			"(\"TODO we do not support MfgCode != null\")",
+		"A tag of a manufacturer has to have a Label in CHIP's data model; in matter.js it may, by a TODO " +
+			"in its source",
 		localOverride + "semtag.ts",
 		"Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go " +
 			"EnableTagList, AddTags; off by default): neither refuses a tag with a manufacturer code and no label, which " +

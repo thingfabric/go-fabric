@@ -24,8 +24,8 @@ import (
 // mdns-probe.ts:372). matter.js recorded how its earlier cache-based checks
 // failed (support/chip-testing/test/cert/AGENTS.md at effbe2151): step 4 of
 // TC-DD-3.20 found a record from step 1, 35 ms before the device published the
-// new one (AGENTS.md:2241-2244), and recordUnpair's absence check still had a
-// live SRV after its 30 s window (AGENTS.md:2260-2262). The Go cache path
+// new one (AGENTS.md:2241-2244), and recordUnpair's absence check still had an
+// SRV record 30 s later (AGENTS.md:2260-2262). The Go cache path
 // allows both: a
 // Scanner reports cached matches before it queries
 // (client/discovery/scanner.go FindCommissionable) and a Browse counts

@@ -21,8 +21,8 @@ const clusterBooleanState = 0x0045
 
 // testSubscriptionAcrossRestart proves subscription re-establishment
 // against chip-tool (ADR 0008): the interactive chip-tool holds a
-// subscription to the contact sensor (SubscribeAttribute, chip-tool's ReportCommand.h:
-// 248-317, its options :301-312), the daemon
+// subscription to the contact sensor (SubscribeAttribute, chip-tool's
+// ReportCommand.h:248-317), the daemon
 // restarts on its database and re-establishes it as the CASE initiator
 // (bridge/subscription_reestablish.go), and a state change reaches
 // chip-tool without a new SubscribeRequest — chip-tool's ReadClient takes

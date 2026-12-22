@@ -884,7 +884,7 @@ func caseCADMIN17() goCertCase { return windowHandlingCase("TC-CADMIN-1.7", fals
 func caseCADMIN18() goCertCase { return windowHandlingCase("TC-CADMIN-1.8", true) }
 
 // windowHandlingCase is windowHandlingCase
-// (tc-cadmin-window-support.ts:206-530), read mirrored: all ways a window of
+// (tc-cadmin-window-support.ts:202-513), read mirrored: all ways a window of
 // DUT_CR1's ends, by timeout, by revocation and by use, a revocation without a
 // window, and TH_CR2's attempts to join, of which one succeeds.
 func windowHandlingCase(tc string, basic bool) goCertCase {

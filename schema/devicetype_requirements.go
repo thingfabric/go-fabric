@@ -490,8 +490,8 @@ func ClusterClassification(clusterID datatype.ClusterID) (ClusterClass, bool) {
 }
 
 // ClusterBindable tells whether a client of the cluster takes its peers from
-// Bindings. OTA Software Update Provider and WebRTC Transport Provider have
-// their own way to choose one: false, and Base's Client condition passes over
+// Bindings. An OTA requestor and a camera's viewer choose theirs in another
+// way: false, and Base's Client condition passes over
 // such a client.
 //
 // Mirrors matter.js ClusterModel.effectiveBindable.
