@@ -436,7 +436,9 @@ const citecheckDriftRatchet = 362
 // matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
 // 4899 with the provenance unit: port statements name their source file
 // without a line where they had cited it at db91886c.
-const citecheckOffPinRatchet = 4896
+// 4893 with the second half of the chip lift: three citations left with the
+// code they stood on.
+const citecheckOffPinRatchet = 4893
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1263,9 +1265,11 @@ func TestCitecheckChipTree(t *testing.T) {
 // file outside connectedhomeip.
 // 292 / 92 with ThreadBorderRouterManagement re-read at 043d5633: one
 // ambiguous citation gone.
+// 283 / 83 with the second half of the chip lift: the joint fabric, TLS
+// client, push transport and EVSE servers follow 043d5633 and cite it.
 const (
-	citecheckChipHardRatchet  = 292
-	citecheckChipDriftRatchet = 92
+	citecheckChipHardRatchet  = 283
+	citecheckChipDriftRatchet = 83
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {

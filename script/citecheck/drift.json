@@ -996,7 +996,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1779,
+    "line": 1780,
     "citation": "PeerConnection.ts:742-765",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "handleConnectionError",
@@ -1005,7 +1005,7 @@
   },
   {
     "file": "client/peer/connection.go",
-    "line": 1823,
+    "line": 1824,
     "citation": "SessionManager.ts:468-480",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "deleteResumptionRecord",
@@ -1154,7 +1154,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 581,
+    "line": 580,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",

@@ -66,7 +66,7 @@ func statusErr(s contract.Status, format string, args ...any) error {
 type AdministratorConfig struct {
 	// Port holds the administrator key; without one ICACCSRRequest
 	// answers FAILURE and AddICAC's public key check fails, as
-	// connectedhomeip without a delegate
+	// connectedhomeip whose GetDelegate has none
 	// (joint-fabric-administrator-server.cpp:470, :728 at 043d5633).
 	Port jfadef.AdministratorPort
 	// Reach reads the announcing commissioner; without one
@@ -712,8 +712,8 @@ func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
 // one. connectedhomeip's HandleTransferAnchorRequest
 // (joint-fabric-administrator-server.cpp:750-754 at 043d5633) is an empty body that adds neither a status nor a response, so
 // it gives no answer to mirror; the response is the command's own
-// (controller-clusters.matter:13203, TransferAnchorRequest():
-// TransferAnchorResponse; the enum :13154-13158; decision 341).
+// (controller-clusters.matter:13132, TransferAnchorRequest():
+// TransferAnchorResponse; the enum :13083-13087; decision 341).
 func (a *Administrator) transferAnchorRequest(context.Context, any) (any, error) {
 	return jfadef.TransferAnchorResponse{StatusCode: jfadef.TransferAnchorResponseStatusTransferAnchorStatusNoUserConsent}, nil
 }

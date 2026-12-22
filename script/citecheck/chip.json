@@ -37,27 +37,27 @@
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 87,
+      "line": 88,
       "citation": "CodegenIntegration.cpp:124",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 151,
+      "line": 152,
       "citation": "Logic.cpp:89-96",
       "kind": "file not found"
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 241,
+      "line": 297,
       "citation": "CodegenIntegration.cpp:124",
       "kind": "ambiguous",
       "candidates": 102
     },
     {
       "file": "cluster/camera/pushtransport.go",
-      "line": 672,
+      "line": 735,
       "citation": "Logic.cpp:1119-1132",
       "kind": "file not found"
     },
@@ -184,14 +184,14 @@
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1219,
+      "line": 1220,
       "citation": "NetworkCommissioningWiFiDriver.cpp:175-199",
       "kind": "ambiguous",
       "candidates": 11
     },
     {
       "file": "cluster/core/network_commissioning_wifi.go",
-      "line": 1418,
+      "line": 1419,
       "citation": "NetworkCommissioningWiFiDriver.cpp:135-167",
       "kind": "ambiguous",
       "candidates": 11
@@ -877,285 +877,231 @@
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 27,
+      "line": 28,
       "citation": "EvseCluster.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 29,
+      "line": 30,
       "citation": "Constants.h",
       "kind": "ambiguous",
       "candidates": 9
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 31,
+      "line": 32,
       "citation": "EvseDelegate.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 45,
+      "line": 48,
       "citation": "Constants.h",
       "kind": "ambiguous",
       "candidates": 9
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 68,
+      "line": 71,
       "citation": "EvseDelegate.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 82,
+      "line": 85,
       "citation": "EvseDelegate.cpp:1339-1354",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 106,
+      "line": 109,
       "citation": "EvseCluster.cpp:405-432",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 114,
+      "line": 117,
       "citation": "EvseDelegate.cpp:1286-1289",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 121,
+      "line": 124,
       "citation": "EvseDelegate.cpp:1747-1846",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 206,
+      "line": 215,
       "citation": "EvseDelegate.cpp:731-743",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 356,
+      "line": 365,
       "citation": "EvseCluster.cpp:261-289",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 469,
+      "line": 478,
       "citation": "EvseDelegate.cpp:1733-1738",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 494,
+      "line": 503,
       "citation": "EvseCluster.cpp:47-289",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 519,
+      "line": 528,
       "citation": "EvseDelegate.cpp:489-500",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 537,
+      "line": 546,
       "citation": "EvseDelegate.cpp:510-521",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 554,
+      "line": 563,
       "citation": "EvseDelegate.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 571,
-      "citation": "EvseDelegate.cpp:553-565",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 588,
+      "line": 604,
       "citation": "EvseDelegate.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 607,
+      "line": 624,
       "citation": "EvseCluster.cpp:135-143",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 608,
+      "line": 625,
       "citation": "EvseDelegate.cpp:1565-1571",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 631,
+      "line": 649,
       "citation": "EvseCluster.cpp:200-207",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 644,
+      "line": 662,
       "citation": "EvseCluster.cpp:209-216",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 666,
+      "line": 684,
       "citation": "EvseCluster.cpp:155-189",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 691,
+      "line": 709,
       "citation": "EvseDelegate.cpp:605-685",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 745,
-      "citation": "EvseDelegate.cpp:692-724",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 770,
+      "line": 790,
       "citation": "EvseDelegate.cpp:731-743",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 782,
+      "line": 802,
       "citation": "EvseDelegate.cpp:753-787",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 807,
+      "line": 827,
       "citation": "EvseDelegate.cpp:818-833",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 825,
-      "citation": "EvseDelegate.cpp:845-1214",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1110,
-      "citation": "EvseDelegate.cpp:164-348",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1225,
+      "line": 1290,
       "citation": "EvseCluster.cpp:466-470",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1226,
-      "citation": "EvseDelegate.cpp:41-63",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1245,
-      "citation": "EvseCluster.cpp:472-487",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1246,
-      "citation": "EvseDelegate.cpp:72-117",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1276,
-      "citation": "EvseCluster.cpp:489-501",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1277,
-      "citation": "EvseDelegate.cpp:125-157",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/energy/evse.go",
-      "line": 1298,
+      "line": 1387,
       "citation": "EvseCluster.cpp:503-507",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1299,
+      "line": 1388,
       "citation": "EvseDelegate.cpp:356-373",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1310,
+      "line": 1399,
       "citation": "EvseCluster.cpp:509-572",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1351,
+      "line": 1440,
       "citation": "EvseCluster.cpp:574-586",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1352,
+      "line": 1441,
       "citation": "EvseDelegate.cpp:378-399",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1378,
+      "line": 1467,
       "citation": "EvseDelegate.cpp:387-390",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1411,
+      "line": 1500,
       "citation": "EvseCluster.cpp:588-598",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1418,
+      "line": 1507,
       "citation": "EvseCluster.cpp:600-604",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1419,
+      "line": 1508,
       "citation": "EvseDelegate.cpp:429-454",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1429,
+      "line": 1518,
       "citation": "EvseCluster.cpp:351-377",
       "kind": "file not found"
     },
     {
       "file": "cluster/energy/evse.go",
-      "line": 1431,
+      "line": 1520,
       "citation": "EvseDelegate.cpp",
       "kind": "file not found"
     },
@@ -1185,14 +1131,14 @@
     },
     {
       "file": "cluster/jointfabric/datastore.go",
-      "line": 61,
+      "line": 63,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1078,
+      "line": 1049,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
@@ -1358,7 +1304,7 @@
     },
     {
       "file": "examples/reference-bridge/fleet_closure.go",
-      "line": 360,
+      "line": 361,
       "citation": "ClosureManager.cpp",
       "kind": "ambiguous",
       "candidates": 3
@@ -1831,25 +1777,25 @@
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1180,
+      "line": 1182,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1250,
+      "line": 1252,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1281,
+      "line": 1285,
       "citation": "chip.json",
       "kind": "file not found"
     },
     {
       "file": "script/citecheck/citecheck_test.go",
-      "line": 1284,
+      "line": 1288,
       "citation": "chip.json",
       "kind": "file not found"
     },
@@ -1994,7 +1940,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 422,
+      "line": 457,
       "citation": "CameraAVStreamManagementCluster.cpp:1763-1773",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2005,7 +1951,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 607,
+      "line": 645,
       "citation": "CameraAVStreamManagementCluster.cpp:1834-1838",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2060,7 +2006,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 67,
+      "line": 68,
       "citation": "push-av-stream-manager.cpp:530-562",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2071,7 +2017,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 558,
+      "line": 621,
       "citation": "push-av-stream-manager.cpp:474-528",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2082,7 +2028,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 670,
+      "line": 733,
       "citation": "push-av-stream-manager.cpp:397-434",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2093,7 +2039,7 @@
     {
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
-      "line": 746,
+      "line": 809,
       "citation": "push-av-stream-manager.cpp:436-472",
       "resolved": "examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2225,7 +2171,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 90,
+      "line": 93,
       "citation": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:485-525",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2236,7 +2182,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1091,
+      "line": 1140,
       "citation": "EnergyEvseDelegateImpl.cpp:1795-1796",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2278,83 +2224,6 @@
       "occurrences": 4
     },
     {
-      "file": "cluster/jointfabric/administrator.go",
-      "tree": "connectedhomeip",
-      "line": 383,
-      "citation": "JointFabricAdministrator.h:80",
-      "resolved": "src/app/server/JointFabricAdministrator.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "GetPeerJFAdminClusterEndpointId",
-      "nearest": 102,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/jointfabric/administrator.go",
-      "tree": "connectedhomeip",
-      "line": 465,
-      "citation": "joint-fabric-administrator-server.cpp:223-226",
-      "resolved": "src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "AddClusterSpecificFailure",
-      "nearest": 243,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/jointfabric/datastore.go",
-      "tree": "connectedhomeip",
-      "line": 67,
-      "citation": "JointFabricDatastore.cpp:243-245",
-      "resolved": "src/app/server/JointFabricDatastore.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "RefreshNode",
-      "nearest": 48,
-      "occurrences": 7
-    },
-    {
-      "file": "cluster/jointfabric/datastore.go",
-      "tree": "connectedhomeip",
-      "line": 105,
-      "citation": "JointFabricDatastore.h:46-62",
-      "resolved": "src/app/server/JointFabricDatastore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "NodeACLList",
-      "nearest": 537,
-      "occurrences": 0
-    },
-    {
-      "file": "cluster/jointfabric/datastore.go",
-      "tree": "connectedhomeip",
-      "line": 563,
-      "citation": "JointFabricDatastore.h:75-85",
-      "resolved": "src/app/server/JointFabricDatastore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "MarkEntryCommittedIfFound",
-      "nearest": 121,
-      "occurrences": 2
-    },
-    {
-      "file": "cluster/jointfabric/datastore.go",
-      "tree": "connectedhomeip",
-      "line": 576,
-      "citation": "JointFabricDatastore.h:129-150",
-      "resolved": "src/app/server/JointFabricDatastore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "GenericDatastoreNodeInformationEntry",
-      "nearest": 238,
-      "occurrences": 7
-    },
-    {
-      "file": "cluster/jointfabric/datastore.go",
-      "tree": "connectedhomeip",
-      "line": 942,
-      "citation": "JointFabricDatastore.h:323-338",
-      "resolved": "src/app/server/JointFabricDatastore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "OnFabricRemoved",
-      "nearest": 488,
-      "occurrences": 4
-    },
-    {
       "file": "cluster/jointfabric/datastore_rules_test.go",
       "tree": "connectedhomeip",
       "line": 54,
@@ -2364,17 +2233,6 @@
       "identifier": "RemoveKeySet",
       "nearest": 1921,
       "occurrences": 1
-    },
-    {
-      "file": "cluster/jointfabric/datastore_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 360,
-      "citation": "JointFabricDatastore.cpp:642-666",
-      "resolved": "src/app/server/JointFabricDatastore.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "CommitFailed",
-      "nearest": 495,
-      "occurrences": 4
     },
     {
       "file": "cluster/measurement/concentration_selection_test.go",
@@ -2434,7 +2292,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 63,
+      "line": 64,
       "citation": "camera-device.h:84-88",
       "resolved": "examples/camera-app/linux/include/camera-device.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2445,7 +2303,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 126,
+      "line": 127,
       "citation": "zone-manager.cpp:27",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2456,7 +2314,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 445,
+      "line": 457,
       "citation": "camera-app.cpp:77",
       "resolved": "examples/camera-app/camera-common/src/camera-app.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2467,7 +2325,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 842,
+      "line": 855,
       "citation": "webrtc-provider-manager.cpp:618-629",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2478,7 +2336,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1290,
+      "line": 1326,
       "citation": "zone-manager.cpp:230-289",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2489,7 +2347,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 1341,
+      "line": 1377,
       "citation": "zone-manager.cpp:169-228",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2522,7 +2380,7 @@
     {
       "file": "examples/reference-bridge/camera_webrtc.go",
       "tree": "connectedhomeip",
-      "line": 603,
+      "line": 591,
       "citation": "webrtc-provider-manager.cpp:502-517",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -2737,17 +2595,6 @@
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "ProvideOfferRequestArgs",
       "nearest": 94,
-      "occurrences": 2
-    },
-    {
-      "file": "script/clustergen/ports_jointfabric.go",
-      "tree": "connectedhomeip",
-      "line": 26,
-      "citation": "JointFabricDatastore.h:196-203",
-      "resolved": "src/app/server/JointFabricDatastore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "bindingEntries",
-      "nearest": 346,
       "occurrences": 2
     },
     {

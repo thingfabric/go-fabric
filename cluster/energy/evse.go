@@ -577,7 +577,7 @@ func (s *EvseServer) SetNominalMainsVoltage(ctx context.Context, mV int64) error
 	return nil
 }
 
-// SetCircuitCapacity is HwSetCircuitCapacity (EvseDelegate.cpp:703-732 at
+// SetCircuitCapacity is HwSetCircuitCapacity (EnergyEvseDelegateImpl.cpp:703-732 at
 // 043d5633). It limits both directions; until the user's limit was set,
 // UserMaximumChargeCurrent starts at the first capacity reported.
 //
@@ -760,7 +760,7 @@ func (s *EvseServer) SetHardwareState(ctx context.Context, next evse.StateEnum) 
 	return nil
 }
 
-// SetFault is HwSetFault (EvseDelegate.cpp:881-920 at 043d5633): the same
+// SetFault is HwSetFault (EnergyEvseDelegateImpl.cpp:881-920 at 043d5633): the same
 // fault again is FAILURE, a value outside the enum CONSTRAINT_ERROR;
 // otherwise Fault is emitted with the state before it, FaultState changes,
 // and the state machine enters or leaves Fault.
@@ -842,7 +842,7 @@ func (s *EvseServer) DiagnosticsComplete(ctx context.Context) error {
 	return nil
 }
 
-// --- the state machine (EvseDelegate.cpp:1036-1503 at 043d5633) -------------
+// --- the state machine (EnergyEvseDelegateImpl.cpp:1036-1503 at 043d5633) ---
 //
 // The line numbers of this part are 043d5633's.
 
@@ -1156,7 +1156,7 @@ func (s *EvseServer) recalculateSessionDurationLocked(ctx context.Context) {
 	s.forceLocked(ctx, evse.AttrSessionDuration, now-s.session.startTime)
 }
 
-// --- the enabled-until timer (EvseDelegate.cpp:261-498 at 043d5633) -------
+// --- the enabled-until timer (EnergyEvseDelegateImpl.cpp:261-498 at 043d5633) -------
 
 // scheduleEnabledCheckLocked is ScheduleCheckOnEnabledTimeout (:389-467 at
 // 043d5633): a timer to the earliest enabled-until time of the supply
@@ -1288,7 +1288,7 @@ func (s *EvseServer) stopEnabledTimerLocked() {
 // --- commands ---------------------------------------------------------------
 
 // disable is HandleDisable (EvseCluster.cpp:466-470) over Disable
-// (EvseDelegate.cpp:45-117 at 043d5633).
+// (EnergyEvseDelegateImpl.cpp:45-117 at 043d5633).
 func (s *EvseServer) disable(ctx context.Context, _ any) (any, error) {
 	s.lock(ctx)
 	defer s.unlock(ctx)
@@ -1326,8 +1326,8 @@ func (s *EvseServer) disableLocked(ctx context.Context) error {
 	return nil
 }
 
-// enableCharging is HandleEnableCharging (EvseCluster.cpp:473-496 at
-// 043d5633) over EnableCharging (EvseDelegate.cpp:126-196 at 043d5633): a
+// enableCharging is HandleEnableCharging (EnergyEvseCluster.cpp:473-496 at
+// 043d5633) over EnableCharging (EnergyEvseDelegateImpl.cpp:126-196 at 043d5633): a
 // faulted EVSE and one in diagnostics answer FAILURE and take nothing of
 // the command. EnableDischarging alike.
 func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error) {
@@ -1359,7 +1359,7 @@ func (s *EvseServer) enableCharging(ctx context.Context, fields any) (any, error
 }
 
 // enableDischarging is HandleEnableDischarging over EnableDischarging
-// (EvseDelegate.cpp:204-254 at 043d5633).
+// (EnergyEvseDelegateImpl.cpp:204-254 at 043d5633).
 func (s *EvseServer) enableDischarging(ctx context.Context, fields any) (any, error) {
 	r, err := energyRequest[evse.EnableDischargingRequest]("EnableDischarging", fields)
 	if err != nil {

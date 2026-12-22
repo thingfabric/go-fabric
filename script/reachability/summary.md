@@ -1,22 +1,22 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12307 across 328 test packages, and 416 package initializers.
+Entry points: 12383 across 328 test packages, and 416 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29579 |
-| Reached by a test | 22749 |
-| Whitelisted | 6811 |
-| **Unreached** | **19** |
+| Total exported | 29639 |
+| Reached by a test | 22755 |
+| Whitelisted | 6866 |
+| **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
-| cluster/jointfabric | 4 | 0 | 0 |
+| cluster/jointfabric | 3 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
@@ -36,10 +36,9 @@ Entry points: 12307 across 328 test packages, and 416 package initializers.
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 735 |
-| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1058 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 668 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 769 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 675 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
@@ -55,7 +54,7 @@ Entry points: 12307 across 328 test packages, and 416 package initializers.
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
-| cluster/jointfabric | 4 | 0 | 0 |
+| cluster/jointfabric | 3 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |

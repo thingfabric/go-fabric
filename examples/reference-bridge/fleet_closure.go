@@ -356,7 +356,7 @@ const (
 // closure-app panels — PS, LT, UT, LM, SP, RO; Resolution 1 %, StepValue
 // 10 %, 0 to 360 degrees about a centred vertical axis with a
 // top-inside overflow, as its second panel at 043d5633
-// (ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
+// (examples/closure-app/linux/ClosureManager.cpp:110-126, :235-241), latching and unlatching remotely; it starts fully
 // closed (100.00 %), latched, speed Auto, with a null target
 // (ClosureDimensionEndpoint.cpp Init :50-71, ClosureManager.cpp
 // SetClosurePanelInitialState :169-207). A command unlatches first when

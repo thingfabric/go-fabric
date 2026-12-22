@@ -17,8 +17,8 @@ import (
 // TestAmbientContextMatterClose: the bridge's MatterClose cancels the
 // hold-time timer, so no AmbientContextDetectEnded is emitted after the
 // server left the topology, and forgets what was detected: a server that
-// comes back starts without it, with its settings, and detects anew, as
-// connectedhomeip's after a Shutdown
+// comes back starts without it, with its settings, and detects anew.
+// connectedhomeip's does so after a Shutdown
 // (AmbientContextSensingCluster.cpp:91-118 at 043d5633; W3-club2-02).
 func TestAmbientContextMatterClose(t *testing.T) {
 	t.Parallel()

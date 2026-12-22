@@ -113,9 +113,10 @@ func (c *demoCamera) endCoveredSessions(ctx context.Context, modes camPrivacy) {
 }
 
 // syncFrameRate sets CurrentFrameRate to the highest rate of the running
-// streams, 0 without one (camera-device.cpp:2023-2038 at 043d5633). An
-// allocated stream runs, at the camera-app's 30 frames per second within the
-// stream's own bounds (:2087-2088).
+// streams, 0 without one, as UpdateCurrentVideoFrameRate
+// (camera-device.cpp:2023-2038 at 043d5633). An allocated stream runs, at
+// the camera-app's 30 frames per second within the stream's own bounds
+// (:2087-2088).
 func (c *demoCamera) syncFrameRate(ctx context.Context) {
 	c.frameRate.Lock()
 	defer c.frameRate.Unlock()
