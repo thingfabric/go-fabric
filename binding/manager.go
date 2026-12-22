@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -17,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // Kind is what a binding entry resolved to — matter.js BindingResolution's
@@ -179,15 +181,17 @@ type pendingEntry struct {
 // entry, is the manager's registered: matter.js keeps it at the time of
 // the call, not at the time of the resolution.
 type record struct {
-	pending     map[string]*pendingEntry
-	established map[string]Resolution
+	pending map[string]*pendingEntry
+	// established iterates in the order the entries were established, as
+	// matter.js's Map does.
+	established ordered.Map[string, Resolution]
 	// dormant are the entries that resolve once something observes
 	// established.
 	dormant map[string]*item
 }
 
 func (r *record) empty() bool {
-	return len(r.pending) == 0 && len(r.established) == 0 && len(r.dormant) == 0
+	return len(r.pending) == 0 && r.established.Len() == 0 && len(r.dormant) == 0
 }
 
 // createdPeer is a peer the manager created for a client entry. The
@@ -492,7 +496,7 @@ func (m *Manager) known(source datatype.EndpointNumber, key string) bool {
 		return false
 	}
 	_, p := r.pending[key]
-	_, e := r.established[key]
+	e := r.established.Has(key)
 	_, d := r.dormant[key]
 	return p || e || d
 }
@@ -576,10 +580,11 @@ func (m *Manager) Established() []Resolution {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
 	var out []Resolution
-	for _, ep := range sortedKeys(m.records) {
+	for _, ep := range slices.Sorted(maps.Keys(m.records)) {
 		rec := m.records[ep]
-		for _, k := range sortedKeys(rec.established) {
-			out = append(out, rec.established[k])
+		for _, k := range slices.Sorted(rec.established.Keys()) {
+			res, _ := rec.established.Get(k)
+			out = append(out, res)
 		}
 	}
 	return out
@@ -624,7 +629,7 @@ func (m *Manager) Close() {
 	// The disposal is the last work: post refuses everything from here on.
 	m.queue = append(m.queue, func() {
 		m.stateMu.Lock()
-		eps := sortedKeys(m.records)
+		eps := slices.Sorted(maps.Keys(m.records))
 		m.stateMu.Unlock()
 		for _, ep := range eps {
 			m.disposeServer(ep)
@@ -642,13 +647,4 @@ func (m *Manager) Close() {
 	m.startWorker() // the disposal runs on the worker, started or not
 	m.signal()
 	m.wg.Wait()
-}
-
-func sortedKeys[K ~uint8 | ~uint16 | ~string, V any](mp map[K]V) []K {
-	out := make([]K, 0, len(mp))
-	for k := range mp {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }

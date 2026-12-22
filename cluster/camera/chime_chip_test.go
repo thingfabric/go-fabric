@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 // mockChime is MockChimeDelegate (:40-81): two sounds, a recorded play and
@@ -287,6 +288,51 @@ func TestChimePlayRules(t *testing.T) {
 	m.playErr = errors.New("speaker gone")
 	if got := statusOf(playChime(c, nil)); got != contract.StatusFailure || len(em.events) != 2 {
 		t.Fatalf("a refused play: %s, %d events", got, len(em.events))
+	}
+}
+
+// TestChimeRefusesTheHeldSoundOnceItIsGone writes the SelectedChime the
+// server holds after its sound was removed: the check comes before the
+// comparison with the held value (ChimeCluster.cpp:218-219), so the write is
+// NOT_FOUND and the value stays.
+func TestChimeRefusesTheHeldSoundOnceItIsGone(t *testing.T) {
+	m := newMockChime()
+	c := newChime(t, m, func(cfg *camera.ChimeConfig) { cfg.SelectedChime = 2 })
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2)); err != nil {
+		t.Fatalf("the held sound while installed: %v", err)
+	}
+	m.mu.Lock()
+	m.sounds = m.sounds[:1]
+	m.mu.Unlock()
+	_, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(2))
+	if got := statusOf(err); got != contract.StatusNotFound {
+		t.Fatalf("the held sound once removed: %s, want NOT_FOUND", got)
+	}
+	if got := c.SelectedChime(); got != 2 {
+		t.Fatalf("SelectedChime %d after the refused write", got)
+	}
+}
+
+// TestChimeAccessorsAreTheAttributes holds SelectedChime and Enabled to
+// the served attributes, after a write, a set and a refused set.
+func TestChimeAccessorsAreTheAttributes(t *testing.T) {
+	c := newChime(t, newMockChime())
+	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
+	if _, err := c.MatterWrite(ctx, chimedef.AttrSelectedChime, uint64(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetAttributes(ctx, specbase.Values{chimedef.AttrSelectedChime: uint8(2), chimedef.AttrEnabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	if s, on := readChime[uint8](t, c, chimedef.AttrSelectedChime), readChime[bool](t, c, chimedef.AttrEnabled); s != c.SelectedChime() || on != c.Enabled() || s != 2 || on {
+		t.Fatalf("attributes %d/%v, accessors %d/%v", s, on, c.SelectedChime(), c.Enabled())
+	}
+	if err := c.SetAttributes(ctx, specbase.Values{chimedef.AttrEnabled: true, chimedef.AttrSelectedChime: uint8(9)}); err == nil {
+		t.Fatal("a sound that is not installed was set")
+	}
+	if c.SelectedChime() != 2 || c.Enabled() {
+		t.Fatalf("a refused set moved the state: %d, %v", c.SelectedChime(), c.Enabled())
 	}
 }
 

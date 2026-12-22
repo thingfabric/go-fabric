@@ -101,6 +101,7 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 			}
 			return 0, false
 		},
+		SessionActivity: c.sessionActivity,
 		AllowTestImages: o.AllowTestImages, AllowLocalImages: o.AllowLocalImages, UpdateCheck: o.UpdateCheck,
 		AnnounceAsDefaultProvider: o.AnnounceAsDefaultProvider, AnnouncementInterval: o.AnnouncementInterval,
 		MaxBDXBlockSize: o.MaxBDXBlockSize, BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay, ApplyDelay: o.ApplyDelay,
@@ -125,6 +126,17 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 	mgr.SetBDX(provider.bdx)
 	mgr.SetProvider(c.fabric.RootNodeID, OTAProviderEndpoint)
 	return nil
+}
+
+// sessionActivity is when the peer last sent on the session of the id;
+// false for one the stack no longer holds or has heard nothing on.
+func (c *Controller) sessionActivity(id datatype.SessionID) (time.Time, bool) {
+	s := c.mgr.Session(id)
+	if s == nil {
+		return time.Time{}, false
+	}
+	at := s.ActiveTimestamp()
+	return at, !at.IsZero()
 }
 
 // startOTA retires a former own node, seeds the address NodeDeleted gets

@@ -21,17 +21,12 @@ import (
 
 // Everything in this file runs on the worker goroutine.
 
-// record returns (creating) the record of a source endpoint — matter.js
-// #record (BindingManager.ts:109-117).
-func (m *Manager) record(source datatype.EndpointNumber) *record {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
+// recordLocked returns (creating) the record of a source endpoint —
+// matter.js #record (BindingManager.ts:109-117). Called with stateMu held.
+func (m *Manager) recordLocked(source datatype.EndpointNumber) *record {
 	rec := m.records[source]
 	if rec == nil {
-		rec = &record{
-			pending: map[string]*pendingEntry{}, established: map[string]Resolution{},
-			dormant: map[string]*item{},
-		}
+		rec = &record{pending: map[string]*pendingEntry{}, dormant: map[string]*item{}}
 		m.records[source] = rec
 	}
 	return rec
@@ -199,8 +194,8 @@ func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
 		return false
 	}
-	rec := m.record(it.source)
 	m.stateMu.Lock()
+	rec := m.recordLocked(it.source)
 	_, known := rec.dormant[it.key]
 	rec.dormant[it.key] = it
 	m.stateMu.Unlock()
@@ -211,8 +206,10 @@ func (m *Manager) parkUnlessListened(it *item) bool {
 }
 
 // wakeAll resolves every dormant entry once something observes
-// established — matter.js #wake (BindingManager.ts:410-422), for every
-// record.
+// established, in the order they were registered. matter.js wakes the
+// record whose event got its observer, its entries started together
+// (#wake, BindingManager.ts:410-422); here one observer hears every
+// record, one entry after the other.
 func (m *Manager) wakeAll() {
 	m.stateMu.Lock()
 	var items []*item
@@ -295,12 +292,8 @@ func (m *Manager) isRegisteredGroup(it *item) bool {
 	}
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
-	if rec := m.records[it.source]; rec != nil {
-		if _, est := rec.established[it.key]; est {
-			return false
-		}
-	}
-	return true
+	rec := m.records[it.source]
+	return rec == nil || !rec.established.Has(it.key)
 }
 
 // recheckGroups resolves the registered group entries of a fabric whose
@@ -358,8 +351,8 @@ func (m *Manager) establishClientKind(it *item, res Resolution) {
 
 	pe := &pendingEntry{peer: p}
 	online := func() { m.post(func() { m.onClientOnline(it, res, pe) }) }
-	rec := m.record(it.source)
 	m.stateMu.Lock()
+	rec := m.recordLocked(it.source)
 	prev := rec.pending[it.key]
 	rec.pending[it.key] = pe
 	m.stateMu.Unlock()
@@ -411,9 +404,9 @@ func (m *Manager) emitEstablished(it *item, res Resolution) {
 	if m.parkUnlessListened(it) {
 		return
 	}
-	rec := m.record(it.source)
 	m.stateMu.Lock()
-	rec.established[it.key] = res
+	rec := m.recordLocked(it.source)
+	rec.established.Set(it.key, res)
 	m.stateMu.Unlock()
 	m.log.Debug("binding.established", append([]any{slog.String("reason", reasonEstablished), slog.String("kind", res.Kind.String())}, m.entryAttrs(it)...)...)
 	m.mu.Lock()
@@ -433,12 +426,11 @@ func (m *Manager) dropEstablished(source datatype.EndpointNumber, key string) {
 		m.stateMu.Unlock()
 		return
 	}
-	res, ok := rec.established[key]
+	res, ok := rec.established.Delete(key)
 	if !ok {
 		m.stateMu.Unlock()
 		return
 	}
-	delete(rec.established, key)
 	m.forgetIfEmptyLocked(source)
 	m.stateMu.Unlock()
 	m.emitRemoved(res, slog.LevelWarn)
@@ -469,8 +461,9 @@ func (m *Manager) call(h *handler, res Resolution, reason string, it *item, leve
 }
 
 // disposeServer forgets a source endpoint's entries and emits removed for
-// each established one — matter.js disposeServer (BindingManager.ts:
-// 191-228), whose handler failures log as errors.
+// each established one, in the order they were established — matter.js
+// disposeServer (BindingManager.ts:191-228), whose handler failures log as
+// errors.
 func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 	m.stateMu.Lock()
 	rec := m.records[source]
@@ -479,10 +472,7 @@ func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 		return
 	}
 	delete(m.records, source)
-	var snapshot []Resolution
-	for _, k := range sortedKeys(rec.established) {
-		snapshot = append(snapshot, rec.established[k])
-	}
+	snapshot := slices.Collect(rec.established.Values())
 	pendings := make([]*pendingEntry, 0, len(rec.pending))
 	for _, pe := range rec.pending {
 		pendings = append(pendings, pe)
@@ -560,7 +550,7 @@ func (m *Manager) releaseUnbound() {
 		for _, pe := range rec.pending {
 			inUse[pe.peer] = true
 		}
-		for _, res := range rec.established {
+		for res := range rec.established.Values() {
 			if res.Peer != nil {
 				inUse[res.Peer] = true
 			}

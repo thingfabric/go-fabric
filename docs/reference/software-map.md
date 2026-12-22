@@ -111,7 +111,7 @@ flowchart TD
   L3["model-and-protocol (168)"]
   L2["security-and-storage (21)"]
   L1["transport (9)"]
-  L0["foundation (27)"]
+  L0["foundation (28)"]
   L8 -->|7| L7
   L8 -->|33| L6
   L8 -->|10| L5
@@ -137,14 +137,14 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|282| L3
+  L4 -->|284| L3
   L4 -->|14| L2
-  L4 -->|119| L0
+  L4 -->|121| L0
   L3 -->|22| L2
   L3 -->|13| L1
   L3 -->|460| L0
   L2 -->|7| L1
-  L2 -->|34| L0
+  L2 -->|36| L0
   L1 -->|11| L0
 ```
 
@@ -535,7 +535,7 @@ flowchart TD
 
 ### foundation
 
-27 packages.
+28 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -554,6 +554,7 @@ flowchart TD
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
 | `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at effbe2151). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |
+| `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
 | `internal/pairsignal` | Package pairsignal carries the device side's diagnostic signals from where they happen — the bridge's PASE responder and invoke path, the root's GeneralCommissioning fail-safe, the Wi-Fi NetworkCommissioning server, the CASE responder, the subscription reporter, the fabric teardown and the operational advertisement — to the node's diagnostic recorders: the pairing recorder (node/diagreport.go) and the reachability recorder (node/diagreport\_reach.go), which share one sink — and the OTA signals of both roles (cluster/core's provider and requestor, the controller's update manager) to the ota recorders (internal/diagrecord/ota.go). |
 | `internal/portbind` | Package portbind classifies a listen error for the UDP/TCP port pair the bridge and the controller bind: \[Taken\] reports whether the TCP listener failed because its port cannot be bound while another port might be, the condition on which an auto-assigned pair is bound again (bridge openTransports, controller bindTransports). |
 | `internal/serialqueue` | Package serialqueue is the serial callback goroutine of the facade's \`…Async\` callbacks: a device's (device) and the node's own (node's OnDiagnosticEventAsync). |

@@ -12555,13 +12555,6 @@
     "source": "matter.js",
     "file": "packages/node/src/behaviors/operational-state/OperationalStateServer.ts",
     "windows": "db7c41d7995ced81"
-   },
-   {
-    "hash": "eefb77e999aef295",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/operational-state/OperationalStateServer.ts",
-    "windows": "db7c41d7995ced81"
    }
   ],
   "cluster/opstate/typed.go": [

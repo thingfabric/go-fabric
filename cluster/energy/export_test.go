@@ -10,5 +10,5 @@ import "context"
 func HeldTimerContexts(s *DeviceEnergyManagementServer) (powerAdjust, pause context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.powerAdjustCtx, s.pauseCtx
+	return s.powerAdjustTimer.ctx, s.pauseTimer.ctx
 }

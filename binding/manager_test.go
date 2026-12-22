@@ -424,3 +424,34 @@ func sourcedBinding() *mattercore.Binding {
 	b.SetFabricSource(endpointtest.EveryFabric)
 	return b
 }
+
+// TestDetachRemovesInTheOrderOfEstablishment: removed is emitted for a
+// disposed server's entries in the order they were established, as matter.js
+// iterates its Map (disposeServer, BindingManager.ts:194, :218-227 at
+// effbe2151), not in the order of their keys.
+func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.topo.servers[3] = []datatype.ClusterID{0x0006}
+	h.listen()
+	want := make([]string, 0, 3)
+	for _, ep := range []uint16{3, 1, 2} {
+		e := bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: new(datatype.EndpointNumber(ep))}
+		h.m.Register(1, e)
+		want = append(want, mattercore.BindingKey(e))
+	}
+	h.flush()
+	if got := h.takeEstablished(); len(got) != len(want) {
+		t.Fatalf("established %+v", got)
+	}
+	h.m.Detach(1)
+	h.flush()
+	removed := h.takeRemoved()
+	got := make([]string, 0, len(removed))
+	for _, r := range removed {
+		got = append(got, mattercore.BindingKey(r.Entry))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("removed %v, want %v", got, want)
+	}
+}

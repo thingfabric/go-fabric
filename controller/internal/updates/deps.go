@@ -45,9 +45,9 @@ type deps interface {
 	announceProvider(ctx context.Context, a *announcements, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
 	// transferOf is the node's running "ota" transfer on r, nil without.
 	transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
-	// admissionOf is the node's running "ota" transfer for the admission
-	// of a query, nil without.
-	admissionOf(p exchange.PeerAddress) admissionTransfer
+	// admissionOf is the node's running "ota" transfer on r for the
+	// admission of a query, nil without. It runs with m.mu held.
+	admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer
 	// disablePeer disables the node for the "ota" scope and closes its
 	// transfer.
 	disablePeer(p exchange.PeerAddress) error
@@ -82,11 +82,19 @@ func (d liveDeps) announceProvider(ctx context.Context, a *announcements, p exch
 }
 
 func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
-	return responderSession(p, r)
+	s := responderSession(p, r)
+	if s == nil {
+		return nil // no typed nil in the interface
+	}
+	return s
 }
 
-func (d liveDeps) admissionOf(p exchange.PeerAddress) admissionTransfer {
-	return d.m.responderAdmission(p)
+func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
+	s := responderSession(p, r)
+	if s == nil {
+		return nil // no typed nil in the interface
+	}
+	return s
 }
 
 func (d liveDeps) disablePeer(p exchange.PeerAddress) error { return d.m.responderDisable(p) }

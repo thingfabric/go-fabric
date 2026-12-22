@@ -998,8 +998,30 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 		// attemptEnded ends the attempt before the query, outside the
 		// manager, so only its transfer is left.
 		attemptEnded bool
-		want         outcome
+		// sessions, when set, is how much later than the transfer's last
+		// block the peer last sent on the transfer's and on the query's
+		// session.
+		sessions *[2]time.Duration
+		want     outcome
 	}{
+		{
+			// The controller knows both sessions: the transfer's last
+			// block says nothing then.
+			what: "answers busy while the transfer's session was active after the session of the query, whatever its last block",
+			transfer: func(now time.Time) *restartedTransfer {
+				return &restartedTransfer{id: query + 1, at: now.Add(-time.Minute)}
+			},
+			sessions: &[2]time.Duration{time.Minute, time.Second},
+			want:     running,
+		},
+		{
+			what: "cancels the transfer whose session was active before the session of the query, whatever its last block",
+			transfer: func(now time.Time) *restartedTransfer {
+				return &restartedTransfer{id: query + 1, at: now}
+			},
+			sessions: &[2]time.Duration{time.Second, time.Minute},
+			want:     outcome{admitted: true, ended: true, suppressedStartUp: true, cancels: 1},
+		},
 		{
 			what: "ends a stale attempt, resets its update and cancels its BDX transfer, also when it looks newer", stale: true,
 			transfer: func(now time.Time) *restartedTransfer {
@@ -1088,6 +1110,17 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 					return nil
 				}
 				return *transfer
+			}
+			if tc.sessions != nil {
+				start := transfer.at
+				r.m.mu.Lock()
+				r.m.cfg.SessionActivity = func(id datatype.SessionID) (time.Time, bool) {
+					if id == query {
+						return start.Add(tc.sessions[1]), true
+					}
+					return start.Add(tc.sessions[0]), id == query+1
+				}
+				r.m.mu.Unlock()
 			}
 			var got outcome
 			r.m.seams().disableTransfer = func(exchange.PeerAddress) error {

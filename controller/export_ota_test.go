@@ -5,11 +5,13 @@ package controller
 
 import (
 	"context"
+	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/internal/updates"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ArmerObserver is the reboot armer's test seam (armerObserver, ota.go).
@@ -17,6 +19,11 @@ type ArmerObserver = armerObserver
 
 // ObserveArmer installs o on c's reboot armer.
 func ObserveArmer(c *Controller, o *ArmerObserver) { c.armerObs.Store(o) }
+
+// SessionActivity is what c gives its update manager as a session's activity.
+func SessionActivity(c *Controller, id datatype.SessionID) (time.Time, bool) {
+	return c.sessionActivity(id)
+}
 
 // Armer is c's reboot armer; nil without a provider.
 func Armer(c *Controller) *peer.RebootResubscribeArmer { return c.armer }

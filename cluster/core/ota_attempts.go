@@ -260,8 +260,10 @@ type OTAUpdateAttempts struct {
 	clock    clock.Clock
 	attempts []*OTAUpdateAttempt
 	// ended are the attempts a rule ended (EndAttempt) that the owner
-	// has not taken yet (TakeEnded).
-	ended []*OTAUpdateAttempt
+	// has not taken yet (TakeEnded); none are kept with keepsNone, for an
+	// owner without a queue to reset.
+	ended     []*OTAUpdateAttempt
+	keepsNone bool
 }
 
 // OTAUpdateAttemptsConfig is an [OTAUpdateAttempts] set's configuration.
@@ -405,7 +407,9 @@ func (s *OTAUpdateAttempts) EndAttempt(a *OTAUpdateAttempt) {
 		return
 	}
 	a.end()
-	s.ended = append(s.ended, a)
+	if !s.keepsNone {
+		s.ended = append(s.ended, a)
+	}
 }
 
 // TakeEnded returns the attempts the rules ended since the last call, in
