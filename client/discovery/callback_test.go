@@ -5,6 +5,9 @@ package discovery_test
 
 import (
 	"context"
+	"fmt"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -186,6 +189,62 @@ func TestCloseDuringTheAssociatedNames(t *testing.T) {
 			l.t.Fatal(err)
 		}
 		wantPackets(l.t, "after Close", l.take())
+	})
+}
+
+// TestPacketsWaitForASlowCallback: while a callback takes its time, the
+// cache takes one packet in and leaves the next ones to the connection, so
+// a flood does not pile up callbacks and queries.
+func TestPacketsWaitForASlowCallback(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		l.receive(srv(chInstA, chHostA))
+		release := make(chan struct{})
+		go l.names.Watch([]string{chType}, func(discovery.NameState) { <-release })
+		synctest.Wait()
+		var taken atomic.Int32
+		sent := background(func() bool {
+			for i := range 5 {
+				l.out <- response(t, txt(chInstB, fmt.Sprintf(`"D=%d"`, i)))
+				taken.Add(1)
+			}
+			return true
+		})
+		synctest.Wait()
+		if got := taken.Load(); got != 1 || !l.names.Has(chInstB) {
+			t.Errorf("%d packets taken behind the callback, want 1", got)
+		}
+		close(release)
+		sent()
+	})
+}
+
+// TestConnectingAsksAtOnce: an attempt on an unreachable service has asked
+// for it when Connecting returns, so an answer that comes at once ends the
+// resolution.
+func TestConnectingAsksAtOnce(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		svc := l.names.Service(chCFID, chNode)
+		defer svc.Close()
+		st, q := svc.Status(), svc.Name().QName()
+		settle := st.Connecting()
+		wantEqual(t, "when Connecting returned", l.takeEvents(), []string{"send"})
+		l.out <- response(t, srv(q, chHostA), aaaa(chHostA, "fd00::1"))
+		synctest.Wait()
+		if !st.Reachable() || st.IsResolving() {
+			t.Fatalf("reachable %v, resolving %v after the answer", st.Reachable(), st.IsResolving())
+		}
+		settle(false, errLinkDown)
+		settle(true, nil)
+		if st.Reachable() || st.IsConnecting() {
+			t.Fatal("the second outcome of the attempt counted")
+		}
+		if log := l.log.String(); !strings.Contains(log, "status.connection_error") || !strings.Contains(log, errLinkDown.Error()) {
+			t.Fatalf("log = %q", log)
+		}
 	})
 }
 

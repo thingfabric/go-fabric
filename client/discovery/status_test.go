@@ -5,6 +5,7 @@ package discovery
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -44,8 +45,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if st.IsResolving() || st.IsConnecting() || !st.ConnectionInitiatedAt().IsZero() {
 		t.Fatal("idle status is busy")
 	}
-	result := make(chan bool, 1)
-	st.Connecting(result)
+	settle := st.Connecting()
 	if !st.IsConnecting() || !st.IsResolving() || !st.ConnectionInitiatedAt().Equal(clk.Now()) {
 		t.Fatalf("connecting %v resolving %v at %v", st.IsConnecting(), st.IsResolving(), st.ConnectionInitiatedAt())
 	}
@@ -55,7 +55,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	if !st.Reachable() || !st.IsConnecting() {
 		t.Fatalf("reachable %v connecting %v", st.Reachable(), st.IsConnecting())
 	}
-	result <- true
+	settle(true, nil)
 	eventually(t, "the attempt to settle", func() bool { return !st.IsConnecting() })
 	if !st.Reachable() || !st.ConnectionInitiatedAt().IsZero() {
 		t.Fatal("a successful attempt left the service unreachable or connecting")
@@ -78,28 +78,25 @@ func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(true)
-	failed := make(chan bool, 1)
-	st.Connecting(failed)
+	failed := st.Connecting()
 	if st.IsResolving() {
 		t.Fatal("resolving a reachable service")
 	}
-	failed <- false
+	failed(false, nil)
 	eventually(t, "the failed attempt", func() bool { return !st.Reachable() && !st.IsConnecting() })
-	rejected := make(chan bool)
-	st.Connecting(rejected)
+	rejected := st.Connecting()
 	if !st.IsResolving() {
 		t.Fatal("an attempt on an unreachable service does not resolve")
 	}
-	close(rejected)
+	rejected(false, errors.New("no route"))
 	eventually(t, "the rejected attempt", func() bool { return !st.IsConnecting() })
 	if !st.IsResolving() || st.Reachable() {
 		t.Fatal("the resolution stopped although the service is unreachable")
 	}
 	st.SetReachable(true)
 	eventually(t, "the resolution to stop", func() bool { return !st.IsResolving() })
-	pending := make(chan bool)
 	st.SetReachable(false)
-	st.Connecting(pending)
+	st.Connecting()
 	svc.Close()
 	if st.IsResolving() {
 		t.Fatal("Close left the resolution running")

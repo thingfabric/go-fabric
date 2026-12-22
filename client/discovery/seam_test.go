@@ -26,9 +26,9 @@ func inTurn(t *testing.T, n *Names, fn func()) {
 	}
 }
 
-// settled waits until the turns begun so far have ended; on a closed cache
-// they have.
-func settled(n *Names) { n.turn(func() {}) }
+// settled waits until the turns begun so far have ended and what they send
+// and tell has been handed out; on a closed cache they have.
+func settled(n *Names) { n.caughtUp() }
 
 // receiveNow processes one response as the cache's reader does; a closed
 // cache takes none.

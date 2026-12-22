@@ -179,10 +179,10 @@ type Names struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	// streams counts the reader and the AddressChanges goroutines of every
-	// service; Close waits for them. Added to in a turn only, the reader
-	// before the cache is shared.
-	streams sync.WaitGroup
+	// workers counts the reader, the AddressChanges goroutines of every
+	// service and the resolutions of their statuses; Close waits for them.
+	// Added to in a turn only, the reader before the cache is shared.
+	workers sync.WaitGroup
 
 	// done is closed when the cache has closed; what waits on the cache
 	// selects on it.
@@ -287,7 +287,7 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 	n.solicitor = newSolicitor(n)
 	n.armPrune()
 	if conn != nil {
-		n.streams.Go(n.receive)
+		n.workers.Go(n.receive)
 	}
 	return n
 }
@@ -304,7 +304,10 @@ func interfaceNameOf(index int) string {
 }
 
 // receive takes in the connection's responses, each in a turn of its own,
-// until the connection delivers no more or the cache closes.
+// until the connection delivers no more or the cache closes. It takes the
+// next one only when all that is due after the last is handed out: whoever
+// floods the link does not fill the outbox while a callback or a send takes
+// its time.
 func (n *Names) receive() {
 	responses := n.conn.Responses()
 	for {
@@ -314,6 +317,7 @@ func (n *Names) receive() {
 				return
 			}
 			n.turn(func() { n.handleMessage(r) })
+			n.caughtUp()
 		case <-n.done:
 			return
 		}
@@ -328,7 +332,7 @@ func (n *Names) Close() error {
 		if delivering := n.shutdown(); delivering != nil {
 			<-delivering
 		}
-		n.streams.Wait()
+		n.workers.Wait()
 		if n.conn != nil {
 			_ = n.conn.Close()
 		}

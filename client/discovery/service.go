@@ -326,17 +326,17 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		}
 		obs = s.onChanged(signal)
 		s.streams.Add(1)
-		s.names.streams.Add(1)
+		s.names.workers.Add(1)
 	})
 	if obs == nil {
 		close(out)
 		return out
 	}
 	go func() {
-		defer s.names.streams.Done()
+		defer s.names.workers.Done()
 		defer s.streams.Done()
 		defer close(out)
-		defer s.names.turn(func() { s.offChanged(obs) })
+		defer s.forget(obs)
 		var known []netip.AddrPort
 		for {
 			// Clear the dirty flag before reading the set.
@@ -388,6 +388,14 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		}
 	}()
 	return out
+}
+
+// forget removes an observer of the service's changes. It takes the lock.
+func (s *Service) forget(o *changeObserver) {
+	if s.names.open() {
+		s.offChanged(o)
+		s.names.mu.Unlock()
+	}
 }
 
 // streamed is the addresses an AddressChanges stream compares with what it

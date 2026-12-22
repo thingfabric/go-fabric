@@ -138,6 +138,20 @@ func (n *Names) handOut(out func()) {
 	out()
 }
 
+// caughtUp waits until what the turns so far put in the outbox has been
+// handed out, or the cache closes. Not for a call a callback may make: it
+// would wait for itself.
+func (n *Names) caughtUp() {
+	reached := make(chan struct{})
+	if !n.turn(func() { n.send(func() { close(reached) }) }) {
+		return
+	}
+	select {
+	case <-reached:
+	case <-n.done:
+	}
+}
+
 // timer is one armed timer of the cache. Firing is a turn of its own,
 // which does nothing once the timer was stopped, also when it had fired by
 // then and waited for the lock.
