@@ -58,6 +58,7 @@ type psFixture struct {
 	camera    map[uint16][]sessionPeer
 	requestor []wrdef.WebRTCSessionStruct
 	calls     []string
+	sent      []spec.Encodable
 	reports   []string
 	signals   []controller.CameraSignal
 	respond   func(command string) (any, error)
@@ -117,6 +118,7 @@ func psShown(fields spec.Encodable) string {
 func (f *psFixture) invokeProvider(_ context.Context, t target, command string, fields spec.Encodable) (any, error) {
 	f.mu.Lock()
 	f.calls = append(f.calls, fmt.Sprintf("%s:%d/%d:%s", command, t.nodeID, t.endpointID, psShown(fields)))
+	f.sent = append(f.sent, fields)
 	respond := f.respond
 	f.mu.Unlock()
 	if respond != nil {
