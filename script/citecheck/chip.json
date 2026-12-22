@@ -737,28 +737,6 @@
       "occurrences": 4
     },
     {
-      "file": "cluster/sensing/ambient_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 80,
-      "citation": "AmbientContextSensingCluster.cpp:578-584",
-      "resolved": "src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DetectEnded",
-      "nearest": 607,
-      "occurrences": 0
-    },
-    {
-      "file": "cluster/sensing/ambient_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 82,
-      "citation": "AmbientContextSensingCluster.cpp:827",
-      "resolved": "src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DetectStarted",
-      "nearest": 593,
-      "occurrences": 0
-    },
-    {
       "file": "cluster/servicearea/servicearea.go",
       "tree": "connectedhomeip",
       "line": 913,
@@ -1395,28 +1373,6 @@
       "identifier": "EndOfContainer",
       "nearest": 844,
       "occurrences": 5
-    },
-    {
-      "file": "wifi/wpasupplicant/driver.go",
-      "tree": "connectedhomeip",
-      "line": 650,
-      "citation": "ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:871-927",
-      "resolved": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "AddNetwork",
-      "nearest": 1072,
-      "occurrences": 2
-    },
-    {
-      "file": "wifi/wpasupplicant/driver.go",
-      "tree": "connectedhomeip",
-      "line": 671,
-      "citation": "ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-437",
-      "resolved": "src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DisconnectReason",
-      "nearest": 285,
-      "occurrences": 1
     }
   ]
 }

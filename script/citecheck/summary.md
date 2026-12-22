@@ -84,4 +84,4 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … ambiguous | 12 |
 | … line beyond end of file | 0 |
 | **Chip hard errors** | 23 |
-| **Chip drift** | 115 |
+| **Chip drift** | 111 |
