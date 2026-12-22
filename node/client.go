@@ -629,7 +629,7 @@ func (n *Node) observeTopology(inner func(context.Context) (*endpoint.Topology, 
 		// holds goes before the topology is served (fabric_state.go).
 		n.reconcileFabricState(ctx, t)
 		n.attachFailSafe(ctx, t)
-		n.attachTLS(t)
+		n.attachTLS(ctx, t)
 		n.attachNodeServices(t)
 		n.bindSync.mu.Lock()
 		n.bindSync.topo = t

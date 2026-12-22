@@ -164,7 +164,7 @@ type tlsAttacher interface {
 // the TLS endpoints, as the node keeps its transports for its return
 // ([Aggregator.Remove]); [Node.dropTLSShares] ends it. One that is back
 // without the cluster holds nothing.
-func (n *Node) attachTLS(t *endpoint.Topology) {
+func (n *Node) attachTLS(ctx context.Context, t *endpoint.Topology) {
 	certs, client := n.root.TLSCertificateManagement, n.root.TLSClientManagement
 	if certs == nil || client == nil {
 		return
@@ -182,7 +182,7 @@ func (n *Node) attachTLS(t *endpoint.Topology) {
 		}
 		if !attached {
 			// A refused save leaves the share, which the next assembly ends.
-			_ = client.HoldEndpoints(context.Background(), tlsHolder(ep), nil) // no request: the node assembles its topology
+			_ = client.HoldEndpoints(context.WithoutCancel(ctx), tlsHolder(ep), nil)
 		}
 	}
 }
