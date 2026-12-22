@@ -280,6 +280,23 @@ func deviceCertificateFindings(clk clock.Clock, dac, pai *attCert) []Finding {
 	return out
 }
 
+// parsePAA parses the root the store returned for paiAkid; one that does
+// not parse is not the peer's fault: a plain error (DAV:405). The CSA CD root
+// signs CD signers and no PAI: a store that holds it as a PAA is answered,
+// with an [Error], as one that holds no root for the PAI. matter.js has no
+// such check; connectedhomeip has it at this place, right after its lookup
+// (DefaultDeviceAttestationVerifier.cpp:625-630 at 043d5633, kPaaNotFound).
+func parsePAA(meta PAA, paiAkid []byte) (*attCert, error) {
+	paa, err := parseAttCert(meta.DER, kindPAA, false)
+	if err != nil {
+		return nil, fmt.Errorf("attestation: trust store PAA: %w", err)
+	}
+	if isCSACDRoot(paa.x509) {
+		return nil, fail(PaaNotTrusted, "PAA in the trust store is the root of the CD signers, which issues no PAI (authority key identifier "+hex.EncodeToString(paiAkid)+")")
+	}
+	return paa, nil
+}
+
 // checkChain is the store branch, DAV:367-499: the PAA, the chain, the
 // validity at the DAC's notBefore, the PAA vendor id, revocation. It
 // returns the PAA and whether the store holds it as not production.
@@ -293,6 +310,10 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 			return nil, false, fmt.Errorf("attestation: PAA lookup: %w", err)
 		}
 		return nil, false, fail(PaaNotTrusted, "PAA not found in trust store for authority key identifier "+hex.EncodeToString(paiAkid))
+	}
+	paa, err := parsePAA(meta, paiAkid)
+	if err != nil {
+		return nil, false, err
 	}
 	// A test root under a production policy (DAV:378-386).
 	if !meta.Production && !store.AcceptsTestCertificates() {
@@ -315,12 +336,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attCert, findings
 		}
 	}
 
-	// Step 3: the chain's signatures (DAV:403-438). A trust-store PAA that
-	// does not parse is not the peer's fault: a plain error (DAV:405).
-	paa, err := parseAttCert(meta.DER, kindPAA, false)
-	if err != nil {
-		return nil, false, fmt.Errorf("attestation: trust store PAA: %w", err)
-	}
+	// Step 3: the chain's signatures (DAV:403-438).
 	// The PAA key is read inside matter.js's try (DAV:407-414), so a key
 	// it cannot use fails the chain as the signature does. The key and the
 	// signature are EC P-256 or, with PQC Phase 1, ML-DSA (pqc.go).

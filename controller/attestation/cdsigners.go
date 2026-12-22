@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -73,6 +74,16 @@ func p256Point(b []byte) *ecdsa.PublicKey {
 		panic(err)
 	}
 	return k
+}
+
+// isCSACDRoot reports whether c is a certificate of the CSA CD root's key.
+// connectedhomeip compares the certificate's DER bytes
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:273-276
+// at 043d5633, IsCsaCdRootCert); the key also covers a certificate issued
+// anew for it (BD-chip-Attestation-CDRootIsNoPAA).
+func isCSACDRoot(c *x509.Certificate) bool {
+	key, ok := c.PublicKey.(*ecdsa.PublicKey)
+	return ok && key.Equal(p256Point(csaCDRootPublicKey))
 }
 
 // CDSigner is a trusted Certification Declaration signer — matter.js

@@ -90,6 +90,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- **Security:** `controller/attestation`: the CSA root of the Certification Declaration signers is refused as a PAA (`PaaNotTrusted`), as connectedhomeip does. The production ledger lists it among the PAAs, so the embedded snapshot and a DCL-backed store hold it (`BD-chip-Attestation-CDRootIsNoPAA`).
 - `secure/mattercert`: a verifier built from the root certificate (as a node's and a controller's are) refuses an ICAC whose issuer names another matter-rcac-id than the root's, as matter.js does. Such a chain still needs the root's signature, so nobody without the root's key could use it.
 - `secure/mattercert`: `DecodeDER` refuses an extension whose critical flag is not one byte, as matter.js does. A certificate whose name was built by hand without `Order` is signed with all its attributes and in the order `Encode` writes them; it did not verify.
 - `secure/sigma`: a `Responder` without an identity — built with nil and no resolver, or whose resolver answers ok with none — answers a Sigma1 with an error; it panicked. The module's own responders were not affected. A Sigma2 or Sigma3 whose encrypted member is not an octet string is refused, and a Sigma2 that does not decode ends the initiator's handshake.
