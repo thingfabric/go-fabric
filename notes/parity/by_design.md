@@ -259,9 +259,10 @@ unit removes the line with the row.
 
 Behaviour where this module follows the specification instead of matter.js
 ([ADR 0037](../../docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md)):
-matter.js violates a mandatory requirement that a certification case in
-connectedhomeip at the harness commit checks. Each row names the matter.js
-marker (the line at the pin that shows the violation), the certification case
+matter.js's behaviour differs from a mandatory requirement of the
+specification that a certification case in connectedhomeip at the harness
+commit checks. Each row names the matter.js marker (the line at the pin that
+shows the difference), the certification case
 (`file:line`) and the specification section, and points at its entry, whose
 verdict is a Fable fact note with the lines of all three. Every pin lift
 re-reads the rows; a marker that no longer holds closes the row and the code
@@ -1313,7 +1314,7 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 | L4-PFAD-1 | `packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts:93-126` at `db91886c` — the commissionable device type is inferred when the application sets none: the first device type of a simple-class endpoint below RootNode, BridgedNode or Aggregator; sent as `DT` and `_T<id>` (`CommissionableMdnsAdvertisement.ts:48`, `:87`) | `mdns/service.go` sends the `DeviceTypeID` it is given (`:791`, `:847`); `node` infers it as matter.js while the host sets none (`node/commissionable_device_type.go:40-66`) | No divergence since owner decision 72 (review II, 2026-11-14). Until then this row read "hardcoded to `0x000E` (Aggregator)", which review II did not find in the code: the default was RootNode. What is left is `BD-Matter-CommissionableDeviceType-RootNodeWithoutApplicationEndpoint`. |
 | L7-PFAD-1 | `packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts` — `windowStatus` derived from internal commissioning state machine | `cluster/core/administrator_commissioning.go` + `bridge/commissioning_window.go` — `windowStatus` driven by a separate `Bridge.WindowController` | Decouples cluster read path from commissioning logic. The cluster server reads window state from the controller interface; the controller owns the timer and PASE verifier lifecycle. This is a Go-idiomatic separation of concerns (hexagonal architecture) that produces identical wire output. |
 | L5-Apple-Width | `packages/types/src/tlv/TlvCodec.ts::encodeTlv` — SubscriptionID and DataVersion encoded as `TypeUnsignedInt` with magnitude-driven byte width (1/2/4 bytes) | `tlv/encode.go::PutUint32` — always encodes as explicit 4-byte unsigned integer | Apple MTRDevice rejected the magnitude-driven 1-byte encoding of SubscriptionID values below 256, causing Subscribe-Initial to be dropped with no error. The 4-byte explicit form is valid per Matter Core Spec §A.7.1 Table 74 (`UInt32` tag) and accepted by all tested commissioners (Apple Home, chip-tool). Verified via pair-debug session. |
-| L3-FQ64-Decoder | `packages/types/src/tlv/TlvCodec.ts:175-176` — `default: throw new NotImplementedError("Unexpected tagControl …")` — FullyQualified64 (TagControl 7) falls to the default throw branch; matter.js never decodes FQ64 tags | `tlv/decode.go::readTag` — `case TagKindFullyQualified8:` reads vendor+profile+uint32 tag number per Matter Core Spec §A.7.3 | go-fabric is more spec-compliant than matter.js for this tag form. FullyQualified64 is a valid Matter TLV tag class and chip's TLVReader.cpp supports it. No live impact: no IM message in a standard bridge exchange uses FQ64 tags. By design: go-fabric mirrors the spec; matter.js omits it. |
+| L3-FQ64-Decoder | `packages/types/src/tlv/TlvCodec.ts:174-175` at `effbe2151` — `case TagControl.FullyQualified64` reads profile and id as two `uint32` | `tlv/decode.go:133-140` — `case TagKindFullyQualified8` reads vendor and profile as `uint16`, the tag number as `uint32`: the same eight bytes | **Closed** (2026-12-22): both decode the form; no divergence left. |
 | L3-ContainerTypeValidation | `chip src/lib/core/TLVWriter.cpp:685-688`, `:695-697` at `6170af84` — the writer returns `CHIP_ERROR_INVALID_TLV_TAG` for a context tag outside Structure / List and for an anonymous tag in a container other than none / Array / List | `tlv/encode.go::writeControlAndTag` (`:554-577`) checks one rule, a context tag inside an Array (it panics), and writes the other combinations; `internal/valueenc/valueenc.go:175-176` judges every value encoder's element by `tlv.Validate` (`tlv/decode.go:299-360`) and refuses a violation as `ErrMalformed` | The writer stays permissive but for the Array check, so codec tests can build malformed fixtures for the decoder's rejection path (`tlv/encode.go:579-586`). A host's `EncodeTLV` behind `contract/` is not hand-typed module code, so on the bridge's and the client stack's report and invoke paths each value encoder's element is checked by `tlv.Validate` before it reaches a message, and a violation costs that path a FAILURE (review II, P10-wire-6402); chip's writer would not have written such an element. Not checked: a direct `MarshalTLV` or `EncodeReportData` caller, and an invoke response that is already `Encoded` (`internal/reportchunk/invoke.go:57-59`). |
 | L3-ImplicitProfile-Decode | `packages/types/src/tlv/TlvCodec.ts:169-171` — `case TagControl.ImplicitProfile16: case TagControl.ImplicitProfile32: throw new UnexpectedDataError("Implicit profile tag … cannot be resolved")` (`NotImplementedError` until e21a1e72, #4514: the tag is now malformed peer data, so a message carrying one is rejected) | `tlv/decode.go::readTag` — silently decodes ImplicitProfile tags as raw `Tag{Kind, Number}` without profile resolution | go-fabric acts only as a TLV responder (never as an initiator that would need to generate ImplicitProfile tags); no incoming IM message in a standard commissioning or subscription exchange uses ImplicitProfile tags. Profile resolution (chip's `ImplicitProfileId` pattern) is deferred until a code path that needs it materialises. matter.js throws; go-fabric decodes without error and without resolution — both are non-breaking divergences from chip's conditional resolution. |
 
@@ -1348,27 +1349,27 @@ These rewrite TypeScript constructs into Go. Wire output is identical; the surfa
 
 Bei jeder Änderung an einer der oben gelisteten Stellen ist zu prüfen, ob die Divergenz noch begründbar ist; ggf. Eintrag aktualisieren oder entfernen.
 
-### L00 Schema Audit — chip-lag items (2026-05-12)
+### L00 Schema Audit — cluster revisions (2026-05-12)
 
-The following entries reflect clusters where go-fabric follows matter.js HEAD (the gold standard) while chip HEAD has advanced further. These are **not** bugs in go-fabric; they are tracked here so re-audits score them ✅ rather than flagging false drift.
+Revisions of clusters where matter.js and connectedhomeip differed on the audit's date. Re-read as a whole on 2026-12-22: matter.js `packages/model/src/standard/elements/<name>.element.ts` at `effbe2151` (the ClusterRevision default), connectedhomeip `zzz_generated/app-common/clusters/<Name>/Metadata.h:20` at `043d5633` (`kRevision`). The module's revision is generated from matter.js's model (`cluster/spec/<name>/definition_gen.go`).
 
-- **L00-D04** TemperatureMeasurement ClusterRevision=5 — go-fabric follows matter.js HEAD (`temperature-measurement.element.ts:14` default=5); chip HEAD is at rev 4 (`zzz_generated/app-common/clusters/TemperatureMeasurement/Metadata.h:20`). Reason: chip lags matter.js on this cluster; gold standard is matter.js.
-- **L00-D05** RelativeHumidityMeasurement ClusterRevision=4 — go-fabric follows matter.js HEAD (`relative-humidity-measurement.element.ts:14` default=4); chip HEAD is at rev 3 (`zzz_generated/app-common/clusters/RelativeHumidityMeasurement/Metadata.h:20`). Reason: chip lags matter.js; gold standard is matter.js.
-- **L00-D06** BooleanState ClusterRevision=2 — go-fabric follows matter.js HEAD (`boolean-state.element.ts:19` default=2); chip HEAD is at rev 3. go-fabric does not implement StateChangeEvent (rev-3 addition) because StateChangeEvent is conformance `"O"` in matter.js; HM push events are handled via DP value changes. Reason: matter.js gold standard at rev 2; omitting optional event is intentional.
-- **L00-D07** BasicInformation ClusterRevision=5 — go-fabric follows matter.js HEAD (`basic-information.element.ts:20` default=5); chip HEAD is at rev 6 (adds PowerCycleCount). Reason: chip ahead of matter.js; gold standard is matter.js at rev 5.
-- **L00-D08** BridgedDeviceBasicInformation ClusterRevision=5 — go-fabric follows matter.js HEAD (`bridged-device-basic-information.element.ts:20` default=5); chip HEAD is at rev 6 (adds ProductAppearance+ConfigurationVersion mandates). Reason: chip ahead of matter.js; gold standard is matter.js at rev 5.
-- **L00-D09** AccessControl ClusterRevision=2 — go-fabric follows matter.js HEAD (`access-control.element.ts:21` default=2); chip HEAD is at rev 3 (adds MNGD feature). Reason: chip ahead of matter.js; gold standard is matter.js at rev 2.
-- **L00-D10** NetworkCommissioning ClusterRevision=2 — go-fabric follows matter.js HEAD (`network-commissioning.element.ts:20` default=2); chip HEAD is at rev 3 (multi-interface prioritization). Reason: chip ahead of matter.js; gold standard is matter.js at rev 2.
-- **L00-D11** GeneralDiagnostics ClusterRevision=2 — go-fabric follows matter.js HEAD (`general-diagnostics.element.ts:21` default=2); chip HEAD is at rev 3 (PayloadTestRequest command). Reason: chip ahead of matter.js; gold standard is matter.js at rev 2.
+- **L00-D04** TemperatureMeasurement — **Closed**: 6 in both (`temperature-measurement.element.ts:14`).
+- **L00-D05** RelativeHumidityMeasurement — **Closed**: 5 in both (`relative-humidity-measurement.element.ts:14`).
+- **L00-D06** BooleanState — **Closed**: 3 in both (`boolean-state.element.ts:19`); the StateChange event is emitted (`bridge:TestBooleanStateChangeEvent`).
+- **L00-D07** BasicInformation — matter.js 6 (`basic-information.element.ts:20`), connectedhomeip 7; the module serves 6, matter.js's.
+- **L00-D08** BridgedDeviceBasicInformation — matter.js 6 (`bridged-device-basic-information.element.ts:20`), connectedhomeip 7; the module serves 6, matter.js's.
+- **L00-D09** AccessControl — **Closed**: 3 in both (`access-control.element.ts:21`).
+- **L00-D10** NetworkCommissioning — **Closed**: 2 in both (`network-commissioning.element.ts:20`).
+- **L00-D11** GeneralDiagnostics — **Closed**: 3 in both (`general-diagnostics.element.ts:21`).
 - **L00-D12** OnOff Options attribute (0x000F) — ✅ **Resolved**. The spurious attribute has been removed from `internal/model/custom/switch/matter.go`: the constant, the `MatterRead` case, and its entry in `MatterAttributes()` are gone, matching matter.js `on-off.element.ts` and chip `zzz_generated/.../OnOff/AttributeIds.h`. Regression tripwires `TestParityMatterJS_SwitchOnOffNoSpuriousOptions` and `TestParityMatterJS_OnOffServer_OptionsAbsent` assert the absence so a future re-port cannot reintroduce it.
-- **L00-D13** IlluminanceMeasurement ClusterRevision=4 — go-fabric follows matter.js HEAD (`illuminance-measurement.element.ts:19` default=4); chip HEAD is at rev 3. Reason: chip lags matter.js; gold standard is matter.js at rev 4.
-- **L00-D14** PressureMeasurement ClusterRevision=4 — go-fabric follows matter.js HEAD (`pressure-measurement.element.ts:18` default=4); chip HEAD is at rev 3. Reason: chip lags matter.js; gold standard is matter.js at rev 4.
+- **L00-D13** IlluminanceMeasurement — **Closed**: 5 in both (`illuminance-measurement.element.ts:19`).
+- **L00-D14** PressureMeasurement — **Closed**: 5 in both (`pressure-measurement.element.ts:18`).
 
 ### L00 Schema Audit — cluster-stub design choices (2026-05-12)
 
 - **L00-BD-Groups** ScenesManagement as a stub — the ScenesManagement cluster server returns an empty scene table and rejects all writes. Presence is mandated by Matter device-type requirements (OnOff Light, Dimmable Light, etc.), not feature preference. matter.js `packages/node/src/behaviors/scenes-management/`. Reason: no scene store; the stub satisfies the device-type conformance requirement without exposing broken functionality. Groups is no longer part of this entry: it is a real server since [ADR 0009](../../docs/adr/0009-groups-and-group-messaging.md).
 - **L00-BD-OnOffDefault** OnOff default-false on unobserved state — matter.js `OnOffServer.ts` defaults `onOff` to `false` when the underlying DP has not yet reported; go-fabric mirrors this rather than returning null (which matter.js also documents as not spec-nullable for the OnOff attribute). Reason: spec-aligned default; null would be a schema violation.
-- **L00-BD-BoolStateEvent** BooleanState no StateChangeEvent — StateChangeEvent (event id 0x0) has conformance `"O"` in matter.js `packages/model/src/standard/elements/boolean-state.element.ts`; go-fabric omits it because HM push events are handled via DP value changes, not a dedicated state-change event mechanism. Reason: optional event, no HM-side equivalent event source.
+- **L00-BD-BoolStateEvent** BooleanState StateChangeEvent — **Closed**: the module emits StateChange when StateValue changes (`cluster/measurement/booleanstate_held.go:163`; `bridge:TestBooleanStateChangeEvent`).
 
 ### Parity Audit 2026-05-12 — L4 IM Engine + L10 Subscribe Lifecycle
 
@@ -2342,8 +2343,9 @@ CONSTRAINT_ERROR (`packages/node/src/node/integration/ProtocolService.ts:684-691
 at `effbe2151`); the designator keeps the model's constraint, so one over
 32 characters stays CONSTRAINT_ERROR (`TC_DLOG_2_1.py:416-418`).
 
-By design (ADR 0021). The second EndLogCollection is a chip quirk with
-no observable effect; the pin moves on its own schedule.
+By design (ADR 0021). The second EndLogCollection is connectedhomeip's
+behaviour at the pin and has no observable effect; the pin moves on its own
+schedule.
 
 Review II, close-out C3 (R2-C2-sec-2451, owner decision 524): the log a
 RetrieveLogsRequest is served is the node's diagnostic ring with
@@ -2553,7 +2555,7 @@ Review II, phase 4 (2026-11-14): connectedhomeip's example delegate
 `oven-operational-state-delegate.h` and `.cpp` is outside the exports the
 review read and was not re-read; what this entry says of it is unverified.
 
-### BD-chip-DeviceEnergyManagement-EnergyEvse-RulesInServer — both servers transcribe connectedhomeip, with the quirks named
+### BD-chip-DeviceEnergyManagement-EnergyEvse-RulesInServer — both servers transcribe connectedhomeip, with its particular behaviours named
 
 matter.js's `DeviceEnergyManagementServer` and `EnergyEvseServer` are empty
 subclasses; `cluster/energy/devicemanagement.go` and `evse.go` transcribe
@@ -3643,10 +3645,10 @@ InvalidParam either way (`CaseClient.ts:85-100`). Report AF, question 2.
 
 ### BD-Matter-ScannerPendingObserverOnce — one pending Service and observer per commissionable instance
 
-matter.js `packages/protocol/src/mdns/CommissionableMdnsScanner.ts:344-376`
-(at `0ceb202d`) opens an `IpService` and a pending name observer for an
+matter.js `packages/protocol/src/mdns/CommissionableMdnsScanner.ts:343-375`
+(at `effbe2151`) opens an `IpService` and a pending name observer for an
 instance whose TXT cannot build a device yet, and every search start
-re-runs that over every discovered name (`:173-175`), so an instance that
+re-runs that over every discovered name (`:172-174`), so an instance that
 stays invalid across two searches holds two pairs. Once its TXT becomes
 valid every pending observer calls `#cacheDevice`; the later overwrites
 the cache entry and the earlier `IpService` and name observer are never
@@ -3654,7 +3656,7 @@ released, so the name is observed, and never evicted, for the scanner's
 lifetime. `client/discovery.Scanner.onDiscovered` returns when the
 instance is already pending.
 
-By design. A leak is not behaviour to mirror; what a peer observes — the
+By design. The observer that is never released is not mirrored; what a peer observes — the
 solicitation of the missing records and the device reported once its TXT
 is valid — is unchanged. Pinned by
 `TestScanner_InvalidTXTNeverBuildsAndNameExpiryDropsTheCache` (one pending
@@ -4684,22 +4686,20 @@ By design. The lift is what keeps a number a row placed above the counter
 from being reissued (BD-Matter-EndpointNumber-Monotonic); the reuse begins
 only after 65 533 allocations.
 
-### BD-Matter-OTA-MirroredQuirks — consent reset, userConsentNeeded and TC-SU-2.7 follow matter.js
+### BD-Matter-OTA-MirroredQuirks — a failed provider connection counts as "no update", as in matter.js
 
-Mirrored as matter.js has them at `db021da0`: the provider's
-`directConsentObtained` defaults to false on every state change
-(`OtaSoftwareUpdateProviderServer.ts:596-603`, `:627`); `userConsentNeeded`
-is set from `consentRequired` also after the provider obtained consent
-(`:399`); the requestor treats a failed provider connection as "no update"
-with reason Success (`OtaSoftwareUpdateRequestorServer.ts:630-641`) and a
-BDX failure's DownloadError carries no byte count (`:924-930`, `:993-1002`),
-where chip's TC_SU_2_7.py expected otherwise at `6170af84`. At `043d5633`
-that case is merged into `TC_SU_2_2.py`, which runs in the SU family and
-asserts a DownloadError with `bytesDownloaded > 0` after a cancelled
-transfer (`:939-948`). Report AX §8.
+The requestor treats a failed provider connection as "no update"
+(`OtaSoftwareUpdateRequestorServer.ts:640-645` at `effbe2151`), mirrored; the
+reason of the StateTransition that follows is
+`BD-Spec-OTARequestor-QueryFailureReason`. The consent handling
+(`OtaSoftwareUpdateProviderServer.ts:202-203`, `:319`;
+`cluster/core/ota_provider.go:491-492`, `:550`) and the byte count of a BDX
+failure's DownloadError (`OtaSoftwareUpdateRequestorServer.ts:937`,
+`:1022-1024`, `:1266-1270`; `cluster/core/ota_requestor_query.go:512`,
+`:856`), which this entry recorded until 2026-12-22, are as matter.js at
+`effbe2151`. Report AX §8.
 
-By design. Each is a matter.js behaviour with an upstream question; the
-module changes when matter.js does.
+By design: the module changes when matter.js does.
 
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
@@ -6842,7 +6842,7 @@ Review II, phase 4 (2026-11-14): connectedhomeip's
 the exports the review read and was not re-read; what this entry says of it
 is unverified.
 
-Review II, phase 6a (R2-P6-err-1002, owner decision 150): the fail-safe's revert of the border router's dataset is attempted once and its failure only logged, as connectedhomeip ignores `RevertConfiguration`'s result (`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1001` at `6170af84`) and its driver drops the backup whether or not it was restored (`src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:150-153`). Mirrored though it leaves the border router on a dataset the fail-safe should have taken back.
+Review II, phase 6a (R2-P6-err-1002, owner decision 150): the fail-safe's revert of the border router's dataset is attempted once and its failure only logged, as connectedhomeip ignores `RevertConfiguration`'s result (`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1001` at `6170af84`) and its driver drops the backup whether or not it was restored (`src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:150-153`). Mirrored: after a failed revert the border router stays on the dataset the fail-safe was to take back.
 
 ### BD-chip-AmbientContextSensing-RulesInServer — detections, hold times and the count rules follow connectedhomeip; the kit mounts it only as a host server
 
@@ -6896,7 +6896,7 @@ starts at its zero value and expiry resets it (`cluster/sensing/ambient.go`,
 the hold-time timer). TC-ACS-2.1 step 9 requires at least 1 on a sensor
 nothing has counted on (`TC_ACS_2_1.py:308-309`), a step chip's CI skips
 because its subject does not serve the attribute (:310-311); the family table
-classes it as a case defect (`internal/chiptool/families_table_test.go`, ACS).
+classes it as a difference in the case itself (`internal/chiptool/families_table_test.go`, ACS).
 
 ### BD-chip-TlsCertificateManagement-RulesInServer — root and client certificate tables follow connectedhomeip behind the `CertificatePort`
 
@@ -6975,9 +6975,9 @@ third attempt with no wait (`OtaSoftwareUpdateRequestorServer.ts:968-1029`,
 the lines come from matter.js's initial OTA commit `f3e595b7d`, whose only
 comment is "We try up to 3 times". **Borderline on condition 1, medium
 confidence:** by the bare letter a delivery failure is not an "idle
-time-out"; the violation is established through the case's and chip's
-reading that a peer that answers nothing may not cost the transfer before
-5 minutes. Not a security path. `core.OTASoftwareUpdateRequestor`
+time-out"; the departure from the requirement is established through the
+case's and chip's reading that a peer that answers nothing may not cost the
+transfer before 5 minutes. Not a security path. `core.OTASoftwareUpdateRequestor`
 (`handleBdxDownload`, `otaProviderSilent` in
 `cluster/core/ota_requestor_query.go`) keeps the three attempts and holds a
 silent provider to `bdx.TransferIdleTimeout`. The window opens at the first
@@ -7214,7 +7214,7 @@ WebRtcTransportRequestor and nothing above it
 lists six behaviour files and one test). The stream allocation against a
 camera's capacity, the SDP narrowing, the session table a camera calls
 back into, the leases and their eviction, the leftover sweep and the
-quirks of real cameras are matterjs-server's (`packages/ws-controller/src/camera/CameraStreamManager.ts`,
+particular behaviours of real cameras are matterjs-server's (`packages/ws-controller/src/camera/CameraStreamManager.ts`,
 `streamPolicy.ts`, `videoWindowSearch.ts`, `sdpConstraints.ts`, `codecLevels.ts`,
 `snapshotPolicy.ts`, `sessionRegistry.ts`, `webRtcProviderArguments.ts`,
 `docs/CAMERA_LIMITATIONS.md:84-` at `0bd06f2`), ported by meaning into
@@ -7254,7 +7254,7 @@ The give-back chain of a failed or released request and the leftover sweep's End
 
 This module's own bounds, with no reference: `Service.Close` ends the requestor entries of its fabric the registry does not track, so no raw-route session outlives the service (R2-P6-fsm-2202); an ended session's unread signals are handed to a reader for `endedSignalsGrace` = 10 s, the device cleanup budget, and then dropped (R2-P6-bound-2206); the camera's uint32 values saturate at the `int` ceiling and the pixel arithmetic is 64-bit, so a 32-bit build computes what a 64-bit one does (R2-P6-bound-2250, -2251).
 
-Review II, run 3, two quirks kept as matterjs-server has them at `0bd06f2`. `satisfiesVideoCallerBounds` checks a reused stream only against the caller's bounds, not its own min ≤ max, as matterjs-server's `satisfiesVideoCallerBounds` (`packages/ws-controller/src/camera/streamPolicy.ts:447-462` at `0bd06f2`); rejecting an inverted reported stream would go beyond the source and is not done (R3-wire-3601, controller half). With a bit-rate ceiling of 0 and no `minBitRate` hint, `bitRatesOf` gives `maxBitRate` 0 and `minBitRate` 1, the same inverted range as matterjs-server: `maxBitRate = Math.max(Math.min(bitRateCeiling ?? …, defaultCap), hints?.minBitRate ?? 0)`, and `bitRateFloor` returns a floor only when `floor <= maxBitRate`, so `minBitRate = … ?? 1` (matterjs-server's `packages/ws-controller/src/camera/streamPolicy.ts:332-334`, `:212-227`, `:226` at `0bd06f2`); the camera's refusal comes back as `IncompatibleError{Reason: bounds}` (R3-wire-3653).
+Review II, run 3, two behaviours kept as matterjs-server has them at `0bd06f2`. `satisfiesVideoCallerBounds` checks a reused stream only against the caller's bounds, not its own min ≤ max, as matterjs-server's `satisfiesVideoCallerBounds` (`packages/ws-controller/src/camera/streamPolicy.ts:447-462` at `0bd06f2`); rejecting an inverted reported stream would go beyond the source and is not done (R3-wire-3601, controller half). With a bit-rate ceiling of 0 and no `minBitRate` hint, `bitRatesOf` gives `maxBitRate` 0 and `minBitRate` 1, the same inverted range as matterjs-server: `maxBitRate = Math.max(Math.min(bitRateCeiling ?? …, defaultCap), hints?.minBitRate ?? 0)`, and `bitRateFloor` returns a floor only when `floor <= maxBitRate`, so `minBitRate = … ?? 1` (matterjs-server's `packages/ws-controller/src/camera/streamPolicy.ts:332-334`, `:212-227`, `:226` at `0bd06f2`); the camera's refusal comes back as `IncompatibleError{Reason: bounds}` (R3-wire-3653).
 
 ### BD-chip-JointFabricDatastore-RulesInServer — the datastore's tables, refresh and sync follow connectedhomeip behind the `DatastoreSync` port
 
@@ -10100,9 +10100,9 @@ matter.js emits CumulativeEnergyMeasured with every `setMeasurement` call that c
 
 Mirrored (owner decision 62; review II, R2-P4-imread-12): every report lists a cluster's attributes in the order of matter.js's cluster model, `Scope.membersOf` — the model's members, then the globals the cluster does not define in `GLOBAL_IDS` order 0xFFFD, 0xFFFC, 0xFFFB, 0xFFFA, 0xFFF9, 0xFFF8 (`packages/model/src/logic/Scope.ts:18`, `:167`, `:339-358` at `db91886c`). matter.js builds a cluster's attribute list by iterating it (`packages/node/src/node/integration/ProtocolService.ts:449-451`) and a wildcard walks the list as built (`packages/protocol/src/action/server/AttributeReadResponse.ts:378-380`). The snapshot carries the order (`attributeOrder` per cluster and `globalAttributeOrder`, `parity/schema.json`) and `im.CompareAttributeIDs` applies it to a Read, a priming report and a change report alike (`im/read_expansion.go:301-320`); an attribute the order does not list comes first, ascending — the module's rule, since the order in which a server's schema adds members is not in the snapshot. Not mirrored, by design (owner decision 83): neither is a property of the model — the first is how one server or device type extends its schema, the second the order in which a node's endpoints and clusters were added. (1) a server's own order. Review II's order probe ran a matter.js node at `db91886c` (Dimmable Light, On/Off Plug-in Unit, Temperature Sensor, Window Covering) through a full wildcard read: 22 of the 30 clusters served came in the model's order, 8 did not — BasicInformation (UniqueID first; its server extends the schema, `packages/node/src/behaviors/basic-information/BasicInformationServer.ts:155-158`), LevelControl on the Dimmable Light (CurrentLevel, MinLevel, MaxLevel first; the device type's `.alter()`, `packages/node/src/devices/dimmable-light.ts:59-67`), and Groups and ScenesManagement on three endpoints each (FeatureMap before ClusterRevision; the cause was not traced, unverified). The run is the probe's and was not repeated for this entry. The module serves the model's order for these clusters too. (2) the order of endpoints and of an endpoint's clusters. matter.js sorts nothing in a read: a wildcard walks the node's endpoints and an endpoint's clusters as they were added (`AttributeReadResponse.ts:183-185`, `:337-339`); the probe measured endpoint 0 as 0x001F, 0x0028, 0x0030, 0x0033, 0x003C, 0x003E, 0x003F, 0x0065 and 0x001D last. The module reports ascending endpoint and cluster ids, which its comment explains by Apple Home needing the Descriptor before the clusters it names (`bridge/subscribe_dispatch.go:55-66`). Who sees either: a controller that depends on the order of a wildcard report's items. Pinned, for the mirrored part, by `im:TestCompareAttributeIDsOnOffIsMatterJSsOrder`, `TestCompareAttributeIDsFollowsTheSnapshotOrder` and `TestCompareAttributeIDsUnlistedMembersFirst`.
 
-### BD-Matter-ACLRemovedEventEntry — AccessControlEntryChanged(Removed) carries the entry the write removed
+### BD-Matter-ACLRemovedEventEntry — AccessControlEntryChanged(Removed) carries the entry the write removed (closed: caught up at the effbe2151 lift)
 
-For each entry a shorter ACL write removes, matter.js runs `j` over the writing fabric's old entries but reads `latestValue: oldValue[j]`, an index into the unfiltered list of every fabric (`oldFabricAcls` at `packages/node/src/behaviors/access-control/AccessControlServer.ts:305`, the loop at `:328-336`, at `db91886c`), so with more than one fabric its Removed event can carry another fabric's entry under the writing fabric's FabricIndex (read from the lines, not run). The module emits the writing fabric's own removed entry (`emit(AccessControlChangeTypeRemoved, oldEntries[j])`, `cluster/core/access_control.go:926`). By design (review II, R2-P4-coresec-11): the index is a defect in matter.js, not a behaviour to mirror, and the event names what was removed. Who sees it: an administrator subscribed to AccessControlEntryChanged on a node with several fabrics.
+Closed. Until `86c0a8427` (#5113) matter.js read the removed entry from the list of every fabric; at `effbe2151` it reads the writing fabric's (`packages/node/src/behaviors/access-control/AccessControlServer.ts:304`, `:328-334`), as `cluster/core/access_control.go:1235-1236` does, in the same descending order. No divergence is left (review II, R2-P4-coresec-11).
 
 ### BD-Matter-Invoke-OversizedResponseResourceExhausted — a lone invoke response too large for a message is answered RESOURCE_EXHAUSTED for its path
 
@@ -10145,7 +10145,7 @@ path anyway, so for lists a controller wrote the two comparisons agree.
 Who sees it: a host entry whose subjects or targets differ only in order is
 appended once more, at most one entry per differing form. Never a wider
 grant: the stricter equality can only add an Operate entry. Whether
-matter.js's `subjects?.length === 0` misses an entry a controller wrote back
+matter.js's `subjects?.length === 0` leaves out an entry a controller wrote back
 with empty subjects (`AccessControlServer.ts:183-190` turns them into
 `null`) was not verified (`notes/review/fact-w2-b5.md`). Wave v0.36.0, B5
 (owner decision B-O7).
@@ -10350,7 +10350,7 @@ matter.js removes a persisted subscription only when the subscription is termina
 
 ### BD-Matter-Subscription-RefusedReportEnds — a peer that refuses a report ends the subscription, and nothing more is sent to it
 
-matter.js marks the subscription terminated when the peer refuses a report (`packages/node/src/node/server/ServerSubscription.ts:938-948` at `db021da0`, returning true at `:957`), but when another update was noted while that report was in flight (`:520-525`) its send loop goes on (`:610-613`, `:616` skipped when closed, `onlyWithData = true` `:622`) and `#sendUpdateMessage` has no terminated guard at its head (`:893-903`): it sends what is outstanding to a peer that just refused. That this is intended is unverified; it reads as an oversight. Here a refused report ends the subscription and nothing more is sent to its peer (`im/subscription`, `bridge/subscribe.go`). The closing flush of a subscription whose report in flight failed sends nothing, as matter.js (`#flush` `:753-763` from `#cancel` only, `:825`; the catch returns for a closed subscription, `:558-562`). Review II, R2-P6-par-0702 (b); (a) is mirrored.
+matter.js marks the subscription terminated when the peer refuses a report (`packages/node/src/node/server/ServerSubscription.ts:976-988` at `effbe2151`, returning true at `:995`), but when another update was noted while that report was in flight (`:524-529`) its send loop goes on (`:612-615`, `:618` skipped when closed, `onlyWithData = true` `:624`) and `#sendUpdateMessage` has no terminated guard at its head (`:931-941`): it sends what is outstanding to a peer that just refused. Whether this is intended is unverified. Here a refused report ends the subscription and nothing more is sent to its peer (`im/subscription`, `bridge/subscribe.go`). The closing flush of a subscription whose report in flight failed sends nothing, as matter.js (`#flush` `:773-783` from `#cancel` only, `:863`; the catch returns for a closed subscription, `:564-567`). Review II, R2-P6-par-0702 (b); (a) is mirrored.
 
 ### BD-Matter-Invoke-WildcardLeavesNoResponseOut — a wildcard-endpoint invoke leaves a target that answered `im.NoResponse` out of its InvokeResponse
 
@@ -10358,7 +10358,7 @@ matter.js expands a command path without an endpoint and leaves a CommandDataIB 
 
 ### BD-chip-LargeMessageGateEnforced — a Large Message command on a session without large messages answers INVALID_TRANSPORT_TYPE, as matter.js; chip's same gate is inert for its code-driven clusters
 
-matter.js answers a command whose model quality is Large Message ("L") INVALID_TRANSPORT_TYPE (0xD1) when the session carries no large messages (`packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285` at `db021da0`; the quality from the model, `packages/protocol/src/action/server/AccessControl.ts:527`; a UDP or BLE session carries none, a TCP one does, `packages/general/src/net/udp/UdpTransport.ts:69`, `packages/protocol/src/ble/Ble.ts:39`, `packages/protocol/src/transport/tcp/TcpChannel.ts:45`), and the module does the same (`refusesLargeMessage`, `im/invoke.go`; F-db021da0-29, closed). connectedhomeip's engine carries the same gate with the same status (`src/app/InteractionModelEngine.cpp:1875-1884` at `6170af84`) but sets the flag only on the ember path (`src/data-model-providers/codegen/CodegenDataModelProvider.cpp:66`) and in the example shim (`examples/common/server-cluster-shim/ServerClusterShim.cpp:144`): its metadata generator does not emit it (`scripts/py_matter_idl/matter/idl/generators/cpp/sdk/sdk_generator.py:62`, "TODO: kLargeMessage is not available"), so FindTransport's entry is kFabricScoped and kOperate only (`zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:79-81`) and no generated `Metadata.h` carries the flag, so the gate fires for none of the seven clusters whose "L" request commands the snapshot lists (`schema/large_message_gen.go`), all code-driven in chip at the pin. The module therefore departs from chip's observable behaviour on the 21 "L" commands the reference daemon serves (all but CommodityPrice's under `--camera-sim` or `--tls-sim`) — CommodityPrice GetDetailedForecastRequest, CameraAvStreamManagement CaptureSnapshot, WebRtcTransportProvider's five, PushAvStreamTransport AllocatePushTransport and FindTransport, TlsCertificateManagement's nine, TlsClientManagement's three. A CHIP case meets it where its TH sends such a command without a large-payload session: TC-PAVST-2.8 step 4 has TH2, a fresh fabric commissioned on-network, send FindTransport with MRP_PAYLOAD and expects NOT_FOUND (`src/python_testing/TC_PAVST_2_8.py:179-189`, `TC_PAVSTTestBase.py:352-368`, `matter_testing.py:3105`); chip's camera-app, which chip's CI runs the case against (`TC_PAVST_2_8.py:21-36`), answers NOT_FOUND there from the fabric-scoped lookup (`src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:1576-1585`) only because the gate is inert. The harness runs the case and requires that failure (`internal/chiptool` PAVST `failsAs`, class (c) on `docs/certifiability.md`). Marker, re-read at every harness pin lift: `sdk_generator.py:62` and `Metadata.h:79-81` — once chip emits the flag, its own DUT is expected to answer 0xD1 to the step as written (inferred from `InteractionModelEngine.cpp:1880-1883`, not run), and the step is chip's to fix. Reasoning: the gate is one rule generated from the model's quality and enforced where matter.js enforces it, whereas an exemption "as chip" would switch it off on every served "L" command and tie the module's wire behaviour to how chip registers a cluster at a pin. Review II, owner decision 183; the upstream report is prepared as [UC-04](../upstream/uc-04-chip-large-message-gate-generated-metadata.md), not filed. Pinned by `im:TestInvokeLargeMessageGate` and `TestInvokeLargeMessageGateOrder`.
+matter.js answers a command whose model quality is Large Message ("L") INVALID_TRANSPORT_TYPE (0xD1) when the session carries no large messages (`packages/protocol/src/action/server/CommandInvokeResponse.ts:282-284` at `effbe2151`; the quality from the model, `packages/protocol/src/action/server/AccessControl.ts:527`; a UDP or BLE session carries none, a TCP one does, `packages/general/src/net/udp/UdpTransport.ts:69`, `packages/protocol/src/ble/Ble.ts:39`, `packages/protocol/src/transport/tcp/TcpChannel.ts:45`), and the module does the same (`refusesLargeMessage`, `im/invoke.go`; F-db021da0-29, closed). connectedhomeip's engine carries the same gate with the same status (`src/app/InteractionModelEngine.cpp:1886-1895` at `043d5633`) but sets the flag only on the ember path (`src/data-model-providers/codegen/CodegenDataModelProvider.cpp:72`) and in the example shim (`examples/common/server-cluster-shim/ServerClusterShim.cpp:144`): its metadata generator does not emit it (`scripts/py_matter_idl/matter/idl/generators/cpp/sdk/sdk_generator.py:67`, "TODO: kLargeMessage is not available"), so FindTransport's entry is kFabricScoped and kOperate only (`zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:80-84`) and no generated `Metadata.h` carries the flag, so the gate fires for none of the seven clusters whose "L" request commands the snapshot lists (`schema/large_message_gen.go`), all code-driven in chip at the pin. The module therefore departs from chip's observable behaviour on the 21 "L" commands the reference daemon serves (all but CommodityPrice's under `--camera-sim` or `--tls-sim`) — CommodityPrice GetDetailedForecastRequest, CameraAvStreamManagement CaptureSnapshot, WebRtcTransportProvider's five, PushAvStreamTransport AllocatePushTransport and FindTransport, TlsCertificateManagement's nine, TlsClientManagement's three. A CHIP case meets it where its TH sends such a command without a large-payload session: TC-PAVST-2.8 step 4 has TH2, a fresh fabric commissioned on-network, send FindTransport with MRP_PAYLOAD and expects NOT_FOUND (`src/python_testing/TC_PAVST_2_8.py:179-189`, `src/python_testing/support_modules/pavst_testbase.py:352-367`, `src/python_testing/matter_testing_infrastructure/matter/testing/matter_testing.py:3185`); chip's camera-app, which chip's CI runs the case against (`TC_PAVST_2_8.py:20-38`), answers NOT_FOUND there from the fabric-scoped lookup (`src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:1768`, `:1802-1810`) only because the gate is inert. The harness runs the case and requires that failure (`internal/chiptool` PAVST `failsAs`, class (c) on `docs/certifiability.md`). Marker, re-read at every harness pin lift: `sdk_generator.py:67` and `Metadata.h:80-84` — once chip emits the flag, its own DUT is expected to answer 0xD1 to the step as written (inferred from `InteractionModelEngine.cpp:1891-1894`, not run), and the step is chip's to fix. Reasoning: the gate is one rule generated from the model's quality and enforced where matter.js enforces it, whereas an exemption "as chip" would switch it off on every served "L" command and tie the module's wire behaviour to how chip registers a cluster at a pin. Review II, owner decision 183; the upstream report is prepared as [UC-04](../upstream/uc-04-chip-large-message-gate-generated-metadata.md), not filed. Pinned by `im:TestInvokeLargeMessageGate` and `TestInvokeLargeMessageGateOrder`.
 
 ### BD-Matter-Controller-PeerOpenedHandshakesOnly — a handshake's first message takes only an unsecured session a peer opened
 
