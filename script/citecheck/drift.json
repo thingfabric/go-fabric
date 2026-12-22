@@ -135,7 +135,7 @@
   },
   {
     "file": "bridge/commissioning_window.go",
-    "line": 1450,
+    "line": 1456,
     "citation": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "randomBytes",
@@ -633,7 +633,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 319,
+    "line": 328,
     "citation": "CaseServer.ts:309",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "identifier": "InvalidParam",
@@ -642,7 +642,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 490,
+    "line": 499,
     "citation": "SessionManager.ts:206",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "db91886c",
@@ -2054,7 +2054,7 @@
   },
   {
     "file": "controller/client/window.go",
-    "line": 157,
+    "line": 154,
     "citation": "CommissioningClient.ts:486-497",
     "resolved": "packages/node/src/behavior/system/commissioning/CommissioningClient.ts",
     "identifier": "openBasicCommissioningWindow",
@@ -2491,7 +2491,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 196,
+    "line": 218,
     "citation": "SessionManager.ts:712-744",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "identifier": "groupSessionForAddress",
@@ -2500,7 +2500,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 277,
+    "line": 321,
     "citation": "GroupSession.ts:104-105",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "addSession",
@@ -2509,7 +2509,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 293,
+    "line": 369,
     "citation": "packages/protocol/src/protocol/ExchangeManager.ts:729-743",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",
@@ -2518,7 +2518,7 @@
   },
   {
     "file": "groups/sender.go",
-    "line": 320,
+    "line": 396,
     "citation": "GroupSession.ts:173-179",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "identifier": "usePrivacy",
@@ -2527,7 +2527,7 @@
   },
   {
     "file": "groups/sender_test.go",
-    "line": 350,
+    "line": 352,
     "citation": "ExchangeManager.ts:736-741",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "identifier": "ExchangeCounter",

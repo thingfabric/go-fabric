@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12497 |
-| Go files citing | 2036 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3621 |
+| Citations | 12496 |
+| Go files citing | 2038 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3620 |
 | Resolved: unique suffix | 278 |
 | Resolved: unique basename | 8598 |
-| Checked at their own `at <sha>`, the pin | 1182 |
+| Checked at their own `at <sha>`, the pin | 1183 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 4896 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5648 |
-| Hard-checked only | 6849 |
+| Hard-checked only | 6848 |
 | **Hard errors** | 0 |
 | **Drift** | 362 |
 
@@ -42,8 +42,8 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 | … checked at another matter.js commit | 342 |
 | … with a hard error at the commit it was checked at | 2 |
 | A bare line part after a .ts citation or after no file (not checked) | 3391 |
-| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2866 |
-| … naming a commit that is no matter.js commit | 1281 |
+| A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 2868 |
+| … naming a commit that is no matter.js commit | 1283 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 992 |
 
 | chip commit | chip citations |
@@ -61,12 +61,12 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 |---|---|
 | Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 77 |
 | Not checked: naming another chip commit | 992 |
-| Checked at the harness commit | 1874 |
-| … resolved: exact path | 477 |
+| Checked at the harness commit | 1876 |
+| … resolved: exact path | 478 |
 | … resolved: unique suffix | 44 |
-| … resolved: unique basename | 1062 |
+| … resolved: unique basename | 1063 |
 | … naming no line (resolution only) | 474 |
-| … drift-checked (the sentence names a name the file contains) | 578 |
+| … drift-checked (the sentence names a name the file contains) | 580 |
 | … file not found | 165 |
 | … ambiguous | 126 |
 | … line beyond end of file | 1 |

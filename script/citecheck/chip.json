@@ -63,14 +63,14 @@
     },
     {
       "file": "cluster/core/access_control.go",
-      "line": 1047,
+      "line": 1024,
       "citation": "AccessControl.cpp",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/core/access_control.go",
-      "line": 1495,
+      "line": 1472,
       "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
       "kind": "file not found"
     },
@@ -131,19 +131,19 @@
     },
     {
       "file": "cluster/core/general_commissioning.go",
-      "line": 154,
+      "line": 158,
       "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/general_commissioning.go",
-      "line": 447,
+      "line": 451,
       "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
       "kind": "file not found"
     },
     {
       "file": "cluster/core/general_commissioning.go",
-      "line": 805,
+      "line": 812,
       "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
       "kind": "file not found"
     },
