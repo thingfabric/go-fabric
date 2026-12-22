@@ -177,7 +177,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
-- `client/interaction`: subscriptions that time out together, or that `Subscriptions.CloseForPeer` or `Subscriptions.Close` closes, close in the order they were made, and `Subscriptions.Active` lists them in it; it was random.
+- `client/interaction`: subscriptions that time out together, or that `Subscriptions.CloseForPeer`, `Subscriptions.Close` or `Interaction.Close` closes, close in the order they were made, and `Subscriptions.Active` lists them in it; it was random.
 - `client/peer`: a stored link-local address whose zone is an interface's index is the same address as the one discovery names by the interface's name; its attempt was ended and begun again, and the address monitor probed it as an alternate of itself. `Peer.Descriptor` names the interface. The same link-local address on two interfaces is two addresses wherever the peer compares them.
 - `client/peer`: of several connection attempts a kick could restart, it restarts the one that began first, as in matter.js; which one was random.
 - `binding`: group entries a key arrives for are established in the order they were registered, by source endpoint, and dormant entries in the order they went dormant, as in matter.js; the first came sorted by endpoint number and entry key, the second by registration.

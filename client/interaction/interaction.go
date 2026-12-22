@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"log/slog"
 	mrand "math/rand/v2"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -33,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -130,7 +132,7 @@ type Interaction struct {
 	// (packages/protocol/src/action/client/ClientInteraction.ts:249, :1123,
 	// :1131, :1171, :1192 at effbe2151).
 	estMu       sync.Mutex
-	established map[*Subscription]struct{}
+	established ordered.Map[*Subscription, struct{}]
 }
 
 // ErrClosed is the reason of [Interaction.Close] without one — matter.js
@@ -259,17 +261,14 @@ func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 			registered()
 		}
 		c.estMu.Lock()
-		delete(c.established, s)
+		c.established.Delete(s)
 		c.estMu.Unlock()
 	}
 	c.closeMu.Lock()
 	closed := c.closed
 	if closed == nil {
 		c.estMu.Lock()
-		if c.established == nil {
-			c.established = map[*Subscription]struct{}{}
-		}
-		c.established[s] = struct{}{}
+		c.established.Set(s, struct{}{})
 		c.estMu.Unlock()
 	}
 	c.closeMu.Unlock()
@@ -286,14 +285,11 @@ func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 	return nil
 }
 
-// closeEstablished closes the subscriptions the interaction established —
-// the first step of Close (ClientInteraction.ts:294-299 at effbe2151).
+// closeEstablished closes the subscriptions the interaction established, in
+// the order it did — the first step of Close (ClientInteraction.ts:294-299 at effbe2151).
 func (c *Interaction) closeEstablished() {
 	c.estMu.Lock()
-	subs := make([]*Subscription, 0, len(c.established))
-	for s := range c.established {
-		subs = append(subs, s)
-	}
+	subs := slices.Collect(c.established.Keys())
 	c.estMu.Unlock()
 	for _, s := range subs {
 		s.Close()

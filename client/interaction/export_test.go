@@ -130,7 +130,7 @@ func ReportInterrupted(s *Subscription, interruption string) {
 func EstablishedCount(c *Interaction) int {
 	c.estMu.Lock()
 	defer c.estMu.Unlock()
-	return len(c.established)
+	return c.established.Len()
 }
 
 // RegisterPeerSubscription registers a fresh peer subscription of id
