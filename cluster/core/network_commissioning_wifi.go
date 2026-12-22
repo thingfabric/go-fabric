@@ -53,6 +53,8 @@ type WiFiNetworkCommissioning struct {
 	switchMu sync.Mutex
 
 	driver contract.WiFiDriver
+	// caps is what the driver can do beyond scanning and joining.
+	caps wifiCaps
 	// pairSink is the node's pairing recorder (internal/coreseam
 	// ObserveWiFiConnect); nil records nothing.
 	pairSink atomic.Pointer[pairsignal.Sink]
@@ -97,6 +99,29 @@ type WiFiNetworkCommissioning struct {
 	// a network it removed; a failed rejoin then takes the radio off it
 	// (contract.WiFiDisconnector).
 	disconnectOnFailedRejoin bool
+}
+
+// wifiCaps are the optional ports of a Wi-Fi driver, each nil for a driver
+// without it. They are looked up once, at construction, so what a server can
+// do is one value and does not depend on where it is asked.
+type wifiCaps struct {
+	// watcher reports the radio's own link changes.
+	watcher contract.WiFiLinkWatcher
+	// disconnector takes the radio off its network.
+	disconnector contract.WiFiDisconnector
+	// reporter names the network the radio is on.
+	reporter contract.WiFiLinkReporter
+	// switcher turns the interface on and off.
+	switcher contract.WiFiInterfaceSwitcher
+}
+
+func wifiCapsOf(d contract.WiFiDriver) wifiCaps {
+	var c wifiCaps
+	c.watcher, _ = d.(contract.WiFiLinkWatcher)
+	c.disconnector, _ = d.(contract.WiFiDisconnector)
+	c.reporter, _ = d.(contract.WiFiLinkReporter)
+	c.switcher, _ = d.(contract.WiFiInterfaceSwitcher)
+	return c
 }
 
 type wifiNetwork struct {
@@ -180,7 +205,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 		return nil, errors.New("core: Wi-Fi NetworkCommissioning needs a driver")
 	}
 	w := &WiFiNetworkCommissioning{
-		driver: cfg.Driver, onConnected: cfg.OnConnected,
+		driver: cfg.Driver, caps: wifiCapsOf(cfg.Driver), onConnected: cfg.OnConnected,
 		store: cfg.Store, logger: cfg.Logger, clk: clock.Or(cfg.Clock),
 		life: context.Background(),
 	}
@@ -349,11 +374,11 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 	w.mu.Lock()
 	w.life = ctx
 	context.AfterFunc(ctx, w.stopRejoin)
-	if watcher, ok := w.driver.(contract.WiFiLinkWatcher); ok {
+	if w.caps.watcher != nil {
 		// The radio's own link changes, for the node's lifetime
 		// (R2-P5-port-09); a loss starts no rejoin here — the driver's
 		// radio rejoins by itself.
-		go watcher.WatchLink(ctx, w.linkChanged)
+		go w.caps.watcher.WatchLink(ctx, w.linkChanged)
 	}
 	if len(w.committed) == 0 || !w.enabled {
 		w.mu.Unlock()
@@ -447,7 +472,7 @@ func (w *WiFiNetworkCommissioning) linkChanged(c contract.WiFiLinkChange) {
 // [contract.WiFiDisconnector] driver; nothing without one or once the
 // lifetime ended. w.mu is held.
 func (w *WiFiNetworkCommissioning) armDisconnectLocked() {
-	if _, ok := w.driver.(contract.WiFiDisconnector); !ok || w.life.Err() != nil {
+	if w.caps.disconnector == nil || w.life.Err() != nil {
 		return
 	}
 	w.clk.AfterFunc(0, w.disconnect)
@@ -457,10 +482,6 @@ func (w *WiFiNetworkCommissioning) armDisconnectLocked() {
 // ConnectMaxTimeSeconds, and records the radio as on no network once it
 // left.
 func (w *WiFiNetworkCommissioning) disconnect() {
-	d, ok := w.driver.(contract.WiFiDisconnector)
-	if !ok {
-		return
-	}
 	w.mu.Lock()
 	life := w.life
 	w.mu.Unlock()
@@ -469,7 +490,7 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 	}
 	ctx, cancel := context.WithTimeout(life, time.Duration(w.connectMax)*time.Second)
 	defer cancel()
-	if err := d.DisconnectNetwork(ctx); err != nil {
+	if err := w.caps.disconnector.DisconnectNetwork(ctx); err != nil {
 		w.log().WarnContext(ctx, "matter.wifi.disconnect", slog.Any("err", err))
 		return
 	}
@@ -538,11 +559,10 @@ func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wif
 // the driver cannot tell (review II, R2-P3-dr-net-01, R2-P3-dr-net-04).
 // It runs without w.mu; the driver bounds its own wait.
 func (w *WiFiNetworkCommissioning) linkAfterFailure(ctx context.Context) []byte {
-	r, ok := w.driver.(contract.WiFiLinkReporter)
-	if !ok {
+	if w.caps.reporter == nil {
 		return nil
 	}
-	ssid, known := r.CurrentNetwork(context.WithoutCancel(ctx))
+	ssid, known := w.caps.reporter.CurrentNetwork(context.WithoutCancel(ctx))
 	if !known || len(ssid) == 0 {
 		return nil
 	}
@@ -797,8 +817,8 @@ func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v bool) 
 // for a driver without the switch, the driver's error otherwise.
 func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) error {
 	err := errors.ErrUnsupported
-	if sw, ok := w.driver.(contract.WiFiInterfaceSwitcher); ok {
-		err = sw.SetInterfaceEnabled(ctx, v)
+	if w.caps.switcher != nil {
+		err = w.caps.switcher.SetInterfaceEnabled(ctx, v)
 	}
 	switch {
 	case errors.Is(err, errors.ErrUnsupported):
