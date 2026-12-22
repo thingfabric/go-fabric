@@ -570,19 +570,6 @@ func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adm
 	return adminSession{session: s, ia: ia}, nil
 }
 
-// withCase runs fn over a session of connectCase and closes its
-// interaction afterwards — OperationalCertificateUpdate.ts:826-839 at
-// effbe2151 (withCase).
-func withCase[T any](ctx context.Context, u *nocUpdate, timeout time.Duration, fn func(adminSession) (T, error)) (T, error) {
-	s, err := u.connectCase(ctx, timeout)
-	if err != nil {
-		var zero T
-		return zero, err
-	}
-	defer s.ia.Close(nil)
-	return fn(s)
-}
-
 // forgetSessions gives up our sessions with a peer that cleared them
 // without notice, drops the resumption record of the replaced certificate
 // and restarts the peer's subscriptions instead of waiting for them to
@@ -896,86 +883,95 @@ type disarmed struct {
 	cause     error
 }
 
-// completeUpdate sends CommissioningComplete over a new CASE session, but
-// only after reading on that session this update's Breadcrumb and the new
-// NOC; otherwise, and when CommissioningComplete fails, it disarms and
-// decides from a read on another new session. It fails when the peer
-// cannot be reached, a read fails or CommissioningComplete is not
-// answered; when the read after a refused CommissioningComplete fails it
-// fails with an aggregate of the refusal and the read's error. timeout is
-// the connection timeout, 0 the default. Mirrors matter.js
-// OperationalCertificateUpdate.ts:556-628 at effbe2151 (completeUpdate).
+// completeUpdate commits the new NOC over a new CASE session or disarms
+// (commitOrDisarm); after a disarm it decides from what the peer reports on
+// another new session. It fails when the peer cannot be reached, a read fails
+// or CommissioningComplete is not answered; when the read after a refused
+// CommissioningComplete fails it fails with an aggregate of the refusal and
+// the read's error. timeout is the connection timeout, 0 the default. Mirrors
+// matter.js OperationalCertificateUpdate.ts:556-628 at effbe2151
+// (completeUpdate).
 func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout time.Duration) (*completion, error) {
 	u.forgetSessions(ctx, "Operational certificate of the peer was updated")
-	type step struct {
-		done     *completion
-		disarmed *disarmed
+	done, ended, err := u.commitOrDisarm(ctx, cert, timeout)
+	if err != nil || done != nil {
+		return done, err
 	}
-	st, err := withCase(ctx, u, timeout, func(s adminSession) (step, error) {
-		state, err := u.certificateState(ctx, s.ia)
-		if err != nil {
-			return step{}, err
-		}
-		held := state.heldNOC(cert)
-		if state.breadcrumb != nil && *state.breadcrumb == u.breadcrumb && held == heldNew {
-			// :576-578: the NOCResponse's refusal never commits.
-			if cert.refusal != nil {
-				return step{disarmed: &disarmed{cause: cert.refusal, confirmed: u.disarmFailsafe(ctx, s.ia)}}, nil //nolint:nilerr // the refusal is the step's cause, not its failure
-			}
-			// :579-596.
-			resp, refusal, err := u.commissioningComplete(ctx, s.ia)
-			if err != nil {
-				return step{}, err
-			}
-			if refusal == nil && resp.ErrorCode == gencomm.CommissioningErrorOk {
-				return step{done: &completion{kind: completionCompleted}}, nil
-			}
-			if refusal == nil {
-				refusal = &CertificateUpdateError{
-					FabricIndexOnPeer: cert.fabricIndex,
-					Message:           "CommissioningComplete failed with " + commissioningErrorText(resp.ErrorCode, resp.DebugText),
-				}
-			}
-			return step{disarmed: &disarmed{cause: refusal, confirmed: u.disarmFailsafe(ctx, s.ia)}}, nil
-		}
-		// :598-600: the fail-safe ended and the previous NOC is back.
-		if state.breadcrumb != nil && *state.breadcrumb == 0 && held == heldPrevious {
-			return step{done: &completion{kind: completionReverted}}, nil
-		}
-		// :601.
-		return step{disarmed: &disarmed{confirmed: u.disarmFailsafe(ctx, s.ia)}}, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if st.done != nil {
-		return st.done, nil
-	}
-
-	// :606-627: decided from a read on another new session. As matter.js,
-	// this pass only reads: an unconfirmed disarm is not sent again here.
+	// As in matter.js, this pass only reads: an unconfirmed disarm is not sent
+	// again here.
 	u.forgetSessions(ctx, "Peer may have reverted to its previous operational certificate")
-	state, err := withCase(ctx, u, timeout, func(s adminSession) (certificateState, error) {
-		return u.certificateState(ctx, s.ia)
-	})
+	state, err := u.readState(ctx, timeout)
 	if err != nil {
-		if st.disarmed.cause == nil {
+		if ended.cause == nil {
 			return nil, err
 		}
 		return nil, &aggregateError{
 			message: fmt.Sprintf("CommissioningComplete failed and the certificate state of %s could not be read again", peerName(u.address)),
-			errs:    []error{st.disarmed.cause, err},
+			errs:    []error{ended.cause, err},
 		}
 	}
 	held := state.heldNOC(cert)
 	zero := state.breadcrumb != nil && *state.breadcrumb == 0
 	switch {
 	case zero && held == heldPrevious:
-		return &completion{kind: completionReverted, cause: st.disarmed.cause}, nil
-	case zero && held == heldNew && st.disarmed.confirmed:
+		return &completion{kind: completionReverted, cause: ended.cause}, nil
+	case zero && held == heldNew && ended.confirmed:
 		return &completion{kind: completionCompleted}, nil
 	}
-	return &completion{kind: completionUnknown, cause: st.disarmed.cause}, nil
+	return &completion{kind: completionUnknown, cause: ended.cause}, nil
+}
+
+// commitOrDisarm sends CommissioningComplete over a new CASE session, but only
+// after it read this update's Breadcrumb and the new NOC on that session and
+// when nothing speaks against the NOC. done is the outcome when the session
+// tells it: the peer committed, or it holds its previous NOC with no fail-safe
+// left. In every other case the fail-safe is disarmed, done is nil and ended
+// says how that went.
+func (u *nocUpdate) commitOrDisarm(ctx context.Context, cert installed, timeout time.Duration) (done *completion, ended disarmed, err error) {
+	s, err := u.connectCase(ctx, timeout)
+	if err != nil {
+		return nil, disarmed{}, err
+	}
+	defer s.ia.Close(nil)
+	state, err := u.certificateState(ctx, s.ia)
+	if err != nil {
+		return nil, disarmed{}, err
+	}
+	held := state.heldNOC(cert)
+	if state.breadcrumb != nil && *state.breadcrumb == 0 && held == heldPrevious {
+		return &completion{kind: completionReverted}, disarmed{}, nil
+	}
+	if state.breadcrumb != nil && *state.breadcrumb == u.breadcrumb && held == heldNew {
+		ended.cause = cert.refusal
+		if ended.cause == nil {
+			resp, refusal, err := u.commissioningComplete(ctx, s.ia)
+			switch {
+			case err != nil:
+				return nil, disarmed{}, err
+			case refusal != nil:
+				ended.cause = refusal
+			case resp.ErrorCode == gencomm.CommissioningErrorOk:
+				return &completion{kind: completionCompleted}, disarmed{}, nil
+			default:
+				ended.cause = &CertificateUpdateError{
+					FabricIndexOnPeer: cert.fabricIndex,
+					Message:           "CommissioningComplete failed with " + commissioningErrorText(resp.ErrorCode, resp.DebugText),
+				}
+			}
+		}
+	}
+	ended.confirmed = u.disarmFailsafe(ctx, s.ia)
+	return nil, ended, nil
+}
+
+// readState reads the certificate state over a new CASE session.
+func (u *nocUpdate) readState(ctx context.Context, timeout time.Duration) (certificateState, error) {
+	s, err := u.connectCase(ctx, timeout)
+	if err != nil {
+		return certificateState{}, err
+	}
+	defer s.ia.Close(nil)
+	return u.certificateState(ctx, s.ia)
 }
 
 // commissioningComplete sends CommissioningComplete with the extended
