@@ -299,7 +299,7 @@ func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback net.Addr
 	if sessionID == 0 {
 		return fallback
 	}
-	if r, ok := fallback.(*subscriberRoute); ok && r.session.ID() == sessionID {
+	if r, ok := fallback.(*foreignRoute); ok && r.session.ID() == sessionID {
 		return r // a session of another stack is its own route
 	}
 	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {

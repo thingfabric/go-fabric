@@ -14,7 +14,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Added
 
-- `bridge`: `Bridge.AddSubscriberSession` and `Bridge.ServeSubscribe` with the ports `SubscriberSession`, `SubscriberExchange` and `SubscriberSendOptions`: a session another stack of the node keeps carries subscriptions of the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
+- `bridge`: `Bridge.AddForeignSession` and `Bridge.ServeSubscribe` with the ports `ForeignSession`, `ForeignExchange` and `ForeignSendOptions`: a session another stack of the node keeps carries subscriptions of the bridge's server. `node` uses them; a host that composes `bridge` and `client/exchange` itself can.
 - `client/interaction`: `ServerConfig.Subscribe` serves a SubscribeRequest; nil answers InvalidAction as before.
 - `client/exchange`: `Config.Table` (`SessionTable`): a manager takes its session ids from the node's session table and reports the life of its sessions to it; `Manager.ReleaseSessionID`; `ReceiveOptions.Abort` with `ErrReceiveAborted`. A handshake outside `client/handshake` that reserves an id with `AllocateSessionID` on a manager with a table and ends without a session gives it back with `ReleaseSessionID`; without a table nothing changes.
 - `secure/operational`: `Manager.HoldStake`, `Manager.EstablishHeld` and `HeldSession` keep an id for a session another table owns and put it under the supersession rule; `SessionTableOccupancy.Held`, and `diag.Occupancy.Held` in the node's session diagnostics, count such ids, and `Free` leaves them out.

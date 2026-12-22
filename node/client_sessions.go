@@ -30,7 +30,7 @@ import (
 //     keeps the session (operational.Manager.HoldStake), so an id names one
 //     session of the node.
 //   - An established CASE session is one the peer can subscribe on
-//     (bridge.Bridge.AddSubscriberSession), and supersedes and is superseded
+//     (bridge.Bridge.AddForeignSession), and supersedes and is superseded
 //     as a session of the bridge is (operational.Manager.EstablishHeld).
 //   - A session that begins to close takes its subscriptions with it.
 //
@@ -107,7 +107,7 @@ func (c *clientSessions) Established(s *exchange.Session) {
 	if d.AuthMode != datatype.AuthModeCASE {
 		return
 	}
-	remove, err := c.br.AddSubscriberSession(subscriberSession{s: s, mgr: c.exchanges})
+	remove, err := c.br.AddForeignSession(foreignSession{s: s, mgr: c.exchanges})
 	if err != nil {
 		c.log.Warn("node.client_session.not_served", slog.Int("session_id", int(s.ID())), slog.Any("err", err))
 		return
@@ -193,7 +193,7 @@ func (c *clientSessions) flushAll(ctx context.Context) {
 // client stack to the bridge's subscription server
 // ([interaction.ServerConfig].Subscribe).
 func (n *Node) serveSubscribe(ctx context.Context, x *exchange.Exchange, payload []byte) error {
-	return n.br.ServeSubscribe(ctx, x.Session().ID(), subscriberExchange{x}, payload)
+	return n.br.ServeSubscribe(ctx, x.Session().ID(), foreignExchange{x}, payload)
 }
 
 // descriptorOf is what s says about its peer, the identity its CASE
@@ -209,65 +209,65 @@ func descriptorOf(s *exchange.Session) bridge.SessionDescriptor {
 	}
 }
 
-// subscriberSession is a client-stack session as the bridge's subscription
+// foreignSession is a client-stack session as the bridge's subscription
 // server uses it.
-type subscriberSession struct {
+type foreignSession struct {
 	s   *exchange.Session
 	mgr *exchange.Manager
 }
 
-var _ bridge.SubscriberSession = subscriberSession{}
+var _ bridge.ForeignSession = foreignSession{}
 
-// ID implements [bridge.SubscriberSession].
-func (s subscriberSession) ID() datatype.SessionID { return s.s.ID() }
+// ID implements [bridge.ForeignSession].
+func (s foreignSession) ID() datatype.SessionID { return s.s.ID() }
 
-// Descriptor implements [bridge.SubscriberSession].
-func (s subscriberSession) Descriptor() bridge.SessionDescriptor { return descriptorOf(s.s) }
+// Descriptor implements [bridge.ForeignSession].
+func (s foreignSession) Descriptor() bridge.SessionDescriptor { return descriptorOf(s.s) }
 
-// PeerAddr implements [bridge.SubscriberSession].
-func (s subscriberSession) PeerAddr() net.Addr {
+// PeerAddr implements [bridge.ForeignSession].
+func (s foreignSession) PeerAddr() net.Addr {
 	if a := s.s.Route().AddrPort(); a.IsValid() {
 		return net.UDPAddrFromAddrPort(a)
 	}
 	return nil
 }
 
-// LargeMessages implements [bridge.SubscriberSession].
-func (s subscriberSession) LargeMessages() bool { return s.s.Transport() == route.TransportTCP }
+// LargeMessages implements [bridge.ForeignSession].
+func (s foreignSession) LargeMessages() bool { return s.s.Transport() == route.TransportTCP }
 
-// MaxPayload implements [bridge.SubscriberSession].
-func (s subscriberSession) MaxPayload() int { return s.s.MaxPayloadSize() }
+// MaxPayload implements [bridge.ForeignSession].
+func (s foreignSession) MaxPayload() int { return s.s.MaxPayloadSize() }
 
-// Initiate implements [bridge.SubscriberSession]. A report the peer leaves
+// Initiate implements [bridge.ForeignSession]. A report the peer leaves
 // unanswered does not lose the peer: matter.js
 // packages/node/src/node/server/InteractionServer.ts:96-97, :799-804 at
 // effbe2151 (SUBSCRIPTION_EXCHANGE_OPTIONS, suppressPeerLoss).
-func (s subscriberSession) Initiate() (bridge.SubscriberExchange, error) {
+func (s foreignSession) Initiate() (bridge.ForeignExchange, error) {
 	x, err := s.mgr.Initiate(s.s, im.InteractionModelProtocolID, exchange.Options{SuppressPeerLoss: true})
 	if err != nil {
 		return nil, err
 	}
-	return subscriberExchange{x}, nil
+	return foreignExchange{x}, nil
 }
 
-// subscriberExchange is an exchange of a client stack as the bridge's
+// foreignExchange is an exchange of a client stack as the bridge's
 // subscription server uses it.
-type subscriberExchange struct{ x *exchange.Exchange }
+type foreignExchange struct{ x *exchange.Exchange }
 
-var _ bridge.SubscriberExchange = subscriberExchange{}
+var _ bridge.ForeignExchange = foreignExchange{}
 
-// ID implements [bridge.SubscriberExchange].
-func (x subscriberExchange) ID() datatype.ExchangeID { return x.x.ID() }
+// ID implements [bridge.ForeignExchange].
+func (x foreignExchange) ID() datatype.ExchangeID { return x.x.ID() }
 
-// Send implements [bridge.SubscriberExchange].
-func (x subscriberExchange) Send(ctx context.Context, opcode uint8, payload []byte, opts bridge.SubscriberSendOptions) error {
+// Send implements [bridge.ForeignExchange].
+func (x foreignExchange) Send(ctx context.Context, opcode uint8, payload []byte, opts bridge.ForeignSendOptions) error {
 	return x.x.Send(ctx, opcode, payload, exchange.SendOptions{ExpectAckOnly: opts.Last, DisableMRP: opts.Once, AckWaitAbort: opts.Abort})
 }
 
-// Receive implements [bridge.SubscriberExchange]. Without a timeout the wait
+// Receive implements [bridge.ForeignExchange]. Without a timeout the wait
 // is the exchange's own, matter.js's for a message the peer owes
 // (packages/protocol/src/protocol/MessageExchange.ts:894-920 at effbe2151).
-func (x subscriberExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
+func (x foreignExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
 	msg, err := x.x.Next(ctx, exchange.ReceiveOptions{Timeout: timeout, Abort: abort})
 	if err != nil {
 		return 0, nil, err
@@ -275,5 +275,5 @@ func (x subscriberExchange) Receive(ctx context.Context, timeout time.Duration, 
 	return msg.Opcode, msg.Payload, nil
 }
 
-// Close implements [bridge.SubscriberExchange].
-func (x subscriberExchange) Close() { x.x.Close() }
+// Close implements [bridge.ForeignExchange].
+func (x foreignExchange) Close() { x.x.Close() }

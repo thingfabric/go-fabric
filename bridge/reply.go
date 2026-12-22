@@ -251,9 +251,9 @@ func (b *Bridge) sendReplyTimed(
 		b.load.imSent.Add(1)
 		b.countIMRun(contract.MetricIMSent, requestHdr.SessionID, requestHdr.SessionType == message.SessionGroup)
 	}
-	if r, ok := src.(*subscriberRoute); ok {
+	if r, ok := src.(*foreignRoute); ok {
 		// A session of another stack: its exchange sends, acknowledges
-		// and retransmits (subscriber_session.go).
+		// and retransmits (foreign_session.go).
 		return r.reply(responseOpcode, responsePayload)
 	}
 	b.mu.RLock()
@@ -498,7 +498,7 @@ type SessionTransportResolver interface {
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
 // budget and is the hard cap.
 func (b *Bridge) chunkLimitsFor(dst net.Addr, sessionID datatype.SessionID) chunkLimits {
-	if r, ok := dst.(*subscriberRoute); ok {
+	if r, ok := dst.(*foreignRoute); ok {
 		return r.limits()
 	}
 	size, ok := b.connMessageLimit(dst, sessionID)

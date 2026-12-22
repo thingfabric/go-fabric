@@ -4,7 +4,7 @@
 package bridge
 
 // A subscription on a session another stack of the node keeps
-// (subscriber_session.go) runs through the bridge's own subscription server:
+// (foreign_session.go) runs through the bridge's own subscription server:
 // every case here runs a request on a session of the bridge and on one of
 // the other stack and compares what the peer gets and what the bridge keeps.
 // matter.js has one server for every session, whoever opened it
@@ -50,9 +50,9 @@ type stackMessage struct {
 	exchange datatype.ExchangeID
 }
 
-// fakeSubscriberSession is a session of another stack. Its peer answers
+// fakeForeignSession is a session of another stack. Its peer answers
 // every ReportData with answer's status, Success without one.
-type fakeSubscriberSession struct {
+type fakeForeignSession struct {
 	id datatype.SessionID
 
 	mu   sync.Mutex
@@ -76,14 +76,14 @@ type fakeSubscriberSession struct {
 
 var errFakeSessionClosed = errors.New("test: session closed")
 
-func newFakeSubscriberSession(id datatype.SessionID, fabric datatype.FabricIndex, node datatype.NodeID, cats ...uint32) *fakeSubscriberSession {
-	return &fakeSubscriberSession{id: id, next: 0x500, d: SessionDescriptor{
+func newFakeForeignSession(id datatype.SessionID, fabric datatype.FabricIndex, node datatype.NodeID, cats ...uint32) *fakeForeignSession {
+	return &fakeForeignSession{id: id, next: 0x500, d: SessionDescriptor{
 		AuthMode: datatype.AuthModeCASE, Fabric: fabric, PeerNodeID: node, PeerCATs: cats, LocalNodeID: datatype.NodeID(stackNode),
 	}}
 }
 
-func (s *fakeSubscriberSession) ID() datatype.SessionID { return s.id }
-func (s *fakeSubscriberSession) Descriptor() SessionDescriptor {
+func (s *fakeForeignSession) ID() datatype.SessionID { return s.id }
+func (s *fakeForeignSession) Descriptor() SessionDescriptor {
 	s.mu.Lock()
 	d, hook := s.d, s.onDescribe
 	s.mu.Unlock()
@@ -93,13 +93,13 @@ func (s *fakeSubscriberSession) Descriptor() SessionDescriptor {
 	return d
 }
 
-func (*fakeSubscriberSession) PeerAddr() net.Addr {
+func (*fakeForeignSession) PeerAddr() net.Addr {
 	return &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
 }
-func (*fakeSubscriberSession) LargeMessages() bool { return false }
-func (*fakeSubscriberSession) MaxPayload() int     { return 0 }
+func (*fakeForeignSession) LargeMessages() bool { return false }
+func (*fakeForeignSession) MaxPayload() int     { return 0 }
 
-func (s *fakeSubscriberSession) Initiate() (SubscriberExchange, error) {
+func (s *fakeForeignSession) Initiate() (ForeignExchange, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -107,31 +107,31 @@ func (s *fakeSubscriberSession) Initiate() (SubscriberExchange, error) {
 	}
 	s.next++
 	s.open++
-	return &fakeSubscriberExchange{s: s, id: s.next}, nil
+	return &fakeForeignExchange{s: s, id: s.next}, nil
 }
 
-func (s *fakeSubscriberSession) messages() []stackMessage {
+func (s *fakeForeignSession) messages() []stackMessage {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.got)
 }
 
-func (s *fakeSubscriberSession) set(fn func(s *fakeSubscriberSession)) {
+func (s *fakeForeignSession) set(fn func(s *fakeForeignSession)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fn(s)
 }
 
-// fakeSubscriberExchange is one exchange of a [fakeSubscriberSession].
-type fakeSubscriberExchange struct {
-	s  *fakeSubscriberSession
+// fakeForeignExchange is one exchange of a [fakeForeignSession].
+type fakeForeignExchange struct {
+	s  *fakeForeignSession
 	id datatype.ExchangeID
 	n  int // the report sent last
 }
 
-func (x *fakeSubscriberExchange) ID() datatype.ExchangeID { return x.id }
+func (x *fakeForeignExchange) ID() datatype.ExchangeID { return x.id }
 
-func (x *fakeSubscriberExchange) Send(ctx context.Context, opcode uint8, payload []byte, _ SubscriberSendOptions) error {
+func (x *fakeForeignExchange) Send(ctx context.Context, opcode uint8, payload []byte, _ ForeignSendOptions) error {
 	x.s.mu.Lock()
 	hook := x.s.onSend
 	x.s.mu.Unlock()
@@ -154,7 +154,7 @@ func (x *fakeSubscriberExchange) Send(ctx context.Context, opcode uint8, payload
 	return nil
 }
 
-func (x *fakeSubscriberExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
+func (x *fakeForeignExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
 	x.s.mu.Lock()
 	answer, closed := x.s.answer, x.s.closed
 	x.s.mu.Unlock()
@@ -182,7 +182,7 @@ func (x *fakeSubscriberExchange) Receive(ctx context.Context, timeout time.Durat
 	}
 }
 
-func (x *fakeSubscriberExchange) Close() {
+func (x *fakeForeignExchange) Close() {
 	x.s.mu.Lock()
 	defer x.s.mu.Unlock()
 	x.s.open--
@@ -196,7 +196,7 @@ type stackRig struct {
 	conn   *memnet.Conn
 	addr   *net.UDPAddr
 	peer   *channel.Session
-	other  *fakeSubscriberSession
+	other  *fakeForeignSession
 	remove func()
 }
 
@@ -231,8 +231,8 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 		t.Fatal(err)
 	}
 	r.conn, r.addr = openPeerSocket(t, nw)
-	r.other = newFakeSubscriberSession(stackOtherID, 1, stackPeer)
-	if r.remove, err = b.AddSubscriberSession(r.other); err != nil {
+	r.other = newFakeForeignSession(stackOtherID, 1, stackPeer)
+	if r.remove, err = b.AddForeignSession(r.other); err != nil {
 		t.Fatal(err)
 	}
 	return r
@@ -558,7 +558,7 @@ func (r *stackRig) subscribeOther(t *testing.T) *subscription.Subscription {
 	}
 	raw, _ := r.b.reports.loadTarget(sub.ID)
 	target, _ := raw.(subTarget)
-	if kept, ok := target.src.(*subscriberRoute); !ok || kept.exchange != nil {
+	if kept, ok := target.src.(*foreignRoute); !ok || kept.exchange != nil {
 		t.Fatalf("the subscription keeps the route %#v, want the session's without the request's exchange", target.src)
 	}
 	return sub
@@ -612,7 +612,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newStackRig(t, subscription.Config{})
 			sub := r.subscribeOther(t)
-			r.other.set(func(s *fakeSubscriberSession) {
+			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return contract.StatusInvalidSubscription, true }
 			})
 			r.change(time.Second)
@@ -626,7 +626,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newStackRig(t, subscription.Config{})
 			sub := r.subscribeOther(t)
-			r.other.set(func(s *fakeSubscriberSession) {
+			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return 0, false }
 			})
 			for i := 1; i <= sendErrorRetryLimit; i++ {
@@ -639,7 +639,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 			if !sub.IsClosed() {
 				t.Fatal("still open after three unanswered reports")
 			}
-			if r.b.routes.subscriber(stackOtherID) == nil {
+			if r.b.routes.foreignSession(stackOtherID) == nil {
 				t.Fatal("the unanswered reports ended the session")
 			}
 		})
@@ -649,7 +649,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newStackRig(t, subscription.Config{})
 			sub := r.subscribeOther(t)
-			r.other.set(func(s *fakeSubscriberSession) {
+			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return 0, false }
 			})
 			ctx, stop := context.WithCancel(t.Context())
@@ -667,7 +667,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 				t.Fatalf("a report given up counted as failed (%v), closed %v", counted, sub.IsClosed())
 			}
 			before := len(r.other.messages())
-			r.other.set(func(s *fakeSubscriberSession) { s.answer = nil })
+			r.other.set(func(s *fakeForeignSession) { s.answer = nil })
 			subscriptionseam.Of(r.mgr).Tick(t.Context(), time.Now().Add(sub.SendInterval()+time.Minute))
 			after := r.other.messages()[before:]
 			if len(after) != 1 {
@@ -701,15 +701,15 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	})
 }
 
-// TestSubscriberSessionEnd: the subscriptions of a session of the other
+// TestForeignSessionEnd: the subscriptions of a session of the other
 // stack close with it, a report under way is given up without a verdict on
 // the peer, nothing is sent after, and the id is free for another session.
-func TestSubscriberSessionEnd(t *testing.T) {
+func TestForeignSessionEnd(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newStackRig(t, subscription.Config{})
 		sub := r.subscribeOther(t)
-		r.other.set(func(s *fakeSubscriberSession) {
+		r.other.set(func(s *fakeForeignSession) {
 			s.answer = func(int) (contract.Status, bool) { return 0, false }
 		})
 		reported := make(chan struct{})
@@ -738,20 +738,20 @@ func TestSubscriberSessionEnd(t *testing.T) {
 		if d, known := r.b.describeSession(stackOtherID); known {
 			t.Errorf("the session is still described: %+v", d)
 		}
-		if _, err := r.b.AddSubscriberSession(newFakeSubscriberSession(stackOtherID, 1, 0xDDDD)); err != nil {
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOtherID, 1, 0xDDDD)); err != nil {
 			t.Errorf("the id is not free: %v", err)
 		}
 		r.remove() // a second end, after another session took the id
-		if r.b.routes.subscriber(stackOtherID) == nil {
+		if r.b.routes.foreignSession(stackOtherID) == nil {
 			t.Error("a session's second end took the session that has its id now")
 		}
 	})
 }
 
-// TestSubscriberSessionRefused: a session without a CASE subject is not
+// TestForeignSessionRefused: a session without a CASE subject is not
 // added; one that lost its subject, an id both stacks know, and a session
 // the bridge was not told of have none, so no request on them is admitted.
-func TestSubscriberSessionRefused(t *testing.T) {
+func TestForeignSessionRefused(t *testing.T) {
 	t.Parallel()
 	good := im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}
 	inBubble(t, func(t *testing.T) {
@@ -763,13 +763,13 @@ func TestSubscriberSessionRefused(t *testing.T) {
 			"unresolvable fabric": {AuthMode: datatype.AuthModeCASE, Fabric: 0xFF, PeerNodeID: stackPeer},
 			"no peer node":        {AuthMode: datatype.AuthModeCASE, Fabric: 1},
 		} {
-			s := newFakeSubscriberSession(21, 1, stackPeer)
+			s := newFakeForeignSession(21, 1, stackPeer)
 			s.d = d
-			if _, err := r.b.AddSubscriberSession(s); !errors.Is(err, ErrSubscriberSessionSubject) {
-				t.Errorf("%s: %v, want ErrSubscriberSessionSubject", name, err)
+			if _, err := r.b.AddForeignSession(s); !errors.Is(err, ErrForeignSessionSubject) {
+				t.Errorf("%s: %v, want ErrForeignSessionSubject", name, err)
 			}
 			// The same descriptor on a session added before gives no subject.
-			r.other.set(func(o *fakeSubscriberSession) { o.d = d })
+			r.other.set(func(o *fakeForeignSession) { o.d = d })
 			if got := refusal(t, r.subscribe(t, true, subscribePayload(t, good))); got != contract.StatusInvalidAction {
 				t.Errorf("%s: a request was answered %s, want INVALID_ACTION", name, got)
 			}
@@ -777,22 +777,22 @@ func TestSubscriberSessionRefused(t *testing.T) {
 				t.Errorf("%s: %d subscriptions", name, n)
 			}
 		}
-		if _, err := r.b.AddSubscriberSession(newFakeSubscriberSession(stackOwnID, 1, stackPeer)); !errors.Is(err, ErrSubscriberSessionID) {
-			t.Errorf("the id of a session of the bridge: %v, want ErrSubscriberSessionID", err)
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOwnID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
+			t.Errorf("the id of a session of the bridge: %v, want ErrForeignSessionID", err)
 		}
-		if _, err := r.b.AddSubscriberSession(newFakeSubscriberSession(stackOtherID, 1, stackPeer)); !errors.Is(err, ErrSubscriberSessionID) {
-			t.Errorf("the id of another session of the stack: %v, want ErrSubscriberSessionID", err)
+		if _, err := r.b.AddForeignSession(newFakeForeignSession(stackOtherID, 1, stackPeer)); !errors.Is(err, ErrForeignSessionID) {
+			t.Errorf("the id of another session of the stack: %v, want ErrForeignSessionID", err)
 		}
 
 		// An id both stacks know, however it came about, has no subject.
-		r.b.routes.addSubscriber(stackOwnID, &subscriberRoute{session: newFakeSubscriberSession(stackOwnID, 1, stackPeer)})
+		r.b.routes.addForeign(stackOwnID, &foreignRoute{session: newFakeForeignSession(stackOwnID, 1, stackPeer)})
 		if s := r.b.sessionSubject(stackOwnID, true); !reflect.DeepEqual(s, contract.Subject{}) {
 			t.Errorf("an id of two sessions has the subject %+v", s)
 		}
 
-		stray := newFakeSubscriberSession(40, 1, stackPeer)
+		stray := newFakeForeignSession(40, 1, stackPeer)
 		x, _ := stray.Initiate()
-		if err := r.b.ServeSubscribe(t.Context(), 40, x, subscribePayload(t, good)); !errors.Is(err, ErrSubscriberSessionUnknown) {
+		if err := r.b.ServeSubscribe(t.Context(), 40, x, subscribePayload(t, good)); !errors.Is(err, ErrForeignSessionUnknown) {
 			t.Errorf("a request on an unknown session: %v", err)
 		}
 		if got := refusal(t, stray.messages()); got != contract.StatusUnsupportedAccess {
@@ -902,7 +902,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newStackRig(t, subscription.Config{})
 			sub := r.subscribeOther(t)
-			if _, err := r.b.AddSubscriberSession(newFakeSubscriberSession(22, 2, stackPeer)); err != nil {
+			if _, err := r.b.AddForeignSession(newFakeForeignSession(22, 2, stackPeer)); err != nil {
 				t.Fatal(err)
 			}
 			r.b.SessionSuperseded(stackOtherID, 22)
@@ -947,9 +947,9 @@ func TestPersistOnTheOtherStacksSession(t *testing.T) {
 	}
 }
 
-// TestSubscriberSessionEndsWhilePriming: a session that ends at any point of
+// TestForeignSessionEndsWhilePriming: a session that ends at any point of
 // the priming leaves no subscription, no route and no chunk wait behind.
-func TestSubscriberSessionEndsWhilePriming(t *testing.T) {
+func TestForeignSessionEndsWhilePriming(t *testing.T) {
 	t.Parallel()
 	for _, at := range []uint8{im.OpcodeReportData, im.OpcodeSubscribeResponse} {
 		t.Run(map[uint8]string{im.OpcodeReportData: "at the report", im.OpcodeSubscribeResponse: "at the response"}[at], func(t *testing.T) {
@@ -957,7 +957,7 @@ func TestSubscriberSessionEndsWhilePriming(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				r := newStackRig(t, subscription.Config{})
 				ended := make(chan struct{})
-				r.other.set(func(s *fakeSubscriberSession) {
+				r.other.set(func(s *fakeForeignSession) {
 					var once sync.Once
 					s.onSend = func(opcode uint8) {
 						if opcode != at {
@@ -967,7 +967,7 @@ func TestSubscriberSessionEndsWhilePriming(t *testing.T) {
 							go func() {
 								defer close(ended)
 								r.remove()
-								r.other.set(func(s *fakeSubscriberSession) { s.closed = true })
+								r.other.set(func(s *fakeForeignSession) { s.closed = true })
 							}()
 						})
 					}
@@ -988,17 +988,17 @@ func TestSubscriberSessionEndsWhilePriming(t *testing.T) {
 	}
 }
 
-// TestSubscriberSessionEndsWhileARequestIsAdmitted: a session that ends
+// TestForeignSessionEndsWhileARequestIsAdmitted: a session that ends
 // between the request's lookup and its admission — at each read of its
 // descriptor in turn — admits nothing: the subscription is taken back, no
 // report goes out, and the end does not have to be noticed by a failed send.
-func TestSubscriberSessionEndsWhileARequestIsAdmitted(t *testing.T) {
+func TestForeignSessionEndsWhileARequestIsAdmitted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		for at := 1; ; at++ {
 			r := newStackRig(t, subscription.Config{})
 			calls := 0
-			r.other.set(func(s *fakeSubscriberSession) {
+			r.other.set(func(s *fakeForeignSession) {
 				s.onDescribe = func() {
 					calls++
 					if calls == at {
@@ -1028,7 +1028,7 @@ func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newStackRig(t, subscription.Config{})
 		r.subscribeOther(t)
-		r.other.set(func(s *fakeSubscriberSession) {
+		r.other.set(func(s *fakeForeignSession) {
 			s.answer = func(int) (contract.Status, bool) { return 0, false }
 		})
 		reported := make(chan struct{})

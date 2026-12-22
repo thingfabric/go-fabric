@@ -496,11 +496,11 @@ func (b *Bridge) registerSubscriptionAt(
 		// was captured has the subscription already ([Bridge.SessionSuperseded]).
 		b.followMovedSession(m, subID)
 		b.releaseTargetOfClosed(m, subID)
-		if b.subscriberGone(src, sub) {
+		if b.foreignGone(src, sub) {
 			// Its session ended while the request was admitted: the end
 			// closed what it found, which this was not yet part of.
 			_ = m.Release(subID)
-			return 0, fmt.Errorf("%w: %d", ErrSubscriberSessionUnknown, requestHdr.SessionID)
+			return 0, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
 		}
 	}
 	return subID, nil

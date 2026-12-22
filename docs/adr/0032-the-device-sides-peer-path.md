@@ -232,7 +232,7 @@ goes to `bridge.Bridge.ServeSubscribe` as it arrived and runs through the
 bridge's own Interaction Model entry: the same refusals in the same order,
 the same subject rules on that session's CASE identity, the same quota,
 priming, reports, persistence. Only the sending differs — a port of two
-interfaces, `bridge.SubscriberSession` and `SubscriberExchange`, that the
+interfaces, `bridge.ForeignSession` and `ForeignExchange`, that the
 node implements over its client stack, so `bridge` still imports nothing of
 `client/`. matter.js's subscription is cut at the same place, a session and a
 way to open an exchange on it

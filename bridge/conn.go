@@ -112,7 +112,7 @@ func (b *Bridge) routeFor(c transport.Conn) net.Addr { return b.routes.routeFor(
 // address, a BTP (BLE) connection and no route do not. The test is the one
 // [Bridge.connMessageLimit] makes for TCP.
 func routeCarriesLargeMessages(route net.Addr) bool {
-	if s, ok := route.(*subscriberRoute); ok {
+	if s, ok := route.(*foreignRoute); ok {
 		return s.session.LargeMessages()
 	}
 	r, ok := route.(*connRoute)

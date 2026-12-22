@@ -79,12 +79,12 @@ func (b *Bridge) SessionSuperseded(olderID, newerID datatype.SessionID) {
 }
 
 // sessionLive reports whether the session lookup still holds sessionID, or
-// another stack of the node does ([Bridge.AddSubscriberSession]).
+// another stack of the node does ([Bridge.AddForeignSession]).
 // The nil branch is defensive only: AttachSessionLookup installs
 // noopSessionLookup for a nil lookup, which always misses, and a bridge
 // with that lookup has no secure session to move.
 func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
-	if b.routes.subscriber(sessionID) != nil {
+	if b.routes.foreignSession(sessionID) != nil {
 		return true
 	}
 	b.mu.RLock()

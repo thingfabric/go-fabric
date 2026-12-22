@@ -108,14 +108,14 @@ func describeSessionWith(sessions SessionLookup, sessionID datatype.SessionID) (
 
 // describeSession is one read of sessionID's descriptor: from the attached
 // session lookup ([describeSessionWith]), or from the session another stack
-// of the node keeps under the id ([Bridge.AddSubscriberSession]). An id both
+// of the node keeps under the id ([Bridge.AddForeignSession]). An id both
 // know names no one session, so it is described by neither.
 func (b *Bridge) describeSession(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
 	d, own := describeSessionWith(sessions, sessionID)
-	other, added, known := b.describeSubscriber(sessionID)
+	other, added, known := b.describeForeign(sessionID)
 	switch {
 	case !added:
 		return d, own
