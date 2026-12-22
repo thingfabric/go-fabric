@@ -294,9 +294,10 @@ func (n *Name) IsDiscovered() bool {
 // The functions below run in a turn: the caller holds [Names]'s mu.
 
 func (n *Name) snapshot() []Record {
-	var out []Record
-	for _, r := range n.records.values() {
-		out = append(out, *r)
+	records := n.records.values()
+	out := make([]Record, len(records))
+	for i, r := range records {
+		out[i] = *r
 	}
 	return out
 }

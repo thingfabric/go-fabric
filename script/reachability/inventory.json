@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12492,
-  "initializers": 420,
+  "entry_points": 12509,
+  "initializers": 421,
   "entry_packages": [
     ".",
     "bdx",
@@ -288,6 +288,7 @@
     "script/docscheck",
     "script/errprefix",
     "script/fabricscopecheck",
+    "script/fixtures",
     "script/headercheck",
     "script/headercheck/fileheader",
     "script/headercheck/structure",
@@ -336,9 +337,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29729,
-    "reachable": 22799,
-    "whitelisted": 6912,
+    "total_exported": 29736,
+    "reachable": 22804,
+    "whitelisted": 6914,
     "unreachable": 18
   },
   "by_package": [
@@ -10561,91 +10562,91 @@
       "identifier": "TestDnssdNamesCacheFlushParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 376
+      "line": 377
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesDiscoversParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 81
+      "line": 82
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesExpiresParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesFilteredSRVExpiresParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 237
+      "line": 238
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesFiltersParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 160
+      "line": 161
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 481
+      "line": 482
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesKeepsServiceOnUnavailableAnnouncementParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 288
+      "line": 289
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesReannouncedWithinGoodbyeDelayParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 352
+      "line": 353
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesSharedPTRIgnoresFlushParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 460
+      "line": 461
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesStagedSplitAddressSetParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 438
+      "line": 439
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesTXTParametersParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 301
+      "line": 302
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesUnavailableServiceHasNoAddressParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 257
+      "line": 258
     },
     {
       "package": "client/discovery",
       "identifier": "TestDnssdNamesUnavailableServiceStagesNothingParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
-      "line": 275
+      "line": 276
     },
     {
       "package": "client/discovery",
@@ -10883,112 +10884,112 @@
       "identifier": "TestParityDiscovery_AddressOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 209
+      "line": 210
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_CacheFlushRetiresOlderUniqueRecords",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_CommissionableDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 556
+      "line": 557
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_IdentifierMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 505
+      "line": 506
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_IngressFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 180
+      "line": 181
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_OperationalQName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 638
+      "line": 639
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_QueryNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 480
+      "line": 481
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_RecordKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_ResolutionQueries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 653
+      "line": 654
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_RetrySchedule",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 310
+      "line": 311
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_ScannerFilter",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 618
+      "line": 619
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_ServiceAddressShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 267
+      "line": 268
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_TTLRules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_TXTData",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 374
+      "line": 375
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_TXTParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 148
+      "line": 149
     },
     {
       "package": "client/discovery",
       "identifier": "TestParityDiscovery_UnavailableSRVIgnored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/parity_matterjs_test.go",
-      "line": 125
+      "line": 126
     },
     {
       "package": "client/discovery",
@@ -11052,13 +11053,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/resolve_operational_test.go",
       "line": 101
-    },
-    {
-      "package": "client/discovery",
-      "identifier": "TestRetrySchedule_NeverShrinksBelowItsFirstInterval",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "client/discovery/retries_bound_test.go",
-      "line": 18
     },
     {
       "package": "client/discovery",
@@ -11156,7 +11150,14 @@
       "identifier": "TestSeam_ClosedCacheRunsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/seam_test.go",
-      "line": 73
+      "line": 83
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestSeam_FollowUpsOfATurn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/seam_test.go",
+      "line": 98
     },
     {
       "package": "client/discovery",
@@ -11191,7 +11192,7 @@
       "identifier": "TestService_Changes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/status_test.go",
-      "line": 112
+      "line": 109
     },
     {
       "package": "client/discovery",
@@ -11244,45 +11245,38 @@
     },
     {
       "package": "client/discovery",
-      "identifier": "TestSolicitor_ClosedSolicitorSendsNothing",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "client/discovery/solicitor_test.go",
-      "line": 152
-    },
-    {
-      "package": "client/discovery",
       "identifier": "TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 119
+      "line": 120
     },
     {
       "package": "client/discovery",
       "identifier": "TestSolicitor_DiscoverRunsOneScheduleForAllCallers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 77
+      "line": 78
     },
     {
       "package": "client/discovery",
       "identifier": "TestSolicitor_KnownAnswersIncludeAssociatedNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 53
+      "line": 54
     },
     {
       "package": "client/discovery",
       "identifier": "TestSolicitor_SolicitationsOfOneTaskShareAPacket",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 27
+      "line": 28
     },
     {
       "package": "client/discovery",
       "identifier": "TestSolicitor_SplitQuerySendsEveryDatagram",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/solicitor_test.go",
-      "line": 177
+      "line": 164
     },
     {
       "package": "client/discovery",
@@ -11296,7 +11290,7 @@
       "identifier": "TestStatus_ConnectingResolvesUntilAnAddressAppears",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/status_test.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "client/discovery",
@@ -12577,7 +12571,7 @@
       "identifier": "TestRetries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
-      "line": 18
+      "line": 19
     },
     {
       "package": "client/interaction",
@@ -12598,14 +12592,14 @@
       "identifier": "TestSustainRetriesMergeOverTheDefault",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
-      "line": 181
+      "line": 187
     },
     {
       "package": "client/interaction",
       "identifier": "TestSustainRetries_NeverShrinkBelowTheFirstInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/retries_bound_internal_test.go",
-      "line": 16
+      "line": 18
     },
     {
       "package": "client/interaction",
@@ -12619,21 +12613,21 @@
       "identifier": "TestSustainedHoldsWakefulnessFedAfterEstablishment",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
-      "line": 75
+      "line": 81
     },
     {
       "package": "client/interaction",
       "identifier": "TestSustainedRetryAfterAnOutageIsNotCarriedOver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
-      "line": 150
+      "line": 156
     },
     {
       "package": "client/interaction",
       "identifier": "TestSustainedRetryScheduleSpansEstablishments",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_internal_test.go",
-      "line": 109
+      "line": 115
     },
     {
       "package": "client/interaction",
@@ -12672,7 +12666,7 @@
     },
     {
       "package": "client/peer",
-      "identifier": "TestAddingASessionDoesNotHoldThePeerAcrossTheDiscoveryLoop",
+      "identifier": "TestAddingASessionDoesNotWaitForTheNetwork",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/peer_lock_test.go",
       "line": 16
@@ -23392,7 +23386,7 @@
       "identifier": "TestDiagnoseMDNSHoldsNoGateAcrossTheCache",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnose_mdns_gate_internal_test.go",
-      "line": 63
+      "line": 41
     },
     {
       "package": "controller",
@@ -38747,6 +38741,13 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestChipImageWorkflowBuildsEveryPart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/image_pin_test.go",
+      "line": 67
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestChipPyCaseID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
@@ -38765,6 +38766,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
       "line": 252
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestCommittedSlicesMatchComposition",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 136
     },
     {
       "package": "internal/chiptool",
@@ -38806,7 +38814,7 @@
       "identifier": "TestMakefileImagesPinnedByDigest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/image_pin_test.go",
-      "line": 38
+      "line": 40
     },
     {
       "package": "internal/chiptool",
@@ -38863,6 +38871,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/surface_families_test.go",
       "line": 104
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestSliceProblems",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 315
     },
     {
       "package": "internal/chiptool",
@@ -40234,14 +40249,14 @@
       "identifier": "TestResponder_ConcurrentUse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 342
+      "line": 340
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_HostQuestions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 286
+      "line": 284
     },
     {
       "package": "mdns",
@@ -40276,14 +40291,14 @@
       "identifier": "TestResponder_QUThenQMGetsOneMulticast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 321
+      "line": 319
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_RepublishChangedSaysGoodbyeFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 221
+      "line": 219
     },
     {
       "package": "mdns",
@@ -40297,7 +40312,7 @@
       "identifier": "TestResponder_TriggerReannounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 254
+      "line": 252
     },
     {
       "package": "mdns",

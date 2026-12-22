@@ -188,7 +188,7 @@ func (s *Service) maybeStartResolving() {
 		defer close(ended)
 		_, _, err := r.wait(ctx)
 		cancel()
-		s.names.turn(func() { s.resolved(err) })
+		s.names.turn(func() { s.resolved(err) }) //nolint:contextcheck // a restarted resolution runs on the cache's context (s.names.ctx), never the ended one's
 	})
 }
 
