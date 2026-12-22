@@ -338,18 +338,12 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29804,
-    "reachable": 22820,
+    "total_exported": 29801,
+    "reachable": 22819,
     "whitelisted": 6964,
-    "unreachable": 20
+    "unreachable": 18
   },
   "by_package": [
-    {
-      "package": "bridge",
-      "unreachable_funcs": 3,
-      "unreachable_types": 0,
-      "unreachable_other": 0
-    },
     {
       "package": "cluster/jointfabric",
       "unreachable_funcs": 3,
@@ -377,6 +371,12 @@
     {
       "package": "controller/client",
       "unreachable_funcs": 2,
+      "unreachable_types": 0,
+      "unreachable_other": 0
+    },
+    {
+      "package": "bridge",
+      "unreachable_funcs": 1,
       "unreachable_types": 0,
       "unreachable_other": 0
     },
@@ -422,23 +422,9 @@
     },
     {
       "package": "bridge",
-      "identifier": "Bridge.Codec",
-      "file": "bridge/codec.go",
-      "line": 24,
-      "kind": "method"
-    },
-    {
-      "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
       "line": 1294,
-      "kind": "method"
-    },
-    {
-      "package": "bridge",
-      "identifier": "Bridge.ElementQualities",
-      "file": "bridge/element_qualities.go",
-      "line": 54,
       "kind": "method"
     },
     {

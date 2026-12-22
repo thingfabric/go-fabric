@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	1dc972b58afe	0
+CHANGELOG.md	64c5dbd9ea0c	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -255,7 +255,6 @@ bridge/chunk_wait_share_test.go	9f090119a3cd	0
 bridge/chunk_waits.go	f0509b453a42	0
 bridge/cmdsignal.go	50cc37268f87	0
 bridge/cmdsignal_test.go	c5d54267ff1d	0
-bridge/codec.go	217c59538fc4	0
 bridge/colorcontrol_fields_e2e_test.go	ad1e06477441	0
 bridge/colorcontrol_parity_matterjs_test.go	0c30c84fdf00	0
 bridge/commissioned_window_test.go	d2abedeab7f6	0
@@ -299,7 +298,7 @@ bridge/diag_session_fabric.go	d0d5b1e45ce8	0
 bridge/diag_session_fabric_test.go	0a7df399c394	0
 bridge/diagsecret.go	6187c21f232b	0
 bridge/dormant_wiring_test.go	8360705c9e06	0
-bridge/element_qualities.go	9b53bddaf27e	0
+bridge/element_qualities.go	de6919767fff	0
 bridge/empty_snapshotter_test.go	ca92aff51709	0
 bridge/encodable_slice_test.go	b9790cbf3608	0
 bridge/energy_measured_event_test.go	66b9236d84c0	0
@@ -3753,7 +3752,7 @@ docs/adr/0028-site-paces-by-counted-work.md	d44929fe7759	0
 docs/adr/0029-icd-split-by-role.md	25c8c2352617	0
 docs/adr/0030-the-served-surface-is-a-value-under-policies.md	aca4c6251f9c	0
 docs/adr/0031-ble-and-wifi-provisioning-on-the-device-side.md	786ae46bb2a8	0
-docs/adr/0032-the-device-sides-peer-path.md	8329227bf7af	0
+docs/adr/0032-the-device-sides-peer-path.md	5b5d3f23dd63	0
 docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md	bbc6055fc07e	0
 docs/adr/0034-one-transport-seam.md	b6da8a502a49	0
 docs/adr/0035-module-private-seams.md	81ed73b3d26e	0
@@ -5507,7 +5506,7 @@ notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	e9d2a81be037	0
-notes/parity/matter_behaviour_findings_closed.md	004465c5faef	0
+notes/parity/matter_behaviour_findings_closed.md	1ca72bfa13d5	0
 notes/parity/matterjs_tests.md	f3b86867632e	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	5ced27edb391	0
