@@ -87,7 +87,7 @@ func TestSCRouterHostCallbacksOutsideTheLocks(t *testing.T) {
 				t.Fatal("a fresh Sigma1 read as a replay")
 			}
 			b.sc.beganHandshake(h, key, hash, false, nil, false, time.Second, nil)
-			b.sc.sigma3Handled(h, key, sigma3Established)
+			b.sc.sigma3Handled(h, key, stepEstablished)
 			h.clock.Advance(unsecuredEntryLifetime + time.Second)
 			b.forgetSigma1Replied(key)
 		}

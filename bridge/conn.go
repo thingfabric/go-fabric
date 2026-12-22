@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -270,15 +269,8 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 	return len(r.handshakes)
 }
 
-// establishedSessionReporter is the optional capability of a PASE or CASE
-// handler to name the secure session its handshake established
-// ([PaseAdapter], [CaseAdapter]).
-type establishedSessionReporter interface {
-	establishedSession() (sessionID datatype.SessionID, ok bool)
-}
-
 // settleHandshake follows one handshake step on exchangeID over src — the
-// handler h's answer (reply) or its error — and ends the
+// step's result or its error — and ends the
 // handshake's hold on a connection when the step ended the handshake. A
 // session it established is bound to the connection first, as matter.js
 // creates the secure session on the channel the handshake ran on
@@ -286,34 +278,24 @@ type establishedSessionReporter interface {
 // :324-325 Sigma3; PaseServer.ts:191-192, at effbe2151) before the unsecured
 // session is closed in the handler's finally (CaseServer.ts:97-100,
 // PaseServer.ts:109-116): the connection is then held by the session
-// itself, before its first authenticated message. A replayed step (the handler's state rejects it)
-// leaves the original handshake running.
+// itself, before its first authenticated message. A Sigma1 or Sigma3 the CASE
+// responder's state refuses leaves the original handshake running; a PASE
+// message the pairing does not take next ends it.
 //
 // Over UDP the established session is bound to the handshake's source
 // address the same way, so a session that has not carried an
 // authenticated message yet still has an address for its CloseSession on
 // fabric removal or NOC rotation; the session's first authenticated
 // message rebinds it as before (receive.go). Only a connection is held.
-func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mrp.HandshakeReply, err error) {
-	if !isConnRoute(src) {
-		if src != nil && err == nil && establishedBy(reply) {
-			b.bindEstablishedSession(src, h)
-		}
+func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, res stepResult, err error) {
+	if err == nil && res.outcome == stepEstablished {
+		b.bindEstablishedSession(src, res.session)
+	}
+	if !isConnRoute(src) || errors.Is(err, sigma.ErrSessionState) {
 		return
 	}
-	switch {
-	case err != nil:
-		if errors.Is(err, spake2.ErrSessionState) || errors.Is(err, sigma.ErrSessionState) {
-			return
-		}
-	case reply.Opcode == mrp.SCOpcodeSigma2Resume:
-		b.bindEstablishedSession(src, h)
-	case reply.Opcode == mrp.SCOpcodeStatusReport:
-		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok && r.General == mrp.GeneralStatusSuccess {
-			b.bindEstablishedSession(src, h)
-		}
-	default:
-		return // PBKDFParamResponse, Pake2, Sigma2: the handshake goes on
+	if err == nil && res.outcome != stepEstablished && res.outcome != stepRefused {
+		return
 	}
 	b.releaseHandshake(src, key)
 }
@@ -332,17 +314,14 @@ func establishedBy(reply mrp.HandshakeReply) bool {
 	}
 }
 
-// bindEstablishedSession binds the secure session handler h established
-// to src, when h names it.
-func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
-	rep, ok := h.(establishedSessionReporter)
-	if !ok {
+// bindEstablishedSession binds the secure session a handshake established,
+// zero for none named, to src.
+func (b *Bridge) bindEstablishedSession(src net.Addr, session datatype.SessionID) {
+	if src == nil || session == 0 {
 		return
 	}
-	if sid, ok := rep.establishedSession(); ok && sid != 0 {
-		b.bindSessionRoute(sid, src)
-		b.recordSessionsOpen(b.runValues())
-	}
+	b.bindSessionRoute(session, src)
+	b.recordSessionsOpen(b.runValues())
 }
 
 // closeConnRoute closes r's connection, whose last session went; nil is
@@ -511,10 +490,10 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 	_ = b.receive(ctx, msg, c)
 }
 
-// handleTCPClose evicts every session bound to a dropped connection —
-// a port of matter.js ExchangeManager.ts:724-740 at effbe2151
-// #onConnectionDisconnect, subscribed to the transport's disconnect event
-// at :674-683.
+// handleTCPClose evicts every session bound to a dropped connection, as
+// matter.js does in #onConnectionDisconnect
+// (packages/protocol/src/protocol/ExchangeManager.ts:724-740 at effbe2151),
+// subscribed to the transport's disconnect event at :674-683.
 //
 // It runs when the close begins (the close callback of transport/tcp
 // Listener.Serve), while a handler that passed the reader's closed check

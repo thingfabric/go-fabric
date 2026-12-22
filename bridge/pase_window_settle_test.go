@@ -131,8 +131,8 @@ func TestBridge_PBKDFParamRequestWaitForTheWindowIsBounded(t *testing.T) {
 		// The transition's one wait ran out: a later request of the same
 		// transition is judged at once, not held for another bound.
 		later := time.Now()
-		if err := <-r.dispatch(45); err == nil {
-			t.Error("a request after the transition's wait ran out was answered without an acceptor")
+		if err := <-r.dispatch(45); err != nil || r.b.paseHandshakeOfAnother(HandshakeKey{}) {
+			t.Errorf("a request after the transition's wait ran out: err %v; want it refused, no pairing begun", err)
 		}
 		if held := time.Since(later); held != 0 {
 			t.Errorf("a request after the transition's wait ran out was held %v; want it judged at once", held)
@@ -158,8 +158,8 @@ func TestBridge_PBKDFParamRequestWaitIsOnePerTransition(t *testing.T) {
 		for xid := uint16(52); xid < 60; xid++ {
 			select {
 			case err := <-r.dispatch(xid):
-				if err == nil {
-					t.Errorf("request %d was answered without an acceptor", xid)
+				if err != nil || r.b.paseHandshakeOfAnother(HandshakeKey{}) {
+					t.Errorf("request %d: err %v; want it refused, no pairing begun", xid, err)
 				}
 			case <-time.After(paseWindowSettleBound / 2):
 				t.Fatalf("request %d waits too; only one request waits per transition", xid)

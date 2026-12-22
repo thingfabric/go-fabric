@@ -397,7 +397,7 @@ func oldestSigma1Record(records map[HandshakeKey]sigma1Record, except HandshakeK
 // It returns the handshake's span when the outcome ended the handshake —
 // established, or failed — for the caller to end with what it knows of the
 // outcome ([Bridge.endCaseTraceEstablished]); nil otherwise.
-func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) *handshakeTrace {
+func (b *Bridge) sigma3Handled(key HandshakeKey, outcome stepOutcome) *handshakeTrace {
 	return b.sc.sigma3Handled(b, key, outcome)
 }
 

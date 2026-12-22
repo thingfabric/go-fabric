@@ -25,7 +25,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 		r := newUnsecuredRig(t)
 		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)

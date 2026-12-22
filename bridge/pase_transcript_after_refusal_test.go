@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"bytes"
+	"errors"
 	"sync/atomic"
 	"testing"
 
@@ -59,9 +60,9 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				var built atomic.Int32
-				a := NewPaseAdapterWithFactory(newVerifierFactory(t, &built))
-				a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-				a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+				a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &built)})
+				a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+				a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
 				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(exchangeID), false, 0), request); err != nil {
@@ -93,15 +94,12 @@ func TestPaseConfirmedPake3EndsTheTranscript(t *testing.T) {
 		t.Fatalf("PASE round-trip: %v", err)
 	}
 	a.mu.Lock()
-	req, resp, v := len(a.pbkdfReqBytes), len(a.pbkdfRespBytes), a.verifier
+	req, resp, v := len(a.request), len(a.response), a.verifier
 	a.mu.Unlock()
 	if req != 0 || resp != 0 || v != nil {
 		t.Fatalf("after a confirmed Pake3: transcript %d+%d bytes, verifier %v; want none", req, resp, v != nil)
 	}
-	a.mu.Lock()
-	_, err := a.computePaseContextLocked()
-	a.mu.Unlock()
-	if err == nil {
-		t.Fatal("a Pake1 context could still be derived after the handshake ended")
+	if _, err := a.ProcessPake1(testPake1(t)); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake1 after the pairing: %v, want errPaseStepOutOfOrder", err)
 	}
 }

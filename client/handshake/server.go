@@ -456,15 +456,17 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	}
 	defer sessionID.release()
 	fabrics := &responderFabrics{fabrics: c.cfg.Fabrics}
-	responder := sigma.NewResponder(nil, nil, sessionID.id)
-	responder.SetIdentityResolver(fabrics)
 	local := c.mgr.LocalParameters()
-	// Sigma2 and Sigma2_Resume carry our session parameters.
-	responder.SetSessionParameters(&local)
 	lookup := &recordLookup{rec: record, find: find, server: c}
-	if record != nil {
-		responder.SetResumptionStore(lookup)
+	cfg := sigma.ResponderConfig{
+		Resolver: fabrics, SessionID: sessionID.id,
+		// Sigma2 and Sigma2_Resume carry our session parameters.
+		SessionParameters: &local,
 	}
+	if record != nil {
+		cfg.Resumption = lookup
+	}
+	responder := sigma.NewResponder(cfg)
 	// ProcessSigma1 tries the resumption and falls back to the full handshake
 	// when the MIC does not fit. It is always one of the two: with a record,
 	// the resumption succeeds or is given up. matter.js has an error for a
