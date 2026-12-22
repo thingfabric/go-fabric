@@ -58,7 +58,7 @@ func (f *aclStoreFake) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ [
 
 // accessControlACLPath is the AccessControl.ACL attribute (endpoint 0,
 // cluster 0x001F, attribute 0x0000) — the fabric-sensitive path
-// readAuthorizedResults exists to protect (Matter §9.10.5.3: ACL/Extension
+// readAuthorizedResults exists to protect (Matter §9.10.6: ACL/Extension
 // require Administer).
 func accessControlACLPath() im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{

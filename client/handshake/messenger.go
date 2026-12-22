@@ -65,7 +65,8 @@ func checkStatus(msg *exchange.Message) error {
 }
 
 // sendStatus sends a reliable Secure Channel StatusReport — matter.js
-// SecureChannelMessenger.ts:170-176, :209-232 (sendError, sendSuccess).
+// SecureChannelMessenger.ts:170-184, :222-249 at effbe2151 (sendError,
+// sendSuccess, #sendStatusReport).
 func sendStatus(ctx context.Context, x *exchange.Exchange, general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode) error {
 	report := mrp.StatusReport{General: general, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(code)}
 	return send(ctx, x, mrp.SCOpcodeStatusReport, report.Encode(), exchange.SendOptions{})

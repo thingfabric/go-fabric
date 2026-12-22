@@ -36,8 +36,8 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 // displaced session must go through the full teardown so its keys are
 // zeroised and the subscription manager (wired to onSessionClose) drops
 // the reports it was still encrypting for the old peer. Mirrors
-// matter.js packages/protocol/src/session/SessionManager.ts:490-508,
-// where getNextAvailableSessionId closes a session before reusing its id.
+// matter.js packages/protocol/src/session/SessionManager.ts:637-644 at
+// effbe2151, where getNextAvailableSessionId closes a session before reusing its id.
 func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())

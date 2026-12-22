@@ -1,6 +1,5 @@
 # path	source	source file	hash of the words	reason
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
-bridge/outbound_reliable_unsecured_bound_test.go	connectedhomeip	src/protocols/secure_channel/PairingSession.cpp	ab9fe247d25804c1	quotes PairingSession.cpp:285-290, in quotation marks
 cluster/camera/provider.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/camera/pushtransport.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts	e4893f8304b74846	names the command's fields, stream lists and stream ids; the sentence around it is the module's
 cluster/core/general_commissioning.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	3861c18f70020e27	quotes GeneralCommissioningCluster.cpp:429-435, in quotation marks

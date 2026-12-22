@@ -19,7 +19,7 @@ import (
 // found something in, or did not look at. Exact in both directions; a file
 // that is reworded, declared or read lowers its number in the same commit, and
 // no change raises one. `go run ./script/headercheck -ledger` lists them.
-var headercheckOpen = [checks]int{classCheck: 246, textCheck: 789, structureCheck: 198, noticeCheck: 0, wordingCheck: 0, specCheck: 17}
+var headercheckOpen = [checks]int{classCheck: 240, textCheck: 789, structureCheck: 198, noticeCheck: 0, wordingCheck: 0, specCheck: 17}
 
 func TestHeadercheckLedger(t *testing.T) {
 	t.Parallel()

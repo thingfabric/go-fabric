@@ -481,7 +481,7 @@ func TestChunkReportData_BudgetSplits(t *testing.T) {
 
 // TestChunkReportData_SuppressResponseRidesLastChunk asserts that a
 // SuppressResponse=true on the input lands on the terminal chunk
-// only — Matter §10.6.6 requires the receiver to ACK every
+// only — Matter §10.2.3 requires the receiver to ACK every
 // intermediate chunk regardless.
 func TestChunkReportData_SuppressResponseRidesLastChunk(t *testing.T) {
 	t.Parallel()

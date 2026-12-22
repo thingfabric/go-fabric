@@ -208,7 +208,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 		return nil
 	}
 	if action := classifyIMOpcode(proto.Opcode, message.SessionGroup, 0); action != imGateProceed {
-		// Read, Subscribe and Timed are unicast-only (§8.5.7): matter.js
+		// Read, Subscribe and Timed are unicast-only (§8.2.4): matter.js
 		// throws InvalidAction and, on a group session, sends nothing.
 		b.logger.DebugContext(ctx, "matter.rx.group.rejected_opcode", slog.Int("opcode", int(proto.Opcode)))
 		return nil

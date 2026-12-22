@@ -21,8 +21,8 @@ import (
 
 // BDXResponder serves the BDX exchanges a peer opens on a secure session —
 // matter.js's BdxProtocol, the protocol handler ExchangeManager hands the
-// first message of a new BDX exchange (BdxProtocol.ts:110-173,
-// onNewExchange; ExchangeManager.ts:407-440). *bdx.Responder implements it.
+// first message of a new BDX exchange (BdxProtocol.ts:166-270, onNewExchange;
+// ExchangeManager.ts:440-489, at effbe2151). *bdx.Responder implements it.
 //
 // HandleExchange runs on a goroutine of its own, one per exchange, with the
 // first message already taken off the exchange; the exchange's later
@@ -273,13 +273,13 @@ const responderTurnBound = 2 * time.Second
 // `await this.messenger.read…`). So an OTA requestor's BlockAckEof
 // completes the transfer — WaitForApply — before its ApplyUpdateRequest,
 // sent right after on the same session, is handled
-// (OtaSoftwareUpdateProviderServer.ts:332-339, :418-424). Here the
-// responder runs on a goroutine of its own; the dispatch of a message to it
-// waits, bounded, until the responder has taken it and is waiting for the
-// next one or has finished. The session order (transport/udp ServeOrdered,
-// message.SessionOrderKey) and the flow's finish at the BlockAckEof's
-// arrival (bdx.ReceiveNotifier) now carry that guarantee for BDX; the turn
-// remains for the order of the responder's own replies.
+// (OtaSoftwareUpdateProviderServer.ts:286, :423-430, and :338-347, at
+// effbe2151). Here the responder runs on a goroutine of its own; the dispatch
+// of a message to it waits, bounded, until the responder has taken it and is
+// waiting for the next one or has finished. The session order (transport/udp
+// ServeOrdered, message.SessionOrderKey) and the flow's finish at the
+// BlockAckEof's arrival (bdx.ReceiveNotifier) now carry that guarantee for
+// BDX; the turn remains for the order of the responder's own replies.
 type responderTurn struct {
 	// mu guards changed, delivered, idleAt and taken.
 	mu        sync.Mutex

@@ -350,10 +350,10 @@ func (s *Session) lastTimestamp() time.Time {
 
 // ActiveTimestamp is the time of the last message received from the peer
 // on the session — matter.js Session.activeTimestamp (session/Session.ts:62-66,
-// updated by notifyActivity :141-147), the order of Peer.newestSession
-// (peer/Peer.ts:581-601). A secure session starts at its creation time
-// (Session.ts:119-121 with NodeSession.ts:119); the unsecured session is
-// zero until the peer's first message.
+// updated by notifyActivity :142-148), the order of Peer.newestSession
+// (peer/Peer.ts:572-592). A secure session starts at its creation time
+// (Session.ts:120-122 with NodeSession.ts:130; all at effbe2151); the
+// unsecured session is zero until the peer's first message.
 func (s *Session) ActiveTimestamp() time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -481,8 +481,8 @@ func (s *Session) HandlePeerLoss(cause error) { s.handlePeerLoss(cause, nil) }
 
 // handlePeerLoss is HandlePeerLoss sparing current, the exchange that
 // observed the loss: matter.js lets it finish (PeerLossContext.currentExchange,
-// Session.ts:324-327) and closes the session once it has
-// (NodeSession.ts:354-362, deferredClose).
+// Session.ts:336-342) and closes the session once it has
+// (NodeSession.ts:455-463, deferredClose), at effbe2151.
 func (s *Session) handlePeerLoss(cause error, current *Exchange) {
 	s.mu.Lock()
 	if s.closed || s.peerLost {

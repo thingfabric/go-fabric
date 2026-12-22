@@ -169,13 +169,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/session/SessionIntervals.ts",
     "windows": "7b9ca78b4f3a7d6568f5f53d12cd07590b9c3ee3"
-   },
-   {
-    "hash": "ab9fe247d25804c1",
-    "words": 10,
-    "source": "connectedhomeip",
-    "file": "src/protocols/secure_channel/PairingSession.cpp",
-    "windows": "ab9fe247"
    }
   ],
   "bridge/receive.go": [
@@ -210,13 +203,6 @@
     "source": "matter.js",
     "file": "packages/node/src/node/server/ServerSubscription.ts",
     "windows": "9e34c08e028ab3ac34261d6941efb874ed7254bf"
-   },
-   {
-    "hash": "8387d71a48f6d29f",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/node/src/node/server/InteractionServer.ts",
-    "windows": "8387d71a"
    }
   ],
   "bridge/subscribe_wiring.go": [
@@ -596,13 +582,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/action/response/ReadResult.ts",
     "windows": "874ac99c"
-   },
-   {
-    "hash": "89a939b3e80ec1ff",
-    "words": 43,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/InputChunk.ts",
-    "windows": "510197625fcf6d2482f6e5a6f370223d122d39bbbc668249275833e22a37c0d5c778a0db7ac3969ed29c8084775360e215eb66b3705a6c7c303c4f21783c5529277b9814bd613e9a5321a74ae66a6b5e3fa54203755ea9b316d6782eb174c9b5992e2c95fdca868f8b4c5fa479933ca0755e699ce8bec5a1bf9d5bf95ba0ef71a81dd6791b434c14"
    }
   ],
   "client/interaction/subscribe.go": [

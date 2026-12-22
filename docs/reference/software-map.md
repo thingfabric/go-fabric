@@ -505,14 +505,14 @@ flowchart TD
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `secure` | Package secure is the root of the module's security packages and holds no code of its own: the Matter Secure Channel and its handshakes live in the packages below it. |
-| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.4.3. |
+| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.8.1. |
 | `secure/attestation` | Package attestation builds the Device Attestation chain (PAA → PAI → DAC) and the Certification Declaration (CD) the bridge presents to commissioners. |
-| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.4.3. |
+| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.8.1. |
 | `secure/mattercert` | Package mattercert decodes and verifies Matter Operational Certificates (NOC, ICAC, RCAC) per Matter Core Specification §6.5. |
 | `secure/operational` | Package operational wires the CASE handshake (Sigma) into the secure-channel session layer. |
 | `secure/sessionparams` | Package sessionparams is the Matter SessionParameters structure the secure-channel handshakes exchange: Sigma1's initiatorSessionParams, Sigma2's and Sigma2\_Resume's responderSessionParams, and the PASE PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5). |
 | `secure/setup` | Package setup encodes Matter Onboarding Payloads per Matter Core Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code Onboarding Payload). |
-| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.13. |
+| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.14.2. |
 | `secure/spake2` | Package spake2 implements SPAKE2+ over P-256 per Matter Core Specification §3.10 (which itself profiles RFC 9383). |
 | `store` | Package store persists the Matter bridge's operational state: fabrics, node identities (NOC chain + private key + IPK), group keys, and access-control lists. |
 | `store/memstore` | Package memstore is the in-memory implementation of the persistence port \[store.Port\]: the second implementation beside SQLite's \[store.Store\], held to the same contract by store/storetest. |

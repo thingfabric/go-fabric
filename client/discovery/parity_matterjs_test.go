@@ -3,7 +3,7 @@
 
 package discovery
 
-// Parity with matter.js db91886c: the discovery rules the controller's
+// Parity with matter.js effbe2151: the discovery rules the controller's
 // browser mirrors, each case citing the lines it pins.
 
 import (
@@ -306,7 +306,7 @@ func intervals(cfg Retries, random uint32, n int) []time.Duration {
 // (DnssdSolicitor.ts:95-100); the jitter is floor(0.2 × interval ×
 // random/2³²) ms, added before the cap (RetrySchedule.ts:42-59); the first
 // query goes out at once (DnssdSolicitor.ts:190-194); a scanner's
-// discovery caps the interval at 30 s (CommissionableMdnsScanner.ts:73).
+// discovery caps the interval at 30 s (CommissionableMdnsScanner.ts:72).
 func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	t.Parallel()
 	s := time.Second
@@ -501,7 +501,7 @@ func TestParityDiscovery_QueryNames(t *testing.T) {
 // TestParityDiscovery_IdentifierMatches pins how a found node is matched:
 // instance id; long discriminator = D; short = (D >> 8) & 0x0F; vendor
 // (and product) from VP; device type = DT; product alone from VP; "any" =
-// CM 1 or 2. CommissionableMdnsScanner.ts:533-561.
+// CM 1 or 2. CommissionableMdnsScanner.ts:532-560.
 func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) *string { return &s }
@@ -549,10 +549,10 @@ func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 
 // TestParityDiscovery_CommissionableDevice pins when an instance becomes a
 // device: D ≤ 0xFFF and CM ≤ 255, both valid decimals, else nothing is
-// built (CommissionableMdnsScanner.ts:470-477); T defaults to no TCP and
-// ICD to 0 (:484-486); the instance id is the name's first label (:480);
+// built (CommissionableMdnsScanner.ts:469-476); T defaults to no TCP and
+// ICD to 0 (:483-485); the instance id is the name's first label (:479);
 // the hostname is the single distinct SRV target's first label, absent
-// while targets disagree (:508-516).
+// while targets disagree (:507-515).
 func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 	t.Parallel()
 	n, _, clk := testNames(t)
@@ -614,7 +614,7 @@ func TestParityDiscovery_CommissionableDevice(t *testing.T) {
 
 // TestParityDiscovery_ScannerFilter pins the scanner's ingress filter:
 // _matterc._udp.local and _matterd._udp.local themselves and every name
-// under them, case-insensitively. CommissionableMdnsScanner.ts:95-105.
+// under them, case-insensitively. CommissionableMdnsScanner.ts:94-104.
 func TestParityDiscovery_ScannerFilter(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]bool{

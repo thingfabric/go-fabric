@@ -289,7 +289,7 @@ func TestStreamInitialReportChunks_EmptyReport_NoSend(t *testing.T) {
 // The test calls chunkReportData directly (same budget constant used by
 // streamInitialReportChunks) so it can inspect the output without a full
 // subscribe round-trip. The chunk invariants — MoreChunkedMessages flag
-// and last-chunk sentinel — mirror Matter §10.6.6.
+// and last-chunk sentinel — mirror Matter §10.7.3.2.
 func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
 	t.Parallel()
 
@@ -334,7 +334,7 @@ func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
 			reportCount, len(chunks), len(body), encErr, reportChunkPayloadBudget)
 	}
 
-	// The last chunk must have MoreChunkedMessages=false (Matter §10.6.6).
+	// The last chunk must have MoreChunkedMessages=false (Matter §10.7.3.2).
 	if chunks[len(chunks)-1].MoreChunkedMessages {
 		t.Error("last chunk must have MoreChunkedMessages=false")
 	}

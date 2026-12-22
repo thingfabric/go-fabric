@@ -40,7 +40,7 @@ const (
 )
 
 // probe checks that s still reaches the peer with an empty read — matter.js
-// ClientInteraction.probe (action/client/ClientInteraction.ts:378-431 at
+// ClientInteraction.probe (action/client/ClientInteraction.ts:378-430 at
 // effbe2151): an IM exchange on the existing session, never a new
 // connection (requireExistingSession, :391), to override instead of the
 // session's address when it is set (addressOverride, :390); a
@@ -145,7 +145,7 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 			return nil
 		}
 		// The final StatusResponse is tracked, not awaited
-		// (InteractionMessenger.ts:1043-1056 at db91886c).
+		// (InteractionMessenger.ts:1056-1069 at effbe2151).
 		go func() {
 			_ = x.Send(context.WithoutCancel(ctx), im.OpcodeStatusResponse, success, exchange.SendOptions{})
 			x.Close()

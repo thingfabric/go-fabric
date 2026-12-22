@@ -650,7 +650,7 @@ type Bridge struct {
 	// (subscription reports today; future command responses
 	// tomorrow). Inbound HasAck=true datagrams clear the matching
 	// counter; the ACK pump goroutine ticks the tracker periodically
-	// to re-send unacked entries per Matter §4.12.6. nil when no
+	// to re-send unacked entries per Matter §4.12.6.1. nil when no
 	// AckTracker is wired (test paths).
 	outboundReliable *outboundReliableTracker
 
@@ -965,14 +965,14 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // registry there is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at
-// db91886c `leave(currentExchange)` (OperationalCredentialsServer.ts:426
+// effbe2151 `leave(currentExchange)` (OperationalCredentialsServer.ts:426
 // `fabric.leave(this.context.exchange)`): each session of the fabric runs
-// `initiateClose` — a session without active exchanges closes at once and
-// its close emits gracefulClose (NodeSession.ts:438-448, :485-496 at db91886c), which the
+// `initiateClose` — a session without active exchanges closes at once and its
+// close emits gracefulClose (NodeSession.ts:438-448, :485-496), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
-// (ExchangeManager.ts:767, :790-800 at db91886c #sendCloseSession); a session
-// with active exchanges — the invoking one among them — defers its close
-// until they end (NodeSession.ts:443-446, :455-463; Session.ts:315-317 at db91886c).
+// (ExchangeManager.ts:767, :790-800, #sendCloseSession); a session with active
+// exchanges — the invoking one among them — defers its close until they end
+// (NodeSession.ts:443-446, :455-463; Session.ts:315-317).
 // `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
 // left with the current exchange: `NodeSession.initiateForceClose` marks the
 // session peer-lost (NodeSession.ts:450-453), so the deferred close of the
@@ -1012,14 +1012,14 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 // is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:441-448 at
-// db91886c `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
+// effbe2151 `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
-// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496 at db91886c;
-// ExchangeManager.ts:767, :790-800 at db91886c), before `initiateForceClose`. The
-// invoking session is kept open here, where matter.js closes it after its
-// exchange without a CloseSession (the force close marks it peer-lost,
-// NodeSession.ts:450-453 at effbe2151, and spares the invoking exchange,
-// Session.ts:336-340 at effbe2151); keeping it is the existing rule of
+// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496;
+// ExchangeManager.ts:767, :790-800), before `initiateForceClose`. The invoking
+// session is kept open here, where matter.js closes it after its exchange
+// without a CloseSession (the force close marks it peer-lost,
+// NodeSession.ts:450-453, and spares the invoking exchange,
+// Session.ts:336-340); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
 func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
@@ -1233,7 +1233,7 @@ func (b *Bridge) LocalAddr() string {
 // assigns an ephemeral port, and advertising the 5540 default instead
 // points every commissioner's SRV lookup at a port nothing listens on.
 // Mirrors matter.js packages/node/src/behavior/system/network/
-// ServerNetworkRuntime.ts:243 at db91886c (`addTransports` writes the
+// ServerNetworkRuntime.ts:243 at effbe2151 (`addTransports` writes the
 // bound `ipv6Interface.port` into `network.operationalPort`) which
 // ServerNetworkRuntime.ts:90 then reads when it constructs the
 // MdnsAdvertiser.

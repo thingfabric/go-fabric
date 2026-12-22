@@ -22,9 +22,9 @@ import (
 // TestCommandFieldDecoders_RejectOverWideIntegers pins that every
 // narrow integer field is validated against its schema width. matter.js
 // validates each command against its TlvSchema before the invoker runs
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at db91886c
-// requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries throws
-// ValidationOutOfBoundsError, a ValidationError carrying
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at
+// effbe2151 requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries
+// throws ValidationOutOfBoundsError, a ValidationError carrying
 // Status.ConstraintError). Truncating instead executes a value the
 // controller never asked for — 0x10099 mireds became 153, and an
 // ArmFailSafe of 0x10000 s became a DISARM.

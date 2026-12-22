@@ -291,8 +291,8 @@ func TestManager_Get_AfterClose_Miss(t *testing.T) {
 // (fabricIndex, peerNodeID) pair holds up to MaxSessionsPerPeer
 // sessions concurrently, and the one beyond the cap evicts the least
 // recently active. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:185-189 and
-// :647-680 (#evictExcessSessionsFor).
+// packages/protocol/src/session/SessionManager.ts:202-206 and
+// :779-810 (#evictExcessSessionsFor) at effbe2151.
 func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
@@ -549,7 +549,7 @@ func TestOpenFromPase_AllocatesSessionID(t *testing.T) {
 // TestClosePASESessions_ClosesOnlyPASE verifies ClosePASESessions
 // tears down PASE sessions — including one whose FabricIndex was
 // rewritten by AdoptFabricIndex — while leaving CASE sessions intact
-// (Matter §11.10.6.6 step 4; matter.js FailsafeContext closePaseSession).
+// (Matter §11.10.7.6 step 4; matter.js FailsafeContext closePaseSession).
 func TestClosePASESessions_ClosesOnlyPASE(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
@@ -1252,10 +1252,10 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 // openStaked populates Entry.AttestationChallenge from
 // keys.AttestationChallenge, matching the pattern in OpenFromPase.
 //
-// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:82 —
-// `const attestationKey = keys.slice(32, 48)` — and chip
-// CASESession.cpp:615 where the same 48-byte HKDF block provides the
-// attestation key.
+// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:98 at
+// effbe2151 — `const attestationKey = keys.slice(32, 48)` — and chip
+// CASESession.cpp:648-650 at 043d5633, where one derivation provides the
+// session keys and the attestation challenge.
 func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()

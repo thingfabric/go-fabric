@@ -78,17 +78,18 @@ type CASEServerConfig struct {
 	// OnSession is called with every session the responder established
 	// and its fabric index, as its establishment completes — matter.js's
 	// session joins SessionManager.sessions on its established event
-	// (SessionManager.ts:1274-1280 at db91886c; CaseServer no longer adds
-	// it), the establishment completed at CaseServer.ts:206 (resumed, once
-	// the initiator's Success arrived) or :331 (full, at the first
-	// transmission of our Success, before its acknowledgement is awaited)
+	// (SessionManager.ts:1274-1280 at effbe2151), the establishment
+	// completed at CaseServer.ts:215 (resumed, once the initiator's
+	// Success arrived) or :341 (full, at the first transmission of our
+	// Success, before its acknowledgement is awaited)
 	// — which a peer set observes to adopt the session
 	// (packages/protocol/src/peer/PeerSet.ts:104-110). It runs inside the
 	// establishment, before the per-peer cap's eviction the establishment
 	// sets off, so no effect of an establishment is observable before the
 	// session is handed over (F-b25ed960-44); it must not block on the
 	// session's own handshake. It runs before the record is saved, as
-	// matter.js saves it after (:216-217, :356-357). Nil ignores it.
+	// matter.js saves it after (CaseServer.ts:225-226, :366-367). Nil
+	// ignores it.
 	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
@@ -447,15 +448,15 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	return c.full(ctx, x, responder, fabrics, sigma1, result)
 }
 
-// resume is CaseServer.#resume after the MIC check (CaseServer.ts:150-220
-// at db91886c): the session from the record, registered establishing
-// (:174-190); Sigma2_Resume with a fresh resumption id, our session id and
-// parameters (:192-202); the initiator's Success awaited and the session's
-// establishment completed then (:204-206) — a session closed during the
-// handshake is refused with errClosedBeforeEstablished (:367-376); any
+// resume is CaseServer.#resume after the MIC check (CaseServer.ts:157-229
+// at effbe2151): the session from the record, registered establishing
+// (:183-199); Sigma2_Resume with a fresh resumption id, our session id and
+// parameters (:202-211); the initiator's Success awaited and the session's
+// establishment completed then (:213-215) — a session closed during the
+// handshake is refused with errClosedBeforeEstablished (:377-386); any
 // failure in between closes the session without a CloseSession and ends
-// the handshake (:207-211); the record's id replaced and the record saved
-// after (:214-217).
+// the handshake (:216-220); the record's id replaced and the record saved
+// after (:223-226).
 //
 // The session is registered before Sigma2_Resume goes out and, while it
 // establishes, processes what the initiator sends on it
@@ -512,21 +513,21 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 	return nil
 }
 
-// full is CaseServer.#generateSigma2 (CaseServer.ts:222-360 at db91886c)
+// full is CaseServer.#generateSigma2 (CaseServer.ts:231-370 at effbe2151)
 // around secure/sigma's crypto: Sigma2 sent, Sigma3 read and verified (a
-// fabric id mismatch is UnexpectedData, :303-305, an InvalidParam), the
-// session registered establishing (:309-327), Success sent with the
+// fabric id mismatch is UnexpectedData, :313-315, an InvalidParam), the
+// session registered establishing (:319-337), Success sent with the
 // session established — and handed over ([CASEServerConfig.OnSession]) —
-// at its first transmission (:329-331, the send's
-// exchange.SendOptions.OnTransmitted), the record built (:347-354) and
-// saved (:357). A Success whose first
+// at its first transmission (:339-341, the send's
+// exchange.SendOptions.OnTransmitted), the record built (:357-364) and
+// saved (:367). A Success whose first
 // transmission fails — or that went out while the session was already
-// closing — closes the session and ends the handshake (:333-336); one that
+// closing — closes the session and ends the handshake (:343-346); one that
 // went out and then fails (no acknowledgement) keeps the established
 // session and the handshake completes, since the initiator may use the
-// session from that moment (:337-342). A session closed before its
+// session from that moment (:347-352). A session closed before its
 // establishment completed is refused with errClosedBeforeEstablished
-// (:344, :367-376) and not closed again: it is closing already.
+// (:354, :377-386) and not closed again: it is closing already.
 func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult) error {
 	fabric := fabrics.chosen
 	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: result.Sigma2.Marshal()}); err != nil {

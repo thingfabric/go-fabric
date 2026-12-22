@@ -14,14 +14,13 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The DN rules of the matter.js pin db021da0 at the decoder: a
-// single-valued Matter attribute occurs at most once
-// (DistinguishedName.ts:242-246, :261-283 at db91886c — "Distinguished name
-// contains … more than once"), matter-vvs-id (tag 23) is decoded in every
-// operational certificate (definitions/operational.ts:64), so the NOC,
-// ICAC and RCAC checks can refuse it, and matter-firmware-signing-id (tag
-// 18) is decoded and counted as an RDN (OperationalCertificateVerifyTest.ts
-// :864-879 round-trips it).
+// The DN rules of matter.js at the decoder: a single-valued Matter
+// attribute occurs at most once (DistinguishedName.ts:242-246, :261-283 at
+// effbe2151 — "Distinguished name contains … more than once"), matter-vvs-id
+// (tag 23) is decoded in every operational certificate
+// (definitions/operational.ts:64), so the NOC, ICAC and RCAC checks can
+// refuse it, and matter-firmware-signing-id (tag 18) is decoded and counted
+// as an RDN (OperationalCertificateVerifyTest.ts :864-879 round-trips it).
 func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 	t.Parallel()
 	build := func(subject func(e *tlv.Encoder)) []byte {

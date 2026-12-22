@@ -162,10 +162,10 @@ func (b *Bridge) unattachedRootGeneralCommissioning(topo *endpoint.Topology, att
 // first message taking the next: matter.js
 // packages/protocol/src/protocol/MessageCounter.ts:60
 // `this.messageCounter = (crypto.randomUint32 >>> 4) + 1;`, the global
-// unencrypted counter of SessionManager.ts:305; connectedhomeip
-// src/transport/MessageCounter.h:57, :65 (a random 28-bit initial value).
-// The exchange ids start at a random 16-bit value: matter.js
-// ExchangeManager.ts:794-808 (`ExchangeCounter`, seeded with
+// unencrypted counter of SessionManager.ts:307 at effbe2151; connectedhomeip
+// src/transport/MessageCounter.h:57, :65 at 043d5633 (a random 28-bit initial
+// value). The exchange ids start at a random 16-bit value: matter.js
+// ExchangeManager.ts:803-808 (`ExchangeCounter`, seeded with
 // entropy.randomUint16); connectedhomeip src/messaging/ExchangeMgr.cpp:67
 // `mNextExchangeId = chip::Crypto::GetRandU16();`.
 func (b *Bridge) seedCounters() error {
@@ -674,11 +674,11 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// A timer still running — a transition stepping a device, an Identify
 	// countdown — acts for a node nobody can reach any more; end it. Stop
 	// is terminal, so its matter.js counterpart is Node.close
-	// (packages/node/src/node/Node.ts:237-257 at db91886c), which destroys
-	// every endpoint's behaviors and so runs each one's
-	// [Symbol.asyncDispose] (LevelControlServer.ts:765-770,
-	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
-	// Node.stop (:193-196), which takes the node offline and disposes none.
+	// (packages/node/src/node/Node.ts:237-258 at effbe2151), which destroys
+	// every endpoint's behaviors and so runs each one's [Symbol.asyncDispose]
+	// (LevelControlServer.ts:888-894, ColorControlServer.ts:2073-2079,
+	// IdentifyServer.ts:134-138) — not Node.stop (Node.ts:193-196), which
+	// takes the node offline and disposes none.
 	if err := b.reconcileQuiescers(ctx, b.Topology()); err != nil {
 		b.logger.WarnContext(ctx, "matter.bridge.stop.server_close_incomplete", slog.Any("err", err))
 		incomplete = append(incomplete, err)

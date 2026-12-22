@@ -4,13 +4,13 @@
 package operational
 
 // Parity tests for graceful secure-session teardown against matter.js
-// HEAD:
+// at effbe2151:
 //
-//   - packages/protocol/src/session/Session.ts:248 initiateClose —
+//   - packages/protocol/src/session/Session.ts:304 initiateClose —
 //     graceful close begins while the session keys are still live.
-//   - packages/protocol/src/session/NodeSession.ts:368 close() emits
+//   - packages/protocol/src/session/NodeSession.ts:485-504 close() emits
 //     gracefulClose (unless the peer is lost) BEFORE state is dropped.
-//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:716-726 —
+//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 —
 //     gracefulClose observer ships the CloseSession StatusReport.
 //   - packages/protocol/src/session/NodeSession.ts:406 handlePeerClose
 //     marks the peer lost, so a peer-initiated close never echoes a
@@ -97,7 +97,7 @@ func closeParityKeys(seed byte) sigma.SessionKeys {
 // TestReapIdle_NotifiesPeerBeforeKeyZeroise verifies the reaper fires
 // the graceful-close notifier while the session can still encrypt
 // (matter.js NodeSession.ts:492 emits gracefulClose before state is
-// dropped; ExchangeManager.ts:716-726 seals the CloseSession report under
+// dropped; ExchangeManager.ts:790-800 seals the CloseSession report under
 // the live keys) and only then zeroises + cascades the close hook.
 func TestReapIdle_NotifiesPeerBeforeKeyZeroise(t *testing.T) {
 	t.Parallel()

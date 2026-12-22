@@ -8,7 +8,7 @@ package bridge
 // packages/node/src/node/server/InteractionServer.ts (handleWriteRequest,
 // handleInvokeRequest), packages/protocol/src/protocol/MessageExchange.ts
 // (the timed window) and packages/protocol/src/action/server/
-// AttributeWriteResponse.ts at db91886c.
+// AttributeWriteResponse.ts at effbe2151.
 
 import (
 	"context"
@@ -365,9 +365,9 @@ func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 
 // TestWriteContinuationChunkParity: of a chunk that continues a chunked
 // write only its writes, MoreChunkedMessages and SuppressResponse are read
-// (InteractionServer.ts:587-589 at db91886c): its Timed flag is not judged
+// (InteractionServer.ts:592-594 at effbe2151): its Timed flag is not judged
 // again, and a SuppressResponse on it ends the interaction with
-// INVALID_ACTION, itself suppressed, the chunk not applied (:599-604).
+// INVALID_ACTION, itself suppressed, the chunk not applied (:604-609).
 func TestWriteContinuationChunkParity(t *testing.T) {
 	t.Parallel()
 	chunk := func(v uint16, more, suppress, timed bool) im.WriteRequest {

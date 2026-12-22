@@ -67,8 +67,9 @@ type CASEOptions struct {
 	// Exchange configures the exchange the handshake runs on: its
 	// [exchange.Options.OnSend] and [exchange.Options.OnReceive] notifiers
 	// are how a connection process watches the Sigma messages — matter.js
-	// PeerConnection.ts:829-860 hands the same notifiers to the exchange it
-	// creates for CaseClient.pair.
+	// PeerConnection.ts:588-591 and :897-927 (createExchange) at effbe2151
+	// hands the same notifiers to the exchange it creates for
+	// CaseClient.pair.
 	Exchange exchange.Options
 	// OnExchange, when set, is called with the exchange once it is open,
 	// before Sigma1 goes out — the exchange whose retransmission count a
@@ -97,11 +98,10 @@ type CASEOptions struct {
 //     session's timing; the NOC must name the expected node on our
 //     fabric and its chain verify (an ICAC's fabric must match the NOC's,
 //     mattercert's chain check, so the fabric's); Sigma3 and the Success
-//     status; the session's CATs are the responder NOC's (:285, :355 at
-//     db91886c, matter.js #4884 — the subject CATs of the requests the
-//     peer sends over this session), as are the channel's peer CATs; a
-//     new record with the responder's resumption id and those CATs
-//     (:360-366);
+//     status; the session's CATs are the responder NOC's (:285, :355 —
+//     the subject CATs of the requests the peer sends over this
+//     session), as are the channel's peer CATs; a new record with the
+//     responder's resumption id and those CATs (:360-367);
 //  4. the record is saved after the session exists, a failure only
 //     logged (:372-384).
 //
@@ -332,7 +332,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// responder can send on its session as soon as its Success is out
 	// (matter.js registers it before sending the Success, CaseServer.ts:324,
 	// :341 at effbe2151; connectedhomeip activates right after,
-	// CASESession.cpp:2138, :2150 at 6170af84), and this manager reads
+	// CASESession.cpp:2260, :2274 at 043d5633), and this manager reads
 	// that message on its listener goroutine while this one still waits
 	// for the Success — registered after the Success, as matter.js does
 	// (CaseClient.ts:336-369 at effbe2151), the message met no session and

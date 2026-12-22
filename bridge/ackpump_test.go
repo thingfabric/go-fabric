@@ -143,7 +143,7 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 
 // TestAckPump_EchoesPeerSourceNodeID verifies that when the inbound
 // reliable message carried HasSourceNodeID=true, the synthesised
-// StandaloneAck echoes the value as DestNodeID (Matter §4.4.1.2 —
+// StandaloneAck echoes the value as DestNodeID (Matter §4.13.2.1 —
 // chip-tool's commissioner rejects unsecured replies that omit the
 // echo). Same rule sendReply enforces for piggybacked ACKs.
 func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {

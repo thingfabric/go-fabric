@@ -25,7 +25,7 @@ func twoInterfaceNames(t *testing.T) (*Names, *fakeClock) {
 
 // heardOnTwoInterfaces delivers the instance's SRV and a link-local AAAA
 // for its target on eth7, then the same AAAA on eth8: two zoned addresses
-// (matter.js parity, IpService.ts:315-328).
+// (matter.js parity, IpService.ts:397-403).
 func heardOnTwoInterfaces(t *testing.T, n *Names, s *Service) {
 	t.Helper()
 	deliver(t, n, 7, []dns.RR{srvRR(instQ, hostQ, 5540, 120, false)}, aaaaRR(hostQ, "fe80::1", 120, false))

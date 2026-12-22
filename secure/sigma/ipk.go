@@ -38,11 +38,11 @@ const OperationalIPKSize = 16
 //	    L    = 16,
 //	)
 //
-// Every input is taken from matter.js HEAD (f07365a8d), not from the
+// Every input is taken from matter.js at effbe2151, not from the
 // specification prose:
 //
 //   - the algorithm, ikm and salt from `Fabric.create`
-//     (packages/protocol/src/fabric/Fabric.ts:140-144), which calls
+//     (packages/protocol/src/fabric/Fabric.ts:139-146), which calls
 //     `crypto.createHkdfKey(config.identityProtectionKey,
 //     Bytes.fromBigInt(globalId, 8), GROUP_SECURITY_INFO)`. `globalId` is
 //     the compressed fabric id and `Bytes.fromBigInt(_, 8)` renders it
@@ -50,10 +50,10 @@ const OperationalIPKSize = 16
 //     stores it in;
 //   - the info string from [GroupSecurityInfo];
 //   - SHA-256 and the 16-byte length from
-//     packages/general/src/crypto/StandardCrypto.ts:156-172, see
+//     packages/general/src/crypto/StandardCrypto.ts:176-193, see
 //     [OperationalIPKSize].
 //
-// Deriving it is not optional and not cosmetic. Matter Core §4.13.2.5 makes
+// Deriving it is not optional and not cosmetic. Matter Core §4.14.2.6 makes
 // the IPK the leading prefix of every CASE Sigma HKDF salt, so feeding the
 // raw AddNOC value straight into the handshake produces a different S2K than
 // the initiator computed, and a commissioner rejects Sigma2 with

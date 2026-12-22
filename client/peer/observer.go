@@ -87,8 +87,8 @@ func (p *Peer) OnSessionDeleted(fn func(s *exchange.Session)) (stop func()) {
 
 // OnUpdated registers fn for every save of the peer's descriptor —
 // matter.js Peer.updated, emitted by #save (Peer.ts:190-195, :566-570 at
-// db91886c), which CommissioningClient observes per node
-// (CommissioningClient.ts:743).
+// effbe2151), which CommissioningClient observes per node
+// (CommissioningClient.ts:836).
 func (p *Peer) OnUpdated(fn func()) (stop func()) {
 	return p.events.updated.Add(signal(fn))
 }

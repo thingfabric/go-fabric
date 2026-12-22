@@ -19,9 +19,9 @@ import (
 // DataVersion 12345678. matter.js chunkAttributePayload yields an empty
 // REPLACE-ALL plus one ListIndex=null ADD per member, and its messenger
 // then moves the first ADD into the REPLACE-ALL
-// (InteractionMessenger.ts:657-664). splitListAttributeReport is both
-// steps in one, so the expectation is REPLACE-ALL [29] then ADD 40 — every
-// chunk at the path without a list index or with ListIndex=null, every
+// (InteractionMessenger.ts:671-682 at effbe2151). splitListAttributeReport is
+// both steps in one, so the expectation is REPLACE-ALL [29] then ADD 40 —
+// every chunk at the path without a list index or with ListIndex=null, every
 // chunk at the list's DataVersion.
 func TestAttributeDataEncoderChunkArray(t *testing.T) {
 	t.Parallel()

@@ -113,7 +113,7 @@ func buildRCACProbe(t *testing.T, pubKey []byte, o rcacBuildOpts, now uint64) []
 // carry an identical NotBefore, or the self-signature computed over
 // one NotBefore will not verify against a cert re-serialised with a
 // different one. matter.js keeps this invariant by signing and
-// returning the same in-memory object (Certificate.ts:101
+// returning the same in-memory object (at effbe2151 Certificate.ts:130
 // signEcdsa(key, this.asUnsignedDer()); Rcac.ts:135 verifies
 // verifyEcdsa(..., this.asUnsignedDer(), this.signature) over that
 // same object) instead of re-deriving NotBefore per call.
@@ -428,10 +428,10 @@ func fixedP256RCACKey(t *testing.T) *ecdsa.PrivateKey {
 // self-signature must verify when the TBS-DER that gets hashed is the
 // TBS-DER that was actually signed.
 //
-// Mirrors matter.js packages/protocol/src/certificate/kinds/Rcac.ts:135
+// Mirrors matter.js packages/protocol/src/certificate/kinds/Rcac.ts:135 at effbe2151
 // verifyEcdsa(PublicKey(...), this.asUnsignedDer(), this.signature),
 // which checks the self-signature against the same in-memory
-// certificate object that Certificate.ts:101 signEcdsa(key,
+// certificate object that Certificate.ts:130 signEcdsa(key,
 // this.asUnsignedDer()) signed — never a re-derived copy.
 func TestValidateRCAC_FixedVectorSelfSignatureVerifies(t *testing.T) {
 	t.Parallel()

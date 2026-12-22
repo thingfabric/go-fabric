@@ -26,7 +26,7 @@
 //   - HMAC-SHA256 for confirmation tags.
 //
 // The Matter-mandated points M and N are baked in as compressed
-// constants from Matter Core Spec §3.10.1 (which references the
+// constants from Matter Core Spec §3.10 (which references the
 // SPAKE2+ test-vector points published with RFC 9383).
 //
 // Notes on this implementation:

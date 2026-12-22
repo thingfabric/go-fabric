@@ -2,12 +2,6 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "bridge/bridge_assembly.go",
-      "line": 284,
-      "citation": "src/app/clusters/descriptor/descriptor.cpp",
-      "kind": "file not found"
-    },
-    {
       "file": "cluster/core/access_control.go",
       "line": 1495,
       "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
@@ -454,7 +448,7 @@
     {
       "file": "bridge/decode_error_reply_test.go",
       "tree": "connectedhomeip",
-      "line": 87,
+      "line": 88,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1662,20 +1656,9 @@
       "occurrences": 38
     },
     {
-      "file": "secure/case_server_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 415,
-      "citation": "CASESession.cpp:1282",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kResponderSessionParams",
-      "nearest": 1201,
-      "occurrences": 8
-    },
-    {
       "file": "secure/mattercert/tbs_der.go",
       "tree": "connectedhomeip",
-      "line": 484,
+      "line": 485,
       "citation": "CHIPCertToX509.cpp:243-249",
       "resolved": "src/credentials/CHIPCertToX509.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1697,7 +1680,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 136,
+      "line": 139,
       "citation": "CHIPCert.cpp:1131",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1706,47 +1689,25 @@
       "occurrences": 23
     },
     {
-      "file": "secure/sigma/sigma.go",
+      "file": "secure/mattercert/verify_rcac_parity_matterjs_test.go",
       "tree": "connectedhomeip",
-      "line": 399,
-      "citation": "CASESession.cpp:2438-2449",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
+      "line": 153,
+      "citation": "src/credentials/CHIPCert.cpp:1131",
+      "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "CHIP_ERROR_UNEXPECTED_TLV_ELEMENT",
-      "nearest": 2581,
-      "occurrences": 1
-    },
-    {
-      "file": "secure/sigma/sigma.go",
-      "tree": "connectedhomeip",
-      "line": 507,
-      "citation": "CASESession.cpp:1282",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kResponderSessionParams",
-      "nearest": 1201,
-      "occurrences": 8
-    },
-    {
-      "file": "secure/sigma/sigma.go",
-      "tree": "connectedhomeip",
-      "line": 767,
-      "citation": "CASESession.cpp:1113",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "outSigma2ResData",
-      "nearest": 1152,
-      "occurrences": 6
+      "identifier": "ChipDN",
+      "nearest": 1020,
+      "occurrences": 23
     },
     {
       "file": "secure/sigma/sigma_test.go",
       "tree": "connectedhomeip",
       "line": 232,
-      "citation": "CASESession.cpp:2438-2449",
+      "citation": "CASESession.cpp:2571-2582",
       "resolved": "src/protocols/secure_channel/CASESession.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "resumptionId",
-      "nearest": 2547,
+      "nearest": 2548,
       "occurrences": 21
     },
     {

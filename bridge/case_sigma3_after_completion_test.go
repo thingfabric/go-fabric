@@ -312,9 +312,9 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // message SecureChannel does not take (packages/protocol/src/protocol/
 // MessageExchange.ts:514-524 and :535-547, ExchangeManager.ts:429-431 and
 // :485-488, packages/protocol/src/securechannel/
-// SecureChannelProtocol.ts:138-139 at db91886c); connectedhomeip takes only
+// SecureChannelProtocol.ts:138-139 at effbe2151); connectedhomeip takes only
 // Sigma1 unsolicited (src/protocols/secure_channel/CASEServer.cpp:54-55 at
-// 6170af84) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
+// 043d5633) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
 func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -556,9 +556,9 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // first Sigma2 again: on the handshake's live exchange the message is a
 // duplicate or a flow error
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524, :534-547 at
-// db91886c); once the exchange is gone (CaseServer.ts:97-100) the CASE
-// server begins afresh with a new random and key pair (CaseServer.ts:62-64,
-// :104-148, :234, :239).
+// effbe2151); once the exchange is gone (CaseServer.ts:97-100) the CASE server
+// begins afresh with a new random and key pair (CaseServer.ts:62-65, :104-143,
+// :243, :249).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()
 	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: datatype.ExchangeID(completedCaseExchange)}

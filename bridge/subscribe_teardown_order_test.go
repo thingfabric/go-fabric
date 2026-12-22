@@ -15,11 +15,11 @@ import (
 )
 
 // TestRefusedSubscribeTearsDownFirst pins the order of matter.js
-// InteractionServer.handleSubscribeRequest at db021da0 (F-db021da0-14,
-// review II R2-P2-sess-04): the path count is checked first (:635-641), then
+// InteractionServer.handleSubscribeRequest at effbe2151 (F-db021da0-14,
+// review II R2-P2-sess-04): the path count is checked first (:645-651), then
 // a KeepSubscriptions=false request cancels the peer's subscriptions
-// (:647-665), and only then is a request naming no path (:667-672) or an
-// illegal one (validateReadPaths, :699) refused. So the last two cost the
+// (:657-675), and only then is a request naming no path (:677-682) or an
+// illegal one (validateReadPaths, :709) refused. So the last two cost the
 // peer its subscriptions; a request over the path ceiling does not.
 func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 	t.Parallel()
