@@ -21,10 +21,10 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 )
 
-// DefaultTTLGraceFactor is the factor applied to a record's TTL when its
-// expiry is computed, so timing jitter does not expire it early and cause
-// spurious queries. Mirrors matter.js effbe2151
-// packages/general/src/net/dns-sd/DnssdName.ts:25 DEFAULT_TTL_GRACE_FACTOR.
+// DefaultTTLGraceFactor keeps a record past its TTL for a while: a refresh
+// that comes a little late finds the record still there. Mirrors matter.js
+// effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:25
+// DEFAULT_TTL_GRACE_FACTOR.
 const DefaultTTLGraceFactor = 1.05
 
 // Record is one cached DNS record: matter.js DnssdName.Record, the decoded
@@ -129,11 +129,10 @@ func recordKey(r *Record) string {
 	return ""
 }
 
-// isAvailableService reports whether an SRV record designates a reachable
-// service: a target of "" or "." (RFC 2782: not available here) or a port
-// of 0 (RFC 6763 §8: a placeholder) does not. Mirrors matter.js effbe2151
-// packages/general/src/net/dns-sd/DnssdName.ts:340-346; the port is 16-bit
-// on the wire, so its "> 65535" arm cannot occur here.
+// isAvailableService is false for an SRV record nobody can connect to, by its
+// target, "" or "." (RFC 2782), or by its port, 0 (RFC 6763 §8). Mirrors
+// matter.js effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:340-346;
+// the port is 16-bit on the wire, so its "> 65535" arm cannot occur here.
 func isAvailableService(srv mdns.DNSSRV) bool {
 	if srv.Target == "" || srv.Target == "." {
 		return false
@@ -408,8 +407,8 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 		n.boundAddresses()
 	}
 
-	// Retire only once the record is kept; the copy it replaces is
-	// excluded by key (DnssdName.ts:142-146).
+	// Now, and not sooner: a record that was not installed must not take the
+	// others with it (DnssdName.ts:142-146).
 	if rec.CacheFlush && isUnique(rec.Type) {
 		n.expireOthersSupersededBy(rec, at, key)
 	}
@@ -488,8 +487,8 @@ func (n *Name) installedFor(rec *Record) (string, *Record) {
 	return "", nil
 }
 
-// expireRecord shortens a record's remaining life to the eviction delay;
-// it never extends it. Mirrors matter.js effbe2151 DnssdName.ts:198-205.
+// expireRecord leaves a record the eviction delay to live, or less where less
+// was left. Mirrors matter.js effbe2151 DnssdName.ts:198-205.
 func (n *Name) expireRecord(rec *Record) {
 	key, installed := n.installedFor(rec)
 	if installed == nil {

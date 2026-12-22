@@ -32,7 +32,7 @@ id → network name), `:380` passes `brByExt` to `findUnknownDevices`,
 `:133-135` (an observer on `names.discovered`), `:171-185` (`list`/`get`
 prune expired entries, `STALE_RETENTION` cutoff on `lastSeen` for an
 entry without sources), `:335-346` (`xa` from the TXT, 8 bytes hex; for a
-TREL record the instance name is the fallback, Thread §11.4.2);
+TREL record the instance name is the fallback, Thread Specification §11.4.2, revision not stated);
 `BorderRouterEntry.ts:15-27` (`extAddressHex` key, `extendedPanIdHex`,
 `networkName` "nn", `vendorName` "vn", `modelName` "mn", `hostname` = SRV
 target). matter.js tests: `packages/thread-br-client/test/BorderRouterRegistryTest.ts`

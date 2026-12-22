@@ -23,6 +23,7 @@ import (
 
 // fakeACLStore is a minimal ACLStoreFacade for AccessControl tests.
 type fakeACLStore struct {
+	noACLExtensions
 	replaceACLErr error
 }
 
@@ -43,6 +44,7 @@ func (*fakeACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error)
 // snapshot from ListACL so the event-emitter tests can exercise the
 // Added / Removed / Changed classification logic.
 type seededACLStore struct {
+	noACLExtensions
 	existing      []mstore.ACLEntry
 	replaceACLErr error
 }
@@ -620,6 +622,7 @@ func TestAccessControl_FabricScopedRead_ReturnsCallerFabricACL(t *testing.T) {
 // call so tests can assert which fabric the cluster targeted. Used by
 // the fabric-from-context test below.
 type captureACLStore struct {
+	noACLExtensions
 	lastWriteFabric  uint8
 	lastWriteEntries []mstore.ACLEntry
 	calls            int
@@ -727,6 +730,7 @@ func TestAccessControl_ACLWrite_CtxFabricBeatsCurrentFabric(t *testing.T) {
 
 // aclStoreWithEntries is an ACLStoreFacade that returns a pre-loaded list.
 type aclStoreWithEntries struct {
+	noACLExtensions
 	entries []mstore.ACLEntry
 }
 
@@ -760,6 +764,7 @@ func (s *listingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, e
 // errACLStore is an ACLStoreFacade whose ListACL always returns an error.
 // It holds fabric 1, so a read that covers every fabric reaches ListACL.
 type errACLStore struct {
+	noACLExtensions
 	listErr    error
 	replaceErr error
 }
@@ -978,6 +983,7 @@ func TestAccessControl_MatterWrite_FabricLastResort(t *testing.T) {
 
 // recordingACLStore counts ReplaceACL calls.
 type recordingACLStore struct {
+	noACLExtensions
 	fakeACLStore
 	replaced int
 }
@@ -1260,3 +1266,13 @@ func TestAccessControl_ACLAppendEmitsAddedOnly(t *testing.T) {
 		t.Fatalf("event %+v, want Added for the appended entry", ev)
 	}
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, mstore.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, mstore.SettingKey, string) error { return nil }

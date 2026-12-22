@@ -4,7 +4,7 @@
 package attestation_test
 
 // A port of matter.js packages/protocol/test/certificate/DeviceAttestationValidatorTest.ts at
-// db021da0: DeviceAttestationValidator.validate, check for check, on a PAI/DAC/CD fixture.
+// effbe2151: DeviceAttestationValidator.validate, check for check, on a PAI/DAC/CD fixture.
 //
 // The Go surface differs in three places, the behaviour does not: the
 // chain is minted by this package's buildChain under the CSA test PAA
@@ -75,7 +75,7 @@ func davFinding(res attestation.Result, check attestation.Check) *attestation.Fi
 	return nil
 }
 
-// davWithCD re-signs the attestation elements over cd (buildAttestationWithCd, :174-182).
+// davWithCD re-signs the attestation elements over cd (buildAttestationWithCd, DeviceAttestationValidatorTest.ts:174-182).
 func davWithCD(t *testing.T, f fixture, dacKey *ecdsa.PrivateKey, cd []byte) fixture {
 	t.Helper()
 	f.data.Elements = elements(t, cd, f.data.Nonce)
@@ -138,7 +138,7 @@ func (d davRevocations) IsRevoked(_ context.Context, akid, serial, issuer []byte
 func davIssuerDN(c *x509.Certificate) string { return strings.ToUpper(hex.EncodeToString(c.RawIssuer)) }
 
 // davResign replaces the 65-byte subject key of der by its copy with the
-// point marker 0x05 and re-signs the TBS with key (the brokenPai, :255-274).
+// point marker 0x05 and re-signs the TBS with key (the brokenPai, DeviceAttestationValidatorTest.ts:255-274).
 func davResign(t *testing.T, der []byte, key *ecdsa.PrivateKey) []byte {
 	t.Helper()
 	var cert struct {
@@ -170,7 +170,7 @@ func davResign(t *testing.T, der []byte, key *ecdsa.PrivateKey) []byte {
 }
 
 // TestDeviceAttestationValidatorMalformedPeerCertificates: describe
-// "malformed peer certificates" (:222).
+// "malformed peer certificates" (DeviceAttestationValidatorTest.ts:222).
 func TestDeviceAttestationValidatorMalformedPeerCertificates(t *testing.T) {
 	t.Parallel()
 	t.Run("throws CertificateUnparseable when the device returns an empty PAI", func(t *testing.T) {
@@ -188,84 +188,85 @@ func TestDeviceAttestationValidatorMalformedPeerCertificates(t *testing.T) {
 	t.Run("throws CertificateUnparseable when the DAC's public key is malformed", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		// Flip the uncompressed-point marker, every DER length intact (:241-245).
+		// 05 for 04 before the key: no point form crypto/x509 knows
+		// (DeviceAttestationValidatorTest.ts:241-245).
 		broken := bytes.Clone(f.data.DAC)
 		broken[bytes.Index(broken, []byte{0x03, 0x42, 0x00, 0x04})+3] = 0x05
 		f.data.DAC = broken
-		davReject(t, f, attestation.CertificateUnparseable, `DAC certificate that cannot be parsed`)
+		davReject(t, f, attestation.CertificateUnparseable, `The DAC does not parse`)
 	})
 	t.Run("throws CertificateUnparseable when the PAI is signed but its public key is unreadable", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.PAI = davResign(t, f.data.PAI, secattestation.TestPAAFFF1PrivateKey)
 		// matter.js reads the PAI key in the chain step and expects "PAI
-		// whose public key cannot be read" (:287-288); crypto/x509 reads the
+		// whose public key cannot be read" (DeviceAttestationValidatorTest.ts:287-288); crypto/x509 reads the
 		// key while parsing, so the Go validator reports the same check one
 		// step earlier with the step-1 message. The check, which the test
 		// says must survive (:286), is the same.
-		davReject(t, f, attestation.CertificateUnparseable, `PAI certificate that cannot be parsed`)
+		davReject(t, f, attestation.CertificateUnparseable, `The PAI does not parse`)
 	})
 	t.Run("throws CertificateUnparseable when the device returns a truncated PAI", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.PAI = f.data.PAI[:20]
-		davReject(t, f, attestation.CertificateUnparseable, `PAI certificate that cannot be parsed`)
+		davReject(t, f, attestation.CertificateUnparseable, `The PAI does not parse`)
 	})
 }
 
 // TestDeviceAttestationValidatorMalformedElements: describe "malformed
-// attestation elements" (:309).
+// attestation elements" (DeviceAttestationValidatorTest.ts:309).
 func TestDeviceAttestationValidatorMalformedElements(t *testing.T) {
 	t.Parallel()
 	t.Run("throws AttestationElementsUnparseable when the elements are not valid TLV", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.Elements, _ = hex.DecodeString("15300102") // :316
-		davReject(t, f, attestation.AttestationElementsUnparseable, `attestation elements that cannot be decoded`)
+		f.data.Elements, _ = hex.DecodeString("15300102") // DeviceAttestationValidatorTest.ts:316
+		davReject(t, f, attestation.AttestationElementsUnparseable, `AttestationElements does not decode`)
 	})
 	t.Run("refuses elements of 901 bytes before decoding them, but decodes 900 bytes", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.Elements = make([]byte, 901) // :321-336 at effbe2151
-		davReject(t, f, attestation.AttestationElementsTooLong, `901 bytes, more than RESP_MAX of 900`)
+		f.data.Elements = make([]byte, 901) // DeviceAttestationValidatorTest.ts:321-336 at effbe2151
+		davReject(t, f, attestation.AttestationElementsTooLong, `901 bytes, RESP_MAX is 900`)
 		f.data.Elements = make([]byte, 900)
-		davReject(t, f, attestation.AttestationElementsUnparseable, `attestation elements that cannot be decoded`)
+		davReject(t, f, attestation.AttestationElementsUnparseable, `AttestationElements does not decode`)
 	})
 	t.Run("throws CertificationDeclarationUnparseable when the CD field holds something else", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
-		leaked, _ := hex.DecodeString("6c6f63616c686f73743a3131333131") // :325
+		leaked, _ := hex.DecodeString("6c6f63616c686f73743a3131333131") // DeviceAttestationValidatorTest.ts:342
 		f = davWithCD(t, f, key, leaked)
-		davReject(t, f, attestation.CertificationDeclarationUnparseable, `Certification Declaration that cannot be parsed`)
+		davReject(t, f, attestation.CertificationDeclarationUnparseable, `Certification Declaration does not parse`)
 	})
 }
 
-// TestDeviceAttestationValidatorPAATrustStore: describe "PAA trust store" (:333).
+// TestDeviceAttestationValidatorPAATrustStore: describe "PAA trust store" (DeviceAttestationValidatorTest.ts:350).
 func TestDeviceAttestationValidatorPAATrustStore(t *testing.T) {
 	t.Parallel()
 	t.Run("throws PaaNotTrusted when PAA is not in trust store", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.ctx.Store = &attestation.StaticStore{}
-		davReject(t, f, attestation.PaaNotTrusted, `PAA not found in trust store`)
+		davReject(t, f, attestation.PaaNotTrusted, `trust store has no PAA`)
 	})
 }
 
-// TestDeviceAttestationValidatorChain: describe "certificate chain verification" (:351).
+// TestDeviceAttestationValidatorChain: describe "certificate chain verification" (DeviceAttestationValidatorTest.ts:368).
 func TestDeviceAttestationValidatorChain(t *testing.T) {
 	t.Parallel()
 	t.Run("throws CertificateChainInvalid for tampered PAI", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.PAI = bytes.Clone(f.data.PAI)
-		f.data.PAI[len(f.data.PAI)-5] ^= 0xff // :357
+		f.data.PAI[len(f.data.PAI)-5] ^= 0xff // DeviceAttestationValidatorTest.ts:374
 		davReject(t, f, attestation.CertificateChainInvalid, `PAI signature verification failed`)
 	})
 	t.Run("throws CertificateChainInvalid for tampered DAC", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.DAC = bytes.Clone(f.data.DAC)
-		f.data.DAC[len(f.data.DAC)-5] ^= 0xff // :369
+		f.data.DAC[len(f.data.DAC)-5] ^= 0xff // DeviceAttestationValidatorTest.ts:386
 		davReject(t, f, attestation.CertificateChainInvalid, `DAC signature verification failed`)
 	})
 	t.Run("throws CertificateChainInvalid when DAC is signed by wrong PAI", func(t *testing.T) {
@@ -278,7 +279,7 @@ func TestDeviceAttestationValidatorChain(t *testing.T) {
 }
 
 // TestDeviceAttestationValidatorValidityPeriod: describe "certificate
-// validity period (Step 3b)" (:391).
+// validity period (Step 3b)" (DeviceAttestationValidatorTest.ts:408).
 func TestDeviceAttestationValidatorValidityPeriod(t *testing.T) {
 	t.Parallel()
 	t.Run("passes when DAC notBefore is within PAI and PAA validity window", func(t *testing.T) {
@@ -302,19 +303,19 @@ func TestDeviceAttestationValidatorValidityPeriod(t *testing.T) {
 	})
 }
 
-// TestDeviceAttestationValidatorVendorID: describe "VendorID matching" (:422).
+// TestDeviceAttestationValidatorVendorID: describe "VendorID matching" (DeviceAttestationValidatorTest.ts:439).
 func TestDeviceAttestationValidatorVendorID(t *testing.T) {
 	t.Parallel()
 	t.Run("throws VendorIdMismatch when DAC vendorId does not match PAI vendorId", func(t *testing.T) {
 		t.Parallel()
 		s := defaultSpec()
-		s.dacVID = 0xFFF2 // :74
+		s.dacVID = 0xFFF2 // DeviceAttestationValidatorTest.ts:74
 		f := newFixture(t, s, defaultCD())
-		davReject(t, f, attestation.VendorIDMismatch, `DAC vendorId 0x[0-9A-F]{4} does not match PAI vendorId 0x[0-9A-F]{4}`)
+		davReject(t, f, attestation.VendorIDMismatch, `the DAC is for vendor 0x[0-9A-F]{4}, its PAI for 0x[0-9A-F]{4}`)
 	})
 }
 
-// TestDeviceAttestationValidatorNonce: describe "attestation nonce verification" (:437).
+// TestDeviceAttestationValidatorNonce: describe "attestation nonce verification" (DeviceAttestationValidatorTest.ts:454).
 func TestDeviceAttestationValidatorNonce(t *testing.T) {
 	t.Parallel()
 	t.Run("passes when attestation nonce matches", func(t *testing.T) {
@@ -326,11 +327,11 @@ func TestDeviceAttestationValidatorNonce(t *testing.T) {
 		f := davFixture(t)
 		f.data.Nonce = make([]byte, 32)
 		_, _ = rand.Read(f.data.Nonce)
-		davReject(t, f, attestation.AttestationNonceMismatch, `AttestationNonce in response does not match`)
+		davReject(t, f, attestation.AttestationNonceMismatch, `another AttestationNonce`)
 	})
 }
 
-// TestDeviceAttestationValidatorSignature: describe "attestation signature verification" (:460).
+// TestDeviceAttestationValidatorSignature: describe "attestation signature verification" (DeviceAttestationValidatorTest.ts:477).
 func TestDeviceAttestationValidatorSignature(t *testing.T) {
 	t.Parallel()
 	t.Run("passes with valid signature", func(t *testing.T) {
@@ -340,8 +341,8 @@ func TestDeviceAttestationValidatorSignature(t *testing.T) {
 	t.Run("throws AttestationSignatureInvalid for tampered signature", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.Signature[10] ^= 0xff // :473
-		davReject(t, f, attestation.AttestationSignatureInvalid, `Attestation signature verification failed`)
+		f.data.Signature[10] ^= 0xff // DeviceAttestationValidatorTest.ts:490
+		davReject(t, f, attestation.AttestationSignatureInvalid, `did not sign this AttestationResponse`)
 	})
 	t.Run("throws AttestationSignatureInvalid when signed with wrong attestation challenge", func(t *testing.T) {
 		t.Parallel()
@@ -349,19 +350,19 @@ func TestDeviceAttestationValidatorSignature(t *testing.T) {
 		wrong := make([]byte, 16)
 		_, _ = rand.Read(wrong)
 		f.data.Signature = sign(t, key, f.data.Elements, wrong)
-		davReject(t, f, attestation.AttestationSignatureInvalid, `Attestation signature verification failed`)
+		davReject(t, f, attestation.AttestationSignatureInvalid, `did not sign this AttestationResponse`)
 	})
 	t.Run("throws AttestationSignatureInvalid when signed with wrong key", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		f.data.Signature = sign(t, other, f.data.Elements, f.ctx.Challenge)
-		davReject(t, f, attestation.AttestationSignatureInvalid, `Attestation signature verification failed`)
+		davReject(t, f, attestation.AttestationSignatureInvalid, `did not sign this AttestationResponse`)
 	})
 }
 
 // TestDeviceAttestationValidatorCDSignature: describe "Certification
-// Declaration signature verification" (:515).
+// Declaration signature verification" (DeviceAttestationValidatorTest.ts:532).
 func TestDeviceAttestationValidatorCDSignature(t *testing.T) {
 	t.Parallel()
 	t.Run("passes with valid CD signature when signer key is provided", func(t *testing.T) {
@@ -370,7 +371,7 @@ func TestDeviceAttestationValidatorCDSignature(t *testing.T) {
 	})
 	t.Run("refuses a CD from a signer the DCL does not answer for", func(t *testing.T) {
 		t.Parallel()
-		// attestationWithUnlistedCdSigner (:148-168): a random SKID and key.
+		// attestationWithUnlistedCdSigner (DeviceAttestationValidatorTest.ts:148-168): a random SKID and key.
 		f, key := davFixtureWithKey(t)
 		other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		id := make([]byte, 20)
@@ -378,68 +379,68 @@ func TestDeviceAttestationValidatorCDSignature(t *testing.T) {
 		cd := defaultCD()
 		cd.signer, cd.signerSKID = other, id
 		f = davWithCD(t, f, key, buildCD(t, cd))
-		davReject(t, f, attestation.CdSignerUnknown, `is not known to be a CD signer`)
+		davReject(t, f, attestation.CdSignerUnknown, `which no trusted source names as a CD signer`)
 	})
 	t.Run("throws CertificationDeclarationSignatureInvalid for CD signed with wrong key", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		wrongKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		cd := defaultCD()
-		cd.signer = wrongKey // the test signer's SKID, another key (:534-552)
+		cd.signer = wrongKey // the test signer's SKID, another key (DeviceAttestationValidatorTest.ts:551-569)
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		davReject(t, f, attestation.CertificationDeclarationSignatureInvalid, `Certification Declaration signature verification failed`)
 	})
 }
 
 // TestDeviceAttestationValidatorCDFields: describe "Certification
-// Declaration field validation" (:567).
+// Declaration field validation" (DeviceAttestationValidatorTest.ts:584).
 func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 	t.Parallel()
 	t.Run("passes with matching vendorId and productId", func(t *testing.T) {
 		t.Parallel()
 		davPass(t, davFixture(t))
 	})
-	// The BasicInformation cases at b25ed960 (#4939, #4940): a mismatch,
+	// The BasicInformation cases at effbe2151 (#4939, #4940): a mismatch,
 	// or a value the device did not report, is the error finding
 	// CertificationDeclarationFieldMismatch, and validation goes on.
 	t.Run("reports CertificationDeclarationFieldMismatch when CD vendorId does not match BasicInformation", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // :597 at effbe2151
-		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD vendor_id.*does not match BasicInformation VendorID 0xfff2`)
+		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // DeviceAttestationValidatorTest.ts:597 at effbe2151
+		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD is for vendor_id .*, BasicInformation has VendorID 0xfff2`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when productId not in CD product_id_array", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.ProductID = new(uint16(0x9999)) // :612 at effbe2151
-		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD product_id_array.*does not contain BasicInformation ProductID 0x9999`)
+		f.data.ProductID = new(uint16(0x9999)) // DeviceAttestationValidatorTest.ts:612 at effbe2151
+		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD's product_id_array is .*, without BasicInformation's ProductID 0x9999`)
 	})
 	t.Run("throws CertificationDeclarationFieldMismatch when CD vendorId does not match DAC vendorId", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.vid = 0xFFF2 // :615-616
+		cd.vid = 0xFFF2 // DeviceAttestationValidatorTest.ts:631-632
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		f.data.VendorID = new(datatype.VendorID(0xFFF2))
-		davReject(t, f, attestation.CertificationDeclarationFieldMismatch, `DAC vendorId.*does not match CD vendor_id`)
+		davReject(t, f, attestation.CertificationDeclarationFieldMismatch, `DAC is for vendor .*, the CD's vendor_id is`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when the device did not report VendorID", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.VendorID = nil
-		davOnlyFieldMismatch(t, davPass(t, f).Findings, `BasicInformation VendorID \(not reported by the device\)`)
+		davOnlyFieldMismatch(t, davPass(t, f).Findings, `BasicInformation has VendorID \(not reported by the device\)`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when the device did not report ProductID", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		f.data.ProductID = nil
-		davOnlyFieldMismatch(t, davPass(t, f).Findings, `BasicInformation ProductID \(not reported by the device\)`)
+		davOnlyFieldMismatch(t, davPass(t, f).Findings, `BasicInformation's ProductID \(not reported by the device\)`)
 	})
 	t.Run("keeps the VendorID finding when a later DAC check stops validation", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.vid = 0xFFF2 // :677 at effbe2151
+		cd.vid = 0xFFF2 // DeviceAttestationValidatorTest.ts:677 at effbe2151
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		f.data.VendorID = nil
 		_, err := attestation.Validate(context.Background(), f.ctx, f.data)
@@ -447,10 +448,10 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		if !errors.As(err, &ae) {
 			t.Fatalf("Validate = %v, want a DeviceAttestationError", err)
 		}
-		if !regexp.MustCompile(`DAC vendorId.*does not match CD vendor_id`).MatchString(ae.Message) {
+		if !regexp.MustCompile(`DAC is for vendor .*, the CD's vendor_id is`).MatchString(ae.Message) {
 			t.Fatalf("message %q", ae.Message)
 		}
-		davOnlyFieldMismatch(t, ae.PrecedingFindings, `BasicInformation VendorID \(not reported by the device\)`)
+		davOnlyFieldMismatch(t, ae.PrecedingFindings, `BasicInformation has VendorID \(not reported by the device\)`)
 	})
 }
 
@@ -469,7 +470,7 @@ func davOnlyFieldMismatch(t *testing.T, findings []attestation.Finding, pattern 
 	}
 }
 
-// TestDeviceAttestationValidatorRevocation: describe "certificate revocation checks" (:629).
+// TestDeviceAttestationValidatorRevocation: describe "certificate revocation checks" (DeviceAttestationValidatorTest.ts:701).
 func TestDeviceAttestationValidatorRevocation(t *testing.T) {
 	t.Parallel()
 	t.Run("throws CertificateRevoked when DAC serial is in revocation list", func(t *testing.T) {
@@ -479,7 +480,7 @@ func TestDeviceAttestationValidatorRevocation(t *testing.T) {
 		f.ctx.Store = davRevocations{attestation.TestStore(), map[string]bool{
 			davKey(dac.AuthorityKeyId, davSerial(t, dac), davIssuerDN(dac)): true,
 		}}
-		davReject(t, f, attestation.CertificateRevoked, `Device Attestation Certificate has been revoked`)
+		davReject(t, f, attestation.CertificateRevoked, `The DAC is revoked`)
 	})
 	t.Run("throws CertificateRevoked when PAI serial is in revocation list", func(t *testing.T) {
 		t.Parallel()
@@ -488,14 +489,14 @@ func TestDeviceAttestationValidatorRevocation(t *testing.T) {
 		f.ctx.Store = davRevocations{attestation.TestStore(), map[string]bool{
 			davKey(pai.AuthorityKeyId, davSerial(t, pai), davIssuerDN(pai)): true,
 		}}
-		davReject(t, f, attestation.CertificateRevoked, `Product Attestation Intermediate certificate has been revoked`)
+		davReject(t, f, attestation.CertificateRevoked, `The PAI is revoked`)
 	})
 	t.Run("passes when revocation data exists but does not contain DAC or PAI serials", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
 		dac := davParse(t, f.data.DAC)
 		f.ctx.Store = davRevocations{attestation.TestStore(), map[string]bool{
-			davKey(dac.AuthorityKeyId, []byte{0xDE, 0xAD, 0xBE, 0xEF}, davIssuerDN(dac)): true, // :677
+			davKey(dac.AuthorityKeyId, []byte{0xDE, 0xAD, 0xBE, 0xEF}, davIssuerDN(dac)): true, // DeviceAttestationValidatorTest.ts:749
 		}}
 		davPass(t, f)
 	})
@@ -505,7 +506,7 @@ func TestDeviceAttestationValidatorRevocation(t *testing.T) {
 	})
 }
 
-// TestDeviceAttestationValidatorFindings: describe "findings model" (:750).
+// TestDeviceAttestationValidatorFindings: describe "findings model" (DeviceAttestationValidatorTest.ts:822).
 func TestDeviceAttestationValidatorFindings(t *testing.T) {
 	t.Parallel()
 	t.Run("returns findings alongside dacPublicKey on successful validation", func(t *testing.T) {
@@ -532,7 +533,7 @@ func TestDeviceAttestationValidatorFindings(t *testing.T) {
 }
 
 // TestDeviceAttestationValidatorTestCDSigner: describe "Matter test CD
-// signer" (:693-748): the test signer is built in, a recoverable
+// signer" (DeviceAttestationValidatorTest.ts:765-820): the test signer is built in, a recoverable
 // TrustedAsTestCertificate under a production-only policy, and its
 // signature is still verified.
 func TestDeviceAttestationValidatorTestCDSigner(t *testing.T) {
@@ -554,7 +555,7 @@ func TestDeviceAttestationValidatorTestCDSigner(t *testing.T) {
 				trusted = append(trusted, fd)
 			}
 		}
-		if len(trusted) != 1 || trusted[0].Level != attestation.LevelError || !strings.Contains(trusted[0].Message, "test CD signer") {
+		if len(trusted) != 1 || trusted[0].Level != attestation.LevelError || !strings.Contains(trusted[0].Message, "test signer's signature") {
 			t.Fatalf("TrustedAsTestCertificate findings %+v", trusted)
 		}
 		if davFinding(res, attestation.CertificationTypeTest) == nil {
@@ -574,22 +575,22 @@ func TestDeviceAttestationValidatorTestCDSigner(t *testing.T) {
 }
 
 // TestDeviceAttestationValidatorCertificationType: describe
-// "certification_type findings" (:773).
+// "certification_type findings" (DeviceAttestationValidatorTest.ts:845).
 func TestDeviceAttestationValidatorCertificationType(t *testing.T) {
 	t.Parallel()
 	t.Run("refuses certification_type 3, the first reserved value", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.certType = 3 // :774-791, signed by the test signer
+		cd.certType = 3 // DeviceAttestationValidatorTest.ts:846-863, signed by the test signer
 		f = davWithCD(t, f, key, buildCD(t, cd))
-		davReject(t, f, attestation.CertificationDeclarationFormatInvalid, `certification_type 3 is a reserved value`)
+		davReject(t, f, attestation.CertificationDeclarationFormatInvalid, `certification_type 3 is reserved`)
 	})
 	t.Run("returns CertificationTypeProvisional warning for provisional CD (type=1)", func(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.certType = 1 // generate(..., true), :797
+		cd.certType = 1 // generate(..., true), DeviceAttestationValidatorTest.ts:869
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		fd := davFinding(davPass(t, f), attestation.CertificationTypeProvisional)
 		if fd == nil || fd.Level != attestation.LevelWarning || !strings.Contains(fd.Message, "provisional") {
@@ -611,22 +612,22 @@ func davFetchedAt(at time.Time) *attestation.StaticStore {
 }
 
 // TestDeviceAttestationValidatorPAAFetchTime: describe "time-based PAA
-// trust store check" (:824).
+// trust store check" (DeviceAttestationValidatorTest.ts:896).
 func TestDeviceAttestationValidatorPAAFetchTime(t *testing.T) {
 	t.Parallel()
 	t.Run("returns PaaTrustStoreTimeMismatch info when PAA was fetched after DAC notBefore", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.ctx.Store = davFetchedAt(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)) // :835
+		f.ctx.Store = davFetchedAt(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)) // DeviceAttestationValidatorTest.ts:907
 		fd := davFinding(davPass(t, f), attestation.PaaTrustStoreTimeMismatch)
-		if fd == nil || fd.Level != attestation.LevelInfo || !strings.Contains(fd.Message, "PAA was fetched at") {
+		if fd == nil || fd.Level != attestation.LevelInfo || !strings.Contains(fd.Message, "PAA came into the trust store at") {
 			t.Fatalf("finding %+v", fd)
 		}
 	})
 	t.Run("does not report PaaTrustStoreTimeMismatch when PAA was fetched before DAC notBefore", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.ctx.Store = davFetchedAt(time.Unix(0, 0)) // fetchedAt = 0, :853
+		f.ctx.Store = davFetchedAt(time.Unix(0, 0)) // fetchedAt = 0, DeviceAttestationValidatorTest.ts:925
 		if fd := davFinding(davPass(t, f), attestation.PaaTrustStoreTimeMismatch); fd != nil {
 			t.Fatalf("finding %+v", fd)
 		}
@@ -641,7 +642,7 @@ func davTestOnly(production, acceptTest bool) *attestation.StaticStore {
 }
 
 // TestDeviceAttestationValidatorTestCertificatePAA: describe
-// "test-certificate PAA detection" (:862).
+// "test-certificate PAA detection" (DeviceAttestationValidatorTest.ts:934).
 func TestDeviceAttestationValidatorTestCertificatePAA(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
@@ -652,7 +653,7 @@ func TestDeviceAttestationValidatorTestCertificatePAA(t *testing.T) {
 		{"emits TrustedAsTestCertificate when PAA is test-only and service disallows test certs", false, false, true},
 		{"does NOT emit TrustedAsTestCertificate when service acceptsTestCertificates is true", false, true, false},
 		// setupDclService: a PAA fetched from the production DCL, test
-		// certificates accepted (:143), as the CD is test-signed.
+		// certificates accepted (DeviceAttestationValidatorTest.ts:118-143), as the CD is test-signed.
 		{"does NOT emit TrustedAsTestCertificate when the PAA is a production cert", true, true, false},
 	}
 	for _, r := range rows {
@@ -673,6 +674,6 @@ func TestDeviceAttestationValidatorTestCertificatePAA(t *testing.T) {
 		f.ctx.Store = davRevocations{davTestOnly(false, false), map[string]bool{
 			davKey(dac.AuthorityKeyId, davSerial(t, dac), davIssuerDN(dac)): true,
 		}}
-		davReject(t, f, attestation.CertificateRevoked, `Device Attestation Certificate has been revoked`)
+		davReject(t, f, attestation.CertificateRevoked, `The DAC is revoked`)
 	})
 }

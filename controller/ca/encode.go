@@ -3,13 +3,9 @@
 
 package ca
 
-// The Matter TLV certificate encoder: the layout of matter.js
-// packages/protocol/src/certificate/kinds/definitions/operational.ts
-// (BaseMatterCertificate :124-154, TlvCertificateExtension :37-50) at
-// effbe2151, which secure/mattercert decodes (decode.go, the tags of
-// Matter §6.5.2 and §6.5.6.1). Ported from the test CA
-// bridge/bridgetest carried until brief AJ, which now mints through this
-// package.
+// The certificates the CA issues: what stands in an RCAC, an ICAC and a NOC,
+// their times, and their signature. How a certificate is written is
+// secure/mattercert's.
 
 import (
 	"crypto"
@@ -23,53 +19,14 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/secure/mattercert"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
-// Matter TLV certificate tags (secure/mattercert/decode.go:16-28) and the
-// extension tags inside tag 10 (operational.ts:36-49).
+// The key purposes of a NOC, as matter.js's CA lists them
+// (packages/protocol/src/certificate/CertificateAuthority.ts:313 at
+// effbe2151).
 const (
-	certTagSerial        = 1
-	certTagSigAlgo       = 2
-	certTagIssuer        = 3
-	certTagNotBefore     = 4
-	certTagNotAfter      = 5
-	certTagSubject       = 6
-	certTagPubKeyAlgo    = 7
-	certTagCurve         = 8
-	certTagPublicKey     = 9
-	certTagExtensions    = 10
-	certTagSignature     = 11
-	extTagBasicConstr    = 1
-	extTagKeyUsage       = 2
-	extTagExtKeyUsage    = 3
-	extTagSubjectKeyID   = 4
-	extTagAuthorityKeyID = 5
-)
-
-// DN attribute tags (operational.ts:56-63; secure/mattercert/decode.go:30-41).
-const (
-	dnTagNodeID   = 17
-	dnTagICACID   = 19
-	dnTagRCACID   = 20
-	dnTagFabricID = 21
-	dnTagCAT      = 22
-)
-
-// keyUsage bits as the TLV certificate carries them — matter.js
-// kinds/definitions/base.ts:10-20 (ExtensionKeyUsageBitmap: digitalSignature
-// bit 0, keyCertSign bit 5, cRLSign bit 6).
-const (
-	keyUsageDigitalSignature = 0x0001
-	keyUsageKeyCertSign      = 0x0020
-	keyUsageCRLSign          = 0x0040
-)
-
-// Extended key usage values of a NOC: clientAuth (2) then serverAuth (1)
-// — matter.js CertificateAuthority.ts:313 (extendedKeyUsage: [2, 1]).
-const (
-	extKeyUsageClientAuth = 2
-	extKeyUsageServerAuth = 1
+	keyPurposeServerAuth = 1
+	keyPurposeClientAuth = 2
 )
 
 // matterEpochOffset is the Unix time of the Matter epoch, 2000-01-01
@@ -95,23 +52,58 @@ func matterDate(t time.Time, years int64) (uint32, error) {
 	return uint32(v), nil
 }
 
-// dnAttr is one DN attribute in the order it is encoded.
-type dnAttr struct {
-	tag   uint8
-	value uint64
+// authority is who signs a certificate: the root or the ICAC, by the attribute
+// its name has and the id under it, its key and that key's identifier.
+type authority struct {
+	tag   mattercert.DNTag
+	id    uint64
+	key   crypto.Signer
+	keyID []byte
 }
 
-// certFields are the parts of a certificate the CA chooses.
-type certFields struct {
-	serial    uint64
-	issuer    []dnAttr
-	notBefore uint32
-	notAfter  uint32
-	subject   []dnAttr
-	pub       []byte // 65-byte uncompressed P-256
-	isCA      bool
-	subjectID []byte // SHA-1 of pub
-	authority []byte // the signer's key identifier
+// name is the authority as an issuer, and as the subject of its own
+// certificate.
+func (a authority) name() mattercert.DistinguishedName {
+	return mattercert.DistinguishedName{{Tag: a.tag, ID: a.id}}
+}
+
+// issueCert issues the certificate number id to the subject with the public
+// key pub, signed by a and valid from [NotBeforeYears] to [NotAfterYears]
+// around now. A CA's key signs certificates and revocation lists; a node's
+// signs, and authenticates it as client and as server.
+func (c *CA) issueCert(a authority, id uint64, subject mattercert.DistinguishedName, pub []byte, isCA bool) ([]byte, error) {
+	now := c.cfg.Clock.Now()
+	notBefore, err := matterDate(now, NotBeforeYears)
+	if err != nil {
+		return nil, err
+	}
+	notAfter, err := matterDate(now, NotAfterYears)
+	if err != nil {
+		return nil, err
+	}
+	cert := &mattercert.Certificate{
+		SerialNumber:       serialBytes(id),
+		SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
+		Issuer:             a.name(),
+		NotBefore:          uint64(notBefore),
+		NotAfter:           uint64(notAfter),
+		Subject:            subject,
+		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC,
+		EllipticCurveID:    mattercert.CurvePrime256v1,
+		PublicKey:          pub,
+		Extensions: mattercert.CertificateExtensions{
+			HasBasicConstraints: true, BasicConstraintsIsCA: isCA,
+			HasKeyUsage: true, KeyUsage: mattercert.KeyUsageKeyCertSign | mattercert.KeyUsageCRLSign,
+			HasSubjectKeyID: true, SubjectKeyID: KeyIdentifier(pub),
+			HasAuthorityKeyID: true, AuthorityKeyID: a.keyID,
+		},
+	}
+	if !isCA {
+		cert.Extensions.KeyUsage = mattercert.KeyUsageDigitalSignature
+		cert.Extensions.HasExtendedKeyUsage = true
+		cert.Extensions.ExtendedKeyUsage = []uint8{keyPurposeClientAuth, keyPurposeServerAuth}
+	}
+	return signCert(cert, a.key, c.cfg.Rand)
 }
 
 // serialBytes is the certificate id as the TLV serial: the DER INTEGER
@@ -126,78 +118,24 @@ func serialBytes(id uint64) []byte {
 	return mattercert.SerialNumberContent(new(big.Int).SetUint64(id))
 }
 
-// encodeCert writes the certificate TLV with sig as its signature. The
-// top-level structure is in schema order (operational.ts:124-154); the
-// DN lists and the extension list keep the order the caller gives, which
-// is the order of matter.js's object literals in CertificateAuthority.ts:
-// the DN lists are a TlvDistinguishedName (operational.ts:111) and the
-// extension list a TlvTaggedListPreservingOrder (operational.ts:37); the
-// DN list's DistinguishedNameSchema keeps the order
-// (kinds/DistinguishedName.ts:613-630, :460-482 at effbe2151).
-func encodeCert(f *certFields, sig []byte) ([]byte, error) {
-	e := tlv.NewEncoder()
-	e.StartStruct(tlv.AnonymousTag())
-	e.PutOctets(tlv.ContextTag(certTagSerial), serialBytes(f.serial))
-	e.PutUint(tlv.ContextTag(certTagSigAlgo), mattercert.SigAlgoECDSAWithSHA256)
-	e.StartList(tlv.ContextTag(certTagIssuer))
-	for _, a := range f.issuer {
-		e.PutUint(tlv.ContextTag(a.tag), a.value)
-	}
-	_ = e.EndContainer()
-	e.PutUint(tlv.ContextTag(certTagNotBefore), uint64(f.notBefore))
-	e.PutUint(tlv.ContextTag(certTagNotAfter), uint64(f.notAfter))
-	e.StartList(tlv.ContextTag(certTagSubject))
-	for _, a := range f.subject {
-		e.PutUint(tlv.ContextTag(a.tag), a.value)
-	}
-	_ = e.EndContainer()
-	e.PutUint(tlv.ContextTag(certTagPubKeyAlgo), mattercert.PubKeyAlgoEC)
-	e.PutUint(tlv.ContextTag(certTagCurve), mattercert.CurvePrime256v1)
-	e.PutOctets(tlv.ContextTag(certTagPublicKey), f.pub)
-	e.StartList(tlv.ContextTag(certTagExtensions))
-	e.StartStruct(tlv.ContextTag(extTagBasicConstr))
-	e.PutBool(tlv.ContextTag(1), f.isCA)
-	_ = e.EndContainer()
-	if f.isCA {
-		e.PutUint(tlv.ContextTag(extTagKeyUsage), keyUsageKeyCertSign|keyUsageCRLSign)
-	} else {
-		e.PutUint(tlv.ContextTag(extTagKeyUsage), keyUsageDigitalSignature)
-		e.StartArray(tlv.ContextTag(extTagExtKeyUsage))
-		e.PutUint(tlv.AnonymousTag(), extKeyUsageClientAuth)
-		e.PutUint(tlv.AnonymousTag(), extKeyUsageServerAuth)
-		_ = e.EndContainer()
-	}
-	e.PutOctets(tlv.ContextTag(extTagSubjectKeyID), f.subjectID)
-	e.PutOctets(tlv.ContextTag(extTagAuthorityKeyID), f.authority)
-	_ = e.EndContainer()
-	e.PutOctets(tlv.ContextTag(certTagSignature), sig)
-	_ = e.EndContainer()
-	return e.Bytes()
-}
-
-// signCert encodes f and signs it with key: the signature covers the
-// X.509 DER form of the TBS certificate (secure/mattercert TBSToDER, the
-// bytes a CHIP-SDK node hashes; with the canonical serial serialBytes
-// writes, also the bytes matter.js Certificate.sign hashes — the two
-// differ only for a serial that is not canonical,
-// BD-Matter-CertSerialIsDERIntegerContent), ECDSA P-256 over SHA-256
-// through key.Sign (for an *ecdsa.PrivateKey that is ecdsa.SignASN1),
-// carried as the 64-byte r‖s. The signature is verified under the key's
-// Public() — for a host's signer the key [New] checked against the issuing
-// certificate — before the certificate leaves the CA: a signer that signs
-// with another key or over another digest fails the issue instead of
-// yielding a certificate that verifies nowhere (review II,
-// R2-P6-err-1855).
-func signCert(f *certFields, key crypto.Signer, rand io.Reader) ([]byte, error) {
-	unsigned, err := encodeCert(f, make([]byte, 64))
+// signCert signs cert with key and returns it as TLV. The signature is ECDSA
+// over the SHA-256 of the certificate's X.509 form, as a node will rebuild it
+// from the TLV ([mattercert.TBSToDER]); hence what is signed is the certificate
+// read back from its bytes. It is verified under the key's Public(), for a
+// host's signer the key [New] checked, before the certificate leaves the CA: a
+// signer that signs with another key or over another digest fails the issue
+// (review II, R2-P6-err-1855).
+func signCert(cert *mattercert.Certificate, key crypto.Signer, rand io.Reader) ([]byte, error) {
+	cert.Signature = make([]byte, 64)
+	unsigned, err := mattercert.Encode(cert)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("ca: encode: %w", err)
 	}
-	probe, err := mattercert.Decode(unsigned)
+	read, err := mattercert.Decode(unsigned)
 	if err != nil {
 		return nil, fmt.Errorf("ca: encoded certificate does not decode: %w", err)
 	}
-	der, err := mattercert.TBSToDER(probe)
+	der, err := mattercert.TBSToDER(read)
 	if err != nil {
 		return nil, fmt.Errorf("ca: TBS: %w", err)
 	}
@@ -209,11 +147,10 @@ func signCert(f *certFields, key crypto.Signer, rand io.Reader) ([]byte, error) 
 	if pub, ok := key.Public().(*ecdsa.PublicKey); !ok || !ecdsa.VerifyASN1(pub, digest[:], asn) {
 		return nil, errSignatureDoesNotVerify
 	}
-	sig, err := rawSignature(asn)
-	if err != nil {
+	if cert.Signature, err = rawSignature(asn); err != nil {
 		return nil, err
 	}
-	return encodeCert(f, sig)
+	return mattercert.Encode(cert)
 }
 
 // errSignatureDoesNotVerify is a signature the signing key's Public()

@@ -39,13 +39,13 @@ func TestPeerConnectionErrorHandlerNoSharedTrustRoots(t *testing.T) {
 	t.Run("returns undefined for other ChannelStatusResponseErrors", func(t *testing.T) {
 		t.Parallel()
 		if d, handled, err := c.handleNoSharedTrustRoots(statusError(mrp.SecureChannelStatusInvalidParam)); handled || err != nil {
-			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // :177-185
+			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // PeerConnectionErrorHandlerTest.ts:177-185
 		}
 	})
 	t.Run("returns undefined for non-ChannelStatusResponseError", func(t *testing.T) {
 		t.Parallel()
 		if d, handled, err := c.handleNoSharedTrustRoots(errors.New("generic error")); handled || err != nil {
-			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // :187-191
+			t.Fatalf("got (%v, %v, %v), want unhandled", d, handled, err) // PeerConnectionErrorHandlerTest.ts:187-191
 		}
 	})
 }

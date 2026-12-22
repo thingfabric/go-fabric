@@ -122,7 +122,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 		f, _ := newTestFlow(t, dev.handle)
 		status := &interaction.StatusError{Status: contract.StatusFailure}
 		f.steps = []step{arm(f), failing(15, status)}
-		// Reported as a CommissioningError (:117, repackErrorAs).
+		// Reported as a CommissioningError (CommissioningFailsafeExpiryTest.ts:117, repackErrorAs).
 		var ce *CommissioningError
 		if err := executeStanding(t, f); !errors.As(err, &ce) || !errors.Is(err, status) {
 			t.Fatalf("error %v, want the status response as a CommissioningError", err)
@@ -249,7 +249,7 @@ func TestCommissioningFailsafeExpiry(t *testing.T) {
 			return pase.handle(req)
 		})
 		// #failSafeMayBeArmed is cleared once CommissioningComplete
-		// succeeded (:2193).
+		// succeeded (ControllerCommissioningFlow.ts:2193).
 		f.steps = []step{arm(f), {number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning}, failing(98, boom)}
 		if err := executeStanding(t, f); err != boom { //nolint:errorlint // returned as is
 			t.Fatalf("error %v, want the step's error as it is", err)
@@ -305,12 +305,12 @@ func TestFailsafeExpiryChecksTheResponse(t *testing.T) {
 	}
 }
 
-// TestFailsafeExpiryAwaitsTheRearmInFlight: a periodic re-arm already sent
-// when a step fails is awaited — answered — before the expiry goes out, so
-// it cannot arm the fail-safe again behind it. Mirrors matter.js
-// packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163 at
-// effbe2151 (#expireFailsafe: `await this.#periodicArm`, the promise kept
-// at :971-981).
+// TestFailsafeExpiryAwaitsTheRearmInFlight: a step fails while a periodic
+// re-arm is on its way. The expiry is not sent until that one is answered; the
+// other way round, the device could take the re-arm last and stay armed.
+// Mirrors matter.js packages/protocol/src/peer/ControllerCommissioningFlow.ts:1163
+// at effbe2151 (#expireFailsafe: `await this.#periodicArm`, the promise kept
+// at ControllerCommissioningFlow.ts:971-981).
 func TestFailsafeExpiryAwaitsTheRearmInFlight(t *testing.T) {
 	t.Parallel()
 	// In a synctest bubble: synctest.Wait finds the flow durably blocked —

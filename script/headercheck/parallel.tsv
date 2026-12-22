@@ -89,7 +89,7 @@ controller/commissioner/commissioner.go	matter.js	packages/protocol/src/peer/Con
 controller/commissioner/connection_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/CommissioningConnectionTest.ts	bodies
 controller/commissioner/flow.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names
 controller/commissioner/network.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	names
-controller/commissioner/noc_update.go	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	names, bodies
+controller/commissioner/noc_update.go	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	names
 controller/dcl/certstore.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
 controller/dcl/revocation.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	names
 controller/internal/updates/provider.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	names

@@ -64,7 +64,7 @@ bridge/attribute_value_reader.go	08728f572db4	mirrors behaviour	matter.js	packag
 bridge/attribute_value_reader_listappend_test.go	9b2119860f51	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	passages	-
 bridge/attribute_value_reader_test.go	88cbc3a71f8b	own	-	-	passages	-
 bridge/bdx_ack_wait_test.go	8f1cbe06e4d9	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
-bridge/bdx_responder.go	e06cbc590582	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	-
+bridge/bdx_responder.go	bf51db90176f	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	-
 bridge/bdx_retransmission_cap_parity_matterjs_test.go	7f8e16cd40bc	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
 bridge/ble.go	5141e23a9e4a	mirrors behaviour	matter.js	packages/protocol/src/advertisement/ble/BleAdvertisement.ts	whole	-
 bridge/ble_serve_refused_test.go	4af7fadd813a	own	-	-	whole	-
@@ -139,6 +139,7 @@ bridge/fields_reader_range_test.go	d3d059f189b3	mirrors behaviour	matter.js	pack
 bridge/fields_reader_scenes.go	fab20ec3e9db	mirrors behaviour	matter.js	packages/model/src/standard/elements/scenes-management.element.ts	whole	-
 bridge/flush_after_aborted_report_test.go	242d3cd25a7a	own	-	-	whole	-
 bridge/flush_untracked_test.go	d980c4d5bc59	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
+bridge/foreign_session.go	55b60abaf978	own	-	-	passages	-
 bridge/frame.go	bfc0ebd27338	own	-	-	whole	-
 bridge/fuzz_fan_fields_test.go	a62cbcc0908e	own	-	-	whole	-
 bridge/fuzz_groupcast_fields_test.go	737735d21299	own	-	-	whole	-
@@ -207,7 +208,7 @@ bridge/reannounce.go	3be6e5d4ad43	mirrors behaviour	matter.js	packages/protocol/
 bridge/reassemble_removed_endpoint_parity_matterjs_test.go	1c9a0235758e	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	passages	-
 bridge/receive.go	ac2575f9785e	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
 bridge/receive_awaits_ack_test.go	57c3cb352bae	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
-bridge/receive_dispatch.go	1cd4455475f1	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	whole	-
+bridge/receive_dispatch.go	b106ac80f5f9	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 bridge/receive_incorrect_ack_test.go	ce817996d760	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/receive_route_replay_test.go	976b02ee3b0b	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	passages	-
 bridge/receive_test.go	9ffec42e0534	mirrors behaviour	matter.js	packages/protocol/src/codec/MessageCodec.ts	passages	-
@@ -236,7 +237,7 @@ bridge/securechannel_router.go	352859f3873f	mirrors behaviour	matter.js	packages
 bridge/server_notifier_test.go	da1d6391726b	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 bridge/session_activity_test.go	1537e1043097	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
 bridge/session_close.go	93f6f59cce00	mirrors behaviour	matter.js	packages/protocol/src/securechannel/SecureChannelProtocol.ts	whole	-
-bridge/session_descriptor.go	030ded04266a	mirrors behaviour	connectedhomeip	src/access/SubjectDescriptor.h	whole	-
+bridge/session_descriptor.go	762e4b10aad3	mirrors behaviour	connectedhomeip	src/access/SubjectDescriptor.h	passages	-
 bridge/session_map.go	ac33734df821	own	-	-	whole	-
 bridge/session_miss_burst.go	95c76024ffde	own	-	-	whole	-
 bridge/session_miss_burst_test.go	2c6746b37171	own	-	-	whole	-
@@ -247,9 +248,9 @@ bridge/session_rollover_close_test.go	f81b5660f40d	mirrors behaviour	matter.js	p
 bridge/session_routes.go	ff364c2a8fc1	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
 bridge/session_routes_access_test.go	1f128f9c8e2f	own	-	-	whole	-
 bridge/stake_install_helpers_ext_test.go	4a105dcabf1c	own	-	-	whole	-
-bridge/subject.go	4eabd888081a	mirrors behaviour	matter.js	packages/node/src/behavior/context/server/RemoteActorContext.ts	whole	-
+bridge/subject.go	761e8cf7aca2	mirrors behaviour	matter.js	packages/node/src/behavior/context/server/RemoteActorContext.ts	whole	-
 bridge/subscribe.go	abfb5131c018	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	whole	-
-bridge/subscribe_dispatch.go	cc66aa34466b	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	whole	-
+bridge/subscribe_dispatch.go	8e46e7514f0e	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	-
 bridge/subscribe_encryption_test.go	d03e57e951cb	mirrors behaviour	-	-	whole	-
 bridge/subscribe_establish_test.go	a603ac548ddd	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	-
 bridge/subscribe_event_path_parity_matterjs_test.go	3038be82880e	ported test	matter.js	packages/node/test/node/EventReadResponseTest.ts	passages	-
@@ -329,9 +330,9 @@ client/exchange/checkin_test.go	1dc61fe3cfe9	mirrors behaviour	matter.js	package
 client/exchange/doc.go	6da75a90dd77	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
 client/exchange/errors.go	a2d983f493d1	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerCommunicationError.ts	whole	-
 client/exchange/establishing_test.go	965b1901f439	mirrors behaviour	matter.js	packages/protocol/src/session/Session.ts	passages	-
-client/exchange/exchange.go	b2104bad5f79	parallel structure	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
+client/exchange/exchange.go	f5dc5b03406e	parallel structure	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 client/exchange/inbound_release_test.go	ed1cba72c511	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
-client/exchange/manager.go	418f6bed26a0	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	whole	-
+client/exchange/manager.go	73b07bdab737	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	-
 client/exchange/margins.go	377252f9992b	parallel structure	matter.js	packages/protocol/src/protocol/MRP.ts	whole	-
 client/exchange/mrp.go	8356abb9aa73	mirrors behaviour	matter.js	packages/protocol/src/protocol/MRP.ts	whole	-
 client/exchange/observe.go	f78901366da0	own	-	-	whole	-
@@ -373,7 +374,7 @@ client/interaction/read.go	83917a18f171	mirrors behaviour	matter.js	packages/pro
 client/interaction/register_race_internal_test.go	25b080739256	own	-	-	whole	-
 client/interaction/report.go	b0d42150de3a	parallel structure	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
 client/interaction/report_interruption_parity_matterjs_test.go	f1a5f02ab6ce	ported test	matter.js	packages/protocol/test/interaction/InteractionClientMessengerTest.ts	passages	-
-client/interaction/server.go	3d4d356705b6	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	whole	-
+client/interaction/server.go	7820898d7662	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	passages	-
 client/interaction/server_large_message_parity_matterjs_test.go	becefb0632f1	mirrors behaviour	matter.js	packages/protocol/test/action/InvokeLargeMessageTest.ts	passages	-
 client/interaction/subscribe.go	41b05cc6546c	parallel structure	matter.js	packages/protocol/src/action/request/Subscribe.ts	whole	-
 client/interaction/subscriptions.go	2c98aa6df112	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	passages	-
@@ -491,7 +492,7 @@ cluster/closure/closuredimension_typed.go	cb211c652ea4	own	-	-	whole	-
 cluster/closure/held.go	20d1180f23d8	own	-	-	whole	-
 cluster/closure/typed_test.go	92eac1306a07	own	-	-	whole	-
 cluster/coerce.go	e48c99b5b217	own	-	-	whole	-
-cluster/core/access_control.go	d1c006bf27d0	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	whole	-
+cluster/core/access_control.go	b15ce3d43d26	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	passages	-
 cluster/core/access_control_auxiliary.go	210298d4f7ba	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	whole	-
 cluster/core/access_control_drop_fabric_internal_test.go	60a3d96811d4	own	-	-	whole	-
 cluster/core/access_control_ensure_test.go	6d0d8b8713db	own	-	-	whole	-
@@ -529,7 +530,7 @@ cluster/core/configuration_version_parity_matterjs_test.go	8411cdc19009	ported t
 cluster/core/definitions.go	f569727b822a	own	-	-	whole	-
 cluster/core/descriptor.go	e54daae34df2	mirrors behaviour	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	whole	-
 cluster/core/descriptor_parity_test.go	04448530a630	ported test	matter.js	packages/node/test/behaviors/descriptor/DescriptorServerTest.ts	passages	-
-cluster/core/diagnostic_logs.go	136e17fba4ea	parallel structure	connectedhomeip	src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp	whole	-
+cluster/core/diagnostic_logs.go	f61b4cfe51bc	parallel structure	connectedhomeip	src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp	whole	-
 cluster/core/doc.go	3491869250e0	own	-	-	whole	-
 cluster/core/ecosystem_information.go	d872afea80d2	mirrors behaviour	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp	whole	-
 cluster/core/ethernet_network_diagnostics.go	b6ef97093aef	mirrors behaviour	connectedhomeip	src/app/clusters/ethernet-network-diagnostics-server/EthernetDiagnosticsCluster.cpp	whole	-
@@ -573,6 +574,7 @@ cluster/core/identify_countdown_parity_matterjs_test.go	92a1d5c0ddfe	ported test
 cluster/core/identify_owner_test.go	2f713fbaea83	own	-	-	whole	-
 cluster/core/identify_quiesce_test.go	86cd56658528	own	-	-	passages	-
 cluster/core/identify_type_parity_matterjs_test.go	79b0bcc35c2c	mirrors behaviour	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	passages	-
+cluster/core/invoke_bdx.go	6e32aac09e16	own	-	-	whole	-
 cluster/core/limits.go	e5360c6d513f	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	whole	-
 cluster/core/localization_configuration.go	0bf9011d6b36	mirrors behaviour	matter.js	packages/node/src/behaviors/localization-configuration/LocalizationConfigurationServer.ts	whole	-
 cluster/core/messages.go	99abc89e8a95	mirrors behaviour	-	-	whole	-
@@ -590,7 +592,6 @@ cluster/core/network_commissioning_wifi_c5b_test.go	1d79d794f7b4	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_link_test.go	548cbc29c488	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_p6_test.go	009e26d6b4fe	own	-	-	whole	-
 cluster/core/network_commissioning_wifi_rejoin_test.go	ae3a3c46916b	own	-	-	whole	-
-cluster/core/opcreds_bridge_types.go	82da402583f4	own	-	-	whole	-
 cluster/core/opcreds_requests.go	c01aa0ab5b58	own	-	-	whole	-
 cluster/core/opcreds_responses.go	94227f32d7de	own	-	-	whole	-
 cluster/core/operational_credentials.go	a8f0f08b56ed	parallel structure	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	whole	-
@@ -1296,7 +1297,7 @@ controller/reseal.go	518d9adc33d2	own	-	-	whole	-
 controller/scrub_owed_internal_test.go	c15afc70b442	own	-	-	whole	-
 controller/seal.go	f928e9188fea	own	-	-	whole	-
 controller/seam.go	834241dc46a9	own	-	-	whole	-
-controller/serve.go	0dd6571c1c4b	mirrors behaviour	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	whole	-
+controller/serve.go	60aa2bfb7e3a	mirrors behaviour	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	passages	-
 controller/serve_camera_test.go	86745e4feacf	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/ControllerNode.ts	passages	-
 controller/sessions.go	ac28a24438c1	own	-	-	whole	-
 controller/snapshot.go	943ec363b941	own	-	-	whole	-
@@ -1918,7 +1919,8 @@ node/case_initiator_known_params_internal_test.go	35752c4b5602	own	-	-	whole	-
 node/case_resumption_after_update_internal_test.go	02195c3e7322	own	-	-	whole	-
 node/case_stake_after_accept_test.go	d5c08891c978	own	-	-	whole	-
 node/case_staked_id_test.go	5e5e9aa9f5ed	own	-	-	whole	-
-node/client.go	4c3041039d72	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	whole	-
+node/client.go	f44a4946c12c	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	passages	-
+node/client_sessions.go	76c7524d39fc	own	-	-	passages	-
 node/client_stack_test.go	2e6c7b481254	mirrors behaviour	matter.js	packages/node/test/node/ClientNodeTcpTest.ts	passages	-
 node/cluster_features_parity_matterjs_test.go	b1bc682bf878	ported test	matter.js	packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts	passages	-
 node/commissionable_device_type.go	e40f391f49f0	mirrors behaviour	matter.js	packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts	whole	-
@@ -1991,14 +1993,14 @@ node/mdns.go	99e0e1cbbe9d	mirrors behaviour	matter.js	packages/node/src/behavior
 node/metrics.go	15eb81b5e33a	own	-	-	whole	-
 node/metrics/expvar/expvar.go	057772b5fe20	own	-	-	whole	-
 node/must_new_test.go	1c9baee9a174	own	-	-	whole	-
-node/node.go	2e8824321642	mirrors behaviour	matter.js	packages/node/src/node/Node.ts	whole	-
+node/node.go	039c41a598e1	mirrors behaviour	matter.js	packages/node/src/node/Node.ts	passages	-
 node/node_label.go	0cccd179137d	own	-	-	whole	-
 node/nonvolatile.go	00113740eb6f	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 node/nonvolatile_test.go	c7b262fbe251	own	-	-	whole	-
 node/observers.go	dc0865a9c570	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	whole	-
 node/operational_resolver_internal_test.go	64622690ec23	own	-	-	whole	-
 node/ota.go	85216659f60e	own	-	-	whole	-
-node/ota_provider.go	70109e9ca520	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	whole	-
+node/ota_provider.go	adf42457dc62	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts	whole	-
 node/owed_fabric_ack_runtime_r4_test.go	480760b5305f	own	-	-	whole	-
 node/parity_matterjs_helpers_test.go	77d7eeb77461	ported test	matter.js	packages/node/src/testing/mock-server-node.ts	passages	-
 node/pase_close_commissioning_complete_case_test.go	09d0fb103b88	mirrors behaviour	matter.js	support/chip-testing/test/cert/TC-DD-3.5.test.ts	whole	-
@@ -2007,7 +2009,7 @@ node/pase_close_parity_matterjs_test.go	596dc5503410	mirrors behaviour	matter.js
 node/pase_failsafe_refused_internal_test.go	eed32c942041	mirrors behaviour	connectedhomeip	src/app/server/CommissioningWindowManager.cpp	whole	-
 node/pase_revoke_facade_test.go	b6f08c91db34	mirrors behaviour	matter.js	packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts	passages	-
 node/pase_session_gate_test.go	0bc1a56a1697	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
-node/peer_path.go	f47a55f0481b	own	-	-	whole	-
+node/peer_path.go	df9da50ac25c	own	-	-	whole	-
 node/peer_path_test.go	17197c9df13b	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
 node/persist.go	f225563b2f14	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
 node/queued_callbacks_internal_test.go	79a4a946a8bc	own	-	-	whole	-
@@ -2018,7 +2020,7 @@ node/requestor_acl_reentry_p10_test.go	6278bf960a50	own	-	-	whole	-
 node/reserve.go	79566457ab91	mirrors behaviour	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	whole	-
 node/resumption_update_internal_parity_matterjs_test.go	30ebf8513e43	mirrors behaviour	matter.js	packages/protocol/src/common/FailsafeContext.ts	passages	-
 node/retransmit_interval_internal_test.go	c27b2a144dd8	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageChannel.ts	passages	-
-node/root.go	3d6d5222ce20	mirrors behaviour	matter.js	packages/node/src/node/ServerNode.ts	whole	-
+node/root.go	9235ea169c66	mirrors behaviour	matter.js	packages/node/src/node/ServerNode.ts	passages	-
 node/rotating_id_test.go	c3510b43484d	own	-	-	whole	-
 node/routes.go	ba0b678d56b4	own	-	-	whole	-
 node/seam.go	d4c300c05021	own	-	-	whole	-

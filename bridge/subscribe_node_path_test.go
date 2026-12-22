@@ -78,7 +78,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, &stamp)
+		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}
@@ -142,7 +142,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			MaxIntervalCeiling: 60,
 		}
 		var stamp im.ReportData
-		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, &stamp)
+		subID, err := b.registerSubscription(peerAddr, hdr, proto, req, b.sessionSubject(hdr.SessionID, false), &stamp)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}

@@ -18,7 +18,6 @@ import (
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // The servers' cluster identity is their generated definition
@@ -91,41 +90,4 @@ func refuseWrite(inst *specserver.Elements, attrID datatype.AttributeID, value a
 		return writeRefusal{err}
 	}
 	return errReadOnly
-}
-
-// generated returns the entry as the generated MeasurementAccuracyStruct.
-// FixedMax is always present: it is the half of the PercentMax / FixedMax
-// choice group the server fills.
-func (a AccuracyStruct) generated() epmdef.MeasurementAccuracyStruct {
-	ranges := make([]epmdef.MeasurementAccuracyRangeStruct, len(a.AccuracyRanges))
-	for i, r := range a.AccuracyRanges {
-		fixedMax := r.FixedMax
-		ranges[i] = epmdef.MeasurementAccuracyRangeStruct{RangeMin: r.RangeMin, RangeMax: r.RangeMax, FixedMax: &fixedMax}
-	}
-	return epmdef.MeasurementAccuracyStruct{
-		MeasurementType:  epmdef.MeasurementTypeEnum(a.MeasurementType),
-		Measured:         a.Measured,
-		MinMeasuredValue: a.MinMeasuredValue,
-		MaxMeasuredValue: a.MaxMeasuredValue,
-		AccuracyRanges:   ranges,
-	}
-}
-
-// EncodeTLV implements spec.Encodable with the generated codec: the
-// ElectricalEnergyMeasurement Accuracy attribute is one struct.
-func (a AccuracyStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { a.generated().EncodeTLV(enc, tag) }
-
-// AccuracyList is the ElectricalPowerMeasurement Accuracy attribute
-// value: a list of MeasurementAccuracyStruct. Its EncodeTLV is the
-// generated codec of electrical-power-measurement.element.ts, so the
-// bridge encodes a []AccuracyStruct by converting it.
-type AccuracyList []AccuracyStruct
-
-// EncodeTLV implements spec.Encodable.
-func (l AccuracyList) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	out := make(spec.List[epmdef.MeasurementAccuracyStruct], len(l))
-	for i, a := range l {
-		out[i] = a.generated()
-	}
-	out.EncodeTLV(enc, tag)
 }

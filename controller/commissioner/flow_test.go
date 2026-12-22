@@ -160,9 +160,9 @@ func advanceStep(clock *fakeClock, d time.Duration, n int) step {
 }
 
 // TestFlowRearmsBelowHalf: after a step with less than half the default
-// failsafe left the failsafe is re-armed (:409-423); with more it is not.
+// failsafe left the failsafe is re-armed (ControllerCommissioningFlow.ts:441-454); with more it is not.
 // The first arm reads BasicCommissioningInfo for the default and the
-// cumulative budget (:845-861).
+// cumulative budget (:893-909).
 func TestFlowRearmsBelowHalf(t *testing.T) {
 	t.Parallel()
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
@@ -182,7 +182,7 @@ func TestFlowRearmsBelowHalf(t *testing.T) {
 	if f.defaultFailSafe != time.Minute || f.lastBreadcrumb != 1 {
 		t.Fatalf("default %v breadcrumb %d", f.defaultFailSafe, f.lastBreadcrumb)
 	}
-	// The requested length is capped by the cumulative maximum (:863-868).
+	// The requested length is capped by the cumulative maximum (ControllerCommissioningFlow.ts:911-916).
 	if _, err := f.armFailsafe(context.Background(), time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -192,8 +192,8 @@ func TestFlowRearmsBelowHalf(t *testing.T) {
 }
 
 // TestFlowCumulativeTimeout: past the maximum cumulative failsafe a step's
-// success is a CommissioningTimeoutError (:397-407), and the failsafe is
-// disarmed (:457).
+// success is a CommissioningTimeoutError (ControllerCommissioningFlow.ts:429-439), and the failsafe is
+// disarmed (:477).
 func TestFlowCumulativeTimeout(t *testing.T) {
 	t.Parallel()
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 100}}
@@ -381,7 +381,7 @@ func TestFlowDisarmsFailsafeWhenCallerAborts(t *testing.T) {
 		})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		// The commit cut-off (:2176, #requestAbort :557-559): the step after
+		// The commit cut-off (ControllerCommissioningFlow.ts:2176, #requestAbort :557-559): the step after
 		// it runs on a context the cancel does not end.
 		var stepErr error
 		f.steps = []step{arm(f), {number: 20, sub: 1, name: "complete", run: f.completeCommissioning}, {number: 98, sub: 1, name: "after", run: func(ctx context.Context) (stepResult, error) {
@@ -788,7 +788,7 @@ func TestFlowReconnectAbort(t *testing.T) {
 		})
 		err := f.execute(ctx)
 		// matter.js: the signal is aborted when the step fails, whatever the
-		// error (:458), and the cancel is what returns (:479-487).
+		// error (ControllerCommissioningFlow.ts:458), and the cancel is what returns (:479-487).
 		if err != context.Canceled || !slices.Equal(dev.armed(), []uint16{60, 320, 0}) { //nolint:errorlint // the reason itself
 			t.Fatalf("error %v, arms %v, want context.Canceled and the reset [60 320 0]", err, dev.armed())
 		}
@@ -819,7 +819,7 @@ func (s *syncBuffer) String() string {
 
 // TestEnsureFailsafeTimerFor: the failsafe must outlive the response wait
 // plus the margin; with less left it re-arms for at least the default
-// (:895-951).
+// (ControllerCommissioningFlow.ts:941-1001).
 func TestEnsureFailsafeTimerFor(t *testing.T) {
 	t.Parallel()
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}

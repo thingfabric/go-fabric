@@ -51,8 +51,8 @@ const (
 	operationalPort uint16 = 5540
 )
 
-// deviceNetworkReport is what one probe read of the device's network
-// state: each field nil (or empty) when the device did not report it.
+// deviceNetworkReport is one probe's reading of the device's network; what the
+// device left out is nil or empty.
 type deviceNetworkReport struct {
 	networkingStatus *string // NetworkCommissioning LastNetworkingStatus, by name
 	connectError     *int32  // LastConnectErrorValue
@@ -196,11 +196,11 @@ func routableAddr(a netip.Addr) bool {
 	return a.IsGlobalUnicast() && !ipv4ThisNetwork.Contains(a) && !ipv4Reserved.Contains(a)
 }
 
-// meshLocalAddr reports whether a is a Thread mesh-local address, which
-// only the mesh reaches: inside the device's mesh-local prefix (the ML-EID,
-// RLOC and ALOC; prefix invalid when the device did not report it), or —
-// whatever the prefix — with the interface identifier 0000:00ff:fe00:xxxx
-// Thread gives its routing and anycast locators (RLOC, ALOC).
+// meshLocalAddr reports whether a is an address only a node of the Thread mesh
+// can reach. Those are the addresses in the mesh-local prefix (ML-EID, RLOC,
+// ALOC), if prefix is known; and, known or not, the ones with Thread's
+// interface identifier for routers and anycast, 0000:00ff:fe00:xxxx (RLOC,
+// ALOC).
 func meshLocalAddr(a netip.Addr, prefix netip.Prefix) bool {
 	if !a.Is6() || a.Is4In6() {
 		return false

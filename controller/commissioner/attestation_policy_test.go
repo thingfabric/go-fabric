@@ -32,10 +32,10 @@ type attestationFailure struct {
 // attestationFailures are the kinds, the hard failures first.
 func attestationFailures() []attestationFailure {
 	return []attestationFailure{
-		{"an untrusted root", func(f *flow) { f.c.cfg.Attestation = &attestation.StaticStore{} }, `^attestation: PaaNotTrusted: PAA not found in trust store`},
+		{"an untrusted root", func(f *flow) { f.c.cfg.Attestation = &attestation.StaticStore{} }, `^attestation: PaaNotTrusted: The trust store has no PAA`},
 		{"a store that breaks", func(f *flow) { f.c.cfg.Attestation = panickingStore{attestation.TestStore()} }, `panicked`},
-		{"another vendor id", func(f *flow) { f.data.vendorID = new(datatype.VendorID(0xFFF2)) }, `^commissioner: Device attestation rejected by policy: CD vendor_id 0xFFF1 does not match`},
-		{"a test declaration", func(*flow) {}, `^commissioner: Device attestation produced 1 finding\(s\) and was rejected by policy$`},
+		{"another vendor id", func(f *flow) { f.data.vendorID = new(datatype.VendorID(0xFFF2)) }, `^commissioner: Device attestation rejected by policy: The CD is for vendor_id 0xFFF1, BasicInformation has VendorID 0xFFF2`},
+		{"a test declaration", func(*flow) {}, `^commissioner: The attestation policy refused the device, findings: 1$`},
 	}
 }
 
@@ -125,7 +125,7 @@ func TestAcceptedFailureUsesTheDACKeyOrFails(t *testing.T) {
 	}
 	d = newAttestingDevice(t)
 	d.chain.DAC = []byte{0x30, 0x00}
-	if _, err := attestingFlow(t, d, attestation.Policy{On: attestation.Accept}).deviceAttestation(t.Context()); !errors.Is(err, ErrCommissioning) || !regexp.MustCompile(`the DAC cannot be parsed`).MatchString(err.Error()) {
+	if _, err := attestingFlow(t, d, attestation.Policy{On: attestation.Accept}).deviceAttestation(t.Context()); !errors.Is(err, ErrCommissioning) || !regexp.MustCompile(`the DAC does not parse`).MatchString(err.Error()) {
 		t.Errorf("a DAC that does not parse: %v", err)
 	}
 }

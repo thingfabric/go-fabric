@@ -75,10 +75,10 @@ func TestPASEWrongPasscode(t *testing.T) {
 	readNodeLabel(t, m, s)
 }
 
-// TestPASECancelledBeforePake3: a ctx cancelled once the PBKDF exchange
-// is done ends the handshake before Pake1 is sent, and the device is
-// still told with InvalidParam (PaseClient.ts:95-96: "for PASE we send
-// InvalidParam even on abort").
+// TestPASECancelledBeforePake3: a ctx cancelled once the device answered the
+// parameter request ends the handshake before Pake1 is sent, and the device
+// is told with InvalidParam all the same (as matter.js does,
+// packages/protocol/src/session/pase/PaseClient.ts:99-108 at effbe2151).
 func TestPASECancelledBeforePake3(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t)

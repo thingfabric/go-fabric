@@ -157,7 +157,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:
 		case attestation.TrustedAsTestCertificate:
-			if !strings.Contains(f.Message, "test CD signer") {
+			if !strings.Contains(f.Message, "test signer's signature") {
 				t.Errorf("finding %s: %s", f.Check, f.Message)
 			}
 		default:

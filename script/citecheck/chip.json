@@ -2,20 +2,6 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "cluster/jointfabric/datastore.go",
-      "line": 63,
-      "citation": "StatusCode.cpp:41-62",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1067,
-      "citation": "StatusCode.cpp:41-62",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
       "file": "cluster/threadbr/diagnostics_test.go",
       "line": 27,
       "citation": "test/fixtures/otbr-rest/diagnostics.json",
@@ -489,7 +475,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2695,
+      "line": 2673,
       "citation": "OperationalCredentialsCluster.cpp:640",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -500,7 +486,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 2913,
+      "line": 2891,
       "citation": "OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -511,7 +497,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3072,
+      "line": 3050,
       "citation": "OperationalCredentialsCluster.cpp:760",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -544,7 +530,7 @@
     {
       "file": "cluster/core/operational_credentials_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 777,
+      "line": 778,
       "citation": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -588,7 +574,7 @@
     {
       "file": "cluster/core/vid_verification.go",
       "tree": "connectedhomeip",
-      "line": 156,
+      "line": 138,
       "citation": "OperationalCredentialsCluster.cpp:927-931",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -683,17 +669,6 @@
       "identifier": "SetFanMode",
       "nearest": 384,
       "occurrences": 4
-    },
-    {
-      "file": "cluster/jointfabric/datastore_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 54,
-      "citation": "JointFabricDatastore.cpp:1158",
-      "resolved": "src/app/server/JointFabricDatastore.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "RemoveKeySet",
-      "nearest": 1921,
-      "occurrences": 1
     },
     {
       "file": "cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go",
@@ -874,7 +849,7 @@
     {
       "file": "controller/commissioner/commissioner.go",
       "tree": "connectedhomeip",
-      "line": 219,
+      "line": 221,
       "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
       "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -885,7 +860,7 @@
     {
       "file": "controller/commissioner/flow.go",
       "tree": "connectedhomeip",
-      "line": 236,
+      "line": 237,
       "citation": "src/app/server/CommissioningWindowManager.cpp:265-283",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1303,24 +1278,13 @@
     {
       "file": "secure/mattercert/tbs_der.go",
       "tree": "connectedhomeip",
-      "line": 485,
+      "line": 354,
       "citation": "CHIPCertToX509.cpp:243-249",
       "resolved": "src/credentials/CHIPCertToX509.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "DecodeConvertBasicConstraintsExtension",
       "nearest": 213,
       "occurrences": 2
-    },
-    {
-      "file": "secure/mattercert/verify.go",
-      "tree": "connectedhomeip",
-      "line": 85,
-      "citation": "CHIPCert.cpp:1143",
-      "resolved": "src/credentials/CHIPCert.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "keyCertSign",
-      "nearest": 271,
-      "occurrences": 1
     },
     {
       "file": "secure/mattercert/verify.go",

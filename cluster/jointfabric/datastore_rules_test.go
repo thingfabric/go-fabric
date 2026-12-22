@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // JointFabricDatastore rules connectedhomeip's unit tests leave open: the
-// commands' statuses (joint-fabric-datastore-server.cpp at 6170af84 and
+// commands' statuses (joint-fabric-datastore-server.cpp at 043d5633 and
 // JointFabricDatastore.cpp's status codes, which the Python cases
 // TC_JFDS_2_2…2_5 check), the refresh's merges, the change reports and
 // the persistence.
@@ -49,10 +49,10 @@ func keySet(id uint16) dsdef.DatastoreGroupKeySetStruct {
 	return dsdef.DatastoreGroupKeySetStruct{GroupKeySetId: id, EpochKey0: spec.Nullable[[]byte]{Value: make([]byte, 16)}, EpochKey1: spec.Nullable[[]byte]{Null: true}, EpochKey2: spec.Nullable[[]byte]{Null: true}}
 }
 
-// TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet
-// and RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid
-// security policy (JointFabricDatastore.cpp:1158, :1184, :1196,
-// :1209-1211; joint-fabric-datastore-server.cpp:324, :349).
+// TestKeySetCommandStatuses is TC_JFDS_2_2: AddKeySet twice, UpdateKeySet and
+// RemoveKeySet of a key set not held, RemoveKeySet of 0, an invalid security
+// policy. The checks are JointFabricDatastore.cpp:1742-1795 and
+// joint-fabric-datastore-server.cpp:325, :350.
 func TestKeySetCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	for _, c := range []struct {
@@ -77,7 +77,7 @@ func TestKeySetCommandStatuses(t *testing.T) {
 	}
 	long := keySet(5)
 	long.EpochKey0.Value = make([]byte, 17)
-	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != contract.StatusConstraintError { // :43-45
+	if err := d.AddGroupKeySetEntry(t.Context(), long); statusOf(err) != contract.StatusConstraintError { // JointFabricDatastore.cpp:41-45
 		t.Errorf("an epoch key of 17 bytes: %v", err)
 	}
 }
@@ -88,7 +88,7 @@ func addGroup(id uint16, cat spec.Nullable[uint16]) dsdef.AddGroupRequest {
 
 // TestGroupCommandStatuses is TC_JFDS_2_3: the administrator and anchor
 // CAT groups are not the datastore's to add, update or remove
-// (JointFabricDatastore.cpp:1364-1371, :1416-1423, :1590-1600);
+// (JointFabricDatastore.cpp:1941-1952, :1997-2010, :2300-2310);
 // ForceAddGroup adds them.
 func TestGroupCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
@@ -122,14 +122,14 @@ func TestGroupCommandStatuses(t *testing.T) {
 	if got := invoke(t, d, dsdef.CmdRemoveGroup, dsdef.RemoveGroupRequest{GroupId: 0x0c}); got != contract.StatusConstraintError {
 		t.Errorf("remove of the admin CAT group: %#x", got)
 	}
-	// Without a Sync, UpdateGroup answers FAILURE (:1412).
+	// Without a Sync, UpdateGroup answers FAILURE (JointFabricDatastore.cpp:1993).
 	if got := invoke(t, newStore(t, nil), dsdef.CmdUpdateGroup, upd(0x0a)); got != contract.StatusFailure {
 		t.Errorf("UpdateGroup without a Sync: %#x", got)
 	}
 }
 
 // TestAdminAndNodeCommandStatuses is TC_JFDS_2_4 and the node steps of
-// TC_JFDS_2_5 (JointFabricDatastore.cpp:181-239, :1222-1293).
+// TC_JFDS_2_5 (JointFabricDatastore.cpp:364-449, :1821-1892).
 func TestAdminAndNodeCommandStatuses(t *testing.T) {
 	d := newStore(t, newTrackingSync())
 	name := "renamed"
@@ -175,8 +175,8 @@ func TestAdminAndNodeCommandStatuses(t *testing.T) {
 }
 
 // TestDatastoreCapacities: a full table refuses with FAILURE
-// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:183, :1227, :1684,
-// :1930, :2122).
+// (CHIP_ERROR_NO_MEMORY; JointFabricDatastore.cpp:380, :1826, :2388,
+// :2648, :3165).
 func TestDatastoreCapacities(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, newTrackingSync())
@@ -199,10 +199,10 @@ func TestDatastoreCapacities(t *testing.T) {
 	if err := d.AddBindingToEndpointForNode(ctx, 1, 1, dsdef.DatastoreBindingTargetStruct{Group: ptr[datatype.GroupID](0xFF)}); !errors.Is(err, ErrNoMemory) {
 		t.Errorf("binding %d: %v", MaxGroups+1, err)
 	}
-	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // :342-345
+	if err := d.SetFriendlyName(ctx, string(make([]byte, MaxFriendlyNameSize))); !errors.Is(err, ErrInvalidArgument) { // JointFabricDatastore.h:507-510
 		t.Errorf("a 32-byte friendly name: %v", err)
 	}
-	if err := d.SetAnchorRootCA(ctx, make([]byte, maxDERCertLength)); !errors.Is(err, ErrInvalidArgument) { // :289-292
+	if err := d.SetAnchorRootCA(ctx, make([]byte, maxDERCertLength)); !errors.Is(err, ErrInvalidArgument) { // JointFabricDatastore.h:454-457
 		t.Errorf("a 600-byte root: %v", err)
 	}
 	if err := d.AddPendingNode(ctx, 1, "n"); statusOf(err) != contract.StatusConstraintError { // a duplicate on a full list
@@ -215,7 +215,7 @@ func TestDatastoreCapacities(t *testing.T) {
 
 // TestUpdateGroupPushesACLsOfTheGroup: a changed permission re-marks the
 // ACL entries whose subjects name the group Pending with the group's
-// permission and pushes them (JointFabricDatastore.cpp:1510-1580).
+// permission and pushes them (JointFabricDatastore.cpp:1991-2293).
 func TestUpdateGroupPushesACLsOfTheGroup(t *testing.T) {
 	ctx := t.Context()
 	s := newTrackingSync()
@@ -288,7 +288,7 @@ func (r *refreshSync) SyncACLs(_ context.Context, _ datatype.NodeID, entries []d
 // TestRefreshMerges: the refresh takes the node's endpoints over, merges
 // each endpoint's groups and bindings (the root endpoint's too), keeps a
 // binding of another endpoint, merges and pushes the ACL entries, and
-// commits the node (JointFabricDatastore.cpp:298-1126).
+// commits the node (JointFabricDatastore.cpp:546-1711).
 func TestRefreshMerges(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: newTrackingSync()}
@@ -330,7 +330,7 @@ func TestRefreshMerges(t *testing.T) {
 
 // TestRefreshFailureLeavesNodePending: a fetch that fails ends the
 // refresh with the node Pending, and a new refresh may start
-// (JointFabricDatastore.cpp:988-992).
+// (JointFabricDatastore.cpp:1567-1570).
 func TestRefreshFailureLeavesNodePending(t *testing.T) {
 	ctx := t.Context()
 	r := &refreshSync{trackingSync: newTrackingSync(), failACL: true}
@@ -352,7 +352,7 @@ func TestRefreshFailureLeavesNodePending(t *testing.T) {
 
 // TestRefreshCommandRunsAfterTheAnswer: RefreshNode answers once the node
 // is Pending; the refresh completes after (joint-fabric-datastore-server.cpp
-// :539-562).
+// :540-563).
 func TestRefreshCommandRunsAfterTheAnswer(t *testing.T) {
 	r := &refreshSync{trackingSync: newTrackingSync()}
 	d := newStore(t, r)

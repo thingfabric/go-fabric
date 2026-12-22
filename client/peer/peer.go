@@ -168,9 +168,10 @@ func (p *Peer) Networks() *NetworkProfiles { return p.set.networks }
 // (Peer.ts:336-338), NetworkProfiles.forPeer.
 func (p *Peer) Network() *NetworkProfile { return p.set.networks.ForPeer(p) }
 
-// LITMinIdleInterval is the idle interval a LIT ICD peer is assumed to
-// have when no source gives its SII: the 500 ms default is too aggressive
-// for a sleeping LIT ICD. Mirrors matter.js Peer.ts:59 (LIT_MIN_IDLE_INTERVAL).
+// LITMinIdleInterval is the idle interval assumed of a peer that operates as
+// LIT ICD and never named its SII. With the usual default of 500 ms it would
+// be sent the same message many times while it sleeps. The value is
+// matter.js's (packages/protocol/src/peer/Peer.ts:59 at effbe2151).
 const LITMinIdleInterval = 5 * time.Second
 
 // SetLongIdleTimeOperating sets the report of the peer's physical property
@@ -184,11 +185,9 @@ func (p *Peer) SetLongIdleTimeOperating(fn func() bool) {
 	p.litOperating.Store(&fn)
 }
 
-// SetICDAwait sets the report of whether the peer is a LIT ICD the
-// controller awaits — its ICD wakefulness's RequiresAwait. While it
-// reports true the address monitor never probes the peer: a sleeping LIT
-// ICD does not answer, and a failed probe would close a healthy session
-// (PeerAddressMonitor.ts:143-148). nil removes it.
+// SetICDAwait sets the report of whether the peer is a LIT ICD the controller
+// awaits — its ICD wakefulness's RequiresAwait. While it reports true the
+// address monitor never probes the peer (adoptICDAddress). nil removes it.
 func (p *Peer) SetICDAwait(fn func() bool) {
 	if fn == nil {
 		p.icdAwait.Store(nil)

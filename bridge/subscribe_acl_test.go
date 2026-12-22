@@ -37,6 +37,7 @@ import (
 // in-memory entry set, mirroring how a single matter/store.Store
 // instance serves both roles in production.
 type aclStoreFake struct {
+	noACLExtensions
 	entries []store.ACLEntry
 }
 
@@ -282,3 +283,13 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 		}
 	}
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

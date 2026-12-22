@@ -210,7 +210,7 @@ func (fakeGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex
 }
 
 // fakeACLStore is a no-op ACLStoreFacade.
-type fakeACLStore struct{}
+type fakeACLStore struct{ noACLExtensions }
 
 func (fakeACLStore) ListACL(context.Context, datatype.FabricIndex) ([]matterstore.ACLEntry, error) {
 	return nil, nil

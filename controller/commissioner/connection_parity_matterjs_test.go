@@ -164,7 +164,7 @@ func (h *ccHarness) settle() {
 	}
 }
 
-// at is the scripted describe's at (:676-680).
+// at is the scripted describe's at (CommissioningConnectionTest.ts:737-741).
 func (h *ccHarness) at(d time.Duration) {
 	h.t.Helper()
 	h.clock.Advance(d)
@@ -433,7 +433,7 @@ func TestCommissioningConnection(t *testing.T) {
 			if h.isClosed(res.session) {
 				t.Fatal("the won session was closed")
 			}
-			// Release the loser so its cleanup runs and nothing dangles into the next test.
+			// The slow attempt ends as well; its session is no longer wanted.
 			releaseLoser.open()
 			h.closedWith(<-loser)
 			if h.isClosed(res.session) {
@@ -449,7 +449,7 @@ func TestCommissioningConnection(t *testing.T) {
 			late := make(chan *exchange.Session, 1)
 			h := ccStart(t, ccOptions{devices: []*candidate{ccDevice("a", "fd00::1")}, timeout: 50 * time.Millisecond, delay: ccDelay(0)},
 				func(h *ccHarness, _ *ccAttempt) (*exchange.Session, error) {
-					// Much longer than the timeout, so the abort fires before we return.
+					// Held back until later opens, after the 50 ms budget.
 					h.block(context.Background(), later)
 					s := h.session()
 					late <- s
@@ -713,13 +713,13 @@ func TestCommissioningConnectionStagger(t *testing.T) {
 	})
 }
 
-// ccStep is the scripted describe's Script (:642-649), in milliseconds.
+// ccStep is the scripted describe's Script (CommissioningConnectionTest.ts:693-699), in milliseconds.
 type ccStep struct {
 	reach, fail int // 0: absent
 	win         bool
 }
 
-// ccRun is the scripted describe's run (:651-674): one device "a" with an
+// ccRun is the scripted describe's run (CommissioningConnectionTest.ts:701-735): one device "a" with an
 // address per script, in order.
 func ccRun(t *testing.T, ips []string, scripts map[string]ccStep) *ccHarness {
 	t.Helper()
@@ -790,8 +790,8 @@ func TestCommissioningConnectionScripted(t *testing.T) {
 			h := ccRun(t, []string{"fd00::1", "fd00::2", "fd00::3"}, map[string]ccStep{"fd00::1": {reach: 6000, fail: 8000}})
 			h.armed(3)
 			h.at(ms(5000))
-			h.at(ms(1000)) // fd00::1 holds its responder
-			h.at(ms(2100)) // fd00::1 fails; fd00::2, started at 5s, is still unanswered
+			h.at(ms(1000)) // the device answers on the first address
+			h.at(ms(2100)) // and refuses; on the second, 5 s younger, nothing yet
 			h.expectOrder(h.order, "fd00::1", "fd00::2")
 			h.at(ms(2000)) // 5s after fd00::2 started
 			h.expectOrder(h.order, "fd00::1", "fd00::2", "fd00::3")
@@ -808,12 +808,12 @@ func TestCommissioningConnectionScripted(t *testing.T) {
 				"fd00::4": {win: true},
 			})
 			h.armed(2)
-			h.at(ms(5000)) // fd00::2 starts
-			h.at(ms(5000)) // fd00::3 starts
-			h.at(ms(1000)) // fd00::2 holds its responder
-			h.at(ms(1000)) // fd00::3, the latest, fails while fd00::2 holds
+			h.at(ms(5000)) // the second address
+			h.at(ms(5000)) // and the third
+			h.at(ms(1000)) // an answer on the second
+			h.at(ms(1000)) // a refusal on the third, the last to start
 			h.expectOrder(h.order, "fd00::1", "fd00::2", "fd00::3")
-			h.at(ms(3100)) // fd00::2 fails; nothing unanswered is newer, so fd00::4 starts at once
+			h.at(ms(3100)) // a refusal on the second: the fourth need not wait
 			h.expectOrder(h.order, "fd00::1", "fd00::2", "fd00::3", "fd00::4")
 			if res, err := h.result(); err != nil || res.device.identifier != "a" {
 				t.Fatalf("result %+v, %v", res, err)
@@ -832,8 +832,8 @@ func TestCommissioningConnectionScripted(t *testing.T) {
 			h.armed(3)
 			h.at(ms(5000))
 			h.expectOrder(h.order, "fd00::1", "fd00::2")
-			h.at(ms(1000)) // fd00::1 reaches its responder
-			h.at(ms(1000)) // fd00::2 fails while fd00::1 holds the responder
+			h.at(ms(1000)) // the device answers on the first address
+			h.at(ms(1000)) // and refuses on the second meanwhile
 			h.expectOrder(h.order, "fd00::1", "fd00::2")
 			h.at(ms(1100)) // fd00::1 fails
 			h.expectOrder(h.order, "fd00::1", "fd00::2", "fd00::3")
