@@ -7,20 +7,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// InvalidEndpointID is chip's kInvalidEndpointId: no administrator
-// endpoint known.
+// InvalidEndpointID says that no administrator endpoint is known.
 const InvalidEndpointID datatype.EndpointNumber = 0xFFFF
 
 // Info is what a trust verification collects about the other side's
-// administrator: its JointFabricAdministrator endpoint and
-// AdministratorFabricIndex, and that fabric's vendor id, fabric id, root
-// public key and certificate chain. Mirrors connectedhomeip
-// TrustVerification.h:39-63 (TrustVerificationInfo) at 043d5633.
+// administrator: the endpoint of its JointFabricAdministrator, the
+// AdministratorFabricIndex there, and of the fabric with that index the vendor
+// id, the fabric id, the root public key and the certificates. Mirrors
+// connectedhomeip TrustVerification.h:39-63 at 043d5633
+// (TrustVerificationInfo).
 type Info struct {
 	AdminEndpointID  datatype.EndpointNumber
 	AdminFabricIndex datatype.FabricIndex
@@ -40,21 +39,20 @@ type Info struct {
 	AdminVVSC                     []byte
 }
 
-// NewInfo is an Info with nothing known: the invalid endpoint, the
-// undefined fabric index (TrustVerification.h:41-42).
+// NewInfo is an Info with nothing known: the invalid endpoint, fabric index 0.
 func NewInfo() Info { return Info{AdminEndpointID: InvalidEndpointID} }
 
-// Cleanup forgets everything collected: the endpoint invalid, the fabric
-// index, vendor id (VendorId::Common, 0) and fabric id undefined, the keys
-// and certificates dropped. Mirrors TrustVerification.h:52-62.
+// Cleanup makes i a [NewInfo]: nothing collected stays (TrustVerification.h:52-62
+// at 043d5633).
 func (i *Info) Cleanup() { *i = NewInfo() }
 
-// Stage is a stage of the trust verification. Mirrors
-// TrustVerification.h:82-95 (TrustVerificationStage); the commissioner
-// runs VerifyingAdministratorInformation, PerformingVendorIDVerification
-// and AskingUserForConsent, the administrator StoringEndpointID,
-// ReadingCommissionerAdminFabricIndex, PerformingVendorIDVerification and
-// CrossCheckingAdministratorIDs.
+// Stage is a stage of the trust verification, with connectedhomeip's values
+// (TrustVerification.h:82-95 at 043d5633, TrustVerificationStage). The
+// commissioner runs VerifyingAdministratorInformation,
+// PerformingVendorIDVerification and AskingUserForConsent, the administrator
+// StoringEndpointID, ReadingCommissionerAdminFabricIndex,
+// PerformingVendorIDVerification and CrossCheckingAdministratorIDs. Idle is
+// before the first, Complete after the last.
 type Stage uint8
 
 // The stages.
@@ -70,7 +68,8 @@ const (
 	StageError
 )
 
-// String is chip's EnumToString of the stage (TrustVerification.h:143-169).
+// String is connectedhomeip's name of the stage (TrustVerification.h:143-169 at
+// 043d5633, EnumToString).
 func (s Stage) String() string {
 	switch s {
 	case StageIdle:
@@ -95,15 +94,15 @@ func (s Stage) String() string {
 	return "UNKNOWN"
 }
 
-// Result is the outcome of a stage. Mirrors TrustVerification.h:65-80
-// (TrustVerificationError); Async is a stage that finishes later through
-// [Machine.Finished].
+// Result is the outcome of a stage, with connectedhomeip's values
+// (TrustVerification.h:65-80 at 043d5633, TrustVerificationError). Its value 1,
+// a stage still waiting for its callback, has no counterpart: a [Step] returns
+// when its stage has ended.
 type Result uint16
 
-// The results, chip's values.
+// The results.
 const (
 	Success                         Result = 0
-	Async                           Result = 1
 	InvalidAdministratorEndpointID  Result = 100
 	InvalidAdministratorFabricIndex Result = 101
 	InvalidAdministratorCAT         Result = 102
@@ -115,13 +114,12 @@ const (
 	InternalError                   Result = 200
 )
 
-// String is chip's EnumToString of the result (TrustVerification.h:104-134).
+// String is connectedhomeip's name of the result (TrustVerification.h:104-134 at
+// 043d5633, EnumToString).
 func (r Result) String() string {
 	switch r {
 	case Success:
 		return "SUCCESS"
-	case Async:
-		return "ASYNC_OPERATION"
 	case InvalidAdministratorEndpointID:
 		return "INVALID_ADMINISTRATOR_ENDPOINT_ID"
 	case InvalidAdministratorFabricIndex:
@@ -156,77 +154,6 @@ func (f Failure) Error() string {
 	return fmt.Sprintf("jcm: trust verification failed at %s: %s", f.Stage, f.Result)
 }
 
-// Machine is the trust verification's stage machine: Next names the stage
-// after a completed one, Perform runs a stage — finishing it at once
-// through [Machine.Finished], or later for a stage that waits —, Progress
-// hears every finished stage and Complete the end. Mirrors
-// TrustVerification.h:173-217 (TrustVerificationStateMachine,
-// TrustVerificationDelegate::OnProgressUpdate) and TrustVerification.cpp
-// :34-76. Next and Perform are required; a Machine is not reused once
-// complete.
-type Machine struct {
-	Next     func(completed Stage) Stage
-	Perform  func(stage Stage)
-	Progress func(stage Stage, result Result)
-	Complete func(result Result)
-
-	mu   sync.Mutex
-	done bool
-}
-
-// Start performs the stage after Idle. Mirrors TrustVerification.cpp:40-43.
-func (m *Machine) Start() { m.Perform(m.Next(StageIdle)) }
-
-// Finished reports a stage's result: Progress hears it; a result other
-// than Success, or the Complete or Error stage, completes the machine;
-// otherwise the next stage runs, and a next stage of Error completes it
-// with InternalError. A Finished after the machine completed is ignored.
-// Mirrors TrustVerification.cpp:45-76.
-func (m *Machine) Finished(completed Stage, result Result) {
-	m.mu.Lock()
-	if m.done {
-		m.mu.Unlock()
-		return
-	}
-	m.mu.Unlock()
-	if m.Progress != nil {
-		m.Progress(completed, result)
-	}
-	if result != Success || completed == StageComplete || completed == StageError { // :55-66
-		m.complete(result)
-		return
-	}
-	next := m.Next(completed)
-	if next == StageError { // :68-73
-		m.complete(InternalError)
-		return
-	}
-	m.Perform(next)
-}
-
-func (m *Machine) complete(result Result) {
-	m.mu.Lock()
-	if m.done {
-		m.mu.Unlock()
-		return
-	}
-	m.done = true
-	m.mu.Unlock()
-	if m.Complete != nil {
-		m.Complete(result)
-	}
-}
-
-// Run performs stage with fn and finishes it with fn's result unless it
-// is Async — chip's PerformTrustVerificationStage pattern
-// (JCMCommissionee.cpp:147-150, jcm/DeviceCommissioner.cpp:470-473 at
-// 043d5633).
-func (m *Machine) Run(stage Stage, fn func() Result) {
-	if r := fn(); r != Async {
-		m.Finished(stage, r)
-	}
-}
-
 // Step is one stage of a trust verification.
 type Step struct {
 	Stage Stage
@@ -244,9 +171,7 @@ type Step struct {
 // progress, when set, hears each stage as it ends, the failed one included,
 // and around them StageIdle at the start and StageComplete at the end of a
 // success. The order of the reports is connectedhomeip's
-// (TrustVerification.cpp:45-76 at 043d5633, TrustVerificationStageFinished);
-// there a stage may also end later through a callback, here Do returns when
-// the stage has ended, and ctx ends one that waits.
+// (TrustVerification.cpp:45-76 at 043d5633, TrustVerificationStageFinished).
 func Run(ctx context.Context, steps []Step, progress func(Stage, Result)) error {
 	report := func(s Stage, r Result) {
 		if progress != nil {
