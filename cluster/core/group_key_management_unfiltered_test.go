@@ -38,7 +38,7 @@ func gkmFabricsOf(ctx context.Context, t *testing.T, gkm *core.GroupKeyManagemen
 		for _, e := range x {
 			out = append(out, e.FabricIndex)
 		}
-	case []core.GroupInfoMapStruct:
+	case []gkmdef.GroupInfoMapStruct:
 		for _, e := range x {
 			out = append(out, e.FabricIndex)
 		}

@@ -32,6 +32,8 @@ import (
 	"slices"
 	"testing"
 
+	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -87,8 +89,8 @@ func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 }
 
 // gkmKeySet is the limit case's key set with three epoch keys.
-func gkmKeySet(id uint16) core.GroupKeySetStruct {
-	return core.GroupKeySetStruct{
+func gkmKeySet(id uint16) keySet {
+	return keySet{
 		GroupKeySetID: id, GroupKeySecurityPolicy: 0,
 		EpochKey0: gkmEpochKey0, EpochStartTime0: gkmEpochStart0,
 		EpochKey1: gkmEpochKey1, EpochStartTime1: gkmEpochStart1,
@@ -208,7 +210,7 @@ func TestGroupKeyManagementMulticastPolicy(t *testing.T) {
 			if !okID || gotID.El.Uint != uint64(id) {
 				t.Errorf("KeySetRead %d: GroupKeySetID %+v", id, gotID.El)
 			}
-			if !okPolicy || policy.El.Uint != uint64(core.GroupKeyMulticastPolicyPerGroupID) {
+			if !okPolicy || policy.El.Uint != uint64(gkmdef.GroupKeyMulticastPolicyPerGroupId) {
 				t.Errorf("KeySetRead %d: GroupKeyMulticastPolicy %+v, %v; want PerGroupID", id, policy.El, okPolicy)
 			}
 		}

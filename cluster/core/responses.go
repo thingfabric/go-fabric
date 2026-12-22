@@ -5,7 +5,6 @@ package core
 
 import (
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
-	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
@@ -19,65 +18,6 @@ import (
 // every response through the one interface case (#121) and no
 // per-type switch outside this package knows a core response. The bytes
 // are the ones the bridge's switch wrote before.
-
-// EncodeTLV implements spec.Encodable: [0] GroupKeySetStruct GroupKeySet.
-func (r KeySetReadResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	encodeReadKeySet(enc, tlv.ContextTag(0), r.GroupKeySet)
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (KeySetReadResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gkmdef.ClusterID, gkmdef.CmdKeySetReadResponse
-}
-
-// encodeReadKeySet writes a GroupKeySetStruct as KeySetReadResponse
-// carries it: the epoch keys are always null — they never leave the node
-// — an unused slot's start time is null, and GroupKeyMulticastPolicy
-// (field 8) is reported while the model defines it. Mirrors matter.js
-// GroupKeyManagementServer.ts:540-550 (keySetRead) and the field order of
-// group-key-management.element.ts:113-136 (GroupKeySetStruct), both at
-// effbe2151.
-func encodeReadKeySet(enc *tlv.Encoder, tag tlv.Tag, gks GroupKeySetStruct) {
-	enc.StartStruct(tag)
-	enc.PutUint(tlv.ContextTag(0), uint64(gks.GroupKeySetID))
-	enc.PutUint(tlv.ContextTag(1), uint64(gks.GroupKeySecurityPolicy))
-	enc.PutNull(tlv.ContextTag(2))
-	enc.PutUint(tlv.ContextTag(3), gks.EpochStartTime0)
-	enc.PutNull(tlv.ContextTag(4))
-	putNullableEpoch(enc, tlv.ContextTag(5), gks.EpochStartTime1)
-	enc.PutNull(tlv.ContextTag(6))
-	putNullableEpoch(enc, tlv.ContextTag(7), gks.EpochStartTime2)
-	enc.PutUint(tlv.ContextTag(8), uint64(gks.GroupKeyMulticastPolicy))
-	_ = enc.EndContainer()
-}
-
-// putNullableEpoch writes an epoch-us start time, or null for the zero
-// value that stands for an unused slot.
-func putNullableEpoch(enc *tlv.Encoder, tag tlv.Tag, v uint64) {
-	if v == 0 {
-		enc.PutNull(tag)
-		return
-	}
-	enc.PutUint(tag, v)
-}
-
-// EncodeTLV implements spec.Encodable: [0] list<uint16> GroupKeySetIDs.
-func (r KeySetReadAllIndicesResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartStruct(tag)
-	enc.StartArray(tlv.ContextTag(0))
-	for _, id := range r.GroupKeySetIDs {
-		enc.PutUint(tlv.AnonymousTag(), uint64(id))
-	}
-	_ = enc.EndContainer()
-	_ = enc.EndContainer()
-}
-
-// ResponseCommand implements spec.ResponsePayload.
-func (KeySetReadAllIndicesResponse) ResponseCommand() (datatype.ClusterID, datatype.CommandID) {
-	return gkmdef.ClusterID, gkmdef.CmdKeySetReadAllIndicesResponse
-}
 
 // EncodeTLV implements spec.Encodable: [0] GroupId, [1] Endpoints.
 func (r LeaveGroupResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {

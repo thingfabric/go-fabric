@@ -209,7 +209,7 @@ func fabricsOfList(t *testing.T, v any) []uint8 {
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}
-	case []mattercore.GroupInfoMapStruct:
+	case []gkmdef.GroupInfoMapStruct:
 		for _, e := range x {
 			out = append(out, uint8(e.FabricIndex))
 		}

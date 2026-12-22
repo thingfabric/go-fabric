@@ -61,7 +61,7 @@ func newGroupsFixture(t *testing.T, maxGroups uint16) *groupsFixture {
 		t.Fatal(err)
 	}
 	// Key set 0x10 and a GroupKeyMap binding groups 1..5 to it.
-	if _, err := gkm.MatterInvoke(f.ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
+	if _, err := gkm.MatterInvoke(f.ctx, 0x00, keySetWrite(keySet{
 		GroupKeySetID: 0x10, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 	})); err != nil {
 		t.Fatal(err)
@@ -230,8 +230,8 @@ func TestGroupsParityMatterJS(t *testing.T) {
 			t.Fatalf("RemoveAllGroups: %v", status)
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
-		got := table.([]core.GroupInfoMapStruct)
-		if len(got) != 1 || got[0].GroupID != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
+		got := table.([]gkmdef.GroupInfoMapStruct)
+		if len(got) != 1 || got[0].GroupId != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("GroupTable after RemoveAllGroups on ep 3 = %+v, want only group 2 on ep 4", got)
 		}
 	})
@@ -267,13 +267,13 @@ func TestGroupsParityMatterJS(t *testing.T) {
 			t.Error("GroupTable change left the GroupKeyManagement DataVersion unchanged")
 		}
 		table, _ := f.gkm.MatterRead(f.ctx, 0x0001)
-		got := table.([]core.GroupInfoMapStruct)
+		got := table.([]gkmdef.GroupInfoMapStruct)
 		if len(got) != 1 || got[0].GroupName == nil || *got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
 		other := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2, FabricFiltered: true})
-		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]core.GroupInfoMapStruct)) != 0 {
+		if v, ok := f.gkm.MatterRead(other, 0x0001); ok && len(v.([]gkmdef.GroupInfoMapStruct)) != 0 {
 			t.Errorf("fabric 2 sees fabric 1's groups: %+v", v)
 		}
 	})
