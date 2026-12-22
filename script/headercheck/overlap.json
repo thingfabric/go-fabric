@@ -3188,13 +3188,6 @@
   ],
   "secure/operational/manager.go": [
    {
-    "hash": "5d1fdf08707a8bdf",
-    "words": 19,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/NodeSession.ts",
-    "windows": "2195f56bfd1382f92f992a7e61a0a20edbcc702c783b0b09651b135ff6f547a177de2d54eedcecf7"
-   },
-   {
     "hash": "ac23b199a3e28d22",
     "words": 10,
     "source": "matter.js",

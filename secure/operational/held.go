@@ -94,7 +94,7 @@ func (m *Manager) EstablishHeld(s Stake, session HeldSession) bool {
 	m.indexPeerLocked(s.e)
 	superseded := m.supersededByLocked(s.e)
 	m.mu.Unlock()
-	m.fireOnSessionSuperseded(superseded, s.e)
+	m.on.tellSuperseded(superseded, s.e)
 	return true
 }
 

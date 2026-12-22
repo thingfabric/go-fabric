@@ -132,7 +132,7 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 	r.c.SoftwareUpdates().Observe(r.record)
 	installHooks(r.c, ota)
 	r.run(t, func(ctx context.Context) (err error) {
-		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		r.n, err = r.c.Pair(ctx, manualCode(t, r.dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	r.eventually(t, "the default subscription", r.n.SubscriptionActive)

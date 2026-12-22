@@ -55,7 +55,7 @@ func TestCaseConnectionTimeoutParity(t *testing.T) {
 		p := site.UncommissionedPair(fabrictest.PairOptions{})
 		dropSigma1To(site, p.Device)
 		budget := 20 * time.Second
-		o := client.CommissionOptions{}
+		o := client.CommissionOptions{OnAttestationFailure: unjudged}
 		o.CASEConnectionTimeout = budget
 		start := site.Clock().Now()
 		_, err := p.Controller.CommissionNode(parityCtx(t), p.Device, o)

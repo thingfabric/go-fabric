@@ -320,7 +320,7 @@ func TestRegistryDecommission(t *testing.T) {
 			t.Fatalf("read %+v", rr)
 		}
 		// A second fabric operation meanwhile is refused (Peers.ts:596-601).
-		if err := sr.reg.Commission(context.Background(), n, client.CommissionOptions{}); !errors.Is(err, client.ErrFabricOperationInProgress) {
+		if err := sr.reg.Commission(context.Background(), n, client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrFabricOperationInProgress) {
 			t.Fatalf("a concurrent commission: %v", err)
 		}
 		sr.reply(t, read, im.InteractionModelProtocolID, im.OpcodeReportData, dataReport(t, 0, []im.AttributeReport{value(0, opCreds, opCredsCurrent, 1, tlvNode(uintNode(3)))}))
@@ -450,10 +450,10 @@ func TestRegistryCommissionGuards(t *testing.T) {
 			_ = client.SaveRecord(st, "peer3", client.Record{DeviceIdentifier: "BEEF", Addresses: []client.NetworkAddress{{IP: netip.MustParseAddr("192.0.2.1"), Port: 5540}}})
 		}, nil)
 		ctx := context.Background()
-		if err := sr.reg.Commission(ctx, sr.reg.Get("peer1"), client.CommissionOptions{}); !errors.Is(err, client.ErrAlreadyCommissioned) {
+		if err := sr.reg.Commission(ctx, sr.reg.Get("peer1"), client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrAlreadyCommissioned) {
 			t.Fatalf("already commissioned: %v", err)
 		}
-		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{}); !errors.Is(err, client.ErrNotLocated) {
+		if err := sr.reg.Commission(ctx, sr.reg.Get("peer2"), client.CommissionOptions{OnAttestationFailure: unjudged}); !errors.Is(err, client.ErrNotLocated) {
 			t.Fatalf("not located: %v", err)
 		}
 		other, _ := commissioner.NewFabric(context.Background(), sr.fabric.CA, commissioner.FabricConfig{FabricID: 9, RootNodeID: 5, FabricIndex: 2})

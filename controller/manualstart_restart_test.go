@@ -48,7 +48,7 @@ func TestManualStartRegistryStartConnectsStoredNodes(t *testing.T) {
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
 	var addr client.PeerAddress
 	run(func(ctx context.Context) error {
-		n, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

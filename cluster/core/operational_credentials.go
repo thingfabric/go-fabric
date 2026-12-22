@@ -2935,8 +2935,9 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.Fabri
 		resp, err := opcredsFabricReadFailure("UpdateFabricLabel", idx, err, store.ErrFabricNotFound)
 		return resp, false, err
 	}
-	// Bump DataVersion after successful label update — fabric list changed.
-	o.dataVersion.Bump()
+	if relabelled {
+		o.dataVersion.Bump()
+	}
 	return acceptNOC(idx), relabelled, nil
 }
 

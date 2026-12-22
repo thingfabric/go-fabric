@@ -40,7 +40,7 @@ func TestOTAForgetsADeletedNodeItNeverObserved(t *testing.T) {
 	var first *controller.Controller
 	run(func(ctx context.Context) (err error) { first, err = controller.New(ctx, cfg); return err })
 	run(func(ctx context.Context) error {
-		_, err := first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		_, err := first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	run(first.Close)

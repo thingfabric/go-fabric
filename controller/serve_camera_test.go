@@ -78,7 +78,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, ok := dev.EndpointOf("camera")

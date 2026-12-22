@@ -33,7 +33,7 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 	timing := &client.Timing{}
 	opts := PairOptions{
 		NodeID: datatype.NodeID(0x1234), RegulatoryLocation: &indoor, RegulatoryCountryCode: "DE",
-		WiFi: wifi, Thread: thread, TermsAndConditions: terms, OnAttestationFailure: attestation.Accept(),
+		WiFi: wifi, Thread: thread, TermsAndConditions: terms, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		CATs: []uint32{0xFFFF_0001}, JointFabric: jf, PASETimeout: 7 * time.Second,
 		CASEConnectionTimeout: 9 * time.Second, CASEConnectionTiming: timing,
 	}
@@ -41,7 +41,7 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 	o := c.pairOptions(20202021, nil, opts, func(context.Context, PairingStep) { progressed = true })
 	switch {
 	case o.Passcode != 20202021, o.NodeID != 0x1234, o.RegulatoryLocation != &indoor, o.RegulatoryCountryCode != "DE",
-		o.WiFiNetwork != wifi, o.ThreadNetwork != thread, o.TermsAndConditions != terms, o.OnAttestationFailure.OnFailure == nil,
+		o.WiFiNetwork != wifi, o.ThreadNetwork != thread, o.TermsAndConditions != terms, o.OnAttestationFailure.On != attestation.Accept,
 		len(o.CATs) != 1 || o.CATs[0] != 0xFFFF_0001, o.JointFabric != jf, o.Timeout != 7*time.Second,
 		o.CASEConnectionTimeout != 9*time.Second, o.CASEConnectionTiming != timing,
 		o.Logger != log:
@@ -60,8 +60,8 @@ func TestPairOptionsReachTheCommissioner(t *testing.T) {
 		zero.JointFabric != nil || zero.Timeout != 0 || zero.CASEConnectionTimeout != 0 || zero.CASEConnectionTiming != nil {
 		t.Fatalf("zero PairOptions = %+v; want the commissioner's defaults", zero)
 	}
-	if zero.OnAttestationFailure.Decide == nil && zero.OnAttestationFailure.OnFailure == nil {
-		t.Fatal("zero PairOptions: no attestation policy; want attestation.Reject()")
+	if zero.OnAttestationFailure.Decide != nil || zero.OnAttestationFailure.On != attestation.Reject {
+		t.Fatal("zero PairOptions do not reject a failed attestation")
 	}
 
 	edited := WithCommissioningEdit(PairOptions{onboardingCode: "MT:code"}, func(o *CommissioningOptions) { o.Passcode = 1 })

@@ -61,7 +61,7 @@ func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 	var once sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
-			OnAttestationFailure: attestation.Accept(),
+			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			SearchTimeout:        searchBound,
 			CommissionTimeout:    3 * searchBound,
 			Progress: func(_ context.Context, s controller.PairingStep) {

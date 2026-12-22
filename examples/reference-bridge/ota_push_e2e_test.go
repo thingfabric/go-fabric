@@ -76,7 +76,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	var paired interface{ SubscriptionActive() bool }
 	var peer exchange.PeerAddress
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		cn, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		if err != nil {
 			return err
 		}

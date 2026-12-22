@@ -77,7 +77,7 @@ func TestCommissionLiveThroughMulticast(t *testing.T) {
 	}
 	cctx, ccancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer ccancel()
-	res, err := c.com.Commission(cctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: udpAddrs(*found), DiscoveryData: found})
+	res, err := c.com.Commission(cctx, Options{OnAttestationFailure: unjudged, Fabric: c.fabric, Passcode: nodePasscode, Addresses: udpAddrs(*found), DiscoveryData: found})
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}

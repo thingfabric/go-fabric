@@ -182,7 +182,7 @@ func TestChipCDSignerTrust(t *testing.T) {
 	t.Run("verifies a CSA-signed CD and still reports a test PAA under a production-only policy", func(t *testing.T) {
 		t.Parallel()
 		st := TestStore()
-		st.AcceptTest = false
+		st.acceptTest = false
 		res, err := chipCDValidate(t, csaSigned, st)
 		if err != nil {
 			t.Fatal(err)

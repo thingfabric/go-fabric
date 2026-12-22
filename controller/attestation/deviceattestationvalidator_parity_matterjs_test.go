@@ -131,8 +131,8 @@ func davKey(akid, serial []byte, issuerDN string) string {
 	return strings.ToUpper(hex.EncodeToString(akid)) + "|" + strings.ToUpper(hex.EncodeToString(serial)) + "|" + issuerDN
 }
 
-func (d davRevocations) IsRevoked(_ context.Context, akid, serial []byte, issuerDN string) (bool, error) {
-	return d.revoked[davKey(akid, serial, issuerDN)], nil
+func (d davRevocations) IsRevoked(_ context.Context, akid, serial, issuer []byte) (bool, error) {
+	return d.revoked[davKey(akid, serial, strings.ToUpper(hex.EncodeToString(issuer)))], nil
 }
 
 func davIssuerDN(c *x509.Certificate) string { return strings.ToUpper(hex.EncodeToString(c.RawIssuer)) }
@@ -607,11 +607,7 @@ func TestDeviceAttestationValidatorCertificationType(t *testing.T) {
 
 // davFetchedAt is the TestStore with every PAA's fetchedAt set to at.
 func davFetchedAt(at time.Time) *attestation.StaticStore {
-	st := attestation.TestStore()
-	for i := range st.PAAs {
-		st.PAAs[i].FetchedAt = at
-	}
-	return st
+	return roots(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, FetchedAt: at}, attestation.PAA{DER: secattestation.TestPAANoVIDCert, FetchedAt: at})
 }
 
 // TestDeviceAttestationValidatorPAAFetchTime: describe "time-based PAA
@@ -641,10 +637,7 @@ func TestDeviceAttestationValidatorPAAFetchTime(t *testing.T) {
 // isProduction: false) with the test CD signer; acceptTest is the
 // service's fetchTestCertificates.
 func davTestOnly(production, acceptTest bool) *attestation.StaticStore {
-	st := attestation.TestStore()
-	st.PAAs = []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert, Production: production}}
-	st.AcceptTest = acceptTest
-	return st
+	return roots(acceptTest, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: production})
 }
 
 // TestDeviceAttestationValidatorTestCertificatePAA: describe

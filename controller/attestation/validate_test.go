@@ -112,32 +112,18 @@ func TestFindings(t *testing.T) {
 		cd    func(*cdSpec)
 		want  []string
 	}{
-		{"test root and test CD signer under production policy", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.AcceptTest = false
-			return s
-		}, nil, []string{"error:TrustedAsTestCertificate", "error:TrustedAsTestCertificate", "info:CertificationTypeTest"}},
+		{"test root and test CD signer under production policy", func() *attestation.StaticStore { return roots(false, attestation.PAA{DER: paa}) }, nil, []string{"error:TrustedAsTestCertificate", "error:TrustedAsTestCertificate", "info:CertificationTypeTest"}},
 		{"production root, test CD signer under production policy", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.AcceptTest = false
-			s.PAAs = []attestation.PAA{{DER: paa, Production: true}}
-			return s
+			return roots(false, attestation.PAA{DER: paa, Production: true})
 		}, nil, []string{"error:TrustedAsTestCertificate", "info:CertificationTypeTest"}},
 		{"production root, store CD signer under production policy", func() *attestation.StaticStore {
-			s := storeWithSigner()
-			s.AcceptTest = false
-			s.PAAs = []attestation.PAA{{DER: paa, Production: true}}
-			return s
+			return vouched(false, attestation.PAA{DER: paa, Production: true})
 		}, storeSigned, []string{"info:CertificationTypeTest"}},
 		{"root fetched after the DAC's notBefore", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.PAAs = []attestation.PAA{{DER: paa, FetchedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}}
-			return s
+			return roots(true, attestation.PAA{DER: paa, FetchedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
 		}, nil, []string{"info:PaaTrustStoreTimeMismatch", "info:CertificationTypeTest"}},
 		{"root fetched before", func() *attestation.StaticStore {
-			s := attestation.TestStore()
-			s.PAAs = []attestation.PAA{{DER: paa, FetchedAt: time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)}}
-			return s
+			return roots(true, attestation.PAA{DER: paa, FetchedAt: time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)})
 		}, nil, []string{"info:CertificationTypeTest"}},
 		{"provisional CD", attestation.TestStore, func(c *cdSpec) { c.certType = 1 }, []string{"warning:CertificationTypeProvisional"}},
 		{"official CD", storeWithSigner, func(c *cdSpec) { storeSigned(c); c.certType = 2 }, []string{}},
@@ -174,9 +160,9 @@ type revokingStore struct {
 	err    error
 }
 
-func (r revokingStore) IsRevoked(_ context.Context, _, serial []byte, issuerDN string) (bool, error) {
-	if issuerDN == "" {
-		return false, errors.New("no issuer DN")
+func (r revokingStore) IsRevoked(_ context.Context, _, serial, issuer []byte) (bool, error) {
+	if len(issuer) == 0 {
+		return false, errors.New("no issuer")
 	}
 	return bytes.Equal(serial, r.serial), r.err
 }
@@ -257,7 +243,7 @@ func TestHardFailures(t *testing.T) {
 // whatever its context — a host store that does not heed ctx.
 type ctxBlindStore struct{ *attestation.StaticStore }
 
-func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
+func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, []byte) (bool, error) {
 	return false, nil
 }
 
@@ -295,7 +281,7 @@ func TestStoreErrors(t *testing.T) {
 		t.Fatalf("revocation lookup failure: %v", err)
 	}
 	f = newFixture(t, defaultSpec(), defaultCD())
-	bad := &attestation.StaticStore{PAAs: []attestation.PAA{{DER: secattestation.TestPAAFFF1Cert}}, AcceptTest: true}
+	bad := roots(true, attestation.PAA{DER: secattestation.TestPAAFFF1Cert})
 	f.ctx.Store = &corruptPAA{bad}
 	if _, err := attestation.Validate(context.Background(), f.ctx, f.data); err == nil || errors.As(err, &ae) {
 		t.Fatalf("corrupt PAA: %v", err)

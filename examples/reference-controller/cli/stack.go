@@ -284,9 +284,9 @@ func attestationPolicy(e *env) (attestation.Policy, error) {
 	}
 	switch mode {
 	case "accept":
-		return attestation.Accept(), nil
+		return attestation.Policy{On: attestation.Accept}, nil
 	case "reject":
-		return attestation.Reject(), nil
+		return attestation.Policy{On: attestation.Reject}, nil
 	case "ask":
 		return attestation.Policy{Decide: func(ctx context.Context, findings []attestation.Finding) (bool, string, error) {
 			for _, f := range findings {

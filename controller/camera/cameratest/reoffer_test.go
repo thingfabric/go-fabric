@@ -59,7 +59,7 @@ func TestPortReOfferKeepsTheSessionsStreams(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Accept()})
+		n, err = c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, _ := dev.EndpointOf("camera")

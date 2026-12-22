@@ -101,6 +101,7 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 		},
 	}
 	cp.pair = site.UncommissionedPair(fabrictest.PairOptions{Device: topo, Controller: o.controller})
+	o.commission.OnAttestationFailure = unjudged
 	n, err := cp.pair.Controller.CommissionNode(parityCtx(t), cp.pair.Device, o.commission)
 	if err != nil {
 		t.Fatal(err)

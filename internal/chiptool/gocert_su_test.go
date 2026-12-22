@@ -166,7 +166,7 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 func (o *otaTH) commission(code string) (*client.Node, exchange.PeerAddress, error) {
 	ctx, cancel := context.WithTimeout(o.th.ctx, 2*time.Minute)
 	defer cancel()
-	n, err := o.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+	n, err := o.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 	if err != nil {
 		return nil, exchange.PeerAddress{}, fmt.Errorf("commission: %w", err)
 	}
@@ -732,7 +732,7 @@ func caseSU11() goCertCase {
 				providerDaemon = th.device(1, "--ota-provider")
 				ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 				defer cancel()
-				pn, err := o.ctrl.Pair(ctx, providerDaemon.info.manualCode, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()})
+				pn, err := o.ctrl.Pair(ctx, providerDaemon.info.manualCode, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 				if err != nil {
 					return fmt.Errorf("commission OTA-P/TH2: %w", err)
 				}

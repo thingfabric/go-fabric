@@ -31,7 +31,7 @@ func TestUpdateFabricScopedList(t *testing.T) {
 	pair := site.UncommissionedPair(fabrictest.PairOptions{})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{})
+	n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestUpdateFabricScopedListIsConditional(t *testing.T) {
 	pair := site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}}})
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{})
+	n, err := pair.Controller.CommissionNode(ctx, pair.Device, client.CommissionOptions{OnAttestationFailure: unjudged})
 	if err != nil {
 		t.Fatal(err)
 	}

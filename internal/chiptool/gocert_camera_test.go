@@ -366,7 +366,7 @@ func (r *cameraRun) commission(th *goTH) error {
 	defer cancel()
 	// The default subscription stays on: the service reads the camera from
 	// its reports (it observes the controller's registry).
-	if r.n, err = ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Accept()}); err != nil {
+	if r.n, err = ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}); err != nil {
 		return fmt.Errorf("the DUT commissions chip-camera-app: %w", err)
 	}
 	if !waitFor(th.ctx, 60*time.Second, func() bool {
