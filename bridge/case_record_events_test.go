@@ -965,7 +965,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			// before the step).
 			a.responder.SetSessionIDRenewer(func(datatype.SessionID) (datatype.SessionID, bool) {
 				a.mu.Lock()
-				a.ended, a.releasedStaked = true, true
+				a.stage, a.releasedStaked = caseEnded, true
 				a.mu.Unlock()
 				return renewed, true
 			})

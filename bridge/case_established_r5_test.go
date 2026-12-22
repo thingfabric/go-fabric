@@ -220,7 +220,7 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 			op, taken.outcome, taken.session, err)
 	}
 	a.mu.RLock()
-	established, id := a.established, a.establishedSessionID
+	established, id := a.stage == caseEstablished, a.session
 	a.mu.RUnlock()
 	if established || id != 0 {
 		t.Fatalf("adapter reads established %v (session %#x) after a step without a value", established, id)

@@ -196,7 +196,7 @@ func TestCASEAdapterReturnsItsSessionIDWhenItsHandshakeDoesNotFinish(t *testing.
 		a := NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 0x2003))
 		a.SetOnUnfinished(rec.release)
 		a.mu.Lock()
-		a.established, a.establishedSessionID = true, 0x2003
+		a.stage, a.session = caseEstablished, 0x2003
 		a.mu.Unlock()
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
 		key := HandshakeKey{InitiatorNodeID: 0xC0DE, ExchangeID: 9}

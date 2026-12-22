@@ -910,7 +910,7 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	a = NewCaseAdapter(responder)
 	a.SetOnEstablished(func(sigma.Established) error {
 		a.mu.Lock()
-		a.established, a.establishedSessionID = true, datatype.SessionID(other)
+		a.stage, a.session = caseEstablished, datatype.SessionID(other)
 		a.mu.Unlock()
 		return nil
 	})
@@ -1017,7 +1017,7 @@ func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		a := &CaseAdapter{}
-		a.established, a.establishedSessionID = true, other
+		a.stage, a.session = caseEstablished, other
 		var completed []datatype.SessionID
 		a.SetOnEstablishmentCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
 		hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3303)

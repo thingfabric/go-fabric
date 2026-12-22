@@ -91,7 +91,7 @@ func (s paseStage) failureCause() string {
 	}
 }
 
-// caseStage is the message a CASE handshake takes next.
+// caseStage is the message a CASE handshake takes next, or how it ended.
 type caseStage uint8
 
 const (
@@ -99,14 +99,29 @@ const (
 	caseAwaitSigma1 caseStage = iota
 	// caseAwaitSigma3: the Sigma1 was answered with a Sigma2.
 	caseAwaitSigma3
+	// caseEstablished: a Sigma3 or a resumption established the session. A
+	// Sigma3 changes nothing any more; a Sigma1 may begin another handshake.
+	caseEstablished
+	// caseEnded: the router ended the handshake by its own events
+	// ([CaseAdapter.endHandshake]). A Sigma1 or Sigma3 that was in dispatch
+	// then begins and establishes nothing. It is set in the critical section
+	// that decides whether the staked id goes back, so no session is
+	// established under an id the adapter returned.
+	caseEnded
 )
 
 // String names the message the stage takes, as the logs write it.
 func (s caseStage) String() string {
-	if s == caseAwaitSigma1 {
+	switch s {
+	case caseAwaitSigma1:
 		return "sigma1"
+	case caseAwaitSigma3:
+		return "sigma3"
+	case caseEstablished:
+		return "established"
+	default:
+		return "ended"
 	}
-	return "sigma3"
 }
 
 // paseStepper takes the message of one PASE stage. The module's

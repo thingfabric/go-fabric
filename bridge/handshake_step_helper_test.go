@@ -35,5 +35,5 @@ func resultOf(reply mrp.HandshakeReply, err error, handler any) stepResult {
 func (a *CaseAdapter) establishedSession() (datatype.SessionID, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return a.establishedSessionID, a.established
+	return a.session, a.session != 0
 }

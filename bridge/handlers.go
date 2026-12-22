@@ -553,35 +553,21 @@ func (a *PaseAdapter) consumePake3(payload []byte) (cb PaseSessionEstablished, s
 // resumptionId + initiatorResumeMic triggers a one-round-trip resume
 // instead of Full Sigma.
 type CaseAdapter struct {
-	// mu guards established, establishedSessionID, lastSigma2, stepPeer
-	// and responder.
+	// mu guards every field below.
 	mu        sync.RWMutex
 	responder *sigma.Responder
 	// onSession: see [CaseAdapter.SetOnEstablished].
 	onSession CaseEstablished
-	// established tracks whether onSession has fired for the
-	// current responder. Apple Home's MRP layer retransmits Sigma3
-	// when our Sigma3-Success StatusReport ACK is in-flight; with this
-	// flag set the retransmit is acknowledged in
-	// [CaseAdapter.processSigma3] and never reaches the responder (which
-	// would answer [sigma.ErrSigma3Retransmitted] and build no session).
-	// Without this guard `onSession` would also fire on
-	// every retransmit — registering the SAME operational session
-	// multiple times in `OpenEstablishing` and confusing Apple's
-	// session table. Reset on `SetResponder` so a fresh CASE
-	// handshake (post-AddNOC identity swap) gets a clean trigger, and
-	// on a Sigma1 that restarts the handshake — but not on the
-	// responder's idempotent Sigma1 replay, which restarts nothing.
-	established bool
-	// establishedSessionID is the responder session id the last
-	// onSession registered. A resume that announces a different id
-	// is a new session whose keys must be installed even though the
-	// gate is already closed (the responder takes a fresh id for a
-	// resume on a finished handshake, matter.js CaseServer.ts:184 at
-	// effbe2151).
-	establishedSessionID datatype.SessionID
-	// last is the step that set established last, nil when something else
-	// did ([CaseAdapter.establishLocked]).
+	// stage is the message the handshake takes next, or its end.
+	stage caseStage
+	// session is the session the handshake established, zero for none. An
+	// ended handshake keeps it: its id is not returned to the host. A
+	// resumption that announces another id is another session, whose keys
+	// are installed too: the responder takes a fresh id for one on a
+	// finished handshake (matter.js CaseServer.ts:184 at effbe2151).
+	session datatype.SessionID
+	// last is the step that established last, nil when a Sigma1 began
+	// another handshake since ([CaseAdapter.establishLocked]).
 	last *establishStep
 	// lastSigma2 is the Sigma2 wire reply of the current handshake, so
 	// a Sigma1 that yields the same bytes is recognised as the
@@ -623,25 +609,30 @@ type CaseAdapter struct {
 	// failed ([CaseAdapter.completeEstablishment]); nil installs
 	// established, and nothing is told.
 	onCompletion func(sessionID datatype.SessionID, completed bool) bool
-	// awaitedResume is the resumed session whose Sigma2_Resume went out on
-	// the exchange awaitedResumeKey names and that waits for the
-	// initiator's Success ([CaseAdapter.awaitResumeSuccess]); zero for
-	// none.
-	awaitedResume    datatype.SessionID
-	awaitedResumeKey HandshakeKey
-	// awaitedResumeTimer, once armed, ends the wait at its deadline
-	// ([CaseAdapter.armAwaitedResume]); stopped when the wait ends.
-	awaitedResumeTimer clock.Timer
-	// awaitedResumeAcked is set once the deadline was rearmed at the
+	// wait is the resumed session that waits for the initiator's Success
+	// ([CaseAdapter.awaitResumeSuccess]). It is no stage: on a handler its
+	// provider shares between keys another handshake may run meanwhile.
+	wait resumeWait
+}
+
+// resumeWait is the wait of a resumed session for the initiator's Success on
+// the exchange its Sigma2_Resume went out on; the zero value waits for
+// nothing.
+type resumeWait struct {
+	session datatype.SessionID
+	key     HandshakeKey
+	// timer ends the wait at its deadline, once armed.
+	timer clock.Timer
+	// acked is set once the deadline was armed again at the
 	// Sigma2_Resume's acknowledgement, which happens once.
-	awaitedResumeAcked bool
-	// ended is set once the router ended the adapter's handshake by its
-	// own events ([CaseAdapter.endHandshake]): a Sigma1 or Sigma3 that
-	// still reaches the adapter — one in dispatch as the end ran — begins
-	// and establishes nothing. Set in the critical section that decides
-	// whether the staked id goes back, so no session is established under
-	// an id the adapter returned.
-	ended bool
+	acked bool
+}
+
+// stop stops the wait's deadline.
+func (w resumeWait) stop() {
+	if w.timer != nil {
+		w.timer.Stop()
+	}
 }
 
 // SetOnEstablishmentCompletion installs fn, the hook of a host that
@@ -708,9 +699,9 @@ func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, comple
 func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID datatype.SessionID) (prev datatype.SessionID, replaced bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.stopAwaitedResumeTimerLocked()
-	prev, replaced = a.awaitedResume, a.awaitedResume != 0 && a.awaitedResume != sessionID
-	a.awaitedResume, a.awaitedResumeKey, a.awaitedResumeAcked = sessionID, key, false
+	a.wait.stop()
+	prev, replaced = a.wait.session, a.wait.session != 0 && a.wait.session != sessionID
+	a.wait = resumeWait{session: sessionID, key: key}
 	return prev, replaced
 }
 
@@ -722,24 +713,16 @@ func (a *CaseAdapter) awaitResumeSuccess(key HandshakeKey, sessionID datatype.Se
 func (a *CaseAdapter) armAwaitedResume(key HandshakeKey, clk clock.Clock, d time.Duration, atAck bool, expire func(sessionID datatype.SessionID)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.awaitedResume == 0 || a.awaitedResumeKey != key || (atAck && a.awaitedResumeAcked) {
+	if a.wait.session == 0 || a.wait.key != key || (atAck && a.wait.acked) {
 		return
 	}
-	a.awaitedResumeAcked = a.awaitedResumeAcked || atAck
-	a.stopAwaitedResumeTimerLocked()
-	a.awaitedResumeTimer = clk.AfterFunc(d, func() {
+	a.wait.acked = a.wait.acked || atAck
+	a.wait.stop()
+	a.wait.timer = clk.AfterFunc(d, func() {
 		if id, ok := a.takeAwaitedResume(key); ok {
 			expire(id)
 		}
 	})
-}
-
-// stopAwaitedResumeTimerLocked stops the wait's deadline. Caller holds a.mu.
-func (a *CaseAdapter) stopAwaitedResumeTimerLocked() {
-	if a.awaitedResumeTimer != nil {
-		a.awaitedResumeTimer.Stop()
-		a.awaitedResumeTimer = nil
-	}
 }
 
 // completesEstablishment reports whether a host hook completes or ends the
@@ -755,12 +738,12 @@ func (a *CaseAdapter) completesEstablishment() bool {
 func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (datatype.SessionID, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	id := a.awaitedResume
-	if id == 0 || a.awaitedResumeKey != key {
+	if a.wait.session == 0 || a.wait.key != key {
 		return 0, false
 	}
-	a.stopAwaitedResumeTimerLocked()
-	a.awaitedResume, a.awaitedResumeKey = 0, HandshakeKey{}
+	id := a.wait.session
+	a.wait.stop()
+	a.wait = resumeWait{}
 	return id, true
 }
 
@@ -808,6 +791,16 @@ func (a *CaseAdapter) sigma1BeganHandshake() {
 	}
 }
 
+// establishedUnderLocked reports whether the handshake established its
+// session under id. Caller holds a.mu.
+func (a *CaseAdapter) establishedUnderLocked(id datatype.SessionID) bool {
+	return a.session != 0 && a.session == id
+}
+
+// begunLocked reports whether a handshake is in progress or established on
+// the adapter. Caller holds a.mu.
+func (a *CaseAdapter) begunLocked() bool { return a.session != 0 || a.lastSigma2 != nil }
+
 // releaseStakedID calls the [CaseAdapter.SetOnUnfinished] hook with the
 // session id the responder announces, unless a session was established
 // under it or the id was returned already.
@@ -819,7 +812,7 @@ func (a *CaseAdapter) releaseStakedID() {
 	id := r.SessionID()
 	a.mu.Lock()
 	fn := a.onUnfinished
-	if fn == nil || a.releasedStaked || (a.established && a.establishedSessionID == id) {
+	if fn == nil || a.releasedStaked || a.establishedUnderLocked(id) {
 		a.mu.Unlock()
 		return
 	}
@@ -857,18 +850,18 @@ func (a *CaseAdapter) endHandshake(completed bool) {
 	r := a.snapshotResponder()
 	a.mu.Lock()
 	detach := a.detach
-	if detach == nil || a.ended {
+	if detach == nil || a.stage == caseEnded {
 		a.mu.Unlock()
 		return
 	}
-	a.ended = true
+	a.stage = caseEnded
 	var (
 		release func(datatype.SessionID)
 		id      datatype.SessionID
 	)
 	if !completed && r != nil && a.onUnfinished != nil && !a.releasedStaked {
 		id = r.SessionID()
-		if !a.established || a.establishedSessionID != id {
+		if !a.establishedUnderLocked(id) {
 			a.releasedStaked, release = true, a.onUnfinished
 		}
 	}
@@ -909,11 +902,11 @@ func (a *CaseAdapter) heldByProvider() bool {
 // responder held before the step. The host's hook releases only its
 // handshake's own stake, so a second release of one id is a no-op.
 func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
-	if !a.ended {
+	if a.stage != caseEnded {
 		return false
 	}
 	fn := a.onUnfinished
-	keep := a.established && a.establishedSessionID == id
+	keep := a.establishedUnderLocked(id)
 	a.mu.Unlock()
 	if fn != nil && !keep {
 		fn(id)
@@ -935,7 +928,7 @@ func endedRefusal(peer *sessionparams.Parameters) stepResult {
 func (a *CaseAdapter) handshakeEnded() bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return a.ended
+	return a.stage == caseEnded
 }
 
 // awaitsResume reports whether a resumed session waits for the initiator's
@@ -946,7 +939,7 @@ func (a *CaseAdapter) handshakeEnded() bool {
 func (a *CaseAdapter) awaitsResume(key HandshakeKey) bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return a.onCompletion != nil && a.awaitedResume != 0 && a.awaitedResumeKey == key
+	return a.onCompletion != nil && a.wait.session != 0 && a.wait.key == key
 }
 
 // CaseEstablished fires once for every session a handshake of the adapter
@@ -1043,8 +1036,7 @@ const defaultDataModelRevision uint16 = 21
 func (a *CaseAdapter) SetResponder(r *sigma.Responder) {
 	a.mu.Lock()
 	a.responder = r
-	a.established = false
-	a.establishedSessionID = 0
+	a.stage, a.session = caseAwaitSigma1, 0
 	a.last = nil
 	a.lastSigma2 = nil
 	a.stepPeer = nil
@@ -1163,7 +1155,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		// with it (review II, R2-P4-rr-sec-04, R2-P4-fr-sec-03). An
 		// adapter without a handshake was made for this Sigma1 and goes.
 		a.mu.RLock()
-		begun := a.established || a.lastSigma2 != nil
+		begun := a.begunLocked()
 		a.mu.RUnlock()
 		if !begun {
 			a.handshakeFailed()
@@ -1283,7 +1275,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		return endedRefusal(peer), nil
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
-		a.established = false
+		a.stage, a.session = caseAwaitSigma3, 0
 		a.last = nil
 		a.lastSigma2 = out
 		a.stepPeer = peer
@@ -1310,7 +1302,7 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 	}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return !a.established
+	return a.session == 0
 }
 
 // caseFailureProtocolCode maps a CASE handshake failure to the
@@ -1358,7 +1350,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (res stepResult, err error) 
 		a.mu.Unlock()
 		return res, errors.New("bridge: CaseAdapter without responder")
 	}
-	if a.ended {
+	if a.stage == caseEnded {
 		// The router ended the handshake ([CaseAdapter.endHandshake]) while
 		// this Sigma3 was in dispatch: it establishes nothing and is
 		// acknowledged and not answered, as a Sigma3 after the record's end
@@ -1367,7 +1359,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (res stepResult, err error) 
 		res.outcome = stepOfEnded
 		return res, nil
 	}
-	if a.established {
+	if a.stage == caseEstablished {
 		// Every Sigma3 after establishment is acknowledged and not
 		// answered, the bytes that established the session included
 		// (review II, phase 7, decision 286): matter.js's CASE server reads
