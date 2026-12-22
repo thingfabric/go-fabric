@@ -164,6 +164,7 @@ internal/hostcall/
 internal/idvalue/
 internal/inflight/
 internal/metriclabel/
+internal/moved/
 internal/nodeseam/
 internal/observe/
 internal/ordered/
