@@ -133,6 +133,7 @@ type PushTransport struct {
 	quiesced bool
 	lastID   uint16
 	tlsEP    padef.TLSEndpoints
+	counted  bool // the transports are counted on tlsEP's endpoints
 	tlsCerts padef.TLSCertificates
 }
 
@@ -179,7 +180,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	p.raiseReferences(context.Background()) // no request: the constructor
+	p.holdReferences(context.Background()) // no request: the constructor
 	// no request: the constructor's initial store, before any observer.
 	if err := srv.SetAttributes(context.Background(), specbase.Values{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
@@ -223,46 +224,69 @@ func (p *PushTransport) RestoreAttributes(ctx context.Context, patch specserver.
 		return err
 	}
 	p.mu.Lock()
+	before, counted := p.conns, p.counted
 	p.conns = conns
 	p.mu.Unlock()
-	p.raiseReferences(ctx)
+	if counted {
+		// The new ones first: an endpoint both use stays in use.
+		p.countAll(ctx, conns, 1)
+		p.countAll(ctx, before, -1)
+	}
 	return nil
 }
 
-// raiseReferences raises the reference count of each TLS endpoint to the
-// transports this server restored on it, where it is lower: a store
-// written before the transports were counted has 0 there
-// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384
-// at 043d5633). A count above stays: another camera's transports are in
-// it. An endpoint that is gone or cannot be counted is left.
-func (p *PushTransport) raiseReferences(ctx context.Context) {
+// holdReferences counts the transports the server was built or restored
+// with on their TLS endpoints. Each server adds its own, so an endpoint's
+// ReferenceCount is the sum over the servers that use it (Core §14.5.4.2). chip
+// raises a stored count to each server's own number instead
+// (RaiseTLSEndpointReferenceCounts, PushAVStreamTransportLogic.cpp:327-384 at
+// 043d5633).
+func (p *PushTransport) holdReferences(ctx context.Context) {
+	p.mu.Lock()
+	first := p.tlsEP != nil && !p.counted
+	p.counted = p.counted || first
+	p.mu.Unlock()
+	if first {
+		p.countAll(ctx, p.Connections(), 1)
+	}
+}
+
+// ReleaseTLS counts the server's transports off their TLS endpoints: the
+// node calls it once a topology no longer has the server, whose next
+// [PushTransport.AttachTLS] counts them again.
+func (p *PushTransport) ReleaseTLS() {
+	p.mu.Lock()
+	held := p.counted
+	p.counted = false
+	p.mu.Unlock()
+	if held {
+		p.countAll(context.Background(), p.Connections(), -1) // no request: the node assembles its topology
+	}
+}
+
+// countAll moves the reference count of each transport's TLS endpoint by
+// sign. An endpoint that is gone or cannot be counted is left.
+func (p *PushTransport) countAll(ctx context.Context, conns []padef.TransportConfigurationStruct, sign int) {
 	p.mu.Lock()
 	endpoints := p.tlsEP
 	p.mu.Unlock()
-	if endpoints == nil {
-		return
-	}
 	type use struct {
 		fabric   datatype.FabricIndex
 		endpoint uint16
 	}
 	uses := map[use]int{}
-	for _, c := range p.Connections() {
+	for _, c := range conns {
 		if c.TransportOptions != nil {
 			uses[use{c.FabricIndex, c.TransportOptions.TlsEndpointId}]++
 		}
 	}
 	for u, n := range uses {
-		ep, ok := endpoints.ProvisionedEndpoint(u.fabric, u.endpoint)
-		if !ok {
-			continue
-		}
-		for missing := n - int(ep.ReferenceCount); missing > 0; {
-			delta := min(missing, math.MaxInt8)
-			if endpoints.MutateEndpointReferenceCount(ctx, u.fabric, u.endpoint, int8(delta)) != nil {
+		for n > 0 {
+			step := min(n, math.MaxInt8)
+			if endpoints.MutateEndpointReferenceCount(ctx, u.fabric, u.endpoint, int8(sign*step)) != nil { //nolint:gosec // G115: at most 127 either way
 				break
 			}
-			missing -= delta
+			n -= step
 		}
 	}
 }
@@ -296,21 +320,18 @@ func (p *PushTransport) Connections() []padef.TransportConfigurationStruct {
 // TLS servers on endpoint 0 (node.Config.TLS); chip wires the same
 // delegates (CodegenIntegration.cpp:124, :133).
 //
-// With the endpoints set, the connections the server was built with are
-// counted on theirs ([PushTransport.raiseReferences]).
+// The server's connections are counted on their endpoints then, once until
+// [PushTransport.ReleaseTLS].
 func (p *PushTransport) AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates) {
 	p.mu.Lock()
-	first := p.tlsEP == nil && endpoints != nil
-	if first {
+	if p.tlsEP == nil && endpoints != nil {
 		p.tlsEP = endpoints
 	}
 	if p.tlsCerts == nil {
 		p.tlsCerts = certificates
 	}
 	p.mu.Unlock()
-	if first {
-		p.raiseReferences(context.Background()) // no request: the node assembles its topology
-	}
+	p.holdReferences(context.Background()) // no request: the node assembles its topology
 }
 
 // expiry is a connection's armed deallocation: its timer and its

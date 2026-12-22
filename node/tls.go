@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tlsclientmanagement "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
@@ -155,23 +156,45 @@ func (c *Config) tlsLevelErrors() []error {
 // PushAvStreamTransport server (cluster/camera PushTransport).
 type tlsAttacher interface {
 	AttachTLS(endpoints padef.TLSEndpoints, certificates padef.TLSCertificates)
+	ReleaseTLS()
 }
 
-// attachTLS hands the root's TLS servers to the topology's push
-// transports as its endpoints join; without node TLS nothing changes.
-func (n *Node) attachTLS(t *endpoint.Topology) {
+// attachTLS hands the root's TLS servers to the push transports of the
+// topology t and releases those only the topology before had: a camera that
+// left holds no TLS endpoint, and one built anew for it counts its transports
+// itself. Without node TLS nothing changes.
+func (n *Node) attachTLS(before, t *endpoint.Topology) {
 	certs, client := n.root.TLSCertificateManagement, n.root.TLSClientManagement
 	if certs == nil || client == nil {
 		return
 	}
+	now := tlsAttachers(t)
+	for _, a := range now {
+		a.AttachTLS(client, certs)
+	}
+	for _, a := range tlsAttachers(before) {
+		stays := func(b tlsAttacher) bool { return comparableValue(b) && b == a }
+		if comparableValue(a) && !slices.ContainsFunc(now, stays) {
+			a.ReleaseTLS()
+		}
+	}
+}
+
+// tlsAttachers are the servers of t that take the node's TLS lookups.
+func tlsAttachers(t *endpoint.Topology) []tlsAttacher {
+	if t == nil {
+		return nil
+	}
+	var out []tlsAttacher
 	for _, ep := range t.Endpoints {
 		if ep == nil {
 			continue
 		}
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if a, ok := srv.(tlsAttacher); ok {
-				a.AttachTLS(client, certs)
+				out = append(out, a)
 			}
 		}
 	}
+	return out
 }
