@@ -451,7 +451,7 @@
   {"file":"thread/otbr/translate.go","noFile":9},
   {"file":"thread/view.go","noFile":25},
   {"file":"thread/view_test.go","noFile":5},
-  {"file":"transport/btp/accept.go","noFile":23},
+  {"file":"transport/btp/accept.go","noFile":24},
   {"file":"transport/btp/accept_parity_matterjs_test.go","noFile":18},
   {"file":"transport/btp/consts.go","noFile":11},
   {"file":"transport/btp/session.go","noFile":17},
@@ -460,6 +460,5 @@
   {"file":"transport/message/packet_test.go","noFile":1},
   {"file":"transport/mrp/protocol_status.go","noFile":6},
   {"file":"transport/mrp/protocolstatusmessage_parity_matterjs_test.go","noFile":1},
-  {"file":"transport/udp/listener.go","noFile":1},
-  {"file":"wifi/wpasupplicant/driver.go","noFile":1}
+  {"file":"transport/udp/listener.go","noFile":1}
 ]
