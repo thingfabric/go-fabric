@@ -271,19 +271,21 @@ enforces.
    matter.js / chip first, mirrors behaviour (not just schema), cites the
    source, and extends the relevant guard.
 7. **New code is written in Go from a fact note** that states the behaviour
-   with its source lines. Comment prose is this module's own and cites the
-   source. Where a file deliberately follows the structure of a source file
-   (a protocol state machine that pin lifts follow method by method), the
-   file says so and names it ("a port of matter.js `packages/…`", "ports
-   parts of …"). `make header-check` (`script/headercheck`, in
-   `make ci-net`) fails on comment text shared with a source the file does
-   not name, and on any such text `script/headercheck/overlap.json` does not
-   record, by its words; `make header-report` takes out what is gone. A
-   sentence that names a source beside a verb of taking over (ported,
-   derived, copied, …) without stating the port fails until it does, or has
-   its row in `script/headercheck/decided.tsv`. Both header checks go through every tracked file: one they
-   do not check needs a row with its reason in
-   `script/headercheck/unchecked.tsv`.
+   with its source lines. [`docs/reference/provenance.md`](./docs/reference/provenance.md)
+   has the rules and the checks (`script/headercheck`); in one sentence each:
+   - The specification is cited by section number, names, values and the
+     obligation in own words: no sentence of it, neither quoted nor
+     rearranged nor translated.
+   - Comments and pages are in own words; a run of words shared with a source
+     fails `make header-check` unless it is attributed and on record.
+   - A file with a portion of a source names it; one with the structure of a
+     source file declares it (`// Structure: parallel to …`), with a reason.
+   - A sentence that names a source beside a verb of taking over states the
+     port or has its row in `decided.tsv`; a source that is only context
+     stands in a sentence of its own.
+   - Another project is described, never judged.
+   - After a change of text run `make spectext-report` (needs
+     `MATTER_SPEC_TEXT`), or leave it to the maintainer and say so.
 
 ### Where the host's obligation begins
 

@@ -361,92 +361,159 @@ type overlapMode struct {
 
 func (m overlapMode) writes() bool { return m.update || m.accept != "" }
 
-// runOverlap measures the module below root and holds it to the committed
-// lists and the record.
-func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) error {
-	exempt, err := readExempt(filepath.Join(root, filepath.FromSlash(exemptFile)))
-	if err != nil {
-		return err
+// measurement is what the module below a root has in common with the sources.
+type measurement struct {
+	root  string
+	names []string
+	tree  *fileheader.Tree
+	trees []sourceTree
+	heads [fileheader.SourceCount]map[string]string
+	// exempt are the rows of [exemptFile], settled those a short run needed.
+	exempt, settled []exemption
+	found           []run
+	pairs           map[string][]parallel
+	ref             *reference
+	planted         *plants
+	// findings are the files that could not be read.
+	findings []string
+}
+
+// measureAll measures the module below root against trees.
+func measureAll(w *bytes.Buffer, root string, trees []sourceTree) (*measurement, error) {
+	m := &measurement{root: root, trees: trees, ref: newReference(), planted: newPlants()}
+	var err error
+	if m.exempt, err = readExempt(filepath.Join(root, filepath.FromSlash(exemptFile))); err != nil {
+		return nil, err
 	}
-	names, err := fileheader.Tracked(root)
-	if err != nil {
-		return err
+	if m.names, err = fileheader.Tracked(root); err != nil {
+		return nil, err
 	}
-	tree, err := fileheader.ReadTracked(root, names)
-	if err != nil {
-		return err
+	if m.tree, err = fileheader.ReadTracked(root, m.names); err != nil {
+		return nil, err
 	}
 	c, short, texts := newCorpus(runWords), newCorpus(shortWords), newCorpus(literalWords)
-	findings, err := c.fill(w, short, root, names, tree)
-	if err != nil {
-		return err
+	if m.findings, err = c.fill(w, short, root, m.names, m.tree); err != nil {
+		return nil, err
 	}
-	if err := texts.fillLiterals(c, root, names, tree); err != nil {
-		return err
+	if err := texts.fillLiterals(c, root, m.names, m.tree); err != nil {
+		return nil, err
 	}
-	trees, err := sourceTrees(root, dirs)
-	if err != nil {
-		return err
-	}
-	ref, planted := newReference(), newPlants()
-	heads, err := readSources(w, trees, func(at place, text string) {
+	m.heads, err = readSources(w, trees, func(at place, text string) {
 		short.matchTexts(at, c.match(at.source, at.file, text))
-		ref.add(at.source, at.file, text)
-		planted.add(at, text)
+		m.ref.add(at.source, at.file, text)
+		m.planted.add(at, text)
 		if isProduction(at.file) {
 			texts.matchTexts(at, fileheader.Literals(at.file, []byte(text)))
 		}
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	findings = append(findings, c.unread...)
+	m.findings = append(m.findings, c.unread...)
 	named := func(name string) origin {
-		return origin{tree.Verdict(name).Sources(), func(p place) bool { return tree.Covers(name, p.source, p.file) }}
+		return origin{m.tree.Verdict(name).Sources(), func(p place) bool { return m.tree.Covers(name, p.source, p.file) }}
 	}
-	brief, settled := short.shortRuns(named, exempt)
-	found := slices.Concat(c.runs(named), texts.runs(named), brief)
-	pairs, err := ref.parallels(root, names, tree, found)
+	brief, settled := short.shortRuns(named, m.exempt)
+	m.found, m.settled = slices.Concat(c.runs(named), texts.runs(named), brief), settled
+	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found)
+	return m, err
+}
+
+// runOverlap measures the module below root and holds it to the committed
+// lists and the record.
+func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) error {
+	trees, err := sourceTrees(root, dirs)
 	if err != nil {
 		return err
 	}
-	for i := range found {
-		r := &found[i]
-		r.quoted = r.named && r.from.source == fileheader.CHIP && !tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(exempt, r.exemption())
+	m, err := measureAll(w, root, trees)
+	if err != nil {
+		return err
 	}
-	findings = append(findings, judge(found, exempt, settled, func(r *run) bool { return isNote(r.file) && tree.Mentions(r.file, r.from.source) })...)
-
+	for i := range m.found {
+		r := &m.found[i]
+		r.quoted = r.named && r.from.source == fileheader.CHIP && !m.tree.HasCHIPRow(r.file, r.from.file) && slices.Contains(m.exempt, r.exemption())
+	}
 	list, err := fileheader.ReadList(filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile)))
 	if err != nil {
 		return err
 	}
-	findings = append(findings, checkList(list, found)...)
-	findings = append(findings, checkPlaces(list, found, tree, heads)...)
-	stale, err := checkNotices(w, root, heads, mode.writes())
+	stale, err := checkNotices(w, root, m.heads, mode.writes())
 	if err != nil {
 		return err
 	}
-	findings = append(findings, stale...)
-	findings = append(findings, checkCompared(tree, heads)...)
-	held, err := holdParallels(w, root, pairs, tree, mode.writes())
+	held, err := holdParallels(w, root, m.pairs, m.tree, mode.writes())
 	if err != nil {
 		return err
 	}
-	rates, err := planted.hold(w, root, trees, ref, mode)
+	rates, err := m.planted.hold(w, root, trees, m.ref, mode)
 	if err != nil {
 		return err
 	}
-	findings = slices.Concat(findings, held, rates)
-	record, err := holdRecord(w, root, found, trees, mode)
+	record, err := holdRecord(w, root, m.found, trees, mode)
 	if err != nil {
 		return err
 	}
-	findings = append(findings, record...)
+	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
+	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
+		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, rates, record)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}
 	if len(findings) > 0 {
 		return fmt.Errorf("%d findings: write the comment in own words and cite the source; %s and overlap.go state the rules", len(findings), snapshotFile)
+	}
+	return nil
+}
+
+// runUpstream measures the module against the commit rev of every clone, the
+// heads of the sources, and reports what a lift of the pins would bring: a run
+// the record does not hold, a file closely parallel to a source file it is not
+// to at the pin. Nothing is written.
+func runUpstream(w *bytes.Buffer, root string, dirs clones, rev string) error {
+	trees, err := sourceTrees(root, dirs)
+	if err != nil {
+		return err
+	}
+	for i := range trees {
+		if trees[i].commit, err = trees[i].resolve(rev); err != nil {
+			return err
+		}
+	}
+	m, err := measureAll(w, root, trees)
+	if err != nil {
+		return err
+	}
+	committed, err := readSnapshot(filepath.Join(root, filepath.FromSlash(snapshotFile)))
+	if err != nil {
+		return err
+	}
+	pairs, err := readParallels(root)
+	if err != nil {
+		return err
+	}
+	var findings []string
+	for _, k := range measures {
+		now, was := recordAll(slices.DeleteFunc(slices.Clone(m.found), func(r run) bool { return r.size != k.size })), *k.of(&committed)
+		for _, f := range sortedKeys(now) {
+			_, fresh, _ := compare(was[f], now[f])
+			for _, r := range fresh {
+				findings = append(findings, fmt.Sprintf("%s would have %d more words of %s %s in %s (%s)", f, r.Words, r.Source, r.File, k.name, r.Hash))
+			}
+		}
+	}
+	for _, f := range sortedKeys(m.pairs) {
+		for _, p := range m.pairs[f] {
+			if !slices.ContainsFunc(pairs[f], func(o parallel) bool { return o.place() == p.place() }) {
+				findings = append(findings, fmt.Sprintf("%s would be closely parallel to %s %s, by %s", f, p.Source, p.File, p.By))
+			}
+		}
+	}
+	for _, f := range findings {
+		fmt.Fprintln(w, "headercheck: upstream:", f)
+	}
+	if len(findings) > 0 {
+		return fmt.Errorf("%d findings at the heads of the sources: the next lift rewords the text or records it", len(findings))
 	}
 	return nil
 }

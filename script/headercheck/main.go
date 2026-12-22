@@ -57,6 +57,10 @@
 // with its reason and prints it with the lines it stands in on both sides
 // (overlap.go, snapshot.go).
 //
+// -upstream REV measures against REV of every clone, the heads of the sources,
+// and reports what the next lift of the pins would bring (the weekly job of
+// matterjs-pin.yml).
+//
 // -compared (`make compared FROM=…`) takes the final rows of a table of reads
 // into compared.tsv and brings the notices, the lines and the lists into step
 // (compared.go).
@@ -92,6 +96,7 @@ func main() {
 		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
 		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
 		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
+		at      = flag.String("upstream", "", "measure against this revision of every clone and report what the next lift brings; writes nothing")
 		update  = flag.Bool("update", false, "with -overlap: write the notices and take what is gone out of the record; with -spectext: write the record")
 		accept  = flag.String("accept", "", "with -overlap: also take new runs into the record, with this reason")
 		matter  = flag.String("matterjs", "../matter.js", "matter.js clone holding the schema pin")
@@ -105,6 +110,8 @@ func main() {
 	switch {
 	case *from != "":
 		err = importCompared(&out, *root, dirs, *from)
+	case *at != "":
+		err = runUpstream(&out, *root, dirs, *at)
 	case *ledger:
 		err = runLedger(&out, *root, *dry)
 	case *spec:

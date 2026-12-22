@@ -453,6 +453,24 @@ func TestOverlapEndToEnd(t *testing.T) {
 	put(fileheader.CHIPFile, "a/a.go\tsrc/gone-cpp\n")
 	check("a connectedhomeip file that is not there", "connectedhomeip has no src/gone-cpp")
 
+	// A text the source takes on after the pin is a finding of the next lift.
+	put(fileheader.CHIPFile, "")
+	put("a/a.go", source("", "Seven blue lamps hang above the narrow door of the old boat house."))
+	upstream := func(step, rev, want string) {
+		t.Helper()
+		var out bytes.Buffer
+		if err := runUpstream(&out, root, dirs, rev); (err != nil) != (want != "") || !strings.Contains(out.String(), want) {
+			t.Errorf("%s: %v, want %q\n%s", step, err, want, out.String())
+		}
+	}
+	upstream("nothing new", "HEAD", "")
+	amend(t, dirs[fileheader.MatterJS], "packages/x/src/N.ts", "// seven blue lamps hang above the narrow door of the old boat house\n")
+	upstream("a text at the head", "HEAD", "a/a.go would have 13 more words of matter.js packages/x/src/N.ts")
+	check("not at the pin")
+	if err := runUpstream(&bytes.Buffer{}, root, dirs, "gone"); !errors.Is(err, errEnv) {
+		t.Errorf("a revision that is not there gives %v, want errEnv", err)
+	}
+
 	dirs[fileheader.CHIP] = filepath.Join(root, "missing")
 	if err := runOverlap(&bytes.Buffer{}, root, dirs, overlapMode{}); !errors.Is(err, errEnv) {
 		t.Errorf("a missing clone gives %v, want errEnv", err)

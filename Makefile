@@ -365,6 +365,11 @@ header-check: no-untracked-go ## fail when a file has comment text of a source i
 	$$bin -overlap -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT); rc=$$?; rm -rf $$(dirname $$bin); exit $$rc
 	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
 
+.PHONY: header-upstream
+header-upstream: ## as header-check, against UPSTREAM_REF of the three clones instead of the pins: what the next lift would bring; writes nothing
+	$(GO) run ./script/headercheck -upstream "$(UPSTREAM_REF)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+UPSTREAM_REF ?= origin/HEAD
+
 .PHONY: header-report
 header-report: no-untracked-go ## write script/headercheck/notices.tsv from the sources and take the comment text that is gone out of overlap.json (new text is refused); the two ratchets follow in the same commit
 	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
