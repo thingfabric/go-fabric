@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/asn1"
 	"errors"
+	"maps"
 	"math/big"
 	"slices"
 	"strings"
@@ -156,6 +157,9 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	validity := func(a, b string) []byte { return derSeq(t, derUTC(t, a), derUTC(t, b)) }
 	keyAlg := func(key, curve []byte) []byte { return derSeq(t, derSeq(t, key, curve), spki[1]) }
 	exts := func(entries ...[]byte) []byte { return derCtx3(t, derSeq(t, entries...)) }
+	criticalExt := func(oid asn1.ObjectIdentifier, flag ...byte) []byte {
+		return derSeq(t, derMust(t, oid), derRaw(t, asn1.ClassUniversal, asn1.TagBoolean, false, flag), derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{0x03, 0x02, 0x01, 0x06}))
+	}
 	one, wide := big.NewInt(1), new(big.Int).Lsh(big.NewInt(1), 256)
 	if p.fields[0][0] != 0xa0 {
 		t.Fatal("the RCAC carries no version field")
@@ -207,6 +211,11 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"extended key usage unreadable", p.with(6, exts(derExt(t, oidExtExtendedKeyUsage, []byte{0xff}))).cert(t), "extended-key-usage: ", ErrMalformed},
 		{"subject key id unreadable", p.with(6, exts(derExt(t, oidExtSubjectKeyID, []byte{0xff}))).cert(t), "subject-key-id: ", ErrMalformed},
 		{"authority key id unreadable", p.with(6, exts(derExt(t, oidExtAuthorityKeyID, []byte{0xff}))).cert(t), "authority-key-id: ", ErrMalformed},
+		// The critical flag of any extension holds one content byte
+		// (Certificate.ts:391-397, :460-462 at effbe2151).
+		{"critical flag without content", p.with(6, exts(criticalExt(oidExtKeyUsage))).cert(t), "critical flag", ErrMalformed},
+		{"critical flag of two bytes", p.with(6, exts(criticalExt(oidExtKeyUsage, 0xff, 0xff))).cert(t), "critical flag", ErrMalformed},
+		{"critical flag of two bytes on an extension not read", p.with(6, exts(append([][]byte{criticalExt(asn1.ObjectIdentifier{2, 5, 29, 99}, 0xff, 0xff)}, slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "critical flag", ErrMalformed},
 		{"a required extension missing", p.with(6, exts(p.extensionsByOID(t)[oidExtBasicConstraints.String()])).cert(t), "missing required extensions", ErrMalformed},
 		{"signature not a bit string", derSeq(t, p.tbs(t), p.alg, derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{1})), "signature: ", ErrMalformed},
 		{"signature not an ECDSA-Sig-Value", derSeq(t, p.tbs(t), p.alg, derMust(t, asn1.BitString{Bytes: []byte{0xff}, BitLength: 8})), "not an ECDSA-Sig-Value", ErrMalformed},

@@ -424,6 +424,15 @@ func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 		if _, err := asn1.Unmarshal(parts[0].FullBytes, &oid); err != nil {
 			continue
 		}
+		valueIdx := 1
+		if len(parts) > 2 && parts[1].Tag == asn1.TagBoolean {
+			valueIdx = 2 // critical
+			// derBoolean (Certificate.ts:391-397, called at :460-462 at
+			// effbe2151): one content byte, whatever the extension.
+			if n := len(parts[1].Bytes); n != 1 {
+				return ext, fmt.Errorf("%w: critical flag of an extension is a BOOLEAN of %d bytes", ErrMalformed, n)
+			}
+		}
 		var tag uint8
 		switch {
 		case oid.Equal(oidExtBasicConstraints):
@@ -438,10 +447,6 @@ func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 			tag = extTagAuthorityKeyID
 		default:
 			continue
-		}
-		valueIdx := 1
-		if len(parts) > 2 && parts[1].Tag == asn1.TagBoolean {
-			valueIdx = 2 // critical
 		}
 		value := parts[valueIdx]
 		if value.Tag != asn1.TagOctetString || value.Class != asn1.ClassUniversal {
