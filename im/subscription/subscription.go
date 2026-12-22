@@ -229,22 +229,11 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 // IM:StatusResponse wait applied separately; every chunk's StatusResponse
 // resets the exchange's MRP timer.
 //
-// Randomisation window (by-design):
-// matter.js adds `subscriptionRandomizationWindow * Math.random()` to
-// the max interval the send interval is taken from
-// (`packages/node/src/node/server/ServerSubscription.ts:329-346` at
-// effbe2151, the term at :341; the send interval at :281) to
-// distribute heartbeat traffic across a fleet of subscriptions that
-// share the same JS event loop. chip (`src/app/ReadHandler.cpp:769`)
-// does NOT apply any randomisation — it uses the negotiated
-// MaxInterval directly. go-fabric follows the chip model: each
-// subscription runs in an independent Go goroutine path and the
-// shared-ticker architecture already provides natural phase scatter
-// (subscriptions are created at different wall-clock offsets, so
-// their lastReport stamps diverge organically). Per-subscription
-// randomisation is therefore unnecessary and its omission is
-// unobservable by any Matter commissioner. Documented in
-// `notes/parity/by_design.md` §"Systematic Parity Run #02".
+// The MaxInterval it follows from has no random part. matter.js adds one, up to
+// 10 s by default, to the value it grants, so that devices powered on together
+// do not report at the same instant
+// (packages/node/src/node/server/ServerSubscription.ts:329-346 at effbe2151, the
+// term at :341, the reason at :93-97; notes/parity/by_design.md, L10-D09).
 func (s *Subscription) sendIntervalLocked() time.Duration {
 	if s.sendIntervalOverride > 0 {
 		return s.sendIntervalOverride
@@ -266,8 +255,10 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 		floor := time.Duration(s.MinIntervalFloor) * time.Second
 		send = max(floor, eighty)
 	}
-	// Upper clamp — a deliberate divergence from matter.js, which has no
-	// cap because it never evicts idle operational sessions. This daemon
+	// Upper clamp, which matter.js does not have: the MaxInterval it grants
+	// is at most three minutes and ten seconds by default (ServerSubscription.ts
+	// :71, :109, :329-346 at effbe2151), so its send interval is 95 s at most,
+	// unless the subscriber's floor is higher. This daemon
 	// runs a 5-minute idle reaper on the operational session manager, and
 	// on an otherwise quiet CASE session the heartbeat report (plus the
 	// controller's ack) is the only thing that refreshes session

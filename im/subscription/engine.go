@@ -27,21 +27,12 @@ import (
 // Closed subscriptions are skipped. The [ReportSender] is invoked
 // outside the manager's lock so it can safely block on the wire.
 //
-// Shared engine ticker vs. matter.js per-subscription timer (by-design):
-// matter.js (`packages/node/src/node/server/ServerSubscription.ts:200-202`
-// at effbe2151) gives each ServerSubscription its own
-// `Time.getTimer(…, sendInterval, …)`.
-// chip (`src/app/ReadHandler.cpp`) uses per-ReadHandler state inside the IM
-// engine — one state machine per subscription. go-fabric uses a single shared
-// ticker (250 ms by default) that iterates all subscriptions. The ticker granularity
-// means a subscription's report can fire up to 250 ms early compared to a strict
-// per-timer model. This is unobservable by any Matter commissioner (Apple Home,
-// chip-tool) because the early-fire falls well within the spec-allowed window and
-// the MinIntervalFloor gate already protects against over-reporting. The shared
-// ticker is the idiomatic Go approach: per-subscription goroutines would create
-// O(N_subscriptions) timers and goroutines for a problem that is trivially
-// solved by a single shared poller. Documented in
-// `notes/parity/by_design.md` §"Systematic Parity Run #02".
+// One ticker serves all subscriptions, where matter.js gives each its own
+// timers (packages/node/src/node/server/ServerSubscription.ts:197-202 at
+// effbe2151): one goroutine and one timer whatever their number. A report goes
+// at its due instant or up to one TickInterval, 250 ms by default, after it,
+// never before; the distance of the send interval to the granted MaxInterval
+// covers it (notes/parity/by_design.md, L10-D11).
 //
 // The context a sender receives ends when the engine does — with ctx or
 // with [Manager.Stop] — so a report that waits on its peer can end its
