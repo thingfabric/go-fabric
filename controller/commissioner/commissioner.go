@@ -863,8 +863,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 	c.forgetCommissioned(opts)
 	res := Result{Address: address, FabricIndexOnPeer: f.data.fabricIndex}
 	if a := f.attested; a != nil {
-		vid, pid := datatype.VendorID(a[0]), a[1]
-		res.AttestedVendorID, res.AttestedProductID = &vid, &pid
+		res.AttestedVendorID, res.AttestedProductID = &a.vendorID, &a.productID
 	}
 	return res, nil
 }

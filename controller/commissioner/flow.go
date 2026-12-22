@@ -156,6 +156,12 @@ type termsRequirement struct {
 	deadline   *uint32
 }
 
+// attestedProduct is BasicInformation's VendorID and ProductID.
+type attestedProduct struct {
+	vendorID  datatype.VendorID
+	productID uint16
+}
+
 // transitionFunc is the flow's transitionToCase callback (:316-319).
 type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error)
 
@@ -208,9 +214,9 @@ type flow struct {
 	// goroutine only.
 	committed bool
 	dacKey    *ecdsa.PublicKey
-	// attested is the BasicInformation vendor and product id attestation
-	// validated, nil while it has not ([Result.AttestedVendorID]).
-	attested       *[2]uint16
+	// attested is the product the attestation validated, nil while it has not
+	// ([Result.AttestedVendorID]).
+	attested       *attestedProduct
 	lastBreadcrumb uint64
 	data           collectedData
 }
@@ -289,10 +295,10 @@ func (f *flow) now() time.Time { return f.c.ctx.Clock.Now() }
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:406-495 at
 // effbe2151: each step in order, the caller's cancel checked at its entry
 // before the re-arm (:413); a step with reArmFailsafe re-arms first
-// (:414-421); Stop ends the loop (:425-427) before the bookkeeping; after a successful step with a
-// failsafe armed, a total past the device's maximum cumulative failsafe is
-// a CommissioningTimeoutError (:429-440) and less than half the default
-// failsafe left re-arms (:447-455). A recoverable error is logged and the
+// (:414-421); Stop ends the loop (:425-427) before the bookkeeping; after
+// a successful step with a failsafe armed, a total past the device's
+// maximum cumulative failsafe is a CommissioningTimeoutError (:429-440) and
+// less than half the default failsafe left re-arms (:447-455). A recoverable error is logged and the
 // loop continues — unless the caller canceled (:458-466). Every other
 // failure ends the fail-safe (expireFailsafe, :477); then a cancel —
 // one before the failure or one that came during the cleanup — is what
@@ -1355,7 +1361,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		if why, withheld := attestedPairWithheld(result); withheld {
 			f.log.InfoContext(ctx, "matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
 		} else if f.data.vendorID != nil && f.data.productID != nil {
-			f.attested = &[2]uint16{uint16(*f.data.vendorID), *f.data.productID}
+			f.attested = &attestedProduct{vendorID: *f.data.vendorID, productID: *f.data.productID}
 		}
 	}
 
