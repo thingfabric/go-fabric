@@ -102,9 +102,7 @@ func TestRolloverWindowSeedsEmptyBitmap(t *testing.T) {
 // the peer restarted its free-running counter, so the window rolls back
 // onto the new counter. Mirrors matter.js
 // MessageReceptionStateUnencryptedWithRollover, whose class comment
-// spells this out: "Messages with a counter behind the window are likely
-// caused by a node rebooting and are thus processed as rolling back the
-// window to the current location."
+// spells this out (Core §4.6.5.3).
 func TestRolloverWindowRollsBackOnPeerRestart(t *testing.T) {
 	w := NewWindow()
 	if !w.Accept(1000) {

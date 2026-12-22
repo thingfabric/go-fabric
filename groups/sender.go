@@ -37,8 +37,8 @@ var (
 	// (packages/protocol/src/groups/errors.ts:21-26), thrown by
 	// KeySets.currentKeyForId (KeySets.ts:108-114). Like [ErrNoKey] — its
 	// sibling GroupKeySetMissingError (groups/errors.ts:18-19) for a group
-	// GroupKeyMap does not map, or maps to a key set the fabric does not
-	// hold — it is a NoUsableGroupKeyError: provisioning that is
+	// without a GroupKeyMap entry, or whose entry names a key set the
+	// fabric lacks — it is a NoUsableGroupKeyError: provisioning that is
 	// incomplete or not yet in effect.
 	ErrKeyNotStarted = errors.New("groups: no epoch key of the group's key set has started")
 	// ErrNoInterface is returned when no transport can reach the group's
@@ -149,8 +149,8 @@ func (s *Sender) liveNodeID() (datatype.NodeID, error) {
 }
 
 // currentKey selects the key a sender uses for groupID: the key set
-// GroupKeyMap maps the group to, and of it the epoch key with the latest
-// start time that is not in the future. Mirrors Groups.currentKeyForId
+// GroupKeyMap maps the group to, and of it the newest epoch key that has
+// already started (Core §4.17.3.1). Mirrors Groups.currentKeyForId
 // (Groups.ts:122-133) and KeySets.currentKeyForId (KeySets.ts:108-135):
 //
 //   - Groups.ts:123-126 no mapping, Groups.ts:127-131 a mapping to a key

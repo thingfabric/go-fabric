@@ -8,9 +8,11 @@
 // DeviceEnergyManagementServer and EvseServer
 // (packages/node/src/behaviors/device-energy-management/,
 // packages/node/src/behaviors/energy-evse/) are empty subclasses of the
-// generated behaviors; the rules here are connectedhomeip's, read at the
-// harness pin 6170af8461b10b1766044122ac83332c6d00ab20, each cited where it
-// is applied.
+// generated behaviors; the server is a port of connectedhomeip
+// src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp
+// and examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp
+// at the harness pin 6170af8461b10b1766044122ac83332c6d00ab20, transcribed
+// rule by rule, each rule cited where it is applied.
 
 package energy
 

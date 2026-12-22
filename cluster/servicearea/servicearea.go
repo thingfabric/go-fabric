@@ -324,8 +324,8 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 			return invalid("Areas must not have a null mapId when supportedMaps is defined")
 		}
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
-		// requires ("mapID SHALL be the ID of an entry from the
-		// SupportedMaps attribute", ServiceAreaCluster.cpp:506-512 at
+		// requires (Application Cluster §1.17.5.4.2,
+		// ServiceAreaCluster.cpp:506-512 at
 		// 043d5633); matter.js judges null or not null only
 		// (ServiceAreaServer.ts:137-143 at db91886c; R2-P6-fsm-1593).
 		for _, a := range areas {

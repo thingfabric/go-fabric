@@ -20,8 +20,9 @@ import (
 // requestor gets with that offer. An ApplyUpdateRequest under an unknown
 // update token starts one too.
 //
-// A port of matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:11-137 at db91886c
-// (OtaUpdateAttempt).
+// This file is a port of matter.js
+// packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts;
+// this type is its :11-137 at db91886c (OtaUpdateAttempt).
 //
 // The attempt itself is read-only to whoever holds it: its transitions —
 // the offer, the apply right, a status, the end — are methods of the

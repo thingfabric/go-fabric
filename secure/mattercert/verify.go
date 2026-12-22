@@ -188,8 +188,7 @@ func ValidateRCAC(c *Certificate) error {
 	}
 	// No extendedKeyUsage on a root: matter.js
 	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at db91886c
-	// ("The extended key usage extension SHALL NOT be present.") refuses
-	// it; chip's ValidateChipRCAC (CHIPCert.cpp:1116-1144) reads none, and
+	// refuses it (a SHALL NOT, Core §6.5.12); chip's ValidateChipRCAC (CHIPCert.cpp:1116-1144) reads none, and
 	// matter.js decides (decision 539).
 	if c.Extensions.HasExtendedKeyUsage {
 		return fmt.Errorf("%w: extendedKeyUsage present on a root", ErrInvalidRCAC)

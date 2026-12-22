@@ -9,7 +9,7 @@
 // [sdef.State] snapshot through a [sdef.StateSource]; the server projects it onto
 // the cluster's attributes, derives ExpressedState from it, gates the
 // SelfTestRequest command, and turns transitions between two snapshots
-// into the events the cluster specification says "shall be generated".
+// into the events the cluster specification requires.
 //
 // What matter.js does, and what this package adds. matter.js
 // SmokeCoAlarmServer

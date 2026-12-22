@@ -266,7 +266,7 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 
 // A self-signed root that carries an extendedKeyUsage extension is
 // refused, as matter.js refuses it: packages/protocol/src/certificate/kinds/Rcac.ts:107-110
-// at db91886c ("The extended key usage extension SHALL NOT be present.",
+// at db91886c (a SHALL NOT, Core §6.5.12;
 // `if (extensions.extendedKeyUsage !== undefined)` throws). connectedhomeip's
 // ValidateChipRCAC (src/credentials/CHIPCert.cpp:1116-1144 at 6170af84)
 // reads no extendedKeyUsage; matter.js decides (decision 539). The root

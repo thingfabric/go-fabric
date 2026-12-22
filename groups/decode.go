@@ -167,8 +167,8 @@ type candidate struct {
 // CHIP SDK, a key set that no group maps to is never tried",
 // GroupSession.ts:372-375); each candidate is tried in turn —
 // privacy-deobfuscating the header with its privacy key when the P flag
-// is set, then opening the AEAD with the nonce built from the Security
-// Flags, the message counter and the source node id. A candidate that
+// is set, then opening the AEAD with the message's nonce (Core §4.8.1.1:
+// Security Flags, counter, source node). A candidate that
 // opens the message still fails when GroupKeyMap does not map the
 // message's group to a key set holding its key (:426-434), or when its
 // payload's protocol header does not parse (:436-443), and the next one

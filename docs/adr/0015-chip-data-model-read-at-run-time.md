@@ -24,13 +24,9 @@ The comparison needs the XML. Two ways to provide it:
    the XML into a cache and commits nothing of it).
 
 Every `data_model` XML file carries a Connectivity Standards Alliance notice.
-It grants use "solely for your own internal purposes", and the licensee
-warrants not to
-
-> (b) post or publish this document;
->
-> (c) modify, adapt, translate, or otherwise change this document in any
-> manner or create any derivative work based on this document
+It grants use for the licensee's own internal purposes only, and the
+licensee warrants, under (b), not to publish the file and, under (c), not to
+change it or make a derivative work of it.
 
 A structured extract of those files, committed to a public MIT-licensed
 repository, is both a publication and a derivative work.

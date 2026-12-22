@@ -888,8 +888,8 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric datatype.FabricIn
 // consulted for it. A local write — MatterWrite without a request
 // context, matter.js setStateOf — uses the fabric its entries carry
 // (entryFabric), and is refused without one. Mirrors chip src/app/WriteHandler.cpp:805-811 at 6170af84
-// ("a fabric-scoped list and there is no accessing fabric →
-// UNSUPPORTED_ACCESS") and matter.js
+// (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing fabric,
+// Core §8.7.3.2) and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess); Binding.MatterWrite does the same.

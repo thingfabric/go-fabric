@@ -24,11 +24,10 @@ import (
 // matter.js packages/protocol/src/common/SupportedTransportsBitmap.ts:9-22:
 // bit 0 is reserved, tcpClient is BitFlag(1), tcpServer is BitFlag(2).
 const (
-	// TransportTCPClient: the node implements the TCP client mode and may
-	// connect to a peer that is a TCP server.
+	// TransportTCPClient: TCP client mode; the node may open a connection
+	// to a TCP server (Core §4.3.4).
 	TransportTCPClient uint16 = 1 << 1
-	// TransportTCPServer: the node implements the TCP server mode and
-	// listens for incoming TCP connections.
+	// TransportTCPServer: TCP server mode; the node accepts connections.
 	TransportTCPServer uint16 = 1 << 2
 )
 

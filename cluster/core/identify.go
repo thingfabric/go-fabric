@@ -85,9 +85,8 @@ type Identify struct {
 	// pointer, created on first use, so Identify stays comparable.
 	changes atomic.Pointer[cluster.AttributeChanges]
 
-	// Countdown-Timer state. Spec §1.2.5.1: "The IdentifyTime
-	// attribute … SHALL decrement at a rate of 1 per second once
-	// active". One goroutine per Identify cluster decrements every
+	// Countdown-Timer state: a running IdentifyTime SHALL go down by one
+	// each second (Application Cluster §1.2.5.1). One goroutine per Identify cluster decrements every
 	// second until either zero is reached or a write/command sets a
 	// new non-zero value (in which case the existing goroutine
 	// continues with the new value). The instance MUST therefore
@@ -483,8 +482,7 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 }
 
 // MatterWrite handles direct writes to IdentifyTime per Matter
-// §1.2.5.1. Spec wording: "The IdentifyTime attribute SHALL be in
-// units of seconds, and SHALL be writable." — clients drive Identify
+// §1.2.5.1: it counts seconds and is writable, so clients drive Identify
 // either via the command or by setting the attribute directly, and the
 // host's handler sees both: matter.js reacts to identifyTime$Changed
 // whichever wrote it (IdentifyServer.ts:58-59 at db91886c), so the write

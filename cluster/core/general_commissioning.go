@@ -1026,8 +1026,7 @@ func (g *GeneralCommissioning) expireLocked(fabricIndex datatype.FabricIndex) fu
 	g.stopFailSafeWatchLocked()
 	// chip's GeneralCommissioningCluster.cpp:146 (kFailSafeTimerExpired
 	// branch) clears the Breadcrumb when the fail-safe expires —
-	// Matter §11.10.6.1 "Breadcrumb SHALL be set to 0 on FailSafe
-	// expiry". Apple's HomeKitDaemon reads Breadcrumb post-failsafe
+	// it SHALL be 0 then (Matter §11.10.6.1). Apple's HomeKitDaemon reads Breadcrumb post-failsafe
 	// and a stale non-zero value can confuse the commissioning-recovery
 	// flow.
 	g.breadcrumb = 0

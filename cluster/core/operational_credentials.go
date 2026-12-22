@@ -543,9 +543,8 @@ type OpcredsConfig struct {
 	// another fabric's window (matter.js OperationalCredentialsServer.ts:355-360).
 	//
 	// A successful AddNOC re-stamps the fail-safe with the fabric it
-	// installed ([FailSafeControl.SetCurrentFabric]). Matter §11.18.6.16:
-	// "Successful operation of [AddNOC] SHALL also re-arm the fail-safe in
-	// such a way that the new fabric is the failsafe fabric." Both
+	// installed ([FailSafeControl.SetCurrentFabric]). The
+	// fail-safe SHALL then belong to that fabric (Core §11.18.6.8). Both
 	// references do it inside the cluster — chip
 	// OperationalCredentialsCluster.cpp:558 SetAddNocCommandInvoked at
 	// 6170af84 and matter.js packages/protocol/src/common/

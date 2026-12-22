@@ -1415,9 +1415,8 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 //
 // AttributeList includes both the cluster's own attributes (via
 // The description's Attributes / the description's Reportable) and the six global IDs, per
-// Matter §7.13.2.4 ("AttributeList SHALL include the IDs of every
-// attribute the cluster server implements, including the global
-// attributes").
+// Matter §7.13.3: AttributeList SHALL name every attribute the server
+// supports, the global ones too.
 func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrAttributeList:
@@ -2023,8 +2022,7 @@ func (d *TopologyDispatcher) auxiliaryAdvertised() bool {
 //
 // With the Auxiliary feature (auxEnabled) entries holds the auxiliary
 // entries too, and a Group entry without targets does not reach endpoint 0
-// (FabricAccessControl #getGrantedPrivileges: "Group subjects cannot grant
-// access to Endpoint 0 when Auxiliary feature is enabled").
+// (FabricAccessControl #getGrantedPrivileges; Core §6.6.6.2).
 func checkGroupACL(entries []contract.ACLEntry, group contract.GroupSubject, ep *Endpoint, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege datatype.Privilege, auxEnabled bool) contract.Status {
 	// The module's one producer of a GroupSubject always sets the mapping
 	// (bridge/group_messaging.go from groups.Message), so this branch has
