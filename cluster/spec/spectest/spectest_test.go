@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -19,6 +20,20 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
+
+// ownerless is a fabric-sensitive payload that states no owner.
+type ownerless acldef.AccessControlEntryChangedEvent
+
+func (o ownerless) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	acldef.AccessControlEntryChangedEvent(o).EncodeTLV(enc, tag)
+}
+
+// otherOwner states another owner than its field.
+type otherOwner struct {
+	acldef.AccessControlEntryChangedEvent
+}
+
+func (otherOwner) EventFabric() datatype.FabricIndex { return 9 }
 
 // recorder collects what a check reports instead of failing the test.
 type recorder struct {
@@ -297,6 +312,13 @@ func TestRoundTrips(t *testing.T) {
 			spectest.RoundTripCommand(tb, rvcrunmode.Definition, rvcrunmode.CmdChangeToModeResponse, spec.Response, &broken{})
 		}, "names response"},
 		{"unknown event", func(tb *recorder) { spectest.RoundTripEvent(tb, rvcrunmode.Definition, 0, good) }, "no event"},
+		{"sensitive event without an owner", func(tb *recorder) {
+			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged, ownerless{FabricIndex: 1})
+		}, "implements contract.FabricEvent false"},
+		{"event of another fabric than its field's", func(tb *recorder) {
+			spectest.RoundTripEvent(tb, acldef.Definition, acldef.EventAccessControlEntryChanged,
+				otherOwner{acldef.AccessControlEntryChangedEvent{FabricIndex: 1}})
+		}, "belongs to fabric 9, its field says 1"},
 		{"unknown attribute", func(tb *recorder) { spectest.RoundTripAttribute(tb, rvcrunmode.Definition, 99, good) }, "no attribute"},
 		{"no decoder", func(tb *recorder) {
 			spectest.RoundTripAttribute(tb, rvcrunmode.Definition, rvcrunmode.AttrCurrentMode, good)
