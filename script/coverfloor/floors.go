@@ -308,6 +308,7 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/storeseam", min: 0, unmeasurable: true, why: "one function variable: store installs it from its init, fabrictest calls it"},
+	{pkg: "thingfabric.dev/go-fabric/internal/interactionseam", min: 0, unmeasurable: true, why: "declaration-only seam: client/interaction installs the hooks from its init, the controller's tests call them"},
 	{pkg: "thingfabric.dev/go-fabric/internal/subscriptionseam", min: 0, unmeasurable: true, why: "declaration-only seam: im/subscription installs the resolver from its init, the module's tests call it (review #69)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/controllerseam", min: 0, unmeasurable: true, why: "declaration-only test seam: the OTA script types and the hook package controller installs from its init (wave v0.36.0 C2)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/wrapseam", min: 100, why: "the typed-server binding seam (review finding #102): Of and Wrap, every branch held by its own test"},

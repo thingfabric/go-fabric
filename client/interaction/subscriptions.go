@@ -6,11 +6,13 @@ package interaction
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
 // SubscriptionsConfig configures [NewSubscriptions].
@@ -22,8 +24,7 @@ type SubscriptionsConfig struct {
 	// ReportStarted is called when a report the peer pushes starts
 	// arriving on one of its subscriptions, with the session it arrived
 	// over; a priming report does not call it, and a panic in it is
-	// logged and contained — matter.js ClientSubscriptions.reportStarted
-	// (ClientSubscriptions.ts:152-158). ctx is the handler base
+	// logged and contained. ctx is the handler base
 	// (BaseContext without its cancellation), as for the callbacks of a
 	// [SubscribeRequest].
 	ReportStarted func(ctx context.Context, s *exchange.Session)
@@ -47,12 +48,16 @@ type SubscriptionsConfig struct {
 	BaseContext context.Context
 }
 
-// Subscriptions is the controller's subscription registry: the
-// user-facing subscriptions, the peer subscriptions by (peer,
-// subscription id) the inbound reports are routed by, and the liveness
-// timer. One serves a controller (one exchange manager). It is matter.js
-// ClientSubscriptions (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
-// at effbe2151). It is safe for concurrent use.
+// Subscriptions is the controller's subscription registry. It holds the
+// user-facing subscriptions, routes the inbound reports to the peer
+// subscriptions by peer and subscription id, and ends a subscription whose
+// peer fell silent. One serves a controller (one exchange manager). It is
+// safe for concurrent use.
+//
+// It has the behaviour of matter.js's ClientSubscriptions
+// (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
+// at effbe2151): one timer for all, armed for the earliest deadline, and
+// tables that are walked in the order the subscriptions were added.
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
@@ -60,17 +65,20 @@ type Subscriptions struct {
 	// maxReport is [SubscriptionsConfig].MaxReportBytesPerSession.
 	maxReport int
 
-	// mu guards active, blocked, drained, peers and timer.
-	mu       sync.Mutex
-	active   map[*Subscription]struct{}
-	peers    map[exchange.PeerAddress]map[uint32]*Subscription
+	// mu guards the fields from active to drained. A subscription's own lock
+	// is taken inside it.
+	mu     sync.Mutex
+	active ordered.Map[*Subscription, struct{}]
+	// peers are the peer subscriptions by peer and subscription id. A peer
+	// without one is not in it.
+	peers    ordered.Map[exchange.PeerAddress, *ordered.Map[uint32, *Subscription]]
 	timer    clock.Timer
 	blocked  bool
 	inFlight int
 	drained  chan struct{}
 
 	// readingCtx ends with BlockNewActivity: the in-flight report reads
-	// stop (readingAbortSignal, :65-71).
+	// stop.
 	readingCtx    context.Context
 	readingCancel context.CancelFunc
 	// values is the handler base the callbacks of the registry's
@@ -85,8 +93,6 @@ func NewSubscriptions(cfg SubscriptionsConfig) *Subscriptions {
 		log:           cfg.Logger,
 		reportStarted: cfg.ReportStarted,
 		maxReport:     cfg.MaxReportBytesPerSession,
-		active:        make(map[*Subscription]struct{}),
-		peers:         make(map[exchange.PeerAddress]map[uint32]*Subscription),
 	}
 	if r.clock == nil {
 		r.clock = clock.System{}
@@ -139,16 +145,16 @@ func (r *Subscriptions) blockLocked() {
 	}
 }
 
-// IsBlocked reports whether new report processing is blocked (:58-63).
-func (r *Subscriptions) IsBlocked() bool {
+// isBlocked reports whether new report processing is blocked.
+func (r *Subscriptions) isBlocked() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.blocked
 }
 
 // BlockNewActivity blocks new report processing, ends the reads in flight
-// and waits for them — ClientSubscriptions.blockNewActivity (:73-95). A
-// second call waits as well. It returns ctx's error when ctx ends first.
+// and waits for them. A second call waits as well. It returns ctx's error
+// when ctx ends first.
 func (r *Subscriptions) BlockNewActivity(ctx context.Context) error {
 	r.mu.Lock()
 	r.blockLocked()
@@ -171,61 +177,70 @@ func (r *Subscriptions) BlockNewActivity(ctx context.Context) error {
 	}
 }
 
-// addActive registers a user-facing subscription (:125-130).
+// addActive registers a user-facing subscription.
 func (r *Subscriptions) addActive(s *Subscription) {
 	r.mu.Lock()
-	r.active[s] = struct{}{}
+	r.active.Set(s, struct{}{})
 	r.mu.Unlock()
 }
 
-// AddPeer registers a peer subscription by (peer, id) and restarts the
-// liveness timer (:132-143).
+// addPeer registers a peer subscription by (peer, id) and looks at the
+// deadlines again.
 //
 // A subscription the peer granted an id another one of ours still holds
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
-// (ClientSubscriptions.ts:140 at effbe2151) and so leaves the displaced
-// one outside the liveness timer, where neither a report nor a timeout
-// reaches it; connectedhomeip arms a liveness timer per subscription, so
-// one that loses its id to a newer one still ends
-// (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at once
-// rather than at its own timeout (review II, R2-P6-fsm-2105).
-func (r *Subscriptions) AddPeer(s *Subscription) {
+// (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140
+// at effbe2151) and so leaves the displaced one outside the liveness timer,
+// where neither a report nor a timeout reaches it; connectedhomeip arms a
+// liveness timer per subscription, so one that loses its id to a newer one
+// still ends (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at
+// once rather than at its own timeout (review II, R2-P6-fsm-2105).
+func (r *Subscriptions) addPeer(s *Subscription) {
+	id := s.ID()
 	r.mu.Lock()
-	forPeer := r.peers[s.peer]
-	if forPeer == nil {
-		forPeer = make(map[uint32]*Subscription)
-		r.peers[s.peer] = forPeer
+	forPeer, ok := r.peers.Get(s.peer)
+	if !ok {
+		forPeer = &ordered.Map[uint32, *Subscription]{}
+		r.peers.Set(s.peer, forPeer)
 	}
-	displaced := forPeer[s.ID()]
-	forPeer[s.ID()] = s
+	displaced, _ := forPeer.Get(id)
+	forPeer.Set(id, s)
 	r.mu.Unlock()
 	if displaced != nil && displaced != s {
 		displaced.log.Info("matter.controller.interaction.subscription_displaced",
-			slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
+			slog.Uint64("subscription_id", uint64(id)), slog.Int("fabric_index", int(s.peer.FabricIndex)),
 			slog.Uint64("node_id", uint64(s.peer.NodeID)))
 		displaced.Close()
 	}
-	r.ResetTimer()
+	r.resetTimer()
 }
 
-// GetPeer returns the peer subscription with id, nil for none (:145-150).
-func (r *Subscriptions) GetPeer(addr exchange.PeerAddress, id uint32) *Subscription {
+// getPeer returns the peer subscription with id, nil for none.
+func (r *Subscriptions) getPeer(addr exchange.PeerAddress, id uint32) *Subscription {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.peers[addr][id]
+	s, _ := r.forPeerLocked(addr).Get(id)
+	return s
 }
 
-// CloseForPeer closes the peer subscriptions of addr, so they are
-// re-established — after a session migrated to a new address
-// (PeerAddressMonitor.ts:243-246 at effbe2151), as
-// ClientSubscriptions.closeForPeer does (ClientSubscriptions.ts:163-171).
+// forPeerLocked are the subscriptions of the peer addr, an empty map of its
+// own for none. r.mu is held.
+func (r *Subscriptions) forPeerLocked(addr exchange.PeerAddress) *ordered.Map[uint32, *Subscription] {
+	if forPeer, ok := r.peers.Get(addr); ok {
+		return forPeer
+	}
+	return &ordered.Map[uint32, *Subscription]{}
+}
+
+// CloseForPeer closes the peer subscriptions of addr, in the order they were
+// added. The sustained ones then establish theirs anew, which is what the
+// address monitor wants after it moved a session to another address (in
+// matter.js packages/protocol/src/peer/PeerAddressMonitor.ts:243-246 at
+// effbe2151).
 func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
-	subs := make([]*Subscription, 0, len(r.peers[addr]))
-	for _, s := range r.peers[addr] {
-		subs = append(subs, s)
-	}
+	subs := slices.Collect(r.forPeerLocked(addr).Values())
 	r.mu.Unlock()
 	if len(subs) == 0 {
 		return
@@ -233,43 +248,41 @@ func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	for _, s := range subs {
 		s.Close()
 	}
-	r.ResetTimer()
+	r.resetTimer()
 }
 
-// Delete unregisters a subscription; the liveness timer stops once no
-// peer subscription remains. Mirrors matter.js ClientSubscriptions.delete
-// (ClientSubscriptions.ts:173-187 at effbe2151, the stop :184-186).
-func (r *Subscriptions) Delete(s *Subscription) {
+// remove unregisters a subscription. With the last peer subscription the
+// liveness timer goes.
+func (r *Subscriptions) remove(s *Subscription) {
+	id := s.ID()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if forPeer := r.peers[s.peer]; forPeer != nil && forPeer[s.ID()] == s {
-		delete(forPeer, s.ID())
-		if len(forPeer) == 0 {
-			delete(r.peers, s.peer)
+	forPeer := r.forPeerLocked(s.peer)
+	if held, _ := forPeer.Get(id); held == s {
+		forPeer.Delete(id)
+		if forPeer.Len() == 0 {
+			r.peers.Delete(s.peer)
 		}
 	}
-	delete(r.active, s)
-	if len(r.peers) == 0 && r.timer != nil {
+	r.active.Delete(s)
+	if r.peers.Len() == 0 && r.timer != nil {
 		r.timer.Stop()
 		r.timer = nil
 	}
 }
 
-// Active returns the user-facing subscriptions (the iterator of :186-191).
+// Active returns the user-facing subscriptions, in the order they were
+// added.
 func (r *Subscriptions) Active() []*Subscription {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make([]*Subscription, 0, len(r.active))
-	for s := range r.active {
-		out = append(out, s)
-	}
-	return out
+	return slices.AppendSeq(make([]*Subscription, 0, r.active.Len()), r.active.Keys())
 }
 
-// Close terminates every subscription: new reads are blocked and the
-// reads in flight drained, the timer stopped, every user-facing
-// subscription closed and waited for — ClientSubscriptions.close
-// (:193-219). It returns ctx's error when ctx ends first.
+// Close terminates every subscription: new reads are blocked and the reads in
+// flight waited for, so that nothing is processed after the subscriptions
+// closed; then every user-facing subscription is closed and waited for. It
+// returns ctx's error when ctx ends first.
 func (r *Subscriptions) Close(ctx context.Context) error {
 	if err := r.BlockNewActivity(ctx); err != nil {
 		return err
@@ -294,13 +307,14 @@ func (r *Subscriptions) Close(ctx context.Context) error {
 	return nil
 }
 
-// ResetTimer restarts the liveness timer for the peer subscriptions —
-// ClientSubscriptions.resetTimer (:221-277): a subscription that is
-// reading is skipped; one without a deadline gets now + its timeout; one
-// past its deadline times out and closes; the timer is armed for the
-// earliest deadline, or stopped when there is none or the registry is
-// blocked.
-func (r *Subscriptions) ResetTimer() {
+// resetTimer looks at the deadline of every peer subscription and arms the
+// timer for the earliest. One that is reading a report has none meanwhile;
+// one without a deadline — new, or a report has just ended — gets its
+// timeout from now on; one past its deadline times out. The expired ones are
+// closed after the scan and without the registry's lock, in the order they
+// were added: a closing subscription leaves the registry and runs the
+// host's callback.
+func (r *Subscriptions) resetTimer() {
 	r.mu.Lock()
 	if r.blocked {
 		if r.timer != nil {
@@ -312,8 +326,8 @@ func (r *Subscriptions) ResetTimer() {
 	now := r.clock.Now()
 	var next time.Time
 	var expired []*Subscription
-	for _, forPeer := range r.peers {
-		for _, s := range forPeer {
+	for forPeer := range r.peers.Values() {
+		for s := range forPeer.Values() {
 			s.mu.Lock()
 			if s.isReading {
 				s.mu.Unlock()
@@ -338,7 +352,7 @@ func (r *Subscriptions) ResetTimer() {
 		r.timer = nil
 	}
 	if !next.IsZero() {
-		r.timer = r.clock.AfterFunc(next.Sub(now), r.ResetTimer)
+		r.timer = r.clock.AfterFunc(next.Sub(now), r.resetTimer)
 	}
 	r.mu.Unlock()
 	for _, s := range expired {
@@ -346,26 +360,23 @@ func (r *Subscriptions) ResetTimer() {
 	}
 }
 
-// Subscription is a subscription with a peer. A plain one is the Matter
-// subscription the peer granted — matter.js PeerSubscription
-// (PeerSubscription.ts:15-54) over ClientSubscription
-// (ClientSubscription.ts:19-101); a sustained one keeps re-establishing
-// its underlying subscription ([SubscribeRequest.Sustain]).
+// Subscription is a subscription with a peer: a plain one is the Matter
+// subscription the peer granted, a sustained one establishes another
+// whenever its underlying one is lost ([SubscribeRequest.Sustain]).
 type Subscription struct {
 	reg     *Subscriptions
 	peer    exchange.PeerAddress
 	request SubscribeRequest
 	log     *slog.Logger
 
-	// ctx is the subscription's abort (ClientSubscription.ts:41-44): Close
-	// cancels it.
+	// ctx ends the subscription's work: Close cancels it.
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
-	// closed is the registry's callback (CI:1058, :1101).
+	// closed takes the subscription out of the registry.
 	closed func()
 
-	// mu guards isClosed.
+	// mu guards the fields from id to reportsStarted.
 	mu                  sync.Mutex
 	id                  uint32
 	maxInterval         uint16
@@ -373,13 +384,12 @@ type Subscription struct {
 	isReading           bool
 	timeoutAt           time.Time
 	isClosed            bool
-	// compactPriming is PeerSubscription's #compactPriming
-	// (PeerSubscription.ts:20, :30, :40 at effbe2151): the subscribe
-	// request is estimated to prime with little data ([primesCompactly]),
-	// standing in for the request that would replace the subscription.
+	// compactPriming: the first report of the subscribe request is expected
+	// to be small ([primesCompactly]), so replacing the subscription costs
+	// little.
 	compactPriming bool
-	// reportsStarted is #reportsStarted (:21): the reports the peer
-	// started sending on the subscription.
+	// reportsStarted counts the reports the peer began to send on the
+	// subscription.
 	reportsStarted int
 
 	// sustained is the state of a sustained subscription, nil for a
@@ -387,9 +397,7 @@ type Subscription struct {
 	sustained *sustainedState
 }
 
-// NoSubscription is the id of a subscription the peer has not granted
-// yet — ClientSubscription.NO_SUBSCRIPTION (ClientSubscription.ts:34,
-// :104).
+// NoSubscription is the id of a subscription the peer has not granted yet.
 const NoSubscription = ^uint32(0)
 
 // ID is the subscription id; [NoSubscription] for a sustained subscription
@@ -404,8 +412,7 @@ func (s *Subscription) ID() uint32 {
 func (s *Subscription) Peer() exchange.PeerAddress { return s.peer }
 
 // MaxInterval is the maximum interval the peer granted; for a sustained
-// subscription the underlying one's, one hour without one
-// (SustainedSubscription.ts:426-428).
+// subscription the underlying one's, one hour without one.
 func (s *Subscription) MaxInterval() time.Duration {
 	if s.sustained != nil {
 		if inner := s.sustained.current(); inner != nil {
@@ -421,13 +428,13 @@ func (s *Subscription) MaxInterval() time.Duration {
 // Done is closed once the subscription closed and its Closed callback ran.
 func (s *Subscription) Done() <-chan struct{} { return s.done }
 
-// timeout is the liveness timeout: the maximum interval plus twice the
-// maximum peer response time (PeerSubscription.ts:43-45).
+// timeout is how long the peer may be silent: the maximum interval it
+// granted, and twice the time its answers may take.
 func (s *Subscription) timeout() time.Duration {
 	return time.Duration(s.maxInterval)*time.Second + 2*s.maxPeerResponseTime
 }
 
-// timedOut closes a subscription past its deadline (PeerSubscription.ts:47-58).
+// timedOut closes a subscription past its deadline.
 func (s *Subscription) timedOut() {
 	s.log.Info("matter.controller.interaction.subscription_timed_out",
 		slog.Uint64("subscription_id", uint64(s.ID())), slog.Int("fabric_index", int(s.peer.FabricIndex)),
@@ -435,11 +442,9 @@ func (s *Subscription) timedOut() {
 	s.Close()
 }
 
-// nextReportNumber counts a report the peer started sending on the
-// subscription and returns the number to pass to
-// [Subscription.reportInterrupted] for it. Mirrors matter.js
-// PeerSubscription.nextReportNumber (PeerSubscription.ts:60-66 at
-// effbe2151).
+// nextReportNumber counts a report the peer began to send on the
+// subscription. [Subscription.reportInterrupted] takes the number to tell
+// whether a newer one has begun since.
 func (s *Subscription) nextReportNumber() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -447,18 +452,17 @@ func (s *Subscription) nextReportNumber() int {
 	return s.reportsStarted
 }
 
-// reportInterrupted decides whether the subscription is lost because
-// report number n ([Subscription.nextReportNumber]) did not complete, and
-// closes it if so — so its owner replaces it before its timeout, as a
-// sustained subscription does, and the peer's late chunks are refused. An
-// unacknowledged status to a chunk with more to follow closes it, as does
-// a continuation chunk the peer never sent, whatever the priming; an
-// unacknowledged status to a final report closes it only when its priming
-// is compact; a subscription that is closed, or on which a newer report
-// started, is kept as it is. The loss of a missing chunk logs its own line
-// (subscription_lost_report_chunk_missing). Mirrors matter.js
-// PeerSubscription.reportInterrupted (PeerSubscription.ts:68-126 at
-// effbe2151, the table :80-87, the log :115-123).
+// reportInterrupted closes the subscription when report number n
+// ([Subscription.nextReportNumber]), which broke off, took it along: its
+// owner then replaces it before its timeout, and the peer's late chunks are
+// refused. It is lost when the report's middle is missing — a chunk that
+// never came, or an unacknowledged status to a chunk with more to follow. An
+// unacknowledged status to the last chunk leaves only the peer in doubt; the
+// subscription is then replaced where that is cheap, with a compact priming.
+// A closed subscription, and one with a newer report under way, stay as they
+// are. The table is matter.js's
+// (packages/protocol/src/action/client/subscription/PeerSubscription.ts:68-126
+// at effbe2151).
 func (s *Subscription) reportInterrupted(n int, interruption reportInterruption) {
 	s.mu.Lock()
 	ignore := s.isClosed || n != s.reportsStarted
@@ -492,10 +496,8 @@ func (s *Subscription) isClosedNow() bool {
 
 // Close closes the subscription: its work is aborted, it leaves the
 // registry and the request's Closed callback runs — after a sustained
-// subscription's loop ended. The peer is told nothing
-// (ClientRequest.ts:60-61): it learns from the InvalidSubscription its
-// next report gets. Mirrors ClientSubscription.close
-// (ClientSubscription.ts:65-97). It is idempotent.
+// subscription's loop ended. The peer is told nothing: it learns from the
+// InvalidSubscription its next report gets. It is idempotent.
 //
 //nolint:contextcheck // the callbacks get the handler base, not a caller's ctx (concept v15 §D, A6)
 func (s *Subscription) Close() {
@@ -517,7 +519,6 @@ func (s *Subscription) Close() {
 		close(s.done)
 	}
 	if s.sustained != nil {
-		// A sustained subscription's worker ends first (:81-87).
 		go func() {
 			<-s.sustained.finished
 			finish()
@@ -531,6 +532,6 @@ func (s *Subscription) Close() {
 func (r *Subscriptions) newSubscription(peer exchange.PeerAddress, req SubscribeRequest, log *slog.Logger) *Subscription {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Subscription{reg: r, peer: peer, request: req, log: log, ctx: ctx, cancel: cancel, done: make(chan struct{}), id: NoSubscription}
-	s.closed = func() { r.Delete(s) }
+	s.closed = func() { r.remove(s) }
 	return s
 }

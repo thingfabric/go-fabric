@@ -18,10 +18,11 @@ bdx/session_test.go	134d3706bd46	ported test	matter.js	packages/protocol/test/bd
 bdx/sink.go	9b51f66bfea3	own	-	-	whole	-
 bdx/sink_lock_internal_test.go	9f76946bc422	own	-	-	whole	-
 binding/doc.go	4092dda53997	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
+binding/entries.go	f0461cf276ee	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
 binding/helpers_test.go	d7f0b16b6b13	own	-	-	whole	-
-binding/manager.go	fd7de38357a1	parallel structure	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
+binding/manager.go	e388def0dc05	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	passages	-
 binding/reason.go	29fb73efad62	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
-binding/resolve.go	c2fe2ba964de	parallel structure	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
+binding/resolve.go	389e43238d18	parallel structure	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	whole	-
 ble/bluez/bus_linux.go	226600a6b155	own	-	-	whole	-
 ble/bluez/bus_linux_test.go	b1cbd749904e	own	-	-	whole	-
 ble/bluez/central_linux.go	a675f7d1f56e	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleClient.ts	whole	-
@@ -375,7 +376,7 @@ client/interaction/report_interruption_parity_matterjs_test.go	f1a5f02ab6ce	port
 client/interaction/server.go	3d4d356705b6	mirrors behaviour	matter.js	packages/node/src/node/server/InteractionServer.ts	whole	-
 client/interaction/server_large_message_parity_matterjs_test.go	becefb0632f1	mirrors behaviour	matter.js	packages/protocol/test/action/InvokeLargeMessageTest.ts	passages	-
 client/interaction/subscribe.go	41b05cc6546c	parallel structure	matter.js	packages/protocol/src/action/request/Subscribe.ts	whole	-
-client/interaction/subscriptions.go	2b1fd826e01f	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	whole	-
+client/interaction/subscriptions.go	2c98aa6df112	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	passages	-
 client/interaction/sustained.go	9727bbf0b50f	mirrors behaviour	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	whole	-
 client/interaction/tracing.go	b57ca29e47b6	own	-	-	whole	-
 client/interaction/write.go	fd8023274b30	parallel structure	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
@@ -384,9 +385,11 @@ client/interaction/write_value_internal_test.go	681759cf4901	own	-	-	whole	-
 client/jcm/doc.go	be591047ce27	mirrors behaviour	-	-	whole	-
 client/jcm/trust.go	ddcb578fa115	mirrors behaviour	connectedhomeip	src/credentials/jcm/TrustVerification.cpp	whole	-
 client/jcm/vendorid.go	e86bdb21f713	mirrors behaviour	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.cpp	whole	-
+client/peer/attempt.go	8d969ab206bd	parallel structure	matter.js	packages/protocol/src/peer/PeerConnection.ts	passages	-
 client/peer/busy_proven_test.go	7c4386d375d3	own	-	-	whole	-
+client/peer/candidates.go	7436f8386df6	own	-	-	whole	-
 client/peer/connect_after_disconnect_by_design_test.go	41f955e12c14	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerSet.ts	passages	-
-client/peer/connection.go	ccbbf7efc121	parallel structure	matter.js	packages/protocol/src/peer/PeerConnection.ts	whole	-
+client/peer/connection.go	22c5e138455d	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerConnection.ts	passages	-
 client/peer/descriptor.go	e6fd92ff8c8b	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerDescriptor.ts	whole	-
 client/peer/descriptor_c5_a6_test.go	77aee53da2d5	own	-	-	whole	-
 client/peer/doc.go	7c594bb8c5cf	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerSet.ts	whole	-
@@ -396,13 +399,15 @@ client/peer/hint.go	007e2f397c75	own	-	-	whole	-
 client/peer/initial_contact.go	91ffeeef8fb3	parallel structure	matter.js	packages/protocol/src/peer/InitialContactSchedule.ts	whole	-
 client/peer/monitor.go	db86708da1ab	parallel structure	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	whole	-
 client/peer/monitor_test.go	7c0229b48f5b	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerAddressMonitor.ts	whole	-
-client/peer/network.go	3b5987d433e7	parallel structure	matter.js	packages/protocol/src/peer/NetworkProfile.ts	whole	-
+client/peer/network.go	89e937f8d723	parallel structure	matter.js	packages/protocol/src/peer/NetworkProfile.ts	passages	-
 client/peer/observer.go	22630cdb697a	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerSet.ts	whole	-
 client/peer/parity_matterjs_test.go	0891c60fa527	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerTimingParameters.ts	passages	-
 client/peer/peer.go	7dfdb16f7501	mirrors behaviour	matter.js	packages/protocol/src/peer/Peer.ts	whole	-
 client/peer/probe.go	d092dfc0fcda	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	whole	-
 client/peer/probe_c5_a6_test.go	927e0afb4d34	own	-	-	whole	-
 client/peer/reboot_armer.go	02c8976effd4	parallel structure	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts	whole	-
+client/peer/retention.go	0600a96ac56b	own	-	-	whole	-
+client/peer/schedule.go	72b1abbc17ce	parallel structure	matter.js	packages/protocol/src/peer/PeerConnection.ts	passages	-
 client/peer/semaphore.go	ff7c5f769e4a	parallel structure	matter.js	packages/general/src/util/Semaphore.ts	whole	-
 client/peer/set.go	996fe9096594	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerSet.ts	whole	-
 client/peer/sigma1_refresh_parity_matterjs_test.go	3db469054865	ported test	matter.js	packages/node/test/node/ClientConnectivityTest.ts	passages	-

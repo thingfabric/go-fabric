@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package peer
 
@@ -46,26 +46,29 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 	if c == nil {
 		return 0
 	}
+	usable := make([]discovery.Address, 0, len(addrs))
+	for _, ap := range addrs {
+		ip := ap.Addr().Unmap()
+		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
+			continue
+		}
+		usable = append(usable, discovery.Address{IP: named(ip), Port: ap.Port()})
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ctx.Err() != nil || c.session != nil {
 		return 0
 	}
 	n, over := 0, 0
-	for _, ap := range addrs {
-		ip := ap.Addr().Unmap()
-		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
+	for _, a := range usable {
+		if c.candidates.at(a.AddrPort()).hint != hintNone || c.candidates.inUse(a.AddrPort()) {
 			continue
 		}
-		a := discovery.Address{IP: ip, Port: ap.Port()}
-		if _, seen := c.hinted[a.AddrPort()]; seen || c.queuedLocked(a) {
-			continue
-		}
-		if len(c.hinted) >= MaxHintedAddresses {
+		if c.candidates.hinted() >= MaxHintedAddresses {
 			over++
 			continue
 		}
-		c.hinted[a.AddrPort()] = hintActive
+		c.candidates.note(a.AddrPort(), func(k *candidate) { k.hint = hintActive })
 		for _, v := range c.expand(a) {
 			c.pendingAddLocked(v)
 		}
@@ -152,8 +155,10 @@ func unicastDestination(ip netip.Addr) bool {
 type hintState uint8
 
 const (
+	// hintNone: not hinted.
+	hintNone hintState = iota
 	// hintActive: hinted, and not advertised by discovery.
-	hintActive hintState = iota + 1
+	hintActive
 	// hintDiscovered: hinted, then advertised: a discovered address now;
 	// kept so a later hint passes it over.
 	hintDiscovered
@@ -162,7 +167,7 @@ const (
 // hintedLocked reports whether a is a hinted address discovery has not
 // advertised (HintAddresses).
 func (c *connection) hintedLocked(a discovery.Address) bool {
-	return c.hinted[a.AddrPort()] == hintActive
+	return c.candidates.at(a.AddrPort()).hint == hintActive
 }
 
 // hintBesideLocked reports whether the next pending address starts
@@ -174,16 +179,16 @@ func (c *connection) hintedLocked(a discovery.Address) bool {
 // One discovered address starts this way, as one starts beside the anchor
 // (anchorBesideLocked); the addresses after it keep the stagger.
 func (c *connection) hintBesideLocked() bool {
-	if c.hintBesideUsed || len(c.attempts) == 0 {
+	if c.hintBesideUsed || c.candidates.attempts.Len() == 0 {
 		return false
 	}
-	for _, att := range c.attempts {
+	for att := range c.candidates.attempts.Values() {
 		if !c.hintedLocked(att.addr) {
 			return false
 		}
 	}
-	for _, x := range c.pending {
-		if !c.hintedLocked(x.addr) {
+	for a := range c.candidates.queue.Values() {
+		if !c.hintedLocked(a) {
 			return true
 		}
 	}

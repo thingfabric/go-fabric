@@ -414,15 +414,6 @@
     "occurrences": 4
   },
   {
-    "file": "client/peer/connection.go",
-    "line": 1780,
-    "citation": "PeerConnection.ts:742-765",
-    "resolved": "packages/protocol/src/peer/PeerConnection.ts",
-    "identifier": "handleConnectionError",
-    "nearest": 724,
-    "occurrences": 2
-  },
-  {
     "file": "client/peer/observer.go",
     "line": 89,
     "citation": "Peer.ts:190-195",

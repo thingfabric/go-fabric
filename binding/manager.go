@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"slices"
 	"sync"
 
@@ -18,11 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
-// Kind is what a binding entry resolved to — matter.js BindingResolution's
-// `kind` (BindingManager.ts:25-28).
+// Kind is what a binding entry resolved to.
 type Kind uint8
 
 // Kinds.
@@ -35,7 +32,7 @@ const (
 	KindServer
 )
 
-// String is matter.js's kind name.
+// String is the kind's name in the logs: client, group or server.
 func (k Kind) String() string {
 	switch k {
 	case KindClient:
@@ -49,10 +46,11 @@ func (k Kind) String() string {
 	}
 }
 
-// Resolution is a binding entry resolved into the peer it directs —
-// matter.js BindingResolution (BindingManager.ts:25-28). Where matter.js
-// hands over a materialised endpoint carrying the declared client
-// behaviors, a Resolution names the target endpoint and the clients.
+// Resolution is a binding entry resolved into the peer it directs, with the
+// target endpoint and the clients to use on it. matter.js hands over an
+// endpoint object that has the client behaviors on it instead
+// (packages/node/src/behaviors/binding/BindingManager.ts:25-28 at
+// effbe2151).
 type Resolution struct {
 	Kind Kind
 	// Entry is the binding entry.
@@ -65,20 +63,17 @@ type Resolution struct {
 	// session (KindClient).
 	Interaction *interaction.Interaction
 	// Endpoint is the target endpoint: the bound node's (KindClient), ours
-	// (KindServer), or — as matter.js materialises a group's endpoint under
-	// the source endpoint's number (BindingManager.ts:455 at effbe2151) — the source
-	// endpoint (KindGroup).
+	// (KindServer), or the source endpoint (KindGroup): a group has none of
+	// its own.
 	Endpoint datatype.EndpointNumber
 	// Group sends to the bound group (KindGroup).
 	Group GroupTarget
 	// Clients are the source endpoint's declared client clusters the entry
-	// directs, bindable ones only — what matter.js installs on the
-	// resolution's endpoint (BindingManager.ts:323, :456, :563-567).
+	// directs, without those no binding ever directs.
 	Clients []datatype.ClusterID
 }
 
-// Peers is where the manager takes the peer of a node entry from —
-// matter.js `node.peers.forAddress` (BindingManager.ts:317);
+// Peers is where the manager takes the peer of a node entry from;
 // client/peer.Set satisfies it. A Peers that also reports whether it holds
 // a peer (`Has(exchange.PeerAddress) bool`, as client/peer.Set does) lets
 // the manager release the peers it created once no entry names their node
@@ -93,19 +88,15 @@ type peerSet interface {
 	Has(addr exchange.PeerAddress) bool
 }
 
-// GroupTarget sends to one group — the IM face of a group peer, matter.js
-// ClientGroupInteraction (packages/node/src/node/client/
-// ClientGroupInteraction.ts:33-81): invoke only, group-addressed, no
-// answer. The group sender of package groups provides it. req names the
+// GroupTarget sends to one group: commands only, group-addressed, and
+// nobody answers. The group sender of package groups provides it. req names the
 // cluster and the command (a generated <Command>Request or a
 // [spec.CustomRequest]); a group path carries no endpoint.
 type GroupTarget interface {
 	Invoke(ctx context.Context, req spec.RequestPayload) error
 }
 
-// GroupSender gives the [GroupTarget] of a fabric's group — matter.js's
-// group peer `peers.forAddress({fabricIndex, NodeId.fromGroupId(group)})`
-// (BindingManager.ts:442-445).
+// GroupSender gives the [GroupTarget] of a fabric's group.
 type GroupSender interface {
 	Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (GroupTarget, error)
 }
@@ -123,20 +114,16 @@ func (f GroupSenderFunc) Sender(ctx context.Context, fabricIndex datatype.Fabric
 // and the fabrics' group keys.
 type Topology interface {
 	// NodeID is our node id on the fabric; false when the fabric is not
-	// ours — matter.js `fabrics.has` / `fabrics.for(index).nodeId`
-	// (BindingManager.ts:260, :629-634).
+	// ours.
 	NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool)
-	// HasEndpoint reports whether the endpoint exists (BindingManager.ts:268).
+	// HasEndpoint reports whether the endpoint exists.
 	HasEndpoint(endpoint datatype.EndpointNumber) bool
-	// HasServer reports whether the endpoint serves the cluster
-	// (#endpointHasClusterServer, BindingManager.ts:534-538).
+	// HasServer reports whether the endpoint serves the cluster.
 	HasServer(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool
-	// ClientClusters are the endpoint's declared client clusters — its
-	// type's clientClusters (BindingManager.ts:550).
+	// ClientClusters are the endpoint's declared client clusters.
 	ClientClusters(endpoint datatype.EndpointNumber) []datatype.ClusterID
 	// HasGroupKey reports whether the fabric has a key for the group: a
-	// mapping of the group to a key set, and the key set itself
-	// (#holdsGroupKey, BindingManager.ts:466-474).
+	// mapping of the group to a key set, and the key set itself.
 	HasGroupKey(fabricIndex datatype.FabricIndex, groupID datatype.GroupID) bool
 }
 
@@ -159,39 +146,19 @@ type Config struct {
 // ErrNoTopology is [New] without a Topology.
 var ErrNoTopology = errors.New("binding: a Manager needs a Topology")
 
-// item is one registered entry — matter.js QueueItem
-// (BindingManager.ts:23). Its address is its identity
-// (#isRegisteredGroup compares items, :527-532); seq orders a wake.
-type item struct {
-	source datatype.EndpointNumber
-	entry  bindingdef.TargetStruct
-	key    string
-	seq    uint64
-}
-
-// pendingEntry is a client entry waiting for its peer's session; its
-// address identifies it (BindingManager.ts:30, :607-610). peer is the
-// peer it waits for.
-type pendingEntry struct {
+// sessionWait is a client entry's wait for its peer's session. Its address
+// identifies it: a session that comes for a wait that was replaced
+// establishes nothing.
+type sessionWait struct {
 	cancel func()
 	peer   *peer.Peer
 }
 
-// record is the tracking of one source endpoint — matter.js ServerRecord
-// (BindingManager.ts:34-44). Its `groups` map, every registered group
-// entry, is the manager's registered: matter.js keeps it at the time of
-// the call, not at the time of the resolution.
-type record struct {
-	pending map[string]*pendingEntry
-	// established iterates in the order the entries were established, as
-	// matter.js's Map does.
-	established ordered.Map[string, Resolution]
-	// dormant is what the next observer wakes up.
-	dormant map[string]*item
-}
-
-func (r *record) empty() bool {
-	return len(r.pending) == 0 && r.established.Len() == 0 && len(r.dormant) == 0
+// stop ends the wait; a nil wait has none.
+func (w *sessionWait) stop() {
+	if w != nil && w.cancel != nil {
+		w.cancel()
+	}
 }
 
 // createdPeer is a peer the manager created for a client entry. The
@@ -248,13 +215,6 @@ func (b *bindingPeriod) connect(link peerLink, p *peer.Peer) error {
 	return nil
 }
 
-// regKey identifies a registered group entry: its source endpoint and its
-// entry key.
-type regKey struct {
-	source datatype.EndpointNumber
-	key    string
-}
-
 // handler is one OnEstablished or OnRemoved registration.
 type handler struct{ fn func(Resolution) }
 
@@ -264,12 +224,14 @@ type attachment struct {
 	stop func()
 }
 
-// Manager resolves the entries of the node's Binding servers — matter.js
-// BindingManager (BindingManager.ts:46-693). Every change of its state
-// runs on one worker goroutine, in the order it was asked for, as
-// matter.js's single event loop orders it; the OnEstablished and
-// OnRemoved handlers run there too, so a handler that blocks delays the
-// manager's other work — long work belongs in a goroutine of its own.
+// Manager resolves the entries of the node's Binding servers. Entries are
+// resolved and forgotten on one worker goroutine, in the order that was
+// asked for; the OnEstablished and OnRemoved handlers run there too, so a
+// handler that blocks delays the manager's other work — long work belongs
+// in a goroutine of its own. It has the behaviour of matter.js's
+// BindingManager
+// (packages/node/src/behaviors/binding/BindingManager.ts:46-693 at
+// effbe2151).
 // It is safe for concurrent use.
 type Manager struct {
 	cfg  Config
@@ -285,8 +247,8 @@ type Manager struct {
 	// workerOnce starts the worker with the first queued work (startWorker).
 	workerOnce sync.Once
 
-	// mu guards the queue, the handlers, the attachments, the registered
-	// group entries and closed.
+	// mu guards the queue, the handlers, the attachments, the rechecks,
+	// closing and closed.
 	mu          sync.Mutex
 	queue       []func()
 	wake        chan struct{}
@@ -296,19 +258,16 @@ type Manager struct {
 	removed     []*handler
 	attached    map[datatype.EndpointNumber]attachment
 	rechecks    map[datatype.FabricIndex]bool
-	seq         uint64
-	// registered lets a resolution on the worker see what the callers did
-	// meanwhile. Register and Unregister change it when they are called, not
-	// when the worker gets there, and so does the disposal of a server. An
-	// entry whose group has no key yet is in it as well.
-	// Mirrors matter.js packages/node/src/behaviors/binding/BindingManager.ts
-	// ServerRecord.groups (:39-40, :119-141, :191-195) and #isRegisteredGroup
-	// (:528-532).
-	registered map[regKey]*item
 
-	// state is the worker's; stateMu lets Established read it.
+	// stateMu guards the tables below. The entries' states change on the
+	// worker only; the registered group entries of the table change where
+	// Register, Unregister, Attach and Detach are called, so a resolution
+	// under way on the worker sees an unregister or a disposal that came in
+	// meanwhile, as in matter.js
+	// (packages/node/src/behaviors/binding/BindingManager.ts:119-136,
+	// :191-195, :527-532 at effbe2151). It is taken inside mu.
 	stateMu sync.Mutex
-	records map[datatype.EndpointNumber]*record
+	table   table
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
 	// their binding periods (releaseUnbound).
@@ -325,7 +284,7 @@ func New(cfg Config) (*Manager, error) {
 	m := &Manager{
 		cfg: cfg, log: cfg.Logger, link: realLink{},
 		wake: make(chan struct{}, 1), attached: map[datatype.EndpointNumber]attachment{}, rechecks: map[datatype.FabricIndex]bool{},
-		registered: map[regKey]*item{}, records: map[datatype.EndpointNumber]*record{}, created: map[exchange.PeerAddress]*createdPeer{},
+		created: map[exchange.PeerAddress]*createdPeer{},
 	}
 	if m.log == nil {
 		m.log = slog.New(slog.DiscardHandler)
@@ -390,8 +349,8 @@ func (m *Manager) signal() {
 }
 
 // Attach makes the manager resolve the entries of the Binding server on
-// endpoint: every entry it holds now (BindingServer.ts:120-126) and every
-// entry a later write adds or removes (:127-157). A server already
+// endpoint: every entry it holds now and every entry a later write adds or
+// removes. A server already
 // attached to the endpoint is detached first ([Manager.Detach]);
 // attaching the same server again does nothing.
 func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding) {
@@ -409,8 +368,9 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 		return
 	}
 	stop := b.OnChange(func(_ context.Context, _ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
-		// BindingServer registers the added entries, then unregisters
-		// the removed ones (BindingManager.ts:136-148).
+		// The added ones first, as matter.js's server does
+		// (packages/node/src/behaviors/binding/BindingServer.ts:136-148 at
+		// effbe2151).
 		for _, e := range added {
 			m.Register(endpoint, e)
 		}
@@ -420,7 +380,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 	})
 	m.attached[endpoint] = attachment{b: b, stop: stop}
 	if had {
-		m.forgetRegisteredLocked(endpoint)
+		m.unregisterAll(endpoint)
 	}
 	m.mu.Unlock()
 	if had {
@@ -433,14 +393,12 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 }
 
 // Detach stops resolving the entries of endpoint's Binding server and
-// emits removed for each of its established bindings — matter.js
-// BindingManager.disposeServer (BindingManager.ts:191-228), which the
-// server's disposal calls.
+// emits removed for each of its established bindings.
 func (m *Manager) Detach(endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	a, had := m.attached[endpoint]
 	delete(m.attached, endpoint)
-	m.forgetRegisteredLocked(endpoint)
+	m.unregisterAll(endpoint)
 	m.mu.Unlock()
 	if had {
 		a.stop()
@@ -462,19 +420,15 @@ func (m *Manager) Attached() []datatype.EndpointNumber {
 }
 
 // Register resolves entry of the Binding server on sourceEndpoint in the
-// background — matter.js BindingManager.register (BindingManager.ts:
-// 119-129), which records a group entry as registered at once and
-// resolves it later. An entry already registered under its key is left
-// alone.
+// background. A group entry counts as registered from the call on. An entry
+// already registered under its key is left alone.
 func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
+	it := &item{source: sourceEndpoint, entry: entry, key: mattercore.BindingKey(entry)}
 	m.mu.Lock()
-	m.seq++
-	it := &item{source: sourceEndpoint, entry: entry, key: mattercore.BindingKey(entry), seq: m.seq}
 	if entry.Group != nil && entry.Node == nil && !m.closing {
-		k := regKey{source: sourceEndpoint, key: it.key}
-		if m.registered[k] == nil {
-			m.registered[k] = it
-		}
+		m.stateMu.Lock()
+		m.table.register(it)
+		m.stateMu.Unlock()
 	}
 	m.mu.Unlock()
 	m.post(func() {
@@ -485,54 +439,35 @@ func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry binding
 	})
 }
 
-// known reports whether an entry of key is tracked: pending, established
-// or dormant.
+// known reports whether an entry of key is in a state.
 func (m *Manager) known(source datatype.EndpointNumber, key string) bool {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
-	r := m.records[source]
-	if r == nil {
-		return false
-	}
-	_, p := r.pending[key]
-	e := r.established.Has(key)
-	_, d := r.dormant[key]
-	return p || e || d
+	return m.table.get(source, key).state != 0
 }
 
-// forgetRegisteredLocked drops the registered group entries of a source
-// endpoint. Called with mu held.
-func (m *Manager) forgetRegisteredLocked(source datatype.EndpointNumber) {
-	for k := range m.registered {
-		if k.source == source {
-			delete(m.registered, k)
-		}
-	}
+// unregisterAll forgets the registered group entries of a source endpoint.
+func (m *Manager) unregisterAll(source datatype.EndpointNumber) {
+	m.stateMu.Lock()
+	defer m.stateMu.Unlock()
+	m.table.unregisterAll(source)
 }
 
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
-// background, emitting removed when it was established — matter.js
-// BindingManager.unregister (BindingManager.ts:115-125).
+// background, emitting removed when it was established.
 func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindingdef.TargetStruct) {
 	key := mattercore.BindingKey(entry)
 	// The group entry is no longer registered from now on, also for a
-	// resolution under way (BindingManager.ts:131-136).
-	m.mu.Lock()
-	delete(m.registered, regKey{source: sourceEndpoint, key: key})
-	m.mu.Unlock()
-	m.post(func() {
-		if m.clearDormant(sourceEndpoint, key) || m.clearPending(sourceEndpoint, key, nil) {
-			return
-		}
-		m.dropEstablished(sourceEndpoint, key)
-	})
+	// resolution under way.
+	m.stateMu.Lock()
+	m.table.unregister(sourceEndpoint, key)
+	m.stateMu.Unlock()
+	m.post(func() { m.forget(sourceEndpoint, key) })
 }
 
 // OnEstablished registers fn to learn every binding established from now
-// on — matter.js BindingServer.events.established (BindingServer.ts:
-// 166-197) — and returns the function that removes it. Entries are
-// dormant while no handler is registered; the first one wakes them
-// (BindingManager.ts:375-422).
+// on, and returns the function that removes it. Entries are dormant while
+// no handler is registered; the first one wakes them.
 func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	if fn == nil {
 		return func() {}
@@ -543,8 +478,6 @@ func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	m.established = append(m.established, h)
 	m.mu.Unlock()
 	if first {
-		// The listener attached: the dormant entries resolve
-		// (BindingManager.ts:391-400, #wake :411-422).
 		m.post(m.wakeAll)
 	}
 	return func() {
@@ -555,9 +488,8 @@ func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 }
 
 // OnRemoved registers fn to learn every established binding that is
-// removed — matter.js BindingServer.events.removed (BindingServer.ts:
-// 199-212), also for every live binding on [Manager.Detach] and
-// [Manager.Close] — and returns the function that removes it.
+// removed, also those a [Manager.Detach] or [Manager.Close] ends, and
+// returns the function that removes it.
 func (m *Manager) OnRemoved(fn func(Resolution)) (stop func()) {
 	if fn == nil {
 		return func() {}
@@ -579,11 +511,12 @@ func (m *Manager) Established() []Resolution {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
 	var out []Resolution
-	for _, ep := range slices.Sorted(maps.Keys(m.records)) {
-		rec := m.records[ep]
-		for _, k := range slices.Sorted(rec.established.Keys()) {
-			res, _ := rec.established.Get(k)
-			out = append(out, res)
+	for _, endpoint := range slices.Sorted(m.table.sources.Keys()) {
+		s, _ := m.table.sources.Get(endpoint)
+		for _, key := range slices.Sorted(s.entries.Keys()) {
+			if e, _ := s.entries.Get(key); e.state == established {
+				out = append(out, *e.res)
+			}
 		}
 	}
 	return out
@@ -592,7 +525,7 @@ func (m *Manager) Established() []Resolution {
 // GroupKeysChanged tells the manager that a fabric's group key map or key
 // sets changed: the group entries of the fabric that now hold a key
 // resolve. Calls coalesce into one recheck, run after the change is
-// complete — matter.js #scheduleGroupRecheck (BindingManager.ts:497-504).
+// complete.
 func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	if m.closing || m.rechecks[fabricIndex] {
@@ -610,11 +543,9 @@ func (m *Manager) GroupKeysChanged(fabricIndex datatype.FabricIndex) {
 }
 
 // Close detaches every Binding server, emitting removed for each
-// established binding (BindingManager.disposeServer, BindingManager.ts:191-228, as on the
-// node's shutdown — BindingServer.ts:52), stops the worker and the
-// background connections, and waits for them. Work asked for before Close
-// runs first; work asked for after it is dropped. Idempotent; not to be
-// called from a handler.
+// established binding, stops the worker and the background connections, and
+// waits for them. Work asked for before Close runs first; work asked for
+// after it is dropped. Idempotent; not to be called from a handler.
 func (m *Manager) Close() {
 	m.mu.Lock()
 	if m.closing {
@@ -628,13 +559,15 @@ func (m *Manager) Close() {
 	// The disposal is the last work: post refuses everything from here on.
 	m.queue = append(m.queue, func() {
 		m.stateMu.Lock()
-		eps := slices.Sorted(maps.Keys(m.records))
+		eps := slices.Sorted(m.table.sources.Keys())
 		m.stateMu.Unlock()
 		for _, ep := range eps {
 			m.disposeServer(ep)
 		}
+		m.stateMu.Lock()
+		m.table.sources.Clear()
+		m.stateMu.Unlock()
 		m.mu.Lock()
-		clear(m.registered)
 		m.closed = true
 		m.mu.Unlock()
 		m.cancel()

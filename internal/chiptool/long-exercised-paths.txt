@@ -163,6 +163,7 @@ internal/facadeseam/
 internal/hostcall/
 internal/idvalue/
 internal/inflight/
+internal/interactionseam/
 internal/metriclabel/
 internal/moved/
 internal/nodeseam/

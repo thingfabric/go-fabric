@@ -472,13 +472,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/action/client/subscription/ClientSubscriptions.ts",
     "windows": "d46188db3389948636f976711ed30de60b6a3ddc8c1eea483cec54af5ed7f7bf0e6e3d6ef2fe0f951e38d670e8b740a42d844264"
-   },
-   {
-    "hash": "abb6490a1f1ffa6b",
-    "words": 20,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "84f6cdc35603b50306905bf2ca960713ca5c3df2cef1c49490d56e4022a66ff0dd0bd10ce806b3f622437dc5"
    }
   ],
   "client/interaction/write_chunk.go": [
@@ -516,29 +509,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "windows": "f19ed8e66de9f4574ef4b181eaf06de62db5e7fe3740d351aec57d2a3335c4c18875a07a8f165a5498a6541ff4f593dbb2911ccfdec10890a1dd2448247cb623e7a9bc34d1e8126ea925ff7a6f5824def622ee0b24ad84b4c63ecba923a707af1de8753622604be91109e79be06bf9affb7a14c7"
-   }
-  ],
-  "client/peer/connection.go": [
-   {
-    "hash": "e0ec8c81e6ac6532",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "7a2c5966c6ad8eb3"
-   },
-   {
-    "hash": "9450394fa8615aee",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "d130ad7be8dbb6b8"
-   },
-   {
-    "hash": "356202db39c873cf",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "96439cf8d0cc0518433c2058c3023caae06e902f04aa5f925aa08409"
    }
   ],
   "client/peer/descriptor.go": [
@@ -596,15 +566,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/peer/PeerAddressMonitor.ts",
     "windows": "302fe84d523c27cbb4ad9a1c"
-   }
-  ],
-  "client/peer/network.go": [
-   {
-    "hash": "ef5ecd74014d5ad5",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/NetworkProfile.ts",
-    "windows": "ef5ecd74"
    }
   ],
   "client/peer/transport.go": [
@@ -3993,43 +3954,6 @@
     "windows": "1237032726b06d046725c7ba"
    }
   ],
-  "client/interaction/subscriptions.go": [
-   {
-    "hash": "68326614ce57ef52",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "68326614"
-   },
-   {
-    "hash": "75d6f80c9cdf3bf9",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "c59f726df42911d8ce383074"
-   },
-   {
-    "hash": "6123dba4c9a69660",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "933fbcae1d91e254"
-   },
-   {
-    "hash": "36811cad80e878b7",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "99f7c7bb98e25a2486a69437"
-   },
-   {
-    "hash": "5794b3f95f47eb66",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/action/client/subscription/PeerSubscription.ts",
-    "windows": "fbe2cc8c69b99ede"
-   }
-  ],
   "client/interaction/sustained.go": [
    {
     "hash": "0ab19adba6c1dff3",
@@ -4090,29 +4014,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "windows": "4b902a1185e604e2"
-   }
-  ],
-  "client/peer/connection.go": [
-   {
-    "hash": "05fdedec2bcfe65f",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/src/node/client/ClientNodeInteraction.ts",
-    "windows": "05fdedec"
-   },
-   {
-    "hash": "b423b8de45f45518",
-    "words": 7,
-    "source": "matterjs-server",
-    "file": "packages/ws-controller/test/EndpointEventOrderTest.ts",
-    "windows": "b423b8de"
-   },
-   {
-    "hash": "9d0beeece045f93f",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/test/peer/PeerConnectionFallbackRetirementTest.ts",
-    "windows": "bbb8bb04d538259b"
    }
   ],
   "client/peer/descriptor.go": [
@@ -6771,36 +6672,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "windows": "5900abc15dab5150bad16baaf8bd746ec00f94918862f12287c1b012f59739bfe40f6aaf41046f32b711f949661c7592569a9bd253f1e287"
-   }
-  ],
-  "client/peer/connection.go": [
-   {
-    "hash": "20a6f5cf55f1a63a",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "b8939d2753fb8cde1d6d01c1395981db"
-   },
-   {
-    "hash": "ebb1eef942d800a5",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "ebb1eef9"
-   },
-   {
-    "hash": "85215860285c02eb",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "3d959fda91da520e1556c97f1d954f8bf983edcaa9fa4110"
-   },
-   {
-    "hash": "56c3e9911a5281bc",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "56c3e991"
    }
   ],
   "client/peer/initial_contact.go": [

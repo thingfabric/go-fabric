@@ -64,11 +64,9 @@ func TestClientTuningParity(t *testing.T) {
 	})
 	t.Run("custom profiles propagate to NetworkProfiles", func(t *testing.T) {
 		t.Parallel()
-		one, three, hundred := 1, 3, 100
-		five := 5 * time.Second
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
-			Conservative: &peer.PartialLimits{Connect: &peer.PartialConcreteLimits{Exchanges: &one, Timeout: &five}},
-			Fast:         &peer.PartialLimits{PartialConcreteLimits: peer.PartialConcreteLimits{Exchanges: &hundred}, Connect: &peer.PartialConcreteLimits{Exchanges: &three}},
+			Conservative: peer.ProfileOverride{Connect: peer.LimitsOverride{Exchanges: peer.To(1), Timeout: peer.To(5 * time.Second)}},
+			Fast:         peer.ProfileOverride{LimitsOverride: peer.LimitsOverride{Exchanges: peer.To(100)}, Connect: peer.LimitsOverride{Exchanges: peer.To(3)}},
 		}}})
 		profiles := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Networks()
 		conservative, _ := profiles.Get(peer.NetworkConservative)
@@ -85,10 +83,9 @@ func TestClientTuningParity(t *testing.T) {
 	})
 	t.Run("a configured bdxAdditionalMrpDelay propagates to NetworkProfiles", func(t *testing.T) {
 		t.Parallel()
-		three, two := 3*time.Second, 2*time.Second
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
-			Thread: &peer.PartialLimits{BDXAdditionalMrpDelay: &three},
-			WiFi:   &peer.PartialLimits{BDXAdditionalMrpDelay: &two},
+			Thread: peer.ProfileOverride{BDXAdditionalMrpDelay: peer.To(3 * time.Second)},
+			WiFi:   peer.ProfileOverride{BDXAdditionalMrpDelay: peer.To(2 * time.Second)},
 		}}})
 		profiles := fabrictestseam.ControllerOf(cp.pair.Controller).Peers().Networks()
 		thread, _ := profiles.Get(peer.NetworkThread)
@@ -106,9 +103,7 @@ func TestClientTuningParity(t *testing.T) {
 	})
 	t.Run("connect concurrency 1 serializes peer connections", func(t *testing.T) {
 		t.Parallel()
-		one := 1
-		five := 5 * time.Second
-		limit := &peer.PartialLimits{Connect: &peer.PartialConcreteLimits{Exchanges: &one, Timeout: &five}}
+		limit := peer.ProfileOverride{Connect: peer.LimitsOverride{Exchanges: peer.To(1), Timeout: peer.To(5 * time.Second)}}
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Networks: &peer.ProfilesConfig{
 			Fast: limit, Conservative: limit, Thread: limit,
 		}}})
