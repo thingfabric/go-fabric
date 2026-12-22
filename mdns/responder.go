@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/netwatch"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // Responder is the production [Advertiser]: the module's own mDNS
@@ -88,10 +89,11 @@ type Responder struct {
 	// log is the responder's logger, set by [Responder.SetLogger].
 	log atomic.Pointer[slog.Logger]
 	// observers are the [Responder.OnObserve] callbacks (an event is built
-	// only while one listens), and observed the events of the current
-	// critical section, emitted by [Responder.unlock] once mu is released.
+	// only while one listens), and observed the events that wait for them;
+	// telling holds one call of tellObserved while there are any.
 	observers observe.Listeners[ResponderEvent]
 	observed  []ResponderEvent
+	telling   outbox.Queue
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
 	// random, when set, replaces the schedule's jitter source (tests).

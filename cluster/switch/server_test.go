@@ -296,3 +296,26 @@ func TestConcurrentInputs(t *testing.T) {
 		t.Fatalf("reported %v, current %d, raw %d", v, s.CurrentPosition(), s.RawPosition())
 	}
 }
+
+// TestAPanickingEmitterLeavesTheRest: the panic reaches the input's caller;
+// what the input still had to tell goes out with the next one, in order.
+func TestAPanickingEmitterLeavesTheRest(t *testing.T) {
+	t.Parallel()
+	d := newDevice(t, swdef.FeatureLatchingSwitch)
+	events := d.catch()
+	events.during, events.actor = cur(0, 1), func() { panic("listener") }
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach the caller")
+			}
+		}()
+		d.set(1)
+	}()
+	d.set(0)
+	first := slices.Clone(events.events)
+	if n := len(first); n == 0 || !slices.Contains(first, latched(1)) || !slices.Contains(first, latched(0)) ||
+		slices.Index(first, latched(1)) > slices.Index(first, latched(0)) {
+		t.Fatalf("events %q, want both latches in order", first)
+	}
+}

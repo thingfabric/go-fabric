@@ -117,7 +117,7 @@ func (w *watch) discovered(nm *Name) {
 // tell puts a call of fn in the outbox; it is dropped when the watch has
 // stopped by the time it is due.
 func (w *watch) tell(st NameState) {
-	w.n.send(func() {
+	w.n.outbox.Add(func() {
 		if !w.hasStopped() {
 			w.fn(st)
 		}

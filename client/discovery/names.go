@@ -19,6 +19,7 @@ import (
 	"time"
 
 	fabricclock "thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -182,8 +183,9 @@ type Names struct {
 	cancel context.CancelFunc
 
 	// workers counts the reader, the AddressChanges goroutines of every
-	// service and the resolutions of their statuses; Close waits for them.
-	// Added to in a turn only, the reader before the cache is shared.
+	// service, the resolutions of their statuses and a delivery taken over
+	// from a callback that panicked; Close waits for them. Added to with mu
+	// held and the cache open, the reader before the cache is shared.
 	workers sync.WaitGroup
 
 	// done is closed when the cache has closed; what waits on the cache
@@ -194,19 +196,18 @@ type Names struct {
 	// [Name], [Service] with its [Status], [Solicitor], [Scanner], watch,
 	// browse and resolution built on it, which change together in one turn
 	// ([Names.turn]). It is held for no send, no callback and no wait. Only
-	// a search's delivery queue has a lock taken inside it.
+	// the outbox and a search's delivery queue have a lock taken inside it.
 	mu     sync.Mutex
 	closed bool
-	// reactions and followUps are what the turn in progress has yet to do
+	// reactions and changed, the services that have yet to tell their
+	// observers, are what the turn in progress has still to do
 	// ([Names.settle]); between turns they are empty.
 	reactions []recordReaction
-	followUps []followUp
+	changed   []*Service
 	// outbox is what the turns have to hand to the outside — query packets
-	// and watch callbacks — in the order they decided it; delivering is
-	// open while a goroutine hands it out.
-	outbox     []func()
-	delivering chan struct{}
-	timers     map[*timer]struct{}
+	// and watch callbacks — in the order they decided it.
+	outbox outbox.Queue
+	timers map[*timer]struct{}
 
 	names     *omap[string, *Name]
 	stagedIPs *omap[string, []stagedIP]
@@ -319,7 +320,7 @@ func (n *Names) receive() {
 				return
 			}
 			n.turn(func() { n.handleMessage(r) })
-			n.caughtUp()
+			n.outbox.Deliver(true)
 		case <-n.done:
 			return
 		}
@@ -331,9 +332,7 @@ func (n *Names) receive() {
 // returns, the connection closes. Idempotent.
 func (n *Names) Close() error {
 	n.closeOnce.Do(func() {
-		if delivering := n.shutdown(); delivering != nil {
-			<-delivering
-		}
+		<-n.shutdown()
 		n.workers.Wait()
 		if n.conn != nil {
 			_ = n.conn.Close()
@@ -893,9 +892,9 @@ func (n *Names) jitter() float64 { return float64(n.random()) / (1 << 32) }
 
 // shutdown ends the cache: every discovery, every timer and the work the
 // cache started itself, and what has not been handed out is dropped. The
-// channel it returns, when not nil, is closed once the output being handed
-// out has returned.
-func (n *Names) shutdown() (delivering <-chan struct{}) {
+// channel it returns is closed once the output being handed out has
+// returned.
+func (n *Names) shutdown() (idle <-chan struct{}) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.closed = true
@@ -905,7 +904,6 @@ func (n *Names) shutdown() (delivering <-chan struct{}) {
 	for t := range n.timers {
 		t.stop()
 	}
-	n.outbox = nil
 	n.stagedIPs.clear()
 	n.stagedCount = 0
 	n.discovered = nil
@@ -914,5 +912,5 @@ func (n *Names) shutdown() (delivering <-chan struct{}) {
 	n.resolvedInstalled.Init()
 	n.inResolved = make(map[*Record]bool)
 	n.names.clear()
-	return n.delivering
+	return n.outbox.Close()
 }

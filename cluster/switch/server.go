@@ -54,6 +54,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // The defaults of matter.js's added state (SwitchServer.ts:14-15,
@@ -166,8 +167,7 @@ type Server struct {
 	previousMultiPressPosition int // -1: null
 	currentLongPressPosition   int // -1: null
 	currentIsLongPress         bool
-	outbox                     []delivery
-	draining                   bool
+	outbox                     outbox.Queue
 	// observe is the parity tests' seam: told about every change of
 	// currentPosition and rawPosition, in delivery order.
 	observe func(kind changeKind, oldValue, newValue uint8)
@@ -445,7 +445,7 @@ func (s *Server) SetRawPosition(ctx context.Context, position uint8) error {
 	}
 	s.setRawPositionLocked(ctx, position)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return nil
 }
 
@@ -476,7 +476,7 @@ func (s *Server) SetCurrentPosition(ctx context.Context, position uint8) error {
 	}
 	s.moveTo(ctx, position)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return nil
 }
 
@@ -680,7 +680,7 @@ func (s *Server) ResetState(ctx context.Context) {
 	s.endMultiPressSequence()
 	s.setRawPositionLocked(ctx, s.currentPosition)
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 }
 
 // MatterClose implements [contract.Lifecycle]: the bridge calls it
@@ -719,36 +719,15 @@ func (s *Server) startTimer(ctx context.Context, slot *timerSlot, d time.Duratio
 		slot.t = nil
 		fn(armed)
 		s.mu.Unlock()
-		s.drain()
+		s.outbox.Deliver(false)
 	})
 }
 
 // push appends one delivery to the outbox; the caller holds s.mu.
-func (s *Server) push(d delivery) { s.outbox = append(s.outbox, d) }
+func (s *Server) push(d delivery) { s.outbox.Add(func() { s.deliver(d) }) }
 
-// drain delivers the outbox in order with no lock held. One goroutine
-// drains at a time; an input on another goroutine meanwhile appends and
-// leaves its deliveries to the running drain, so the order holds.
-func (s *Server) drain() {
-	s.mu.Lock()
-	if s.draining {
-		s.mu.Unlock()
-		return
-	}
-	s.draining = true
-	for len(s.outbox) > 0 {
-		d := s.outbox[0]
-		s.outbox = s.outbox[1:]
-		observe := s.observe
-		s.mu.Unlock()
-		s.deliver(observe, d)
-		s.mu.Lock()
-	}
-	s.draining = false
-	s.mu.Unlock()
-}
-
-func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
+// deliver tells one entry of the outbox, with no lock held.
+func (s *Server) deliver(d delivery) {
 	switch d.kind {
 	case changeEvent:
 		// An event outside EventList is dropped (SwitchServer.ts:225).
@@ -761,6 +740,9 @@ func (s *Server) deliver(observe func(changeKind, uint8, uint8), d delivery) {
 		_ = s.MarkChanged(d.ctx, swdef.AttrCurrentPosition)
 	case changeRawPosition:
 	}
+	s.mu.Lock()
+	observe := s.observe
+	s.mu.Unlock()
 	if observe != nil {
 		observe(d.kind, d.oldValue, d.newValue)
 	}
@@ -828,7 +810,7 @@ func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload an
 		s.push(delivery{ctx: ctx, kind: changeCurrentPosition, oldValue: old, newValue: position})
 	}
 	s.mu.Unlock()
-	s.drain()
+	s.outbox.Deliver(false)
 	return err
 }
 

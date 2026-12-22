@@ -39,19 +39,42 @@ func (n *Names) open() bool {
 }
 
 // turn runs fn under the cache's lock, then what follows from it
-// ([Names.settle]), and hands out what the two decided to send or to tell
-// ([Names.deliver]). It reports whether it ran, which it does not on a
+// ([Names.settle]), and hands out what the two put in the outbox once the
+// lock is released. It reports whether it ran, which it does not on a
 // closed cache. One exported call, one received packet and one timer are a
 // turn each. A turn never begins inside another: fn and what it calls use
 // the unexported functions.
 func (n *Names) turn(fn func()) bool {
+	if !n.decide(fn) {
+		return false
+	}
+	n.deliver()
+	return true
+}
+
+// deliver hands out what is in the outbox. When a callback ends it by a
+// panic, which goes on to the caller, a goroutine of the cache hands out
+// the rest: a caller that recovers may be the last one for a long time.
+func (n *Names) deliver() {
+	delivered := false
+	defer func() {
+		if !delivered && n.open() {
+			n.workers.Go(n.deliver)
+			n.mu.Unlock()
+		}
+	}()
+	n.outbox.Deliver(false)
+	delivered = true
+}
+
+// decide is a turn without the delivery.
+func (n *Names) decide(fn func()) bool {
 	if !n.open() {
 		return false
 	}
 	defer n.mu.Unlock()
 	fn()
 	n.settle()
-	n.deliver()
 	return true
 }
 
@@ -63,35 +86,30 @@ type recordReaction struct {
 	unused bool
 }
 
-// followUp is what a turn does once every name has reacted: a service
-// tells its observers, or the solicitor, when service is nil, puts the
-// turn's query together.
-type followUp struct{ service *Service }
-
-// settle does what the turn's changes lead to, in the order they were
-// recorded: first the reactions to changed records, then the follow-ups,
-// each with the reactions it causes in turn. So a query holds all that one
-// packet leaves open, and a service speaks once about all that changed. It
-// reports how many follow-ups it ran.
+// settle does what the turn's changes lead to: first the reactions to
+// changed records, in the order they were recorded; then each service whose
+// addresses or parameters changed tells its observers, once, with the
+// reactions that causes; and last the solicitor puts one query together for
+// all that was asked for on the way. It reports how many services spoke.
 //
-// It ends: a query is due at most once at a time and changes nothing, a
-// service speaks once for its changes, and what its observers do — asking
-// for a host, delivering a device — changes no record. A turn therefore
-// has at most two queries and one follow-up per service that changed.
-func (n *Names) settle() (followUps int) {
+// The query comes last because in matter.js the service's pause begins
+// before the solicitor's, so what a service's change leads to joins the
+// pending query (packages/general/src/net/dns-sd/IpService.ts:342-355 and
+// DnssdSolicitor.ts:213-230 at effbe2151).
+//
+// It ends: what a service's observers do — asking for a host, delivering a
+// device — changes no record, so each service speaks once, and the query
+// changes nothing.
+func (n *Names) settle() (told int) {
 	n.react()
-	for len(n.followUps) > 0 {
-		f := n.followUps[0]
-		n.followUps = n.followUps[1:]
-		if f.service != nil {
-			f.service.emitChanged()
-		} else {
-			n.solicitor.emit()
-		}
+	for ; len(n.changed) > 0; told++ {
+		s := n.changed[0]
+		n.changed = n.changed[1:]
+		s.emitChanged()
 		n.react()
-		followUps++
 	}
-	return followUps
+	n.solicitor.emit()
+	return told
 }
 
 func (n *Names) react() {
@@ -103,52 +121,6 @@ func (n *Names) react() {
 		} else {
 			r.name.emitChanges()
 		}
-	}
-}
-
-// send puts out in the outbox. Called from a turn; out runs without the
-// lock.
-func (n *Names) send(out func()) { n.outbox = append(n.outbox, out) }
-
-// deliver empties the outbox in order, releasing the lock for each output,
-// unless another goroutine does so already or a caller up this goroutine's
-// stack: an output that begins a turn leaves what that turn adds to the
-// delivery it is part of. The caller holds the lock.
-func (n *Names) deliver() {
-	if n.delivering != nil {
-		return
-	}
-	done := make(chan struct{})
-	n.delivering = done
-	defer func() {
-		n.delivering = nil
-		close(done)
-	}()
-	for len(n.outbox) > 0 {
-		out := n.outbox[0]
-		n.outbox[0] = nil
-		n.outbox = n.outbox[1:]
-		n.handOut(out)
-	}
-}
-
-func (n *Names) handOut(out func()) {
-	n.mu.Unlock()
-	defer n.mu.Lock()
-	out()
-}
-
-// caughtUp waits until what the turns so far put in the outbox has been
-// handed out, or the cache closes. Not for a call a callback may make: it
-// would wait for itself.
-func (n *Names) caughtUp() {
-	reached := make(chan struct{})
-	if !n.turn(func() { n.send(func() { close(reached) }) }) {
-		return
-	}
-	select {
-	case <-reached:
-	case <-n.done:
 	}
 }
 

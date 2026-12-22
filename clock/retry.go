@@ -18,7 +18,9 @@ import (
 // A zero field is unset: the owner of a schedule fills it from its own
 // default ([RetrySchedule.WithDefaults]); in the schedule that runs it
 // means an initial interval of 1 s, a backoff of 2, and no timeout, no
-// count limit, no maximum and no jitter.
+// count limit, no maximum and no jitter. In matter.js only an absent field
+// is unset: a timeout or a maximum count of 0 yields no interval there
+// (RetrySchedule.ts:40).
 //
 // A field out of range is taken as the nearest value that keeps every
 // interval at least the first one: an initial interval below 0 as unset, a

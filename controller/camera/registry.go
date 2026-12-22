@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // outcome is a result that arrives once: the Go form of the promises
@@ -227,10 +228,9 @@ type sessionRegistry struct {
 	// tracked are the sessions not ended yet, in the order they were
 	// tracked; starts are the ones an establishing call runs for, in the
 	// order they began. A session can be in both.
-	tracked    ordered.Map[sessionKey, *lifecycle]
-	starts     []*lifecycle
-	queue      []func()
-	delivering bool
+	tracked ordered.Map[sessionKey, *lifecycle]
+	starts  []*lifecycle
+	outbox  outbox.Queue
 	// closed: the Service's Close claimed every session; a start that
 	// registers later is refused (review II, R2-P1-cam-b-04).
 	closed bool
@@ -245,22 +245,8 @@ func newSessionRegistry(announce func(cameraSessionEnded), vanished func(*lifecy
 // unlock releases the lock and delivers the queued callbacks, unless a
 // call already delivers, which then delivers these too.
 func (r *sessionRegistry) unlock() {
-	if r.delivering {
-		r.mu.Unlock()
-		return
-	}
-	r.delivering = true
-	for len(r.queue) > 0 {
-		calls := r.queue
-		r.queue = nil
-		r.mu.Unlock()
-		for _, call := range calls {
-			call()
-		}
-		r.mu.Lock()
-	}
-	r.delivering = false
 	r.mu.Unlock()
+	r.outbox.Deliver(false)
 }
 
 // begin registers a session being established; the caller finishes it, however
@@ -740,7 +726,7 @@ func (r *sessionRegistry) settle(s *lifecycle) {
 	end := *s.cameraEnded
 	r.close(s, end)
 	if end.cause != endPeer {
-		r.queue = append(r.queue, func() { r.vanished(s, end.cause) })
+		r.outbox.Add(func() { r.vanished(s, end.cause) })
 	}
 }
 
@@ -762,5 +748,5 @@ func (r *sessionRegistry) close(s *lifecycle, end sessionEnd) {
 // for every connection that follows cameras. Mirrors matterjs-server
 // packages/ws-controller/src/camera/sessionRegistry.ts:480-496 at 0bd06f2.
 func (r *sessionRegistry) announceEnd(e cameraSessionEnded) {
-	r.queue = append(r.queue, func() { r.announce(e) })
+	r.outbox.Add(func() { r.announce(e) })
 }

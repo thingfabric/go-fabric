@@ -22,18 +22,19 @@
 //     a matter.js Peer owns an IpService for its
 //     `<CFID>-<NODEID>._matter._tcp.local` name.
 //
-// matter.js runs this stack on one JavaScript event loop and coalesces what
-// one tick of it changes. Here the unit is a turn: one exported call, one
-// received packet or one timer, run under the one lock that guards a
-// [Names] and everything built on it. Inside a turn, after its own work,
-// each name whose records changed tells its observers once and a name
-// nothing needs is dropped; then one query packet is put together for all
-// that is asked for, and each service whose addresses or parameters changed
-// tells its observers once. Two calls in a row are two turns, so they send
-// two packets. Packets and callbacks leave after the lock is released
-// ([Names] has the rule for callbacks).
+// matter.js runs this stack on one JavaScript event loop and coalesces most
+// of what one tick of it changes. Here the unit is a turn, and all it
+// changes is coalesced (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
+// A turn is one exported call, one received packet or one timer, run under
+// the one lock that guards a [Names] and everything built on it. In a turn,
+// after its own work, each name whose records changed tells its observers
+// once and a name nothing needs is dropped; then each service whose
+// addresses or parameters changed tells its observers once; and last one
+// query is put together for all that was asked for on the way. Two calls in
+// a row are two turns, so they send two. Packets and callbacks leave after
+// the lock is released ([Names] has the rule for callbacks).
 //
-// The package imports mdns, clock, datatype, internal/ordered and the
-// standard library only; it does not import bridge/, node/, device/ or
-// endpoint/ (ADR 0020).
+// The package imports mdns, clock, datatype, internal/ordered,
+// internal/outbox and the standard library only; it does not import
+// bridge/, node/, device/ or endpoint/ (ADR 0020).
 package discovery

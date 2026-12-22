@@ -692,7 +692,7 @@ func (s *Service) notify() {
 		return
 	}
 	s.notified = true
-	s.names.followUps = append(s.names.followUps, followUp{service: s})
+	s.names.changed = append(s.names.changed, s)
 }
 
 func (s *Service) emitChanged() {

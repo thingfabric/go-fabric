@@ -89,8 +89,6 @@ type Solicitor struct {
 
 	toSolicit   *omap[*Name, *pendingSolicitation]
 	discovering map[*Name]*activeDiscovery
-	// scheduled is set while the query for toSolicit is due.
-	scheduled bool
 }
 
 func newSolicitor(n *Names) *Solicitor {
@@ -161,10 +159,6 @@ func (s *Solicitor) solicit(so *solicitation) {
 	if so.associated != nil && !slices.Contains(p.associated, so.associated) {
 		p.associated = append(p.associated, so.associated)
 	}
-	if !s.scheduled {
-		s.scheduled = true
-		s.names.followUps = append(s.names.followUps, followUp{})
-	}
 }
 
 // discover registers one caller of a discovery and returns the function
@@ -228,14 +222,17 @@ func (s *Solicitor) finish(active *activeDiscovery) {
 	}
 }
 
-// emit puts the pending solicitations in the outbox as one query. Mirrors
+// emit puts the pending solicitations in the outbox as one query, none
+// when nothing is asked for. A turn ends with it. Mirrors
 // matter.js effbe2151 DnssdSolicitor.ts:213-268.
 func (s *Solicitor) emit() {
-	s.scheduled = false
+	if s.toSolicit.len() == 0 {
+		return
+	}
 	entries := s.toSolicit.values()
 	s.toSolicit.clear()
 	if slices.ContainsFunc(entries, func(e *pendingSolicitation) bool { return len(e.types) > 0 }) {
-		s.names.send(func() { s.query(entries) })
+		s.names.outbox.Add(func() { s.query(entries) })
 	}
 }
 

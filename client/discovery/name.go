@@ -548,8 +548,11 @@ func (n *Name) deleteRecord(rec *Record) {
 }
 
 // deleteIfUnused schedules the name's removal once it has neither records
-// nor observers, checked again when it is due. Mirrors matter.js
-// effbe2151 DnssdName.ts:269-291.
+// nor observers, checked again at the end of the turn's changes: a name
+// that a later record or observer of the turn needs stays. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:264-291 at effbe2151) means
+// to assess it after a batch too, but its deletion runs at once
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) deleteIfUnused() bool {
 	if n.isObserved() || n.isDiscovered() {
 		return false
@@ -569,9 +572,11 @@ func (n *Name) deleteStillUnused() {
 	}
 }
 
-// notify records a change; the name's observers hear the turn's changes
-// at once, the last one per record. Mirrors matter.js effbe2151
-// DnssdName.ts:298-327.
+// notify records a change; the name's observers hear all of the turn's
+// changes in one notification, the last one per record. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:294-327 at effbe2151) tells
+// the first change of a tick at once and alone and coalesces the later ones
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) notify(deleted bool, key string, rec *Record) {
 	n.changes.set(key, pendingChange{deleted: deleted, record: rec})
 	if n.notified {
