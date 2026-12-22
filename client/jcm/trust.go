@@ -4,6 +4,8 @@
 package jcm
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -223,4 +225,45 @@ func (m *Machine) Run(stage Stage, fn func() Result) {
 	if r := fn(); r != Async {
 		m.Finished(stage, r)
 	}
+}
+
+// Step is one stage of a trust verification.
+type Step struct {
+	Stage Stage
+	// Do runs the stage and returns its result. The error is what lies
+	// behind a result other than Success, nil where the result says it all;
+	// an error with Success fails the stage with InternalError.
+	Do func(ctx context.Context) (Result, error)
+}
+
+// Run runs steps in their order and stops at the first whose result is not
+// Success: its error is then a [Failure] with that stage and result, joined
+// with the error the step gave. nil is a verification every step of which
+// succeeded.
+//
+// progress, when set, hears each stage as it ends, the failed one included,
+// and around them StageIdle at the start and StageComplete at the end of a
+// success. The order of the reports is connectedhomeip's
+// (TrustVerification.cpp:45-76 at 043d5633, TrustVerificationStageFinished);
+// there a stage may also end later through a callback, here Do returns when
+// the stage has ended, and ctx ends one that waits.
+func Run(ctx context.Context, steps []Step, progress func(Stage, Result)) error {
+	report := func(s Stage, r Result) {
+		if progress != nil {
+			progress(s, r)
+		}
+	}
+	report(StageIdle, Success)
+	for _, s := range steps {
+		result, cause := s.Do(ctx)
+		if result == Success && cause != nil {
+			result = InternalError
+		}
+		report(s.Stage, result)
+		if result != Success {
+			return errors.Join(Failure{Stage: s.Stage, Result: result}, cause)
+		}
+	}
+	report(StageComplete, Success)
+	return nil
 }

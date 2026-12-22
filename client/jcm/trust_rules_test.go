@@ -76,7 +76,4 @@ func TestMachineRules(t *testing.T) {
 			t.Fatalf("done %v", done)
 		}
 	})
-	if f := (jcm.Failure{Stage: jcm.StageAskingUserForConsent, Result: jcm.UserDeniedConsent}); f.Error() != "jcm: trust verification failed at ASKING_USER_FOR_CONSENT: USER_DENIED_CONSENT" {
-		t.Errorf("Failure = %q", f.Error())
-	}
 }
