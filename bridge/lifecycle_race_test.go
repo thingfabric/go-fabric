@@ -149,8 +149,8 @@ func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 		snap := newHeldSnapshotter(t, 2)
 		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		if got := snap.src.live.Load(); got == 0 {
-			t.Fatal("no listener on the started bridge")
+		if got := snap.src.live.Load(); got != sensorListeners {
+			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -262,8 +262,8 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		if got := src.live.Load(); got == 0 {
-			t.Fatal("no listener on the started bridge")
+		if got := src.live.Load(); got != sensorListeners {
+			t.Fatalf("%d listeners on the started bridge, want %d", got, sensorListeners)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
