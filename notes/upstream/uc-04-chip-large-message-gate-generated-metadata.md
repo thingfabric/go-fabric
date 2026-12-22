@@ -7,7 +7,7 @@
 - **Session (measured at `043d5633`):** TH2's FindTransport goes over MRP/UDP by default — `pavst_testbase.py:358` passes no `payloadCapability`, `matter_testing.py:3190` defaults it to `MRP_PAYLOAD`, `OperationalSessionSetup.cpp:323-329` picks TCP only for `kLargePayload`; TH2 is commissioned on-network (`pavst_testbase.py:398-420`). TH1 stays on TCP through the TLS helpers (`tls_utils.py:193` ff.).
 - **Log:** artifact `chip-families-app-camera` of go-fabric CI run [44018148063](https://github.com/thingfabric/go-fabric/actions/runs/44018148063) (2026-11-17, expires 2027-02-15), file `PAVST_2.8.log` (chip's TH log, 1,502 lines): step 3 TH1 `[TCP:…]` `Status=0x8b` (`:837`, `:839`), step 4 TH2 `[UDP:…]` `Status=0xd1` (`:1253`, `:1256`). The image of that run predates the harness pin `043d5633`; its chip commit is not in the log. This log shows what the case sends to our device, not a chip defect; not run: the case against chip's own camera app.
 - **Duplicates:** none for the generator gap; related open issue #71495 (the gate firing for a WebRTC command on Android), PR #38293, PR #36310, issue #40809.
-- **Source spots:** `notes/parity/by_design.md` `BD-chip-LargeMessageGateEnforced`; `docs/certifiability.md:592`. Both cite `6170af84`; the lines above are at the harness pin.
+- **Source spots:** `notes/parity/by_design.md` `BD-chip-LargeMessageGateEnforced`; `docs/certifiability.md` PAVST/2.8. Both cite the harness pin `043d5633`.
 
 ## Raw data: links at the commits read
 

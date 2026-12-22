@@ -35,7 +35,8 @@ import (
 // requestor's receiver-driven download, decides ApplyUpdateRequest and
 // records NotifyUpdateApplied.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/
+// This file ports parts of matter.js
+// packages/node/src/behaviors/ota-software-update-provider/
 // OtaSoftwareUpdateProviderServer.ts at db91886c (OP below). What matter.js
 // decides in its SoftwareUpdateManager — which query is admitted, whether
 // an apply proceeds, what a status moves — is the [OTAUpdateManager]'s

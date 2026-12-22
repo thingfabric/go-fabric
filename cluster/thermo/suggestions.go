@@ -31,7 +31,8 @@ import (
 // (CurrentThermostatSuggestion), switches to its preset and says why when
 // it does not (ThermostatSuggestionNotFollowingReason).
 //
-// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts
+// This file ports parts of matter.js
+// packages/node/src/behaviors/thermostat/ThermostatServer.ts
 // at db91886c (#4993; class doc :193-210): the commands
 // (:605-652), the re-evaluation (#reevaluateSuggestions and
 // #determineCurrentSuggestion, :2360-2469), the timer (#restartSuggestionTimer,

@@ -6,7 +6,7 @@
 // Sigma2's and Sigma2_Resume's responderSessionParams, and the PASE
 // PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5).
 //
-// Mirrors matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
+// It ports parts of matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
 // (TlvSessionParameters: nine optional context-tagged fields; the same
 // schema is reused by CaseMessages.ts:34, :46, :55) and
 // packages/protocol/src/session/SessionParameters.ts (the fallbacks, the
@@ -59,9 +59,7 @@ type Parameters struct {
 	SupportedTransports uint16 // [8]
 	// MaxTCPMessageSize (matter.js `maxTcpMessageSize`) is the largest message the node accepts over TCP
 	// in bytes (TlvUInt32). Encoded only when SupportedTransports names
-	// TCP (SessionParameters.ts:58-63: "The MAX_TCP_MESSAGE_SIZE field
-	// SHALL only be present if the SUPPORTED_TRANSPORTS field indicates
-	// that TCP is supported").
+	// TCP (SessionParameters.ts:58-63).
 	MaxTCPMessageSize uint32 // [9]
 }
 

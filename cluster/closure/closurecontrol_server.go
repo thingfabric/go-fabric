@@ -794,10 +794,8 @@ func (s *ControlServer) setCurrent(ctx context.Context, tx *changetx.Tx, r curre
 			s.inst.EventPriority(closuredef.EventSecureStateChanged),
 		})
 	}
-	// A null Position means the drive's position is unknown, which the
-	// spec says plainly (matter.js closure-control.resource.ts:429-439:
-	// "If the closure doesn't know accurately its current state the value
-	// null shall be used"). Whether it is MOVING is a different question
+	// A null Position means the drive's position is unknown (matter.js
+	// closure-control.resource.ts:429-439). Whether it is MOVING is a different question
 	// and a different attribute, answered by the model from the drive's
 	// own motion signal and delivered through [ControlServer.SetMainState]
 	// — reading it off the position made a stuck or unreferenced door

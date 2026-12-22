@@ -100,7 +100,7 @@ type gap struct {
 // edit patches a borrowed case file in the harness container before it runs,
 // the way matter.js's chip.testFor(...).edit(...) does
 // (support/chip-testing/test/core/*.test.ts). old must occur in the file.
-// An edit is only for a case defect (class (c)) and its reason cites the
+// An edit is only for a difference in the case itself (class (c)); its reason cites the
 // matter.js edit or the upstream issue.
 type edit struct {
 	old, new string
@@ -154,7 +154,7 @@ type family struct {
 	// picsEdits patch a case's descriptor PICS expression, the one the
 	// runner decides applicability with (skipNotApplicable), for a case
 	// whose own gate names a code no PICS defines; the matching file edit
-	// goes in edits. Same rules as edits: a case defect, cited.
+	// goes in edits. Same rules as edits: a difference in the case itself, cited.
 	picsEdits map[string]edit //nolint:unused // read by the chiptool-tagged runner (familyrun_test.go)
 	// uncommissioned cases get a factory-fresh daemon and commission it
 	// themselves, with the daemon's discriminator and passcode.
@@ -1454,7 +1454,7 @@ var chipFamilies = []family{
 		name: "PAVST", deviceType: dtCamera, variant: variantCamera,
 		exclude: map[string]gap{
 			"2.15": {classNotSupported, "TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at db91886c lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND", false},
-			"2.8":  {classHarness, "TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message (\"L\") command, push-av-stream-transport.element.ts:130 at db91886c — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, TC_PAVSTTestBase.py:352-368, matter_testing.py:3105 at 6170af84); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:281-285). chip's engine carries the same gate (InteractionModelEngine.cpp:1875-1884), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:62; PushAvStreamTransport Metadata.h:79-81): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1576-1585) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced", false},
+			"2.8":  {classHarness, "TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message (\"L\") command, push-av-stream-transport.element.ts:130 at effbe2151 — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, pavst_testbase.py:352-367, matter_testing.py:3185 at 043d5633); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:282-284). chip's engine carries the same gate (InteractionModelEngine.cpp:1886-1895), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:67; zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:80-84): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1768, :1802-1810) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced", false},
 		},
 		// Measured in run 44018148063 (certification families,
 		// app-camera): PAVST/2.8 failed with {Tests:1 TestsSkipped:0

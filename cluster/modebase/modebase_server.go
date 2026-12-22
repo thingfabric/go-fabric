@@ -507,8 +507,8 @@ func checkMicrowaveOven(modes []ModeOption) error {
 
 // checkEnergyEvse mirrors EnergyEvseModeServer #assertSupportedModes
 // (packages/node/src/behaviors/energy-evse-mode/EnergyEvseModeServer.ts):
-// "Provided supportedModes need to include at least one Manual mode tag,
-// but not together with TimeOfUse or SolarCharging".
+// one mode is tagged Manual and carries neither TimeOfUse nor
+// SolarCharging.
 func checkEnergyEvse(modes []ModeOption) error {
 	if !someMode(modes, func(m ModeOption) bool {
 		return hasTag(m, EvseTagManual) && !hasTag(m, EvseTagTimeOfUse, EvseTagSolarCharging)
@@ -751,11 +751,10 @@ func checkModes(modes []ModeOption, b bounds) error {
 		if len(m.Tags) < b.tagMin || len(m.Tags) > b.tagMax {
 			return fmt.Errorf("%w: mode %d has %d", ErrTagCount, m.Mode, len(m.Tags))
 		}
-		// "Each mode tag in this field shall be distinct from other mode
-		// tags in this field" and "A mode option shall be associated with
-		// at least one standard mode tag" (mode-base.resource.ts,
-		// ModeOptionStruct.ModeTags) — for a mode that lists tags: an empty
-		// list is what MicrowaveOvenMode's "max 8" allows.
+		// A mode names no tag twice, and one of its tags is a standard one
+		// (mode-base.resource.ts, ModeOptionStruct.ModeTags) — for a mode
+		// that lists tags: an empty list is what MicrowaveOvenMode's
+		// "max 8" allows.
 		standard := false
 		for i, t := range m.Tags {
 			if slices.ContainsFunc(m.Tags[:i], func(u ModeTag) bool { return sameTag(t, u) }) {
@@ -766,9 +765,8 @@ func checkModes(modes []ModeOption, b bounds) error {
 		if !standard && len(m.Tags) > 0 {
 			return fmt.Errorf("%w: mode %d", ErrNoStandardTag, m.Mode)
 		}
-		// "The set of ModeTags listed in each entry in this list shall be
-		// distinct from the sets of ModeTags listed in the other entries"
-		// (mode-base.resource.ts, SupportedModes).
+		// No two modes carry the same set of tags (mode-base.resource.ts,
+		// SupportedModes).
 		for _, other := range tagSets {
 			if sameTagSet(m.Tags, other) {
 				return fmt.Errorf("%w: mode %d", ErrDuplicateTagSet, m.Mode)
@@ -884,10 +882,9 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 
 // runModeLocked is RvcRunMode's DIRECTMODECH rule, the one this server can
 // judge on its own: without the feature, a change between two modes that
-// both lack the Idle tag answers InvalidInMode ("If the implementation
-// does not support such a change, the ChangeToModeResponse command shall
-// have the StatusCode field set to the InvalidInMode value",
-// packages/model/src/standard/resources/rvc-run-mode.resource.ts:24-28);
+// both lack the Idle tag answers InvalidInMode, as the model's text for a
+// device without such a change asks
+// (packages/model/src/standard/resources/rvc-run-mode.resource.ts:24-28);
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
 // (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:71-77);
@@ -978,9 +975,8 @@ func truncate(text string, n int) string {
 	return text[:cut]
 }
 
-// SetCurrentMode records a mode change the device made on its own — "the
-// value of this attribute may change at any time via an out-of-band
-// interaction" (mode-base.resource.ts, CurrentMode). The mode must be a
+// SetCurrentMode records a mode change the device made on its own, which
+// needs no command (mode-base.resource.ts, CurrentMode). The mode must be a
 // supported one, as the mode servers' currentMode$Changing reactor
 // asserts (ModeUtils.assertMode).
 //

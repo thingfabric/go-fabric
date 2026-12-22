@@ -30,6 +30,9 @@
 //     for it on UDP/5353, modelled on matter.js's MdnsServer. [NewNoop]
 //     is a stub for tests.
 //
+// The package ports parts of matter.js
+// packages/protocol/src/mdns/InterfaceResponder.ts and MdnsServer.ts.
+//
 // The implementation does *not* aim to be a general-purpose mDNS
 // stack. It services the Matter discovery requirements only.
 package mdns

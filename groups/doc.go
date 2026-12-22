@@ -12,9 +12,9 @@
 // address of each group (the shared FF05::FA for the IanaAddr policy) and
 // the auxiliary access control entries.
 //
-// It is the Go counterpart of matter.js packages/protocol/src/groups
-// (FabricGroups, Groups, KeySets, MessagingState) together with the
-// receive half of packages/protocol/src/session/GroupSession.ts. The
+// It ports parts of matter.js packages/protocol/src/groups
+// (FabricGroups, Groups, KeySets, MessagingState) together with
+// packages/protocol/src/session/GroupSession.ts. The
 // GroupKeyManagement and Groups cluster servers write the state, the
 // bridge's receive path reads it to authenticate a group message and
 // route it to the member endpoints, and the bridge joins the multicast

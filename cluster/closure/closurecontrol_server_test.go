@@ -330,9 +330,8 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 
 // TestClosureControlUnknownPositionIsNotMotion pins the two apart.
 //
-// A null Position means the drive's position is unknown — the spec says so
-// directly (matter.js closure-control.resource.ts:429-439: "If the closure
-// doesn't know accurately its current state the value null shall be used").
+// A null Position means the drive's position is unknown (matter.js
+// closure-control.resource.ts:429-439).
 // Whether the drive is MOVING is a separate attribute with a separate source:
 // the model's own motion signal, delivered through SetMainState.
 //

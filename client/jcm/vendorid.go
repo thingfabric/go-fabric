@@ -253,10 +253,11 @@ func verifyStatement(ctx context.Context, info *Info, binding []byte, lookup Tru
 	return nil
 }
 
-// toBeSigned is vendor_id_verification_tbs := version || client_challenge
-// || attestation_challenge || fabric_index || vendor_fabric_binding_message,
-// the binding message version || root_public_key || fabric_id || vendor_id,
-// big endian, without a statement (CHIPCryptoPAL.cpp:946-950, :973-981).
+// toBeSigned is the message a vendor id verification signs: the version
+// byte, both challenges (the client's first), the fabric index and the
+// binding message — itself version, root public key, fabric id and vendor
+// id —, big endian, without a statement (CHIPCryptoPAL.cpp:946-950,
+// :973-981).
 func toBeSigned(fabricIndex datatype.FabricIndex, clientChallenge, attestationChallenge, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID) ([]byte, error) {
 	if len(clientChallenge) != ClientChallengeSize || len(attestationChallenge) != attestationChallengeSize || len(rootPublicKey) != 65 { // :964-967
 		return nil, ErrBindingInput

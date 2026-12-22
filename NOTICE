@@ -13,8 +13,21 @@ matter.js: the Matter data model extracted from it and embedded
 from it (defaults, status codes, wire shapes, ordering), its tests ported to
 Go, and the packages that are ports of named matter.js files, with comment
 text carried over from them; each names its source. Its NOTICE is reproduced in
-licenses/NOTICE-matter.js.txt and applies to all of these. The attribution
-of every other upstream project and Go module is in THIRD-PARTY-NOTICES.md.
+licenses/NOTICE-matter.js.txt and applies to all of these.
+
+Portions of go-fabric are derived from connectedhomeip
+(https://github.com/project-chip/connectedhomeip), Copyright Project CHIP
+Authors, licensed under the Apache License 2.0: the joint commissioning code
+ported from it, ported unit tests, and test vectors. Its NOTICE is
+reproduced in licenses/NOTICE-connectedhomeip.txt and applies to these.
+
+Portions of go-fabric are derived from matterjs-server
+(https://github.com/matter-js/matterjs-server), Copyright 2025-2026 Open
+Home Foundation, licensed under the Apache License 2.0: the controller's
+camera and network topology packages, their ported tests, and test data.
+
+The files concerned name their source. THIRD-PARTY-NOTICES.md lists the
+parts of each project and the attribution of every Go module.
 
 Use of go-fabric does not certify any product and does not convey the right
 to describe any device, software, product or service as Matter compliant,

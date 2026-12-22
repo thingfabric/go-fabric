@@ -260,9 +260,8 @@ func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value
 //
 // A NewMode outside SupportedModes is refused with INVALID_COMMAND, not
 // ConstraintError: matter.js raises Status.InvalidCommand from
-// ModeSelectServer.ts:88-95 (#assertModeValue), and the spec text is
-// explicit — "otherwise, the server shall respond with an
-// INVALID_COMMAND status response" (matter.js
+// ModeSelectServer.ts:88-95 (#assertModeValue), and the command's text
+// names the same status (matter.js
 // packages/model/src/standard/resources/mode-select-cluster.resource.ts,
 // ChangeToMode details).
 //

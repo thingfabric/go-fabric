@@ -26,7 +26,8 @@ const maxSendInterval = 2 * time.Minute
 
 // Subscription is one active commissioner-side subscription. The
 // manager keeps these in a map keyed by ID; engine.Tick walks the
-// map to drive reports.
+// map to drive reports. This file ports parts of matter.js
+// packages/node/src/node/server/ServerSubscription.ts.
 type Subscription struct {
 	// reporting is set while a report for this subscription is on the
 	// wire: the engine starts no second one until it completes, as

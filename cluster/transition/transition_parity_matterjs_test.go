@@ -217,9 +217,9 @@ func TestRemainingTimeReportsTCLVL23(t *testing.T) {
 	})
 }
 
-// TestShortTransitionIsNotReported: "For commands with a transition time
-// … less than 1 second, changes to this attribute SHALL NOT be reported"
-// (matter.js Transitions.start, suppressReportingRemainingTimeOnFinish).
+// TestShortTransitionIsNotReported: a transition shorter than one second
+// reports no RemainingTime (matter.js Transitions.start,
+// suppressReportingRemainingTimeOnFinish).
 func TestShortTransitionIsNotReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAttr(true, level, map[string]float64{"level": 100})

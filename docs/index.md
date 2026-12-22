@@ -39,7 +39,8 @@ Alliance, and nothing built on it may be described as certified.
   module's node in-repo. The [certifiability report](certifiability.md)
   lists every family and its status.
 - **Licence:** Apache-2.0 (since `v0.5.0`); see the
-  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for what is derived from matter.js.
+  [NOTICE](https://github.com/thingfabric/go-fabric/blob/main/NOTICE) for what is derived from matter.js,
+  connectedhomeip and matterjs-server.
 
 The Go API reference is on
 [pkg.go.dev](https://pkg.go.dev/thingfabric.dev/go-fabric).

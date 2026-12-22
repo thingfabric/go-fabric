@@ -2040,7 +2040,8 @@ func (m *Manager) closePeerLost(fabricIndex datatype.FabricIndex, peerNodeID dat
 // time. A new CASE does not close the peer's previous sessions, so a
 // peer that reconnects repeatedly accumulates them; the cap is per
 // peer rather than global so one noisy peer cannot evict another's.
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:204-206,
+// This file ports parts of matter.js
+// packages/protocol/src/session/SessionManager.ts, here :204-206,
 // MAX_SESSIONS_PER_PEER.
 const MaxSessionsPerPeer = 5
 

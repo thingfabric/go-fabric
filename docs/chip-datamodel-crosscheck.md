@@ -48,8 +48,8 @@ Every difference is classified, none is tolerated silently:
 
 | Class | Meaning | Where |
 | --- | --- | --- |
-| (i) | matter.js is right or deliberately different: CHIP's XML lags or is known wrong, or a matter.js override states a reasoned divergence | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
-| (ii) | CHIP is right and the snapshot is wrong — a certifiability risk wherever go-fabric depends on the value | `acknowledged.go`, each with its impact; open ones in [`matter_behaviour_findings.md`](../notes/parity/matter_behaviour_findings.md) |
+| (i) | kept as matter.js models it: matter.js cites the specification text, or one of its overrides states a reasoned divergence | `internal/chipdm/acknowledged.go`, with matter.js's reason and source |
+| (ii) | the snapshot differs from CHIP's data model, which the certification cases use — a certifiability risk wherever go-fabric depends on the value | `acknowledged.go`, each with its impact; open ones in [`matter_behaviour_findings.md`](../notes/parity/matter_behaviour_findings.md) |
 | (iii) | representation only (naming, how base clusters, global types or supersets are expressed) | normalized in `internal/chipdm/compare.go`, counted per rule |
 | (iv) | the certification harness's own data-model parsing corrects or excuses it | `acknowledged.go`, citing `spec_parsing.py` |
 
@@ -174,8 +174,8 @@ block below.
 
 | Class | Differences |
 | --- | ---: |
-| (i) matter.js right or deliberate | 113 |
-| (ii) CHIP right, snapshot wrong | 2 |
+| (i) kept as matter.js | 113 |
+| (ii) differs from CHIP, certification-relevant | 2 |
 | (iii) representation, normalized in code | 483 |
 | (iv) excused by the harness | 2 |
 | unexplained | 0 |
@@ -189,7 +189,7 @@ block below.
 | `datatype-fabric` | 21 | matter.js marks a fabric-scoped struct by its FabricIndex field, CHIP on the struct. |
 | `descriptor-required` | 91 | Every device type requires Descriptor; CHIP's device-type files do not restate it. |
 | `enum-as-integer` | 1 | CHIP types a value enumN where the snapshot states the integer of the same width. |
-| `fabric-index` | 30 | CHIP omits the FabricIndex of a fabric-scoped value because the specification implies it. |
+| `fabric-index` | 30 | CHIP's XML does not list the FabricIndex of a fabric-scoped value; the specification implies it. |
 | `feature-o` | 0 | A feature CHIP marks O where the specification's feature table has no conformance column. |
 | `global-attribute` | 231 | Global attributes (0xFFF8 and up) are not restated by CHIP's cluster files. |
 | `global-datatype` | 4 | CHIP repeats a global data type in each cluster that uses it; the snapshot defines it once. |
@@ -229,7 +229,7 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 - AmbientContextSensing
 - ContentControl
 
-### (i) matter.js is right or deliberately different
+### (i) kept as matter.js models it
 
 | Path | Property | CHIP | snapshot | n | Reason | Source |
 | --- | --- | --- | --- | ---: | --- | --- |
@@ -257,7 +257,7 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 | *.ProvideOfferResponse.AudioStreamId | conformance | `provideoffer,d` | `provideoffer.audiostreamid,d` | 1 | matter.js keeps the field the conformance selects; CHIP names only the command | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | KeypadInput.CecKeyCodeEnum.Reserved | field | `present` | `absent` | 1 | We drop a value the specification names Reserved; CHIP keeps it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | Messages.MessageID | datatype | `absent` | `present` | 1 | The specification defines the type in the cluster; CHIP treats it as a built-in | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
-| ScenesManagement.LogicalSceneTable | datatype | `absent` | `present` | 1 | The specification defines the type in the cluster; CHIP omits it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
+| ScenesManagement.LogicalSceneTable | datatype | `absent` | `present` | 1 | The specification defines the type in the cluster; CHIP's XML does not define it | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | *.ModeChangeStatus | datatype | `absent` | `present` | 10 | matter.js names the status codes of the mode clusters ModeChangeStatus; CHIP types the field as the global status | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | RvcCleanMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | matter.js names the status codes of the mode clusters ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
 | RvcRunMode.StatusCodeEnum | datatype | `present` | `absent` | 1 | matter.js names the status codes of the mode clusters ModeChangeStatus | matter.js support/codegen/src/chipdm/by-design.ts KNOWN_DIFFERENCES |
@@ -299,7 +299,7 @@ CHIP marks these cluster ids provisional. A certification run rejects a provisio
 | ClosureControl.ClosureErrorEnum.ManufacturerError | field | `absent` | `present` | 1 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/closure-control.element.ts |
 | IlluminanceMeasurement.LightSensorTypeEnum.Ms | field | `absent` | `present` | 1 | The specification reserves the manufacturer range of this enum; matter.js models it as a range member so a value in it validates (packages/node/src/behavior/state/validation/ValueValidator.ts:172-178), chip's XML lists only the named values | matter.js packages/model/src/standard/elements/illuminance-measurement.element.ts |
 
-### (ii) CHIP is right, the snapshot is wrong
+### (ii) the snapshot differs from CHIP's data model, which the certification cases use
 
 - **GroupKeyManagement.GroupKeySetStruct.GroupKeyMulticastPolicy** (conformance): CHIP `d`, snapshot `o` — 1 difference(s).
   - Why: matter.js's 1.6.1 scrape and CHIP's data model state D; a matter.js override, by its own comment written when the specification said "P, M", forces O for every revision.

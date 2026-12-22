@@ -92,8 +92,8 @@ func (l caseOnFabricLookup) DescriptorFor(id datatype.SessionID) (SessionDescrip
 // has the PASE sessions cleared by a successful CommissioningComplete,
 // before its response goes out, Matter §11.10.6.6 step 4. Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:138-160 at db91886c
-// (completeCommission; step 4 at :156-157: "The Secure Session Context of any PASE session
-// still established at the Server SHALL be cleared" → closePaseSession).
+// (completeCommission; step 4 at :156-157 ends the PASE sessions left,
+// closePaseSession).
 // The CASE session the command arrived on stays, and the close is logged
 // with the PASE session's id (matter.session.pase_close, the line the
 // Go-TH leg's TC-DD-3.5 step 15 reads).

@@ -193,12 +193,12 @@ type DistinguishedName struct {
 	// (matter-vvs-id, DN tag 23): the subject of a VVSC carries exactly
 	// one, a NOC, ICAC or RCAC none. Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/definitions/operational.ts:64
-	// at db91886c (the TLV field) and definitions/asn.ts:113-114 (the OID
-	// 1.3.6.1.4.1.37244.1.7).
+	// at db91886c (the TLV field) and definitions/asn.ts:113-114 (the object
+	// identifier 1.3.6.1.4.1.37244.1.7).
 	MatterVVSID uint64
 	HasVVSID    bool
 	// MatterFirmwareSigningID is the 64-bit matter-firmware-signing-id (DN
-	// tag 18, OID 1.3.6.1.4.1.37244.1.2 — matter.js definitions/asn.ts:98-99
+	// tag 18, 1.3.6.1.4.1.37244.1.2 — matter.js definitions/asn.ts:98-99
 	// at db91886c), an optional attribute of an operational certificate
 	// that counts as an RDN like the others.
 	MatterFirmwareSigningID uint64
@@ -590,7 +590,7 @@ func skipContainer(d *tlv.Decoder) error {
 // validateMandatory checks the spec-required fields are present and
 // well-formed (Matter §6.5.1).
 func validateMandatory(c *Certificate) error {
-	// Matter §6.5 caps the serial number at 20 octets, but matter.js
+	// The cap on the serial number is 20 octets (Matter §6.5); matter.js
 	// tolerates 21 (observed in the wild, e.g. some LG TVs) and only
 	// throws above that. Mirrors OperationalBase.ts:44-57 generalVerify:
 	// it warns (does not reject) at 21 octets and rejects only >21.

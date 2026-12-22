@@ -38,6 +38,10 @@ import (
 // notAfter is not compared with anything
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
 // db91886c). Its notBefore and notAfter need only name a representable time.
+//
+// This file ports parts of matter.js
+// packages/protocol/src/certificate/kinds/OperationalBase.ts, Noc.ts,
+// Icac.ts and Rcac.ts: the checks each kind of certificate passes.
 type Verifier struct {
 	root *ecdsa.PublicKey
 	// rootSKID is the root certificate's subjectKeyIdentifier when the
@@ -271,9 +275,7 @@ func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 // certificate: its public key, its subject key identifier, and its
 // matter-fabric-id when it carries one, which every NOC the verifier
 // accepts must then match (matter.js Noc.ts:119-128 at db91886c,
-// rootFabricId: "When any matter-fabric-id attributes are present in
-// either the Matter Root CA Certificate or the Matter ICA Certificate,
-// the value SHALL match the one present in the NOC").
+// rootFabricId).
 func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 	if root == nil {
 		return nil, fmt.Errorf("%w: nil root certificate", ErrMalformed)
@@ -449,16 +451,14 @@ const (
 )
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
-// carry — "All implementations SHALL reject Matter certificates with more
-// than 5 RDNs in a single DN" (matter.js OperationalBase.ts:92-97 at
+// carry; one with more is refused (matter.js OperationalBase.ts:92-97 at
 // db91886c; chip CHIP_CONFIG_CERT_MAX_RDN_ATTRIBUTES).
 const maxDNRDNs = 5
 
 // checkDNLimits applies the DN rules every operational certificate shares:
 // at most [maxDNRDNs] RDNs in the subject and the issuer, and no
-// matter-vvs-id — "The subject DN SHALL NOT encode any matter-vvs-id
-// attribute" for a NOC (Noc.ts:109-111 at db91886c), an ICAC
-// (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
+// matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at db91886c), an
+// ICAC (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
 func checkDNLimits(c *Certificate, kind string) error {
 	if n := len(c.Subject.Order); n > maxDNRDNs {
 		return fmt.Errorf("%w: %s subject carries %d RDNs, at most %d allowed", ErrMalformed, kind, n, maxDNRDNs)
@@ -613,8 +613,7 @@ func hasEKU(list []uint8, wanted ...uint8) bool {
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name
 // representable times. It does NOT reject on the wall clock: matter.js
 // OperationalBase.ts:99-106 at db91886c only warns when notBefore lies in the future
-// and never checks notAfter ("TODO: implement real checks when we add
-// Last known Good UTC time"), and its own CA backdates every certificate
+// and never checks notAfter (a TODO there), and its own CA backdates every certificate
 // it issues by a year (CertificateAuthority.ts:233, :263, :304) — a
 // bridge whose clock is behind the
 // commissioner's (an RTC-less board before its first NTP sync, or a
