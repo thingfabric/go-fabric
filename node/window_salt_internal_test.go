@@ -17,7 +17,7 @@ import (
 // window with the configured passcode — the node's own, a restart of it, an
 // administrator's basic one — answers every PBKDFParamRequest of the window
 // with one 32-byte salt, and the next window with another, as matter.js
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135 at effbe2151).
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at effbe2151).
 // An administrator's verifier comes with its own salt.
 func TestBasicWindowsUseFreshSalts(t *testing.T) {
 	t.Parallel()

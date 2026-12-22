@@ -92,7 +92,7 @@ func suppliedCredentials(vc *spake2.VerifierContext, iterations int, salt []byte
 // salt, for one window — the node's own or an administrator's basic one —
 // as matter.js draws one for the PASE server of every window it opens with the
 // node's passcode
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135 at effbe2151);
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at effbe2151);
 // nothing stores it, a commissioner learns it from the PBKDFParamResponse of
 // the window it uses (review II, decision 251). connectedhomeip answers every
 // basic window with the provisioned salt

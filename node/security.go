@@ -432,7 +432,7 @@ func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec sto
 	if err != nil || !bytes.Equal(cur.ResumptionID, rec.ResumptionID) {
 		return
 	}
-	if err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
+	if _, err := c.resumptions.RemoveResumption(ctx, rec.FabricIndex, rec.PeerNodeID); err != nil {
 		c.logger.WarnContext(ctx, "case.resumption.remove_failed", slog.Int("fabric_index", int(rec.FabricIndex)), slog.Any("err", err))
 	}
 }
@@ -817,13 +817,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			logger.WarnContext(ctx, "case.resumption.lookup_failed", slog.String("role", "initiator"), slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", rerr))
 		}
 		if rerr == nil {
-			resumption = &sigma.ResumptionRecord{
-				SharedSecret: rec.SharedSecret,
-				ResumptionID: rec.ResumptionID,
-				FabricIndex:  fabricIndex,
-				PeerNodeID:   peerNodeID,
-				PeerCATs:     rec.CASEAuthTags,
-			}
+			resumption = sigmaResumption(rec)
 			recordParams = &rec.SessionParameters
 		}
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
@@ -873,11 +867,10 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				// would move it under the client's cap of 1024, which any
 				// subscriber could then fill (review II, Fable read of
 				// R2-P7-sec-01; BD-Matter-ResumptionRecordsPerFabric).
-				rec := store.ResumptionRecord{
+				rec := storedResumption(sigma.ResumptionRecord{
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
-					SharedSecret: res.SharedSecret, CASEAuthTags: res.PeerCATs,
-				}
-				rec.SessionParameters = initiatorRecordParameters(res, recordParams, known)
+					SharedSecret: res.SharedSecret, PeerCATs: res.PeerCATs,
+				}, initiatorRecordParameters(res, recordParams, known))
 				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
 					logger.DebugContext(ctx, "case.initiator.resumption_persist", slog.Any("err", err))
 				}
@@ -1297,10 +1290,10 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 					params = prev.SessionParameters
 				}
 			}
-			pending.rec = store.ResumptionRecord{
-				FabricIndex: fabricIndex, PeerNodeID: peerNodeID, ResumptionID: id, SharedSecret: secret,
-				CASEAuthTags: peerCATs, SessionParameters: params,
-			}
+			pending.rec = storedResumption(sigma.ResumptionRecord{
+				FabricIndex: fabricIndex, PeerNodeID: peerNodeID, ResumptionID: id,
+				SharedSecret: secret, PeerCATs: peerCATs,
+			}, params)
 			pending.hasRec = true
 		}
 		establishing.put(pending)
@@ -1581,13 +1574,29 @@ func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord,
 		}
 		return nil, err
 	}
+	return sigmaResumption(rec), nil
+}
+
+// sigmaResumption is what a handshake resumes from of a stored record;
+// [storedResumption] is the way back.
+func sigmaResumption(rec store.ResumptionRecord) *sigma.ResumptionRecord {
 	return &sigma.ResumptionRecord{
 		SharedSecret: rec.SharedSecret,
 		ResumptionID: rec.ResumptionID,
 		FabricIndex:  rec.FabricIndex,
 		PeerNodeID:   rec.PeerNodeID,
 		PeerCATs:     rec.CASEAuthTags,
-	}, nil
+	}
+}
+
+// storedResumption is the record the node keeps of a session, with what it
+// knows of the peer's parameters. Its role is the responder's.
+func storedResumption(rec sigma.ResumptionRecord, params sessionparams.Parameters) store.ResumptionRecord {
+	return store.ResumptionRecord{
+		FabricIndex: rec.FabricIndex, PeerNodeID: rec.PeerNodeID,
+		ResumptionID: rec.ResumptionID, SharedSecret: rec.SharedSecret,
+		CASEAuthTags: rec.PeerCATs, SessionParameters: params,
+	}
 }
 
 // rejectingVerifier stands in before the first fabric exists. It fails every

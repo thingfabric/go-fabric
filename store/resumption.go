@@ -235,14 +235,19 @@ FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
 	return rec, nil
 }
 
-// RemoveResumption deletes a row. Idempotent.
-func (s *Store) RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
-	if _, err := s.db.ExecContext(ctx, `
+// RemoveResumption implements [Resumption]. Idempotent.
+func (s *Store) RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (removed bool, err error) {
+	res, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
-		fabricIndex, uint64ToBE(uint64(peerNodeID))); err != nil {
-		return fmt.Errorf("store: remove resumption: %w", err)
+		fabricIndex, uint64ToBE(uint64(peerNodeID)))
+	if err != nil {
+		return false, fmt.Errorf("store: remove resumption: %w", err)
 	}
-	return nil
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("store: remove resumption: %w", err)
+	}
+	return n > 0, nil
 }
 
 // RemoveResumptionsByFabric deletes every resumption record bound to
