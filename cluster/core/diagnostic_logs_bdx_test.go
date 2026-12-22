@@ -231,20 +231,20 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	opener := newDLOpener()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener}))
 	resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
-	if err != nil || resp.(core.RetrieveLogsResponse).Status != core.LogStatusNoLogs {
+	if err != nil || resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no collector: %+v %v", resp, err)
 	}
 	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{}}))
-	if resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt")); resp.(core.RetrieveLogsResponse).Status != core.LogStatusNoLogs {
+	if resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt")); resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no logs: %+v", resp)
 	}
 	small := bytes.Repeat([]byte("s"), 100)
 	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
 	r := mustResp(t, d, ctx, bdxRequest("logs.txt"))
-	if r.Status != core.LogStatusExhausted || !bytes.Equal(r.LogContent, small) || r.UTCTimeStamp != 7 {
+	if r.Status != diaglogsdef.StatusExhausted || !bytes.Equal(r.LogContent, small) || deref(r.UtcTimeStamp) != 7 {
 		t.Fatalf("100 bytes: %+v", r)
 	}
-	if utc, boot := r.HasTimestamps(); !utc || boot {
+	if r.TimeSinceBoot != nil {
 		t.Fatal("the collector's UTC timestamp alone")
 	}
 	if len(opener.sessions) != 0 {
@@ -254,18 +254,26 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	big := append(bytes.Repeat([]byte("b"), 2000), []byte("end")...)
 	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: big}}))
 	r = mustResp(t, d2, ctx, bdxRequest("logs.txt"))
-	if r.Status != core.LogStatusExhausted || len(r.LogContent) != 1024 || !bytes.HasSuffix(r.LogContent, []byte("end")) {
+	if r.Status != diaglogsdef.StatusExhausted || len(r.LogContent) != 1024 || !bytes.HasSuffix(r.LogContent, []byte("end")) {
 		t.Fatalf("no BDX support: status %d, %d bytes", r.Status, len(r.LogContent))
 	}
 }
 
-func mustResp(t *testing.T, d *core.DiagnosticLogs, ctx context.Context, req diaglogsdef.RetrieveLogsRequestRequest) core.RetrieveLogsResponse { //nolint:revive // test helper, t first
+// deref is an optional timestamp's value, 0 when absent.
+func deref(p *uint64) uint64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func mustResp(t *testing.T, d *core.DiagnosticLogs, ctx context.Context, req diaglogsdef.RetrieveLogsRequestRequest) diaglogsdef.RetrieveLogsResponse { //nolint:revive // test helper, t first
 	t.Helper()
 	resp, err := d.MatterInvoke(ctx, 0x00, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return resp.(core.RetrieveLogsResponse)
+	return resp.(diaglogsdef.RetrieveLogsResponse)
 }
 
 // TestDiagLogsBDX_Transfer: logs larger than the response go over BDX —
@@ -288,18 +296,18 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 
 	ctx, after := invokeCtx()
 	type answer struct {
-		r   core.RetrieveLogsResponse
+		r   diaglogsdef.RetrieveLogsResponse
 		err error
 	}
 	answered := make(chan answer, 1)
 	go func() {
 		resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
-		r, _ := resp.(core.RetrieveLogsResponse)
+		r, _ := resp.(diaglogsdef.RetrieveLogsResponse)
 		answered <- answer{r, err}
 	}()
 	buf, done, init := opener.receive(t, false)
 	a := <-answered
-	if a.err != nil || a.r.Status != core.LogStatusSuccess || len(a.r.LogContent) != 0 || a.r.UTCTimeStamp != 1234 || a.r.TimeSinceBoot != 99 {
+	if a.err != nil || a.r.Status != diaglogsdef.StatusSuccess || len(a.r.LogContent) != 0 || deref(a.r.UtcTimeStamp) != 1234 || deref(a.r.TimeSinceBoot) != 99 {
 		t.Fatalf("response %+v %v", a.r, a.err)
 	}
 	if !init.TransferControl.SenderDrive || init.TransferControl.ReceiverDrive || init.MaxBlockSize != 1024 || init.MaxLength != nil || string(init.FileDesignator) != "logs.txt" {
@@ -310,7 +318,7 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	}
 	// Busy while the transfer runs.
 	ctx2, _ := invokeCtx()
-	if r := mustResp(t, d, ctx2, bdxRequest("logs2.txt")); r.Status != core.LogStatusBusy {
+	if r := mustResp(t, d, ctx2, bdxRequest("logs2.txt")); r.Status != diaglogsdef.StatusBusy {
 		t.Fatalf("second request: %+v", r)
 	}
 	// Nothing streams before the response is out.
@@ -362,13 +370,13 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 	opener := newDLOpener()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
 	ctx, _ := invokeCtx()
-	answered := make(chan core.RetrieveLogsResponse, 1)
+	answered := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
 		resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
-		answered <- resp.(core.RetrieveLogsResponse)
+		answered <- resp.(diaglogsdef.RetrieveLogsResponse)
 	}()
 	_, _, _ = opener.receive(t, true)
-	if r := <-answered; r.Status != core.LogStatusDenied {
+	if r := <-answered; r.Status != diaglogsdef.StatusDenied {
 		t.Fatalf("refused SendInit: %+v", r)
 	}
 	if err := <-c.ended; err == nil {
@@ -380,18 +388,56 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 		"size fails":  {logs: logs, sizeErr: errors.New("no log store")},
 	} {
 		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: coll, Exchanges: newDLOpener()}))
-		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {
+		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}
 	noExchange := newDLOpener()
 	noExchange.err = errors.New("session gone")
 	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: logs}, Exchanges: noExchange}))
-	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != core.LogStatusDenied {
+	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 		t.Errorf("no exchange: %+v", r)
 	}
 	// Each failure released the transfer slot: not Busy afterwards.
-	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status == core.LogStatusBusy {
+	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status == diaglogsdef.StatusBusy {
 		t.Error("a failed transfer left the server Busy")
+	}
+}
+
+// dlDeafCollector collects without regard to its context until released.
+type dlDeafCollector struct {
+	*dlCollector
+	entered, release chan struct{}
+}
+
+func (c *dlDeafCollector) StartLogCollection(ctx context.Context, intent uint8) (core.LogSession, core.LogTimestamps, error) {
+	close(c.entered)
+	<-c.release
+	return nil, core.LogTimestamps{}, ctx.Err()
+}
+
+// TestDiagLogsBDX_CloseEndsWithItsContext: a collector that ignores its
+// cancelled context does not hold the bridge's Stop past the Stop's own
+// context.
+func TestDiagLogsBDX_CloseEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	c := &dlDeafCollector{&dlCollector{logs: make([]byte, 5*1024)}, make(chan struct{}), make(chan struct{})}
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: newDLOpener()}))
+	ctx, _ := invokeCtx()
+	answered := make(chan struct{})
+	go func() {
+		defer close(answered)
+		_, _ = d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
+	}()
+	<-c.entered
+	stop, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := d.MatterClose(stop); !errors.Is(err, context.Canceled) {
+		t.Errorf("MatterClose = %v, want its context's end", err)
+	}
+	close(c.release)
+	<-answered
+	if err := d.MatterClose(context.Background()); err != nil {
+		t.Errorf("MatterClose without a transfer: %v", err)
 	}
 }

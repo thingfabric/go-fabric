@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 )
 
 // TestDiagLogsBDX_QuiesceEndsTheTransfer pins DiagnosticLogs as the owner
@@ -43,14 +44,14 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	// The next request starts a transfer (the receiver refuses it, so it
 	// is Denied) instead of finding the server Busy.
 	ctx2, _ := invokeCtx()
-	second := make(chan core.RetrieveLogsResponse, 1)
+	second := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
 		resp, _ := d.MatterInvoke(ctx2, 0x00, bdxRequest("logs2.txt"))
-		r, _ := resp.(core.RetrieveLogsResponse)
+		r, _ := resp.(diaglogsdef.RetrieveLogsResponse)
 		second <- r
 	}()
 	_, _, _ = opener.receive(t, true)
-	if r := <-second; r.Status != core.LogStatusDenied {
+	if r := <-second; r.Status != diaglogsdef.StatusDenied {
 		t.Fatalf("request after the quiesce: %+v, want Denied by the receiver, not Busy", r)
 	}
 }

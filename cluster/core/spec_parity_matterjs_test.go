@@ -210,7 +210,7 @@ func TestSmallSystemServersMatchTheGeneratedDefinitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := resp.(RetrieveLogsResponse)
+	r := resp.(diaglogsdef.RetrieveLogsResponse)
 	got, err := diaglogsdef.Definition.Command(diaglogsdef.CmdRetrieveLogsResponse, spec.Response).Decode(spectest.Decode(t, spectest.Encode(t, r)))
 	// NoLogs is a failure: the status alone, no timestamps (chip
 	// DiagnosticLogsCluster.cpp:44-49, :107-110 at 043d5633, ADR 0021).
