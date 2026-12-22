@@ -1105,7 +1105,7 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 			if tc.transfer != nil {
 				transfer = tc.transfer(r.clock.Now())
 			}
-			r.m.seams().admitTransfer = func(exchange.PeerAddress) admissionTransfer {
+			r.m.seams().admitTransfer = func(exchange.PeerAddress) mattercore.OTATransfer {
 				if transfer == nil {
 					return nil
 				}

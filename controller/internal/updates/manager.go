@@ -474,13 +474,6 @@ type nodeView struct {
 	endpoint *datatype.EndpointNumber
 }
 
-// admissionTransfer is what the admission of a query reads of a node's
-// running transfer, a *bdx.ServerSession.
-type admissionTransfer interface {
-	Peer() bdx.Peer
-	LastActivity() time.Time
-}
-
 // bdxTransfer is what the manager reads of a node's running BDX transfer,
 // a *bdx.ServerSession: matter.js reads the session's transferredBytes
 // and dataLength (#isTransferring, queuedUpdates,

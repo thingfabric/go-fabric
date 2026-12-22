@@ -105,16 +105,16 @@ func TestOTAUpdateAttemptsAdmitQueryRows(t *testing.T) {
 			}
 			var got OTAAdmission
 			if r.transfer {
-				got = s.AdmitQuery(otaRulePeer, r.session, ruleTransfer{transferSession, now.Add(-time.Second)}, activity, now)
+				got = s.decideQuery(otaRulePeer, r.session, ruleTransfer{transferSession, now.Add(-time.Second)}, activity, now)
 			} else {
-				got = s.AdmitQuery(otaRulePeer, r.session, nil, activity, now)
+				got = s.decideQuery(otaRulePeer, r.session, nil, activity, now)
 			}
 			if (got.Running != nil) != r.running || got.Running != nil && got.Running != offer {
 				t.Errorf("Running = %v, want the offer: %t", got.Running, r.running)
 			}
 			got.Running = nil
 			if got != r.want {
-				t.Errorf("AdmitQuery = %+v, want %+v", got, r.want)
+				t.Errorf("decideQuery = %+v, want %+v", got, r.want)
 			}
 			if offer != nil && offer.Ended() != r.ended {
 				t.Errorf("the offer ended: %t, want %t", offer.Ended(), r.ended)
@@ -242,5 +242,36 @@ func TestOTAUpdateAttemptsBeginEndsOldestOfFabric(t *testing.T) {
 	}
 	if got := s.TakeEnded(); !slices.Equal(got, attempts[1:2]) {
 		t.Errorf("taken %v", got)
+	}
+}
+
+// TestOTAUpdateAttemptsAdmitQueryUnknownSessionIsBusy: a query that names no
+// session is not taken for a restart: while a transfer runs, it is answered
+// Busy and the transfer goes on, with an offer and without one.
+func TestOTAUpdateAttemptsAdmitQueryUnknownSessionIsBusy(t *testing.T) {
+	t.Parallel()
+	for name, offered := range map[string]bool{"an offer": true, "orphaned": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, clk := newRuleAttempts()
+			var offer *OTAUpdateAttempt
+			if offered {
+				offer = offerTo(t, s, otaRulePeer, 1, 2)
+			}
+			transfer := ruleTransfer{10, clk.Now()}
+			clk.Advance(time.Minute)
+			cancelled := false
+			owner := OTAQueryAdmission{
+				Lock: func() {}, Unlock: func() {}, Cancel: func() error { cancelled = true; return nil },
+				Transfer: func() OTATransfer { return transfer },
+			}
+			if s.AdmitQuery(otaRulePeer, 0, owner) || cancelled || offer != nil && offer.Ended() {
+				t.Errorf("admitted, or cancelled the transfer: %t, or ended the offer", cancelled)
+			}
+			owner.Transfer = func() OTATransfer { return nil }
+			if !s.AdmitQuery(otaRulePeer, 0, owner) {
+				t.Error("not admitted without a transfer")
+			}
+		})
 	}
 }

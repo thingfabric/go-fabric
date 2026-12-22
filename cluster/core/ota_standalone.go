@@ -181,56 +181,41 @@ func (m *otaStandaloneManager) EndQuery(_ context.Context, a *OTAUpdateAttempt) 
 	m.set.EndQuery(a)
 }
 
-// AdmitQuery implements [OTAUpdateManager]: matter.js's admission table
-// without row 2 and the startUp suppression, which need a queued update.
-//
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
-// (admitQuery).
-//
-// The sessions' activity the admission compares is
-// [OTAStandaloneManagerConfig].SessionActivity ([OTAUpdateAttempts.AdmitQuery];
-// nil: the transfer's last block stands in for its session's activity and
-// the query's session is active now). A query admitted for the
-// requestor's restart, or one whose requestor has a transfer but no
-// attempt any more, cancels that transfer.
+// AdmitQuery implements [OTAUpdateManager] by [OTAUpdateAttempts.AdmitQuery]. No
+// update is queued here, so nothing is settled beside the attempts and the
+// version the requestor reports decides nothing.
 func (m *otaStandaloneManager) AdmitQuery(ctx context.Context, peer OTAPeer, sessionID datatype.SessionID, _ uint32) bool {
-	m.mu.Lock()
-	ad := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
-	if ad.Running != nil && !ad.CancelTransfer && !ad.Admitted {
-		m.logger.InfoContext(ctx, "ota.provider.busy", slog.Uint64("node_id", uint64(peer.NodeID)), slog.String("attempt", ad.Running.String()))
-	}
-	m.mu.Unlock()
-	if !ad.CancelTransfer {
-		return ad.Admitted
-	}
-	if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
-		m.logger.WarnContext(ctx, "ota.provider.reboot_cancel_failed", slog.Any("err", err))
-		return false
-	}
-	m.logger.InfoContext(ctx, "ota.provider.transfer_cancelled", slog.Uint64("node_id", uint64(peer.NodeID)), slog.Uint64("session_id", uint64(sessionID)), slog.Bool("orphaned", ad.Running == nil))
-	if ad.Running == nil {
-		return true
-	}
-	m.mu.Lock()
-	m.set.EndAttempt(ad.Running)
-	m.mu.Unlock()
-	return true
+	node := slog.Uint64("node_id", uint64(peer.NodeID))
+	return m.set.AdmitQuery(peer, sessionID, OTAQueryAdmission{
+		Lock: m.mu.Lock, Unlock: m.mu.Unlock, SessionActivity: m.activity,
+		Transfer: func() OTATransfer { return transferOf(m.bdx, peer) },
+		Cancel: func() error {
+			err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true)
+			if err != nil {
+				m.logger.WarnContext(ctx, "ota.provider.reboot_cancel_failed", slog.Any("err", err))
+			}
+			return err
+		},
+		Decided: func(d OTAAdmission) {
+			if !d.Admitted && !d.CancelTransfer {
+				m.logger.InfoContext(ctx, "ota.provider.busy", node)
+			}
+		},
+		Cancelled: func(d OTAAdmission) {
+			m.logger.InfoContext(ctx, "ota.provider.transfer_cancelled", node, slog.Uint64("session_id", uint64(sessionID)), slog.Bool("orphaned", d.Running == nil))
+		},
+	})
 }
 
-// transferOf is the requestor's running "ota" transfer, as an untyped nil
-// when none runs.
-func transferOf(r *bdx.Responder, peer OTAPeer) interface {
-	Peer() bdx.Peer
-	LastActivity() time.Time
-} {
+// transferOf is the requestor's running "ota" transfer, nil when none runs.
+func transferOf(r *bdx.Responder, peer OTAPeer) OTATransfer {
 	if r == nil {
 		return nil
 	}
-	s := r.SessionFor(peer.bdx(), otaScope)
-	if s == nil {
-		return nil // no typed nil in the interface
+	if s := r.SessionFor(peer.bdx(), otaScope); s != nil {
+		return s
 	}
-	return s
+	return nil // no typed nil in the interface
 }
 
 // MayDelegateConsentTo implements [OTAUpdateManager]: with

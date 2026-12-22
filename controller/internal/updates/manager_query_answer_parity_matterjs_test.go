@@ -286,7 +286,7 @@ func TestManagerUndeliveredOfferParity(t *testing.T) {
 			}
 			<-done
 		})
-		r.m.seams().admitTransfer = func(exchange.PeerAddress) admissionTransfer { return nil }
+		r.m.seams().admitTransfer = func(exchange.PeerAddress) mattercore.OTATransfer { return nil }
 		r.m.seams().bdxSession = func(exchange.PeerAddress) bdxTransfer { return nil }
 		q := r.query(t, 7, 0)
 		if q.Status != provdef.StatusBusy || q.DelayedActionTime == nil || *q.DelayedActionTime != 300 {

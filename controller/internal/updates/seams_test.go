@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -35,7 +36,7 @@ type testDeps struct {
 	node            func(p exchange.PeerAddress) (nodeView, bool)
 	announce        func(ctx context.Context, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
 	bdxSession      func(p exchange.PeerAddress) bdxTransfer
-	admitTransfer   func(p exchange.PeerAddress) admissionTransfer
+	admitTransfer   func(p exchange.PeerAddress) mattercore.OTATransfer
 	disableTransfer func(p exchange.PeerAddress) error
 }
 
@@ -129,7 +130,7 @@ func (d *testDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTrans
 	return d.live.transferOf(p, r)
 }
 
-func (d *testDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
+func (d *testDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer {
 	if d.admitTransfer != nil {
 		return d.admitTransfer(p)
 	}

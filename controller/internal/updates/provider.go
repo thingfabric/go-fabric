@@ -152,69 +152,51 @@ func (s providerPorts) EndQuery(_ context.Context, a *mattercore.OTAUpdateAttemp
 	s.m.attempts.EndQuery(a)
 }
 
-// AdmitQuery implements mattercore.OTAUpdateManager: the admission table,
-// with the queue's rows — an Applying attempt linked to the queued update
-// of a node that queries below its target fails the update (row 2), and
-// the startUp of a restart is suppressed only while the node has a queued
-// update (rows 1a and 5). A transfer of a node with no attempt any more
-// is cancelled and the query admitted (row 1a). The transfer is read in the
-// step that decides, and its session compared with the query's by
-// [Config].SessionActivity, as matter.js compares their activeTimestamp.
+// AdmitQuery implements mattercore.OTAUpdateManager by
+// [mattercore.OTAUpdateAttempts.AdmitQuery], with what the queue has to do with it: a
+// node whose applying attempt, linked to its queued update, ends for a query that
+// reports a version below the update's target did not apply it, and the update
+// fails; and the startUp a restart announces is suppressed on the query's
+// session while the node has a queued update, read again after the cancel.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1801-1897 at effbe2151
-// (admitQuery).
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1849-1859, :1887-1895
+// at effbe2151 (admitQuery, the queue's part).
 func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
-	m.mu.Lock()
-	ad := m.admitLocked(op, sessionID)
-	running := ad.Running
-	if running != nil && ad.Admitted && running.Ended() {
-		if e := m.linkedEntryLocked(running); e != nil && running.Status() == mattercore.OTAUpdateApplying &&
-			reportedVersion < e.TargetSoftwareVersion {
-			m.log.Warn("ota.manager.apply_failed_query", slog.String("node", peerString(p)),
-				slog.Uint64("version", uint64(reportedVersion)), slog.Uint64("target", uint64(e.TargetSoftwareVersion)))
-			m.signal(p, pairsignal.OTAAppliedBelowQuery, reportedVersion, e.TargetSoftwareVersion)
-			m.failUpdateLocked(e) //nolint:contextcheck // the queue's work runs on the manager's lifetime
-		}
-	}
-	if running != nil && !ad.Admitted && !ad.CancelTransfer {
-		m.log.Info("ota.manager.query_busy", slog.String("node", peerString(p)), slog.String("attempt", running.String()))
-	}
-	m.unlock()
-	if !ad.CancelTransfer {
-		return ad.Admitted
-	}
-	if err := m.cancelTransferForRestart(p); err != nil {
-		m.log.Warn("ota.manager.restart_cancel_failed", slog.String("node", peerString(p)), slog.Bool("orphaned", running == nil), slog.Any("err", err))
-		return false
-	}
-	m.log.Info("ota.manager.transfer_cancelled", slog.String("node", peerString(p)), slog.Bool("orphaned", running == nil))
-	m.mu.Lock()
-	if running != nil {
-		m.attempts.EndAttempt(running)
-	}
-	// Read again after the cancel (SoftwareUpdateManager.ts:1887-1895 at
-	// effbe2151).
-	if ad.NodeRestarted && m.indexOfLocked(p) >= 0 {
-		m.startUpSuppress[p] = sessionID
-		m.touchLocked(p)
-	}
-	m.unlock()
-	return true
-}
-
-// admitLocked is the admission table over the node's attempts and its
-// running transfer.
-func (m *Manager) admitLocked(op mattercore.OTAPeer, sessionID datatype.SessionID) mattercore.OTAAdmission {
-	return m.attempts.AdmitQuery(op, sessionID, m.deps.admissionOf(peerOf(op), m.bdxResponderLocked()), m.cfg.SessionActivity, m.clock.Now())
-}
-
-// cancelTransferForRestart cancels the node's transfer for its restart, or
-// one the node has no attempt for any more
-// (SoftwareUpdateManager.ts:1878-1884 at effbe2151), outside m.mu.
-func (m *Manager) cancelTransferForRestart(p exchange.PeerAddress) error {
-	return m.deps.disablePeer(p)
+	node := slog.String("node", peerString(p))
+	return m.attempts.AdmitQuery(op, sessionID, mattercore.OTAQueryAdmission{
+		Lock: m.mu.Lock, Unlock: m.unlock, SessionActivity: m.cfg.SessionActivity,
+		Transfer: func() mattercore.OTATransfer { return m.deps.admissionOf(p, m.bdxResponderLocked()) },
+		Cancel: func() error {
+			err := m.deps.disablePeer(p)
+			if err != nil {
+				m.log.Warn("ota.manager.restart_cancel_failed", node, slog.Any("err", err))
+			}
+			return err
+		},
+		Decided: func(d mattercore.OTAAdmission) {
+			switch {
+			case d.Admitted && d.Running != nil:
+				if e := m.linkedEntryLocked(d.Running); e != nil && d.Running.Status() == mattercore.OTAUpdateApplying &&
+					reportedVersion < e.TargetSoftwareVersion {
+					m.log.Warn("ota.manager.apply_failed_query", node,
+						slog.Uint64("version", uint64(reportedVersion)), slog.Uint64("target", uint64(e.TargetSoftwareVersion)))
+					m.signal(p, pairsignal.OTAAppliedBelowQuery, reportedVersion, e.TargetSoftwareVersion)
+					m.failUpdateLocked(e)
+				}
+			case !d.Admitted && !d.CancelTransfer:
+				m.log.Info("ota.manager.query_busy", node)
+			}
+		},
+		Cancelled: func(d mattercore.OTAAdmission) {
+			m.log.Info("ota.manager.transfer_cancelled", node, slog.Bool("orphaned", d.Running == nil))
+			if d.NodeRestarted && m.indexOfLocked(p) >= 0 {
+				m.startUpSuppress[p] = sessionID
+				m.touchLocked(p)
+			}
+		},
+	})
 }
 
 // responderDisable disables p for the "ota" scope and closes its transfer

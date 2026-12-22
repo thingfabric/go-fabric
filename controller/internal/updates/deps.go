@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -47,7 +48,7 @@ type deps interface {
 	transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
 	// admissionOf is the node's running "ota" transfer on r for the
 	// admission of a query, nil without. It runs with m.mu held.
-	admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer
+	admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer
 	// disablePeer disables the node for the "ota" scope and closes its
 	// transfer.
 	disablePeer(p exchange.PeerAddress) error
@@ -89,7 +90,7 @@ func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
 	return s
 }
 
-func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) admissionTransfer {
+func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer {
 	s := responderSession(p, r)
 	if s == nil {
 		return nil // no typed nil in the interface
