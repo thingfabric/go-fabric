@@ -1092,7 +1092,7 @@ func (m *Manager) openFromSigma(id datatype.SessionID, stake *Stake, fabricIndex
 // secure/channel) and the challenge is copied out: they are overwritten on
 // every way out, as the initiator overwrites its own
 // (client/handshake/pase.go) and connectedhomeip the secret they come from
-// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1150-1151 at 6170af84,
+// (src/crypto/CHIPCryptoPALOpenSSL.cpp:1152 at 043d5633,
 // `ClearSecretData(Kae)`). Best effort, within Go's limits
 // (secure/sigma/zero.go): crypto/hkdf and crypto/aes keep working state of
 // their own. sharedSecret is the caller's and is not touched; what lives
