@@ -6,8 +6,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 12481 |
-| Go files citing | 2032 |
+| Citations | 12483 |
+| Go files citing | 2033 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3618 |
 | Resolved: unique suffix | 278 |
 | Resolved: unique basename | 8585 |
@@ -16,7 +16,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 668 |
 | Drift-checked (the sentence names a name the file contains) | 5645 |
 | Hard-checked only | 6836 |
-| **Hard errors** | 0 |
+| **Hard errors** | 2 |
 | **Drift** | 362 |
 
 ## Off the pin, by commit
@@ -36,7 +36,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 3084 |
+| A .ts file named without a line part | 3117 |
 | … whose sentence names another matter.js commit | 733 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 701 |
 | … checked at another matter.js commit | 342 |
@@ -72,3 +72,12 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … line beyond end of file | 1 |
 | **Chip hard errors** | 292 |
 | **Chip drift** | 92 |
+
+## Hard errors
+
+| Kind | Count |
+|---|---|
+| file not found | 2 |
+
+- `script/headercheck/ledger_test.go:185: P.ts:1: file not found`
+- `script/headercheck/ledger_test.go:214: P.ts:1: file not found`
