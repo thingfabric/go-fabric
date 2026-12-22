@@ -250,18 +250,56 @@ func TestConnectingAsksAtOnce(t *testing.T) {
 
 // TestPanicInACallback: a panic of a callback reaches the caller whose
 // turn it belongs to; if that recovers, the cache goes on, and what waited
-// behind the callback goes out with the next turn.
+// behind the callback goes out without a further turn.
 func TestPanicInACallback(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
 		t := l.t
 		l.receive(srv(chInstA, chHostA), srv(chInstB, chHostB))
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Error("no panic reached Watch's caller")
-				}
+		entered, release := make(chan struct{}), make(chan struct{})
+		recovered := background(func() any {
+			var got any
+			func() {
+				defer func() { got = recover() }()
+				l.names.Watch([]string{chType}, func(st discovery.NameState) {
+					l.event(describe(st))
+					if st.QName == chInstA {
+						close(entered)
+						<-release
+						panic("callback")
+					}
+				})
 			}()
+			return got
+		})
+		<-entered
+		// The reader takes this packet and then waits for the callback.
+		l.receive(srv("C."+chType, chHostA))
+		close(release)
+		if got := recovered(); got != "callback" {
+			t.Fatalf("Watch's caller recovered %v", got)
+		}
+		synctest.Wait()
+		wantEqual(t, "without a further turn", l.takeEvents(), []string{"A srv=hosta.local", "B srv=hostb.local", "C srv=hosta.local"})
+		select {
+		case l.out <- response(t, srv("D."+chType, chHostA)):
+		default:
+			t.Fatal("the reader takes no packet after the panic")
+		}
+		synctest.Wait()
+		wantEqual(t, "the next packet", l.takeEvents(), []string{"D srv=hosta.local"})
+	})
+}
+
+// TestPanicInACallbackWithNoReaderWaiting is the same where nothing else
+// goes on in the cache.
+func TestPanicInACallbackWithNoReaderWaiting(t *testing.T) {
+	t.Parallel()
+	characterize(t, func(l *lan) {
+		t := l.t
+		l.receive(srv(chInstA, chHostA), srv(chInstB, chHostB))
+		func() {
+			defer func() { _ = recover() }()
 			l.names.Watch([]string{chType}, func(st discovery.NameState) {
 				l.event(describe(st))
 				if st.QName == chInstA {
@@ -269,8 +307,7 @@ func TestPanicInACallback(t *testing.T) {
 				}
 			})
 		}()
-		wantEqual(t, "until the panic", l.takeEvents(), []string{"A srv=hosta.local"})
-		l.names.Solicitor().Solicit(ask(l.names, chInstA, mdns.DNSTypeTXT))
-		wantEqual(t, "the next turn", l.takeEvents(), []string{"B srv=hostb.local", "send"})
+		synctest.Wait()
+		wantEqual(t, "without a further turn", l.takeEvents(), []string{"A srv=hosta.local", "B srv=hostb.local"})
 	})
 }

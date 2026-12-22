@@ -48,8 +48,23 @@ func (n *Names) turn(fn func()) bool {
 	if !n.decide(fn) {
 		return false
 	}
-	n.outbox.Deliver(false)
+	n.deliver()
 	return true
+}
+
+// deliver hands out what is in the outbox. When a callback ends it by a
+// panic, which goes on to the caller, a goroutine of the cache hands out
+// the rest: a caller that recovers may be the last one for a long time.
+func (n *Names) deliver() {
+	delivered := false
+	defer func() {
+		if !delivered && n.open() {
+			n.workers.Go(n.deliver)
+			n.mu.Unlock()
+		}
+	}()
+	n.outbox.Deliver(false)
+	delivered = true
 }
 
 // decide is a turn without the delivery.

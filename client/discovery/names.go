@@ -183,8 +183,9 @@ type Names struct {
 	cancel context.CancelFunc
 
 	// workers counts the reader, the AddressChanges goroutines of every
-	// service and the resolutions of their statuses; Close waits for them.
-	// Added to in a turn only, the reader before the cache is shared.
+	// service, the resolutions of their statuses and a delivery taken over
+	// from a callback that panicked; Close waits for them. Added to with mu
+	// held and the cache open, the reader before the cache is shared.
 	workers sync.WaitGroup
 
 	// done is closed when the cache has closed; what waits on the cache
