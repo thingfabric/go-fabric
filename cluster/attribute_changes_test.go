@@ -71,6 +71,28 @@ func TestAttributeChangesTellsBothSetsInOneOrder(t *testing.T) {
 	}
 }
 
+// TestAttributeChangesContainsAPanic: a listener that panics stops neither
+// the listeners after it nor the change, as every observer of the module
+// (ADR 0025 principle 8).
+func TestAttributeChangesContainsAPanic(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	var got []string
+	c.OnAttributeChange(func(context.Context, contract.Change) { panic("a host's listener") })
+	c.OnAttributeReport(func(context.Context, contract.Change) { got = append(got, "report") })
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("the panic reached the notifier: %v", r)
+			}
+		}()
+		c.Notify(t.Context(), 1)
+	}()
+	if !slices.Equal(got, []string{"report"}) {
+		t.Errorf("after a panicking listener: %v, want the report", got)
+	}
+}
+
 // ctxKey is a host value the change's context carries.
 type ctxKey struct{}
 

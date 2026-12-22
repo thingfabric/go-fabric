@@ -198,6 +198,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `cluster`: a listener of `AttributeChanges` that panics no longer keeps the change from the listeners after it, nor does its panic reach the caller of the set, write or command that made the change; it is logged as `cluster.attribute_changes.listener_panic`, as for the module's other observers.
 - `cluster/core`: the message that wakes an idle ICD is served with the ICDCounter the wake's Check-Ins use; the counter moved beside the request, so a read that woke the device answered the old or the new value by chance.
 - `cluster/core`: GroupKeyManagement's DataVersion stays when a KeySetWrite carries the key set as it is held or a Groupcast command leaves the GroupKeyMap as it was. IcdManagement reports RegisteredClients only when an entry moved — a RegisterClient that brings a new key alone advances the DataVersion, one that repeats the registration does neither — and advances its DataVersion with every step of the ICDCounter, so a read filtered by the old version gets the new counter. SetVIDVerificationStatement advances OperationalCredentials' DataVersion only when the vendor id, the statement or the VVSC moved.
 - `secure/mattercert`: `Decode` refuses, with `ErrMalformed`, a certificate without its issuer, notBefore, notAfter or subject, or whose basic constraints have no isCA, as matter.js and connectedhomeip do; a missing member was read as its zero value.
