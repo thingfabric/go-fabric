@@ -1,27 +1,27 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12573 across 333 test packages, and 421 package initializers.
+Entry points: 12585 across 333 test packages, and 421 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29794 |
-| Reached by a test | 22821 |
-| Whitelisted | 6955 |
-| **Unreached** | **18** |
+| Total exported | 29803 |
+| Reached by a test | 22820 |
+| Whitelisted | 6963 |
+| **Unreached** | **20** |
 
 ## Top-20 packages by unreached exported identifiers
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
+| bridge | 3 | 0 | 0 |
 | cluster/jointfabric | 3 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
 | controller/client | 2 | 0 | 0 |
-| bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
@@ -33,7 +33,9 @@ Entry points: 12573 across 333 test packages, and 421 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 669 |
 | bdx | ServerSession.Scope | bdx/responder.go | 663 |
+| bridge | Bridge.Codec | bridge/codec.go | 24 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
+| bridge | Bridge.ElementQualities | bridge/element_qualities.go | 54 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 320 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
@@ -54,12 +56,12 @@ Entry points: 12573 across 333 test packages, and 421 package initializers.
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
+| bridge | 3 | 0 | 0 |
 | cluster/jointfabric | 3 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
 | controller/client | 2 | 0 | 0 |
-| bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
 | secure/sigma | 1 | 0 | 0 |
