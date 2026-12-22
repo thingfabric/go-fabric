@@ -894,7 +894,7 @@ client/interaction/report_interruption_parity_matterjs_test.go	25f1224b7591	0
 client/interaction/retries_bound_internal_test.go	29a5438ed082	0
 client/interaction/scripted_test.go	71672b1266cd	0
 client/interaction/served_internal_test.go	20723b63c79f	0
-client/interaction/server.go	331fe82c3dea	0
+client/interaction/server.go	8c47778252f0	0
 client/interaction/server_dispatch_test.go	c3ba44ecc8a8	0
 client/interaction/server_encode_failure_test.go	6f8ff2a13ec6	0
 client/interaction/server_large_message_parity_matterjs_test.go	29071b607c4a	0
@@ -5501,7 +5501,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	78f99aa51efe	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
-notes/parity/matter_behaviour_findings.md	6a9e28762cfc	0
+notes/parity/matter_behaviour_findings.md	c626b2b7d802	0
 notes/parity/matter_behaviour_findings_closed.md	560f8f639098	0
 notes/parity/matterjs_tests.md	5b60b02532e7	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
