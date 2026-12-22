@@ -6,6 +6,8 @@ package interaction_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -122,7 +125,8 @@ func TestNewServerRefusesIncompleteComposition(t *testing.T) {
 // subscription is acknowledged and handed to Updated, a report for no or an
 // unknown subscription is answered InvalidSubscription by it — and a
 // SubscribeRequest or a StatusResponse is answered InvalidAction as without
-// a server. The SubscribeRequest case is a named divergence (by_design.md
+// a server. The SubscribeRequest case is a role's without a Subscribe hook,
+// the controller's, and a named divergence (by_design.md
 // BD-Matter-Controller-NoIMServer): matter.js's InteractionServer serves it.
 func TestServerHandsReportsToItsSubscriptions(t *testing.T) {
 	t.Parallel()
@@ -350,7 +354,8 @@ func TestServeReadChunkRefused(t *testing.T) {
 // status its decode error carries, and nothing when it is a Write or an
 // Invoke that asks to suppress its response — as the bridge answers it
 // (review II, R2-P6-par-0701); a read path with a wildcard cluster is
-// InvalidAction; a SubscribeRequest stays with the report-only handler; a
+// InvalidAction; without a Subscribe hook a SubscribeRequest stays with the
+// report-only handler; a
 // nil Dispatcher uninstalls the server.
 func TestServeRefusals(t *testing.T) {
 	t.Parallel()
@@ -452,7 +457,7 @@ func TestServeWrite(t *testing.T) {
 // nothing of it reaches the dispatcher, so the list stays as it was rather
 // than at its first chunk. The server answers one WriteRequest per
 // exchange until ADR 0032's single session layer (review II,
-// F-db021da0-51).
+// decision 242; F-effbe2151-6).
 func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -860,4 +865,96 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 			})
 		})
 	}
+}
+
+// TestServeSubscribe: a SubscribeRequest goes to the role's Subscribe, the
+// request as it arrived and the exchange it arrived on; the exchange closes
+// once the hook returned, an error of the hook answered with nothing more.
+// matter.js's one server serves it on every session
+// (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
+func TestServeSubscribe(t *testing.T) {
+	t.Parallel()
+	request := func(t *testing.T) []byte {
+		sub := im.SubscribeRequest{MaxIntervalCeiling: 10, AttributeRequests: []im.ConcreteAttributePath{servedAttr(20)}}
+		return encode(t, func(e *tlv.Encoder) { sub.MarshalTLV(e) })
+	}
+	type call struct {
+		session *exchange.Session
+		payload []byte
+	}
+	rig := func(t *testing.T, s *scripted, answer error) (*interaction.Subscriptions, *[]call) {
+		t.Helper()
+		var calls []call
+		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
+		serve(t, s, reg, interaction.ServerConfig{Dispatcher: &fakeDispatcher{}, Subscribe: func(ctx context.Context, x *exchange.Exchange, payload []byte) error {
+			calls = append(calls, call{x.Session(), slices.Clone(payload)})
+			if answer != nil {
+				return answer
+			}
+			return x.Send(ctx, im.OpcodeSubscribeResponse, []byte{0x15, 0x18}, exchange.SendOptions{ExpectAckOnly: true})
+		}})
+		return reg, &calls
+	}
+	t.Run("served", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			s := newScripted(t)
+			_, calls := rig(t, s, nil)
+			payload := request(t)
+			s.push(t, 0x7601, im.OpcodeSubscribeRequest, payload)
+			s.ackPushed(t, expectOpcode(t, s, im.OpcodeSubscribeResponse))
+			synctest.Wait()
+			if len(*calls) != 1 || (*calls)[0].session != s.session || !bytes.Equal((*calls)[0].payload, payload) {
+				t.Fatalf("the hook got %+v, want the request once on its session", *calls)
+			}
+		})
+	})
+	t.Run("an error is answered with nothing more", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			s := newScripted(t)
+			_, calls := rig(t, s, errors.New("test: refused"))
+			s.push(t, 0x7602, im.OpcodeSubscribeRequest, request(t))
+			synctest.Wait()
+			s.push(t, 0x7603, im.OpcodeTimedRequest, timedRequest(t, 100))
+			expectStatus(t, s, contract.StatusSuccess) // the next answer, nothing before it
+			synctest.Wait()
+			if len(*calls) != 1 {
+				t.Fatalf("%d calls", len(*calls))
+			}
+		})
+	})
+	t.Run("a session without a CASE subject", func(t *testing.T) {
+		t.Parallel()
+		for _, subject := range []struct {
+			fabric datatype.FabricIndex
+			node   datatype.NodeID
+		}{{0, 0x2222}, {1, 0}} {
+			synctest.Test(t, func(t *testing.T) {
+				s := newScriptedFor(t, nil, subject.fabric, subject.node)
+				_, calls := rig(t, s, nil)
+				s.push(t, 0x7604, im.OpcodeSubscribeRequest, request(t))
+				expectStatus(t, s, contract.StatusUnsupportedAccess)
+				synctest.Wait()
+				if len(*calls) != 0 {
+					t.Fatalf("fabric %d, node %#x reached the hook", subject.fabric, subject.node)
+				}
+			})
+		}
+	})
+	t.Run("after BlockNewActivity", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			s := newScripted(t)
+			reg, calls := rig(t, s, nil)
+			if err := reg.BlockNewActivity(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			s.push(t, 0x7605, im.OpcodeSubscribeRequest, request(t))
+			synctest.Wait()
+			if len(*calls) != 0 {
+				t.Fatal("a request after BlockNewActivity reached the hook")
+			}
+		})
+	})
 }

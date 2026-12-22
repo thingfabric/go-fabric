@@ -57,6 +57,15 @@ type ServerConfig struct {
 	// session of its own — on top of the server's fabric, subject, node id
 	// and qualities; the timed and Large Message stamps follow it.
 	RequestContext func(ctx context.Context, s *exchange.Session) context.Context
+	// Subscribe, when set, serves a SubscribeRequest a peer sends on one of
+	// the sessions: payload is the request as it arrived on x. It decodes
+	// it, answers on x — a refusal included — and returns once the
+	// subscription is established or refused; the server closes x then. Its
+	// error is logged and answered with nothing more. The server has
+	// refused a session without a CASE subject before the call, as for
+	// every request. Nil answers a SubscribeRequest InvalidAction: the
+	// role's endpoints publish no subscription.
+	Subscribe func(ctx context.Context, x *exchange.Exchange, payload []byte) error
 }
 
 // Server is the Interaction Model server the client stack serves on
@@ -68,10 +77,13 @@ type ServerConfig struct {
 // keeps every other first message (InteractionServer.ts:246-250). Here
 // the client handler is the [Subscriptions] the server is built over,
 // and [NewServer] refuses to build one without it, so a first ReportData
-// never stays with the server. Unlike matter.js's, the server serves no
-// SubscribeRequest: it goes to the registry with every other first
-// message the server does not serve and is answered InvalidAction there,
-// the status matter.js gives a message type it does not know
+// never stays with the server. A SubscribeRequest is the role's
+// ([ServerConfig].Subscribe): a node hands it to the subscription server of
+// its bridge, as matter.js's one server serves it on every session
+// (InteractionServer.ts:240-268). A role without one — the controller's,
+// unlike matter.js's — has it go to the registry with every other first
+// message the server does not serve, answered InvalidAction there, the
+// status matter.js gives a message type it does not know
 // (InteractionMessenger.ts:429-433). The controller role composes the
 // endpoints (a camera controller's WebRtcTransportRequestor, an OTA
 // provider), builds the server over its registry with [NewServer] and
@@ -90,9 +102,8 @@ type Server struct {
 // NewServer returns the server of cfg over reports, the registry its
 // reports go to: from [Server.Register] on, a ReadRequest, WriteRequest,
 // InvokeRequest or TimedRequest that opens an exchange is served by cfg's
-// dispatcher; a SubscribeRequest stays InvalidAction (the served endpoints
-// publish no subscription). It logs and keeps time with reports' logger
-// and clock. A nil reports, or a cfg with neither Dispatcher nor Dispatch,
+// dispatcher, a SubscribeRequest by cfg's Subscribe, InvalidAction without
+// it. It logs and keeps time with reports' logger and clock. A nil reports, or a cfg with neither Dispatcher nor Dispatch,
 // is an error.
 func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if reports == nil {
@@ -129,10 +140,12 @@ func (s *Server) Register(mgr *exchange.Manager) {
 
 // serves reports whether the server serves a request that opens an
 // exchange with opcode.
-func serves(opcode uint8) bool {
+func (s *Server) serves(opcode uint8) bool {
 	switch opcode {
 	case im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeTimedRequest:
 		return true
+	case im.OpcodeSubscribeRequest:
+		return s.cfg.Subscribe != nil
 	}
 	return false
 }
@@ -144,7 +157,7 @@ func serves(opcode uint8) bool {
 // those — which the registry answers InvalidAction. A request the server
 // serves is served.
 func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
-	if !serves(first.Opcode) {
+	if !s.serves(first.Opcode) {
 		s.reports.HandleExchange(x, first)
 		return
 	}
@@ -320,6 +333,16 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 			return decodeFailure(err)
 		}
 		return s.timedInteraction(ctx, x, req, tr)
+	case im.OpcodeSubscribeRequest:
+		if s.cfg.Subscribe == nil {
+			break
+		}
+		// The role's server answers it, a request that does not decode
+		// included, under a span of its own.
+		if err := s.cfg.Subscribe(ctx, x, msg.Payload); err != nil {
+			s.log.DebugContext(ctx, "matter.controller.interaction.server.subscribe", slog.Any("err", err))
+		}
+		return contract.StatusSuccess
 	}
 	return contract.StatusInvalidAction
 }
@@ -472,7 +495,7 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 // exchange and would apply the first chunk alone — an ACL replace would
 // leave the list at its first chunk. It fails closed until ADR 0032's
 // single session layer serves these sessions with the bridge's server
-// (review II, F-db021da0-51).
+// (review II, decision 242; F-effbe2151-6).
 func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRequest, timed bool, tr *served) contract.Status {
 	if req.TimedRequest != timed {
 		return contract.StatusTimedRequestMismatch
