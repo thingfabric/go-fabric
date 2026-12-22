@@ -45,7 +45,6 @@ func TestPowerTopologyServesTheNodeSurface(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	_ = s.MatterDataVersion()
 	if _, ok := s.MatterRead(ctx, spec.AttrFeatureMap); !ok {
 		t.Error("FeatureMap not served")
 	}

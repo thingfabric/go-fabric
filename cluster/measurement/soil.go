@@ -69,9 +69,6 @@ type SoilMoistureSource interface {
 // Model unit: percent. The reading is rounded to the attribute's whole
 // percent (type "percent", uint8).
 type SoilMeasurementServer struct {
-	// dv is the server's own DataVersion ([contract.ClusterDataVersion]);
-	// unexported, so Bump is no method of the server (review #23).
-	dv     contract.DataVersionTracker
 	src    SoilMoistureSource
 	limits soildef.MeasurementAccuracyStruct
 
@@ -86,8 +83,8 @@ type SoilMeasurementServer struct {
 
 // Compile-time assertions.
 var (
-	_ contract.ClusterServer      = (*SoilMeasurementServer)(nil)
-	_ contract.ClusterDataVersion = (*SoilMeasurementServer)(nil)
+	_ contract.ClusterServer  = (*SoilMeasurementServer)(nil)
+	_ contract.ChangeNotifier = (*SoilMeasurementServer)(nil)
 )
 
 // SoilMeasurementConfig carries the construction parameters of
@@ -111,8 +108,11 @@ func NewSoilMeasurement(cfg SoilMeasurementConfig) (*SoilMeasurementServer, erro
 	return &SoilMeasurementServer{src: cfg.Source, limits: cfg.Source.MatterSoilMoistureLimits()}, nil
 }
 
-// MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.dv.Current() }
+// OnMatterValueChanged implements [contract.ChangeNotifier] by forwarding
+// the source's notifier.
+func (s *SoilMeasurementServer) OnMatterValueChanged(cb func(ctx context.Context)) func() {
+	return onSourceChanged(s.src, cb)
+}
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).
