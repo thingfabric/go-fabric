@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12188,
+  "entry_points": 12197,
   "initializers": 416,
   "entry_packages": [
     ".",
@@ -333,9 +333,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29542,
+    "total_exported": 29543,
     "reachable": 22749,
-    "whitelisted": 6774,
+    "whitelisted": 6775,
     "unreachable": 19
   },
   "by_package": [
@@ -440,7 +440,7 @@
       "package": "cluster/jointfabric",
       "identifier": "Datastore.ForceAddNodeKeySetEntry",
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1055,
+      "line": 1058,
       "kind": "method"
     },
     {
@@ -33056,28 +33056,28 @@
       "identifier": "TestCameraSimAnswerRetryIsBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 462
+      "line": 554
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAnswerReusesICECredentials",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 426
+      "line": 508
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAnswerSDP",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 355
+      "line": 409
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAnswerStopsAtEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 489
+      "line": 581
     },
     {
       "package": "examples/reference-bridge",
@@ -33091,7 +33091,7 @@
       "identifier": "TestCameraSimAnswersOfferAndEndsOnPrivacy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 285
+      "line": 325
     },
     {
       "package": "examples/reference-bridge",
@@ -33126,7 +33126,7 @@
       "identifier": "TestCameraSimEndSessionReleasesStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_webrtc_test.go",
-      "line": 325
+      "line": 365
     },
     {
       "package": "examples/reference-bridge",
@@ -33148,6 +33148,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
       "line": 735
+    },
+    {
+      "package": "examples/reference-bridge",
+      "identifier": "TestCameraSimOfferSDP",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-bridge/camera_webrtc_test.go",
+      "line": 458
     },
     {
       "package": "examples/reference-bridge",
