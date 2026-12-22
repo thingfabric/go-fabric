@@ -33,6 +33,8 @@ bridge/bridge_lifecycle.go	matter.js	packages/node/src/behavior/system/network/S
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/protocol/MessageCounter.ts	57-60	portion	the statements of the lines
 bridge/bridge_lifecycle.go	matter.js	packages/protocol/src/session/SessionManager.ts	1189-1200	mirrors behaviour	the order and the outcomes of the steps
 bridge/commissioning_attempts.go	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	181-199	portion	the statements of the lines
+bridge/conn.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	724-740	portion	the statements of the lines
+bridge/handlers.go	matter.js	packages/protocol/src/session/pase/PaseServer.ts	144-203	mirrors behaviour	the order and the outcomes of the steps
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	622-652	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	189, 390-392, 478-482, 490, 648-667, 674-681, 882-892, 914-916	portion	the statements of the lines
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/session/SessionManager.ts	812-838	mirrors behaviour	the order and the outcomes of the steps

@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12701 across 338 test packages, and 426 package initializers.
+Entry points: 12689 across 338 test packages, and 426 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29897 |
-| Reached by a test | 22841 |
-| Whitelisted | 7038 |
+| Total exported | 29906 |
+| Reached by a test | 22857 |
+| Whitelisted | 7031 |
 | **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -45,8 +45,8 @@ Entry points: 12701 across 338 test packages, and 426 package initializers.
 | icd | PeerTable.NotePeerActive | icd/peer_table.go | 229 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
-| node | Node.OTAProviderEndpoint | node/ota_provider.go | 229 |
-| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 198 |
+| node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |
+| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 184 |
 | secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 150 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 

@@ -97,35 +97,11 @@ func pairedCaseAdapter(t *testing.T) (*CaseAdapter, *sigma.Initiator, *sigma.Res
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := caseTestVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := sigma.NewResponder(respID, verifier, 0x2001)
-	return NewCaseAdapter(responder), initiator, responder
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001}})
+	return a, initiator, a.responder
 }
 
-// ─── Nil-responder + malformed-payload guards ────────────────────────
-
-func TestCaseAdapter_ProcessSigma1_NilResponder_Errors(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	op, payload, err := replyParts(a.ProcessSigma1([]byte{0x15, 0x18}))
-	if err == nil {
-		t.Fatal("nil responder must error")
-	}
-	if op != 0 || payload != nil {
-		t.Errorf("op=%#x payload=%v, want 0 + nil on error", op, payload)
-	}
-}
-
-func TestCaseAdapter_ProcessSigma3_NilResponder_Errors(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	op, payload, err := replyParts(a.ProcessSigma3([]byte{0x15, 0x18}))
-	if err == nil {
-		t.Fatal("nil responder must error")
-	}
-	if op != 0 || payload != nil {
-		t.Errorf("op=%#x payload=%v, want 0 + nil on error", op, payload)
-	}
-}
+// ─── Malformed-payload guards ────────────────────────
 
 func TestCaseAdapter_ProcessSigma1_MalformedPayload_Errors(t *testing.T) {
 	t.Parallel()
@@ -196,7 +172,7 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	var gotKeys sigma.SessionKeys
 	var gotPeerSessionID datatype.SessionID
 	cbCalls := 0
-	a.SetOnEstablished(func(est sigma.Established) error {
+	a.setOnEstablished(func(est sigma.Established) error {
 		keys, peerSessionID := est.Keys, est.PeerSessionID
 		cbCalls++
 		gotKeys = keys
@@ -282,7 +258,7 @@ func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	calls := 0
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		calls++
 		return nil
 	})
@@ -333,7 +309,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	cbErr := errors.New("opmgr: session table full")
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		return cbErr
 	})
 
@@ -478,15 +454,17 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
-	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
+	responder := sigma.ResponderConfig{
+		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resumption: &fakeResumptionStore{id: rid, secret: secret},
+	}
 
-	a := NewCaseAdapter(responder)
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	cbCalls := 0
 	var gotKeys sigma.SessionKeys
-	a.SetOnEstablished(func(est sigma.Established) error {
+	a.setOnEstablished(func(est sigma.Established) error {
 		keys, peerSessionID := est.Keys, est.PeerSessionID
 		cbCalls++
 		gotKeys = keys
@@ -530,14 +508,16 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath_CallbackErrorBubbles(t *testin
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
-	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
+	responder := sigma.ResponderConfig{
+		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resumption: &fakeResumptionStore{id: rid, secret: secret},
+	}
 
-	a := NewCaseAdapter(responder)
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	cbErr := errors.New("opmgr: resume session table full")
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		return cbErr
 	})
 
@@ -564,7 +544,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 
 	// Run handshake #1 to completion to flip established=true.
 	calls := 0
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		calls++
 		return nil
 	})
@@ -620,14 +600,16 @@ func TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished(t *test
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	respID := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
-	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
+	responder := sigma.ResponderConfig{
+		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resumption: &fakeResumptionStore{id: rid, secret: secret},
+	}
 
-	a := NewCaseAdapter(responder)
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	var seen sigma.ResumeInfo
-	a.SetOnEstablished(func(est sigma.Established) error {
+	a.setOnEstablished(func(est sigma.Established) error {
 		seen = est.Resume
 		return nil
 	})

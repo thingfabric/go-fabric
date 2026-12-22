@@ -18,7 +18,7 @@ func TestProcessSigma3EstablishedReturnsTheStepsSession(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestSigma3RetransmissionIsTheSentinelAndChangesNothing(t *testing.T) {
 	t.Parallel()
 	f := newPeerFixture(t)
 	initiator := f.initiator(t, 0x1111, nil)
-	responder := f.responder(0x2222)
+	responder := f.responder(0x2222, nil)
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

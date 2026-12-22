@@ -3,48 +3,9 @@
 
 package bridge
 
-// White-box tests for the CaseAdapter and OperationalSessionLookup methods
-// not covered by the existing handlers_test.go: SetResponder, snapshotResponder
-// (the descriptor resolver: session_descriptor_test.go).
-// Lives in package bridge to access unexported types.
-
 import (
 	"testing"
-
-	"thingfabric.dev/go-fabric/secure/sigma"
 )
-
-// ─── CaseAdapter.SetResponder / snapshotResponder ────────────────────────────
-
-func TestCaseAdapter_SetResponder_Nil(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	a.SetResponder(nil)
-	if a.snapshotResponder() != nil {
-		t.Error("snapshotResponder: expected nil after SetResponder(nil)")
-	}
-}
-
-func TestCaseAdapter_SetResponder_RoundTrip(t *testing.T) {
-	t.Parallel()
-	r := &sigma.Responder{}
-	a := NewCaseAdapter(nil)
-	a.SetResponder(r)
-	if got := a.snapshotResponder(); got != r {
-		t.Errorf("snapshotResponder: want %p, got %p", r, got)
-	}
-}
-
-func TestCaseAdapter_SetResponder_Replaces(t *testing.T) {
-	t.Parallel()
-	r1 := &sigma.Responder{}
-	r2 := &sigma.Responder{}
-	a := NewCaseAdapter(r1)
-	a.SetResponder(r2)
-	if got := a.snapshotResponder(); got != r2 {
-		t.Errorf("snapshotResponder after replace: want r2, got %p", got)
-	}
-}
 
 // ─── randPBKDFRandom ─────────────────────────────────────────────────────────
 

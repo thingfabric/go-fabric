@@ -10,45 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// sigma3EstablisherOf returns the adapter whose Sigma3 established a session
-// in this step and that session's id as the step set it; nil when the step
-// established nothing or its handler is not a [CaseAdapter]. The id is the
-// step's, never read back from the adapter: another peer's resume on a
-// handler the provider shares between keys may have replaced the adapter's
-// established session by then, and the Success's send would complete or close
-// that one (R4-sec-4402).
-func sigma3EstablisherOf(handler any) (a *CaseAdapter, sessionID datatype.SessionID) {
-	step, ok := handler.(*sigma3Step)
-	if !ok {
-		return nil, 0
-	}
-	sessionID, ok = step.establishedSession()
-	if !ok {
-		return nil, 0
-	}
-	a, ok = step.handler.(*CaseAdapter)
-	if !ok {
-		return nil, 0
-	}
-	return a, sessionID
-}
-
-// caseAdapterOf returns the [CaseAdapter] a CASE step ran on — the handler
-// itself or the handler of a [sigma1Step] / [sigma3Step] — or nil.
-func caseAdapterOf(handler any) *CaseAdapter {
-	switch h := handler.(type) {
-	case *CaseAdapter:
-		return h
-	case *sigma1Step:
-		a, _ := h.handler.(*CaseAdapter)
-		return a
-	case *sigma3Step:
-		a, _ := h.handler.(*CaseAdapter)
-		return a
-	}
-	return nil
-}
-
 // settleAwaitedResume ends the wait of a resumed session for the
 // initiator's StatusReport on the exchange key names: a Success
 // (general and protocol code Success) establishes it, any other report

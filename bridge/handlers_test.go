@@ -35,11 +35,10 @@ func newTestVerifier(t *testing.T) *spake2.Verifier {
 }
 
 // TestPaseAdapter_PBKDFParamsMissing — ProcessPBKDFParamRequest
-// returns the ErrPBKDFParamsMissing sentinel until SetPBKDFParams
-// is called (the v1.1 default leaves the adapter unconfigured).
+// returns ErrPBKDFParamsMissing on an adapter without PBKDF parameters.
 func TestPaseAdapter_PBKDFParamsMissing(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil) // verifier not consulted on the missing-config path
+	a := newPaseAdapterOn(nil) // verifier not consulted on the missing-config path
 	_, err := a.ProcessPBKDFParamRequest([]byte{})
 	if !errors.Is(err, ErrPBKDFParamsMissing) {
 		t.Fatalf("err = %v, want ErrPBKDFParamsMissing", err)
@@ -50,7 +49,7 @@ func TestPaseAdapter_PBKDFParamsMissing(t *testing.T) {
 // error from ProcessPake1.
 func TestPaseAdapter_NilVerifierProcessPake1Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
+	a := newPaseAdapterOn(nil)
 	_, err := a.ProcessPake1([]byte{0x01, 0x02})
 	if err == nil {
 		t.Fatal("expected non-nil error from ProcessPake1 with nil verifier")
@@ -61,7 +60,7 @@ func TestPaseAdapter_NilVerifierProcessPake1Errors(t *testing.T) {
 // error from ProcessPake3.
 func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
+	a := newPaseAdapterOn(nil)
 	_, err := a.ProcessPake3([]byte{0x01, 0x02})
 	if err == nil {
 		t.Fatal("expected non-nil error from ProcessPake3 with nil verifier")
@@ -76,12 +75,8 @@ func TestPaseAdapter_NilVerifierProcessPake3Errors(t *testing.T) {
 // PASE_COMMISSIONING_MAX_ERRORS, see PaseServer.ts:172 → :94-95.
 func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(newTestVerifier(t))
-	// Seed the PBKDF context bytes so that computePaseContextLocked
-	// succeeds and the handler reaches the DecodePake1 path. Without
-	// these bytes the precondition check fires first.
-	a.pbkdfReqBytes = []byte{0x01, 0x02}
-	a.pbkdfRespBytes = []byte{0x03, 0x04}
+	a := newPaseAdapterOn(newTestVerifier(t))
+	a.stage = paseAwaitPake1
 	opcode, body, err := replyParts(a.ProcessPake1([]byte{0xFF}))
 	if err == nil {
 		t.Fatal("malformed Pake1 must return an error so handlePase counts the brute-force attempt")
@@ -99,7 +94,8 @@ func TestPaseAdapter_MalformedPake1Errors(t *testing.T) {
 // PaseServer.ts:94-95.
 func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(newTestVerifier(t))
+	a := newPaseAdapterOn(newTestVerifier(t))
+	a.verifier, a.stage = newTestVerifier(t), paseAwaitPake3
 	opcode, body, err := replyParts(a.ProcessPake3([]byte{0xFF}))
 	if err == nil {
 		t.Fatal("malformed Pake3 must return an error so handlePase counts the brute-force attempt")
@@ -109,35 +105,11 @@ func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	}
 }
 
-// TestCaseAdapter_NilResponderProcessSigma1Errors — nil responder →
-// non-nil error from ProcessSigma1.
-func TestCaseAdapter_NilResponderProcessSigma1Errors(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	_, err := a.ProcessSigma1([]byte{0x01})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma1 with nil responder")
-	}
-}
-
-// TestCaseAdapter_NilResponderProcessSigma3Errors — nil responder →
-// non-nil error from ProcessSigma3.
-func TestCaseAdapter_NilResponderProcessSigma3Errors(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	_, err := a.ProcessSigma3([]byte{0x01})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma3 with nil responder")
-	}
-}
-
 // TestCaseAdapter_Sigma2ResumeNotImplemented — ProcessSigma2Resume
 // always returns a non-nil error regardless of payload.
 func TestCaseAdapter_Sigma2ResumeNotImplemented(t *testing.T) {
 	t.Parallel()
-	// Resume is not implemented; the adapter is safe to construct even
-	// with a nil responder because the nil check is never reached.
-	a := NewCaseAdapter(nil)
+	a := NewCaseAdapter(CaseConfig{})
 	_, err := a.ProcessSigma2Resume([]byte{})
 	if err == nil {
 		t.Fatal("expected non-nil error from ProcessSigma2Resume")
@@ -174,8 +146,8 @@ func paseHandshakeToPake3(t *testing.T, a *PaseAdapter) []byte {
 	// 1. Prime the adapter with PBKDF params so ProcessPBKDFParamRequest
 	//    can build a response. Wire up a deterministic random source
 	//    so the captured response bytes are stable across reruns.
-	a.SetPBKDFParams(uint32(iterations), salt, 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte {
+	a.setPBKDFParams(uint32(iterations), salt, 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte {
 		return [spake2.PBKDFRandomSize]byte{0x11}
 	}
 
@@ -260,20 +232,7 @@ func buildTestPBKDFParamRequest(t *testing.T, initRand []byte) []byte {
 // context derived from the real PBKDFParam round in paseRoundTrip.
 func newPaseAdapterWithVerifier(t *testing.T) *PaseAdapter {
 	t.Helper()
-	return NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-}
-
-// TestPaseAdapter_SetOnEstablishedNilSafe — nil callback installed;
-// ProcessPake3 with nil verifier returns the verifier-nil error without
-// panicking on the callback.
-func TestPaseAdapter_SetOnEstablishedNilSafe(t *testing.T) {
-	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetOnSessionEstablished(nil)
-	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessPake3 with nil verifier")
-	}
+	return NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 }
 
 // TestPaseAdapter_CallbackInvokedOnSuccess — runs a full PASE round and
@@ -285,10 +244,10 @@ func TestPaseAdapter_CallbackInvokedOnSuccess(t *testing.T) {
 	var cbCalls atomic.Int32
 	var cbSecret []byte
 	var cbMu sync.Mutex
-	a.SetOnSessionEstablished(func(secret []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(est PaseEstablished) error {
 		cbCalls.Add(1)
 		cbMu.Lock()
-		cbSecret = append([]byte(nil), secret...)
+		cbSecret = append([]byte(nil), est.SharedSecret...)
 		cbMu.Unlock()
 		return nil
 	})
@@ -322,7 +281,7 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 	a := newPaseAdapterWithVerifier(t)
 
 	var gotParams atomic.Bool
-	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		// Calling back into the adapter is what the daemon's
 		// production callback does; it must not deadlock. Under the
 		// adapter mutex TryLock fails — a deterministic signal, where
@@ -357,7 +316,7 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 func TestPaseAdapter_CallbackErrorWrapped(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
-	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		return errors.New("rejected")
 	})
 
@@ -378,9 +337,9 @@ func TestPaseAdapter_CallbackErrorWrapped(t *testing.T) {
 // attempt) and must NOT invoke the session callback.
 func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(newTestVerifier(t))
+	a := newPaseAdapterOn(newTestVerifier(t))
 	var called atomic.Bool
-	a.SetOnSessionEstablished(func(_ []byte, _ datatype.SessionID) error {
+	a.setOnEstablished(func(PaseEstablished) error {
 		called.Store(true)
 		return nil
 	})
@@ -398,35 +357,21 @@ func TestPaseAdapter_NoCallbackOnDecodeError(t *testing.T) {
 
 // --- CaseAdapter callback tests ---
 
-// TestCaseAdapter_SetOnEstablishedNilSafe — nil callback; nil responder
-// causes ProcessSigma3 to return the responder-nil error without
-// panicking on the callback.
-func TestCaseAdapter_SetOnEstablishedNilSafe(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(nil)
-	a.SetOnEstablished(nil)
-	_, err := a.ProcessSigma3([]byte{0x01})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma3 with nil responder")
-	}
-}
-
-// TestCaseAdapter_NoCallbackOnError — nil responder triggers a
-// responder-nil error before the callback path is reached.
+// TestCaseAdapter_NoCallbackOnError: a Sigma3 no Sigma1 went before is
+// refused and hands the host no session.
 func TestCaseAdapter_NoCallbackOnError(t *testing.T) {
 	t.Parallel()
-	a := NewCaseAdapter(nil) // nil responder → early error return
 	var called atomic.Bool
-	a.SetOnEstablished(func(sigma.Established) error {
+	a := NewCaseAdapter(CaseConfig{OnEstablished: func(sigma.Established) error {
 		called.Store(true)
 		return nil
-	})
-	_, err := a.ProcessSigma3([]byte{0xFF})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma3 with nil responder")
+	}})
+	res, err := a.step(caseAwaitSigma3, []byte{0xFF})
+	if err != nil || res.outcome != stepRefused || !failureReport(res.reply) {
+		t.Fatalf("Sigma3: %+v, err %v; want a failure report", res, err)
 	}
 	if called.Load() {
-		t.Fatal("callback must not be invoked when ProcessSigma3 fails early")
+		t.Fatal("the host was handed a session")
 	}
 }
 
@@ -548,12 +493,12 @@ func fixedRandomSource(val [spake2.PBKDFRandomSize]byte) func() [spake2.PBKDFRan
 	return func() [spake2.PBKDFRandomSize]byte { return val }
 }
 
-// TestPaseAdapter_PBKDFMalformedRequestErrors — SetPBKDFParams +
+// TestPaseAdapter_PBKDFMalformedRequestErrors — PBKDF parameters +
 // empty payload must produce a non-nil decode-wrapping error.
 func TestPaseAdapter_PBKDFMalformedRequestErrors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("salt-16-bytes!!!"), 7)
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(1000, []byte("salt-16-bytes!!!"), 7)
 	_, err := a.ProcessPBKDFParamRequest([]byte{})
 	if err == nil {
 		t.Fatal("expected non-nil error from malformed empty payload")
@@ -561,7 +506,7 @@ func TestPaseAdapter_PBKDFMalformedRequestErrors(t *testing.T) {
 }
 
 // TestPaseAdapter_PBKDFRequestHappyPathWithoutParams — HasPBKDFParameters=false
-// triggers a response that carries Iterations + Salt from SetPBKDFParams.
+// triggers a response that carries the Iterations + Salt of the PaseConfig.
 func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 	t.Parallel()
 	const (
@@ -579,9 +524,9 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 		initRand[i] = byte(i + 0x10)
 	}
 
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(iterations, salt, datatype.SessionID(respSessID))
-	a.randomSource = fixedRandomSource(fixed32)
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(iterations, salt, datatype.SessionID(respSessID))
+	a.cfg.random = fixedRandomSource(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], datatype.SessionID(initSessID), false)
 	opcode, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -628,9 +573,9 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithParams(t *testing.T) {
 		initRand[i] = byte(i + 0x30)
 	}
 
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, []byte("salt-16-bytes!!!"), 5)
-	a.randomSource = fixedRandomSource(fixed32)
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(1000, []byte("salt-16-bytes!!!"), 5)
+	a.cfg.random = fixedRandomSource(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], 99, true)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -659,9 +604,9 @@ func TestPaseAdapter_PBKDFRandomSourceOverride(t *testing.T) {
 		initRand[i] = byte(i + 1)
 	}
 
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(2000, []byte("another-16-byte!"), 9)
-	a.randomSource = fixedRandomSource(known)
+	a := newPaseAdapterOn(nil)
+	a.setPBKDFParams(2000, []byte("another-16-byte!"), 9)
+	a.cfg.random = fixedRandomSource(known)
 
 	payload := buildBridgeRequestPayload(initRand[:], 11, false)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -677,8 +622,8 @@ func TestPaseAdapter_PBKDFRandomSourceOverride(t *testing.T) {
 	}
 }
 
-// TestPaseAdapter_PBKDFSaltDefensiveCopy — mutating the salt slice passed
-// to SetPBKDFParams after the call must not affect subsequent responses.
+// TestPaseAdapter_PBKDFSaltDefensiveCopy: the adapter states the salt it was
+// made with, whatever the host does with its slice afterwards.
 func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 	t.Parallel()
 	salt := []byte("salt-16-bytes!!!")
@@ -693,11 +638,9 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 		initRand[i] = byte(i + 0x40)
 	}
 
-	a := NewPaseAdapter(nil)
-	a.SetPBKDFParams(1000, salt, 2)
-	a.randomSource = fixedRandomSource(fixed32)
+	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2, random: fixedRandomSource(fixed32)})
 
-	// Mutate the original salt slice after SetPBKDFParams.
+	// The host's slice changes after the adapter was made.
 	for i := range salt {
 		salt[i] = 0x00
 	}
@@ -752,7 +695,7 @@ func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
 	}
 }
 
-// --- NewPaseAdapterWithFactory tests ---
+// --- PaseConfig.Verifier tests ---
 
 // newVerifierFactory returns a factory function that builds a fresh
 // spake2.Verifier for passcode 20202021 + canonical salt each call and
@@ -783,7 +726,7 @@ func newVerifierFactory(t *testing.T, counter *atomic.Int32) func(context []byte
 	}
 }
 
-// TestPaseAdapter_FactoryInvokedPerPake1 verifies that NewPaseAdapterWithFactory
+// TestPaseAdapter_FactoryInvokedPerPake1 verifies that NewPaseAdapter
 // invokes the factory exactly once per ProcessPake1 call (not at construction).
 func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 	t.Parallel()
@@ -791,7 +734,7 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 	factory := newVerifierFactory(t, &counter)
 
 	// Factory must not be called at construction time.
-	a := NewPaseAdapterWithFactory(factory)
+	a := NewPaseAdapter(PaseConfig{Verifier: factory})
 	if counter.Load() != 0 {
 		t.Fatalf("factory called %d times at construction, want 0", counter.Load())
 	}
@@ -806,7 +749,7 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 
 	// Second ProcessPake1 call via a fresh round trip.
 	// Re-create the adapter from the same factory to allow a second full exchange.
-	a2 := NewPaseAdapterWithFactory(factory)
+	a2 := NewPaseAdapter(PaseConfig{Verifier: factory})
 	if _, _, err := paseRoundTrip(t, a2); err != nil {
 		t.Fatalf("second paseRoundTrip: %v", err)
 	}
@@ -816,23 +759,18 @@ func TestPaseAdapter_FactoryInvokedPerPake1(t *testing.T) {
 }
 
 // TestPaseAdapter_Pake3WithoutPake1Errors verifies that ProcessPake3 on a
-// freshly constructed adapter (no Pake1 yet) returns an error containing
-// "without preceding Pake1".
+// freshly constructed adapter (no Pake1 yet) is refused as out of order.
 func TestPaseAdapter_Pake3WithoutPake1Errors(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessPake3 without preceding Pake1")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q", err.Error(), "without preceding Pake1")
+	if !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("ProcessPake3 without preceding Pake1: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
 // TestPaseAdapter_Pake3SuccessClearsVerifier verifies that after a
-// successful Pake3 the verifier is cleared so a replayed Pake3 returns
-// the no-Pake1 error.
+// successful Pake3 the pairing is over: another Pake3 is out of order.
 func TestPaseAdapter_Pake3SuccessClearsVerifier(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
@@ -842,19 +780,14 @@ func TestPaseAdapter_Pake3SuccessClearsVerifier(t *testing.T) {
 		t.Fatalf("paseRoundTrip: %v", err)
 	}
 
-	// Replay: verifier is gone; any Pake3 bytes must trigger no-Pake1 error.
-	_, err := a.ProcessPake3([]byte{0x01, 0x02})
-	if err == nil {
-		t.Fatal("expected error on replayed Pake3; verifier should be cleared after success")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q", err.Error(), "without preceding Pake1")
+	if _, err := a.ProcessPake3([]byte{0x01, 0x02}); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake3 after the pairing: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
 // TestPaseAdapter_Pake3FailureClearsVerifier verifies that a failed Pake3
-// (malformed cA bytes) clears the verifier so the next ProcessPake3 hits
-// the no-Pake1 error, not a crypto error against stale state.
+// (malformed cA bytes) ends the pairing: the next Pake3 is out of order,
+// not checked against the last one's state.
 func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	t.Parallel()
 	a := newPaseAdapterWithVerifier(t)
@@ -864,8 +797,8 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	// Run the PBKDF round first so the adapter's context is primed —
 	// ProcessPake1 errors otherwise per Matter §4.14.1.2 (Pake1 must
 	// follow PBKDFParamRequest/Response).
-	a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x33} }
+	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x33} }
 	initRand := bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -894,83 +827,82 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 		t.Fatalf("first bad Pake3 returned opcode=0x%02X body_len=%d; want (0, nil)", opcode, len(body))
 	}
 
-	// Verifier should be cleared: subsequent Pake3 must return no-Pake1 error.
-	_, err = a.ProcessPake3(badPake3)
-	if err == nil {
-		t.Fatal("expected error from second Pake3 after failure (no preceding Pake1)")
-	}
-	if !strings.Contains(err.Error(), "without preceding Pake1") {
-		t.Errorf("error %q does not contain %q; verifier may not have been cleared on failure",
-			err.Error(), "without preceding Pake1")
+	if _, err = a.ProcessPake3(badPake3); !errors.Is(err, errPaseStepOutOfOrder) {
+		t.Fatalf("a Pake3 after the refused one: %v, want errPaseStepOutOfOrder", err)
 	}
 }
 
-// TestPaseAdapter_NewPaseAdapter_SingleShotBackcompat verifies that
-// NewPaseAdapter wraps v as a single-shot factory — both ProcessPake1 calls
-// reference the same verifier (same underlying context). The test confirms
-// the second call does not panic and that the adapter's internal verifier
-// is overwritten (it's the same pointer since the factory always returns the
-// same v), effectively making the second Pake1 restart the state machine
-// on the same verifier.
-func TestPaseAdapter_NewPaseAdapter_SingleShotBackcompat(t *testing.T) {
+// TestPaseAdapterTakesEachStepOnce: a message the pairing does not take next
+// is refused and ends the pairing: its verifier is closed, its transcript
+// gone, and neither a Pake1 nor a Pake3 is taken before the next
+// PBKDFParamRequest, which begins a pairing that completes.
+func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 	t.Parallel()
-	const (
-		passcode   = uint32(20202021)
-		iterations = 1000
-	)
-	salt := []byte("SPAKE2P Key Salt")
-	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)
-	if err != nil {
-		t.Fatalf("NewVerifierContext: %v", err)
+	for name, tc := range map[string]struct {
+		reach paseStage
+		send  func(a *PaseAdapter) (mrp.HandshakeReply, error)
+	}{
+		"a Pake1 first":                       {paseAwaitRequest, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake1(testPake1(t)) }},
+		"a Pake3 first":                       {paseAwaitRequest, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake3(nil) }},
+		"a Pake3 after the PBKDFParamRequest": {paseAwaitPake1, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake3(nil) }},
+		"another Pake1":                       {paseAwaitPake3, func(a *PaseAdapter) (mrp.HandshakeReply, error) { return a.ProcessPake1(testPake1(t)) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var made, closed atomic.Int32
+			a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &made)})
+			a.cfg.verifierClosed = func(*spake2.Verifier) { closed.Add(1) }
+			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			if tc.reach >= paseAwaitPake1 {
+				if _, err := a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.reach >= paseAwaitPake3 {
+				if _, err := a.ProcessPake1(testPake1(t)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := made.Load()
+			reply, err := tc.send(a)
+			if !errors.Is(err, errPaseStepOutOfOrder) || reply.Payload != nil {
+				t.Fatalf("reply opcode %#x, err %v; want no reply, errPaseStepOutOfOrder", reply.Opcode, err)
+			}
+			if a.stage != paseAwaitRequest || a.verifier != nil || a.request != nil || a.response != nil {
+				t.Errorf("stage %d, verifier %v, transcript %d+%d bytes; want nothing left", a.stage, a.verifier != nil, len(a.request), len(a.response))
+			}
+			for what, send := range map[string]func([]byte) (mrp.HandshakeReply, error){"Pake1": a.ProcessPake1, "Pake3": a.ProcessPake3} {
+				if _, err := send(testPake1(t)); !errors.Is(err, errPaseStepOutOfOrder) {
+					t.Errorf("a %s after the refusal: %v, want errPaseStepOutOfOrder", what, err)
+				}
+			}
+			if made.Load() != before || closed.Load() != before {
+				t.Errorf("verifiers made %d, closed %d; want %d of each", made.Load(), closed.Load(), before)
+			}
+			if _, _, err := paseRoundTrip(t, a); err != nil {
+				t.Errorf("the next pairing: %v", err)
+			}
+		})
 	}
-	v := spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext))
+}
 
-	a := NewPaseAdapter(v)
-
-	// Prime the PBKDF context (ProcessPake1 errors without it).
-	a.SetPBKDFParams(uint32(iterations), salt, 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x55} }
-	initRand := bytes.Repeat([]byte{0x66}, spake2.PBKDFRandomSize)
-	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
-		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
-	}
-
-	// First Pake1 — must not crash. Because the single-shot factory
-	// ignores the per-call context, the verifier still uses its
-	// construction-time literal MatterContext, which is incompatible
-	// with the SHA-256-of-PBKDFParam-bytes context the spake2 layer
-	// would otherwise expect — so the call may surface a state error
-	// from the verifier's transcript hash. The contract this test
-	// locks is: no panic, deterministic behaviour.
-	prover, err := spake2.NewProver(passcode, salt, iterations, nil, nil, nil)
+// testPake1 is a well-formed Pake1 of a commissioner of its own.
+func testPake1(t *testing.T) []byte {
+	t.Helper()
+	prover, err := spake2.NewProver(20202021, []byte("SPAKE2P Key Salt"), 1000, nil, nil, nil)
 	if err != nil {
-		t.Fatalf("NewProver: %v", err)
+		t.Fatal(err)
 	}
 	pA, err := prover.GeneratePake1()
 	if err != nil {
-		t.Fatalf("GeneratePake1: %v", err)
+		t.Fatal(err)
 	}
-	_, _ = a.ProcessPake1(spake2.EncodePake1(pA))
-
-	// Second Pake1 — the factory returns the SAME (now post-Pake1) verifier.
-	// The verifier's state machine has advanced; reprocessing Pake1 may error
-	// from the spake2 layer. What we lock: no panic, adapter behaves
-	// deterministically (does not crash or hang).
-	prover2, err := spake2.NewProver(passcode, salt, iterations, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("NewProver2: %v", err)
-	}
-	pA2, err := prover2.GeneratePake1()
-	if err != nil {
-		t.Fatalf("GeneratePake1 second: %v", err)
-	}
-	// May succeed or error (verifier already-advanced) — must not panic.
-	_, _ = a.ProcessPake1(spake2.EncodePake1(pA2))
+	return spake2.EncodePake1(pA)
 }
 
 // TestPaseAdapter_ClosesTheVerifiersItDrops: the adapter closes each
 // verifier its factory made when the handshake ends — after a confirmed
-// Pake3, after a refused one and when a later Pake1 replaces it — so Ke
+// Pake3 and after a refused message — so Ke
 // and the handshake's secrets are overwritten (spake2.Verifier.Close)
 // rather than left to the collector (review II, R2-P5-port-01, W1-sec-05).
 // The callback still receives the shared secret: it is a copy.
@@ -979,21 +911,21 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 	observe := func(a *PaseAdapter) (made, closed *[]*spake2.Verifier) {
 		made, closed = new([]*spake2.Verifier), new([]*spake2.Verifier)
 		factory := newVerifierFactory(t, nil)
-		a.verifierFactory = func(c []byte) *spake2.Verifier {
+		a.cfg.Verifier = func(c []byte) *spake2.Verifier {
 			v := factory(c)
 			*made = append(*made, v)
 			return v
 		}
-		a.verifierClosed = func(v *spake2.Verifier) { *closed = append(*closed, v) }
+		a.cfg.verifierClosed = func(v *spake2.Verifier) { *closed = append(*closed, v) }
 		return made, closed
 	}
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapterWithFactory(nil)
+		a := NewPaseAdapter(PaseConfig{})
 		made, closed := observe(a)
 		var secret []byte
-		a.SetOnSessionEstablished(func(s []byte, _ datatype.SessionID) error { secret = s; return nil })
+		a.setOnEstablished(func(est PaseEstablished) error { secret = est.SharedSecret; return nil })
 		if _, _, err := paseRoundTrip(t, a); err != nil {
 			t.Fatal(err)
 		}
@@ -1010,7 +942,7 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("refused Pake3", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapterWithFactory(nil)
+		a := NewPaseAdapter(PaseConfig{})
 		made, closed := observe(a)
 		pake3 := paseHandshakeToPake3(t, a)
 		pake3[len(pake3)-2] ^= 0xFF // inside cA: the key confirmation fails
@@ -1024,9 +956,9 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 
 	t.Run("refused Pake1", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapterWithFactory(nil)
+		a := NewPaseAdapter(PaseConfig{})
 		made, closed := observe(a)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize))); err != nil {
 			t.Fatal(err)
 		}
@@ -1038,39 +970,16 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 		}
 	})
 
-	t.Run("replaced by a later Pake1", func(t *testing.T) {
+	t.Run("ended by another Pake1", func(t *testing.T) {
 		t.Parallel()
-		a := NewPaseAdapterWithFactory(nil)
+		a := NewPaseAdapter(PaseConfig{})
 		made, closed := observe(a)
 		_ = paseHandshakeToPake3(t, a) // Pake1 answered, Pake3 not sent
-		prover, err := spake2.NewProver(20202021, []byte("SPAKE2P Key Salt"), 1000, nil, nil, nil)
-		if err != nil {
-			t.Fatal(err)
+		if _, err := a.ProcessPake1(testPake1(t)); err == nil {
+			t.Fatal("another Pake1 was accepted")
 		}
-		pA, err := prover.GeneratePake1()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := a.ProcessPake1(spake2.EncodePake1(pA)); err != nil {
-			t.Fatal(err)
-		}
-		if len(*made) != 2 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the first closed", len(*made), len(*closed))
-		}
-	})
-
-	t.Run("the caller's verifier is not closed", func(t *testing.T) {
-		t.Parallel()
-		vc, err := spake2.NewVerifierContext(20202021, []byte("SPAKE2P Key Salt"), 1000)
-		if err != nil {
-			t.Fatal(err)
-		}
-		a := NewPaseAdapter(spake2.NewVerifier(vc, nil, nil, []byte(spake2.MatterContext)))
-		var closed int
-		a.verifierClosed = func(*spake2.Verifier) { closed++ }
-		_, _ = a.ProcessPake3([]byte{0x15, 0x18})
-		if closed != 0 {
-			t.Fatalf("closed %d verifiers of NewPaseAdapter's caller, want 0", closed)
+		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
+			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
 		}
 	})
 }
@@ -1094,7 +1003,7 @@ func TestPaseProviderDropClosesTheVerifier(t *testing.T) {
 			var closed []*spake2.Verifier
 			provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 				a := newPaseAdapterWithVerifier(t)
-				a.verifierClosed = func(v *spake2.Verifier) {
+				a.cfg.verifierClosed = func(v *spake2.Verifier) {
 					mu.Lock()
 					closed = append(closed, v)
 					mu.Unlock()
@@ -1128,8 +1037,8 @@ func TestPaseAdapter_PBKDFParamsNeedBoth(t *testing.T) {
 		iterations uint32
 		salt       []byte
 	}{{"no salt", 1000, nil}, {"no iterations", 0, []byte("SPAKE2P Key Salt")}} {
-		a := NewPaseAdapter(nil)
-		a.SetPBKDFParams(c.iterations, c.salt, 1)
+		a := newPaseAdapterOn(nil)
+		a.setPBKDFParams(c.iterations, c.salt, 1)
 		if _, err := a.ProcessPBKDFParamRequest([]byte{}); !errors.Is(err, ErrPBKDFParamsMissing) {
 			t.Errorf("%s: err = %v, want ErrPBKDFParamsMissing", c.name, err)
 		}

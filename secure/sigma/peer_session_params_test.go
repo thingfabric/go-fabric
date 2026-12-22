@@ -20,7 +20,7 @@ func TestPeerSessionParametersFollowSigma1(t *testing.T) {
 	id := newTestIdentity(t, 0xCCCC, 5, ipk)
 	verifier := testVerifier{}
 
-	resp := NewResponder(id, verifier, 0x3001)
+	resp := NewResponder(ResponderConfig{Identity: id, Verifier: verifier, SessionID: 0x3001})
 	if _, ok := resp.PeerSessionParameters(); ok {
 		t.Fatal("a responder that saw no Sigma1 reported peer session parameters")
 	}

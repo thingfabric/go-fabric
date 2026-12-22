@@ -2034,7 +2034,7 @@ implementation wave.
 
 ### BD-Matter-PASE-EstablishedSessionGate — withdrawn: no new PASE exchange is accepted while a PASE session exists that is not closing
 
-**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `operational.Manager.PASESessionIDs`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
+**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `SessionRegistry.Sessions`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
 
 ---
 
@@ -8529,25 +8529,13 @@ overwritten (R2-P0-rv-B08); the Ke the bridge's adapter hands to a host's
 `bridge.PaseSessionEstablished` callback — the slice is the callback's to
 overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
-the port states no rule that a store does not keep the slice. **The device
-side's gap:** the bridge's PASE adapter does not close its verifier.
-`PaseAdapter.consumePake3` takes the copy `SharedSecret` returns and sets
-its field to nil, as the adapter's other sites that drop a verifier do
-(`bridge/handlers.go`), so the verifier's own Ke — and KcA and Ke of a
-handshake that was given up — still goes to the collector there. A `Close`
-at those sites is not a line each: `NewPaseAdapter` hands the same verifier
-out for every Pake1 ("the verifier is reused for every Pake1 the adapter
-sees"), and a closed verifier answers the next one with its state error.
-Who owns and ends the verifier a factory returns is a contract decision,
-open for phase 5 of review II together with the two contract sentences
-W1-sec-05 would need — that the callback of `bridge.PaseSessionEstablished`
-overwrites its slice, and that a store does not keep the slice
-`store.Port.UpsertResumption` is handed. The CASE adapter clears its copy
+the port states no rule that a store does not keep the slice. The
+bridge's PASE adapter closes the verifier its factory made at every end of a
+pairing it sees (`bridge/handlers.go`, `endHandshakeLocked`), and at the
+latest when its provider lets it go. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
-that installs no session, a resume or Sigma3 whose `SetOnEstablished`
-callback refuses it, a Sigma3 with no callback, and one handed to the
-deprecated `CaseSessionEstablished` callback, which receives only the keys
-and the peer session id; a value a host's `SetOnEstablished` callback
+that installs no session, a resume or Sigma3 whose `CaseConfig.OnEstablished`
+refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
@@ -9684,15 +9672,13 @@ decisions 638, 643): the session the node installs is the value the
 handshake step that established it returns — keys, session ids, peer node
 id, CATs, fabric and the resumption record's secret and id
 (`sigma.Established`, built under the responder's lock in that step;
-`bridge.CaseAdapter.SetOnEstablished`) — and nothing is read back off the
+`bridge.CaseConfig.OnEstablished`) — and nothing is read back off the
 responder after the step. matter.js creates the secure session from the
 handshake's own values in one call: `createSecureSession({…})` at
 `CaseServer.ts:177-190` (resumption) and `:314-327` (Sigma3) at `db91886c`,
 every value a local of the handshake (`cx.resumptionRecord` `:155`,
 `responderSessionId` `:175`, `cx.peerSessionId` `:182` / `:319`, the NOC
-subject `:298-301`; fable-diff-h1 §2). The deprecated
-`CaseAdapter.SnapshotResponder` read-back keeps the hazard for a host that
-still uses it (decision 643: no step lock). Pinned by
+subject `:298-301`; fable-diff-h1 §2). Pinned by
 `bridge:TestCaseEstablishedIsTheStepsOwnSession`,
 `TestResumeAwaitsItsOwnInstalledSession`,
 `TestSigma3WithoutStepValueIsNoEstablishment` and

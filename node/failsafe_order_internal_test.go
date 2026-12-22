@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -89,7 +90,7 @@ func failSafeOrderNode(t *testing.T) (n *Node, admin datatype.FabricIndex, take 
 		}
 		row, err := n.st.GetFabric(context.Background(), pending)
 		add(what + state(err == nil && row.Pending != store.FabricCommitted, "row-pending") +
-			state(networks() > 0, "network") + state(len(n.sec.sessions.PASESessionIDs()) > 0, "pase-open"))
+			state(networks() > 0, "network") + state(slices.ContainsFunc(n.sec.sessions.Sessions(), func(s operational.SessionInfo) bool { return s.IsPASE }), "pase-open"))
 	}
 	n.failSafe.mu.Lock()
 	n.failSafe.participants = append(n.failSafe.participants, &orderParticipant{"first", note}, &orderParticipant{"second", note})

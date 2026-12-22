@@ -88,11 +88,7 @@ func (b *Bridge) signalSubscription(kind pairsignal.Kind, subID uint32, cause st
 // Sigma1's destination identifier to, 0 for none (a Sigma1 it refused
 // leaves the responder without an identity).
 func (a *CaseAdapter) resolvedFabric() datatype.FabricIndex {
-	r := a.snapshotResponder()
-	if r == nil {
-		return 0
-	}
-	fi, _, ok := r.SessionIdentity()
+	fi, _, ok := a.responder.SessionIdentity()
 	if !ok {
 		return 0
 	}

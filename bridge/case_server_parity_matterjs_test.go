@@ -36,10 +36,12 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 	otherRootPub := elliptic.Marshal(elliptic.P256(), otherRoot.X, otherRoot.Y) //nolint:staticcheck // the tests' encoding of the root key
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	responder := sigma.NewResponder(ours, caseTestVerifier{}, 0x2001)
-	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: ourRootPub})
-	a := NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error { return nil })
+	responder := sigma.ResponderConfig{
+		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resolver: oneFabricResolver{ours: ours, rootPub: ourRootPub},
+	}
+	a := NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error { return nil })
 
 	stated := sessionparams.Parameters{SessionIdleInterval: 0xffffffff, SessionActiveInterval: 0xffffffff}
 	// The initiator addresses a fabric under another root: no fabric of
@@ -55,18 +57,18 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply, taken, err := a.processSigma1(s1)
+	taken, err := a.processSigma1(s1)
 	if err != nil {
 		t.Fatalf("processSigma1: %v", err)
 	}
-	if reply.Opcode != mrp.SCOpcodeStatusReport {
-		t.Fatalf("reply opcode %#x; want a StatusReport refusing the Sigma1", uint8(reply.Opcode))
+	if taken.reply.Opcode != mrp.SCOpcodeStatusReport {
+		t.Fatalf("reply opcode %#x; want a StatusReport refusing the Sigma1", uint8(taken.reply.Opcode))
 	}
 	if taken.peer != nil {
 		t.Fatalf("a refused Sigma1 handed over its stated timing %+v; want none, so the defaults pace the StatusReport", *taken.peer)
 	}
 	rxAt := time.Now()
-	got := handshakePeerTimingOf(&taken, rxAt)
+	got := handshakePeerTimingOf(taken.peer, rxAt)
 	want := newHandshakePeerTiming(nil, rxAt)
 	if *got != *want {
 		t.Fatalf("the StatusReport is paced by %+v; want the defaults %+v", *got, *want)
@@ -97,7 +99,7 @@ func TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged(t *testi
 		respond := func([]byte) (mrp.HandshakeReply, error) {
 			return mrp.HandshakeReply{Opcode: mrp.SCOpcodePBKDFParamResponse, Payload: []byte{0x15, 0x18}}, nil
 		}
-		if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", respond, parkedPeer); err != nil {
+		if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitRequest, stepOf(respond, parkedPeer)); err != nil {
 			t.Fatalf("handlePase: %v", err)
 		}
 		if r.b.claimPaseInFlight(scKey(0x5105)) {

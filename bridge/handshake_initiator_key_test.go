@@ -39,10 +39,12 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		var caseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+responders.Add(1)))
-			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-			a := NewCaseAdapter(responder)
-			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
+			responder := sigma.ResponderConfig{
+				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(0x2000 + responders.Add(1)),
+				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			a.setOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachCaseHandlerProvider(provider)
@@ -100,8 +102,8 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		var paseSessions atomic.Int32
 		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(iterations, salt, 1)
-			a.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
+			a.setPBKDFParams(iterations, salt, 1)
+			a.setOnEstablished(func(PaseEstablished) error { paseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)

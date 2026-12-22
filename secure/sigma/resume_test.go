@@ -117,8 +117,7 @@ func TestSigma_Resume_RoundTrip(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001, Resumption: store})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -176,8 +175,7 @@ func TestSigma_Resume_BadMIC_FallsBackToFullSigma(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001, Resumption: store})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -209,8 +207,7 @@ func TestSigma_Resume_UnknownResumptionID_FallsBackToFullSigma(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001, Resumption: store})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -232,8 +229,8 @@ func TestSigma_Resume_NoStore_FallsBackToFullSigma(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	// No SetResumptionStore call.
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001})
+	// No resumption store.
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -258,7 +255,7 @@ func TestSigma_Resume_ProcessSigma1Compat(t *testing.T) {
 	v := testVerifier{}
 
 	initiator := newFixtureInitiator(t, initID, v, 0x1001)
-	responder := NewResponder(respID, v, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001})
 
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -297,8 +294,7 @@ func TestSigma_Resume_EstablishedValueIsNotAliased(t *testing.T) {
 	store := newStubStore()
 	store.put(record)
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
@@ -360,8 +356,7 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: v, SessionID: 0x2001, Resumption: store})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -463,12 +458,14 @@ func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
-	responder.SetIdentityResolver(stubFabricIndexResolver{
-		identity:    fabricIdentity,
-		verifier:    v,
-		fabricIndex: wantFabricIndex,
+	responder := NewResponder(ResponderConfig{
+		Identity: respID, Verifier: v, SessionID: 0x2001,
+		Resumption: store,
+		Resolver: stubFabricIndexResolver{
+			identity:    fabricIdentity,
+			verifier:    v,
+			fabricIndex: wantFabricIndex,
+		},
 	})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
@@ -506,14 +503,16 @@ func TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma(t *testing.T) {
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
 	// The resolver only knows about a DIFFERENT fabric index than the
 	// one the record names, so ResolveFabricIndex(recordFabricIndex) misses.
-	responder.SetIdentityResolver(stubFabricIndexResolver{
-		identity:    newTestIdentity(t, 0xDDDD, 3, fabricIPK()),
-		verifier:    v,
-		fabricIndex: recordFabricIndex + 1,
+	responder := NewResponder(ResponderConfig{
+		Identity: respID, Verifier: v, SessionID: 0x2001,
+		Resumption: store,
+		Resolver: stubFabricIndexResolver{
+			identity:    newTestIdentity(t, 0xDDDD, 3, fabricIPK()),
+			verifier:    v,
+			fabricIndex: recordFabricIndex + 1,
+		},
 	})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
@@ -558,9 +557,11 @@ func TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline(t *testi
 
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	v := testVerifier{}
-	responder := NewResponder(respID, v, 0x2001)
-	responder.SetResumptionStore(store)
-	responder.SetIdentityResolver(stubIdentityOnlyResolver{identity: respID, verifier: v})
+	responder := NewResponder(ResponderConfig{
+		Identity: respID, Verifier: v, SessionID: 0x2001,
+		Resumption: store,
+		Resolver:   stubIdentityOnlyResolver{identity: respID, verifier: v},
+	})
 
 	result, err := responder.ProcessSigma1(sigma1Bytes)
 	if err != nil {
@@ -672,8 +673,7 @@ func TestSigma_Resume_ResumeInfoRecordsWhatTheFastPathDid(t *testing.T) {
 	store := newStubStore()
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
 
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, fabricIPK()), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, fabricIPK()), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 
 	if info := responder.resumeInfoForTest(); info.Resumed {
 		t.Fatal("a responder that has processed nothing must not report a resume")
@@ -726,8 +726,7 @@ func TestSigma_Resume_ResumeInfoClearedByAFullHandshake(t *testing.T) {
 	store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid})
 
 	ipk := fabricIPK()
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, ipk), testVerifier{}, 0x2001)
-	responder.SetResumptionStore(store)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, ipk), Verifier: testVerifier{}, SessionID: 0x2001, Resumption: store})
 
 	if _, err := responder.ProcessSigma1(sigma1Bytes); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)

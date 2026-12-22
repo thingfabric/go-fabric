@@ -37,10 +37,12 @@ func TestResumedHandshakeIsRecordedCompletedAtItsSigma1(t *testing.T) {
 		sigma1Bytes, secret, rid := buildResumeSigma1(t)
 		established := 0
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-			responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-			a := NewCaseAdapter(responder)
-			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
+			responder := sigma.ResponderConfig{
+				Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+				Resumption: &fakeResumptionStore{id: rid, secret: secret},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			a.setOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
 		provider.OnEvict(r.b.ForgetSigma1Replied)
@@ -73,7 +75,7 @@ func TestHandshakeErrorEndsItsRecord(t *testing.T) {
 		if !ok {
 			t.Fatal("no CASE adapter for the handshake")
 		}
-		a.SetOnEstablished(func(sigma.Established) error { return errors.New("pickup refused") })
+		a.setOnEstablished(func(sigma.Established) error { return errors.New("pickup refused") })
 		if err := c.controller.send(mrp.SCOpcodeSigma3, datatype.ExchangeID(completedCaseExchange), c.sigma3, &c.sigma2Counter); err == nil {
 			t.Fatal("the Sigma3 whose session pickup failed was handled without an error")
 		}

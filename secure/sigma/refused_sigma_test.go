@@ -26,10 +26,7 @@ func TestSigma1OnAResponderWithoutIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			responder := NewResponder(nil, testVerifier{}, 0x2001)
-			if resolver != nil {
-				responder.SetIdentityResolver(resolver)
-			}
+			responder := NewResponder(ResponderConfig{Verifier: testVerifier{}, SessionID: 0x2001, Resolver: resolver})
 			if res, err := responder.ProcessSigma1(s1); !errors.Is(err, ErrSessionState) || res.Sigma2 != nil {
 				t.Fatalf("ProcessSigma1 = %+v, %v; want ErrSessionState and no Sigma2", res, err)
 			}
@@ -93,7 +90,7 @@ func TestUndecodableSigma2EndsTheHandshake(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
 	ini := newFixtureInitiator(t, newTestIdentity(t, 0xAAAA, 1, ipk), testVerifier{}, 0x1001)
-	responder := NewResponder(newTestIdentity(t, 0xBBBB, 1, ipk), testVerifier{}, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: newTestIdentity(t, 0xBBBB, 1, ipk), Verifier: testVerifier{}, SessionID: 0x2001})
 	s1, err := ini.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)
