@@ -61,7 +61,7 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert
-	revoked, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer))
+	revoked, err := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,15 +92,15 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 		t.Fatal("the revoked DAC is not revoked")
 	}
 	dac := x.pki.dac.cert
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, []byte{0x08}, hexUpper(dac.RawIssuer)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, []byte{0x08}, dac.RawIssuer); r {
 		t.Fatal("an unlisted serial is revoked")
 	}
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(x.pki.paa.cert.RawSubject)); r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), x.pki.paa.cert.RawSubject); r {
 		t.Fatal("revoked under another issuer name")
 	}
 	// No issuer name matches any issuer (matchRevocation,
 	// DclCertificateService.ts:235-247 at effbe2151).
-	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), ""); !r {
+	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), nil); !r {
 		t.Fatal("not revoked without an issuer name")
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 || x.f.hit(crlPath) != 1 {
@@ -168,7 +168,7 @@ func TestRevocationEndedContext(t *testing.T) {
 	dac := x.pki.dac.cert
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if r, err := x.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+	if r, err := x.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer); r || !errors.Is(err, context.Canceled) {
 		t.Fatalf("ended context: %v, %v; want context.Canceled", r, err)
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 0 {
@@ -182,7 +182,7 @@ func TestRevocationEndedContext(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 	dac = y.pki.dac.cert
-	if r, err := y.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), hexUpper(dac.RawIssuer)); r || !errors.Is(err, context.Canceled) {
+	if r, err := y.s.IsRevoked(ctx, dac.AuthorityKeyId, serialContent(dac.SerialNumber), dac.RawIssuer); r || !errors.Is(err, context.Canceled) {
 		t.Fatalf("context ended during the lookup: %v, %v; want context.Canceled", r, err)
 	}
 }
@@ -349,7 +349,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 		x.f.bytes("/crl/paa", crl)
 		x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, signer, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 		pai := x.pki.pai.cert
-		revoked, err := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer))
+		revoked, err := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer)
 		if err != nil || !revoked {
 			t.Fatalf("delegated=%v: PAI not revoked (%v)", delegated, err)
 		}
@@ -362,7 +362,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 	x.f.bytes("/crl/paa", crl)
 	x.f.publishPoints(x.pki.paa, revocationPoint(x.pki.paa, impostor, nil, true, 0xFFF1, 0, x.f.url("/crl/paa"), crl))
 	pai := x.pki.pai.cert
-	if revoked, _ := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := x.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer); revoked {
 		t.Fatal("an impostor PAA's CRL revoked the PAI")
 	}
 	// A delegated PAA signer that is a CA.
@@ -372,7 +372,7 @@ func TestRevocationPAASignedCRL(t *testing.T) {
 	y.f.bytes("/crl/paa", crl)
 	y.f.publishPoints(y.pki.paa, revocationPoint(y.pki.paa, caSigner, nil, true, 0xFFF1, 0, y.f.url("/crl/paa"), crl))
 	pai = y.pki.pai.cert
-	if revoked, _ := y.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), hexUpper(pai.RawIssuer)); revoked {
+	if revoked, _ := y.s.IsRevoked(context.Background(), pai.AuthorityKeyId, serialContent(pai.SerialNumber), pai.RawIssuer); revoked {
 		t.Fatal("a CA delegated signer's CRL counted")
 	}
 }
@@ -494,7 +494,7 @@ func TestSameName(t *testing.T) {
 	if !sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "x")) || sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "y")) {
 		t.Fatal("non-string attributes")
 	}
-	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || queryIssuer("zz").name != nil || queryIssuer("0").name != nil {
+	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) {
 		t.Fatal("malformed names match")
 	}
 	// A BIT STRING attribute value compares by its content as DerCodec's

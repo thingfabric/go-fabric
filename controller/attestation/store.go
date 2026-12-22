@@ -50,14 +50,15 @@ type PAAStore interface {
 	// 901-970 at effbe2151), never with a PAA or PAI key; a [StaticStore]
 	// answers with the keys its caller vouches for.
 	CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, bool)
-	// IsRevoked reports whether the certificate with serial (the DER
-	// INTEGER content) issued under akid by the issuer whose DER DN is
-	// issuerDN (uppercase hex) is revoked — matter.js
-	// DclCertificateService.isRevoked(authorityKeyId, serialNumber,
-	// issuerDnHex) (DAV:477-498). A lookup that ctx ended is an error,
-	// never "not revoked"; a store that checks no revocation embeds
+	// IsRevoked reports whether a certificate is revoked: the one with
+	// serial, the content of its DER INTEGER, that the authority with the
+	// key identifier akid issued under the name issuer, the DER of its
+	// Name; an empty issuer asks for every name. [Validate] asks about the
+	// DAC and the PAI (DeviceAttestationValidator.ts:477-498 at
+	// effbe2151). A lookup that ctx ended is an error, never "not
+	// revoked"; a store that checks no revocation embeds
 	// [NoRevocationCheck], which says so.
-	IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error)
+	IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error)
 }
 
 // NoRevocationCheck is the revocation part of a [PAAStore] that holds no
@@ -70,7 +71,7 @@ type NoRevocationCheck struct{}
 
 // IsRevoked implements [PAAStore]: not revoked, unchecked — or ctx's
 // error when ctx has ended.
-func (NoRevocationCheck) IsRevoked(ctx context.Context, _, _ []byte, _ string) (bool, error) {
+func (NoRevocationCheck) IsRevoked(ctx context.Context, _, _, _ []byte) (bool, error) {
 	return false, ctx.Err()
 }
 

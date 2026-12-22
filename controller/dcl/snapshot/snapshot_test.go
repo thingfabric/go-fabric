@@ -167,7 +167,7 @@ func TestLoad(t *testing.T) {
 // Certificate Policy §1.4.5, §4.9.6).
 func TestSnapshotIsNoRevocationSource(t *testing.T) {
 	var store attestation.PAAStore = &Snapshot{}
-	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, ""); revoked || err != nil {
+	if revoked, err := store.IsRevoked(context.Background(), []byte{1}, []byte{1}, nil); revoked || err != nil {
 		t.Fatalf("the snapshot answered a revocation question: %v %v", revoked, err)
 	}
 }

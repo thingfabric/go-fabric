@@ -61,7 +61,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	if _, ok := off.CDSigner(context.Background(), pki.pai.skid()); ok {
 		t.Fatal("an offline store fetched a CD signer")
 	}
-	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, ""); revoked || err != nil {
+	if revoked, err := off.IsRevoked(context.Background(), pki.pai.skid(), []byte{1}, nil); revoked || err != nil {
 		t.Fatal("an offline store checked revocation")
 	}
 	if off.Update(context.Background(), true) != nil {

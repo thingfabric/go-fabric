@@ -159,10 +159,10 @@ func (l Layered) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKey, b
 // such error), so a composition never turns a failed revocation check
 // into "not revoked"; an ended ctx is an error as well. Without a layer
 // that checks, nothing is revoked.
-func (l Layered) IsRevoked(ctx context.Context, akid, serial []byte, issuerDN string) (bool, error) {
+func (l Layered) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	firstErr := ctx.Err()
 	for _, s := range l {
-		revoked, err := s.IsRevoked(ctx, akid, serial, issuerDN)
+		revoked, err := s.IsRevoked(ctx, akid, serial, issuer)
 		if revoked {
 			return true, nil
 		}

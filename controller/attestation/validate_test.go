@@ -174,9 +174,9 @@ type revokingStore struct {
 	err    error
 }
 
-func (r revokingStore) IsRevoked(_ context.Context, _, serial []byte, issuerDN string) (bool, error) {
-	if issuerDN == "" {
-		return false, errors.New("no issuer DN")
+func (r revokingStore) IsRevoked(_ context.Context, _, serial, issuer []byte) (bool, error) {
+	if len(issuer) == 0 {
+		return false, errors.New("no issuer")
 	}
 	return bytes.Equal(serial, r.serial), r.err
 }
@@ -257,7 +257,7 @@ func TestHardFailures(t *testing.T) {
 // whatever its context — a host store that does not heed ctx.
 type ctxBlindStore struct{ *attestation.StaticStore }
 
-func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, string) (bool, error) {
+func (ctxBlindStore) IsRevoked(context.Context, []byte, []byte, []byte) (bool, error) {
 	return false, nil
 }
 

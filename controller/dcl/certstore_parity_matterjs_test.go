@@ -1293,13 +1293,13 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		}
 		// DclCertificateServiceTest.ts:1737-1757: while the close waits for
 		// the running update, and after it.
-		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, ""); !errors.Is(err, ErrStoreClosed) {
+		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, nil); !errors.Is(err, ErrStoreClosed) {
 			t.Fatalf("IsRevoked while closing: %v, want ErrStoreClosed", err)
 		}
 		g.settle(nil)
 		<-closing
 		<-updating
-		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, ""); !errors.Is(err, ErrStoreClosed) {
+		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, nil); !errors.Is(err, ErrStoreClosed) {
 			t.Fatalf("IsRevoked after close: %v, want ErrStoreClosed", err)
 		}
 	})
@@ -1333,7 +1333,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		}
 		_, a := r.serials["01AB"]
 		_, b := r.serials["02CD"]
-		if len(r.serials) != 2 || !a || !b || r.issuerDN == "" {
+		if len(r.serials) != 2 || !a || !b || len(r.issuer) == 0 {
 			t.Fatalf("%+v", r)
 		}
 	})
@@ -1353,7 +1353,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		f.addMocks("")
 		f.add("/dcl/pki/revocation-points/AABBCCDD", map[string]any{"code": 404, "message": "not found"}, 404)
 		s := dclCertSvcOpen(t, f, CertificateOptions{})
-		if revoked, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, ""); revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, nil); revoked || err != nil {
 			t.Fatalf("revoked %v %v", revoked, err)
 		}
 	})
@@ -1372,10 +1372,10 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		s := signed(t, "https://example.com/test.crl", 0x0123456789ABCDEF)
 		on, _ := hex.DecodeString("0123456789ABCDEF")
 		off, _ := hex.DecodeString("FEDCBA9876543210")
-		if revoked, err := s.IsRevoked(context.Background(), akid, on, ""); !revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), akid, on, nil); !revoked || err != nil {
 			t.Fatalf("revoked serial: %v %v", revoked, err)
 		}
-		if revoked, err := s.IsRevoked(context.Background(), akid, off, ""); revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), akid, off, nil); revoked || err != nil {
 			t.Fatalf("other serial: %v %v", revoked, err)
 		}
 	})
@@ -1383,10 +1383,10 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 	t.Run("isRevoked accepts Bytes for authority key identifier and serial number", func(t *testing.T) {
 		t.Parallel()
 		s := signed(t, "https://example.com/bytes-test.crl", 0x01AB)
-		if revoked, err := s.IsRevoked(context.Background(), akid, []byte{0x01, 0xAB}, ""); !revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), akid, []byte{0x01, 0xAB}, nil); !revoked || err != nil {
 			t.Fatalf("revoked serial: %v %v", revoked, err)
 		}
-		if revoked, err := s.IsRevoked(context.Background(), akid, []byte{0xFF, 0xFF}, ""); revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), akid, []byte{0xFF, 0xFF}, nil); revoked || err != nil {
 			t.Fatalf("other serial: %v %v", revoked, err)
 		}
 	})
@@ -1398,7 +1398,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		f.addMocks("")
 		f.add("/dcl/pki/revocation-points/"+other, dclCertSvcPoints(other, "https://example.com/should-not-be-fetched.crl", 2))
 		s := dclCertSvcOpen(t, f, CertificateOptions{})
-		if revoked, err := s.IsRevoked(context.Background(), otherID, []byte{0x01, 0xAB}, ""); revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), otherID, []byte{0x01, 0xAB}, nil); revoked || err != nil {
 			t.Fatalf("revoked %v %v", revoked, err)
 		}
 		if f.called("should-not-be-fetched") != 0 {
@@ -1415,7 +1415,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		if n := len(s.Certificates()); n != 2 {
 			t.Fatalf("%d certificates", n)
 		}
-		if revoked, err := s.IsRevoked(context.Background(), otherID, []byte{0x01, 0xAB}, ""); revoked || err != nil {
+		if revoked, err := s.IsRevoked(context.Background(), otherID, []byte{0x01, 0xAB}, nil); revoked || err != nil {
 			t.Fatalf("revoked %v %v", revoked, err)
 		}
 	})

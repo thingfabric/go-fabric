@@ -131,8 +131,8 @@ func davKey(akid, serial []byte, issuerDN string) string {
 	return strings.ToUpper(hex.EncodeToString(akid)) + "|" + strings.ToUpper(hex.EncodeToString(serial)) + "|" + issuerDN
 }
 
-func (d davRevocations) IsRevoked(_ context.Context, akid, serial []byte, issuerDN string) (bool, error) {
-	return d.revoked[davKey(akid, serial, issuerDN)], nil
+func (d davRevocations) IsRevoked(_ context.Context, akid, serial, issuer []byte) (bool, error) {
+	return d.revoked[davKey(akid, serial, strings.ToUpper(hex.EncodeToString(issuer)))], nil
 }
 
 func davIssuerDN(c *x509.Certificate) string { return strings.ToUpper(hex.EncodeToString(c.RawIssuer)) }
