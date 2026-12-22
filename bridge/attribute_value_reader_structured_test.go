@@ -211,3 +211,8 @@ func (fakeACLStore) ListACL(context.Context, datatype.FabricIndex) ([]matterstor
 func (fakeACLStore) ReplaceACL(context.Context, datatype.FabricIndex, []matterstore.ACLEntry) error {
 	return nil
 }
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (fakeACLStore) ListFabrics(context.Context) ([]matterstore.FabricRecord, error) {
+	return []matterstore.FabricRecord{{FabricIndex: 1}, {FabricIndex: 2}}, nil
+}

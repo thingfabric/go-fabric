@@ -232,7 +232,7 @@ type segment struct {
 }
 
 // noOffset is the offset of a text whose place in its file nobody asks for.
-const noOffset = -1 << 40
+const noOffset = -1 << 30
 
 func (s *segment) add(text string, line, off int, sep string) {
 	s.text += sep + text

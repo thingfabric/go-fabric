@@ -764,7 +764,9 @@ func (m *Manager) monotonic() time.Duration {
 // GroupKeyMap write). The reception state of an operational key that no
 // key set derives any more is forgotten, so a later key set reusing that
 // epoch key re-synchronises on its first message instead of being taken
-// for a replay. Mirrors matter.js FabricGroups.setFromGroupKeySet /
+// for a replay. A [Sender] whose key is no longer its group's ends: once
+// Reload returned it sends nothing more ([ErrSenderEnded]). Mirrors
+// matter.js FabricGroups.setFromGroupKeySet /
 // removeGroupKeySet with #forgetUnreferencedReceptionState, and
 // Groups.idMap's setter.
 func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) error {
@@ -784,10 +786,12 @@ func (m *Manager) Reload(ctx context.Context, fabricIndex datatype.FabricIndex) 
 	}
 	m.mu.Unlock()
 	m.installLocked(f)
+	ended := m.takeSenders(fabricIndex, func(s *Sender) bool { return !f.hasKey(s.groupID, s.key) })
 	// Under storeMu: its live-key snapshot and its drop cannot straddle
 	// another fabric's install, whose restored windows it would drop.
 	m.forgetUnreferenced()
 	m.storeMu.Unlock()
+	endSenders(ended, ErrSenderEnded)
 	// A GroupKeyMap change moves Membership's KeySetId. Mirrors
 	// GroupcastServer's groupKeyMap$Changed reactor (#deriveNow).
 	m.notifyGroupcast(ctx, fabricIndex)

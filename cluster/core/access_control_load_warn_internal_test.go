@@ -53,7 +53,7 @@ func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 // II, R2-P7-acl-05).
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
-	st := &failingSettings{}
+	st := &failingSettings{ACLStoreFacade: &dropACLStore{}}
 	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)

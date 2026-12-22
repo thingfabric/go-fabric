@@ -36,7 +36,8 @@ type paseSessionOf struct {
 // inPaseStep is process as a step of the pairing key with handler h: it
 // answers [errPairingAborted] when the pairing's acceptor went before or
 // while the handler ran. A session the handler established by then is
-// closed, and the fail-safe it armed ends.
+// closed, and the fail-safe it armed ends; the one of a session established
+// in the next window meanwhile stays.
 //
 // matter.js aborts the pairing in progress when its PASE server closes
 // (packages/protocol/src/session/pase/PaseServer.ts:231-234 at effbe2151):
@@ -59,10 +60,8 @@ func (b *Bridge) inPaseStep(key HandshakeKey, h PaseHandler, process func([]byte
 		if !b.sc.endPaseStep(step, id) {
 			return reply, err
 		}
-		if id != 0 && b.closePASESession(b.runValues(), id) {
-			if w := b.gate.attemptWin(); w != nil {
-				w.expirePASEFailSafe(b.runValues())
-			}
+		if id != 0 {
+			b.closePASESessionAndFailSafe(b.runValues(), id)
 		}
 		return mrp.HandshakeReply{}, errPairingAborted
 	}
@@ -89,12 +88,25 @@ func (b *Bridge) closePASESession(ctx context.Context, id datatype.SessionID) bo
 	return true
 }
 
-// closePASESessionOfWindow closes the PASE session established last if the
-// window it was established in is window or an earlier one, and reports
-// whether it did: what a revoke does once the window is closed, for a
-// pairing that completed after the revoke closed the sessions open at its
-// start.
-func (b *Bridge) closePASESessionOfWindow(ctx context.Context, window uint64) bool {
+// closePASESessionAndFailSafe is [Bridge.closePASESession] that ends the
+// fail-safe the session armed with it.
+func (b *Bridge) closePASESessionAndFailSafe(ctx context.Context, id datatype.SessionID) {
+	if !b.closePASESession(ctx, id) {
+		return
+	}
+	if w := b.gate.attemptWin(); w != nil {
+		w.expireFailSafeOf(ctx, id)
+	}
+}
+
+// closePASESessionOfWindow closes the PASE session established last, with
+// the fail-safe it armed, if the window it was established in is window or,
+// with earlier, one before it: what is left to do once a window is closed,
+// for a pairing that completed in it unseen — after a revoke closed the
+// sessions open at its start, or before the window's open failed.
+func (b *Bridge) closePASESessionOfWindow(ctx context.Context, window uint64, earlier bool) {
 	s := b.sc.lastPaseSession()
-	return s.id != 0 && s.window <= window && b.closePASESession(ctx, s.id)
+	if s.id != 0 && (s.window == window || earlier && s.window < window) {
+		b.closePASESessionAndFailSafe(ctx, s.id)
+	}
 }

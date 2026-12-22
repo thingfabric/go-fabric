@@ -27,6 +27,11 @@ func (s *keepingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, 
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*keepingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 // TestACLWriteEmptyListsStoreAsNull (review finding #39, R2-P6-test-0812):
 // the AccessControl server takes the generated entry and stores a null and
 // an empty Subjects or Targets list alike — nil, which matches every

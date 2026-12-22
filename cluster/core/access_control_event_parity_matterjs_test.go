@@ -5,6 +5,8 @@ package core_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"testing"
 
@@ -34,6 +36,16 @@ func (s *fabricACLStore) ReplaceACL(_ context.Context, fabric datatype.FabricInd
 	defer s.mu.Unlock()
 	s.lists[fabric] = append([]mstore.ACLEntry(nil), entries...)
 	return nil
+}
+
+func (s *fabricACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]mstore.FabricRecord, 0, len(s.lists))
+	for _, fabric := range slices.Sorted(maps.Keys(s.lists)) {
+		out = append(out, mstore.FabricRecord{FabricIndex: fabric})
+	}
+	return out, nil
 }
 
 // TestParityMatterJS_AccessControlEventTest ports matter.js

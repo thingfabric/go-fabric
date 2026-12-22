@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package bridge
+package setup
 
 import (
 	"bytes"
@@ -18,10 +18,10 @@ func draws(values ...uint32) *bytes.Reader {
 	return bytes.NewReader(b)
 }
 
-// TestDrawPasscodeRejects: a candidate past the bound or on the list of
+// TestRandomPasscodeRejects: a candidate past the bound or on the list of
 // forbidden passcodes is drawn again, not reduced into the range; the bits
 // above the 27 of a candidate do not count.
-func TestDrawPasscodeRejects(t *testing.T) {
+func TestRandomPasscodeRejects(t *testing.T) {
 	t.Parallel()
 	const next = 20202021
 	for _, v := range []uint32{
@@ -29,21 +29,21 @@ func TestDrawPasscodeRejects(t *testing.T) {
 		11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888,
 		12345678, 87654321,
 	} {
-		if got, err := drawPasscode(draws(v, next)); err != nil || got != next {
+		if got, err := RandomPasscode(draws(v, next)); err != nil || got != next {
 			t.Errorf("draw %d, %d: passcode %d, %v; want the second", v, next, got, err)
 		}
 	}
 	for _, v := range []uint32{1, 99999998} {
 		for _, high := range []uint32{0, 31 << 27} {
-			if got, err := drawPasscode(draws(v|high, next)); err != nil || got != v {
+			if got, err := RandomPasscode(draws(v|high, next)); err != nil || got != v {
 				t.Errorf("draw %#x: passcode %d, %v; want %d", v|high, got, err, v)
 			}
 		}
 	}
-	if got, err := drawPasscode(draws(0, 0)); err == nil {
+	if got, err := RandomPasscode(draws(0, 0)); err == nil {
 		t.Errorf("passcode %d from a source that ended", got)
 	}
-	if got, err := drawPasscode(draws(make([]uint32, maxPasscodeDraws+1)...)); err == nil {
+	if got, err := RandomPasscode(draws(make([]uint32, maxPasscodeDraws+1)...)); err == nil {
 		t.Errorf("passcode %d from a source of zeros", got)
 	}
 }
