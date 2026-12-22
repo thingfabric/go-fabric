@@ -125,8 +125,9 @@ func TestOTAForgetsANodeHoweverItLeaves(t *testing.T) {
 
 // subscriptionIDs are the ids of the controller's subscriptions.
 func (r *otaRig) subscriptionIDs() []uint32 {
-	var ids []uint32
-	for _, s := range controller.PeerSubscriptions(r.c) {
+	subs := controller.PeerSubscriptions(r.c)
+	ids := make([]uint32, 0, len(subs))
+	for _, s := range subs {
 		ids = append(ids, s.ID())
 	}
 	return ids
