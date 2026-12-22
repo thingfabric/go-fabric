@@ -1128,8 +1128,6 @@
     "defaultAttributeValueWriter: rawListValue",
     "defaultAttributeValueWriter: rawListMember",
     "defaultAttributeValueWriter: rawEncodedValue",
-    "residualValue: []mattercore.FabricDescriptorStruct",
-    "residualValue: []mattercore.NOCStruct",
     "residualValue: []mattercore.GroupInfoMapStruct",
     "residualValue: matterlock.LockOperationEvent",
     "residualValue: mattercore.AccessControlEntryChangedEvent",

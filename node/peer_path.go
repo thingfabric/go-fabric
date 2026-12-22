@@ -206,13 +206,19 @@ func (e peerStatusError) MatterStatusCode() contract.Status { return e.Status }
 
 func (e peerStatusError) Unwrap() error { return e.StatusError }
 
-// peerActivity is the server stack's session activity, for the OTA
+// peerActivity is a session's activity, whichever stack keeps it, for the OTA
 // provider's check of a transfer's session against a query's
 // ([mattercore.OTAStandaloneManagerConfig].SessionActivity).
 func (n *Node) peerActivity(sessionID datatype.SessionID) (time.Time, bool) {
 	e, err := n.sec.sessions.Get(sessionID)
-	if err != nil || e == nil {
-		return time.Time{}, false
+	if err == nil && e != nil {
+		return e.LastPeerActivity(), true
 	}
-	return e.LastPeerActivity(), true
+	for _, cs := range n.clientStacks() {
+		if s := cs.exchanges.Session(sessionID); s != nil {
+			at := s.ActiveTimestamp()
+			return at, !at.IsZero()
+		}
+	}
+	return time.Time{}, false
 }

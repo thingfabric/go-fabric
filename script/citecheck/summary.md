@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 14015 |
-| Go files citing | 2105 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3707 |
+| Citations | 14021 |
+| Go files citing | 2106 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3712 |
 | Resolved: unique suffix | 315 |
-| Resolved: unique basename | 9993 |
-| Checked at their own `at <sha>`, the pin | 6789 |
+| Resolved: unique basename | 9994 |
+| Checked at their own `at <sha>`, the pin | 6795 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 44 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 655 |
-| Drift-checked (the sentence names a name the file contains) | 6261 |
-| Hard-checked only | 7754 |
+| Drift-checked (the sentence names a name the file contains) | 6263 |
+| Hard-checked only | 7758 |
 | **Hard errors** | 0 |
 | **Drift** | 130 |
 
@@ -34,7 +34,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 3035 |
+| A .ts file named without a line part | 3031 |
 | … whose sentence names another matter.js commit | 168 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 690 |
 | … checked at another matter.js commit | 1 |
@@ -69,7 +69,7 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 
 | Metric | Count |
 |---|---|
-| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 60 |
+| Bound by the file, dropped: no file of the tree, nor named in a chip sentence of the Go file, at no chip commit of the Go file | 61 |
 | Named in a chip sentence, dropped: a file of this repository, none of the tree | 18 |
 | Not checked: naming another chip commit | 26 |
 | Checked at the harness commit | 3457 |

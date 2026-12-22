@@ -18,6 +18,7 @@ import (
 // drops a fabric's row and its ACL rows, as the store's fabric cascade
 // does (the fake states the cascade, it does not measure it).
 type dropACLStore struct {
+	noACLExtensions
 	acl     map[uint8][]store.ACLEntry
 	fabrics []datatype.FabricIndex
 }
@@ -164,3 +165,13 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 		}
 	})
 }
+
+// noACLExtensions is the settings side of an ACL store of a test that keeps
+// no Extension entry.
+type noACLExtensions struct{}
+
+func (noACLExtensions) GetSetting(context.Context, store.SettingKey) (value string, ok bool, err error) {
+	return "", false, nil
+}
+
+func (noACLExtensions) SetSetting(context.Context, store.SettingKey, string) error { return nil }

@@ -1113,14 +1113,14 @@ func reportCounterKey(sessionID datatype.SessionID, counter datatype.MessageCoun
 // captureSubTarget records the routing metadata for sub on the bridge
 // so reportSubscription can find it later. Overwrites any prior entry
 // with the same subID — recycled IDs are rare in practice but the
-// engine guarantees ordering of Subscribe-then-tick on the same ID.
-func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, fabricFiltered bool) {
+// engine guarantees ordering of Subscribe-then-tick on the same ID. subject
+// is the one the request was judged by: the ongoing reports are authorised
+// against the exact identity that opened the subscription.
+func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, subject contract.Subject) {
 	if subID == 0 || isNilRoute(src) || requestHdr == nil {
 		return
 	}
-	// Resolve the requesting fabric + subject the same way the initial
-	// read did (handleSubscribeRequest), so ongoing reports authorize
-	// against the exact identity that opened the subscription.
+	subject.LargeMessage = false // each report's route says it ([Bridge.reportSubject])
 	b.reports.targets.Store(subID, subTarget{
 		src:                 src,
 		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
@@ -1128,7 +1128,7 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 		exchangeID:          proto.ExchangeID,
 		sessionID:           requestHdr.SessionID,
 		peerInitiator:       proto.Initiator,
-		subject:             b.sessionSubject(requestHdr.SessionID, fabricFiltered),
+		subject:             subject,
 	})
 }
 

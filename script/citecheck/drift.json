@@ -359,7 +359,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 374,
+    "line": 380,
     "citation": "AttributeReadResponse.ts:160-162",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1185,7 +1185,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 778,
+    "line": 776,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",

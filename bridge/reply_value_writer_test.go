@@ -27,9 +27,9 @@ import (
 	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/datatype"
@@ -223,12 +223,12 @@ func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableSet(t *testi
 
 func TestDefaultAttributeValueWriter_FabricDescriptorSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.FabricDescriptorStruct{
+	v := []opcredsdef.FabricDescriptorStruct{
 		{
 			RootPublicKey: make([]byte, 65),
-			VendorID:      0x1234,
-			FabricID:      0xDEADBEEFCAFEBABE,
-			NodeID:        0x0000000000000001,
+			VendorId:      0x1234,
+			FabricId:      0xDEADBEEFCAFEBABE,
+			NodeId:        0x0000000000000001,
 			Label:         "home",
 			FabricIndex:   1,
 		},
@@ -238,16 +238,16 @@ func TestDefaultAttributeValueWriter_FabricDescriptorSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_NOCSlice_NoICAC(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NOCStruct{
-		{NOC: []byte{0xAA, 0xBB}, FabricIndex: 1}, // ICAC empty → null
+	v := []opcredsdef.NOCStruct{
+		{Noc: []byte{0xAA, 0xBB}, Icac: spec.NullOf[[]byte](), FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]NOCStruct (no ICAC)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_NOCSlice_WithICAC(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NOCStruct{
-		{NOC: []byte{0xAA}, ICAC: []byte{0xBB, 0xCC}, FabricIndex: 2},
+	v := []opcredsdef.NOCStruct{
+		{Noc: []byte{0xAA}, Icac: spec.ValueOf([]byte{0xBB, 0xCC}), FabricIndex: 2},
 	}
 	verifyNonEmpty(t, "[]NOCStruct (with ICAC)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -320,14 +320,14 @@ func TestDefaultAttributeValueWriter_DeviceTypeStructSlice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_AccuracyStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattermeasure.AccuracyStruct{
+	v := []epmdef.MeasurementAccuracyStruct{
 		{
 			MeasurementType:  0x0001,
 			Measured:         true,
 			MinMeasuredValue: -1000,
 			MaxMeasuredValue: 1000,
-			AccuracyRanges: []mattermeasure.AccuracyRangeStruct{
-				{RangeMin: -1000, RangeMax: 1000},
+			AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{
+				{RangeMin: -1000, RangeMax: 1000, FixedMax: new(uint64)},
 			},
 		},
 	}
@@ -344,14 +344,14 @@ func TestDefaultAttributeValueWriter_AccuracyStructSlice(t *testing.T) {
 // clusters.
 func TestDefaultAttributeValueWriter_AccuracyStructSignedMeasuredValues(t *testing.T) {
 	t.Parallel()
-	v := []mattermeasure.AccuracyStruct{
+	v := []epmdef.MeasurementAccuracyStruct{
 		{
 			MeasurementType:  0x0008,
 			Measured:         true,
 			MinMeasuredValue: -1000,
 			MaxMeasuredValue: 1000,
-			AccuracyRanges: []mattermeasure.AccuracyRangeStruct{
-				{RangeMin: -1000, RangeMax: 1000},
+			AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{
+				{RangeMin: -1000, RangeMax: 1000, FixedMax: new(uint64)},
 			},
 		},
 	}
@@ -558,7 +558,7 @@ func TestDefaultCommandFieldsWriter_AttestationResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_CertificateChainResponse(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "CertificateChainResponse", callCommandWriter(mattercore.CertificateChainResponse{Certificate: []byte{0xCC}}))
+	verifyNonEmpty(t, "CertificateChainResponse", callCommandWriter(opcredsdef.CertificateChainResponse{Certificate: []byte{0xCC}}))
 }
 
 func TestDefaultCommandFieldsWriter_CSRResponse(t *testing.T) {
@@ -572,12 +572,12 @@ func TestDefaultCommandFieldsWriter_CSRResponse(t *testing.T) {
 
 func TestDefaultCommandFieldsWriter_NOCResponse_NoOptional(t *testing.T) {
 	t.Parallel()
-	verifyNonEmpty(t, "NOCResponse (no optional)", callCommandWriter(mattercore.NOCResponse{StatusCode: 0}))
+	verifyNonEmpty(t, "NOCResponse (no optional)", callCommandWriter(opcredsdef.NocResponse{StatusCode: 0}))
 }
 
 func TestDefaultCommandFieldsWriter_NOCResponse_WithFabricAndDebug(t *testing.T) {
 	t.Parallel()
-	v := mattercore.NOCResponse{StatusCode: 0, FabricIndex: 2, DebugText: "added"}
+	v := opcredsdef.NocResponse{StatusCode: 0, FabricIndex: ptr[datatype.FabricIndex](2), DebugText: ptr("added")}
 	verifyNonEmpty(t, "NOCResponse (with optional)", callCommandWriter(v))
 }
 

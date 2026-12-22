@@ -629,7 +629,7 @@ func (b *Bridge) applyWrite(ctx context.Context, src net.Addr, requestHdr *messa
 	// ACL write Apple sends right after AddNOC still travels the PASE
 	// channel; without the PASE auth mode it is evaluated as fabric N /
 	// node-id 0 and denied.
-	writeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	writeSubject := b.sessionSubjectOn(requestHdr.SessionID, false, src)
 	b.imTraceOf(ctx).noteSubject(writeSubject)
 	// The gate above passed, so a set TimedRequest flag means a valid
 	// window; the dispatcher answers an attribute with the timed quality
@@ -807,14 +807,20 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, src net.Addr, reques
 	// GeneralCommissioningServer.ts:218-243), AccessControl Write
 	// validation (AuthMode-vs-fabric coupling), and
 	// OperationalCredentials AddNOC PASE-only guard.
-	invokeSubject := b.sessionSubject(requestHdr.SessionID, false)
+	invokeSubject := b.sessionSubjectOn(requestHdr.SessionID, false, src)
 	b.imTraceOf(ctx).noteSubject(invokeSubject)
 	invokeCtx := b.withInvokeSession(ctx, src, requestHdr.SessionID)
 	// The session's owner, as the root's OperationalCredentials reaches it
 	// to move the PASE session onto the fabric an AddNOC installed
 	// (contract.CommissioningSession): stamped for that server's commands
 	// alone, per command ([rootCommissioningDispatcher]).
-	invokeDispatcher := b.withCommissioningSession(dispatcher, requestHdr.SessionID)
+	// Only a PASE session moves, and one another stack keeps is none: its
+	// command gets id 0, not an id the bridge would look up as its own.
+	commissioning := requestHdr.SessionID
+	if _, foreign := src.(*foreignRoute); foreign {
+		commissioning = 0
+	}
+	invokeDispatcher := b.withCommissioningSession(dispatcher, commissioning)
 	// The gate above passed, so a set Timed flag means a valid window.
 	invokeSubject.Timed = req.TimedRequest
 	// Whether the session carries Large Messages: it does exactly over a

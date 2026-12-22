@@ -442,7 +442,7 @@ func (b *Bridge) subscribeWith(
 	// (InteractionServer.ts:657-672); the re-establishment after a restart
 	// (subscription_reestablish.go) already admits first.
 	var stamp im.ReportData
-	subID, regErr := b.registerSubscription(src, requestHdr, proto, req, &stamp)
+	subID, regErr := b.registerSubscription(src, requestHdr, proto, req, subSubject, &stamp)
 	if errors.Is(regErr, subscription.ErrFabricQuotaExceeded) {
 		// The fabric holds its quota. connectedhomeip's rule: the access
 		// check first — a request whose paths the subject may read none of
@@ -457,7 +457,7 @@ func (b *Bridge) subscribeWith(
 			return b.rejectSubscribeInvalidAction(ctx, src, requestHdr, proto, "no_match")
 		}
 		stamp = im.ReportData{}
-		subID, regErr = b.registerSubscriptionAt(src, requestHdr, proto, req, &stamp, true)
+		subID, regErr = b.registerSubscriptionAt(src, requestHdr, proto, req, subSubject, &stamp, true)
 	}
 	if regErr != nil {
 		// The manager refused the subscription (per-fabric quota, cadence
