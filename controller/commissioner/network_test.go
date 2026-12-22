@@ -587,14 +587,11 @@ func TestChannelDropFallback(t *testing.T) {
 	if isChannelDrop(context.Canceled) {
 		t.Error("a cancel is a channel drop")
 	}
-	_, dropped, err := f.withChannelDropFallback(func() (netcomm.NetworkInfoStruct, error) { return netcomm.NetworkInfoStruct{}, btp.ErrDisconnected })
-	if !dropped || err != nil || f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection {
-		t.Fatalf("drop: %v %v", dropped, err)
+	if !f.absorbChannelDrop(btp.ErrDisconnected) || f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection {
+		t.Fatalf("a dropped channel: concurrent %v, want false", f.data.supportsConcurrentConnection)
 	}
-	if _, dropped, err := f.withChannelDropFallbackConnect(func() (netcomm.ConnectNetworkResponse, error) {
-		return netcomm.ConnectNetworkResponse{}, errors.New("spec")
-	}); dropped || err == nil {
-		t.Fatal("a non-transport error was swallowed")
+	if f.absorbChannelDrop(errors.New("spec")) || f.absorbChannelDrop(nil) {
+		t.Fatal("an error that is no drop, or none, was taken for one")
 	}
 	// Non-concurrent: the connect failsafe covers the CASE reconnect too.
 	if got := f.connectNetworkFailsafeTime(time.Minute); got != time.Minute+CASEReconnectTimeout {
