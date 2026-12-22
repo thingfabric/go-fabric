@@ -242,7 +242,7 @@ import (
 // were read at to effbe2151.
 // Lower with the reading of the rows -moves left: ranges corrected at the
 // pin, unit by unit.
-const citecheckDriftRatchet = 138
+const citecheckDriftRatchet = 137
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
