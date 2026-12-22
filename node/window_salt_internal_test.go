@@ -5,68 +5,79 @@ package node
 
 import (
 	"bytes"
-	"context"
 	"testing"
-	"time"
 
-	"thingfabric.dev/go-fabric/secure/operational"
+	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
 
-// TestBasicWindowsUseFreshSalts (review II, decision 251): the PASE
-// acceptor of the node's basic window answers PBKDFParamRequest with the
-// salt of the window open now — a fresh 32 bytes per window open, as
-// matter.js DeviceCommissioner.ts:129-136, :214 — the same salt for every
-// exchange of one window, another for the next window.
+// TestBasicWindowsUseFreshSalts (review II, decision 251): the acceptor of a
+// window with the configured passcode — the node's own, a restart of it, an
+// administrator's basic one — answers every PBKDFParamRequest of the window
+// with one 32-byte salt, and the next window with another, as matter.js
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:128-135 at effbe2151).
+// An administrator's verifier comes with its own salt.
 func TestBasicWindowsUseFreshSalts(t *testing.T) {
 	t.Parallel()
-	sessions := operational.NewManager(testStore(t))
-	p := paseParams{passcode: 20202021, iterations: 1000, life: context.Background(), salts: &windowSalt{passcode: 20202021, iterations: 1000}}
+	n, _, _ := commissionedKeeperNode(t, mdns.NewNoop())
+	ctx, w := t.Context(), n.br.CommissioningWindow()
+	src := &recordingSource{PaseAcceptorSource: n.window}
+	w.SetPaseAcceptorSource(src)
 	saltOf := func() []byte {
 		t.Helper()
-		pa, err := buildPaseAdapter(sessions, &RootClusters{}, p, nil)
+		reply, err := src.last.(*windowPASE).Resolve(bridge.HandshakeKey{}).ProcessPBKDFParamRequest(pbkdfParamRequest())
 		if err != nil {
 			t.Fatal(err)
 		}
-		respReply, err := pa.ProcessPBKDFParamRequest(pbkdfParamRequest())
-		resp := respReply.Payload
-		if err != nil {
-			t.Fatal(err)
-		}
-		r, err := spake2.DecodePBKDFParamResponse(resp)
+		r, err := spake2.DecodePBKDFParamResponse(reply.Payload)
 		if err != nil || r.Parameters == nil {
 			t.Fatalf("PBKDFParamResponse %+v, err %v", r, err)
 		}
+		src.last.(*windowPASE).Reset()
 		return r.Parameters.Salt
 	}
-	first := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
-	if err := p.salts.renew(first); err != nil {
+	seen := map[string]string{}
+	for _, step := range []struct {
+		name string
+		open func() error
+	}{
+		{"own", func() error { return n.OpenOwnWindow(ctx, 0) }},
+		{"its restart", func() error { return n.OpenOwnWindow(ctx, 0) }},
+		{"administrator's basic", func() error {
+			return w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+		}},
+		{"own again", func() error { w.CloseFor(bridge.WindowClosedByHost); return n.OpenOwnWindow(ctx, 0) }},
+	} {
+		if err := step.open(); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		a, b := saltOf(), saltOf()
+		if len(a) != 32 || !bytes.Equal(a, b) {
+			t.Fatalf("%s: salts %x and %x; want one 32-byte salt", step.name, a, b)
+		}
+		if other, dup := seen[string(a)]; dup {
+			t.Fatalf("%s answers the salt of %s", step.name, other)
+		}
+		seen[string(a)] = step.name
+	}
+	if err := w.OpenWindow(ctx, enhanced(testVerifier(t))); err != nil {
 		t.Fatal(err)
 	}
-	a1, a2 := saltOf(), saltOf()
-	if len(a1) != 32 || !bytes.Equal(a1, a2) {
-		t.Fatalf("one window's exchanges: salts %x and %x; want one 32-byte salt", a1, a2)
+	if got := saltOf(); !bytes.Equal(got, stopTestSalt) {
+		t.Errorf("the administrator's window answers salt %x, want its own %x", got, stopTestSalt)
 	}
-	if err := p.salts.renew(first); err != nil {
-		t.Fatal(err)
-	}
-	if again := saltOf(); !bytes.Equal(again, a1) {
-		t.Fatal("a second transition of the same window open drew a new salt")
-	}
-	if err := p.salts.renew(first.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	b := saltOf()
-	if bytes.Equal(b, a1) {
-		t.Fatalf("the next window answers the previous window's salt %x", b)
-	}
-	// A window that closes and opens again at the same instant (a frozen
-	// clock) is another window.
-	p.salts.end()
-	if err := p.salts.renew(first.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	if c := saltOf(); bytes.Equal(c, b) {
-		t.Fatal("a window reopened at the same instant answers the closed window's salt")
-	}
+}
+
+// recordingSource keeps the last acceptor its source made.
+type recordingSource struct {
+	bridge.PaseAcceptorSource
+	last bridge.PaseAcceptor
+}
+
+func (r *recordingSource) PaseAcceptor(opening bridge.WindowOpening) (bridge.PaseAcceptor, error) {
+	a, err := r.PaseAcceptorSource.PaseAcceptor(opening)
+	r.last = a
+	return a, err
 }

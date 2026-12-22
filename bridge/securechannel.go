@@ -170,14 +170,22 @@ type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 // message begins nothing, what it sent is not retransmitted, and a session
 // its last message establishes while the call runs is closed.
 func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
-	// A fresh acceptor marks a commissioning-window boundary; give the new
-	// window its own PASE brute-force budget and a free
-	// single-active-PASE slot.
+	// A fresh acceptor has its own budget of failed attempts.
 	b.resetPaseFailures()
-	ended, held, tr := b.sc.attachPase(p)
-	tr.end(errPASEEnded)
-	if held {
-		b.abandonHandshakeReplies(ended)
+	b.setPaseAcceptor(p)()
+}
+
+// setPaseAcceptor makes p the PASE acceptor (nil: none) and ends the pairing
+// in progress: its next message begins nothing. It returns what is left to do
+// of that pairing — its span ends, its replies are no longer retransmitted —
+// for the caller to run without a lock; it takes the router's lock alone.
+func (b *Bridge) setPaseAcceptor(p PaseHandlerProvider) (after func()) {
+	ended, held, span := b.sc.attachPase(p)
+	return func() {
+		span.end(errPASEEnded)
+		if held {
+			b.abandonHandshakeReplies(ended)
+		}
 	}
 }
 
@@ -666,7 +674,7 @@ func (b *Bridge) dispatchPase(
 	payload []byte,
 ) error {
 	op := mrp.SCOpcode(proto.Opcode)
-	if b.paseWindowAndSessionGates(src, requestHdr, proto, false) {
+	if b.paseWindowAndSessionGates(src, requestHdr, proto) {
 		return nil
 	}
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
@@ -686,16 +694,6 @@ func (b *Bridge) dispatchPase(
 	}
 	switch op {
 	case mrp.SCOpcodePBKDFParamRequest:
-		// After the window, session and other-handshake gates and before
-		// the claim: a request that meets a window whose open is visible
-		// before its hooks attached the PASE acceptor waits for them (#721,
-		// #720). The gates are read again: the window may have closed
-		// meanwhile, or a pairing completed on the acceptor attached
-		// meanwhile, or none was attached.
-		b.awaitPaseAcceptorOfOpening()
-		if b.paseWindowAndSessionGates(src, requestHdr, proto, true) {
-			return nil
-		}
 		claim := b.claimPase(key)
 		if claim == paseClaimRepeated {
 			// The handshake asks again on its live claim: an error of

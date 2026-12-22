@@ -5,16 +5,12 @@ package bridge
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -25,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/observe"
-	"thingfabric.dev/go-fabric/secure/setup"
 )
 
 // FailSafeChecker is the pre-open guard CommissioningWindow consults
@@ -57,183 +52,130 @@ type FailSafeExpirer interface {
 	ExpireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID)
 	// ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE
 	// session the peer closed with CloseSession, with the rollback its
-	// timeout runs (matter.js FailsafeContext.ts:77-86 at db91886c); the
+	// timeout runs (matter.js
+	// packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151); the
 	// bridge calls it after it closed that session.
 	ExpireFailSafeOnPASEClosed(ctx context.Context)
 }
 
-// PaseVerifierInstaller is the optional daemon-side hook CommissioningWindow
-// calls when an Enhanced Commissioning Window is opened with a
-// commissioner-supplied PAKE passcode verifier (Matter §11.19 / §3.10.5).
-// It installs a PASE acceptor built from that verifier for the window
-// lifetime — so the bridge accepts PASE against the passcode the
-// commissioner chose, not the bridge's configured passcode — and returns a
-// restore closure that re-installs the configured acceptor when the window
-// closes. Mirrors matter.js AdministratorCommissioningServer
-// openCommissioningWindow → PaseServer.fromVerificationValue.
-//
-// When no installer is wired (Basic Commissioning Window, or no verifier
-// supplied), OpenWindow leaves the configured acceptor in place.
-//
-// The window may close, and another may open with a verifier of its own,
-// while InstallVerifier runs. OpenWindow then calls the restore closure at
-// once, so a restore leaves an acceptor installed after its own alone.
-type PaseVerifierInstaller interface {
-	// InstallVerifier installs a window-lifetime PASE acceptor from the
-	// 97-byte Matter PAKE passcode verifier (w0 || L) plus the PBKDF
-	// iterations + salt the commissioner supplied. Returns a restore
-	// closure (re-installs the prior acceptor) or an error if the verifier
-	// is malformed. generation names the window the verifier is for
-	// ([WindowState].Generation): a host that keeps PASE sessions outside
-	// the bridge's registry records it with each session the acceptor
-	// establishes ([PaseSessionCloser]).
-	InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)
+// PaseAcceptor takes the PASE pairings of one commissioning window.
+// [PerExchangePaseProvider] is the module's.
+type PaseAcceptor interface {
+	// Resolve is the window's [PaseHandlerProvider].
+	Resolve(key HandshakeKey) PaseHandler
+	// Opened names the window the acceptor serves ([WindowState].Generation).
+	// It is called once, before the first Resolve and under the window's
+	// lock: it stores the value and returns.
+	Opened(generation uint64)
+	// Close ends the pairings in progress and takes no further one. It is
+	// called once, without the window's lock, when the window closed or was
+	// replaced; a Resolve that overlaps it or comes later returns nil.
+	Close()
 }
 
-// PaseSessionScope names the commissioning windows whose PASE sessions are to
-// close.
-type PaseSessionScope struct {
-	// Generation is the window that closed ([WindowState].Generation).
-	Generation uint64
-	// Earlier takes in every window before it: a revoke ends what is left
-	// of those too, the end of a failed open its own window alone.
-	Earlier bool
+// PaseAcceptorSource makes the PASE acceptor of every window that opens
+// ([CommissioningWindow.SetPaseAcceptorSource]).
+type PaseAcceptorSource interface {
+	// PaseAcceptor makes the acceptor of a window about to open. An error —
+	// a malformed verifier — refuses the open, and whatever window is open
+	// stays. It is asked without the window's lock, before the open is
+	// decided, so an acceptor may be made that no window takes: it holds
+	// nothing until Opened.
+	PaseAcceptor(opening WindowOpening) (PaseAcceptor, error)
 }
 
-// Includes reports whether a PASE session established in the window
-// generation names is in the scope. One of a later window never is.
-func (s PaseSessionScope) Includes(generation uint64) bool {
-	return generation == s.Generation || s.Earlier && generation < s.Generation
+// WindowOpening is the window a [PaseAcceptorSource] makes an acceptor for.
+type WindowOpening struct {
+	// Own: the node opens it itself ([CommissioningWindow.OpenOwnWindow]).
+	Own bool
+	// Verifier is the one the administrator supplied, for the passcode it
+	// chose; nil when the window pairs with the node's own passcode.
+	Verifier *PaseVerifier
+}
+
+// PaseVerifier is the PASE verifier of an OpenCommissioningWindow with its
+// PBKDF parameters.
+type PaseVerifier struct {
+	// Value is w0 and L, 97 bytes ([spake2.NewVerifierFromValue]).
+	Value      []byte
+	Iterations uint32
+	Salt       []byte
 }
 
 // PaseSessionCloser closes the PASE sessions a host keeps outside the
 // bridge's session registry, when the commissioning window they came from is
-// revoked (Matter §11.19.8.3 step 1) or its open failed. A window attached to
-// a bridge ([Bridge.AttachCommissioningWindow]) closes the sessions of the
-// bridge's registry by itself, each with a CloseSession once it is idle: they
-// are not this port's, and a host that cannot tell which window a session
-// came from keeps its sessions there.
+// revoked (Matter §11.19.8.3 step 1). A window attached to a bridge
+// ([Bridge.AttachCommissioningWindow]) closes the sessions of the bridge's
+// registry by itself, each with a CloseSession once it is idle: they are not
+// this port's.
 //
-// The host records with each session the generation of the window whose
-// acceptor established it. Every install of an acceptor is told it:
-// [PaseVerifierInstaller] for an administrator's verifier,
-// and the [WindowState] of [CommissioningWindow.OnTransition] for a window that keeps
-// the configured passcode, the node's own or an administrator's basic one.
-// The limit: an acceptor left attached across windows belongs to none of
-// them. The host attaches one in the callback of each open and detaches it in
-// that of the close, as the node facade does; the first request that finds
-// none in an opening window waits a bounded time for the callbacks.
+// The host records with each session the window it came from, which the
+// window's acceptor was told ([PaseAcceptor.Opened]).
 type PaseSessionCloser interface {
-	// ClosePaseSessions closes exactly the sessions whose window the scope
-	// includes ([PaseSessionScope.Includes]), whatever window is open now,
-	// and returns the ids of those it closed, also beside an error. The
-	// window ends the fail-safe each of them armed; the host leaves the
-	// fail-safe alone.
+	// ClosePaseSessions closes the sessions of the window through names and of
+	// every window before it, whatever window is open now, and returns the ids
+	// of those it closed, also beside an error. The window ends the fail-safe
+	// each of them armed; the host leaves the fail-safe alone.
 	//
 	// It is called once the window is closed — after the command's response
 	// when a RevokeCommissioning came over PASE — outside the window's lock
 	// and with a context that is not cancelled. The next window may open,
-	// and be paired, while it runs. A second call for the same scope closes
-	// nothing more.
-	ClosePaseSessions(ctx context.Context, scope PaseSessionScope) ([]datatype.SessionID, error)
+	// and be paired, while it runs.
+	ClosePaseSessions(ctx context.Context, through uint64) ([]datatype.SessionID, error)
 }
 
-// CommissioningWindow tracks an open enhanced-commissioning window.
-// The bridge owns at most one live window at a time per ADR 0012's
-// single-PASE-acceptor design — concurrent windows would require
-// multiple verifiers, which is a separate v1.2 extension.
+// CommissioningWindow is the node's one commissioning window: closed, or open
+// by the node itself or by an administrator ([core.WindowController]).
 //
-// Window state transitions:
+// A window and the acceptor of its pairings are one state: a reader that sees
+// the window open can pair with it, and once a close returned nobody can. The
+// host makes the acceptor before the window opens
+// ([CommissioningWindow.SetPaseAcceptorSource]). matter.js sets its PASE
+// server and then its window under one mutex
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at effbe2151).
 //
-//	closed → OpenWindow → enhanced
-//	enhanced → RevokeWindow → closed (early)
-//	enhanced → closeTimer fires → closed (expired)
-//
-// Each transition fires the transition callbacks (for the WS event publisher
-// + the AdministratorCommissioning cluster's WindowStatus attribute)
-// and, when set, the `restore` closure the
-// acceptor's install returned at open —
-// guaranteeing the bridge's long-lived PASE acceptor is reinstated
-// regardless of whether the window closed early or by timeout.
+// Every change of the state is told once, after it
+// ([CommissioningWindow.OnTransition]).
 type CommissioningWindow struct {
 	// clock times the window (see [CommissioningWindow.SetClock]).
 	clock clockvar.Var
 
-	// mu guards the window's state: every field below it. The transition
-	// hooks and the restore closure are read under it and run after it is
-	// released.
+	// mu guards every field below but transitions and log. Nothing of the
+	// host runs under it but [PaseAcceptor.Opened].
 	mu sync.RWMutex
-	// blocked, while non-nil, refuses every window ([SetBlocked]).
-	blocked        error
-	open           bool
-	openedAt       time.Time
-	timeout        time.Duration
-	expiresAt      time.Time
-	discriminator  uint16
-	durationSec    uint16
-	adminFabric    datatype.FabricIndex
-	adminFabricSet bool
-	adminVendor    datatype.VendorID
-	adminVendorSet bool
-	// own marks a window the node opened itself ([CommissioningWindow.OpenOwnWindow])
-	// rather than an administrator. It is open (IsOpen) but reads as
-	// WindowNotOpen on the AdministratorCommissioning cluster, an
-	// administrator's window replaces it instead of answering Busy, and
-	// RevokeCommissioning closes it. Mirrors matter.js
-	// DeviceCommissioner.ts CommissioningWindow.byAdministrator == false.
-	own bool
-	// closeReason is why the last window closed ([WindowState].CloseReason).
-	closeReason WindowCloseReason
-	// generation names the window open now, or the last one: it moves on
-	// every open — an administrator's window, the node's own, a restart of
-	// the node's own — as matter.js makes a new CommissioningWindow object
-	// there (packages/protocol/src/protocol/DeviceCommissioner.ts:274-299 at
-	// db91886c). The bridge counts a failed commissioning attempt against
-	// the window a fail-safe was armed in by it ([Bridge.recordFailedAttempt]).
-	generation uint64
-
-	// fabricCounter, when set, gives OpenOwnWindow its default timeout
-	// (see [CommissioningWindow.SetFabricCounter]).
-	fabricCounter func(context.Context) (int, error)
-
-	// isBasicWindow records whether the window was opened via
-	// OpenBasicCommissioningWindow (BC feature). When false, the
-	// status reported by CurrentWindow is EnhancedWindowOpen (1);
-	// when true, it is BasicWindowOpen (2).
-	isBasicWindow bool
-
-	// hasVerifier records whether the current window was opened with a
-	// commissioner-supplied PAKE verifier (the Matter cluster Enhanced
-	// Commissioning Window path). It distinguishes a true ECW — which the
-	// daemon advertises over mDNS with CM=2 — from the REST/operator open
-	// (also Enhanced status, but its own passcode, advertised CM=1 by the
-	// window opener). See [CommissioningWindow.HasSuppliedVerifier].
-	hasVerifier bool
-
-	// jointFabric records that the window is a Joint Fabric
-	// administrator's joint commissioning window
-	// ([core.OpenWindowParams].JointFabric), advertised CM=3.
-	jointFabric bool
-
-	// openedLast is generation as the last deliberate open left it
+	// state is the window as it stands, timer what closes it.
+	state windowState
+	timer clock.Timer
+	// openedLast is the generation of the last window opened on purpose
 	// ([CommissioningWindow.lastOpened]).
 	openedLast uint64
-	// closeTimer fires when the window expires so the bridge auto-
-	// reverts to "no PASE acceptor". Cancelled when RevokeWindow
-	// closes the window early.
-	closeTimer clock.Timer
-	// stopped: the bridge stopped ([CommissioningWindow.stopTimer]); no
-	// window opens and no timer is armed from then on (review II,
-	// R2-P2-stop-02).
+	// blocked, while non-nil, refuses every window ([SetBlocked]); stopped:
+	// the bridge stopped ([CommissioningWindow.stopTimer]), and no window
+	// opens and no timer is armed from then on (review II, R2-P2-stop-02).
+	blocked error
 	stopped bool
 
-	// restore, when non-nil, is invoked on every window-close
-	// transition (early revoke or timer expiry) so the ephemeral
-	// PASE adapter the opener installed for the window is replaced
-	// by the bridge's long-lived configured acceptor. Nil when the
-	// window opened in legacy mode (configured passcode reused —
-	// no swap happened).
-	restore func()
+	// The host's ports: see the setters and [CommissioningWindowConfig].
+	acceptors         PaseAcceptorSource
+	fabricCounter     func(context.Context) (int, error)
+	failSafeChecker   FailSafeChecker
+	failSafeExpirer   FailSafeExpirer
+	paseSessionCloser PaseSessionCloser
+
+	// What the bridge the window is attached to sets
+	// ([Bridge.AttachCommissioningWindow]); nil on a window without one.
+	//
+	// setAcceptor makes the window's acceptor the bridge's, nil for none, and
+	// returns what is left to do of the pairing it ended; it runs under mu.
+	setAcceptor func(PaseHandlerProvider) (after func())
+	// onStateChanged reports the AdministratorCommissioning attributes to
+	// subscribers, before the transition's callbacks.
+	onStateChanged func()
+	// sessionOwner closes the bridge's PASE sessions at the start of a
+	// revoke; lateSessions those of the window through names and the ones
+	// before it once the window is closed, with the fail-safe each armed.
+	sessionOwner func(ctx context.Context)
+	lateSessions func(ctx context.Context, through uint64)
 
 	// transitions are the callbacks every change of the window's state
 	// runs ([CommissioningWindow.OnTransition]), in registration order.
@@ -242,53 +184,6 @@ type CommissioningWindow struct {
 	// bridge's, set when the window is attached; nil logs to
 	// slog.Default.
 	log atomic.Pointer[slog.Logger]
-	// onStateChanged is the bridge's own transition hook: it reports the
-	// AdministratorCommissioning attributes to subscribers
-	// (Bridge.AttachCommissioningWindow). Called with the caller's
-	// hook, under the same conditions, without the lock.
-	onStateChanged func()
-
-	// failSafeChecker is consulted at the start of every OpenWindow call.
-	// A currently-armed FailSafe window (set by a prior commissioner)
-	// causes OpenWindow to return BUSY rather than overwriting the active
-	// commissioning session. [NewCommissioningWindow] refuses a nil one;
-	// a zero-value window, which has none, answers every OpenWindow BUSY.
-	failSafeChecker FailSafeChecker
-
-	// failSafeExpirer, when non-nil, expires the PASE-armed fail-safe on
-	// RevokeWindow ([CommissioningWindowConfig].FailSafeExpirer); nil in unit-test setups that do
-	// not exercise the fail-safe path.
-	failSafeExpirer FailSafeExpirer
-
-	// paseSessionCloser, when non-nil, closes the host's own PASE sessions
-	// of a window that was revoked or whose open failed, once it is closed.
-	paseSessionCloser PaseSessionCloser
-	// sessionOwner, when non-nil, closes the PASE sessions of the bridge
-	// the window is attached to, at the start of a revoke. Set by
-	// [Bridge.AttachCommissioningWindow].
-	sessionOwner func(ctx context.Context)
-	// lateSessions, when non-nil, closes the PASE sessions that bridge
-	// established in the scope's windows and ends the fail-safe each armed.
-	// RevokeWindow and the end of a failed open call it once the window is
-	// closed.
-	lateSessions func(ctx context.Context, scope PaseSessionScope)
-
-	// installVerifier, when non-nil, installs a window-lifetime PASE
-	// acceptor from a commissioner-supplied PAKE verifier on the Enhanced
-	// Commissioning Window path: a host's, or the node facade's.
-	installVerifier PaseVerifierInstaller
-
-	// running counts the transitions whose hooks have not finished:
-	// taken where the state changes (transitionHooks, under mu), given back
-	// when the hooks returned or were dropped (endTransition). settled is
-	// closed while it is zero and replaced when it leaves zero; see
-	// awaitSettled. transitionGen numbers the transitions taken, and
-	// settleWaitGen is the last one a PASE request was let wait for
-	// (claimSettleWait).
-	running       int
-	settled       chan struct{}
-	transitionGen uint64
-	settleWaitGen uint64
 }
 
 // SetClock sets the clock the window's timeout runs on; nil is
@@ -328,9 +223,20 @@ func NewCommissioningWindow(cfg CommissioningWindowConfig) (*CommissioningWindow
 	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}, nil
 }
 
+// SetPaseAcceptorSource wires the host's source of PASE acceptors: from then
+// on every window that opens brings its acceptor, and none is attached while
+// no window is open. Without a source (nil) the window attaches none, and the
+// bridge's standing acceptor ([Bridge.AttachPaseHandlerProvider]) takes the
+// pairings, whatever window is open. Set it before the first open.
+func (w *CommissioningWindow) SetPaseAcceptorSource(src PaseAcceptorSource) {
+	w.mu.Lock()
+	w.acceptors = src
+	w.mu.Unlock()
+}
+
 // SetPaseSessionCloser wires (or clears, when nil) the hook that closes the
 // PASE sessions a host keeps outside the bridge's registry when their window
-// is revoked or its open failed ([PaseSessionCloser]).
+// is revoked ([PaseSessionCloser]).
 // Safe to call concurrently with [RevokeWindow].
 func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 	w.mu.Lock()
@@ -340,91 +246,29 @@ func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 
 // setSessionOwner wires (or clears, when nil) the bridge's own close of
 // its PASE sessions; see the sessionOwner and lateSessions fields.
-func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, scope PaseSessionScope)) {
+func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, through uint64)) {
 	w.mu.Lock()
 	w.sessionOwner, w.lateSessions = closePASE, closeLate
 	w.mu.Unlock()
 }
 
-// SetPaseVerifierInstaller wires (or clears, when nil) the hook that
-// installs a window-lifetime PASE acceptor from a commissioner-supplied
-// PAKE verifier on the Enhanced Commissioning Window path (see
-// [PaseVerifierInstaller]). Safe to call concurrently with [OpenWindow].
-func (w *CommissioningWindow) SetPaseVerifierInstaller(i PaseVerifierInstaller) {
+// setAcceptorSlot wires (or clears, when nil) the bridge's acceptor; see the
+// setAcceptor field.
+func (w *CommissioningWindow) setAcceptorSlot(set func(PaseHandlerProvider) (after func())) {
 	w.mu.Lock()
-	w.installVerifier = i
+	w.setAcceptor = set
 	w.mu.Unlock()
 }
 
-// Discriminator returns the 12-bit discriminator of the open
-// administrator's window: 0 when no window is open, and during the node's
-// own window, which an administrator did not open (review II,
-// R2-P6-api-0309). Used by the daemon's transition hook to build the CM=2
-// commissionable advertisement for an Enhanced Commissioning Window.
-func (w *CommissioningWindow) Discriminator() uint16 {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if !w.open || w.own {
-		return 0
-	}
-	return w.discriminator
+// setStateChanged installs the bridge's transition hook.
+func (w *CommissioningWindow) setStateChanged(fn func()) {
+	w.mu.Lock()
+	w.onStateChanged = fn
+	w.mu.Unlock()
 }
 
-// RequestedDurationSeconds returns the duration the currently-open window
-// was opened with (0 when closed). It is not a Matter wire attribute — the
-// AdministratorCommissioning cluster's WindowStatus carries no duration —
-// so it is a sibling accessor rather than part of [CommissioningWindow.CurrentWindow]'s
-// snapshot. It exists so a client that rehydrates state after a page
-// reload (GET /api/v1/matter/status's commissioning_window_duration_seconds)
-// can restore its countdown instead of losing it whenever it re-syncs
-// against an already-open window.
-func (w *CommissioningWindow) RequestedDurationSeconds() uint16 {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if !w.open {
-		return 0
-	}
-	return w.durationSec
-}
-
-// Timing returns when the open window was opened, when its timer closes it
-// and the timeout it was opened with, all on the window's clock
-// ([CommissioningWindow.SetClock]); zero values while no window is open. A
-// window the node restarts (OpenOwnWindow on an open own window) reports
-// the restart. Unlike [CommissioningWindow.RequestedDurationSeconds] the
-// timeout is not clamped to 16 bits, so the node's own 48-hour window
-// reads as it runs. matter.js keeps the same three in the window's timer
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:289-299 at
-// db91886c, `Time.getTimer("Commissioning timeout", timeout ?? …)`).
-func (w *CommissioningWindow) Timing() (openedAt, deadline time.Time, timeout time.Duration) {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if !w.open {
-		return time.Time{}, time.Time{}, 0
-	}
-	return w.openedAt, w.expiresAt, w.timeout
-}
-
-// IsJointFabric reports whether the open window is a joint commissioning
-// window (OpenJointCommissioningWindow, connectedhomeip
-// CommissioningWindowManager.cpp:413-419 at 6170af84), which the node
-// advertises CM=3 (:491).
-func (w *CommissioningWindow) IsJointFabric() bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.jointFabric
-}
-
-// HasSuppliedVerifier reports whether the currently-open window was opened
-// with a commissioner-supplied PAKE verifier (a true Matter Enhanced
-// Commissioning Window), as opposed to the REST/operator open (also
-// Enhanced status but the bridge's own passcode). The daemon advertises
-// CM=2 only for the former; the REST path advertises CM=1 via the opener.
-func (w *CommissioningWindow) HasSuppliedVerifier() bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.hasVerifier
-}
+// setLogger sets the logger a transition callback's panic is logged to.
+func (w *CommissioningWindow) setLogger(l *slog.Logger) { w.log.Store(l) }
 
 // OnTransition registers fn to run on every change of the window's state
 // — open and close, whoever caused it — and returns the function that
@@ -439,8 +283,8 @@ func (w *CommissioningWindow) HasSuppliedVerifier() bool {
 // and the next one still runs (ADR 0025 principles 8 and 10). A second
 // registration adds to the first, never replaces it: the node facade
 // registers its own at construction, before a host can reach the window
-// ([node.Node.Bridge]), so the facade's handling (the PASE acceptor and
-// the commissionable record) runs first and a host cannot remove it. A
+// ([node.Node.Bridge]), so the facade's handling (the commissionable
+// record) runs first and a host cannot remove it. A
 // nil fn registers nothing; stop is idempotent. Safe to call
 // concurrently.
 func (w *CommissioningWindow) OnTransition(fn func(WindowState)) (stop func()) {
@@ -448,133 +292,6 @@ func (w *CommissioningWindow) OnTransition(fn func(WindowState)) (stop func()) {
 		return func() {}
 	}
 	return w.transitions.Add(fn)
-}
-
-// IsOpen reports whether a commissioning window is open, whoever opened it:
-// an administrator or the node itself
-// ([CommissioningWindow.OpenOwnWindow]). Mirrors matter.js
-// DeviceCommissioner.windowStatus, which GeneralCommissioningServer's
-// ArmFailSafe guard and AdministratorCommissioningServer.revokeCommissioning
-// consult. It implements [core.AnyWindowReporter]; ctx is not read (the
-// window is the bridge's own state).
-func (w *CommissioningWindow) IsOpen(context.Context) bool { return w.isOpen() }
-
-// isOpen is [CommissioningWindow.IsOpen] for the bridge's own callers.
-func (w *CommissioningWindow) isOpen() bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.open
-}
-
-// windowGeneration returns the generation of the window open now and
-// whether one is open; with none open, the last window's.
-func (w *CommissioningWindow) windowGeneration() (generation uint64, open bool) {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.generation, w.open
-}
-
-// WindowState is a commissioning window read under one lock
-// ([CommissioningWindow.Snapshot]).
-type WindowState struct {
-	// Open and Own: a window is open, and it is the node's own
-	// ([CommissioningWindow.OpenOwnWindow]).
-	Open, Own bool
-	// Generation names the window open now or, with none open, the last
-	// one; it moves on every open (an administrator's window, the node's
-	// own, a restart of the node's own) and is 0 only before the first.
-	Generation uint64
-	// Administrator is the AdministratorCommissioning view of the window
-	// ([CommissioningWindow.CurrentWindow]).
-	Administrator core.WindowStatusSnapshot
-	// OpenedAt, Deadline and Timeout are the window's timing
-	// ([CommissioningWindow.Timing]); zero while none is open.
-	OpenedAt, Deadline time.Time
-	Timeout            time.Duration
-	// SuppliedVerifier: an administrator opened the window with a PASE
-	// verifier of its own ([CommissioningWindow.HasSuppliedVerifier]);
-	// JointFabric: it is a joint commissioning window
-	// ([CommissioningWindow.IsJointFabric]). Discriminator is the one an
-	// administrator's window was opened with, 0 for the node's own
-	// ([CommissioningWindow.Discriminator]). Zero while none is open.
-	SuppliedVerifier, JointFabric bool
-	Discriminator                 uint16
-	// CloseReason is why the last window closed, "" before the first
-	// close and while a window is open.
-	CloseReason WindowCloseReason
-}
-
-// WindowCloseReason is why a commissioning window closed. Neither
-// reference keeps it: matter.js's #closeWindow logs "No longer
-// commissioning" with no reason (DeviceCommissioner.ts:318-334 at
-// db91886c); connectedhomeip's Cleanup keeps none, and its delegate's
-// OnCommissioningWindowClosed carries none
-// (CommissioningWindowManager.cpp:123-152, :598-601 at 6170af84; fact
-// note notes/reads/2026-12-14-fact-pairing-report-node.md §1.1). The
-// window records it at each caller, for the node's pairing report.
-type WindowCloseReason string
-
-// The reasons a window closes.
-const (
-	// WindowClosedTimeout: the window's timer ran out.
-	WindowClosedTimeout WindowCloseReason = "timeout"
-	// WindowClosedCommissioned: CommissioningComplete ended it.
-	WindowClosedCommissioned WindowCloseReason = "commissioned"
-	// WindowClosedFailedAttempts: the failed-attempt limit closed it.
-	WindowClosedFailedAttempts WindowCloseReason = "failed-attempts"
-	// WindowClosedRevoked: an administrator's RevokeCommissioning.
-	WindowClosedRevoked WindowCloseReason = "revoked"
-	// WindowClosedReplaced: an administrator's window replaced the
-	// node's own.
-	WindowClosedReplaced WindowCloseReason = "replaced"
-	// WindowClosedByHost: the host closed it (node CloseWindow).
-	WindowClosedByHost WindowCloseReason = "host-closed"
-	// WindowClosedBlocked: the host blocked commissioning.
-	WindowClosedBlocked WindowCloseReason = "blocked"
-	// WindowClosedOpenFailed: the open failed after the window opened.
-	WindowClosedOpenFailed WindowCloseReason = "open-failed"
-	// WindowClosedShutdown: the bridge stopped.
-	WindowClosedShutdown WindowCloseReason = "shutdown"
-)
-
-// Snapshot is the window under one read lock: whether it is open and the
-// node's own, its generation (with none open, the last window's), its
-// AdministratorCommissioning view, its timing and what an administrator
-// opened it with. Read apart, those could straddle a transition and describe two windows (issue #657).
-func (w *CommissioningWindow) Snapshot() WindowState {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.snapshotLocked()
-}
-
-// snapshotLocked is [CommissioningWindow.Snapshot]; caller holds w.mu.
-func (w *CommissioningWindow) snapshotLocked() WindowState {
-	st := WindowState{
-		Open:          w.open,
-		Own:           w.open && w.own,
-		Generation:    w.generation,
-		Administrator: w.currentWindowLocked(),
-	}
-	if w.open {
-		st.OpenedAt, st.Deadline, st.Timeout = w.openedAt, w.expiresAt, w.timeout
-		st.SuppliedVerifier, st.JointFabric = w.hasVerifier, w.jointFabric
-		if !w.own {
-			st.Discriminator = w.discriminator
-		}
-	} else {
-		st.CloseReason = w.closeReason
-	}
-	return st
-}
-
-// IsOwnWindow reports whether the open window is one the node opened itself
-// ([CommissioningWindow.OpenOwnWindow]). A host's transition hook reads it to
-// tell the node's own window — commissionable with the configured passcode,
-// advertised CM=1 — from an administrator's.
-func (w *CommissioningWindow) IsOwnWindow() bool {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.open && w.own
 }
 
 // SetFabricCounter wires (or clears, when nil) the fabric count
@@ -671,25 +388,251 @@ func (w *CommissioningWindow) blockedLocked() error {
 // uncommissioned node opens at start, or one the application opens — for
 // timeout, or, when timeout is 0, for 48 h while the node has no fabric and
 // 15 min once it has one. Invoked again while the node's own window is open,
-// it restarts it. It is closed by its timer, by CommissioningComplete
-// ([CommissioningWindow.EndCommissioning]) and by RevokeCommissioning; an
-// administrator's OpenCommissioningWindow replaces it instead of answering
-// Busy. The AdministratorCommissioning attributes keep reading
-// WindowNotOpen, which matter.js keeps for administrator windows only.
+// it restarts it: another window takes its place, with an acceptor of its
+// own, and no close is told. It is closed by its timer, by
+// CommissioningComplete ([CommissioningWindow.EndCommissioning]) and by
+// RevokeCommissioning; an administrator's OpenCommissioningWindow replaces it
+// instead of answering Busy. The AdministratorCommissioning attributes keep
+// reading WindowNotOpen, which matter.js keeps for administrator windows
+// only.
 //
-// The window owns no PASE acceptor and no advertisement: the transition hook
-// ([CommissioningWindow.OnTransition]) fires on open and close, and the
-// host attaches its configured-passcode acceptor and announces CM=1 while
-// [CommissioningWindow.IsOwnWindow] holds, as matter.js
-// DeviceCommissioner.allowBasicCommissioning sets the PASE commissioner and
-// enters commissioning mode.
+// The window owns no advertisement: a host announces CM=1 while
+// [CommissioningWindow.IsOwnWindow] holds, in its transition callback
+// ([CommissioningWindow.OnTransition]).
 //
 // Mirrors matter.js packages/protocol/src/protocol/DeviceCommissioner.ts
 // (allowBasicCommissioning without byAdministrator, #ownWindowTimeout) and
 // packages/node/src/behavior/system/commissioning/CommissioningServer.ts
 // enterCommissionableMode.
 func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
-	return w.openOwnWindow(ctx, timeout, false, nil)
+	return w.openOwnWindow(ctx, timeout, nil, false)
+}
+
+// OpenOwnWindowOn is [CommissioningWindow.OpenOwnWindow] with acceptor in
+// place of the source's: a window of the node with credentials of its own,
+// for a host whose window has a [PaseAcceptorSource].
+func (w *CommissioningWindow) OpenOwnWindowOn(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor) error {
+	return w.openOwnWindow(ctx, timeout, acceptor, false)
+}
+
+// openOwnWindow is [CommissioningWindow.OpenOwnWindowOn], acceptor nil for
+// the source's. keepLockout: the node brings its window back after the attempt
+// cap closed another one, which leaves the lockout of those attempts in force.
+func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor, keepLockout bool) error {
+	if err := w.openRefused(windowOwn); err != nil {
+		return err
+	}
+	if timeout <= 0 {
+		timeout = w.ownWindowTimeout(ctx)
+	}
+	if acceptor == nil {
+		var err error
+		if acceptor, err = w.makeAcceptor(WindowOpening{Own: true}); err != nil {
+			return err
+		}
+	}
+	return w.open(windowState{kind: windowOwn, timeout: timeout, acceptor: acceptor}, keepLockout)
+}
+
+// ownWindowTimeout is the time of a window the node opens itself.
+func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duration {
+	w.mu.RLock()
+	counter := w.fabricCounter
+	w.mu.RUnlock()
+	if counter != nil {
+		if n, err := counter(ctx); err == nil && n > 0 {
+			return OwnWindowTimeoutCommissioned
+		}
+	}
+	return OwnWindowTimeoutUncommissioned
+}
+
+// OpenWindow implements [core.WindowController]: an administrator's window,
+// enhanced with the verifier params carries, or basic with the node's own
+// passcode. It replaces a window the node opened itself; while an
+// administrator's is open or the fail-safe is armed it is Busy (Matter
+// §11.19.7.1).
+//
+// The acceptor is made before anything changes: one the source refuses
+// leaves the window that is open as it is, as matter.js builds the PASE server
+// of a verifier before it asks for the window
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:99-106
+// at effbe2151).
+//
+// Opening a window arms no fail-safe (owner decision 47): the
+// commissioner's ArmFailSafe or the 60 s arm of its PASE session
+// (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
+func (w *CommissioningWindow) OpenWindow(_ context.Context, params core.OpenWindowParams) error {
+	next := windowState{
+		kind:          windowAdminEnhanced,
+		timeout:       time.Duration(params.CommissioningTimeoutSeconds) * time.Second,
+		discriminator: params.Discriminator,
+		adminFabric:   params.AdminFabricIndex,
+		adminVendor:   params.AdminVendorID,
+	}
+	switch {
+	case params.IsBasicWindow:
+		next.kind = windowAdminBasic
+	case params.JointFabric:
+		next.kind = windowJointFabric
+	}
+	if err := w.openRefused(next.kind); err != nil {
+		return err
+	}
+	// Asked without the window's lock. A window without a checker (the zero
+	// value) opens for no administrator.
+	w.mu.RLock()
+	checker := w.failSafeChecker
+	w.mu.RUnlock()
+	if checker == nil || checker.FailSafeArmed() {
+		return core.ErrAdmCommBusy
+	}
+	if longest := adminWindowTimeoutMax(params.IsUncommissioned); next.timeout < adminWindowTimeoutMin || next.timeout > longest {
+		return ErrCommissioningWindowDurationInvalid
+	}
+	var opening WindowOpening
+	if next.kind.supplied() {
+		opening.Verifier = &PaseVerifier{Value: params.PAKEPasscodeVerifier, Iterations: params.Iterations, Salt: params.Salt}
+	}
+	acceptor, err := w.makeAcceptor(opening)
+	if err != nil {
+		return err
+	}
+	next.acceptor = acceptor
+	return w.open(next, false)
+}
+
+// makeAcceptor asks the host's source for the acceptor of a window; nil
+// without a source.
+func (w *CommissioningWindow) makeAcceptor(opening WindowOpening) (PaseAcceptor, error) {
+	w.mu.RLock()
+	src := w.acceptors
+	w.mu.RUnlock()
+	if src == nil {
+		return nil, nil
+	}
+	acceptor, err := src.PaseAcceptor(opening)
+	if err != nil {
+		return nil, fmt.Errorf("the window's PASE acceptor: %w", err)
+	}
+	if acceptor == nil {
+		return nil, errNoPaseAcceptor
+	}
+	return acceptor, nil
+}
+
+// errNoPaseAcceptor refuses a window whose source made no acceptor.
+var errNoPaseAcceptor = errors.New("bridge: the PaseAcceptorSource made no acceptor")
+
+// openRefused is why a window of kind cannot open now, nil when it can; the
+// open asks again where it opens ([CommissioningWindow.open]).
+func (w *CommissioningWindow) openRefused(kind windowKind) error {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.openRefusedLocked(kind)
+}
+
+// openRefusedLocked is [CommissioningWindow.openRefused]: the bridge stopped
+// ([ErrStopped]), before commissioning is blocked ([ErrCommissioningBlocked]),
+// before an administrator's window is open (decision 688). Caller holds w.mu.
+func (w *CommissioningWindow) openRefusedLocked(kind windowKind) error {
+	switch {
+	case w.stopped:
+		return ErrStopped
+	case w.blocked != nil:
+		return fmt.Errorf("%w: %w", ErrCommissioningBlocked, w.blocked)
+	case w.state.byAdministrator() && kind == windowOwn:
+		return ErrAdministratorWindowOpen
+	case w.state.byAdministrator():
+		return core.ErrAdmCommBusy
+	}
+	return nil
+}
+
+// open makes next the window, with its acceptor, unless it is refused by now
+// — a block, a stop or another administrator's open since the caller asked
+// (review II, R2-P6-fsm-0305). A window of the node goes: an administrator's
+// closes it first, the node's own takes its place without a close.
+func (w *CommissioningWindow) open(next windowState, keepLockout bool) error {
+	w.mu.Lock()
+	if err := w.openRefusedLocked(next.kind); err != nil {
+		w.mu.Unlock()
+		return err
+	}
+	var closed, replaced func()
+	if w.state.open() && !next.own() {
+		closed = w.closeLocked(WindowClosedReplaced)
+	}
+	next.generation = w.state.generation + 1
+	next.openedAt = w.clock.Load().Now()
+	replaced = w.replaceLocked(next)
+	if !keepLockout {
+		w.openedLast = next.generation
+	}
+	w.timer = w.clock.Load().AfterFunc(next.timeout, func() { w.closeOnly(WindowClosedTimeout, next.generation) })
+	told := w.transitionLocked()
+	w.mu.Unlock()
+	// Deferred, so a callback that panics leaves none of the others out.
+	defer told()
+	defer replaced()
+	if closed != nil {
+		closed()
+	}
+	return nil
+}
+
+// replaceLocked makes next the window's state and its acceptor the bridge's,
+// in one step for every reader, and stops the timer of the state before. It
+// returns what is left to do of the acceptor before, without the lock. Caller
+// holds w.mu.
+func (w *CommissioningWindow) replaceLocked(next windowState) (after func()) {
+	before := w.state.acceptor
+	if w.timer != nil {
+		w.timer.Stop()
+		w.timer = nil
+	}
+	w.state = next
+	var attach PaseHandlerProvider
+	if next.acceptor != nil {
+		next.acceptor.Opened(next.generation)
+		attach = next.acceptor.Resolve
+	}
+	ended := func() {}
+	if (before != nil || next.acceptor != nil) && w.setAcceptor != nil {
+		ended = w.setAcceptor(attach)
+	}
+	return func() {
+		if before != nil {
+			defer before.Close()
+		}
+		ended()
+	}
+}
+
+// closeLocked closes the window for reason and returns the rest of the close,
+// for the caller to run without the lock: the pairing in progress ends, then
+// the transition is told. Caller holds w.mu.
+func (w *CommissioningWindow) closeLocked(reason WindowCloseReason) (rest func()) {
+	after := w.replaceLocked(windowState{generation: w.state.generation, closeReason: reason})
+	told := w.transitionLocked()
+	return func() {
+		defer told()
+		after()
+	}
+}
+
+// transitionLocked returns what tells the state as it is now — the bridge's
+// attribute reporting, then the [CommissioningWindow.OnTransition] callbacks
+// in registration order (the node facade's first) — for the caller to run once
+// it released w.mu. Caller holds w.mu.
+func (w *CommissioningWindow) transitionLocked() func() {
+	changed, state := w.onStateChanged, w.state.public()
+	return func() {
+		if changed != nil {
+			changed()
+		}
+		w.transitions.Emit(w.log.Load(), "matter.window.observer.panic", "window_transition", state)
+	}
 }
 
 // lastOpened is the generation of the window opened last, the ones the
@@ -700,153 +643,20 @@ func (w *CommissioningWindow) lastOpened() uint64 {
 	return w.openedLast
 }
 
-// openOwnWindow is [CommissioningWindow.OpenOwnWindow] that hands opened,
-// when set, the generation of the window it opens, under w.mu where the
-// window opens: whoever reads that generation from the window afterwards
-// finds what opened recorded for it. The node binds a basic window's
-// credentials to its window with it (internal/bridgeseam). opened takes no
-// lock and calls nothing of the window. keepLockout: the node brings its
-// window back after the attempt cap closed another one, which leaves the
-// lockout of those attempts in force.
-func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, keepLockout bool, opened func(generation uint64)) error {
-	if err := w.openRefusedEarly(); err != nil {
-		return err
-	}
-	w.mu.RLock()
-	counter := w.fabricCounter
-	w.mu.RUnlock()
-	if timeout <= 0 {
-		timeout = OwnWindowTimeoutUncommissioned
-		if counter != nil {
-			if n, err := counter(ctx); err == nil && n > 0 {
-				timeout = OwnWindowTimeoutCommissioned
-			}
-		}
-	}
-
-	w.mu.Lock()
-	if w.stopped {
-		w.mu.Unlock()
-		return ErrStopped
-	}
-	// The block is read again where the window opens: a SetBlocked since
-	// the check above found no window to revoke (review II,
-	// R2-P6-fsm-0305).
-	if err := w.blockedLocked(); err != nil {
-		w.mu.Unlock()
-		return err
-	}
-	if w.open && !w.own {
-		w.mu.Unlock()
-		return ErrAdministratorWindowOpen
-	}
-	if w.closeTimer != nil {
-		// A restart: the old timer must not close the new window, and no
-		// close is reported.
-		w.closeTimer.Stop()
-	}
-	w.open = true
-	w.own = true
-	w.generation++
-	if !keepLockout {
-		w.openedLast = w.generation
-	}
-	if opened != nil {
-		opened(w.generation)
-	}
-	w.openedAt = w.clock.Load().Now()
-	w.timeout = timeout
-	w.expiresAt = w.openedAt.Add(timeout)
-	w.durationSec = uint16(min(timeout/time.Second, 1<<16-1)) //nolint:gosec // clamped to uint16
-	var timer clock.Timer
-	timer = w.clock.Load().AfterFunc(timeout, func() {
-		w.mu.Lock()
-		if w.closeTimer != timer {
-			// Restarted or closed since.
-			w.mu.Unlock()
-			return
-		}
-		hook, restore := w.closeLocked(WindowClosedTimeout)
-		w.mu.Unlock()
-		runClose(hook, restore)
-	})
-	w.closeTimer = timer
-	hook := w.transitionHooks()
-	w.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
-	return nil
-}
-
-// adminOpenRefusedLocked is why an administrator's window cannot open
-// now: the bridge stopped ([ErrStopped]), commissioning is blocked
-// ([ErrCommissioningBlocked], read again here, R2-P6-fsm-0305) or an
-// administrator's window is open (Busy); nil when it can. Caller holds
-// w.mu.
-func (w *CommissioningWindow) adminOpenRefusedLocked() error {
-	switch {
-	case w.stopped:
-		return ErrStopped
-	case w.blocked != nil:
-		return w.blockedLocked()
-	case w.open && !w.own:
-		return core.ErrAdmCommBusy
-	}
-	return nil
-}
-
-// stopTimer stops the window's expiry timer, own or administrator, and
-// clears the window's state without firing its hooks or its restore:
-// [Bridge.Stop] calls it so no timer stays armed on the bridge's clock
-// after Stop (ADR 0026 P5), and no reader sees an open window on a stopped
-// bridge (review II, N-life-3). An expiry the window would have had is not
-// run. The bridge is single-run: from then on OpenOwnWindow and OpenWindow
-// return [ErrStopped] and arm nothing (review II, R2-P2-stop-02).
+// stopTimer closes the window for the bridge's stop without telling anybody,
+// so no timer stays armed on the bridge's clock after Stop (ADR 0026 P5) and
+// no reader sees an open window on a stopped bridge (review II, N-life-3).
+// The bridge is single-run: from then on OpenOwnWindow and OpenWindow return
+// [ErrStopped] and arm nothing (review II, R2-P2-stop-02).
 func (w *CommissioningWindow) stopTimer() {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	w.stopped = true
-	// closeLocked stops the timer (a callback already running sees it is
-	// stale); what it returns for the transition is not run, and the
-	// transition is given back.
-	_, _ = w.closeLocked(WindowClosedShutdown)
-	w.endTransitionLocked()
-}
-
-// closeLocked closes the window for reason and returns what the
-// transition fires: the hooks and the restore closure of the opener.
-// Caller holds w.mu.
-func (w *CommissioningWindow) closeLocked(reason WindowCloseReason) (hook, restore func()) {
-	w.closeReason = reason
-	w.open = false
-	w.own = false
-	w.adminFabricSet = false
-	w.adminVendorSet = false
-	w.isBasicWindow = false
-	w.hasVerifier = false
-	w.jointFabric = false
-	if w.closeTimer != nil {
-		w.closeTimer.Stop()
-		w.closeTimer = nil
+	after := func() {}
+	if w.state.open() {
+		after = w.replaceLocked(windowState{generation: w.state.generation, closeReason: WindowClosedShutdown})
 	}
-	hook = w.transitionHooks()
-	restore = w.restore
-	w.restore = nil
-	return hook, restore
-}
-
-// runClose runs what [CommissioningWindow.closeLocked] returned, outside the
-// lock: the restore first, so the hook sees the host's standing acceptor.
-func runClose(hook, restore func()) {
-	if hook != nil {
-		// Deferred, so a restore that panics still runs the hooks and
-		// gives the transition back ([CommissioningWindow.awaitSettled]).
-		defer hook()
-	}
-	if restore != nil {
-		restore()
-	}
+	w.mu.Unlock()
+	after()
 }
 
 // The window is the AdministratorCommissioning server's controller and
@@ -855,266 +665,13 @@ func runClose(hook, restore func()) {
 var (
 	_ core.WindowController  = (*CommissioningWindow)(nil)
 	_ core.AnyWindowReporter = (*CommissioningWindow)(nil)
+	_ PaseAcceptor           = (*PerExchangePaseProvider)(nil)
 )
-
-// CurrentWindow implements [core.WindowController]. Returns the
-// snapshot the AdministratorCommissioning cluster reads attributes
-// from. ctx is not read: the snapshot is the bridge's own state.
-func (w *CommissioningWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	return w.currentWindowLocked()
-}
-
-// currentWindowLocked is [CommissioningWindow.CurrentWindow] for a caller
-// that holds w.mu.
-func (w *CommissioningWindow) currentWindowLocked() core.WindowStatusSnapshot {
-	if !w.open || w.own {
-		// The node's own window is not an administrator's: matter.js keeps
-		// AdministratorCommissioning state.windowStatus for those only.
-		return core.WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
-			AdminFabricIsNull: true,
-			AdminVendorIsNull: true,
-		}
-	}
-	// Derive window status from the mode the window was opened in.
-	// matter.js AdministratorCommissioningServer.ts:202 at db91886c
-	// (#windowOpened) sets state.windowStatus to what its caller passes:
-	// BasicWindowOpen (2) for a basic window (:126) and EnhancedWindowOpen
-	// (1) for an enhanced one (:108-112).
-	status := admdef.CommissioningWindowStatusEnhancedWindowOpen
-	if w.isBasicWindow {
-		status = admdef.CommissioningWindowStatusBasicWindowOpen
-	}
-	snap := core.WindowStatusSnapshot{
-		Status: status,
-	}
-	if w.adminFabricSet {
-		snap.AdminFabricIndex = w.adminFabric
-	} else {
-		snap.AdminFabricIsNull = true
-	}
-	if w.adminVendorSet {
-		snap.AdminVendorID = w.adminVendor
-	} else {
-		snap.AdminVendorIsNull = true
-	}
-	return snap
-}
-
-// OpenWindow implements [core.WindowController]. The cluster command
-// path supplies the [core.OpenWindowParams]. For an enhanced window (a
-// PAKE passcode verifier, not a basic window) the attached
-// [PaseVerifierInstaller] installs a PASE acceptor built from that
-// verifier before OpenWindow returns, and the configured acceptor is
-// restored when the window closes; a basic window, or one opened with
-// no installer attached, keeps the configured passcode.
-//
-// A second OpenWindow while one is already live returns BUSY per
-// Matter §11.19.7.1.
-//
-// Opening a window arms no fail-safe (owner decision 47): the
-// commissioner's ArmFailSafe or the 60 s arm of its PASE session
-// (core.FailSafeControl.ArmOnPaseSession) does, as in matter.js.
-
-func (w *CommissioningWindow) OpenWindow(ctx context.Context, params core.OpenWindowParams) error {
-	if err := w.openRefusedEarly(); err != nil {
-		return err
-	}
-	// Reject if a FailSafe from a prior commissioning session is still
-	// armed. Opening a window while another commissioner's FailSafe is
-	// active would overwrite its state; return BUSY instead. The checker
-	// is called without the window's lock; a window without one (the
-	// zero value) fails closed.
-	w.mu.RLock()
-	checker := w.failSafeChecker
-	w.mu.RUnlock()
-	if checker == nil || checker.FailSafeArmed() {
-		return core.ErrAdmCommBusy
-	}
-
-	w.mu.Lock()
-	if err := w.adminOpenRefusedLocked(); err != nil {
-		w.mu.Unlock()
-		return err
-	}
-	maxTimeout := uint32(commissioningWindowMaxSec)
-	if params.IsUncommissioned {
-		// Uncommissioned devices (no fabric installed yet) MAY use an
-		// extended 48-h window per Matter §11.19.8.1. The cap on the
-		// command follows connectedhomeip:
-		// src/app/server/CommissioningWindowManager.cpp:361-373 at
-		// 043d5633 (MaxCommissioningTimeout: 48 h while the fabric table
-		// is empty, under CHIP_DEVICE_CONFIG_EXT_ADVERTISING, else 15
-		// min), which
-		// src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:65,
-		// :95 apply. matter.js caps the command at
-		// maximumCommissioningTimeout
-		// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
-		// at effbe2151), the 15-minute STANDARD_COMMISSIONING_TIMEOUT by
-		// default (:286); its 48 h belong to the window the node opens
-		// itself (packages/protocol/src/protocol/DeviceCommissioner.ts:344-349).
-		// Commissioned bridges use the standard 900-s cap.
-		maxTimeout = commissioningWindowMaxSecUncommissioned
-	}
-	if uint32(params.CommissioningTimeoutSeconds) < 180 || uint32(params.CommissioningTimeoutSeconds) > maxTimeout {
-		w.mu.Unlock()
-		return ErrCommissioningWindowDurationInvalid
-	}
-	var replaced func()
-	if w.open {
-		// An administrator's window replaces the one the node opened itself
-		// (matter.js DeviceCommissioner #open with byAdministrator: the
-		// node's window is closed — PASE commissioner removed, commissioning
-		// mode exited — before the administrator's opens). The close's
-		// hooks run before the open's, below.
-		hook, restore := w.closeLocked(WindowClosedReplaced)
-		replaced = func() { runClose(hook, restore) }
-	}
-	w.open = true
-	w.generation++
-	w.openedLast = w.generation
-	w.discriminator = params.Discriminator
-	w.durationSec = params.CommissioningTimeoutSeconds
-	w.openedAt = w.clock.Load().Now()
-	w.timeout = time.Duration(params.CommissioningTimeoutSeconds) * time.Second
-	w.expiresAt = w.openedAt.Add(w.timeout)
-	// Persist admin fabric / vendor metadata so the cluster can
-	// reflect them via AdminFabricIndex / AdminVendorId attributes
-	// per Matter §11.19.5.2.
-	w.isBasicWindow = params.IsBasicWindow
-	w.hasVerifier = !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0
-	w.jointFabric = params.JointFabric && w.hasVerifier
-	if params.AdminFabricIndex != 0 {
-		w.adminFabric = params.AdminFabricIndex
-		w.adminFabricSet = true
-	}
-	if params.AdminVendorID != 0 {
-		w.adminVendor = params.AdminVendorID
-		w.adminVendorSet = true
-	}
-	hook := w.transitionHooks()
-	var timer clock.Timer
-	timer = w.clock.Load().AfterFunc(time.Duration(params.CommissioningTimeoutSeconds)*time.Second, func() {
-		w.mu.Lock()
-		if w.closeTimer != timer {
-			// Closed (or replaced) since.
-			w.mu.Unlock()
-			return
-		}
-		closeHook, restore := w.closeLocked(WindowClosedTimeout)
-		w.mu.Unlock()
-		runClose(closeHook, restore)
-	})
-	w.closeTimer = timer
-	generation := w.generation
-	install := w.suppliedVerifierLocked(params)
-	w.mu.Unlock()
-	// The open's transition is given back however OpenWindow leaves: by its
-	// hooks when they run, and otherwise here — after a failed install's
-	// revoke, so the window does not read as settled between the open and
-	// that revoke's close, and after a panic in replaced or the installer.
-	hookRan := false
-	defer func() {
-		if !hookRan {
-			w.endTransition()
-		}
-	}()
-	if replaced != nil {
-		replaced()
-	}
-	if install != nil {
-		if err := w.installFor(ctx, generation, install); err != nil {
-			return err
-		}
-	}
-
-	hookRan = true
-	hook()
-	return nil
-}
-
-// suppliedVerifierLocked is the install of the PASE acceptor of a window an
-// administrator opened with a verifier of its own; nil for any other window,
-// which keeps the configured acceptor. Caller holds w.mu.
-//
-// Enhanced Commissioning Window: PASE runs against the passcode the
-// commissioner chose, not the bridge's configured one. Mirrors matter.js
-// AdministratorCommissioningServer.openCommissioningWindow →
-// PaseServer.fromVerificationValue.
-func (w *CommissioningWindow) suppliedVerifierLocked(params core.OpenWindowParams) func(generation uint64) (func(), error) {
-	installer := w.installVerifier
-	if installer == nil || params.IsBasicWindow || len(params.PAKEPasscodeVerifier) == 0 {
-		return nil
-	}
-	return func(generation uint64) (func(), error) {
-		restore, err := installer.InstallVerifier(generation, params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
-		if err != nil {
-			return nil, fmt.Errorf("install PASE verifier: %w", err)
-		}
-		return restore, nil
-	}
-}
-
-// installFor runs install for the window generation names, before its open
-// returns: the cluster's InvokeResponse, and with it the commissioner's first
-// PASE datagram, comes after. The configured acceptor is restored by whatever
-// closes the window ([CommissioningWindow.setRestoreOf]). A failed install
-// closes the window and returns the error. When the window is no longer the
-// open one — revoked or run out since, another administrator's possibly open
-// in its place — nothing is installed or closed, and the open answers as if
-// its window closed right after.
-func (w *CommissioningWindow) installFor(ctx context.Context, generation uint64, install func(generation uint64) (func(), error)) error {
-	w.mu.RLock()
-	current := w.open && w.generation == generation
-	w.mu.RUnlock()
-	if !current {
-		return nil
-	}
-	restore, err := install(generation)
-	if err != nil {
-		// The open's hooks are not run; its transition is given back once the
-		// close below returned (the caller's deferred give-back). The window
-		// is useless without the acceptor. No lock spans the open and this
-		// close: a PASE session established against the window meanwhile —
-		// the commissioner's fail-safe was checked before the open, outside
-		// w.mu — goes with the window; nobody gains a session the failed open
-		// promised (review II, N-noc-5).
-		w.closeFailedOpen(ctx, generation)
-		return err
-	}
-	if restore != nil && !w.setRestoreOf(generation, restore) {
-		// The window closed meanwhile, and another may have opened: the
-		// acceptor never stays past its window.
-		restore()
-	}
-	return nil
-}
-
-// setRestoreOf records the closure invoked on every close transition of
-// the window generation names, so the PASE acceptor its opener installed
-// is replaced by the bridge's long-lived configured one regardless of which
-// path closes the window. Called by the opener immediately after the
-// successful open.
-//
-// Returns false if that window has closed since — its timer, a revoke —
-// whether or not another one opened, so the caller can revert the swap
-// itself.
-func (w *CommissioningWindow) setRestoreOf(generation uint64, restore func()) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.open || w.generation != generation {
-		return false
-	}
-	w.restore = restore
-	return true
-}
 
 // RevokeWindow implements [core.WindowController]. Per Matter §11.19.8.3
 // step 1 the open PASE sessions of the bridge the window is attached to end
 // first, whether or not a commissioning window is open. Then the window is
-// closed (if open), the transition hook fires, and what a pairing completed
+// closed (if open), the transition is told, and what a pairing completed
 // meanwhile left behind goes, with the PASE sessions a host keeps itself
 // ([PaseSessionCloser]).
 func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
@@ -1143,43 +700,24 @@ func (w *CommissioningWindow) expireFailSafeOf(ctx context.Context, id datatype.
 	}
 }
 
-// closeFailedOpen ends the window generation names, whose open failed after
-// it opened: the window closes, then the PASE session established in it, if
-// any, and the fail-safe that session armed. Whether the window is still
-// open is decided in the lock hold that closes it, before anything else is
-// touched: once it closed, nothing is, whoever's window is open now, and a
-// session of a window opened after the close stays with its fail-safe.
-func (w *CommissioningWindow) closeFailedOpen(ctx context.Context, generation uint64) {
-	w.mu.Lock()
-	if !w.open || w.generation != generation {
-		w.mu.Unlock()
-		return
-	}
-	hook, restore := w.closeLocked(WindowClosedOpenFailed)
-	w.mu.Unlock()
-	// Deferred: a restore or hook that panics leaves no session either.
-	defer w.endSessionsOf(ctx, PaseSessionScope{Generation: generation})
-	runClose(hook, restore)
-}
-
-// endSessionsOf closes the PASE sessions established in the scope's windows,
-// none of which is open any more, the bridge's and then the host's, and ends
-// the fail-safe each of them armed. In a RevokeCommissioning over PASE the
-// host's close waits for the command's response: the session that carries it
-// may be one of them.
-func (w *CommissioningWindow) endSessionsOf(ctx context.Context, scope PaseSessionScope) {
+// endSessionsOf closes the PASE sessions of the window through names and of
+// every window before it, none of which is open any more, the bridge's and
+// then the host's, and ends the fail-safe each of them armed. In a
+// RevokeCommissioning over PASE the host's close waits for the command's
+// response: the session that carries it may be one of them.
+func (w *CommissioningWindow) endSessionsOf(ctx context.Context, through uint64) {
 	w.mu.RLock()
 	late, closer := w.lateSessions, w.paseSessionCloser
 	w.mu.RUnlock()
 	if late != nil {
-		late(ctx, scope)
+		late(ctx, through)
 	}
 	if closer == nil {
 		return
 	}
 	closeHosts := func() {
 		run := context.WithoutCancel(ctx)
-		ids, err := closer.ClosePaseSessions(run, scope)
+		ids, err := closer.ClosePaseSessions(run, through)
 		if l := w.log.Load(); err != nil && l != nil {
 			l.WarnContext(run, "matter.session.pase_close_host", slog.Any("err", err))
 		}
@@ -1228,82 +766,19 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	// the window is closed and no further one can complete, with the
 	// fail-safe it armed. The host's own PASE sessions go then too.
 	w.mu.Lock()
-	scope := PaseSessionScope{Generation: w.generation, Earlier: true}
-	defer w.endSessionsOf(ctx, scope)
-	if !w.open {
+	defer w.endSessionsOf(ctx, w.state.generation)
+	if !w.state.open() {
 		w.mu.Unlock()
-		// Idempotent — internal Bridge.RevokeWindow is callable from
-		// timer expiry, shutdown path, and the cluster wire handler.
 		// The wire-layer WindowNotOpenError check (Matter §11.19.8.3 Step 2)
-		// lives in cluster/core/administrator_commissioning.go so the cluster server
-		// can still call this method for PASE teardown without surfacing an
-		// error on a no-op revoke.
+		// is cluster/core/administrator_commissioning.go's, so a revoke
+		// without a window still ends the PASE sessions above.
 		return nil
 	}
-	hook, restore := w.closeLocked(reason)
+	rest := w.closeLocked(reason)
 	w.mu.Unlock()
-	runClose(hook, restore)
+	rest()
 	return nil
 }
-
-// RandomDiscriminator returns a uniformly-random 12-bit discriminator
-// suitable for a Matter setup payload. The Matter spec (§5.1.1.1.2)
-// reserves no specific values, so any 0..0xFFF is legal.
-func RandomDiscriminator() (uint16, error) {
-	var b [2]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return 0, fmt.Errorf("rand discriminator: %w", err)
-	}
-	return binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
-}
-
-// RandomPasscode is [setup.RandomPasscode] on crypto/rand: every valid
-// passcode with the same probability.
-func RandomPasscode() (uint32, error) { return setup.RandomPasscode(rand.Reader) }
-
-// RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
-// longest salt Matter §3.10.1.5 admits (16 to 32 bytes). Mirrors matter.js
-// packages/protocol/src/protocol/DeviceCommissioner.ts:134 (the basic
-// window's `randomBytes(32)`) and
-// packages/node/src/behavior/system/commissioning/CommissioningClient.ts:524
-// (the enhanced window's).
-func RandomSalt() ([]byte, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return nil, fmt.Errorf("rand salt: %w", err)
-	}
-	return b, nil
-}
-
-// Commissioning window timeout constants.
-//
-//   - commissioningWindowMaxSec — standard upper bound for a commissioned
-//     bridge per Matter §11.19.8.1 (chip CommissioningWindowManager.cpp:318-330
-//     MaxCommissioningTimeout() at 6170af84: 15 × 60 s = 900 s).
-//   - commissioningWindowMaxSecUncommissioned — extended upper bound for an
-//     uncommissioned node (FabricCount == 0) per Matter §11.19.8.1 and chip
-//     CommissioningWindowManager.cpp::MaxCommissioningTimeout() which returns
-//     172 800 s (48 h) when the fabric table is empty and
-//     CHIP_DEVICE_CONFIG_EXT_ADVERTISING is set.
-const (
-	commissioningWindowMaxSec               = uint16(900)
-	commissioningWindowMaxSecUncommissioned = uint32(172800) // 48 h per Matter §11.19.8.1
-)
-
-// Errors surfaced by the commissioning-window APIs.
-var (
-	// ErrCommissioningWindowDurationInvalid surfaces when the
-	// requested duration is outside the §11.19.8.1 valid range.
-	// For commissioned bridges the range is [180, 900] s; for
-	// uncommissioned devices (FabricCount == 0) the range is
-	// [180, 172800] s (48 h).
-	// It is a spec.Errorf the IM dispatcher maps by type to
-	// InvalidCommand (0x85) per matter.js
-	// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
-	// (lines 199-209) which throws Status.InvalidCommand for out-of-range
-	// timeout values.
-	ErrCommissioningWindowDurationInvalid error = spec.Errorf(contract.StatusInvalidCommand, "bridge: commissioning window duration out of range")
-)
 
 // EndCommissioning closes the window after a successful
 // CommissioningComplete: the commissioner it was opened for is done, so the
@@ -1325,143 +800,78 @@ func (w *CommissioningWindow) EndCommissioning() {
 // reason as why it closed ([WindowState].CloseReason). No-op when no window
 // is open.
 func (w *CommissioningWindow) CloseFor(reason WindowCloseReason) {
-	w.closeIf(reason, func() bool { return true })
+	w.closeIf(reason, func(windowState) bool { return true })
 }
 
 // closeOnly is [CommissioningWindow.CloseFor] for the window generation
 // names: no-op once that window closed, whoever's is open now.
 func (w *CommissioningWindow) closeOnly(reason WindowCloseReason, generation uint64) {
-	w.closeIf(reason, func() bool { return w.generation == generation })
+	w.closeIf(reason, func(st windowState) bool { return st.generation == generation })
 }
 
 // closeIf is CloseFor closing the window open now only if closes, asked
-// under w.mu, says so.
-func (w *CommissioningWindow) closeIf(reason WindowCloseReason, closes func() bool) {
+// under w.mu, says so of it.
+func (w *CommissioningWindow) closeIf(reason WindowCloseReason, closes func(windowState) bool) {
 	w.mu.Lock()
-	if !w.open || !closes() {
+	if !w.state.open() || !closes(w.state) {
 		w.mu.Unlock()
 		return
 	}
-	hook, restore := w.closeLocked(reason)
+	rest := w.closeLocked(reason)
 	w.mu.Unlock()
-	runClose(hook, restore)
+	rest()
 }
 
 // FabricRemoved clears AdminFabricIndex when the fabric that opened the
 // window is removed while it is open, and reports the change. Mirrors
-// matter.js AdministratorCommissioningServer #fabricRemovedCallback, wired
-// to the admin fabric's deleting event when the window opens; the window
-// itself and AdminVendorId stay (TC-CADMIN-1.25 step 29).
+// matter.js AdministratorCommissioningServer #fabricRemoved
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:265-270
+// at effbe2151); the window itself and AdminVendorId stay (TC-CADMIN-1.25
+// step 29).
 func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	w.mu.Lock()
-	if !w.open || !w.adminFabricSet || w.adminFabric != fabricIndex {
+	if fabricIndex == 0 || !w.state.open() || w.state.adminFabric != fabricIndex {
 		w.mu.Unlock()
 		return
 	}
-	w.adminFabricSet = false
-	hook := w.transitionHooks()
+	next := w.state
+	next.adminFabric = 0
+	w.state = next
+	told := w.transitionLocked()
 	w.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
+	told()
 }
 
-// transitionHooks returns what a transition fires — the bridge's
-// attribute reporting, then the [CommissioningWindow.OnTransition]
-// callbacks in registration order (the node facade's first) — as one
-// func the caller runs once it released w.mu. Caller holds w.mu.
-//
-// The transition counts as running from here until that func returned
-// ([CommissioningWindow.awaitSettled]); a caller that drops the func
-// instead gives the transition back with endTransitionLocked or
-// endTransition.
-func (w *CommissioningWindow) transitionHooks() func() {
-	own := w.onStateChanged
-	state := w.snapshotLocked()
-	if w.running == 0 {
-		w.settled = make(chan struct{})
+// The time an administrator may ask for (Matter §11.19.8.1).
+const (
+	adminWindowTimeoutMin = 180 * time.Second
+	// adminWindowTimeoutMaxCommissioned bounds it on a node with a fabric.
+	adminWindowTimeoutMaxCommissioned = 900 * time.Second
+	// adminWindowTimeoutMaxUncommissioned bounds it on one without.
+	adminWindowTimeoutMaxUncommissioned = 48 * time.Hour
+)
+
+// adminWindowTimeoutMax is the longest time an administrator's window may
+// have. It follows connectedhomeip
+// (src/app/server/CommissioningWindowManager.cpp:361-373 at 043d5633: 48 h
+// while the fabric table is empty and extended advertising is built in, else
+// 15 min;
+// src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:65,
+// :95 apply it). matter.js caps the command at maximumCommissioningTimeout
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
+// at effbe2151), 15 minutes by default (:286); its 48 h belong to the window
+// the node opens itself
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:344-349).
+func adminWindowTimeoutMax(uncommissioned bool) time.Duration {
+	if uncommissioned {
+		return adminWindowTimeoutMaxUncommissioned
 	}
-	w.running++
-	w.transitionGen++
-	return func() {
-		defer w.endTransition()
-		if own != nil {
-			own()
-		}
-		w.transitions.Emit(w.log.Load(), "matter.window.observer.panic", "window_transition", state)
-	}
+	return adminWindowTimeoutMaxCommissioned
 }
 
-// endTransition gives back a transition taken by transitionHooks.
-func (w *CommissioningWindow) endTransition() {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.endTransitionLocked()
-}
-
-// endTransitionLocked is endTransition with w.mu held.
-func (w *CommissioningWindow) endTransitionLocked() {
-	if w.running == 0 {
-		return
-	}
-	w.running--
-	if w.running == 0 {
-		close(w.settled)
-	}
-}
-
-// claimSettleWait reports whether the caller may wait for the transition
-// running now ([CommissioningWindow.awaitSettled]): a transition is
-// running, and no caller was let wait for it, or a later one, before.
-// One waiter per transition — the others, and every caller after a wait
-// that ran out its bound, are judged at once
-// ([Bridge.awaitPaseAcceptorOfOpening]).
-func (w *CommissioningWindow) claimSettleWait() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.running == 0 || w.settleWaitGen >= w.transitionGen {
-		return false
-	}
-	w.settleWaitGen = w.transitionGen
-	return true
-}
-
-// awaitSettled waits until no transition of the window is running — the
-// window's state and what its hooks attach to it (the node's PASE
-// acceptor, attached in the facade's hook) agree — or until done is
-// closed or bound fires. It reports whether the window settled.
-//
-// The state changes under w.mu and the hooks run after it is released, so
-// between the two the window reads as open while no PASE acceptor is
-// attached yet, or as closed while the last one still is. matter.js sets
-// the PASE commissioner and opens the window in one task, which no message
-// interleaves (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250
-// at db91886c: setPaseCommissioner, then #openWindow, under the window
-// mutex). A PBKDFParamRequest that would meet the gap waits for it
-// ([Bridge.awaitPaseAcceptorOfOpening]).
-func (w *CommissioningWindow) awaitSettled(done <-chan struct{}, bound <-chan time.Time) bool {
-	w.mu.RLock()
-	running, settled := w.running > 0, w.settled
-	w.mu.RUnlock()
-	if !running {
-		return true
-	}
-	select {
-	case <-settled:
-		return true
-	case <-done:
-		return false
-	case <-bound:
-		return false
-	}
-}
-
-// setLogger sets the logger a transition callback's panic is logged to.
-func (w *CommissioningWindow) setLogger(l *slog.Logger) { w.log.Store(l) }
-
-// setStateChanged installs the bridge's transition hook.
-func (w *CommissioningWindow) setStateChanged(fn func()) {
-	w.mu.Lock()
-	w.onStateChanged = fn
-	w.mu.Unlock()
-}
+// ErrCommissioningWindowDurationInvalid refuses a window whose time is outside
+// the range of Matter §11.19.8.1: 180 s to 900 s, or to 48 h on a node without
+// a fabric. The Interaction Model answers it InvalidCommand, as matter.js does
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
+// at effbe2151).
+var ErrCommissioningWindowDurationInvalid error = spec.Errorf(contract.StatusInvalidCommand, "bridge: commissioning window duration out of range")

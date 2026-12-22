@@ -345,17 +345,18 @@ func (r *scRouter) paseSessionRecorded(id datatype.SessionID) bool {
 	return slices.ContainsFunc(r.paseEstablished, func(s paseSessionOf) bool { return s.id == id })
 }
 
-// takePaseSessions removes the PASE sessions established in the scope's
-// windows from the record and returns them, for the caller to close.
-func (r *scRouter) takePaseSessions(scope PaseSessionScope) (taken []paseSessionOf) {
+// takePaseSessions removes the PASE sessions of the window through names and
+// of every window before it from the record and returns them, for the caller to
+// close.
+func (r *scRouter) takePaseSessions(through uint64) (taken []paseSessionOf) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paseEstablished = slices.DeleteFunc(r.paseEstablished, func(s paseSessionOf) bool {
-		in := scope.Includes(s.window)
-		if in {
-			taken = append(taken, s)
+		if s.window > through {
+			return false
 		}
-		return in
+		taken = append(taken, s)
+		return true
 	})
 	return taken
 }

@@ -17,78 +17,17 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// paseAcceptorMissing reports that no PASE acceptor is attached and none is
-// on its way: matter.js's PASE server is set and removed with the window the
-// same way (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327
-// at effbe2151). While the window opens, its transition is about to attach
-// one ([Bridge.awaitPaseAcceptorOfOpening]); settled says that this wait is
-// over.
-func (b *Bridge) paseAcceptorMissing(settled bool) bool {
-	if b.sc.paseHandlerProvider() != nil {
-		return false
-	}
-	b.mu.RLock()
-	win := b.commissioningWindow
-	b.mu.RUnlock()
-	return settled || win == nil || !win.isOpen()
-}
-
-// paseWindowSettleBound bounds [Bridge.awaitPaseAcceptorOfOpening]: a
-// transition hook that does not return — a host observer blocking — delays
-// the one waiting PBKDFParamRequest by at most this, well inside the
-// commissioner's wait for the PBKDFParamResponse, and it is then judged
-// as before. The bound runs on the bridge's clock: on a fake clock nobody
-// advances it does not fire, and the wait lasts until the bridge stops
-// (its handler context) — one goroutine, as only one waits per
-// transition.
-const paseWindowSettleBound = 2 * time.Second
-
-// awaitPaseAcceptorOfOpening is the wait for the gap between a window's
-// open and the PASE acceptor its transition hook attaches. The window's
-// state changes under its lock and its hooks run after it is released
-// ([CommissioningWindow.transitionHooks]); the node facade attaches the
-// acceptor in its hook. A PBKDFParamRequest in between meets an open
-// window and no acceptor, and is refused like one that meets a closed window.
-// matter.js has no such gap: it sets the PASE commissioner and then opens
-// the window in one synchronous step
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:249-250 at
-// effbe2151). The node cannot attach first: an acceptor attached to a
-// window that then fails to open would run PASE on a closed window
-// ([Bridge.paseAcceptorMissing] asks for the acceptor only), and an
-// attach under the window's lock inverts the facade's lock order.
+// paseWindowAndSessionGates are the first gates of [Bridge.dispatchPase]. It
+// reports whether the request was handled here.
 //
-// It waits only in that state — no acceptor attached, the window open, a
-// transition of it running — and only one request per transition
-// ([CommissioningWindow.claimSettleWait]): a second request of the same
-// transition, and every request after one wait of it ran out its bound,
-// is judged at once, as before. A flood of PBKDFParamRequests thus holds
-// at most one dispatch slot for at most the bound.
-//
-// The caller then reads the acceptor and PASE-session gates again
-// ([Bridge.paseWindowAndSessionGates]).
-func (b *Bridge) awaitPaseAcceptorOfOpening() {
-	attached := b.sc.paseHandlerProvider() != nil
-	b.mu.RLock()
-	win := b.commissioningWindow
-	b.mu.RUnlock()
-	if win == nil || attached || !win.isOpen() || !win.claimSettleWait() {
-		return
-	}
-	timer := b.clk().NewTimer(paseWindowSettleBound)
-	defer timer.Stop()
-	if !win.awaitSettled(b.handlerContext().Done(), timer.C()) {
-		// One per transition: only one request waits per transition.
-		b.logger.Warn("matter.rx.sc.pase_window_unsettled",
-			slog.Duration("timeout", paseWindowSettleBound))
-	}
-}
-
-// paseWindowAndSessionGates are the first gates of [Bridge.dispatchPase],
-// read again once an opening window has its acceptor (settled,
-// [Bridge.awaitPaseAcceptorOfOpening]). It reports whether the request was
-// handled here.
-func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, settled bool) (handled bool) {
-	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.paseAcceptorMissing(settled) {
+// A PBKDFParamRequest is refused while no PASE acceptor is attached. The
+// commissioning window attaches and detaches its acceptor as it opens and
+// closes, in one step with its state ([CommissioningWindow]); matter.js's PASE
+// server is set and removed with the window the same way
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327 at
+// effbe2151).
+func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
+	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
@@ -118,7 +57,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 }
 
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets no PASE
-// acceptor ([Bridge.paseAcceptorMissing]) with a failure report
+// acceptor with a failure report
 // (GeneralFailure, InvalidParameter); the pairing report names it
 // window-closed, which is what leaves a node without one. matter.js sends InvalidParam when no
 // PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review

@@ -576,10 +576,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec, err = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
-		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), life: n.life,
-		salts: &windowSalt{passcode: cm.Passcode, iterations: int(cm.PBKDFIterations)},
-	}, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	n.sec, err = wireSecurity(n.life, n.br, n.st, n.root, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +593,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	}
 	n.window = &commissioningHost{
 		br: n.br, sessions: n.sec.sessions, root: n.root, logger: n.logger,
-		baseline: n.sec.pase, salts: n.sec.salts, advert: advert, observers: n.observerList, runValues: n.runValues,
+		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), advert: advert, observers: n.observerList, runValues: n.runValues,
 		deviceType:      &commissionableDeviceType{topology: n.br.Topology},
 		responderParams: n.sec.responderParams, life: n.life,
 		ble: cfg.Network.hasBLE(), clk: clock.Or(n.cfg.Clock),
@@ -1957,7 +1954,6 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()
 	}
-	n.window.stop()
 	// After the fail-safe's expiry above: an attempt still running ends as
 	// shut down, and its report is kept while the store is open.
 	n.pairRec.stop() //nolint:contextcheck // a kept report is written under the node's lifetime (keepReport), not a caller's context

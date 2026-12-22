@@ -247,46 +247,35 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 	})
 }
 
-// TestBridge_PaseLockout_SurvivesInternalRestore pins that the lockout the
-// cap engages survives the RevokeWindow the cap itself runs. Production
-// windows carry a restore closure (the host's verifier installer and
-// ephemeral-provider wiring register one) that RevokeWindow runs
-// synchronously and that re-attaches the configured PASE acceptor via
-// AttachPaseHandlerProvider — which calls resetPaseFailures. Without the
-// guard, that reset cleared paseLockoutUntil (and the streak) microseconds
-// after engagePaseLockout set them, so guessing continued at full rate with
-// the backoff stuck at 0.
+// TestBridge_PaseLockout_SurvivesInternalRestore: a host whose standing
+// acceptor comes back as the window closes leaves the lockout the cap engaged
+// in force, although an attached acceptor has a fresh budget otherwise.
 //
-// The existing cap tests use a basic window (no restore closure), so they
-// never exercise the self-unlock. This one registers the production-shape
-// restore closure via setRestoreOf.
-//
-// Bite check: dropping the paseLockoutCloses guard in clearLockout makes the restore closure clear the lockout, so
-// paseLockedOut() is false right after the cap and this test fails.
+// Bite check: without the paseLockoutCloses guard in clearLockout the acceptor
+// clears the lockout, and paseLockedOut() is false right after the cap.
 func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b := newUnstartedBridge(t)
 
-		// The configured acceptor the restore closure re-attaches — the shape
-		// of matter_verifier_installer.go's restore, which calls
-		// bridge.attachSharedPaseHandler(configured) on window close.
+		// The host's standing acceptor.
 		configured := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		configured.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		b.attachSharedPaseHandler(configured)
 
 		w := openedWindow(t, b)
-		generation, _ := w.windowGeneration()
-		if !w.setRestoreOf(generation, func() { b.attachSharedPaseHandler(configured) }) {
-			t.Fatal("setRestoreOf: window unexpectedly closed")
-		}
+		w.OnTransition(func(st WindowState) {
+			if !st.Open {
+				b.attachSharedPaseHandler(configured)
+			}
+		})
 
 		for range paseMaxErrors {
 			b.recordFailedAttempt(context.Background(), attemptPASEPairing)
 		}
 
 		if !b.paseLockedOut() {
-			t.Fatal("paseLockedOut = false after the cap fired with a restore closure registered; the internal restore cleared the lockout it had just engaged, so guessing continues at full rate")
+			t.Fatal("paseLockedOut = false after the cap fired while the standing acceptor came back; it cleared the lockout it had just engaged, so guessing continues at full rate")
 		}
 		// The window is revoked; the lockout, not the (now closed) window, is
 		// what holds PASE shut.

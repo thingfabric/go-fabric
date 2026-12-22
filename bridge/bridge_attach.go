@@ -216,6 +216,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	// PASE sessions, whether or not the host wired a [PaseSessionCloser]
 	// (pase_close.go).
 	w.setSessionOwner(b.closePASESessionsOnRevoke, b.closePASESessionsOf)
+	w.setAcceptorSlot(b.setPaseAcceptor)
 	// A window that opens, times out, is revoked or ends with a
 	// commissioning changes WindowStatus, AdminFabricIndex and
 	// AdminVendorId; subscribers learn of it like of any attribute change
@@ -264,6 +265,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) error {
 	}
 	// w is not the attached window: undo the wiring on it alone.
 	w.setSessionOwner(nil, nil)
+	w.setAcceptorSlot(nil)
 	w.setStateChanged(nil)
 	return err
 }

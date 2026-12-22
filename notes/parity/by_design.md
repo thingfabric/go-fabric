@@ -9908,8 +9908,7 @@ Here that session is closed and the fail-safe it armed ends, whichever of the
 two comes first: when the acceptor went while the Pake3 was handled, as soon
 as its handler returns (`bridge/pase_step.go`, `inPaseStep`); when the pairing
 completed after the revoke closed the open PASE sessions, once the window is
-closed (`closePASESessionsOf`). The same holds for a window whose open
-failed after it opened (`closeFailedOpen`). Only what belongs to that window
+closed (`closePASESessionsOf`). Only what belongs to that window
 goes: a session established in a window opened since stays, with the
 fail-safe it armed. The commissioner gets no success report.
 A session established before the window closed by its timer, by the host or by

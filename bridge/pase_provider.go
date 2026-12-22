@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"sync"
+	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -23,8 +24,13 @@ type PerExchangePaseProvider struct {
 	clock   clockvar.Var // see SetClock
 	factory func() *PaseAdapter
 
-	mu      sync.Mutex // guards entries
+	// window is the generation of the window it serves
+	// ([PerExchangePaseProvider.Opened]).
+	window atomic.Uint64
+
+	mu      sync.Mutex // guards entries and closed
 	entries map[HandshakeKey]*paseEntry
+	closed  bool
 }
 
 type paseEntry struct {
@@ -54,18 +60,29 @@ func NewPerExchangePaseProvider(factory func() *PaseAdapter) *PerExchangePasePro
 }
 
 // Resolve implements [PaseHandlerProvider]: the adapter of key's pairing,
-// made on first sight. It is nil when the factory is nil or made none.
+// made on first sight and again once that pairing is over. It is nil when the
+// factory is nil or made none, and after [PerExchangePaseProvider.Close].
 //
 // The adapter's time runs from here, as matter.js starts its timer when it
 // takes a pairing request (packages/protocol/src/session/pase/PaseServer.ts:35,
 // :129-138 at effbe2151), and a further Resolve does not extend it.
 func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
+	var over *paseEntry
+	defer func() {
+		if over != nil {
+			over.end()
+		}
+	}()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if e, ok := p.entries[key]; ok {
-		return e.adapter
+		if !e.adapter.isSpent() {
+			return e.adapter
+		}
+		delete(p.entries, key)
+		over = e
 	}
-	if p.factory == nil {
+	if p.factory == nil || p.closed {
 		return nil
 	}
 	a := p.factory()
@@ -97,8 +114,16 @@ func (p *PerExchangePaseProvider) forget(key HandshakeKey, only *paseEntry) {
 	e.end()
 }
 
-// Reset ends every pairing. A host calls it when the acceptor goes — its
-// window closed, its PBKDF parameters changed, the host stops.
+// Close implements [PaseAcceptor]: it ends every pairing and takes none from
+// then on.
+func (p *PerExchangePaseProvider) Close() {
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+	p.Reset()
+}
+
+// Reset ends every pairing; the provider takes further ones.
 func (p *PerExchangePaseProvider) Reset() {
 	p.mu.Lock()
 	old := p.entries
@@ -108,6 +133,13 @@ func (p *PerExchangePaseProvider) Reset() {
 		e.end()
 	}
 }
+
+// Opened implements [PaseAcceptor].
+func (p *PerExchangePaseProvider) Opened(generation uint64) { p.window.Store(generation) }
+
+// Window is the generation of the commissioning window the provider serves
+// ([WindowState].Generation), 0 until one opened with it.
+func (p *PerExchangePaseProvider) Window() uint64 { return p.window.Load() }
 
 // Active reports how many adapters the provider holds.
 func (p *PerExchangePaseProvider) Active() int {

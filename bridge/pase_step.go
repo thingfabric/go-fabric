@@ -113,12 +113,12 @@ func (b *Bridge) closePASESessionAndFailSafe(ctx context.Context, id datatype.Se
 	}
 }
 
-// closePASESessionsOf closes the PASE sessions established in the scope's
-// windows, each with the fail-safe it armed: what is left to do once a window
-// is closed, for a pairing that completed in it unseen — after a revoke
-// closed the sessions open at its start, or before the window's open failed.
-func (b *Bridge) closePASESessionsOf(ctx context.Context, scope PaseSessionScope) {
-	for _, s := range b.sc.takePaseSessions(scope) {
+// closePASESessionsOf closes the PASE sessions established in the window
+// through names and in every window before it, each with the fail-safe it
+// armed: what is left to do once a window is revoked, for a pairing that
+// completed in it after the revoke closed the sessions open at its start.
+func (b *Bridge) closePASESessionsOf(ctx context.Context, through uint64) {
+	for _, s := range b.sc.takePaseSessions(through) {
 		b.closePASESessionAndFailSafe(ctx, s.id)
 	}
 }

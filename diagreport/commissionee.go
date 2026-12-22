@@ -60,7 +60,7 @@ type Window struct {
 	Closed time.Time `json:"closed,omitzero"`
 	// CloseReason is why it closed: "timeout", "commissioned",
 	// "failed-attempts", "revoked", "replaced", "host-closed", "blocked",
-	// "open-failed", "shutdown".
+	// "shutdown".
 	CloseReason string `json:"close_reason,omitempty"`
 	TimeoutS    uint32 `json:"timeout_s,omitempty"`
 	// Transports are "ip" and, when the window advertised on BLE, "ble".

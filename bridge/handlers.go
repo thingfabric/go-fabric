@@ -70,6 +70,8 @@ type PaseAdapter struct {
 	// once the staked id went back ([PaseConfig.OnUnfinished]).
 	established    bool
 	releasedStaked bool
+	// spent: the last pairing it took is over ([PaseAdapter.isSpent]).
+	spent bool
 }
 
 // PaseConfig is what a [PaseAdapter] pairs with, fixed at [NewPaseAdapter].
@@ -178,6 +180,14 @@ func (a *PaseAdapter) dropped() {
 	a.releaseStakedID()
 }
 
+// isSpent reports that the last pairing the adapter took is over: its provider
+// gives the next one under the same key an adapter of its own.
+func (a *PaseAdapter) isSpent() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.spent
+}
+
 // releaseStakedID calls [PaseConfig.OnUnfinished] with the
 // announced session id, unless a session was established under it or the
 // id was returned already.
@@ -231,6 +241,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.endHandshakeLocked()
+	defer func() { a.spent = err != nil }()
 	if a.cfg.Iterations == 0 || len(a.cfg.Salt) == 0 {
 		return mrp.HandshakeReply{}, ErrPBKDFParamsMissing
 	}
@@ -331,6 +342,7 @@ func (a *PaseAdapter) pake2Locked(payload []byte) ([]byte, error) {
 // PBKDFParamResponse go, so no later message runs against it. The next
 // pairing starts with a PBKDFParamRequest of its own. Caller holds a.mu.
 func (a *PaseAdapter) endHandshakeLocked() {
+	a.spent = a.spent || a.stage != paseAwaitRequest
 	a.stage = paseAwaitRequest
 	a.closeVerifierLocked()
 	a.request = nil

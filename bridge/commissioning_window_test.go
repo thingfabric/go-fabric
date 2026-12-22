@@ -28,7 +28,7 @@ type fakePaseSessionCloser struct {
 	err   error
 }
 
-func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, bridge.PaseSessionScope) ([]datatype.SessionID, error) {
+func (f *fakePaseSessionCloser) ClosePaseSessions(context.Context, uint64) ([]datatype.SessionID, error) {
 	f.calls.Add(1)
 	return nil, f.err
 }

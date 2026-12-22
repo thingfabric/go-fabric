@@ -217,7 +217,7 @@ func TestWindowLastFailureIsAnsweredBeforeTheClose(t *testing.T) {
 			t.Errorf("%d reports of the last failure sent as the window closed, want 1", pendingAtClose)
 		}
 		// The node's own window comes back, and the lockout stays.
-		if err := r.w.openOwnWindow(context.Background(), 0, true, nil); err != nil || !r.b.paseLockedOut() {
+		if err := r.w.openOwnWindow(context.Background(), 0, nil, true); err != nil || !r.b.paseLockedOut() {
 			t.Errorf("the own window again: %v, locked out %v; want open, still locked out", err, r.b.paseLockedOut())
 		}
 		r.openOwn(t)
