@@ -734,7 +734,7 @@ func (n *ThreadNetworkCommissioning) reattachReverted(ctx context.Context, windo
 // OnCommissioningComplete drops the fail-safe's backup
 // (CommitConfiguration, NetworkCommissioningCluster.cpp:989-995; GTD
 // :101-110).
-func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
+func (n *ThreadNetworkCommissioning) OnCommissioningComplete(_ context.Context, _ datatype.FabricIndex) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.backup = nil
@@ -770,7 +770,7 @@ func (n *ThreadNetworkCommissioning) OnCommissioningComplete(context.Context) {
 // nothing ([im.NoResponse]), as chip sends nothing for it
 // (src/app/CommandHandlerImpl.cpp:484-491, :1000;
 // src/app/CommandResponseSender.cpp:82-102 at 043d5633).
-func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
+func (n *ThreadNetworkCommissioning) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	n.mu.Lock()
 	n.expiries++
 	if n.connectCancel != nil {

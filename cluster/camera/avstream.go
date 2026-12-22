@@ -198,6 +198,9 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 			return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 		}
 	}
+	if err := a.checkInitial(cfg); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
+	}
 	a.priorities = slices.Clone(cfg.StreamUsagePriorities)
 	if a.priorities == nil {
 		a.priorities = a.supportedStreamUsages()
@@ -223,6 +226,10 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	return a, nil
 }
 
+// maxAudioLevel is the highest speaker and microphone level (chip
+// kMaxSpeakerLevel, kMaxMicrophoneLevel).
+const maxAudioLevel = uint8(254)
+
 // chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:
 // 405-445 for the InitArguments, :778-802 for the members) of the
 // attributes whose definition names no default; a definition's default
@@ -245,11 +252,11 @@ func chipDefaults() map[datatype.AttributeID]any {
 		csdef.AttrViewport:                         csdef.ViewportStruct{},
 		csdef.AttrSpeakerMuted:                     false,
 		csdef.AttrSpeakerVolumeLevel:               uint8(0),
-		csdef.AttrSpeakerMaxLevel:                  uint8(254), // kMaxSpeakerLevel
+		csdef.AttrSpeakerMaxLevel:                  maxAudioLevel,
 		csdef.AttrSpeakerMinLevel:                  uint8(0),
 		csdef.AttrMicrophoneMuted:                  false,
 		csdef.AttrMicrophoneVolumeLevel:            uint8(0),
-		csdef.AttrMicrophoneMaxLevel:               uint8(254), // kMaxMicrophoneLevel
+		csdef.AttrMicrophoneMaxLevel:               maxAudioLevel,
 		csdef.AttrMicrophoneMinLevel:               uint8(0),
 		csdef.AttrMicrophoneAgcEnabled:             false,
 		csdef.AttrImageRotation:                    uint16(0),
@@ -266,6 +273,34 @@ func chipDefaults() map[datatype.AttributeID]any {
 		}
 	}
 	return all
+}
+
+// checkInitial holds the values the server starts with to the rules a
+// write is held to, the Viewport's and the levels'. Mirrors
+// connectedhomeip CameraAVStreamManagementCluster.cpp:187-216 at 043d5633
+// (ValidateConfiguration); the bound of ImageRotation is the definition's.
+func (a *AvStream) checkInitial(cfg AvStreamConfig) error {
+	if cfg.Features&csdef.FeatureVideo != 0 {
+		if err := a.checkViewport(stored[csdef.ViewportStruct](a, csdef.AttrViewport)); err != nil {
+			return fmt.Errorf("camera: the initial Viewport: %w", err)
+		}
+	}
+	levels := func(name string, minID, levelID, maxID datatype.AttributeID) error {
+		low, level, high := stored[uint8](a, minID), stored[uint8](a, levelID), stored[uint8](a, maxID)
+		if low > level || level > high || high > maxAudioLevel {
+			return fmt.Errorf("camera: the initial %s level %d is not within %d to %d, at most %d", name, level, low, high, maxAudioLevel)
+		}
+		return nil
+	}
+	if cfg.Features&csdef.FeatureSpeaker != 0 {
+		if err := levels("speaker", csdef.AttrSpeakerMinLevel, csdef.AttrSpeakerVolumeLevel, csdef.AttrSpeakerMaxLevel); err != nil {
+			return err
+		}
+	}
+	if cfg.Features&csdef.FeatureAudio != 0 {
+		return levels("microphone", csdef.AttrMicrophoneMinLevel, csdef.AttrMicrophoneVolumeLevel, csdef.AttrMicrophoneMaxLevel)
+	}
+	return nil
 }
 
 // checkAvStreamConfig is chip's Init: at least one of VDO, ADO and SNP;
@@ -512,21 +547,24 @@ func (a *AvStream) writeRule(_ context.Context, attrID datatype.AttributeID, val
 	return a.checkViewport(vp)
 }
 
-// checkViewport is chip's SetViewport: the viewport is no smaller than
-// MinViewportResolution, no larger than the sensor, and has the sensor's
+// checkViewport is chip's IsValidViewport: the viewport is an area of the
+// sensor, no smaller than MinViewportResolution, and has the sensor's
 // aspect ratio to two decimal places, each CONSTRAINT_ERROR otherwise.
-// Mirrors chip CameraAVStreamManagementCluster.cpp:1137-1171, including
-// its 16-bit width and height and its float32 ratio.
+// Mirrors chip CameraAVStreamManagementCluster.cpp:1192-1216 at 043d5633,
+// including its float32 ratio.
 func (a *AvStream) checkViewport(vp csdef.ViewportStruct) error {
 	return viewportRule(vp, stored[csdef.VideoResolutionStruct](a, csdef.AttrMinViewportResolution),
 		stored[csdef.VideoSensorParamsStruct](a, csdef.AttrVideoSensorParams))
 }
 
 func viewportRule(vp csdef.ViewportStruct, minRes csdef.VideoResolutionStruct, sensor csdef.VideoSensorParamsStruct) error {
+	if vp.X1 >= vp.X2 || vp.Y1 >= vp.Y2 || vp.X2 > sensor.SensorWidth || vp.Y2 > sensor.SensorHeight {
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport (%d,%d)-(%d,%d) is no area of the sensor's %dx%d",
+			vp.X1, vp.Y1, vp.X2, vp.Y2, sensor.SensorWidth, sensor.SensorHeight)
+	}
 	w, h := vp.X2-vp.X1, vp.Y2-vp.Y1
-	if w < minRes.Width || h < minRes.Height || w > sensor.SensorWidth || h > sensor.SensorHeight {
-		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d outside %dx%d to the sensor's %dx%d",
-			w, h, minRes.Width, minRes.Height, sensor.SensorWidth, sensor.SensorHeight)
+	if w < minRes.Width || h < minRes.Height {
+		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d below %dx%d", w, h, minRes.Width, minRes.Height)
 	}
 	if aspectRatio(w, h) != aspectRatio(sensor.SensorWidth, sensor.SensorHeight) {
 		return spec.Errorf(contract.StatusConstraintError, "CameraAvStreamManagement: Viewport %dx%d has not the sensor's aspect ratio", w, h)
@@ -535,7 +573,7 @@ func viewportRule(vp csdef.ViewportStruct, minRes csdef.VideoResolutionStruct, s
 }
 
 // aspectRatio is w/h floored to two decimal places in float32, as chip
-// computes it (floorf, :1155-1156).
+// computes it (floorf, :1212-1214 at 043d5633).
 func aspectRatio(w, h uint16) float32 {
 	return float32(math.Floor(float64(float32(w)/float32(h)*100))) / 100
 }
@@ -607,7 +645,10 @@ func (a *AvStream) SetAttributes(ctx context.Context, patch specserver.Patch) er
 // LoadAllocatedStreams, CameraAVStreamManagementCluster.cpp:1946-1950);
 // every other value is set as [AvStream.SetAttributes] sets it. A stream
 // list the definition refuses refuses the whole restore, before anything
-// is set.
+// is set. A Viewport the rule refuses — kept by a release that took it, or
+// for another sensor — is passed over and the configured one stays, as in
+// connectedhomeip (CameraAVStreamManagementCluster.cpp:1481-1505 at
+// 043d5633).
 // ctx is the host's, entered as [AvStream.SetAttributes] enters it.
 func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
@@ -641,6 +682,12 @@ func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch
 			streams = append(streams, id)
 		default:
 			rest[id] = values[id]
+		}
+	}
+	if v, ok := rest[csdef.AttrViewport]; ok {
+		var vp csdef.ViewportStruct
+		if spec.Assign(&vp, v) && a.checkViewportWith(vp, rest) != nil {
+			delete(rest, csdef.AttrViewport)
 		}
 	}
 	if len(rest) > 0 {

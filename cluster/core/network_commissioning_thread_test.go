@@ -293,7 +293,7 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	}
 	// The fail-safe expires: the backup (no network) is restored and the
 	// border router's active dataset cleared.
-	n.OnFailSafeExpired(ctx)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 0 || len(br.active) != 0 {
 		t.Errorf("after the fail-safe: Networks %v, active %x", networksOf(t, n), br.active)
 	}
@@ -303,8 +303,8 @@ func TestThreadNetworkCommissioningCommands(t *testing.T) {
 	// Commissioned: the backup goes, and a later expiry keeps the network.
 	invoke(netcommdef.CmdAddOrUpdateThreadNetwork, add)
 	invoke(netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: threadExtPANID})
-	n.OnCommissioningComplete(ctx)
-	n.OnFailSafeExpired(ctx)
+	n.OnCommissioningComplete(ctx, 0)
+	n.OnFailSafeExpired(ctx, 0)
 	if len(networksOf(t, n)) != 1 {
 		t.Error("a committed network was reverted")
 	}

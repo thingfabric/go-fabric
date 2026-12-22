@@ -1480,16 +1480,16 @@ func busyWait(running *Exchange) uint16 {
 
 // answerBusy answers msg, a Sigma1 on s refused for the handshake running
 // holds, with a StatusReport Busy whose protocol data is the minimum wait
-// time ([busyWait]), sent reliably on an exchange of its own that the
-// handshake bound does not count; the running handshake continues.
+// time ([busyWait]), on an exchange of its own that the handshake bound does
+// not count; the running handshake continues. The report asks for no
+// acknowledgement (Core §4.11.1.5; matter.js sends its Busy so,
+// packages/protocol/src/securechannel/SecureChannelMessenger.ts:186-197 at
+// effbe2151): one that is lost is answered by the initiator's next Sigma1.
 // connectedhomeip answers a Sigma1 that meets a running handshake so
-// (src/protocols/secure_channel/CASEServer.cpp:85-122,
-// StatusReport.cpp:112-130 at 043d5633); matter.js's CASE server has no
+// (src/protocols/secure_channel/CASEServer.cpp:85-121, :225-237 at
+// 043d5633); matter.js's CASE server has no
 // such bound (packages/protocol/src/session/case/CaseServer.ts:62-65 at
-// effbe2151). The report waits for its acknowledgement in one of the
-// [inboundUnsecuredAckWaitLimit] places, so sixteen refused Sigma1 end the
-// wait of an earlier message on an inbound unsecured session — which then
-// loses only its retransmissions (review II, R2-P6-par-2902). released
+// effbe2151). released
 // is [Manager.route]'s: the session was released meanwhile.
 func (m *Manager) answerBusy(s *Session, msg *Message, running *Exchange) (released bool) {
 	x := m.acceptAs(s, msg, false)
@@ -1525,7 +1525,7 @@ func (m *Manager) sendBusy(x *Exchange, _ *Message) {
 	var data [2]byte
 	binary.LittleEndian.PutUint16(data[:], wait)
 	report := mrp.StatusReport{General: mrp.GeneralStatusBusy, ProtocolID: mrp.SecureChannelProtocolID, Protocol: uint16(mrp.SecureChannelStatusBusy), Data: data[:]}
-	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{}); err != nil {
+	if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), report.Encode(), SendOptions{SuppressAck: true}); err != nil {
 		m.log.Debug("matter.controller.busy_answer_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
 }

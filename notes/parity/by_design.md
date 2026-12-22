@@ -131,8 +131,8 @@ unit removes the line with the row.
 | BD-chip-GeneralCommissioning-TermsAndConditions | `GeneralCommissioningServer.ts:32` is the class line; no terms-and-conditions text in the file (absence: the class body, 289 lines in all) | `packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts` | `class GeneralCommissioningServer` | connectedhomeip `src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp` at `6170af84` (the attribute reads :199-230, the change notifications :73-135 and :367-372, the fail-safe revert :149-157, the CommissioningComplete gate :476-525, `HandleSetTCAcknowledgements` :617-672, `OnFabricRemoved` :357-374), `src/app/server/TermsAndConditionsProvider.h:35-220`, `DefaultTermsAndConditionsProvider.cpp:153-252`, tests `tests/TestGeneralCommissioningCluster.cpp`, the CSA cases TC-CGEN-2.5 to 2.11 | yes |
 | BD-chip-Thermostat-Events | `ThermostatServer.ts:262` at `effbe2151`: implemented in matter.js behind a forward gate, not released — the model's events are emitted (`#setupEvents`, `:2070` ff.) only with the forward feature `thermostat-events`, and `initialize` throws otherwise (`:262-266`; class doc `:175-189`) (presence: the gate line, which goes when matter.js releases the feature; owner decision 291 keeps this row open as ahead of matter.js's forward gate; reconciled in pin-lift unit P4-A) | `packages/node/src/behaviors/thermostat/ThermostatServer.ts` | `"        if (this.features.events && !Specification.isForwardFeatureEnabled(\"thermostat-events\")) {"` | matter.js `ThermostatServer.ts:2074-2251` at `db91886c` (`#setupEvents`, `#setupSetpointChange`, `#setupLocalTemperatureChange`; `:2070`, `:2134`, `:2174` at `effbe2151`); the entry is `BD-chip-Thermostat-Events` | yes |
 | BD-matterjs-server-CameraStreamManagement | `camera-controller.ts:133` mandates the requestor as the device type's whole server set — matter.js's controller-side camera surface is the WebRtcTransportRequestor and nothing above it (absence: the tree at the pin holds six WebRTC behaviour files and one test under `packages/node`, no stream management) | `packages/node/src/devices/camera-controller.ts` | `"export const server = { mandatory: { WebRtcTransportRequestor: WebRtcTransportRequestorServer } };"` | matterjs-server `packages/ws-controller/src/camera/CameraStreamManager.ts`, `streamPolicy.ts`, `sdpConstraints.ts`, `sessionRegistry.ts` at 0bd06f2; connectedhomeip `WebRTCTransportProviderCluster.cpp` at 6170af84 for the provider's rules | no |
-| BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `6170af84` (the operations :181-2373, `RefreshNode`/`ContinueRefresh` :241-1130, the status codes), `JointFabricDatastore.h` (the capacities :512-517, the delegate :166-285, `MarkEntryCommittedIfFound` :75-85), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :293-785), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/linux/JFADatastoreSync.cpp` (the endpoint's whole binding list, `SyncEndpointBindings`: the delegate's merge :1706-1757, the write :1759-1779 and :661-685; at `043d5633` the file is `examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp`, the merge :1710-1748, and a failed fetch ends the sync with the error, :1725-1733, as the module's datastore does) | no |
-| BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `6170af84` (the handlers :172-449), `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `src/credentials/tests/jcm/` | no |
+| BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `043d5633` (the refresh :546-1711, the operations :1738-3328, the sync queue :2855-2906), `JointFabricDatastore.h` (the capacities :683-688, the delegate :305-441, the queue bound :303), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :294-786), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp` (the merge of one binding into the endpoint's list :1710-1748) | no |
+| BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `043d5633` (the handlers :190-760), `JCMAttemptOwner.h`, `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `TestJCMAttemptOwner.cpp`, `src/credentials/tests/jcm/` | no |
 | BD-chip-JCM-Commissioner | `ControllerCommissioningFlow.ts:604-611` at `db91886c` runs `OperationalCredentials.Certificates` right after `OperationalCredentials.DeviceAttestation`, no Joint Commissioning step between (absence: the two step pushes, :601-613) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"name: \"OperationalCredentials.DeviceAttestation\",\n            stepLogic: () => this.#deviceAttestation(),\n        });\n\n        this.commissioningSteps.push({\n            stepNumber: 11, // includes 11-13"` | connectedhomeip `src/controller/jcm/DeviceCommissioner.cpp` at `6170af84` (:45-550), `src/controller/jcm/AutoCommissioner.{h,cpp}` (the read paths `.h:56-66`), `src/controller/AutoCommissioner.cpp:522-531` (the stage after attestation), tests `src/controller/tests/jcm/TestJCMCommissioner.cpp` | no |
 | BD-Matter-SurfaceChange-ConfigurationVersion | `BasicInformationServer.ts:35-37` leaves the "when" to the application: the version is "seeded to 1 and constrained to only ever increase", and the application bumps it "with `increaseConfigurationVersion`" (`:132`); the only production caller at the pin is the bridged-to-root coupling, `BridgedDeviceBasicInformationServer.ts:86` | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts` | `"node's configuration changes in a way clients should detect, bump it with {@link increaseConfigurationVersion},"` | this module: concept v11 §C.9, ADR 0030 decision 6, wave S4 — the node persists each endpoint's effective surface next to its ConfigurationVersion and raises the bridged and the root ConfigurationVersion (one change, matter.js's coupling) when the surface of a returning endpoint differs (`node/surface_stability.go`) | no |
 | BD-chip-FailSafeOfTheAccessingFabric | `OperationalCredentialsServer.ts:602-604` reads the one `failsafeContext` without asking for whose fabric it was armed (presence) | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` | `"get #failsafeContext() {\n        return this.env.get(DeviceCommissioner).failsafeContext;\n    }"` | connectedhomeip `src/app/FailSafeContext.h:76-79` at `6170af84` (`IsFailSafeArmed(accessingFabricIndex)`), its callers `OperationalCredentialsCluster.cpp:341, :472, :760`, `ThreadBorderRouterManagementCluster.cpp:212`, `joint-fabric-administrator-server.cpp:325, :369`, `NetworkCommissioningCluster.cpp:155-172, :380, :568, :609` | no |
@@ -2590,11 +2590,11 @@ Review II, phase 4 (2026-11-14): connectedhomeip's example files
 were not re-read; what this entry says of them is unverified, except the
 lines the phase 6a paragraph below names, which were read at `6170af84`.
 
-Review II, phase 6a (owner decision 150: chip's behaviour mirrored and named here though it breaks a module guarantee). Read at `6170af84`:
-- (R2-P6-fsm-1603) The EVSE restores the State and SupplyState saved at a fault when the fault clears, whatever the hardware did meanwhile: an EV unplugged during the fault reads PluggedInCharging with ChargingEnabled and no session after the clear, as chip's HwSetState drives the state machine during a fault (`EnergyEvseDelegateImpl.cpp:609-619`; `HandleEVNotDetectedEvent` `:910-929` has no fault check) and HandleFaultCleared restores `mStateBeforeFault` (`:1192-1214`) — `cluster/energy/evse.go` `faultClearedLocked`.
+Review II, phase 6a (owner decision 150: chip's behaviour mirrored and named here though it breaks a module guarantee). Read at `6170af84`, compared with `043d5633`, where the two closed points changed and the others did not:
+- (R2-P6-fsm-1603) Closed with `043d5633` (`ff2472ff8d6`, #74600): the EVSE no longer restores the State a fault interrupted. When the fault clears, State is computed from the hardware's and the restored SupplyState, a deadline that passed during the fault is carried out first, and the transfer the fault paused is reported stopped when it does not go on (`EnergyEvseDelegateImpl.cpp:1104-1146`, `:1422-1503`) — `cluster/energy/evse.go` `faultClearedLocked`. chip's write of the deadlines before the attributes, and its failure of a command whose write fails, have no counterpart: the host persists the attributes. Pinned by `cluster/energy:TestEvseFaultRecovery` and `TestEvseDischargeRecovery`.
 - (R2-P6-fsm-1604) SetTargets: a stored schedule whose days lie inside a new schedule's takes the new targets on its own days and the new schedule is not appended, so the new days no stored schedule covered are dropped (Monday stored, then Monday+Tuesday: Tuesday stored nowhere), line for line chip's `EnergyEvseTargetsStore.cpp` SetTargets (`found` set at `:298-314`, the `!found` append `:343-345`) — `evse.go` `mergeTargets`.
 - (R2-P6-fsm-1615) SessionEnergyCharged and SessionEnergyDischarged read 0 for every session: chip's delegate calls StartSession and StopSession with meter values 0 (`EnergyEvseDelegateImpl.cpp:900`, `:925`) and UpdateEnergyCharged/Discharged only from StopSession (`:1795-1796`); the host's EvseEnergyMeter feeds the EnergyTransferStarted/Stopped events only — `evse.go` `stopSessionLocked`.
-- (R2-P6-fsm-1616) EnableCharging on a faulted EVSE or one in diagnostics stores ChargingEnabledUntil, the command's limit and MinimumChargeCurrent and recomputes MaximumChargeCurrent before the fault check answers FAILURE (`EnergyEvseDelegateImpl.cpp:72-117`, check `:1010-1016`); EnableDischarging likewise stores DischargingEnabledUntil and its limit and recomputes MaximumDischargeCurrent (`:148-156`, check `:1072-1076`) — `evse.go` `enableCharging`.
+- (R2-P6-fsm-1616) Closed with `043d5633` (`b0243d7719a`, #75279): EnableCharging and EnableDischarging on a faulted EVSE or one in diagnostics answer FAILURE before they store anything (`EnergyEvseCluster.cpp:488-491`, `:507-510`, `:525-536`) — `evse.go` `enableCharging`. Pinned by `cluster/energy:TestEvseRefusedEnableChangesNothing`.
 - (R2-P6-wire-1617) DEM's start-time and constraint checks add controller-supplied uint32 times without an overflow check and a host forecast's `EndTime - StartTime` underflows, as chip's (`DeviceEnergyManagementCluster.cpp:462`, `:470`, `:778-779`) — `devicemanagement.go`.
 - (R2-P6-fsm-1623) A PauseRequest refused by the host during a power adjustment stops the adjustment's timer and leaves `powerAdjustInProgress` set (chip `DeviceEnergyManagementDelegateImpl.cpp:499-509`, the timer cancelled at `:501`): the adjustment never ends by itself — no PowerAdjustEnd, the capability's cause stays — CancelPowerAdjustRequest answers INVALID_IN_STATE for the ESAState Online the failure sets, and a new PowerAdjustRequest recovers (`devicemanagement.go` `pauseFailureLocked`, `cancelPowerAdjustRequest`, `powerAdjustRequest`). chip's consequence is inferred.
 - (R2-C2-fsm-1601, review II close-out C3) A second PowerAdjustRequest the host refuses while an adjustment runs cancels the running timer and answers FAILURE — no re-arm, no failure handling; `powerAdjustInProgress` stays set and ESAState stays PowerAdjustActive (`cluster/energy/devicemanagement.go`), the shape of chip's example delegate (`examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp:106-109`, `:125-132`, `:149`, `:162`, `:175`, `:188-200`), as R2-P6-fsm-1623. The source is chip's `examples/`, not `src/`; whether to keep mirroring that strand is the owner's.
@@ -6505,8 +6505,11 @@ follows connectedhomeip's `CameraAVStreamManagementCluster.cpp` at
 `6170af84`: the configuration check of `Init` (:76-160), each request in
 chip's order with chip's status codes (:2065-2669), a reused stream
 narrowed to the intersection of both ranges, reference counts that refuse
-to deallocate a stream in use or an Internal one (:486-557), the aspect
-ratio rule of `SetViewport` (:1137-1171), the privacy modes and the image
+to deallocate a stream in use or an Internal one (:486-557), the viewport's
+rule (`IsValidViewport` at `043d5633`, :1192-1216: an area of the sensor in
+its aspect ratio) for a write, for the configuration and for a kept value,
+which is passed over when it breaks the rule (:1481-1505), the start levels
+of speaker and microphone (:202-216 there), the privacy modes and the image
 size bound on capture. The host supplies the encoders through
 `VideoStreamPort`, `AudioStreamPort`, `SnapshotStreamPort` and
 `SnapshotCapturePort`; the ports are called outside the server's lock.
@@ -6923,6 +6926,11 @@ detections nor re-checks ObjectCountConfig: chip's
 `SetAmbientContextTypeSupported` checks the list, copies it and notifies
 (`:190-203`) (R2-C2-fsm-1458).
 
+A closed server (`MatterClose`) ends its detections, the object count and
+the derived attributes without an event, as chip's `Shutdown` (`:91-118` at
+`043d5633`); unlike there the supported types stay, because no application
+start sets them again here.
+
 ObjectCount idles at 0 although the model constrains it to at least 1:
 matter.js's model pairs `constraint: "min 1"` with `default: 0`
 (`ambient-context-sensing.element.ts:57-58` at `effbe2151`, `parity/schema.json`
@@ -7099,7 +7107,7 @@ Review II, phase 4 (2026-11-14): connectedhomeip's
 is outside the exports the review read and was not re-read; what this entry
 says of it is unverified.
 
-Review II, phase 6a (R2-P6-fsm-1108, owner decision 150): ProvisionEndpoint of an existing EndpointID replaces the entry with ReferenceCount 0, as chip's example delegate (`examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp:320` at `6170af84`, `endpointStruct.referenceCount = 0;` after both the new and the update branch, `:307-313`). Mirrored though it breaks the module's own dependency check: an endpoint a push transport holds can be re-provisioned and then removed, and its root and client certificates after it.
+Review II, phase 6a (R2-P6-fsm-1108, owner decision 150), closed with `043d5633`: chip's example delegate no longer resets the ReferenceCount of a re-provisioned endpoint (`a65c571b7d5`, #75135; `examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp:304`, `:309-326`), and neither does this module: an endpoint a push transport holds stays in use through a ProvisionEndpoint, and its certificates with it. Pinned by `cluster/tls:TestProvisionEndpointRules`.
 
 ### BD-chip-OccupancySensing-HoldTimer — the hold timer is connectedhomeip's; matter.js has none
 
@@ -7215,7 +7223,9 @@ are entries of the relaxation table (`script/clustergen/relaxed.go:124-139`,
 2.4 step 5, 2.6 step 8, 2.11 step 21a — by unit test, not run against the
 certification cases).
 
-Review II, phase 6a (R2-P6-sec-1602, owner decision 150): ModifyPushTransport runs the transport options' constraint checks and the stream checks only, as chip's HandleModifyPushTransport (`PushAVStreamTransportLogic.cpp:1291`, `:1326-1332`, delegate `:1335` at `6170af84`): Allocate's TLS-endpoint lookup, URL-form, stream-usage, zone-id, segment-duration, bandwidth and pre-roll checks (`:1005`, `:1016`, `:1074`, `:1088`, `:1124`, `:1159`, `:1173`) are not run on the new options; the connection keeps its fabric. The port doc says so (`PushTransportPort`, generated from `script/clustergen/ports_camera.go`).
+Review II, phase 6a (R2-P6-sec-1602, owner decision 150), read again at `043d5633`: ModifyPushTransport runs the transport options' constraint checks, the stream checks and, since that commit, the TLS endpoint's as at the allocation, whose certificates the port gets anew (`PushAVStreamTransportLogic.cpp:1445`, `:1480`, `:1499`). Allocate's URL-form, stream-usage, zone-id, segment-duration, bandwidth and pre-roll checks are still not run on the new options, as in chip's HandleModifyPushTransport (`:1430-1563`); the connection keeps its fabric. The port doc says so (`PushTransportPort`, generated from `script/clustergen/ports_camera.go`).
+
+A transport is counted on its TLS endpoint, as in chip (`:285-294`, `:327-384`, `:1331-1376`, `:1506-1558` at `043d5633`): up before the camera allocates it or moves it to another endpoint, down when it leaves, not for a removed fabric, whose endpoints leave with it. A camera restored from a store without counts raises them to its own transports. As in chip each camera compares with its own transports alone, so two cameras restored on one uncounted endpoint raise it to the larger number, not the sum. What the count tells the TLS server's observers waits until the camera's command released its lock (`internal/hostcall.TellLater`). Pinned by `cluster/camera/push_reference_test.go`.
 
 Review II, close-out C3 (R2-C2-err-1602, decision 534): when a table
 refuses an entry the port has already created, the server undoes it at the
@@ -7298,86 +7308,63 @@ Review II, run 3, two behaviours kept as matterjs-server has them at `0bd06f2`. 
 
 ### BD-chip-JointFabricDatastore-RulesInServer — the datastore's tables, refresh and sync follow connectedhomeip behind the `DatastoreSync` port
 
-matter.js's `JointFabricDatastoreServer.ts:14` at `862ad75f` is the empty
+matter.js's `JointFabricDatastoreServer.ts:14` at `effbe2151` is the empty
 subclass. `cluster/jointfabric.Datastore` follows connectedhomeip's
-`JointFabricDatastore.cpp` at `6170af84`: the operations and their status
-codes (:181-2373), the refresh (:241-1130), the pending/committed state
-(`MarkEntryCommittedIfFound`, `.h:75-85`), the capacities (`.h:512-517`)
-and the 20 commands the model has at the pin
-(`joint-fabric-datastore-server.cpp:293-785`). The pushes to the member
-nodes are the host's behind `DatastoreSync` (chip's `Delegate`,
-`.h:166-285`), synchronous — chip's two failure points collapse into one,
-handled as chip handles the completion; the tables persist as one record
-per server (chip keeps them in memory) and every attribute a change
-touches is reported (chip reports NodeList only). Two recorded
-divergences (owner decision 2026-10-28): the refresh's binding merge
-removes only the refreshed endpoint's missing committed bindings, as the
-groups' merge does (:397) — chip's predicate (:567-585) also drops the
-node's bindings on every other endpoint, which a node with bindings on two
-endpoints shows; and a refresh of a node the datastore does not hold ends
-cleanly — chip leaves `mRefreshingNodeId` set (:247-249) and refuses every
-later refresh. Pinned by `datastore_chip_test.go` (chip's 26 cases) and
-`datastore_rules_test.go` (the rules of `TC_JFDS_2_2…2_5`).
+`JointFabricDatastore.cpp` at `043d5633`, which reworked it since
+`6170af84` (`3863bb1e969`, `5c2356f593e`, `3ff73f1472c`): an operation
+checks everything it can refuse before it changes anything; one node takes
+one sync at a time, 64 more may wait, and an operation beyond that answers
+BUSY (`.h:303`, `:2855-2906`); a removal is an intent of its own beside the
+reported state, so one that failed is sent again as a removal and adding the
+entry ends it (`.h:941-980`); a sync that fails records CommitFailed with
+the node's status; a value whose removal the node refused for good is kept
+as a tombstone and removed when a refresh finds it again; ACL entries are
+matched by value, subjects and targets in any order; UpdateGroup rewrites the
+group's CAT subjects and splits an entry whose other subjects keep their
+privilege (`:1991-2293`). The capacities (`.h:683-688`), the refresh
+(`:546-1711`) and the 20 commands' answers
+(`joint-fabric-datastore-server.cpp:294-786`) are chip's too. Pinned by
+`datastore_chip_test.go`, `datastore_sync_chip_test.go` (chip's cases by
+name) and `datastore_rules_test.go` (the rules of `TC_JFDS_2_2…2_5`).
 
-The delegate's endpoint-scoped overload `SyncNode(nodeId, endpointId,
-bindingEntries)` (`JointFabricDatastore.h:196-203` at `6170af84`) is
-`DatastoreSync.SyncEndpointBindings` (phase 39). chip's datastore never
-calls that overload — every `SyncNode` it makes carries one entry or a
-node's whole list — and its test delegate does not implement it; its
-jf-admin-app does, and carries the one binding entry the datastore pushes
-as the endpoint's merged list: it fetches the endpoint's current bindings,
-removes the entries whose target matches a DeletePending entry's (no list
-id travels to the node) or appends the entry, and writes the list to the
-endpoint's Binding attribute, an empty list included
-(`examples/jf-admin-app/linux/JFADatastoreSync.cpp:1706-1757` at
-`6170af84`, the write :1759-1779 and :661-685). The datastore does that
-merge for every port, so the host writes a list and reads a list
-(`FetchEndpointBindingList`), nothing more — owner decision 2026-11-06,
-against the recommendation of an optional interface: a required method,
-so every host writes the merged list; chip's delegate has the
-single-entry overload (`JointFabricDatastore.h:189-194` at `6170af84`),
-the module's datastore merges itself, so the port does not carry it
-(decision 8). One divergence: a fetch that fails is the push's error and
-leaves the entry Pending or DeletePending for the next `RefreshNode`;
-jf-admin-app at `6170af84` writes the one entry over an empty list
-(`JFADatastoreSync.cpp:1726-1730` at `6170af84`), which drops the node's
-other bindings on a transient read failure. At `043d5633` a failed fetch
-ends its sync with the error
-(`examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1725-1733`), as
-here. The fetch, the merge and the
-write run under one lock per node and endpoint, so two pushes to one
-endpoint cannot both merge into the list read before the other wrote;
-jf-admin-app's fetch-then-write has the same race in principle, two
-`SyncNode` calls in flight each fetching before either writes
-(`JFADatastoreSync.cpp:1706-1757` at `6170af84`). A push held at the port
-therefore holds the later pushes to its endpoint, so the two ports of
-chip's deferred-completion cases (`TestRemoveBindingIteratorUseAfterFree`,
-`TestAddBindingBackReferenceMarksWrongEntry` in `datastore_chip_test.go`)
-run their adds beside the held push, where chip's adds return before the
-delegate completes. Pinned by `datastore_endpoint_sync_test.go`.
+What is this module's own:
 
-A binding push and the node's refresh are serialised per node, and a push
-whose node list already holds a matching entry writes nothing (review II,
-R2-P1-clu-05, R2-P1-dr-rest-04): a push that waited behind a `RefreshNode`
-of the same node, which had delivered the Pending entry with the whole
-list, would otherwise write the binding a second time. This module's own
-rule: jf-admin-app's delegate appends the entry with no test for one already
-present (`examples/jf-admin-app/linux/JFADatastoreSync.cpp:1742-1745`, `:1744`
-at `6170af84`, read in review II, phase 6a). Pinned by
-`cluster/jointfabric:TestBindingPushAfterARefreshThatDeliveredIt`.
+- The syncs are synchronous port calls: a host's method returns when they
+  ended, a command's run after its answer. An operation that ends early
+  because its context ended leaves the entries Pending or DeletePending, not
+  CommitFailed: the node refused nothing.
+- The tables persist as one record per server, the removal intents,
+  superseded values and tombstones included (chip persists the nodes alone,
+  `.h:884`), and every attribute a change touches is reported (chip reports
+  NodeList only).
+- The datastore merges one entry into the node's list for bindings and for
+  ACL entries, so the port writes lists and reads lists: chip's delegate has
+  a write of one binding (`.h:337-342`) and of one ACL entry with the value it
+  supersedes (`.h:360-376`), and its jf-admin-app does the merge
+  (`examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp:1710-1748`) with
+  chip's own `ApplyBindingEdit` and `ApplyAclEdit` (`:2589-2607`,
+  `:2768-2800`), whose rules the merge here has. For bindings owner decision
+  2026-11-06; the ACL follows it. A merge that changes nothing writes
+  nothing.
+- UpdateGroup leaves a membership that is being removed as it is when the
+  group is renamed; chip marks it Pending, its removal intent kept
+  (`:2146-2154`), and sends the removal again.
 
-Read at `6170af84` (review II, phase 6a, R2-P6-doc-1117 d):
-`examples/jf-admin-app/linux/JFADatastoreSync.cpp:1706-1747` (the
-single-entry `SyncNode`: fetch, merge, write; a failed fetch clears the
-merged list, `:1727`). Lines past `:1750` were not re-read.
+Two divergences recorded on 2026-10-28 ended with `043d5633`: chip's binding
+merge now removes only the refreshed endpoint's bindings (`:917-935`), and a
+refresh of an unknown node no longer blocks the later ones (`:546-562`). So
+did the one of a failed fetch (`JFADatastoreSync.cpp:1725-1733`). Pinned for
+bindings by `datastore_endpoint_sync_test.go` and
+`cluster/jointfabric:TestBindingPushAfterARefreshThatDeliveredIt` (review II,
+R2-P1-clu-05, R2-P1-dr-rest-04).
 
 Review II, phase 6a (R2-P6-sec-1103, owner decisions 129 and 152): the datastore is the anchor fabric's, ahead of both references — connectedhomeip's cluster asks no accessing fabric (`src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` at `6170af84`: no hit for `AccessingFabric|SubjectDescriptor|FabricIndex`), and matter.js's server is the empty subclass (`JointFabricDatastoreServer.ts:14` at `db91886c`). A command of a request of a fabric other than the recorded anchor fabric answers UNSUPPORTED_ACCESS before it decodes. A read or subscription of such a request is refused by the dispatcher before the server is read — UNSUPPORTED_ACCESS on a concrete path, the attribute left out of a wildcard (`Datastore.MatterReadAllowed`, `BD-Matter-ReadAccessCapability`); behind a dispatcher that does not ask the capability the empty-value read stays the fallback (`MatterReadFiltered`: every attribute but the universal globals withheld, one a later schema adds included). The Datastore admits the universal global attributes (0xFFF8–0xFFFD) to every request, and a successful read of one carries the cluster's DataVersion: a fabric the Datastore refuses still sees that the datastore changed, and when — no content. The anchor is its fabric index and that fabric's identity (root public key, fabric id) in the node's fabric table, which the node hands the datastore (`Datastore.AttachNode`): a request is admitted only when both match, and an UpdateNOC keeps a fabric's root and fabric id, as in matter.js (`packages/protocol/src/fabric/Fabric.ts:579-595`); a reused index with another identity wipes the stale registry when the datastore is attached; a record without the identity (written before this build, or after a host's `SetAnchorFabricIndex` before a table was attached) adopts the table's fabric of that index once — if that index was handed out again while the datastore's endpoint was absent, the new fabric inherits the registry (accepted, review II RECORD-17). While no anchor is recorded every peer is refused: a datastore without an Administrator, or an anchor whose NOC lacks the two CATs, serves peers only after the host's `SetAnchorFabricIndex`; chip serves those. A datastore command during the anchor's fail-safe, before CommissioningComplete, is refused; chip's cases send none (`src/python_testing/TC_JFDS_BindingSync.py:112-114`, `:239-255`; `TC_JFDS_2_2.py:144-146`). Host calls are not fenced. A host that wires the datastore outside the node calls `AttachNode` and forwards every fabric removal and install to it (`MatterDropFabric`); without a fabric table every peer is refused.
 
-Review II, phase 6a (R2-P6-sec-1106, owner decision 129): RefreshNode fetches the node's key sets and takes them into nothing — a held key set's keys and policy are never replaced, an unknown one is not adopted, and the node is enrolled as no recipient (NodeKeySetList is written by the commands alone). connectedhomeip updates the held entry with the node's and appends an unknown one (`src/app/server/JointFabricDatastore.cpp:724-743` at `6170af84`; a null source is cleared, `:119-134`); that a faithful KeySetRead (null keys) would then erase the registry's keys is inferred from this module's own KeySetRead (`cluster/core/group_key_management.go`), not run against chip.
+Review II, phase 6a (R2-P6-sec-1106, owner decision 129): RefreshNode fetches the node's key sets and takes them into nothing — a held key set's keys and policy are never replaced, an unknown one is not adopted, and the node is enrolled as no recipient (NodeKeySetList is written by the commands alone). connectedhomeip updates the held entry with the node's and appends an unknown one (`src/app/server/JointFabricDatastore.cpp:1138-1155` at `043d5633`; a null source is cleared, `:179-194`); that a faithful KeySetRead (null keys) would then erase the registry's keys is inferred from this module's own KeySetRead (`cluster/core/group_key_management.go`), not run against chip.
 
-Review II, phase 6a (R2-P6-bound-1113): AddGroup holds GroupList to MaxGroups — tighter than connectedhomeip, whose AddGroup has no capacity test (`src/app/server/JointFabricDatastore.cpp:1360-1385`; its capacity tests are `:183`, `:1159`, `:1227`, `:1684`, `:1930`, `:2122` only, at `6170af84`). RefreshNode refuses a fetched list longer than the per-command cap of that list (memberships and bindings MaxGroups, ACL entries MaxACLs) with ErrNoMemory before anything changes, so no truncated list is pushed; the table's total is not bounded, as chip's merges append without one (`:389`, `:562`, `:959`). After a wipe a push already collected calls no port; the store's last record is a second plaintext copy of the epoch keys in memory until the next save (chip's buffers are self-zeroizing, `JointFabricDatastore.h:532-559`) — recorded, not changed.
+Review II, phase 6a (R2-P6-bound-1113): AddGroup holds GroupList to MaxGroups — tighter than connectedhomeip, whose AddGroup has no capacity test (`src/app/server/JointFabricDatastore.cpp:1941-1966` at `043d5633`). RefreshNode refuses a fetched list longer than the per-command cap of that list (memberships and bindings MaxGroups, ACL entries MaxACLs) with ErrNoMemory before anything changes, so no truncated list is pushed. The total of memberships and bindings is not bounded, as chip's merges append without one (`:714`, `:913`); NodeACLList's is, since chip bounds it: a refresh whose node has an entry that does not fit ends with RESOURCE_EXHAUSTED before the write, which would take the entry from the node (`:1493-1498`, `:1539-1547`). After a wipe a sync already planned calls no port; the store's last record is a second plaintext copy of the epoch keys in memory until the next save (chip's buffers are self-zeroizing, `JointFabricDatastore.h:844-884`) — recorded, not changed.
 
-Review II, phase 6a (R2-P6-par-1115): UpdateGroup refuses a group whose stored CAT is the Administrator or the Anchor CAT and takes the request's GroupCAT unchecked — mirrored: connectedhomeip `src/app/server/JointFabricDatastore.cpp:1418-1423`, `:1491-1500` at `6170af84` (AddGroup, `:1367`, checks the request's). A group can so be moved onto a reserved CAT, after which it can be neither updated nor removed by command.
+Review II, phase 6a (R2-P6-par-1115), reversed with `043d5633`: UpdateGroup took the request's GroupCAT unchecked, as chip did at `6170af84`. It now refuses 0, the Administrator and the Anchor CAT and a version of 0 as chip does (`src/app/server/JointFabricDatastore.cpp:66-70`, `:2005-2009`, `:2034` at `043d5633`).
 
 Review II, close-out C3 (R2-C2-bound-1101, R2-C2-bound-1102, decision 533):
 NodeKeySetList holds at most `MaxGroupKeySet` (256) entries — UpdateGroup and
@@ -7400,13 +7387,12 @@ and `TestRefreshEndpointListIsBounded`.
 
 ### BD-chip-JointFabricAdministrator-RulesInServer — the administrator's commands and the commissionee's trust verification follow connectedhomeip; the anchor is recorded at CommissioningComplete as chip's example app does
 
-matter.js's `JointFabricAdministratorServer.ts:14` at `db91886c` is the
+matter.js's `JointFabricAdministratorServer.ts:14` at `effbe2151` is the
 empty generated subclass: no server logic. `cluster/jointfabric.Administrator` follows connectedhomeip's
-`joint-fabric-administrator-server.cpp:172-449` at `6170af84`
-(OpenJointCommissioningWindow :173-237 with its cluster-specific statuses,
-AnnounceJointFabricAdministrator :239-290, ICACCSRRequest :305-354, AddICAC
-:356-391 with the VerifyAddICAC steps, its success answered as an ICACResponse,
-`BD-chip-JointFabricAdministrator-AddICACResponds`; the fail-safe handler :109-117) and
+`joint-fabric-administrator-server.cpp` at `043d5633`
+(OpenJointCommissioningWindow :190-254 with its cluster-specific statuses,
+AnnounceJointFabricAdministrator :256-381, ICACCSRRequest :436-485, AddICAC
+:487-640 with the VerifyAddICAC steps :643-748; the fail-safe's end :389-434) and
 `JCMCommissionee.cpp` (the commissionee's trust verification, 510 lines),
 with `client/jcm` after `src/credentials/jcm` (`TrustVerification.cpp`,
 `VendorIdVerificationClient.cpp`), behind `AdministratorPort` (chip's
@@ -7414,7 +7400,7 @@ with `client/jcm` after `src/credentials/jcm` (`TrustVerification.cpp`,
 `CommissionerReach` (the reads of the announcing commissioner; a node
 adapter follows in wave 27-B). connectedhomeip's
 TransferAnchorRequest and TransferAnchorComplete handlers are empty bodies
-that add neither a status nor a response (:439-449), so they give no answer
+that add neither a status nor a response (:750-760), so they give no answer
 to mirror. TransferAnchorRequest answers its TransferAnchorResponse with
 StatusCode TransferAnchorStatusNoUserConsent: the server performs no
 transfer and has no consent path (owner decision 341; the enum in chip's IDL,
@@ -7435,6 +7421,26 @@ at CommissioningComplete, `:380`, `:396-399`, and also at Init, `:61-64`);
 chip's server does not do this. Pinned by `commissionee_chip_test.go`
 (13 + 3 + 9 of chip's cases; the four C++ liveness cases are one context
 test) and `administrator_rules_test.go` (the statuses `TC_JFADMIN` checks).
+
+The announcement makes its fabric the owner of the joint commissioning
+(`JCMAttemptOwner.h:54-126` at `043d5633`): another fabric's announcement
+answers BUSY while the owner's verification runs or its fail-safe is armed,
+one after a completed joint commissioning INVALID_IN_STATE, and both leave
+the state the owner recorded; only the expiry of the owner's fail-safe
+discards that state. One joint commissioning per node until it restarts is
+chip's own limit for its example (`:111-114`); here it also ends when the
+joined fabric is removed, since what it protects goes with the fabric.
+Pinned by `cluster/jointfabric:TestJCMAttemptOwner` (chip's 14 cases) and
+`TestAnnounceLeavesAnotherFabricsAttempt`, `TestAnnounceTakesOverAStaleAttempt`,
+`TestAnnounceAfterACompletedCommissioning`, `TestFailedRepeatAnnounceKeepsTheAttempt`.
+
+Not followed: chip's delegate is handed the ICAC an AddICAC brought, the
+materials for its commissioner (ICAC, root, IPK) and the announcing
+administrator's node id, a refused store answering InvalidICAC and a refused
+push FAILURE with AddICAC open again (`joint-fabric-administrator-server.cpp:535-625`,
+`src/app/server/JointFabricAdministrator.h:41-62` at `043d5633`).
+`AdministratorPort` has the CSR alone, so a host cannot take the ICAC from the
+server. A gap, not a decision; the IPK chip pushes is its test default.
 
 Read at `6170af84` (review II, phase 6a, R2-P6-doc-1117 d):
 `examples/jf-admin-app/linux/JFAManager.cpp:95-150`
@@ -8108,7 +8114,8 @@ interface's `State` `:287-418` with eight retries after an authentication
 timeout `:56-61`), under the Ahead row of
 BD-chip-WiFiNetworkCommissioningServer. Seven things differ. (1) A join that
 does not end in Success removes the network it added; connectedhomeip
-keeps it until the next join removes the current network (`:861-877`).
+disables it and keeps it until the next join removes every network
+(`:965-985`, `:1036-1067` at `043d5633`).
 Owner decision 2026-11-11: the credential lives in the node's store only,
 and wpa_supplicant must not go on trying a network whose join the node
 reported as failed. (2) The committed network is not written into
@@ -8494,7 +8501,7 @@ secrets.
 
 ### BD-Matter-GroupReceptionBoundedPerKey — at most 256 senders per operational group key hold a replay window; a further sender is refused, nobody evicted
 
-matter.js keeps one reception state per operational key and source node without a bound (`packages/protocol/src/groups/MessagingState.ts:19`, `:80-90` at `db91886c`); connectedhomeip caches the senders per fabric — 15 data, 2 control by default (`src/lib/core/CHIPConfig.h:832-844` at `6170af84`) — and replaces the least recently used sender when the table is full (`src/transport/GroupPeerMessageCounter.cpp:59-98`). go-fabric holds at most 256 senders per operational key (`groups/decode.go` `maxGroupSendersPerKey`, chosen from memory: tens of kilobytes per key at most) and refuses a sender beyond them without evicting one, because eviction lets a party without the key replay a recorded datagram of an evicted sender (R2-P0-rv-B01, owner decisions 22 and 133). The cost: a key set with more than 256 group senders over its life — senders that left keep their places until the key goes — drops the later ones; the first refusal per key is logged at warn (`groups.reception.full`). A replay window survives a `ForgetFabric` and the reload that follows it while the reloaded key set keeps the same keys (`groups/manager.go`, parked windows). Review II, phase 6a (N4-bdnotes-2); pinned by `groups:TestReceptionStateIsBoundedPerKey` and `TestReceptionStateSurvivesForgetAndReload`. Register row above; the row closes when matter.js bounds its reception state.
+matter.js keeps one reception state per operational key and source node without a bound (`packages/protocol/src/groups/MessagingState.ts:19`, `:80-90` at `db91886c`); connectedhomeip caches the senders per fabric — 15 data, 2 control by default (`src/lib/core/CHIPConfig.h:832-844` at `6170af84`) — and, when the table is full, replaces the least recently used sender of the key set that holds the most places (`src/transport/GroupPeerMessageCounter.cpp:53-98` at `043d5633`). go-fabric holds at most 256 senders per operational key (`groups/decode.go` `maxGroupSendersPerKey`, chosen from memory: tens of kilobytes per key at most) and refuses a sender beyond them without evicting one, because eviction lets a party without the key replay a recorded datagram of an evicted sender (R2-P0-rv-B01, owner decisions 22 and 133). The cost: a key set with more than 256 group senders over its life — senders that left keep their places until the key goes — drops the later ones; the first refusal per key is logged at warn (`groups.reception.full`). A replay window survives a `ForgetFabric` and the reload that follows it while the reloaded key set keeps the same keys (`groups/manager.go`, parked windows). Review II, phase 6a (N4-bdnotes-2); pinned by `groups:TestReceptionStateIsBoundedPerKey` and `TestReceptionStateSurvivesForgetAndReload`. Register row above; the row closes when matter.js bounds its reception state.
 
 Until review II, phase 6a this entry was `BD-Matter-GroupReceptionUnbounded`. What follows is its record of the unbounded design and of the evicting bound before it. It was not a departure from matter.js: its behaviour, kept against
 connectedhomeip's bound and recorded because this module carried that
@@ -10604,9 +10611,9 @@ matter.js lets an application replace `hasSynchronizedTime` (`packages/node/src/
 
 An InvokeRequest whose CommandDataIB carries no CommandFields is decoded as one that carries an empty structure (`im/invoke.go` `readAbsentFields`), through the same fields reader: a command with a mandatory field answers INVALID_COMMAND, a command whose fields are all optional runs its handler, and a command without fields hands no payload on (`bridge/fields_definition.go` `decodeByDefinition`, as matter.js's `TlvVoid.ts:20-22`, `:28-29` at `db91886c`). The three implementations answer differently. matter.js: its model gate reads an absent request as `{}` (`packages/node/src/node/integration/ProtocolService.ts:624-625` at `db91886c`), so a model-validated command (DoorLock, `packages/node/src/behaviors/door-lock/DoorLockServer.ts:1515`; OperationalCredentials, `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:636`) answers absent fields through `onValidationError`; for the other commands its TLV check runs on undefined (`packages/protocol/src/action/server/CommandInvokeResponse.ts:549-551`) and `TlvObject.validate` reads a property of undefined (`packages/types/src/tlv/TlvObject.ts:256`, before `:258` looks at `optional`) — a TypeError, answered FAILURE (`CommandInvokeResponse.ts:512`, `:518-520`), a command whose fields are all optional included; an explicit `{}` that lacks a mandatory field is INVALID_COMMAND (`TlvObject.ts:261`, `packages/types/src/common/ValidationError.ts:45-47`, `CommandInvokeResponse.ts:529-535`). connectedhomeip decodes an empty struct (`src/app/CommandHandlerImpl.cpp:497-500`, `:620-628` at `6170af84`) and runs the handler with default-initialised fields (`zzz_generated/app-common/clusters/OnOff/Commands.ipp:108-129`, END_OF_TLV → `CHIP_NO_ERROR` at `:115`; one generated cluster read, code-driven clusters unverified). This module follows matter.js's answer for `{}` and its gate's reading of an absent request, so absent and empty agree; with all fields optional it runs the handler, as chip does. A command of a cluster without a registered definition (and a command of OperationalCredentials, AccessControl or GroupKeyManagement that no hand reader decodes) whose CommandFields are absent reaches the server as the salvaged tag map of an empty structure: a nil `map[uint8]any` in a non-nil interface, where it was a nil interface. Correction of coordinator decision C-13 and of findings F-b25ed960-31: "absent = empty struct" is chip's rule; "a missing mandatory field → INVALID_COMMAND" is matter.js's answer for an explicit `{}` and this module's decoder, not chip's (chip runs the handler). Reason: one decode path for absent and empty CommandFields (owner decision 334). Pinned by `im:TestAbsentCommandFieldsReadAsAnEmptyStructure` and `bridge:TestAbsentCommandFieldsDecodeAsEmpty`.
 
-### BD-chip-JointFabricAdministrator-AddICACResponds — AddICAC with a passing ICAC answers an ICACResponse with StatusCode OK
+### BD-chip-JointFabricAdministrator-AddICACResponds — AddICAC with a passing ICAC answers an ICACResponse with StatusCode OK (closed)
 
-connectedhomeip answers an AddICAC whose ICAC passes with a SUCCESS status alone (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:362`, `:383-390` at `6170af84`: a response only when a status is set, else `AddStatus`), against its own model, which answers the command with an ICACResponse ("responded in the form of an ICACResponse command", `controller-clusters.matter:13198-13199`) whose statusCode is not optional (`:13176-13178`); chip's generated Kotlin client throws on a response without statusCode (`JointFabricAdministratorCluster.kt:149-190`), and `TC_JFADMIN_1_2.py` checks no OK answer. matter.js's `JointFabricAdministratorServer.ts:14` at `db91886c` is the empty generated subclass, no server logic, so the cluster's logic follows chip (`BD-chip-JointFabricAdministrator-RulesInServer`); the response rule is not cluster logic but the invoke engine's, which matter.js models for every cluster: an absent response is validated as `{}`, and a missing mandatory field is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`). Here that rule is the endpoint dispatcher's (`spec.CheckResponseAsWritten` after the server, as matter.js's `completeResponse` in `invokeCommand`, `:717-733`), for every server with a registered definition that a wire command reaches; a hand-written cluster/core response is judged as the bridge's response writer writes it — a field its definition makes mandatory that the written bytes lack is FAILURE (decision 343); so `cluster/jointfabric` answers AddICAC's success with `ICACResponse{StatusCode: OK}`. Reason: owner decision 340 — the response rule adopted without an exemption, under which chip's status-only success would answer FAILURE. Pinned by `cluster/jointfabric:TestAddICAC`.
+Closed with connectedhomeip `043d5633`, which answers the passing ICAC with an ICACResponse of StatusCode OK (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:629-639`), as `cluster/jointfabric` does; at `6170af84` it answered a SUCCESS status alone. What stays is the rule behind the answer, matter.js's: a response with a mandatory field missing is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`; owner decisions 340 and 343), held by the endpoint dispatcher for every server with a registered definition (`spec.CheckResponseAsWritten`). Pinned by `cluster/jointfabric:TestAddICAC`.
 
 ### BD-Matter-Controller-PartsListSelfClaim — an endpoint whose PartsList names itself is placed below its other claimant
 

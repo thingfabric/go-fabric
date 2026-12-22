@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
@@ -20,6 +21,9 @@ import (
 // Parts of this file are ported from connectedhomeip:
 //   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp: the stages;
 //   - src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h: the method set.
+
+// rootPublicKeyLength is an uncompressed P-256 public key.
+const rootPublicKeyLength = 65
 
 // errCommissionerInfo is a commissioner whose administrator data does not
 // name its administrator fabric, root or chain — connectedhomeip's
@@ -173,6 +177,9 @@ func (c *commissionee) readAdminFabrics(ctx context.Context) error {
 	}
 	for _, f := range fabrics {
 		if f.FabricIndex == c.info.AdminFabricIndex {
+			if len(f.RootPublicKey) != rootPublicKeyLength { // JCMCommissionee.cpp:237-242 at 043d5633
+				return fmt.Errorf("%w: a root public key of %d bytes", errCommissionerInfo, len(f.RootPublicKey))
+			}
 			c.info.RootPublicKey = slices.Clone(f.RootPublicKey)
 			c.info.AdminFabricID, c.info.AdminVendorID = f.FabricId, f.VendorId
 			return nil
@@ -279,7 +286,7 @@ func (c *commissionee) validateAdministratorIDsMatch(accessingFabricID datatype.
 	if accessingFabricID != c.info.AdminFabricID { // :484-488
 		return jcm.AdministratorIDMismatched
 	}
-	if len(accessingRootPublicKey) != 65 || len(c.info.RootPublicKey) != 65 { // :490-496
+	if len(accessingRootPublicKey) != rootPublicKeyLength || len(c.info.RootPublicKey) != rootPublicKeyLength { // :490-496
 		return jcm.InternalError
 	}
 	if !bytes.Equal(c.info.RootPublicKey, accessingRootPublicKey) { // :498-502

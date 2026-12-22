@@ -380,7 +380,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		}
 	}
 	// The failsafe expires before CommissioningComplete: the list reverts.
-	w.OnFailSafeExpired(context.Background())
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 0 {
 		t.Fatalf("Networks after the revert %v", v)
 	}
@@ -389,8 +389,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 	// Committed by CommissioningComplete, a revert keeps it; Remove empties it.
 	_, _ = add("lab", "secret12", nil)
-	w.OnCommissioningComplete(t.Context())
-	w.OnFailSafeExpired(context.Background())
+	w.OnCommissioningComplete(t.Context(), 0)
+	w.OnFailSafeExpired(context.Background(), 0)
 	if v, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrNetworks); len(v.(spec.List[netcommdef.NetworkInfoStruct])) != 1 {
 		t.Fatalf("committed Networks %v", v)
 	}

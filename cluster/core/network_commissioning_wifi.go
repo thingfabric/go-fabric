@@ -1110,10 +1110,11 @@ const maxNetworksInScanResponse = 15
 // last status); an empty one is a scan of every network; a directed scan
 // without results is NetworkNotFound; the status is the last networking
 // status; success commits the breadcrumb. The response carries at most
-// maxNetworksInScanResponse results: chip's Wi-Fi response keeps the
-// first ones in the driver's order, here the strongest are kept, those
-// without a known RSSI last — as chip's Thread response keeps its
-// strongest (ThreadScanResponse.cpp:49-88).
+// maxNetworksInScanResponse results, the strongest, those without a known
+// RSSI last — as chip's Linux driver hands them to the response, strongest
+// first (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1727-1731
+// at 043d5633), and its Thread response keeps them
+// (ThreadScanResponse.cpp:49-88).
 func (w *WiFiNetworkCommissioning) scanNetworks(ctx context.Context, req netcommdef.ScanNetworksRequest) (any, error) {
 	var ssid []byte
 	if req.Ssid != nil && !req.Ssid.Null {
@@ -1423,7 +1424,7 @@ func (w *WiFiNetworkCommissioning) connect(ctx context.Context, req netcommdef.C
 //
 // A link on none of the committed networks starts their rejoin
 // ([WiFiNetworkCommissioning.Start]).
-func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) {
+func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	defer w.rejoinNowLocked()
@@ -1457,7 +1458,7 @@ func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context) 
 // ctx is the expiry's — the fail-safe's timer or the command that ended
 // it —, as [ThreadNetworkCommissioning.OnFailSafeExpired] takes it; the
 // listeners see it.
-func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context) {
+func (w *WiFiNetworkCommissioning) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	w.mu.Lock()
 	w.expiries++
 	w.stored = nil

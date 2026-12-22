@@ -42,6 +42,7 @@ type mockPush struct {
 	statuses    map[uint16]padef.TransportStatusEnum
 	triggers    []*padef.TransportMotionTriggerTimeControlStruct
 	deallocated []uint16
+	modified    []padef.TLSCredentials
 	err         error
 }
 
@@ -68,9 +69,10 @@ func (m *mockPush) DeallocatePushTransport(_ context.Context, id uint16) error {
 	return nil
 }
 
-func (m *mockPush) ModifyPushTransport(_ context.Context, id uint16, o padef.TransportOptionsStruct) error {
+func (m *mockPush) ModifyPushTransport(_ context.Context, id uint16, o padef.TransportOptionsStruct, cred padef.TLSCredentials) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.modified = append(m.modified, cred)
 	if _, ok := m.allocated[id]; !ok {
 		return spec.Errorf(contract.StatusNotFound, "no stream")
 	}
@@ -113,6 +115,10 @@ func (m *mockPush) CMAFSessionNumber(_ context.Context, id uint16) (uint64, bool
 // provisioned (:376-380); nullCCDID is
 // TestTLSClientManagementDelegateNullClientCertId (:411-423).
 type fakeTLS struct{ nullCCDID bool }
+
+func (fakeTLS) MutateEndpointReferenceCount(context.Context, datatype.FabricIndex, uint16, int8) error {
+	return nil
+}
 
 func (f fakeTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	ccdid := spec.ValueOf[uint16](4)

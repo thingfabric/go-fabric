@@ -321,10 +321,11 @@ nor HardPrivacyModeOn may be on (`INVALID_IN_STATE`). An image larger
 than `AvStreamConfig.MaxSnapshotSize` — by default the session's 64000
 bytes less 100 — answers `RESOURCE_EXHAUSTED`.
 
-**Settings.** A Viewport, written or set, lies between
-MinViewportResolution and the sensor and has the sensor's aspect ratio
-to two decimal places; otherwise `CONSTRAINT_ERROR`. The volume levels
-lie between their minimum and maximum, and ImageRotation is at most 359,
+**Settings.** A Viewport, written or set, is an area of the sensor, at
+least MinViewportResolution large and in the sensor's aspect ratio
+to two decimal places; otherwise `CONSTRAINT_ERROR`. A camera with video
+needs a valid one in its configuration (`ErrAvStreamConfig` without). The
+volume levels lie between their minimum and maximum, and ImageRotation is at most 359,
 as the definition says. The host sets its own changes with
 `SetAttributes` (CurrentFrameRate, HardPrivacyModeOn, the levels'
 bounds); the allocated streams are the server's.
@@ -411,7 +412,8 @@ deferred. An error the port returns is the command's answer: its status
 when the error carries one (a `contract.StatusError` — `INVALID_IN_STATE`
 for a relay that cannot produce an offer of its own — or an error carrying
 an IM status), `FAILURE` otherwise. A `ProvideOffer` with a session id is a re-offer of the
-invoker's session (`NOT_FOUND` for another peer's). `ProvideAnswer`,
+invoker's session (`NOT_FOUND` for another peer's); the port gets the streams the
+session uses from then on, its own where the re-offer names none of a kind. `ProvideAnswer`,
 `ProvideICECandidates` and `EndSession` name a session of the invoker's
 node and fabric; `EndSession` removes the session whatever the port
 answers. The host changes a session itself with `Provider.UpsertSession`
@@ -532,8 +534,13 @@ activates it, `ManuallyTriggerTransport` triggers an active, not
 continuous one. An ExpiryTime deallocates the transport after that many
 seconds, as chip counts it. The host reports an upload's start and end
 with `PushTransport.TransportStarted` and `TransportStopped`, the
-PushTransportBegin and PushTransportEnd events. A removed fabric's
-transports are deallocated through the port and leave CurrentConnections.
+PushTransportBegin and PushTransportEnd events; with the CMAF session
+number it can report the end of a transport that was deallocated or
+expired meanwhile. A removed fabric's transports are set inactive and
+deallocated through the port and leave CurrentConnections. Each transport
+counts on its TLS endpoint, which the TLS server then does not remove
+(`EndpointInUse`); `ModifyPushTransport` checks the endpoint again and
+hands the port its certificates.
 
 **TLS provisioning.** A controller provisions a root certificate
 (`ProvisionRootCertificate`), asks for a client CSR (`ClientCSR`; the
@@ -543,8 +550,9 @@ signed client certificate and then a TLS endpoint naming both
 with node-wide ids, refuses a duplicate (`ALREADY_EXISTS`), a full
 fabric (`RESOURCE_EXHAUSTED`) and a certificate the port judges invalid
 (`DYNAMIC_CONSTRAINT_ERROR`), and keeps a certificate an endpoint names
-(`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`)
-is not removed (EndpointInUse). A peer reads the certificate lists with
+(`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`,
+as each push transport does) is not removed (EndpointInUse), and a second
+`ProvisionEndpoint` of it keeps the count. A peer reads the certificate lists with
 the certificates only over a session that carries Large Messages (TCP);
 over UDP or BLE each entry carries its id and fabric alone, as the
 specification requires and chip encodes it

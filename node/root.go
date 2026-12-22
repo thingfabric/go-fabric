@@ -777,7 +777,7 @@ func (d rootDeps) networkCommissioning(ctx context.Context, cfg *Config, r *Root
 		// role commits and reverts it (failSafeRole).
 		role.wifi = wifiNC
 		complete = func(ctx context.Context, fi datatype.FabricIndex) {
-			wifiNC.OnCommissioningComplete(ctx)
+			wifiNC.OnCommissioningComplete(ctx, fi)
 			commissioned(ctx, fi)
 		}
 		return wifiNC, complete, nil
@@ -955,7 +955,7 @@ func (r *failSafeRole) FailSafeExpired(ctx context.Context, e mattercore.FailSaf
 		r.participants(ctx, fi)
 	}
 	if r.wifi != nil {
-		r.wifi.OnFailSafeExpired(ctx)
+		r.wifi.OnFailSafeExpired(ctx, fi)
 	}
 }
 

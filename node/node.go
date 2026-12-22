@@ -1489,7 +1489,7 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 // root's CommissioningComplete hook calls it after its own body
 // (root.go).
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	n.failSafeCommitted(ctx)
+	n.failSafeCommitted(ctx, fabricIndex)
 	n.commissioned.Store(true)
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
 	// Matter §11.10.6.6 step 4, the PASE sessions cleared after the

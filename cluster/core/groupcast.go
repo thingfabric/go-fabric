@@ -218,9 +218,8 @@ type Groupcast struct {
 	// mu guards the fields below it except dataVersion: the endpoint, the
 	// emitter, the GroupcastTesting period (fabricUnderTest, testingGen,
 	// stopTesting, unlisten) and the change notifiers. It is taken inside
-	// cmdMu, and held across the timer and the stopTesting call of
-	// GroupcastTesting; the notifiers, the emitter and unlisten run after
-	// it is released.
+	// cmdMu; the timer, stopTesting, the notifiers, the emitter and unlisten
+	// run outside it.
 	mu              sync.RWMutex
 	endpoint        datatype.EndpointNumber
 	emitter         contract.EventEmitter
@@ -927,24 +926,35 @@ func (g *Groupcast) groupcastTesting(ctx context.Context, fabric datatype.Fabric
 			return groupcastErr(contract.StatusConstraintError, "DurationSeconds %d is outside 10 to 1200", seconds)
 		}
 	}
+	// The timer is the embedder's: it is stopped and armed outside g.mu,
+	// which its callback takes, and the generation keeps a late one out. The
+	// period starts before its timer, so that one that fires at once ends it.
 	g.mu.Lock()
-	if g.stopTesting != nil {
-		g.stopTesting()
-		g.stopTesting = nil
-	}
+	stop := g.stopTesting
+	g.stopTesting = nil
 	g.testingGen++
 	gen := g.testingGen
+	g.mu.Unlock()
+	if stop != nil {
+		stop()
+	}
 	if req.TestOperation == groupcastTestingDisable {
-		g.mu.Unlock()
 		g.setFabricUnderTest(ctx, 0, gen)
 		return nil
 	}
+	g.setFabricUnderTest(ctx, fabric, gen)
 	// The period's end reports under the host values of the command that
 	// armed it, none of its request's (hostcall.Enter, concept v15 A15).
 	armed := hostcall.Enter(ctx)
-	g.stopTesting = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	stop = g.timer(time.Duration(seconds)*time.Second, func() { g.setFabricUnderTest(armed, 0, gen) })
+	g.mu.Lock()
+	if gen == g.testingGen {
+		g.stopTesting, stop = stop, nil
+	}
 	g.mu.Unlock()
-	g.setFabricUnderTest(ctx, fabric, gen)
+	if stop != nil { // superseded meanwhile
+		stop()
+	}
 	return nil
 }
 
@@ -1078,6 +1088,7 @@ func ipv6EventAddress(ip net.IP) []byte {
 // Mirrors matter.js GroupcastServer [Symbol.asyncDispose].
 func (g *Groupcast) Close() {
 	g.mu.Lock()
+	g.testingGen++ // a period being armed now stops its timer itself
 	stop, unlisten := g.stopTesting, g.unlisten
 	g.stopTesting, g.unlisten = nil, nil
 	g.mu.Unlock()

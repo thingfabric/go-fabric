@@ -223,8 +223,15 @@ func (m *ClientManagement) commitLocked(ctx context.Context, prev endpointRecord
 
 // publish stores the list under ctx, the change's.
 func (m *ClientManagement) publish(ctx context.Context) {
+	m.publishFor(ctx, ctx)
+}
+
+// publishFor is publish for a host method called with call: a module server
+// that called it under its own lock tells the change itself
+// ([hostcall.TellLater]).
+func (m *ClientManagement) publishFor(ctx, call context.Context) {
 	tx := m.srv.Begin(ctx)
-	defer tx.Commit() // after pub's release: see pub
+	defer func() { hostcall.Tell(call, tx.Commit) }() // after pub's release: see pub
 	m.pub.Lock()
 	defer m.pub.Unlock()
 	var v spec.List[tcldef.TLSEndpointStruct]
@@ -249,12 +256,14 @@ func (m *ClientManagement) ProvisionedEndpoint(fabricIndex datatype.FabricIndex,
 }
 
 // MutateEndpointReferenceCount implements [tcldef.Host]: delta moves the
-// count, never below 0; past 255 is [ErrReferenceCount]. Mirrors chip's
+// count, never below 0; past 255 is [ErrReferenceCount]. The node's
+// PushAvStreamTransport servers count their transports with it. Mirrors chip's
 // example delegate (tls-client-management-instance.cpp:410-432).
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the save and the
 // change's observers see it, and the call is not abortable.
 func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, fabricIndex datatype.FabricIndex, endpointID uint16, delta int8) error {
+	call := ctx
 	ctx = hostcall.Enter(ctx)
 	var err error
 	m.locked(func() {
@@ -279,7 +288,7 @@ func (m *ClientManagement) MutateEndpointReferenceCount(ctx context.Context, fab
 	if err != nil {
 		return err
 	}
-	m.publish(ctx)
+	m.publishFor(ctx, call)
 	return nil
 }
 
@@ -309,18 +318,11 @@ func (m *ClientManagement) ClientCertificateInUse(fabricIndex datatype.FabricInd
 // bounds, the fabric's root certificate (RootCertificateNotFound) and
 // client certificate (ClientCertificateNotFound), then a hostname and port
 // another endpoint of the fabric holds (EndpointAlreadyInstalled); a null
-// EndpointID adds an endpoint within MaxProvisioned, an EndpointID replaces
-// the fabric's entry of it (NOT_FOUND without one) with its reference
-// count reset.
-//
-// The reset is chip's example delegate's (tls-client-management-instance.cpp
-// :320, `endpointStruct.referenceCount = 0;` after both the new and the
-// update branch), mirrored (decision 150, R2-P6-fsm-1108): an endpoint a
-// push transport holds can be re-provisioned, even with the same values,
-// and is then removable, and so are the root and client certificates it
-// names. The reference count and the [tcmdef.DependencyChecker] keep an
-// endpoint and its certificates only until such a re-provision; the
-// holder of the endpoint does not learn of it.
+// EndpointID adds an endpoint within MaxProvisioned with a reference count
+// of 0, an EndpointID replaces the fabric's entry of it (NOT_FOUND without
+// one) and keeps its count: a re-provision ends no push transport's use of
+// the endpoint (tls-client-management-instance.cpp:304, :309-326 at
+// 043d5633).
 func (m *ClientManagement) provision(ctx context.Context, fields any) (any, error) {
 	req, err := requestOf[tcldef.ProvisionEndpointRequest](fields, "TlsClientManagement", "ProvisionEndpoint")
 	if err != nil {
@@ -387,7 +389,7 @@ func (m *ClientManagement) provisionLocked(ctx context.Context, fabric datatype.
 		if i < 0 { // :309-311
 			return 0, spec.Errorf(contract.StatusNotFound, "TlsClientManagement: endpoint %d not found", req.EndpointId.Value)
 		}
-		entry.EndpointID = req.EndpointId.Value
+		entry.EndpointID, entry.ReferenceCount = req.EndpointId.Value, m.rec.Endpoints[i].ReferenceCount
 		m.rec.Endpoints[i] = entry
 	}
 	if err := m.commitLocked(ctx, prev); err != nil {

@@ -330,6 +330,11 @@ cite-report: ## regenerate script/citecheck/drift.json, summary.md, registers.js
 	@# pin is missing.
 	$(GO) run ./script/citecheck -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT) -report
 
+.PHONY: chip-drift
+chip-drift: ## list the connectedhomeip files the production code cites that changed since FROM=<old harness commit>, most changed first (TO=<commit>, default the harness commit): what a chip lift reads
+	@test -n "$(FROM)" || { echo "chip-drift: FROM=<old harness commit> is missing"; exit 2; }
+	@$(GO) run ./script/citecheck -chip $(CHIP_ROOT) -chip-drift $(FROM) -chip-to "$(TO)"
+
 .PHONY: cite-check
 cite-check: no-untracked-go ## regenerate the citation artefacts, then fail on a hard error or when they moved off the committed ones
 	@# Built, not `go run`: go run turns every non-zero exit into 1, and exit 2

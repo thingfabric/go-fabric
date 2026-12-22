@@ -35,7 +35,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
-		w.OnCommissioningComplete(t.Context())
+		w.OnCommissioningComplete(t.Context(), 0)
 		if _, err := w.MatterInvoke(contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE}), netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("new"), Credentials: []byte("secret12")}); err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 			t.Fatalf("the command joined %q, want new", got)
 		}
 		armed.Store(false)
-		w.OnFailSafeExpired(context.Background())
+		w.OnFailSafeExpired(context.Background(), 0)
 		select {
 		case <-answered:
 		case <-time.After(5 * time.Second):

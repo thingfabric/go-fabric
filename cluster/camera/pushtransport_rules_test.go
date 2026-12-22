@@ -347,13 +347,13 @@ func TestPushEventsAndExpiry(t *testing.T) {
 	o.ExpiryTime = &expiry
 	conn := allocatePush(t, p, o)
 	reason := padef.TriggerActivationReasonUserInitiated
-	if err := p.TransportStarted(context.Background(), conn.ConnectionId, padef.TransportTriggerTypeCommand, &reason); err != nil {
+	if err := p.TransportStarted(context.Background(), conn.ConnectionId, padef.TransportTriggerTypeCommand, &reason, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.TransportStopped(context.Background(), conn.ConnectionId); err != nil {
+	if err := p.TransportStopped(context.Background(), conn.ConnectionId, nil); err != nil {
 		t.Fatal(err)
 	}
-	if statusOf(p.TransportStarted(context.Background(), 99, padef.TransportTriggerTypeMotion, nil)) != contract.StatusNotFound || statusOf(p.TransportStopped(context.Background(), 99)) != contract.StatusNotFound {
+	if statusOf(p.TransportStarted(context.Background(), 99, padef.TransportTriggerTypeMotion, nil, nil)) != contract.StatusNotFound || statusOf(p.TransportStopped(context.Background(), 99, nil)) != contract.StatusNotFound {
 		t.Fatal("an unknown connection's event") // :1985-1990, :2022-2027
 	}
 	if len(log.events) != 2 {

@@ -136,7 +136,7 @@ func (fakePush) AllocatePushTransport(context.Context, uint16, datatype.FabricIn
 	return nil
 }
 func (fakePush) DeallocatePushTransport(context.Context, uint16) error { return nil }
-func (fakePush) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct) error {
+func (fakePush) ModifyPushTransport(context.Context, uint16, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 

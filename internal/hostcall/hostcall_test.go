@@ -72,3 +72,24 @@ func TestEnterIsIdempotentAndNilSafe(t *testing.T) {
 		t.Error("Enter(nil): want a context")
 	}
 }
+
+func TestTellLaterHandsTheTellingToTheCaller(t *testing.T) {
+	t.Parallel()
+	told := 0
+	tell := func() { told++ }
+	hostcall.Tell(context.Background(), tell)
+	hostcall.Tell(nil, tell) //nolint:staticcheck // a host's nil context
+	if told != 2 {
+		t.Fatalf("told %d times, want at once", told)
+	}
+	var held []func()
+	ctx := hostcall.TellLater(context.Background(), func(f func()) { held = append(held, f) })
+	hostcall.Tell(ctx, tell)
+	if told != 2 || len(held) != 1 {
+		t.Fatalf("told %d times, held %d", told, len(held))
+	}
+	hostcall.Tell(hostcall.Enter(ctx), tell) // a host call made with the ctx tells its own
+	if told != 3 {
+		t.Errorf("an entered context still defers")
+	}
+}

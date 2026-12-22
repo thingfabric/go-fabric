@@ -666,11 +666,13 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // attempt (CancelConnectWiFiNetwork, :929-936).
 //
 // The attempt follows the State changes from SelectNetwork on only
-// ([Driver.listen]). connectedhomeip removes a CurrentNetwork other than
-// "/" before it adds the new one (:861-877); here that network is kept
+// ([Driver.listen]). connectedhomeip removes every network before it adds
+// the new one and disables that one after a failed join
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
+// :1036-1067 at 043d5633); here the current network is kept
 // until the join has ended: a join that ends in Success removes it then,
 // and a join that does not removes the network it added
-// ([Driver.removeAdded]; connectedhomeip keeps it) and selects the kept
+// ([Driver.removeAdded]) and selects the kept
 // one again ([Driver.restore]), so a failed join leaves wpa_supplicant on
 // the network it was on (review II, R2-P3-net-01). The network's
 // arguments are [networkArgs]'s. The committed network is not saved into
@@ -1181,6 +1183,11 @@ const rawPSKHexLength = 64
 //     passphrase. Every other credential goes as a string; one that is not
 //     valid UTF-8 or holds a NUL cannot be a D-Bus string and is refused.
 //
+// A network with a credential carries ieee80211w 1, management frame
+// protection when the access point has it
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1017 at
+// 043d5633).
+//
 // Empty credentials join an open network: key_mgmt "NONE" without a psk
 // (connectedhomeip sends psk "" with "SAE WPA-PSK").
 func networkArgs(ssid, credentials []byte) (args map[string]dbus.Variant, refusal string) {
@@ -1190,14 +1197,15 @@ func networkArgs(ssid, credentials []byte) (args map[string]dbus.Variant, refusa
 	} else {
 		args["ssid"] = dbus.MakeVariant(bytes.Clone(ssid))
 	}
-	switch {
-	case len(credentials) == 0:
+	if len(credentials) == 0 {
 		args["key_mgmt"] = dbus.MakeVariant("NONE")
 		return args, ""
-	case len(credentials) == rawPSKHexLength:
+	}
+	args["key_mgmt"] = dbus.MakeVariant("SAE WPA-PSK")
+	args["ieee80211w"] = dbus.MakeVariant(int32(1))
+	if len(credentials) == rawPSKHexLength {
 		if psk, err := hex.DecodeString(string(credentials)); err == nil {
 			args["psk"] = dbus.MakeVariant(psk)
-			args["key_mgmt"] = dbus.MakeVariant("SAE WPA-PSK")
 			return args, ""
 		}
 	}
@@ -1205,7 +1213,6 @@ func networkArgs(ssid, credentials []byte) (args map[string]dbus.Variant, refusa
 		return nil, "the credential is not valid UTF-8 or holds a NUL; wpa_supplicant's D-Bus AddNetwork takes a passphrase as a string"
 	}
 	args["psk"] = dbus.MakeVariant(string(credentials))
-	args["key_mgmt"] = dbus.MakeVariant("SAE WPA-PSK")
 	return args, ""
 }
 
