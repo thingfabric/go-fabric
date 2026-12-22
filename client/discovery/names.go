@@ -886,6 +886,9 @@ func (n *Names) expireDue() {
 	}
 }
 
+// jitter draws a number in [0, 1).
+func (n *Names) jitter() float64 { return float64(n.random()) / (1 << 32) }
+
 // shutdown ends the cache: every discovery, every timer and the work the
 // cache started itself, and what has not been handed out is dropped. The
 // channel it returns, when not nil, is closed once the output being handed

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -102,7 +103,7 @@ func (b *browse) start() {
 	b.ptrObs = &nameObserver{fn: func(Changes) { b.follow() }}
 	b.ptr.on(b.ptrObs)
 	b.follow()
-	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, nil)
+	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
 }
 
 // follow opens a view of every instance the type's PTR records name and

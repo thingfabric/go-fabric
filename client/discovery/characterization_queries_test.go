@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -178,7 +179,7 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
 		t := l.t
-		discover := func(ctx context.Context, r *discovery.Retries, types ...mdns.DNSType) func() error {
+		discover := func(ctx context.Context, r clock.RetrySchedule, types ...mdns.DNSType) func() error {
 			wait := background(func() error {
 				return l.names.Solicitor().Discover(ctx, discovery.Discovery{Solicitation: ask(l.names, chInstA, types...), Retries: r})
 			})
@@ -187,10 +188,10 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 		}
 		ctx1, cancel1 := context.WithCancel(t.Context())
 		ctx2, cancel2 := context.WithCancel(t.Context())
-		wait1 := discover(ctx1, nil, mdns.DNSTypeSRV)
+		wait1 := discover(ctx1, clock.RetrySchedule{}, mdns.DNSTypeSRV)
 		wantPackets(t, "first caller", l.take(), []string{chInstA + " SRV"})
 		l.advance(500 * time.Millisecond)
-		wait2 := discover(ctx2, &discovery.Retries{InitialInterval: time.Millisecond}, mdns.DNSTypeTXT)
+		wait2 := discover(ctx2, clock.RetrySchedule{InitialInterval: time.Millisecond}, mdns.DNSTypeTXT)
 		wantPackets(t, "second caller", l.take())
 		cancel1()
 		if err := wait1(); err != nil {
@@ -208,7 +209,7 @@ func TestCharacterization_SharedDiscovery(t *testing.T) {
 		wantPackets(t, "after both left", l.take())
 
 		ctx3, cancel3 := context.WithCancel(t.Context())
-		wait3 := discover(ctx3, nil, mdns.DNSTypeTXT)
+		wait3 := discover(ctx3, clock.RetrySchedule{}, mdns.DNSTypeTXT)
 		l.advance(time.Second)
 		wantPackets(t, "a new caller", l.take(), []string{chInstA + " TXT"}, []string{chInstA + " TXT"})
 		cancel3()
@@ -244,7 +245,7 @@ func TestCharacterization_ScheduleRunsOut(t *testing.T) {
 		returned := time.Duration(-1)
 		wait := background(func() error {
 			err := l.names.Solicitor().Discover(t.Context(), discovery.Discovery{
-				Solicitation: ask(l.names, chInstA, mdns.DNSTypeSRV), Retries: &discovery.Retries{Timeout: 5 * time.Second},
+				Solicitation: ask(l.names, chInstA, mdns.DNSTypeSRV), Retries: clock.RetrySchedule{Timeout: 5 * time.Second},
 			})
 			returned = l.clk.Now().Sub(l.begin)
 			return err

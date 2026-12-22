@@ -94,8 +94,8 @@ type Responder struct {
 	observed  []ResponderEvent
 	// clock paces the broadcast schedule and the answer windows.
 	clock clockvar.Var
-	// random32, when set, replaces the schedule's jitter source (tests).
-	random32 func() uint32
+	// random, when set, replaces the schedule's jitter source (tests).
+	random func() float64
 	// policy, when set, replaces the process's host-name policy (tests);
 	// nil is defaultHostPolicy.
 	policy *hostNamePolicy

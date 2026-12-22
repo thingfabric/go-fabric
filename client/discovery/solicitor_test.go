@@ -13,6 +13,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -124,7 +125,7 @@ func TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache(t *testing.T) {
 	go func() {
 		done <- s.Discover(t.Context(), Discovery{
 			Solicitation: Solicitation{Name: n.Get(instQ), RecordTypes: []mdns.DNSType{mdns.DNSTypeTXT}},
-			Retries:      &Retries{MaximumCount: 2},
+			Retries:      fabricclock.RetrySchedule{MaximumCount: 2},
 		})
 	}()
 	waitFor(t, func() bool { return len(conn.queries(t)) == 1 })

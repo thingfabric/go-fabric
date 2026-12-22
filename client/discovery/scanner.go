@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -633,7 +634,7 @@ func (s *Scanner) startDiscovery(id Identifier) func() {
 	for _, qname := range qnames {
 		cancel, _ := s.names.solicitor.discover(
 			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{mdns.DNSTypePTR}},
-			&Retries{MaximumInterval: CommissioningRetryInterval},
+			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
 		)
 		cancels = append(cancels, cancel)
 	}
@@ -812,7 +813,7 @@ func (s *Scanner) followPointers(nm *Name) {
 		target.on(s.speculativeObserver)
 		cancel, _ := s.names.solicitor.discover(
 			&solicitation{name: target, types: types},
-			&Retries{MaximumInterval: CommissioningRetryInterval},
+			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
 		)
 		s.speculative.set(key, &speculativeTarget{cancel: cancel, createdAt: s.names.clock.Now()})
 	}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -288,11 +289,11 @@ func TestParityDiscovery_ServiceAddressShape(t *testing.T) {
 	}
 }
 
-func intervals(cfg Retries, random uint32, n int) []time.Duration {
-	s := newRetrySchedule(cfg, func() uint32 { return random })
+func intervals(cfg fabricclock.RetrySchedule, random uint32, n int) []time.Duration {
+	s := cfg.Intervals(func() float64 { return float64(random) / (1 << 32) })
 	var out []time.Duration
 	for range n {
-		d, ok := s.next()
+		d, ok := s.Next()
 		if !ok {
 			break
 		}
@@ -321,17 +322,17 @@ func TestParityDiscovery_RetrySchedule(t *testing.T) {
 	if got := intervals(DefaultRetries, ^uint32(0), 3); !slicesEqual(got, []time.Duration{1199 * time.Millisecond, 2399 * time.Millisecond, 4799 * time.Millisecond}) {
 		t.Errorf("full jitter = %v", got)
 	}
-	capped := DefaultRetries.merge(&Retries{MaximumInterval: 30 * s})
+	capped := fabricclock.RetrySchedule{MaximumInterval: 30 * s}.WithDefaults(DefaultRetries)
 	if got := intervals(capped, ^uint32(0), 6); !slicesEqual(got, []time.Duration{1199 * time.Millisecond, 2399 * time.Millisecond, 4799 * time.Millisecond, 9599 * time.Millisecond, 19199 * time.Millisecond, 30 * s}) {
 		t.Errorf("30 s cap = %v", got)
 	}
-	if got := intervals(Retries{Timeout: 2500 * time.Millisecond}, 0, 5); !slicesEqual(got, []time.Duration{s, 1500 * time.Millisecond}) {
+	if got := intervals(fabricclock.RetrySchedule{Timeout: 2500 * time.Millisecond}, 0, 5); !slicesEqual(got, []time.Duration{s, 1500 * time.Millisecond}) {
 		t.Errorf("timeout = %v", got)
 	}
-	if got := intervals(Retries{InitialInterval: 3 * s, BackoffFactor: 3, MaximumCount: 2}, 0, 5); !slicesEqual(got, []time.Duration{3 * s, 9 * s}) {
+	if got := intervals(fabricclock.RetrySchedule{InitialInterval: 3 * s, BackoffFactor: 3, MaximumCount: 2}, 0, 5); !slicesEqual(got, []time.Duration{3 * s, 9 * s}) {
 		t.Errorf("count = %v", got)
 	}
-	if got := DefaultRetries.merge(&Retries{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, JitterFactor: 0.5}); got != (Retries{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}) {
+	if got := (fabricclock.RetrySchedule{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, JitterFactor: 0.5}).WithDefaults(DefaultRetries); got != (fabricclock.RetrySchedule{Timeout: s, MaximumCount: 1, InitialInterval: 2 * s, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}) {
 		t.Errorf("merge = %+v", got)
 	}
 

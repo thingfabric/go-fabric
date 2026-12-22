@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	fabricclock "thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -176,7 +177,7 @@ func (s *Service) startResolution() *resolution {
 		name:       s.name,
 		types:      []mdns.DNSType{mdns.DNSTypeSRV, mdns.DNSTypeTXT},
 		associated: &associated{own: r.hosts.snapshotKeys},
-	}, nil)
+	}, fabricclock.RetrySchedule{})
 	return r
 }
 
@@ -290,6 +291,6 @@ func (r *resolution) ask() {
 		}
 		r.asking[host], _ = r.s.names.solicitor.discover(&solicitation{
 			name: host, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA},
-		}, nil)
+		}, fabricclock.RetrySchedule{})
 	}
 }
