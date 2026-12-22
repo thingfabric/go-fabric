@@ -402,7 +402,7 @@ func nocCATs(noc []byte) []uint32 {
 	if err != nil {
 		return nil
 	}
-	return c.Subject.CASEAuthTags
+	return c.Subject.CASEAuthTags()
 }
 
 // hasCATIdentifier is CATValues::ContainsIdentifier (CASEAuthTag.h:158-169).

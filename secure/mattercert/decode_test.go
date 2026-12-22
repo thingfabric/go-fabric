@@ -254,14 +254,14 @@ func TestDecode_ValidNOCSubjectFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode valid NOC: %v", err)
 	}
-	if cert.Subject.MatterNodeID != 0xDEAD {
-		t.Errorf("MatterNodeID = %X, want DEAD", cert.Subject.MatterNodeID)
+	if cert.Subject.NodeID() != 0xDEAD {
+		t.Errorf("MatterNodeID = %X, want DEAD", cert.Subject.NodeID())
 	}
-	if !cert.Subject.HasFabricID {
+	if !cert.Subject.Has(DNFabricID) {
 		t.Error("HasFabricID should be true for NOC")
 	}
-	if cert.Subject.MatterFabricID != 0xBEEF {
-		t.Errorf("MatterFabricID = %X, want BEEF", cert.Subject.MatterFabricID)
+	if cert.Subject.FabricID() != 0xBEEF {
+		t.Errorf("MatterFabricID = %X, want BEEF", cert.Subject.FabricID())
 	}
 	if !cert.IsNOC() {
 		t.Error("IsNOC should be true")
@@ -318,7 +318,7 @@ func TestDecode_IsRoot(t *testing.T) {
 	if cert.IsNOC() {
 		t.Error("IsNOC should be false for root cert")
 	}
-	if !cert.Subject.HasRCACID {
+	if !cert.Subject.Has(DNRCACID) {
 		t.Error("HasRCACID should be true")
 	}
 }

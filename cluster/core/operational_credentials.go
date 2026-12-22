@@ -2327,9 +2327,9 @@ func verifyAddNOCCert(req addNOCRequest, pendingKey, root, rootDER []byte, exist
 	if _, verr := verifier.Verify(req.NOCValue, req.ICACValue); verr != nil {
 		return addNOCValidated{}, nocVerificationFailure(verr), nil
 	}
-	if fabricInstalled(existing, noc.Subject.MatterFabricID, root) {
+	if fabricInstalled(existing, noc.Subject.FabricID(), root) {
 		return addNOCValidated{}, refuseNOC(opcredsdef.NodeOperationalCertStatusFabricConflict,
-			fmt.Sprintf("fabric 0x%016X already commissioned under this root", noc.Subject.MatterFabricID)), nil
+			fmt.Sprintf("fabric 0x%016X already commissioned under this root", noc.Subject.FabricID())), nil
 	}
 	return addNOCValidated{noc: noc, root: root, rootDER: rootDER}, nil, nil
 }
@@ -2352,8 +2352,8 @@ type addNOCStaged struct {
 func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequest, v addNOCValidated) (addNOCStaged, *opcredsdef.NocResponse) {
 	noc, root, rootDER := v.noc, v.root, v.rootDER
 	rec := store.FabricRecord{
-		FabricID:      noc.Subject.MatterFabricID,
-		NodeID:        noc.Subject.MatterNodeID,
+		FabricID:      noc.Subject.FabricID(),
+		NodeID:        noc.Subject.NodeID(),
 		RootPublicKey: append([]byte(nil), root...),
 		RootCert:      append([]byte(nil), rootDER...),
 		VendorID:      req.AdminVendorID,
@@ -2363,8 +2363,8 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 		Label: o.initialFabricLabel,
 	}
 	o.logger().DebugContext(ctx, "matter.opcreds.addnoc.params",
-		slog.String("noc_subject_fabric_id", fmt.Sprintf("0x%016X", noc.Subject.MatterFabricID)),
-		slog.String("noc_subject_node_id", fmt.Sprintf("0x%016X", noc.Subject.MatterNodeID)),
+		slog.String("noc_subject_fabric_id", fmt.Sprintf("0x%016X", noc.Subject.FabricID())),
+		slog.String("noc_subject_node_id", fmt.Sprintf("0x%016X", noc.Subject.NodeID())),
 		slog.String("admin_vendor_id", fmt.Sprintf("0x%04X", req.AdminVendorID)),
 		slog.String("case_admin_subject", fmt.Sprintf("0x%016X", req.CaseAdminSubject)),
 		slog.Int("ipk_len", len(req.IPKValue)),
@@ -2648,7 +2648,7 @@ func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab 
 	if _, verr := verifier.Verify(nocValue, icacValue); verr != nil {
 		return nil, nocVerificationFailure(verr)
 	}
-	if noc.Subject.MatterFabricID != fab.FabricID {
+	if noc.Subject.FabricID() != fab.FabricID {
 		return nil, refuseNOC(opcredsdef.NodeOperationalCertStatusInvalidNoc, "NOC FabricID does not match fabric")
 	}
 	return noc, nil
@@ -2773,7 +2773,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 		NOC:        append([]byte(nil), req.NOCValue...),
 		ICAC:       append([]byte(nil), req.ICACValue...),
 		PrivateKey: o.storedKey(),
-		NodeID:     noc.Subject.MatterNodeID,
+		NodeID:     noc.Subject.NodeID(),
 	}); err != nil {
 		return *o.failNOC(ctx, opcredsdef.NodeOperationalCertStatusInvalidNoc, "the fabric's credentials could not be stored", err), nil
 	}
@@ -2791,7 +2791,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// Fabric.ts:611-614, :645 (nodeId lifted from the new NOC) +
 	// DeviceAdvertiser.ts:80-107 at effbe2151 (close the fabric's
 	// advertisement when nodeId changed, then re-advertise).
-	if noc.Subject.MatterNodeID != fab.NodeID {
+	if noc.Subject.NodeID() != fab.NodeID {
 		o.mu.RLock()
 		withdraw := o.onFabricWithdraw
 		o.mu.RUnlock()

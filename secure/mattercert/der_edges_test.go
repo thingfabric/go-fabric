@@ -430,7 +430,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if _, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0000"))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "invalid CASE Authenticated Tag") {
 		t.Fatalf("derDN(CAT version 0) = %v, want the invalid-CAT refusal", err)
 	}
-	if cat, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0001"))); err != nil || !slices.Equal(cat.CASEAuthTags, []uint32{0xABCD0001}) {
+	if cat, err := derDN(name(attr(oidMatterCASEAuthTag, asn1.TagUTF8String, "ABCD0001"))); err != nil || !slices.Equal(cat.CASEAuthTags(), []uint32{0xABCD0001}) {
 		t.Fatalf("derDN(CAT ABCD0001) = %+v, %v", cat, err)
 	}
 	if _, err := derDN(asn1.RawValue{Bytes: []byte{0xff}}); err == nil || !strings.Contains(err.Error(), "invalid subject/issuer structure") {
@@ -448,11 +448,11 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derDN: %v", err)
 	}
-	if want := []uint8{dnTagStandardLast, dnTagPrintableFirst}; !slices.Equal(dn.Order, want) {
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{16, 129}; !slices.Equal(tagsOf(dn), want) {
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
-	if len(dn.Attributes) != 2 || dn.Attributes[0].Value != "example" || dn.Attributes[1].Value != "cn" {
-		t.Fatalf("Attributes = %+v", dn.Attributes)
+	if got := textsOf(dn); !slices.Equal(got, []string{"example", "cn"}) {
+		t.Fatalf("attributes = %v", got)
 	}
 	// A repeated single-valued Matter attribute is refused in DER as in
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
@@ -479,22 +479,19 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derDN(repeated standard attributes): %v", err)
 	}
-	if want := []uint8{1, 8, dnTagMatterNodeID, dnTagStandardLast, 8, dnTagMatterFabricID, 1, dnTagStandardLast}; !slices.Equal(dn.Order, want) { // commonName 1, organizationalUnitName 8
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{1, 8, DNNodeID, 16, 8, DNFabricID, 1, 16}; !slices.Equal(tagsOf(dn), want) { // commonName 1, organizationalUnitName 8
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
 	// matter-firmware-signing-id is read from DER and counts as an RDN
 	// (asn.ts:98-99; OperationalCertificateVerifyTest.ts:864-879 at effbe2151).
 	fw, err := derDN(name(attr(oidMatterNodeID, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFirmwareSigningID, asn1.TagUTF8String, "FFFFFFFFFFFFFFFF")))
-	if err != nil || !fw.HasFirmwareSigningID || fw.MatterFirmwareSigningID != 0xFFFF_FFFF_FFFF_FFFF || !slices.Equal(fw.Order, []uint8{dnTagMatterNodeID, dnTagMatterFirmwareSignID}) {
+	if err != nil || !fw.Has(DNFirmwareSigningID) || !slices.Equal(fw, DistinguishedName{{Tag: DNNodeID, ID: 1}, {Tag: DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
 		t.Fatalf("derDN(firmware signing id) = %+v, %v", fw, err)
 	}
-	if want := []uint8{1, 8, dnTagMatterNodeID, dnTagStandardLast, 8, dnTagMatterFabricID, 1, dnTagStandardLast}; !slices.Equal(dn.Order, want) {
-		t.Fatalf("Order = %v, want %v", dn.Order, want)
+	if want := []DNTag{1, 8, DNNodeID, 16, 8, DNFabricID, 1, 16}; !slices.Equal(tagsOf(dn), want) {
+		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
-	values := make([]string, 0, len(dn.Attributes))
-	for _, a := range dn.Attributes {
-		values = append(values, a.Value)
-	}
+	values := textsOf(dn)
 	if want := []string{"A", "Unit 1", "example", "Unit 2", "B", "com"}; !slices.Equal(values, want) {
 		t.Fatalf("Attributes = %v, want %v", values, want)
 	}
@@ -519,7 +516,7 @@ func TestEncodeDERRefusals(t *testing.T) {
 
 	huge := *base
 	huge.TBSDER = nil
-	huge.Subject = DistinguishedName{MatterRCACID: base.Subject.MatterRCACID, HasRCACID: true, Attributes: []DNAttribute{{Tag: dnTagStandardFirst + 2, Value: strings.Repeat("x", 600)}}, Order: []uint8{dnTagMatterRCACID, dnTagStandardFirst + 2}}
+	huge.Subject = DistinguishedName{{Tag: DNRCACID, ID: base.Subject.RCACID()}, {Tag: 3, Text: strings.Repeat("x", 600)}}
 	if _, err := EncodeDER(&huge); err == nil || !strings.Contains(err.Error(), "600 byte limit") {
 		t.Fatalf("EncodeDER(over 600 bytes) = %v", err)
 	}
@@ -538,9 +535,8 @@ func TestEncodeRefusesOrdersWithoutValues(t *testing.T) {
 		tweak func(c *Certificate)
 		want  string
 	}{
-		{"issuer CAT without value", func(c *Certificate) { c.Issuer.Order = append(slices.Clone(c.Issuer.Order), dnTagMatterCASEAuth) }, "issuer: "},
-		{"subject unknown tag", func(c *Certificate) { c.Subject.Order = []uint8{99} }, "unknown DN tag"},
-		{"subject attribute without value", func(c *Certificate) { c.Subject.Order, c.Subject.Attributes = []uint8{dnTagStandardFirst}, nil }, "DN attribute order entry without value"},
+		{"issuer CAT over 32 bits", func(c *Certificate) { c.Issuer = with(c.Issuer, DNCASEAuthTag, 1<<32) }, "issuer: "},
+		{"subject unknown tag", func(c *Certificate) { c.Subject = DistinguishedName{{Tag: 99}} }, "unknown DN tag"},
 		{"future extension without value", func(c *Certificate) { c.Extensions.Order = []uint8{extTagFutureExtension} }, "future-extension order entry without value"},
 		{"unknown extension tag", func(c *Certificate) { c.Extensions.Order = []uint8{99} }, "unknown extension tag"},
 	}
@@ -556,18 +552,19 @@ func TestEncodeRefusesOrdersWithoutValues(t *testing.T) {
 	}
 }
 
-// A DN or extension set built without an Order is written in the spec's
-// tag order: the Matter ids, the CATs, the standard attributes; the five
-// extensions, then the future ones.
+// A DN is written as it is listed; an extension set built without an Order in
+// the order of the tags, the five extensions, then the future ones.
 func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
 	t.Parallel()
 	c := *certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	c.TBSDER = nil
 	c.Subject = DistinguishedName{
-		MatterRCACID: 1, HasRCACID: true, MatterICACID: 2, HasICACID: true,
-		MatterNodeID: 3, HasNodeID: true, MatterFabricID: 4, HasFabricID: true,
-		CASEAuthTags: []uint32{0xabcd0001},
-		Attributes:   []DNAttribute{{Tag: dnTagStandardFirst + 2, Value: "cn"}},
+		{Tag: DNRCACID, ID: 1},
+		{Tag: 3, Text: "cn"},
+		{Tag: DNICACID, ID: 2},
+		{Tag: DNNodeID, ID: 3},
+		{Tag: DNCASEAuthTag, ID: 0xabcd0001},
+		{Tag: DNFabricID, ID: 4},
 	}
 	c.Extensions = CertificateExtensions{
 		HasBasicConstraints: true, BasicConstraintsIsCA: true,
@@ -585,8 +582,8 @@ func TestEncodeCanonicalOrderWithoutAnOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
-	if want := []uint8{dnTagMatterRCACID, dnTagMatterICACID, dnTagMatterNodeID, dnTagMatterFabricID, dnTagMatterCASEAuth, dnTagStandardFirst + 2}; !slices.Equal(back.Subject.Order, want) {
-		t.Fatalf("subject order = %v, want %v", back.Subject.Order, want)
+	if !slices.Equal(back.Subject, c.Subject) {
+		t.Fatalf("subject = %v, want %v", back.Subject, c.Subject)
 	}
 	if want := []uint8{extTagBasicConstraints, extTagKeyUsage, extTagExtendedKeyUsage, extTagSubjectKeyID, extTagAuthorityKeyID, extTagFutureExtension}; !slices.Equal(back.Extensions.Order, want) {
 		t.Fatalf("extension order = %v, want %v", back.Extensions.Order, want)
@@ -648,10 +645,10 @@ func TestValidateRCACRefusals(t *testing.T) {
 		want  string
 	}{
 		{"not a root", func(c *Certificate) { *c = *noc }, "not a Root CA"},
-		{"issuer id differs", func(c *Certificate) { c.Issuer.MatterRCACID++ }, "root must be self-signed"},
-		{"icac-id in the subject", func(c *Certificate) { c.Subject.HasICACID = true }, "matter-icac-id"},
-		{"fabric id 0 in the subject", func(c *Certificate) { c.Subject.HasFabricID, c.Subject.MatterFabricID = true, 0 }, "fabric id of 0"},
-		{"CATs in the subject", func(c *Certificate) { c.Subject.CASEAuthTags = []uint32{0x0001_0001} }, "CASE Authenticated Tags"},
+		{"issuer id differs", func(c *Certificate) { c.Issuer = with(c.Issuer, DNRCACID, c.Issuer.RCACID()+1) }, "root must be self-signed"},
+		{"icac-id in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNICACID, 0) }, "matter-icac-id"},
+		{"fabric id 0 in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNFabricID, 0) }, "fabric id of 0"},
+		{"CATs in the subject", func(c *Certificate) { c.Subject = with(c.Subject, DNCASEAuthTag, 0x0001_0001) }, "CASE Authenticated Tags"},
 		// SKID and AKID present and 20 bytes each: matter.js Rcac.ts:112-126
 		// and chip (CHIPCert.cpp:143-144, TLVReader.h:481, CHIPCert.h:50)
 		// share the refusal (R2-C2-par-0150, decision 523).

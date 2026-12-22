@@ -10,11 +10,7 @@ import (
 	"math"
 	"math/big"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
-
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // MaxOperationalCertDERBytes caps a Matter operational certificate in its
@@ -210,128 +206,12 @@ func derFirstOID(alg asn1.RawValue) (asn1.ObjectIdentifier, error) {
 	return oid, nil
 }
 
-// derDN reads an X.509 Name into the Matter DN — parseSubjectOrIssuer
-// (Certificate.ts:302-382 at effbe2151): each AttributeTypeAndValue of each RDN SET in
-// order; the Matter ids as hex strings (16 digits for the 64-bit ids, 8
-// for a CAT), the standard X.520 attributes under their TLV tags
-// (PrintableString as the tag + 128), an OID this module does not know
-// skipped.
-func derDN(name asn1.RawValue) (DistinguishedName, error) {
-	var dn DistinguishedName
-	rdns, err := derChildren(name.Bytes)
-	if err != nil {
-		return dn, fmt.Errorf("%w: invalid subject/issuer structure", ErrMalformed)
-	}
-	var seen []asn1.ObjectIdentifier
-	once := func(oid asn1.ObjectIdentifier) error {
-		for _, k := range seen {
-			if k.Equal(oid) {
-				return fmt.Errorf("%w: dn attribute %s repeated", ErrMalformed, oid)
-			}
-		}
-		seen = append(seen, oid)
-		return nil
-	}
-	for _, set := range rdns {
-		attrs, err := derChildren(set.Bytes)
-		if err != nil {
-			continue
-		}
-		for _, attr := range attrs {
-			kv, err := derChildren(attr.Bytes)
-			if err != nil || len(kv) != 2 || kv[0].Tag != asn1.TagOID {
-				continue
-			}
-			var oid asn1.ObjectIdentifier
-			if _, err := asn1.Unmarshal(kv[0].FullBytes, &oid); err != nil {
-				continue
-			}
-			value := string(kv[1].Bytes)
-			if handled, err := dn.derMatterAttribute(oid, value, once); err != nil {
-				return dn, err
-			} else if handled {
-				continue
-			}
-			tag, ok := standardDNTag(oid, kv[1].Tag)
-			if !ok {
-				continue
-			}
-			dn.Attributes = append(dn.Attributes, DNAttribute{Tag: tag, Value: value})
-			dn.Order = append(dn.Order, tag)
-		}
-	}
-	return dn, nil
-}
-
-// derMatterAttribute takes a Matter-specific DN attribute of a DER name
-// into dn: the 64-bit ids and a CAT as hex strings, each single-valued id
-// refused when it repeats (once). It reports false for an OID that is not
-// a Matter attribute.
-//
-// The hex is read as parseMatterRdnHex reads it (Certificate.ts:242-249 at
-// effbe2151): exactly 16 uppercase hex digits for a 64-bit id (:331-339,
-// octets 8), exactly 8 for a CAT (:354-358, octets 4), which must also be
-// a valid CASE Authenticated Tag (CaseAuthenticatedTag.isValid: a version
-// other than 0).
-func (dn *DistinguishedName) derMatterAttribute(oid asn1.ObjectIdentifier, value string, once func(asn1.ObjectIdentifier) error) (bool, error) {
-	id := func(bits int) (uint64, error) {
-		digits := bits / 4
-		if len(value) != digits || strings.IndexFunc(value, func(r rune) bool { return (r < '0' || r > '9') && (r < 'A' || r > 'F') }) >= 0 {
-			return 0, fmt.Errorf("%w: invalid matter id %q: expected exactly %d uppercase hexadecimal digits", ErrMalformed, value, digits)
-		}
-		return strconv.ParseUint(value, 16, bits)
-	}
-	var (
-		field func(uint64)
-		has   *bool
-		tag   uint8
-	)
-	switch {
-	case oid.Equal(oidMatterVVSID):
-		field, has, tag = func(v uint64) { dn.MatterVVSID = v }, &dn.HasVVSID, dnTagMatterVVSID
-	case oid.Equal(oidMatterFirmwareSigningID):
-		field, has, tag = func(v uint64) { dn.MatterFirmwareSigningID = v }, &dn.HasFirmwareSigningID, dnTagMatterFirmwareSignID
-	case oid.Equal(oidMatterNodeID):
-		field, has, tag = func(v uint64) { dn.MatterNodeID = datatype.NodeID(v) }, &dn.HasNodeID, dnTagMatterNodeID
-	case oid.Equal(oidMatterICACID):
-		field, has, tag = func(v uint64) { dn.MatterICACID = v }, &dn.HasICACID, dnTagMatterICACID
-	case oid.Equal(oidMatterRCACID):
-		field, has, tag = func(v uint64) { dn.MatterRCACID = v }, &dn.HasRCACID, dnTagMatterRCACID
-	case oid.Equal(oidMatterFabricID):
-		field, has, tag = func(v uint64) { dn.MatterFabricID = datatype.FabricID(v) }, &dn.HasFabricID, dnTagMatterFabricID
-	case oid.Equal(oidMatterCASEAuthTag):
-		v, err := id(32)
-		if err != nil {
-			return true, err
-		}
-		if v&0xFFFF == 0 {
-			return true, fmt.Errorf("%w: invalid CASE Authenticated Tag %q", ErrMalformed, value)
-		}
-		dn.CASEAuthTags = append(dn.CASEAuthTags, uint32(v)) //nolint:gosec // id(32) parsed it with bitSize 32
-		dn.Order = append(dn.Order, dnTagMatterCASEAuth)
-		return true, nil
-	default:
-		return false, nil
-	}
-	if err := once(oid); err != nil {
-		return true, err
-	}
-	v, err := id(64)
-	if err != nil {
-		return true, err
-	}
-	field(v)
-	*has = true
-	dn.Order = append(dn.Order, tag)
-	return true, nil
-}
-
 // standardDNTag is the DN TLV tag of a standard X.520 attribute OID with
 // the ASN.1 string tag its value carries — the inverse of
 // [standardDNAttribute].
-func standardDNTag(oid asn1.ObjectIdentifier, asn1Tag int) (uint8, bool) {
+func standardDNTag(oid asn1.ObjectIdentifier, asn1Tag int) (DNTag, bool) {
 	if oid.Equal(oidDomainComponent) {
-		return dnTagStandardLast, true
+		return dnStandardLast, true
 	}
 	if len(oid) != 4 || oid[0] != 2 || oid[1] != 5 || oid[2] != 4 {
 		return 0, false
@@ -340,9 +220,9 @@ func standardDNTag(oid asn1.ObjectIdentifier, asn1Tag int) (uint8, bool) {
 		if oid[3] != n {
 			continue
 		}
-		tag := dnTagStandardFirst + uint8(i)
+		tag := dnStandardFirst + DNTag(i)
 		if asn1Tag == asn1.TagPrintableString {
-			return tag + (dnTagPrintableFirst - dnTagStandardFirst), true
+			return tag + (dnPrintableFirst - dnStandardFirst), true
 		}
 		return tag, true
 	}

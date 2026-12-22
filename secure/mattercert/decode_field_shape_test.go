@@ -23,13 +23,13 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 	def := map[string]func(e *tlv.Encoder){
 		"serial":   func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(tagSerialNumber), []byte{0x01}) },
 		"sigAlgo":  func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagSignatureAlgorithm), SigAlgoECDSAWithSHA256) },
-		"issuer20": func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(dnTagMatterRCACID), 1) },
+		"issuer20": func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(uint8(DNRCACID)), 1) },
 		"notBefore": func(e *tlv.Encoder) {
 			e.PutUint(tlv.ContextTag(tagNotBefore), 1)
 		},
 		"notAfter":   func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagNotAfter), 2) },
-		"subject17":  func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(dnTagMatterNodeID), 0x1234) },
-		"subject21":  func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(dnTagMatterFabricID), 1) },
+		"subject17":  func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(uint8(DNNodeID)), 0x1234) },
+		"subject21":  func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(uint8(DNFabricID)), 1) },
 		"subject+":   func(*tlv.Encoder) {},
 		"pubAlgo":    func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagPublicKeyAlgorithm), PubKeyAlgoEC) },
 		"curve":      func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagEllipticCurveID), CurvePrime256v1) },
@@ -130,12 +130,12 @@ func TestDecodeRefusesAFieldOfAnotherTypeOrWidth(t *testing.T) {
 		"public-key algorithm above 8 bits":   {"pubAlgo": put(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagPublicKeyAlgorithm), 0x100|PubKeyAlgoEC) })},
 		"curve as an octet string":            {"curve": put(func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(tagEllipticCurveID), []byte{byte(CurvePrime256v1)}) })},
 		"public key as UTF-8":                 {"pub": utf8(tagEllipticCurvePub)},
-		"issuer RCAC id as UTF-8":             {"issuer20": utf8(dnTagMatterRCACID)},
-		"subject node id as UTF-8":            {"subject17": utf8(dnTagMatterNodeID)},
-		"subject node id as a signed integer": {"subject17": put(func(e *tlv.Encoder) { e.PutInt(tlv.ContextTag(dnTagMatterNodeID), 0x1234) })},
-		"subject fabric id as UTF-8":          {"subject21": utf8(dnTagMatterFabricID)},
-		"CAT above 32 bits":                   {"subject+": put(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(dnTagMatterCASEAuth), 0x1_0001_0001) })},
-		"CAT as UTF-8":                        {"subject+": utf8(dnTagMatterCASEAuth)},
+		"issuer RCAC id as UTF-8":             {"issuer20": utf8(uint8(DNRCACID))},
+		"subject node id as UTF-8":            {"subject17": utf8(uint8(DNNodeID))},
+		"subject node id as a signed integer": {"subject17": put(func(e *tlv.Encoder) { e.PutInt(tlv.ContextTag(uint8(DNNodeID)), 0x1234) })},
+		"subject fabric id as UTF-8":          {"subject21": utf8(uint8(DNFabricID))},
+		"CAT above 32 bits":                   {"subject+": put(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(uint8(DNCASEAuthTag)), 0x1_0001_0001) })},
+		"CAT as UTF-8":                        {"subject+": utf8(uint8(DNCASEAuthTag))},
 		"extensions as a structure": {"extensions": put(func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(tagExtensions))
 			_ = e.EndContainer()
@@ -238,7 +238,7 @@ func TestDecodeTakesWellFormedOptionalExtensions(t *testing.T) {
 	raw := shapeCert(t, map[string]func(e *tlv.Encoder){
 		"sigAlgo": func(e *tlv.Encoder) { e.PutUintWidth(tlv.ContextTag(tagSignatureAlgorithm), SigAlgoECDSAWithSHA256, 4) },
 		"subject+": func(e *tlv.Encoder) {
-			e.PutUint(tlv.ContextTag(dnTagMatterCASEAuth), 0xFFFF_0001)
+			e.PutUint(tlv.ContextTag(uint8(DNCASEAuthTag)), 0xFFFF_0001)
 		},
 		"ext+": func(e *tlv.Encoder) {
 			e.StartArray(tlv.ContextTag(extTagExtendedKeyUsage))
@@ -256,7 +256,7 @@ func TestDecodeTakesWellFormedOptionalExtensions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
-	if got := c.Subject.CASEAuthTags; len(got) != 1 || got[0] != 0xFFFF_0001 {
+	if got := c.Subject.CASEAuthTags(); len(got) != 1 || got[0] != 0xFFFF_0001 {
 		t.Errorf("CASEAuthTags = %#x, want [0xffff0001]", got)
 	}
 	if got := len(c.Extensions.FutureExtensions); got != 2 {

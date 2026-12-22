@@ -76,8 +76,8 @@ func vvscSignedBy(t *testing.T, key, issuer *ecdsa.PrivateKey, keyUsage uint16) 
 		SerialNumber: []byte{0x01}, SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
 		// The DN orders set, as a decoded certificate carries them: the
 		// TBS DER of a hand-built DN without one omits matter-vvs-id.
-		Issuer:    mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true, Order: []uint8{20}},
-		Subject:   mattercert.DistinguishedName{MatterVVSID: 3, HasVVSID: true, Order: []uint8{23}},
+		Issuer:    mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
+		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 3}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pub,
 		Extensions: mattercert.CertificateExtensions{
@@ -105,8 +105,8 @@ func anchorCert(t *testing.T, key *ecdsa.PrivateKey) []byte {
 	t.Helper()
 	raw, err := mattercert.Encode(&mattercert.Certificate{
 		SerialNumber: []byte{0x02}, SignatureAlgorithm: mattercert.SigAlgoECDSAWithSHA256,
-		Issuer:    mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true},
-		Subject:   mattercert.DistinguishedName{MatterRCACID: 1, HasRCACID: true},
+		Issuer:    mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
+		Subject:   mattercert.DistinguishedName{{Tag: mattercert.DNRCACID, ID: 1}},
 		NotBefore: 1, NotAfter: 0x7FFF_FFFF,
 		PublicKeyAlgorithm: mattercert.PubKeyAlgoEC, EllipticCurveID: mattercert.CurvePrime256v1, PublicKey: pubOf(t, key),
 		Extensions: mattercert.CertificateExtensions{
@@ -140,10 +140,10 @@ func redo(t *testing.T, raw []byte, mutate func(c *mattercert.Certificate)) []by
 	return out
 }
 
-func repeated(tag uint8) func(c *mattercert.Certificate) {
+func repeated(tag mattercert.DNTag) func(c *mattercert.Certificate) {
 	return func(c *mattercert.Certificate) {
-		i := slices.Index(c.Subject.Order, tag)
-		c.Subject.Order = slices.Insert(c.Subject.Order, i+1, tag)
+		i := slices.IndexFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == tag })
+		c.Subject = slices.Insert(c.Subject, i+1, c.Subject[i])
 	}
 }
 
@@ -222,8 +222,7 @@ func TestVendorIdVerificationParity(t *testing.T) {
 		f := newJFFabric(t)
 		info := f.info()
 		info.AdminNOC = redo(t, f.noc, func(c *mattercert.Certificate) {
-			c.Subject.HasFabricID, c.Subject.MatterFabricID = false, 0
-			c.Subject.Order = slices.DeleteFunc(c.Subject.Order, func(tag uint8) bool { return tag == 21 })
+			c.Subject = slices.DeleteFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == mattercert.DNFabricID })
 		})
 		if err := verify(t, f, info, anchor(f.rcac, nil)); err == nil {
 			t.Fatal("a NOC without a matter-fabric-id verified")

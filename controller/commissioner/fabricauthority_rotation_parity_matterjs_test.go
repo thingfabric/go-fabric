@@ -50,7 +50,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal("the key pair was not rotated")
 		}
 		s := faNOCSubject(t, rotated)
-		if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, []uint32{0x00010001}) {
+		if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), []uint32{0x00010001}) {
 			t.Fatalf("NOC subject %+v", s)
 		}
 		if rotated.FabricIndex != initial.FabricIndex || rotated.RootNodeID != initial.RootNodeID || !bytes.Equal(rotated.IPK, initial.IPK) {
@@ -147,7 +147,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := faNOCSubject(t, rotated)
-			if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, row.cats) {
+			if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), row.cats) {
 				t.Fatalf("NOC subject %+v, want CATs %v", s, row.cats)
 			}
 		})

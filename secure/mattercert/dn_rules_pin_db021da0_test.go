@@ -8,6 +8,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -59,7 +60,7 @@ func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !c.Subject.HasVVSID || c.Subject.MatterVVSID != 0x77 || len(c.Subject.Order) != 1 || c.Subject.Order[0] != 23 {
+		if !slices.Equal(c.Subject, mattercert.DistinguishedName{{Tag: mattercert.DNVVSID, ID: 0x77}}) {
 			t.Fatalf("subject = %+v", c.Subject)
 		}
 	})
@@ -72,7 +73,7 @@ func TestDecodeDNRulesPinDB021da0(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !c.Subject.HasFirmwareSigningID || c.Subject.MatterFirmwareSigningID != 0xFFFF_FFFF_FFFF_FFFF || len(c.Subject.Order) != 2 || c.Subject.Order[1] != 18 {
+		if !slices.Equal(c.Subject, mattercert.DistinguishedName{{Tag: mattercert.DNNodeID, ID: 1}, {Tag: mattercert.DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
 			t.Fatalf("subject = %+v", c.Subject)
 		}
 	})

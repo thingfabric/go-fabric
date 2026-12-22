@@ -141,7 +141,7 @@ func TestStoredNOCWithNonCanonicalSerialIsReplaced(t *testing.T) {
 			t.Fatalf("DefaultFabric: %v", err)
 		}
 		assertCanonicalNOC(t, authority, mem, f, legacy, nocKey(t, legacy))
-		if s := faNOCSubject(t, f); s.MatterFabricID != testFabricID || s.MatterNodeID != controllerNodeID || len(s.CASEAuthTags) != 1 || s.CASEAuthTags[0] != 0x00010001 {
+		if s := faNOCSubject(t, f); s.FabricID() != testFabricID || s.NodeID() != controllerNodeID || len(s.CASEAuthTags()) != 1 || s.CASEAuthTags()[0] != 0x00010001 {
 			t.Fatalf("NOC subject %+v", s)
 		}
 	})
