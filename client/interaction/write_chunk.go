@@ -143,7 +143,7 @@ func fitsOneWrite(req im.WriteRequest, maxPayload int, how im.RequestEncoding) (
 		if !req.TimedRequest {
 			kind = "sent with suppressResponse"
 		}
-		return false, fmt.Errorf("%w: a write of %d bytes with statuses of up to %d bytes exceeds the maximum message size of %d bytes and cannot be chunked because it is %s",
+		return false, fmt.Errorf("%w: a request of %d bytes, its statuses up to %d, a message holds %d; one that is %s takes a single message",
 			ErrRequestTooLarge, encodedSize, statusesSize, maxPayload, kind)
 	}
 	return false, nil
@@ -188,7 +188,7 @@ func (c *writeChunker) add(w im.AttributeWrite) error {
 		c.flush()
 	}
 	if size > c.available {
-		return fmt.Errorf("%w: write data for endpoint %d cluster 0x%04X attribute 0x%04X has %d bytes and does not fit a single message of %d bytes",
+		return fmt.Errorf("%w: endpoint %d cluster 0x%04X attribute 0x%04X: the value takes %d bytes, a message holds %d",
 			ErrRequestTooLarge, w.Path.Endpoint, w.Path.Cluster, w.Path.Attribute, size, c.maxPayload)
 	}
 	c.current = append(c.current, w)
@@ -206,7 +206,7 @@ func (c *writeChunker) write(w im.AttributeWrite) error {
 		return c.add(w)
 	}
 	if !w.Path.HasEndpoint {
-		return fmt.Errorf("%w: a write of the list at a wildcard path does not fit a single message and cannot be chunked, because list ADDs need a concrete path", ErrRequestTooLarge)
+		return fmt.Errorf("%w: a list for every endpoint has to fit one message, entries are added at a named endpoint only", ErrRequestTooLarge)
 	}
 	replaceAll := func(count int) im.AttributeWrite {
 		r := w

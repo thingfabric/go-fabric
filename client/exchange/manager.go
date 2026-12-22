@@ -966,7 +966,7 @@ func (m *Manager) Initiate(s *Session, protocol uint16, opts Options) (*Exchange
 	}
 	if !free {
 		m.mu.Unlock()
-		return nil, errors.New("exchange: every exchange id is in use on the session")
+		return nil, errors.New("exchange: no exchange id is left on the session")
 	}
 	x := newExchange(m, s, id, protocol, true, opts)
 	m.exchanges[exchangeKey{s, x.index}] = x

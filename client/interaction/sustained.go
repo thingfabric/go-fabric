@@ -150,7 +150,7 @@ func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(
 		return nil
 	}
 	if err := st.changed(ctx, number); err != nil {
-		st.logLocalFailure("handling the event number of a report", err)
+		st.logLocalFailure("telling the highest event number", err)
 	}
 	return nil
 }

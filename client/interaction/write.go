@@ -321,7 +321,7 @@ func formulateWrite(writes []WriteRequest, opts WriteOptions) (im.WriteRequest, 
 			req.TimedRequest = true
 		}
 		if w.DataVersion != nil && !w.Path.HasEndpoint {
-			return im.WriteRequest{}, fmt.Errorf("%w: a write with a DataVersion must target a concrete endpoint", ErrMalformedRequest)
+			return im.WriteRequest{}, fmt.Errorf("%w: a DataVersion needs a path that names its endpoint", ErrMalformedRequest)
 		}
 		if w.Value == nil {
 			return im.WriteRequest{}, fmt.Errorf("%w: a write without a value", ErrMalformedRequest)

@@ -199,7 +199,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 			s := newScripted(t)
 			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
 			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
-			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "must target a concrete endpoint") {
+			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "a DataVersion needs a path that names its endpoint") {
 				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:235-246
 			}
 		})

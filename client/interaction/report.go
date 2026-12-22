@@ -274,7 +274,7 @@ func resolvePath(entry *im.AttributeReport, last *resolvedPath) (resolvedPath, e
 	p := &entry.Path
 	if entry.TagCompression {
 		if last == nil {
-			return resolvedPath{}, fmt.Errorf("%w: tag compression enabled, but no previous path", errMalformedEntry)
+			return resolvedPath{}, fmt.Errorf("%w: a compressed path follows none it could complete", errMalformedEntry)
 		}
 		if !p.HasNode && last.path.HasNode {
 			p.Node, p.HasNode = last.path.Node, true
@@ -289,7 +289,7 @@ func resolvePath(entry *im.AttributeReport, last *resolvedPath) (resolvedPath, e
 			p.Attribute, p.HasAttribute = last.path.Attribute, true
 		}
 	} else if !p.HasEndpoint || !p.HasCluster || !p.HasAttribute {
-		return resolvedPath{}, fmt.Errorf("%w: tag compression disabled, but path is incomplete", errMalformedEntry)
+		return resolvedPath{}, fmt.Errorf("%w: an uncompressed path lacks its endpoint, cluster or attribute", errMalformedEntry)
 	}
 	out := im.ConcreteAttributePath{
 		Node: p.Node, HasNode: p.HasNode,

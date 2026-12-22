@@ -42,7 +42,7 @@ var (
 	ErrNoSubscriptions = errors.New("interaction: no subscription registry")
 	// ErrUncommissioned is a Subscribe to a peer without a peer address —
 	// refused by matter.js too (ClientInteraction.ts:1039-1042 at effbe2151).
-	ErrUncommissioned = errors.New("interaction: subscription unavailable because peer is uncommissioned")
+	ErrUncommissioned = errors.New("interaction: a peer without a fabric takes no subscription")
 )
 
 // SubscribeRequest is a subscription — matter.js Subscribe
@@ -208,13 +208,13 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	traceSubscribeRequest(sp, req)
 	paths := len(req.Attributes) + len(req.Events)
 	if paths == 0 {
-		return nil, fmt.Errorf("%w: when subscribing to attributes and events, at least one must be specified", ErrMalformedRequest)
+		return nil, fmt.Errorf("%w: a subscription needs an attribute or event path", ErrMalformedRequest)
 	}
 	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1028-1032
 	// at effbe2151 (subscribe): the loop of a sustained subscription connects
 	// again after a loss, which RequireExistingSession forbids.
 	if req.Sustain && req.RequireExistingSession {
-		return nil, fmt.Errorf("%w: a sustained subscription re-establishes its session, so it cannot require an existing session", ErrMalformedRequest)
+		return nil, fmt.Errorf("%w: Sustain connects after each loss and excludes RequireExistingSession", ErrMalformedRequest)
 	}
 	if paths > c.provider.SubscribePathsSupported() {
 		c.log.InfoContext(ctx, "matter.controller.interaction.subscribe_paths", slog.Int("paths", paths), slog.Int("supported", c.provider.SubscribePathsSupported()))
