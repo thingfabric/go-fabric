@@ -281,8 +281,9 @@ func (r *Registry) Decommission(ctx context.Context, n *Node) error {
 				return err
 			}
 		}
-		if dropped, err = r.deleteNode(ctx, n, former); unsaved != nil {
-			err = errors.Join(unsaved, err)
+		dropped, err = r.deleteNode(ctx, n, former)
+		if unsaved != nil {
+			return errors.Join(unsaved, err)
 		}
 		return err
 	})

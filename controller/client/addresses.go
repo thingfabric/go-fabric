@@ -81,8 +81,9 @@ func (r *Registry) onExpirationIntervalElapsed() {
 // their turn; the errors come back joined.
 func (r *Registry) cull(ctx context.Context) error {
 	now := r.clock.Now()
-	var errs []error
-	for _, h := range r.entries() {
+	entries := r.entries()
+	errs := make([]error, 0, len(entries))
+	for _, h := range entries {
 		errs = append(errs, r.cullNode(ctx, h, now))
 	}
 	return errors.Join(errs...)
@@ -152,8 +153,9 @@ func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, e
 			return nil, err
 		}
 		if n == nil {
-			defer release()
-			return r.createFor(ctx, c.id, d)
+			n, err := r.createFor(ctx, c.id, d)
+			release()
+			return n, err
 		}
 		now := r.clock.Now()
 		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off

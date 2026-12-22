@@ -286,7 +286,7 @@ func (n *Node) deliverApplied(ctx context.Context, em []emission, live, icdChang
 	n.backfillFabricIndexOnPeer() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	// IcdManagementClient.operatingMode$Changed (IcdClient.ts:118-123).
 	if n.icd != nil && icdChanged {
-		n.icd.onOperatingModeChanged()
+		n.icd.onOperatingModeChanged() //nolint:contextcheck // the ICD client works under its own lifetime, not this report's
 	}
 	for _, ep := range changed {
 		fire(ctx, n, "configuration_version_changed", &n.on.configurationVersionChanged, &n.all.configurationVersionChanged, ep)

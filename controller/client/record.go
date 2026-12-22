@@ -446,10 +446,8 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		if err == nil {
 			r.AttestedVendorID, r.AttestedProductID = &vid, &pid
 		}
-	case recTCPUnsupported:
-		r.TCPUnsupported, err = spec.DecodeBool(n)
-	case recLeaving:
-		r.leaving, err = spec.DecodeBool(n)
+	case recTCPUnsupported, recLeaving:
+		err = r.decodeFlag(id, n)
 	case recPairingHint:
 		r.PairingHint, err = decodePtr(n, spec.DecodeUint[uint32](32))
 	case recAdvertisedIntervals:
@@ -465,6 +463,17 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 		r.TCPSupport = &SupportedTransports{TCPClient: v&(1<<1) != 0, TCPServer: v&(1<<2) != 0}
 	case recLongIdleTimeOperatingMode:
 		r.LongIdleTimeOperatingMode, err = decodePtr(n, spec.DecodeBool)
+	}
+	return err
+}
+
+// decodeFlag reads a field that is stored only while it is true.
+func (r *Record) decodeFlag(id uint32, n spec.Node) error {
+	v, err := spec.DecodeBool(n)
+	if id == recLeaving {
+		r.leaving = v
+	} else {
+		r.TCPUnsupported = v
 	}
 	return err
 }

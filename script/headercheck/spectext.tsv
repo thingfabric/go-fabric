@@ -3018,11 +3018,11 @@ controller/client/label.go	80ee047ea717	0
 controller/client/label_test.go	faf3a670b0d5	0
 controller/client/leave_priming_test.go	f1a7100a8a4d	0
 controller/client/live_test.go	a98a08a1c6e4	0
-controller/client/network.go	1c3a4af16c54	0
+controller/client/network.go	a0fdf2882819	0
 controller/client/network_event_cursor_test.go	7c1cb1187a99	0
 controller/client/network_test.go	efe5d8a1b4ef	0
 controller/client/never_sent_test.go	179ff8e099a0	0
-controller/client/node.go	aa1153ec1c66	0
+controller/client/node.go	506515535f0f	0
 controller/client/node_disable_race_test.go	9f70d71e47d6	0
 controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go	b73b7a401085	0
 controller/client/node_lifecycle_seeded_parity_matterjs_test.go	32ef7c5a985f	0
@@ -3035,7 +3035,7 @@ controller/client/observers_test.go	25efd61e20c6	0
 controller/client/onboarding.go	08e1501f174e	0
 controller/client/onboarding_internal_test.go	8d2e545cc110	0
 controller/client/opcreds.go	646dd9395dea	0
-controller/client/parity_matterjs_helpers_test.go	4a81ad584d64	0
+controller/client/parity_matterjs_helpers_test.go	bfa4259ce889	0
 controller/client/peer_address_failed_node_test.go	501ec015a90c	0
 controller/client/peer_behavior_parity_matterjs_internal_test.go	1739700c802b	0
 controller/client/peer_descriptor_parity_matterjs_internal_test.go	678b1d629123	0
@@ -3056,7 +3056,7 @@ controller/client/reactions_internal_test.go	fb5c55b7efb0	0
 controller/client/reactions_test.go	65d7b1b98416	0
 controller/client/read_scope_parity_matterjs_internal_test.go	af380abcb56f	0
 controller/client/received_status_parity_matterjs_test.go	37fdb5317c86	0
-controller/client/record.go	ffa8c76c7781	0
+controller/client/record.go	5c3607d9d8e5	0
 controller/client/record_internal_test.go	d32a55ddf92c	0
 controller/client/redact.go	88ee48d5061c	0
 controller/client/redact_test.go	2d0794637f93	0

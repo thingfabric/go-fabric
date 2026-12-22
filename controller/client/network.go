@@ -495,7 +495,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, d *defaultSub) {
 	fire(ctx, n, "subscription_status_changed", &n.on.subscriptionStatusChanged, &n.all.subscriptionStatusChanged, active)
 	if n.icd != nil {
-		n.icd.onSubscriptionActive(active)
+		n.icd.onSubscriptionActive(active) //nolint:contextcheck // the ICD client works under its own lifetime, not this report's
 	}
 	if active {
 		// matter.js goes live only once the priming report's updated has

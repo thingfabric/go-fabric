@@ -879,7 +879,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 518,
+    "line": 527,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -888,7 +888,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 542,
+    "line": 551,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",

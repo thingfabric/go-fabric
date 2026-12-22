@@ -383,7 +383,7 @@ func TestDecommissionRestartBetweenAnyTwoSteps(t *testing.T) {
 	}
 	keep("the end")
 	told := false
-	var steps []string
+	steps := make([]string, 0, len(instants))
 	for i, at := range instants {
 		steps = append(steps, at.after)
 		told = told || at.after == "the device told"
