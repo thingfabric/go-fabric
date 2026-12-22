@@ -86,7 +86,7 @@ type ActionsConfig struct {
 	// SetupURL, when set, serves the optional SetupURL attribute
 	// (connectedhomeip serves it only when the endpoint carries it and
 	// it is not empty: actions-server/CodegenIntegration.cpp BuildOptionalAttributes
-	// :32-40, SetupURLSpan :53-57).
+	// :32-40, ReadSetupURL :43-50, at 043d5633).
 	SetupURL *string
 }
 

@@ -6,10 +6,10 @@ package node_test
 // The node wirings of the phase-18 system set (brief BO, BN's register
 // candidates): the GeneralDiagnostics feature selection and
 // MaxPathsPerInvoke in node.Config with the DataModelTest check at Start
-// (GeneralDiagnosticsServer.ts #online :352, #assertDataModelTest
-// :125-143), MaxPathsPerInvoke enforced as advertised
-// (InteractionServer.ts:198, :1017), CapabilityMinima in node.Config
-// (CapabilityMinimaTest.ts "caller-provided values win"), and the grouped
+// (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest
+// :186-204 at effbe2151), MaxPathsPerInvoke enforced as advertised
+// (InteractionServer.ts:198, :1022), CapabilityMinima in node.Config
+// (CapabilityMinimaTest.ts:25-43, the host's values are kept), and the grouped
 // ConfigurationVersion on the Aggregator, persisted once
 // (BasicInformationServer.ts:132-138, BridgedDeviceBasicInformationServer.ts:72-90).
 
@@ -162,7 +162,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 
 // TestConfigCapabilityMinima: the host's CapabilityMinima reach the root
 // BasicInformation, its zero fields take the defaults
-// (CapabilityMinimaTest.ts "caller-provided values win").
+// (CapabilityMinimaTest.ts:25-43 at effbe2151).
 func TestConfigCapabilityMinima(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

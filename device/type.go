@@ -69,7 +69,7 @@ type ClusterRequirement struct {
 	// Mandatory is true for a cluster in matter.js's `server.mandatory`
 	// (or `client.mandatory`) block: the requirement's conformance is
 	// mandatory, or the Base device type mandates the server
-	// (RequirementGenerator.ts:188).
+	// (RequirementGenerator.ts:188 at effbe2151).
 	Mandatory bool
 	// BaseMandated marks a server the device type does not state but the
 	// Base device type mandates for it (RequirementGenerator.ts:71-106,

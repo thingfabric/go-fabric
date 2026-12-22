@@ -86,7 +86,7 @@ var (
 // one built not to change its setting while it runs (Application Cluster
 // §8.2.6.1.3). The server answers
 // INVALID_IN_STATE, as connectedhomeip's HandleSetTemperature does
-// (TemperatureControlCluster.cpp:191, :215).
+// (TemperatureControlCluster.cpp:191, :215 at 043d5633).
 var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the change now")
 
 // TemperatureControlServer implements [contract.ClusterServer] for
@@ -309,7 +309,7 @@ func (s *TemperatureControlServer) invoke(ctx context.Context, _ datatype.Comman
 		if err := s.cfg.Setter.SetTemperature(ctx, req.TargetTemperature, req.TargetTemperatureLevel); err != nil {
 			if errors.Is(err, ErrTemperatureRefused) {
 				// INVALID_IN_STATE, as chip answers a change the device
-				// cannot accept (TemperatureControlCluster.cpp:191, :215).
+				// cannot accept (TemperatureControlCluster.cpp:191, :215 at 043d5633).
 				return 0, false, spec.Errorf(contract.StatusInvalidInState, "thermo: SetTemperature: %w", err)
 			}
 			return 0, false, fmt.Errorf("thermo: SetTemperature: %w", err)

@@ -70,7 +70,8 @@
 // Forwarded, the server does not decide whether a plain (non-On/Off)
 // command executes while the device is off. That gate reads the OnOff
 // attribute of a different cluster on the same endpoint
-// (matter.js LevelControlServer.ts:729-736 #optionsAllowExecution), which
+// (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
+// effbe2151), which
 // the host owns. The arithmetic that *is* this cluster's — folding
 // OptionsMask and OptionsOverride onto the Options attribute — is
 // [EffectiveOptions], so a host applies the gate without re-deriving the
@@ -247,9 +248,9 @@ type PortConfig struct {
 	// keeps StartUpCurrentLevel itself and reports it, but does not apply
 	// it: the level is the host's port's, and a host that powers up its
 	// device applies the value itself. The server that holds its own
-	// level ([New]) applies it at start-up unless it is bridged, as
-	// matter.js skips start-up behaviour only on an endpoint an Aggregator
-	// owns (LevelControlServer.ts:222-245, [HeldConfig.StartUpCurrentLevel]).
+	// level ([New]) applies it at start-up unless it is bridged or
+	// restarts after a software update, the two cases in which matter.js
+	// skips it (LevelControlServer.ts:221-245, [HeldConfig.StartUpCurrentLevel]).
 	Features lvldef.Feature
 	// Transitions, when non-nil, runs the module's transition engine
 	// instead of forwarding the commands (see the package doc). Nil keeps
@@ -718,9 +719,9 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// The value in effect, written again, reaches no setter and changes
 	// nothing; another reaches the setter, advances the DataVersion and is
 	// reported to the server's listeners, whatever the host's state reads
-	// when the setter returns (Datasource.ts:1672-1673, :1692-1708 at
-	// db91886c #noteIfChanged; LevelControlServer.ts:253-255 reacts to no
-	// Options write).
+	// when the setter returns (Datasource.ts:1672-1673, :1692-1708
+	// #noteIfChanged; LevelControlServer.ts:275-277 reacts to OnOff alone;
+	// both at effbe2151).
 	if s.src.Options(ctx) == options {
 		return false, nil
 	}

@@ -23,11 +23,11 @@ import (
 // lists them.
 //
 // matter.js starts the state of a behaviour at SelectDefaultValue for every
-// attribute it supports and no base or known default states — or the base
-// states without operational support
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:166-180,
+// attribute it supports and neither a base class nor a known default gives
+// a value of its own
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:168-180,
 // packages/model/src/logic/SelectDefaultValue.ts:22-34 and
-// defaultValueForMetatype :143-185 at db91886c): the cluster's revision for
+// defaultValueForMetatype :143-185 at effbe2151): the cluster's revision for
 // ClusterRevision (:28-31), else null for a nullable struct or bitmap
 // without a stated default (:144-152), else the stated default, else null
 // for a nullable attribute, 0 for a number, false for a boolean, an empty list,

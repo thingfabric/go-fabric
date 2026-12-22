@@ -17,9 +17,8 @@ import (
 // TestGencomm_PASESessionIsCoveredOrClosed is R2-P3-pase-03: a PASE
 // session is never left open without a fail-safe — the rollback in flight
 // closes it, or its arm arms, or the arm's refusal reaches the caller,
-// which closes it (connectedhomeip: "Don't allow a PASE session to hang
-// around without a fail-safe", src/app/server/CommissioningWindowManager.cpp:279-280
-// at 043d5633).
+// which closes it (connectedhomeip evicts the PASE session when its arm
+// fails, src/app/server/CommissioningWindowManager.cpp:275-282 at 043d5633).
 //
 // The rolled-back hook plays the bridge's PASE close
 // (bridge/pase_close.go paseSessionsCloser): it names the PASE sessions

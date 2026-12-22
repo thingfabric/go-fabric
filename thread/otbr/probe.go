@@ -50,7 +50,7 @@ func Probe(ctx context.Context, cfg Config) (*Capability, error) {
 		}
 	}
 	if _, ok := errors.AsType[*Error](err); ok {
-		return nil, nil //nolint:nilnil // OtbrRestProbe.ts:42-46: a miss is null, not an error
+		return nil, nil //nolint:nilnil // OtbrRestProbe.ts:44-48: a miss is null, not an error
 	}
 	return nil, err
 }

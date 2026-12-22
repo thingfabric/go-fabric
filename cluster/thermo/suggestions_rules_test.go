@@ -126,7 +126,7 @@ func TestAddRemovesExpiredSuggestionsAfterTheFullCheck(t *testing.T) {
 
 // TestSuggestionUniqueIDs pins the unique ids after the last one issued,
 // modulo 256 and skipping the ids held — matter.js
-// ThermostatServer.ts:2524-2532 at db91886c (#nextSuggestionUniqueId) —
+// ThermostatServer.ts:2505-2513 at effbe2151 (#nextSuggestionUniqueId) —
 // on the ids this server issued itself: ThermostatSuggestionsTest.ts's
 // "wraps after 255 and skips values in use" starts from stored entries,
 // which the server does not hold (see the register entry).

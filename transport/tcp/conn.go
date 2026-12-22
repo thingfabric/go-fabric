@@ -250,7 +250,7 @@ func (c *Conn) sessionSince() (time.Duration, bool) {
 func (c *Conn) Remote() net.Addr { return c.remote }
 
 // Reliable is true: TCP guarantees delivery, so MRP is not used over
-// it (TcpChannel.ts:44, Session.ts:355-356).
+// it (TcpChannel.ts:44, Session.ts:368-370 at effbe2151).
 func (c *Conn) Reliable() bool { return true }
 
 // Transport is [route.TransportTCP]: the connection names its transport

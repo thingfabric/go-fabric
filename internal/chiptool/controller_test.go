@@ -427,11 +427,11 @@ var (
 // the connectedhomeip tree AT THE PINNED COMMITS — not from a newer checkout
 // and not from convention — in examples/chip-tool/commands/pairing/
 // PairingCommand.cpp: at 6feac778f196483b6355d35fc529f183b293b71f, the tag in
-// the Makefile's CHIP_CERT_BINS_IMAGE (the host fallback), and at 6170af84,
+// the Makefile's CHIP_CERT_BINS_IMAGE (the host fallback), and at 043d5633,
 // the harness commit of the CHIP image the suite runs in
 // (CHIP_TEST_IMAGE_COMMIT):
 //
-//	6feac778 6170af84
+//	6feac778 043d5633
 //	:489     :590      "Secure Pairing Success"
 //	:490     :591      "CASE establishment successful"   — OnStatusUpdate
 //	:503     :604      "Pairing Success"

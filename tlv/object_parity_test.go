@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package tlv — struct / container parity tests ported from matter.js at 862ad75f.
+// Package tlv — struct / container parity tests ported from matter.js at effbe2151.
 //
 // These tests lock TLV wire bytes for composite structures (TlvObject,
 // TlvTaggedList, TlvArray) against the matter.js reference codec. Cases
@@ -15,7 +15,7 @@
 // the repeated-field limits of TlvTaggedList, chunked arrays) has no tlv
 // counterpart: the generated cluster/spec codecs are the module's schema
 // layer (BD-Matter-TLVSchemaLayer), so the wire-byte invariant is tested
-// directly against the encoder/decoder. Line citations are at 862ad75f.
+// directly against the encoder/decoder. Line citations are at effbe2151.
 
 package tlv
 

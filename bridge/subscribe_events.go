@@ -47,7 +47,7 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.
 // session. Each event is gated at its
 // read privilege — View, the Matter default, for most clusters — and a
 // fabric-sensitive record (AccessControl's among them, Matter §8.4.3.2 /
-// §9.10.7.1) is dropped when its FabricIndex differs from the subscribing
+// §9.10.9.1) is dropped when its FabricIndex differs from the subscribing
 // fabric: path-ACL alone does not stop cross-fabric disclosure of such a
 // record. Closes the event half of the subscribe-path ACL bypass.
 // dispatcher is the report pass's ([Bridge.requestDispatcher]), so the
@@ -158,8 +158,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // the event to the bridge's persistent [im.EventLog] so controllers
 // that send a ReadRequest with EventRequests (e.g. chip-tool's
 // `read-event-by-id`, Apple MTRDevice liveness checks) can retrieve
-// historical events — Matter §10.6.6 requires Critical events to be
-// buffered and answerable out-of-band from live subscriptions.
+// historical events: the node buffers them whether or not a
+// subscription is live (Matter §7.14.2).
 //
 // `endpoint` is the Matter endpoint ID hosting the cluster
 // (assigned by the topology assembler). `cluster` is the cluster

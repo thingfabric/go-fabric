@@ -92,7 +92,7 @@ func TestAuthorizeEventReports_FabricSensitiveOwningFabricKept(t *testing.T) {
 // TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped verifies that a
 // DIFFERENT fabric — even one holding Administer — never receives another
 // fabric's fabric-sensitive AccessControl event (Matter §8.4.3.2 /
-// §9.10.7.1). Reproduces the cross-fabric leak the fix closes.
+// §9.10.9.1). Reproduces the cross-fabric leak the fix closes.
 func TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped(t *testing.T) {
 	t.Parallel()
 	auth := EventReadAuthorizer{
@@ -229,7 +229,7 @@ func TestEventPayloadFabricIndex(t *testing.T) {
 // and the plain event are disclosed although the ACL grants nothing on
 // fabric 2. The AccessControl event of fabric 1 is not: the fabric-sensitive
 // filter compares with the adopted fabric (matter.js EventReadResponse.ts:79,
-// :344-352; review II, R2-P4-imread-01). The CASE negative control (same
+// :344-352 at effbe2151; review II, R2-P4-imread-01). The CASE negative control (same
 // fabric, no PASE marker) is denied.
 func TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	t.Parallel()

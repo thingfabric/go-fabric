@@ -9,7 +9,7 @@ package exchange
 // adopts. The subject is the controller's Manager; matter.js's session
 // subscriptions have no Go counterpart, so "conveys the failing exchange" is
 // held as the session sparing that exchange and closing once it ends. At
-// db91886c the peer loss an exchange reports spares the sessions registered
+// effbe2151 the peer loss an exchange reports spares the sessions registered
 // after the exchange started.
 
 import (
@@ -134,7 +134,8 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 	})
 }
 
-// emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:566-589).
+// emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:1270-1299
+// at effbe2151).
 func emUnsecured(src uint64, counter datatype.MessageCounter, opcode mrp.SCOpcode, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: uint8(opcode), ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}

@@ -85,7 +85,7 @@ func attachNodeProviders(topology func() node.BridgeTopology, pscfg *node.PowerS
 // The demo's ids: one endpoint list, two actions. connectedhomeip's
 // all-clusters app serves three actions that support no command at all
 // (examples/all-clusters-app/all-clusters-common/include/
-// all-clusters-common/include/bridged-actions-stub.h:36-40, ActionStructStorage(…, 0, kInactive)); these two
+// bridged-actions-stub.h:36-40 at 043d5633, ActionStructStorage(…, 0, kInactive)); these two
 // support InstantAction, so a controller can run them.
 const (
 	demoLivingRoomList uint16 = 0xE001

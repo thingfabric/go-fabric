@@ -101,9 +101,9 @@ func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want [
 }
 
 // TestClientChunkedWriteParity ports matter.js's ClientChunkedWriteTest
-// (packages/node/test/node/ClientChunkedWriteTest.ts at 862ad75f) on
+// (packages/node/test/node/ClientChunkedWriteTest.ts at effbe2151) on
 // fabrictest: the write chunking of sendWriteCommand
-// (InteractionMessenger.ts:1326-1512 at db91886c) against the module's device.
+// (InteractionMessenger.ts:1344-1551) against the module's device.
 func TestClientChunkedWriteParity(t *testing.T) {
 	t.Parallel()
 

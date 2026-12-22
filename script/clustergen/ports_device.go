@@ -198,7 +198,8 @@ var devicePorts = map[string]portSet{
 			"(LVL): the readers report the valve's level in percent, known false",
 			"for null (quality X). A valve reports CurrentLevel as it moves and",
 			"TargetLevel while a level is outstanding — the level an Open resolved,",
-			"0 after a Close (chip :253-256) — and null once it is reached.",
+			"0 after a Close (chip ValveConfigurationAndControlCluster.cpp:253-257)",
+			"— and null once it is reached.",
 		},
 		methods: []string{
 			"// CurrentLevel reports the valve's observed level.",
@@ -214,7 +215,8 @@ var devicePorts = map[string]portSet{
 			"the DefaultOpenLevel attribute (conformance \"[LVL]\", access \"RW VO\",",
 			"quality N): the level an Open without TargetLevel opens to, 1 to 100,",
 			"persisted by the host. The server checks a write against the range",
-			"and LevelStep before SetDefaultOpenLevel (chip :175-192).",
+			"and LevelStep before SetDefaultOpenLevel (chip",
+			"ValveConfigurationAndControlCluster.cpp:175-193).",
 		},
 		methods: []string{
 			"// DefaultOpenLevel reports the configured default open level.",

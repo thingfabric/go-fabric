@@ -605,9 +605,9 @@ func TestStoredNumbersSurviveAbsence(t *testing.T) {
 
 // TestBootReason: the node reports the configured BootReason, Unspecified
 // when unset as matter.js's (GeneralDiagnosticsServer.ts:417-420 at
-// db91886c); a start into the version the node's OTA requestor recorded as
+// effbe2151); a start into the version the node's OTA requestor recorded as
 // the update in progress is SoftwareUpdateCompleted, which keeps a lighting
-// OnOff server from applying StartUpOnOff (OnOffServer.ts:33-37, :324-329).
+// OnOff server from applying StartUpOnOff (OnOffServer.ts:33-39, :325-330).
 func TestBootReason(t *testing.T) {
 	t.Parallel()
 	startUpApplied := func(t *testing.T, n *node.Node) bool {
@@ -824,7 +824,7 @@ func TestAggregatorAfterStop(t *testing.T) {
 // GeneralDiagnostics NetworkInterfaces carries the root's network type —
 // Ethernet, WiFi for a Wi-Fi node: matter.js's fallback for an interface
 // the platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// db91886c), which every entry takes here, the module having no platform
+// effbe2151), which every entry takes here, the module having no platform
 // mapping (matter.js's Node.js platform types every interface Ethernet
 // unless configured, NodeJsNetwork.ts:195-202) — and IsOperational holds
 // for the interfaces the node's advertiser is restricted to, every

@@ -119,9 +119,9 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 		// — whether or not the source notifies: matter.js reports a
 		// change of any behavior's state through that behavior's own
 		// Datasource (packages/node/src/behavior/state/managed/
-		// Datasource.ts:776-796, onChange then the $Changed events), so a
-		// server need not be relayed by its source to be heard. A metering
-		// switch hosts sub-cluster servers (ElectricalPower /
+		// Datasource.ts:1494-1534 at effbe2151, onChange then the $Changed
+		// events), so a server need not be relayed by its source to be heard.
+		// A metering switch hosts sub-cluster servers (ElectricalPower /
 		// ElectricalEnergy) backed by sibling meter-channel sensors in
 		// addition to its primary OnOff; a device-layer device mounts
 		// host servers that forward their port's notifier. Each is wired
@@ -786,10 +786,10 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // (packages/general/src/util/Observable.ts:1061-1063); a new Endpoint builds
 // new Behaviors, backings and event emitters
 // (packages/node/src/endpoint/Endpoint.ts:631,
-// packages/node/src/endpoint/properties/Behaviors.ts:56-57, :781-803), so its
+// packages/node/src/endpoint/properties/Behaviors.ts:55-57, :777-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
 // change the old instance held back is dropped with it (Observable.ts:1276-1280,
-// Behaviors.ts:471-474) — at db91886c.
+// Behaviors.ts:486-489) — at effbe2151.
 //
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one

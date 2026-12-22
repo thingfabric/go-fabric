@@ -38,9 +38,9 @@ import (
 // The energy-market devices: an ElectricalEnergyTariff with CommodityPrice,
 // ElectricalGridConditions and CommodityTariff, and an ElectricalMeter with
 // CommodityMetering. They are connectedhomeip's energy-gateway app
-// (examples/energy-gateway-app/ at the harness pin 6170af84), whose
+// (examples/energy-gateway-app/ at the harness pin 043d5633), whose
 // endpoint 1 carries all four clusters under the ElectricalEnergyTariff
-// device type (energy-gateway-common/energy-gateway-app.matter:2159-2269);
+// device type (energy-gateway-common/energy-gateway-app.matter:2166-2278);
 // here the metering is on the ElectricalMeter, the device type that names
 // it. The demo data and the test event triggers are the app's, each cited
 // where it is used; file names below are under examples/energy-gateway-app/.
@@ -507,7 +507,7 @@ func tariffSample2() ct.Patch {
 // and ElectricalEnergyMeasurement with the charger's unobserved readings
 // (electricalDeclarations) and CommodityMetering with the energy-gateway
 // app's test data. Every CommodityMetering attribute starts null
-// (commodity-metering-server.cpp:150-158 at 6170af84), so the first
+// (CommodityMeteringCluster.h:72-75 at 043d5633), so the first
 // AttributesValueUpdate changes all four (TC_COMMTR_3_1.py steps 9-12).
 // The EnergyReporting triggers start and stop fake readings on the two
 // measurement clusters (fakeReadings).
@@ -520,7 +520,7 @@ type demoElectricalMeter struct {
 	readings []*fakeReadings
 
 	// The trigger file's TestDataManager (commodity-metering/src/
-	// CommodityMeteringEventTriggers.cpp:62-256): whether it has read the
+	// CommodityMeteringEventTriggers.cpp:65-259): whether it has read the
 	// instance (mInstance), and its TariffUnit, which UpdAttrs toggles.
 	mu       sync.Mutex
 	metering *commtr.Server
@@ -533,9 +533,9 @@ func newDemoElectricalMeter(name string) *demoElectricalMeter {
 }
 
 // meteredQuantitySamples are MeteredQuantitySamples (CommodityMeteringEventTriggers.cpp:
-// 29-58): each entry's Quantity is its number of component ids. Sample2's
-// third entry takes TariffComponents3 with the length of TariffComponents2
-// (:57), so its ids are 2031 and 2032.
+// 32-61): each entry's Quantity is the length of its component id array.
+// Sample2's third entry takes TariffComponents3 with the length of
+// TariffComponents2 (:57), so its ids are 2031 and 2032 beside Quantity 3.
 var meteredQuantitySamples = [2][]commtr.MeteredQuantityStruct{
 	{
 		{TariffComponentIds: []uint32{1011, 1012}, Quantity: 2},
@@ -554,7 +554,7 @@ var meteringCleared = commtr.Patch{
 	TariffUnit: new(spec.NullOf[commtr.TariffUnitEnum]()), MaximumMeteredQuantities: new(spec.NullOf[uint16]()),
 }
 
-// update is TestDataManager::Update (:241-249): save the attributes on
+// update is TestDataManager::Update (:244-252): save the attributes on
 // the first update (SaveAttributes, :166-174), then UpdAttrs (:195-238) —
 // the timestamp is now, the tariff unit toggles kWh/kVAh (starting kVAh
 // from null), the sample is the first for kVAh and the second for kWh, and
@@ -921,7 +921,7 @@ const (
 //
 // ElectricalPowerMeasurement's Accuracy holds one entry per measurement
 // type the daemon serves — the three the fake readings set
-// (fakeReadings.updateLocked: Voltage, ActiveCurrent, ActivePower), in
+// (fakeReadings.readLocked: Voltage, ActiveCurrent, ActivePower), in
 // MeasurementType order — and NumberOfMeasurementTypes is the list's
 // length, the rule cluster/measurement's elPwrAccuracy follows and
 // docs/guides/embed-in-a-daemon.md states (R2-P6-par-2601,

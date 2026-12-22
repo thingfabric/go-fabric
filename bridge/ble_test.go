@@ -596,8 +596,8 @@ func TestStopBLEWithIndicationPending(t *testing.T) {
 // connection — one that never completed PASE — so it does not hold the
 // bridge's one BLE slot into the next window. connectedhomeip closes
 // every BLE connection when the window closes while it still listens for
-// PASE (src/app/server/CommissioningWindowManager.cpp:431-438 at
-// 6170af84) (review II, R2-P3-ble-05).
+// PASE (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633)
+// (review II, R2-P3-ble-05).
 func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

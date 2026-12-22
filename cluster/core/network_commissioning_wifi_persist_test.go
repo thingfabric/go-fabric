@@ -4,13 +4,13 @@
 package core
 
 // The committed Wi-Fi network across a restart, after connectedhomeip at
-// the harness pin (6170af84): the Linux driver stores SSID and credentials
+// the harness pin (043d5633): the Linux driver stores SSID and credentials
 // at CommitConfiguration and loads them at Init
-// (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:135-167,
+// (src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:135-168,
 // :77-128); the cluster starts with the last status, network id and
 // connect error null (NetworkCommissioningCluster.cpp:200-214) and records
 // the link's return as OnNetworkingStatusChange does (:283-307). The
-// failsafe revert restores the committed list (:992-1014).
+// failsafe revert restores the committed list (:997-1019).
 
 import (
 	"context"
@@ -106,7 +106,8 @@ func TestWiFiNetworkCommissioningPersistsAndReconnects(t *testing.T) {
 	}
 	w.OnFailSafeExpired(context.Background(), 0)
 	// The link never left lab: the restored network is connected
-	// (WiFiNetworkIterator::Next, :275-310), and the revert is reported.
+	// (WiFiNetworkIterator::Next,
+	// NetworkCommissioningWiFiDriver.cpp:288-325), and the revert is reported.
 	if n := wifiNetworks(t, w); len(n) != 1 || string(n[0].NetworkId) != "lab" || !n[0].Connected {
 		t.Fatalf("Networks after the revert = %+v, want lab, connected", n)
 	}

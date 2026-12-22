@@ -25,7 +25,7 @@ import (
 )
 
 // matterDeviceTypeBridgedNode is the Matter Device Type ID for the
-// BridgedNode auxiliary type per Matter Application Cluster Spec §1.4.
+// BridgedNode auxiliary type per Matter Device Library §2.5.
 // Every bridged endpoint's DeviceTypeList must include this entry in
 // addition to the device's primary type so Apple Home / Google Home
 // recognise the endpoint as part of a Matter Bridge — without it,
@@ -356,7 +356,7 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 
 // uniqueIDSalted derives a stable 32-character hex string from the
 // endpoint's source key under salt: the first 16 bytes of SHA-256(salt ‖
-// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.20 requires a
+// "|" ‖ the key's rendering), hex-encoded. Matter §9.13.5.3 requires a
 // persistent, per-device identifier; Apple Home's HAP service mapper
 // additionally requires distinct UniqueID values across bridged endpoints —
 // duplicate fingerprints make the mapper collapse the topology into a

@@ -95,7 +95,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 // with none open. A chunk whose handling overlapped the close gives back
 // what it took when it ends. matter.js releases the holds when
 // handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
-// db91886c), which the session's force-close ends.
+// effbe2151), which the session's force-close ends.
 func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 	t.Parallel()
 	attr := func(i uint32) im.ConcreteAttributePath {

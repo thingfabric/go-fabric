@@ -674,8 +674,6 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	return c, nil
 }
 
-// openRegistry builds the node registry over the commissioner and, with
-// OTA, starts the OTA push: the steps of [New] after the commissioner.
 // openState migrates cfg.DB, opens the controller's stores and loads the
 // kept diagnostic reports.
 func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger) (err error) {
@@ -689,6 +687,8 @@ func (c *Controller) openState(ctx context.Context, cfg Config, log *slog.Logger
 	return c.reports.Load(ctx)
 }
 
+// openRegistry builds the node registry over the commissioner and, with
+// OTA, starts the OTA push: the steps of [New] after the commissioner.
 func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fabric, clk Clock, log *slog.Logger) error {
 	nodeCfg := cfg.Node
 	if nodeCfg.Logger == nil {

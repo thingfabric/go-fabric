@@ -13,7 +13,7 @@
 // versioned steps takes [Migrations], and [SchemaFingerprint] tells a host
 // whether its database carries this release's schema.
 //
-// Persistence model (Matter Core Spec §11.18 / §11.2 / §11.2.10):
+// Persistence model (Matter Core Spec §11.18 / §11.2 / §9.10):
 //
 //   - Fabric (matter_fabrics) — keyed by stack-assigned fabric_index
 //     (1..254). Holds FabricID, NodeID, RootPublicKey, VendorID,

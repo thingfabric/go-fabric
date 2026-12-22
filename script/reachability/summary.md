@@ -1,22 +1,22 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12444 across 330 test packages, and 418 package initializers.
+Entry points: 12359 across 329 test packages, and 417 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29665 |
-| Reached by a test | 22768 |
-| Whitelisted | 6879 |
-| **Unreached** | **18** |
+| Total exported | 29597 |
+| Reached by a test | 22748 |
+| Whitelisted | 6830 |
+| **Unreached** | **19** |
 
 ## Top-20 packages by unreached exported identifiers
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
-| cluster/jointfabric | 3 | 0 | 0 |
+| cluster/jointfabric | 4 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
@@ -35,18 +35,19 @@ Entry points: 12444 across 330 test packages, and 418 package initializers.
 | bdx | ServerSession.Scope | bdx/responder.go | 683 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 277 |
-| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 735 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 716 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 622 |
+| cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 736 |
+| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1058 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 668 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 769 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 675 |
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 423 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 401 |
 | icd | ModeState.IsActive | icd/mode.go | 94 |
-| icd | PeerTable.NotePeerActive | icd/peer_table.go | 233 |
+| icd | PeerTable.NotePeerActive | icd/peer_table.go | 256 |
 | icd | Registrations.Clear | icd/registrations.go | 84 |
 | node | ICD.OnModeChangeAsync | node/icd.go | 332 |
-| node | Node.OTAProviderEndpoint | node/ota_provider.go | 213 |
-| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 182 |
+| node | Node.OTAProviderEndpoint | node/ota_provider.go | 215 |
+| node | Node.OnOTAProviderStatusAsync | node/ota_provider.go | 184 |
 | secure/sigma | Initiator.PeerNodeID | secure/sigma/initiator.go | 150 |
 | transport/tcp | Dialer.OnPanicRecovered | transport/tcp/dialer.go | 36 |
 
@@ -54,7 +55,7 @@ Entry points: 12444 across 330 test packages, and 418 package initializers.
 
 | Package | Funcs | Types | Other |
 |---|---|---|---|
-| cluster/jointfabric | 3 | 0 | 0 |
+| cluster/jointfabric | 4 | 0 | 0 |
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |

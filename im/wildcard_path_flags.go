@@ -82,12 +82,12 @@ func elementQualitiesFrom(ctx context.Context) ElementQualities {
 // AttributeReadResponse.ts:149-197 (addWildcard: the flags apply to a
 // wildcard path only, and not once the configuration changed past the
 // filter version — an omitted filter or 0xFFFFFFFF is current) with the
-// per-level skips of readEndpointForWildcard (:321-324),
-// readClusterForWildcard (:355-358) and readAttributeForWildcard
-// (:403-405), and the flags each level carries from
-// packages/node/src/node/integration/ProtocolService.ts:235 (endpoint 0),
-// :428-431 (Diagnostics cluster, custom cluster) and :474-499 (the global
-// lists, custom, Fixed and Changes Omitted attributes).
+// per-level skips of readEndpointForWildcard (:322-325),
+// readClusterForWildcard (:356-359) and readAttributeForWildcard
+// (:404-406), and the flags each level carries from
+// packages/node/src/node/integration/ProtocolService.ts:249 (endpoint 0),
+// :429-432 (Diagnostics cluster, custom cluster) and :475-500 (the global
+// lists, custom, Fixed and Changes Omitted attributes), all at effbe2151.
 func ApplyWildcardPathFlags(ctx context.Context, d Dispatcher, subject contract.Subject, path ConcreteAttributePath, results []ReadResult) []ReadResult {
 	flags := effectiveWildcardPathFlags(ctx, d, subject, path)
 	if flags == 0 {

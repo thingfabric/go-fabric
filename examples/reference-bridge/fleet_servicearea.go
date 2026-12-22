@@ -34,11 +34,11 @@ const (
 
 // vacuumArea is the vacuum's ServiceArea, served on the vacuum's endpoint:
 // MAPS and PROG with CurrentArea, EstimatedEndTime and SkipArea, as
-// matter.js's RVC test node enables it (RvcTestInstance.ts:38,
-// TestServiceAreaServer.with(Maps, ProgressReporting)). The device's
-// decisions are that node's (support/chip-testing/src/cluster/
-// TestServiceAreaServer.ts): no selection while cleaning, no skip while
-// idle, and every Progress entry Skipped when the run mode returns to
+// matter.js's RVC test node enables it (RvcTestInstance.ts:38, the
+// EstimatedEndTime; TestServiceAreaServer.ts:11-14, the two features, at
+// effbe2151). The device's decisions are that node's
+// (support/chip-testing/src/cluster/TestServiceAreaServer.ts:20-74): no
+// selection while cleaning, no skip while idle, and every Progress entry Skipped when the run mode returns to
 // Idle.
 type vacuumArea struct {
 	v *demoVacuum

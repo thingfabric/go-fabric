@@ -110,9 +110,9 @@ func TestParityMatterJS_OTAProviderResponseFields(t *testing.T) {
 }
 
 // The provider's answers of matter.js packages/node/test/behaviors/ota/OtaTest.ts
-// at db91886c. matter.js drives a requestor to the provider on a MockSite
-// pair and rewrites its requests (applyRewritten :1767-1851, the admission
-// table :5425-5545); the provider's answer is the observable, so these run
+// at effbe2151. matter.js drives a requestor to the provider on a MockSite
+// pair and rewrites its requests (applyRewritten :1778-1862, the admission
+// table :5680-5824); the provider's answer is the observable, so these run
 // on the provider (otaFixture) and its default manager
 // (NewOTAStandaloneManager), the requests as the requestor sends them. A
 // removed consent is the manager's removeConsent on the attempts
@@ -469,10 +469,11 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	// effbe2151, mayDelegateConsentTo :638-647). Off, an image that needs a
 	// consent is not delegated to a requestor that can consent: the
 	// provider asks its consent port, which without one declines —
-	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:201-231, the default
-	// hook :382-393); that is the mechanism of OtaTest.ts:4696, whose
+	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:202-232, the default
+	// hook :389-400); that is the mechanism of OtaTest.ts:4948, whose
 	// assertion is the asked hook. On, the offer goes out with the newest
-	// version (:201-202, :312). OtaTest.ts:4666 itself is the manager's
+	// version (OtaSoftwareUpdateProviderServer.ts:202-203, :319).
+	// OtaTest.ts:4918 itself is the manager's
 	// choice (updateExistsFor, SoftwareUpdateManager.ts:673-715, the choice
 	// :698-705), ported in
 	// controller/softwareupdate:TestManagerDelegatesConsentOnlyWhenOnParity.

@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// privAdminister5 is the Matter Administer privilege level (§9.10.5.3).
+// privAdminister5 is the Matter Administer privilege level (§9.10.5.2).
 const privAdminister5 = datatype.PrivilegeAdminister
 
 // TestCheckACL_AdoptedPASESessionKeepsAdminister pins the auth-mode keying

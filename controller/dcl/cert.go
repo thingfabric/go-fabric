@@ -32,7 +32,7 @@ type trustCert = dclcert.Cert
 // requiredExtensions, authorityKeyIdentifier required unless paa.
 func parseCert(der []byte, paa bool) (*trustCert, error) { return dclcert.Parse(der, paa) }
 
-// parseTrustStoreCertificate is DclCertificateService.ts:48-52: a PAA as
+// parseTrustStoreCertificate is DclCertificateService.ts:57-61: a PAA as
 // Paa.fromAsn1, a CD signer as Certificate.parseAsn1Certificate with the
 // required extensions.
 func parseTrustStoreCertificate(der []byte, kind Kind) (*trustCert, error) {

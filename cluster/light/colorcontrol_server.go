@@ -476,9 +476,9 @@ func New(cfg Config) (*ColorControlServer, error) {
 
 // initializeColorTemperature applies StartUpColorTemperatureMireds at
 // construction. Mirrors matter.js
-// packages/node/src/behaviors/color-control/ColorControlServer.ts:376-393
-// at db91886c (initializeColorTemperature, run with the CT feature,
-// :364-366): not after a software update, not on an endpoint an
+// packages/node/src/behaviors/color-control/ColorControlServer.ts:425-443
+// at effbe2151 (initializeColorTemperature, run with the CT feature,
+// :413-415): not after a software update, not on an endpoint an
 // Aggregator owns; a non-null value, cropped to the physical range
 // (#cropColorTemperature), that differs from the cropped current value sets
 // ColorMode and EnhancedColorMode to ColorTemperatureMireds and
@@ -831,10 +831,10 @@ func (s *ColorControlServer) SetScenes(sc onoff.Scenes) {
 func (s *ColorControlServer) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes
-// (packages/node/src/behaviors/color-control/ColorControlServer.ts:1913-1916
-// at db91886c), called by MoveToSaturation (:597), MoveToHueAndSaturation
-// (:732), MoveToColor (:779), EnhancedMoveToHueAndSaturation (:1079) and
-// ColorLoopSet (:1145), each after #optionsAllowExecution.
+// (packages/node/src/behaviors/color-control/ColorControlServer.ts:2069-2071
+// at effbe2151), called by MoveToSaturation (:664), MoveToHueAndSaturation
+// (:792), MoveToColor (:839), EnhancedMoveToHueAndSaturation (:1110) and
+// ColorLoopSet (:1175), each after #optionsAllowExecution.
 func (s *ColorControlServer) invalidateScenes() {
 	if r := s.scenes.Load(); r != nil {
 		r.sc.MakeAllFabricSceneInfoEntriesInvalid()

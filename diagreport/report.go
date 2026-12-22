@@ -783,8 +783,8 @@ type Fabric struct {
 // Sources: the test vendor ids, Apple and Google are connectedhomeip's
 // src/lib/core/CHIPVendorIdentifiers.hpp:46-51 at 043d5633; Apple
 // Keychain, Samsung and the Open Home Foundation are matter.js
-// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:37-39 at
-// db91886c, and Apple Keychain was observed as a fabric's
+// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:38-40 at
+// effbe2151, and Apple Keychain was observed as a fabric's
 // FabricDescriptor VendorID on a live bridge, 2026-12-13. 0x1217 is
 // connectedhomeip's manufacturers.xml:464 (Amazon Lab126), observed as an
 // Alexa fabric's FabricDescriptor VendorID on a live bridge, 2026-12-13.

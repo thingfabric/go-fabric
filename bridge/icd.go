@@ -99,7 +99,7 @@ var ErrNoUnsecuredRoute = errors.New("bridge: no listener for an unsecured send"
 // SendUnsecured sends one unsecured Secure Channel message of opcode to
 // addr on an exchange of its own, from a random ephemeral node id,
 // without MRP: no acknowledgement is asked for and nothing is
-// retransmitted — the ICD Check-In (opcode 0x50, Core §4.22.3). It is the
+// retransmitted — the ICD Check-In (opcode 0x50, Core §4.22). It is the
 // one-shot form of the CASE initiator's unsecured send
 // (sendInitiatedUnsecured). Mirrors matter.js IcdManagementServer.ts:366-391
 // (sendUnsecured: an unsecured session, suppressAck, disableMrpLogic).

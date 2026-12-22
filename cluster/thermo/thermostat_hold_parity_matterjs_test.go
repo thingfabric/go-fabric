@@ -8,11 +8,12 @@
 // temperatureSetpointHoldDuration to null when temperatureSetpointHold is
 // present (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855),
 // leaves setpointHoldExpiryTimestamp unset (:858-865) and does not react to
-// a hold change (:867, the reactor commented out). connectedhomeip gives
-// the three no behaviour either (src/app/clusters/thermostat-server/
-// ThermostatClusterBase.cpp:357-362 at 043d5633: optional attributes
-// only). The hold write reaching the host through the Sink is this
-// module's port.
+// a hold change (:867, the reactor commented out). connectedhomeip hands a
+// write of the hold or its duration to a hold delegate
+// (src/app/clusters/thermostat-server/ThermostatClusterHold.cpp:71-114 at
+// 043d5633) and takes ThermostatRunningState from its delegate
+// (ThermostatClusterBase.cpp:276-288). The hold write reaching the host
+// through the Sink follows that delegate.
 package thermo_test
 
 import (

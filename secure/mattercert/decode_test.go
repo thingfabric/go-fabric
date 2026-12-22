@@ -41,7 +41,7 @@ func buildTestCert(t *testing.T, opts certOptions) []byte {
 	e.PutUint(tlv.ContextTag(2), sigAlgo)
 
 	// tag 3: Issuer (List container) — DN tag 17/19/20/21/22 per
-	// Matter Core Spec §6.5.6.1 Table 60.
+	// Matter Core Spec §6.5.6.1.
 	e.StartList(tlv.ContextTag(3))
 	e.PutUint(tlv.ContextTag(20), opts.issuerRCACID)
 	if opts.issuerHasICACID {

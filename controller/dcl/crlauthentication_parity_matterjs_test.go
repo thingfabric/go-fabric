@@ -5,7 +5,7 @@ package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCrlAuthenticationTest.ts
 // at 862ad75f: the CRL authentication of DclCertificateService.isRevoked
-// (Matter Core §6.2.6.1) — signer forms, vendor and product, the CRL
+// (Matter Core §6.2.4.1) — signer forms, vendor and product, the CRL
 // checks, the authority name, partitions, retrying and ML-DSA.
 //
 // The Go surface is CertificateStore.IsRevoked over the shared fakeDCL
@@ -981,10 +981,11 @@ func dclCrlDelegatedMLDSASigner(t *testing.T, paa dclCrlIssued) (der, crl []byte
 }
 
 // TestDclCrlAuthenticationMLDSAForwardFeaturesOff is describe("ML-DSA while
-// forward Matter features are off") (:798-810): the port admits no ML-DSA
+// forward Matter features are off") (:887-899
+// at effbe2151): the port admits no ML-DSA
 // (PQC Phase 1), as matter.js with its forward features off. Both refuse
 // the signer at step 2: matter.js's Paa.fromAsn1 raises
-// MlDsaAttestationDisabledError (AttestationCertificates.ts:30-38), the
+// MlDsaAttestationDisabledError (AttestationCertificates.ts:50-63, :83-89), the
 // port's parseCert its 600-byte limit, which no ML-DSA certificate fits.
 func TestDclCrlAuthenticationMLDSAForwardFeaturesOff(t *testing.T) {
 	t.Parallel()

@@ -35,8 +35,8 @@ import (
 // Set does not stop a running transition or colour loop and leaves
 // RemainingTime alone: the movement's next step overwrites the device's
 // value, as matter.js's next step overwrites an external state write
-// (packages/node/src/behavior/Transitions.ts:455-534 step computes from
-// the transition's own currentValue, :537-574 determineUpdates /
+// (packages/node/src/behavior/Transitions.ts:657-749 step computes from
+// the transition's own currentValue, :755-803 determineUpdates /
 // applyUpdates write it). A late echo of a value written earlier is
 // therefore stored and then overwritten by the next step. matter.js also
 // finishes a transition when an external write equals its target
@@ -75,8 +75,8 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 		s.setGen++
 	}
 	// An unchanged value is no change (matter.js
-	// packages/node/src/behavior/state/managed/Datasource.ts:759-761
-	// skips a deep-equal value on commit).
+	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
+	// at effbe2151, #noteIfChanged, skips a deep-equal value on commit).
 	if next == prev {
 		s.mu.Unlock()
 		return

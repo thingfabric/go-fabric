@@ -36,47 +36,47 @@ import (
 // connectedhomeip's server — the authority for a cluster matter.js has no
 // server logic for (src/app/clusters/closure-dimension-server/
 // ClosureDimensionCluster.cpp at the harness pin
-// 6170af8461b10b1766044122ac83332c6d00ab20; line numbers below are that
+// 043d5633caf595cf69465d9fe9ae69d58b729ab9; line numbers below are that
 // file's):
 //
-//   - SetTarget with no field is INVALID_COMMAND (:461); a field of a
-//     feature the server lacks is ignored (:476, :510, :524);
-//   - a Position above 100.00 % is CONSTRAINT_ERROR (:478); with LM it is
-//     clamped into LimitRange (:482-494), then rounded to the nearest
-//     multiple of Resolution (:496-505);
+//   - SetTarget with no field is INVALID_COMMAND (:468); a field of a
+//     feature the server lacks is ignored (:483, :517, :531);
+//   - a Position above 100.00 % is CONSTRAINT_ERROR (:485); with LM it is
+//     clamped into LimitRange (:489-501), then rounded to the nearest
+//     multiple of Resolution (:503-512);
 //   - a Latch the LatchControlModes do not allow remotely is
-//     INVALID_IN_STATE (:514-518); an unknown Speed is CONSTRAINT_ERROR
-//     (:526);
+//     INVALID_IN_STATE (:521-525); an unknown Speed is CONSTRAINT_ERROR
+//     (:533);
 //   - a null CurrentState, or with PS a missing or null current Position,
-//     is INVALID_IN_STATE (:538-544); a Position while latched, unless the
+//     is INVALID_IN_STATE (:539-544); a Position while latched, unless the
 //     same command unlatches, is INVALID_IN_STATE (:548-559);
 //   - Step: an unknown Direction or zero NumberOfSteps is CONSTRAINT_ERROR
-//     (:566-567); a null CurrentState or Position, or a latched closure,
-//     is INVALID_IN_STATE (:596-612); the new target is the current
+//     (:573-574); a null CurrentState or Position, or a latched closure,
+//     is INVALID_IN_STATE (:597-612); the new target is the current
 //     Position moved by NumberOfSteps × StepValue, a decrease clamped at 0
 //     (LimitRange.Min with LM) and an increase at 100.00 % (LimitRange.Max
 //     with LM) — one bound each, so a Position outside LimitRange can step
-//     to a target still outside it (:614-660, :632-646; R2-P6-fsm-1587) —
+//     to a target still outside it (:614-660, :639-654; R2-P6-fsm-1587) —
 //     and put on no Resolution grid;
 //   - the host's handler runs before TargetState changes, and its error is
-//     FAILURE (:555, :656), as is a target TargetState refuses (:557,
-//     :659) — after the handler ran: a SetTarget Position the rounding
+//     FAILURE (:562, :663), as is a target TargetState refuses (:564,
+//     :666) — after the handler ran: a SetTarget Position the rounding
 //     takes above 100.00 % (a Resolution that does not divide 10000) and
 //     a Step target off the Resolution grid (a StepValue, a current
 //     Position or a ceiling that is not a multiple of Resolution) move the
 //     device and answer FAILURE with TargetState unchanged (R2-P6-fsm-1581,
 //     -1582);
 //   - TargetState: a Position above 100.00 % or off the Resolution grid,
-//     or a field of a feature the server lacks, is refused (:326-378);
+//     or a field of a feature the server lacks, is refused (:339-380);
 //   - CurrentState (quality Q) is reported when it changes to or from
 //     null, when Position changes to or from null, when Position reaches
 //     the target's, when Latch or Speed changes, and otherwise at most once
-//     every 5 s (:210-324);
+//     every 5 s (:217-323);
 //   - UnitRange: Min ≤ Max; with Millimeter both in 0..32767, with Degree
 //     both in -360..360 and Max - Min ≤ 360 (:387-434); LimitRange: Min ≤
-//     Max ≤ 100.00 %, both multiples of Resolution (:429-455).
+//     Max ≤ 100.00 %, both multiples of Resolution (:436-462).
 //
-// chip's constructor checks the feature selection (:53-78); the
+// chip's constructor checks the feature selection (:53-85); the
 // definition's check is matter.js's and is stricter in one place: with
 // PS it requires exactly one of Translation, Rotation and Modulation
 // ("[PS].b"), where chip requires at most one.
@@ -312,8 +312,8 @@ func (s *DimensionServer) checkLimitRange(r cd.RangePercent100thsStruct) error {
 	return nil
 }
 
-// checkState is chip's validation in SetCurrentState (:231-310) and
-// SetTargetState (:332-373): each field needs its feature, a Position is
+// checkState is chip's validation in SetCurrentState (:238-310) and
+// SetTargetState (:339-380): each field needs its feature, a Position is
 // at most 100.00 % (and for a target on the Resolution grid), a Speed is
 // a known value.
 func (s *DimensionServer) checkState(st cd.DimensionStateStruct, target bool) error {
@@ -573,7 +573,7 @@ func (s *DimensionServer) setTarget(ctx context.Context, req cd.SetTargetRequest
 		return spec.Errorf(contract.StatusInvalidInState, "closure: the current Position is unknown")
 	}
 	// A position change while latched needs the same command to unlatch
-	// (:541-552); chip asks for the request's Position, whatever the
+	// (:548-559); chip asks for the request's Position, whatever the
 	// feature selection.
 	if s.has(cd.FeatureMotionLatching) && req.Position != nil && latched(current) && (req.Latch == nil || *req.Latch) {
 		return spec.Errorf(contract.StatusInvalidInState, "closure: latched; a position change must unlatch")
@@ -712,8 +712,8 @@ func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 }
 
 // SetCurrentState records the device's state; nil is null. It is refused
-// as chip's SetCurrentState refuses a value (:231-310), and reported per
-// its rules (:217-229, :247-316): at once when CurrentState or its
+// as chip's SetCurrentState refuses a value (:238-310), and reported per
+// its rules (:217-229, :254-323): at once when CurrentState or its
 // Position changes to or from null, when the Position reaches the
 // target's, when Latch or Speed changes; any other Position change at
 // most once every 5 s. A change held back is stored and read, and advances
@@ -778,7 +778,7 @@ func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, 
 
 // SetTargetState records a target the device took on its own; nil is
 // null. It is refused as chip's SetTargetState refuses a value
-// (:332-373).
+// (:339-380).
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetTargetState(ctx context.Context, st *cd.DimensionStateStruct) error {

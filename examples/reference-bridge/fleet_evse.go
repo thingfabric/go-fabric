@@ -25,13 +25,17 @@ import (
 // --- device: an EV charger ---------------------------------------------------
 //
 // demoEvse is a port of connectedhomeip's EVSE app
-// (examples/evse-app/evse-common at the harness pin 6170af84), the device the
+// (examples/evse-app/evse-common), made at 6170af84 and cited at the
+// harness pin 043d5633, the device the
 // EEVSE, EEVSEM, DEM and DEMM certification cases run against, transcribed
 // onto this module's servers: the EnergyEvse state machine is the server's
 // (cluster/energy/evse.go); what stays here is the app's configuration,
 // its charging-schedule computation (EVSEManufacturerImpl.cpp) and its
 // test event triggers (EnergyEvseEventTriggers.cpp; examples/
 // energy-management/energy-management-triggers/DEMTestEventTriggers.cpp).
+// The app at the pin also sets 32 A hardware limits and a 20 A circuit
+// capacity when it starts (EVSEManufacturerImpl.cpp:86-98); here they are 0
+// until the basic-functionality trigger.
 //
 // chip's app serves everything on one endpoint (evse-app.zap: endpoint 1
 // carries EnergyEvse, EnergyEvseMode, DeviceEnergyManagement(Mode),
@@ -156,7 +160,7 @@ func (e *demoEvse) build() {
 	e.once.Do(func() {
 		// The app's EnergyEvse: PREF, RFID, SOC, PNC and V2X, the three
 		// optional attributes and StartDiagnostics (EnergyEvseMain.cpp:
-		// 104-112).
+		// 106-114).
 		srv, err := energy.NewEnergyEvse(energy.EvseConfig{
 			Features: evse.FeatureChargingPreferences | evse.FeatureRfid | evse.FeatureSoCReporting |
 				evse.FeaturePlugAndCharge | evse.FeatureV2X,
@@ -265,7 +269,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 	minutesNow := uint16(local.Hour()*60 + local.Minute()) //nolint:gosec // < 1440; GetMinutesPastMidnight (:94-113)
 	nowEpoch := matterEpochAt(now)
 	var sched energy.ChargeSchedule
-	if e.evse.IsPluggedIn() && e.evse.SupplyState() == evse.SupplyStateChargingEnabled { // :375
+	if e.evse.IsPluggedIn() && e.evse.SupplyState() == evse.SupplyStateChargingEnabled { // :385
 		var (
 			minutes uint16
 			soc     *uint8
@@ -289,7 +293,7 @@ func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 			sched.TargetTime = &target
 			sched.StartTime = e.startTime(target, nowEpoch, e.requiredEnergy(&soc, &added))
 		}
-		sched.TargetSoC, sched.RequiredEnergy = soc, added // :417-420
+		sched.TargetSoC, sched.RequiredEnergy = soc, added // :427-430
 	}
 	if err := e.evse.SetChargeSchedule(ctx, sched); err != nil {
 		slog.Warn("evse.schedule", slog.String("device", e.name), slog.Any("err", err))
@@ -321,24 +325,24 @@ func (e *demoEvse) findNextTarget(dayMap uint8, minutesNow uint16, allowPast boo
 }
 
 // requiredEnergy is DetermineRequiredEnergy (EVSEManufacturerImpl.cpp:
-// 203-271), which always succeeds; it clears the target field the
+// 213-281), which always succeeds; it clears the target field the
 // computation did not use.
 func (e *demoEvse) requiredEnergy(soc **uint8, added **int64) int64 {
 	if *soc != nil {
 		if e.evse.HasFeature(evse.FeatureSoCReporting) {
 			vehicle, capacity := e.evse.StateOfCharge(), e.evse.BatteryCapacity()
-			if vehicle != nil && capacity != nil { // :217-230
+			if vehicle != nil && capacity != nil { // :227-240
 				*added = nil
 				return max(0, (int64(**soc)-int64(*vehicle))*(*capacity)/100)
 			}
-		} else { // :234-248
+		} else { // :244-258
 			return evseMaxRequiredEnergy
 		}
 	}
-	if *added == nil { // :253-261
+	if *added == nil { // :263-271
 		return evseMaxRequiredEnergy
 	}
-	*soc = nil // :264-268
+	*soc = nil // :273-278
 	return **added
 }
 
@@ -383,7 +387,7 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		}
 	}
 	switch trigger {
-	case triggerEvseBasicFunctionality: // :53-70
+	case triggerEvseBasicFunctionality: // :53-71
 		e.saved.maxHwCharge, e.saved.maxHwDischarge = s.MaxHardwareChargeCurrent(), s.MaxHardwareDischargeCurrent()
 		e.saved.circuit, e.saved.userMax, e.saved.hwBasic = s.CircuitCapacity(), s.UserMaximumChargeCurrent(), s.HardwareState()
 		logged(s.SetMaxHardwareChargeCurrent(ctx, 32000))
@@ -391,7 +395,7 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		logged(s.SetCircuitCapacity(ctx, 32000))
 		logged(s.SetUserMaximumChargeCurrent(ctx, 32000))
 		logged(s.SetHardwareState(ctx, evse.StateNotPluggedIn))
-	case triggerEvseBasicFunctionalityClear: // :71-82
+	case triggerEvseBasicFunctionalityClear: // :72-83
 		logged(s.SetMaxHardwareChargeCurrent(ctx, e.saved.maxHwCharge))
 		logged(s.SetMaxHardwareDischargeCurrent(ctx, e.saved.maxHwDischarge))
 		logged(s.SetCircuitCapacity(ctx, e.saved.circuit))
@@ -401,24 +405,24 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		e.saved.cable, e.saved.hwPluggedIn = s.CableAssemblyLimit(), s.HardwareState()
 		logged(s.SetCableAssemblyLimit(ctx, 63000))
 		logged(s.SetHardwareState(ctx, evse.StatePluggedInNoDemand))
-	case triggerEvsePluggedInClear: // :93-98
+	case triggerEvsePluggedInClear: // :94-99
 		logged(s.SetCableAssemblyLimit(ctx, e.saved.cable))
 		logged(s.SetHardwareState(ctx, e.saved.hwPluggedIn))
-	case triggerEvseChargeDemand: // :100-106
+	case triggerEvseChargeDemand: // :101-107
 		e.saved.hwDemand = s.HardwareState()
 		logged(s.SetHardwareState(ctx, evse.StatePluggedInDemand))
-	case triggerEvseChargeDemandClear: // :107-112
+	case triggerEvseChargeDemandClear: // :108-113
 		logged(s.SetHardwareState(ctx, e.saved.hwDemand))
-	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // :113-120, a TODO in chip
-	case triggerEvseGroundFault: // :121-126
+	case triggerEvseTimeOfUseMode, triggerEvseTimeOfUseModeClear: // :114-121, a TODO in chip
+	case triggerEvseGroundFault: // :122-127
 		logged(s.SetFault(ctx, evse.FaultStateGroundFault))
-	case triggerEvseOverTemperatureFault: // :128-133
+	case triggerEvseOverTemperatureFault: // :129-134
 		logged(s.SetFault(ctx, evse.FaultStateOverTemperature))
-	case triggerEvseFaultClear: // :135-140
+	case triggerEvseFaultClear: // :136-141
 		logged(s.SetFault(ctx, evse.FaultStateNoError))
-	case triggerEvseDiagnosticsComplete: // :142-147
+	case triggerEvseDiagnosticsComplete: // :143-148
 		logged(s.DiagnosticsComplete(ctx))
-	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // :149-168: 20 % or 95 % of 70 kWh
+	case triggerEvseSetSoCLow, triggerEvseSetSoCHigh: // :150-169: 20 % or 95 % of 70 kWh
 		soc, capacity := uint8(20), int64(70000000)
 		if trigger == triggerEvseSetSoCHigh {
 			soc = 95
@@ -430,7 +434,7 @@ func (e *demoEvse) testEventTrigger(ctx context.Context, trigger uint64) bool { 
 		logged(s.SetBatteryCapacity(ctx, nil))
 	case triggerEvseSetVehicleID: // :180-186
 		logged(s.SetVehicleID(ctx, "Test-Vehicle-ID-012345789-ABCDEF"))
-	case triggerEvseTriggerRFID: // :186-193
+	case triggerEvseTriggerRFID: // :187-194
 		logged(s.ReportRFID(ctx, []byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99}))
 	default:
 		return false
@@ -447,8 +451,8 @@ const demFeatures = dem.FeaturePowerAdjustment | dem.FeaturePowerForecastReporti
 
 // demoDem is a DeviceEnergyManagement endpoint: the cluster with the
 // app's features and its mode cluster. The app's manufacturer hooks do
-// nothing (EVSEManufacturerImpl.cpp:543-598) and report 300 mWh used
-// (:528-531).
+// nothing (EVSEManufacturerImpl.cpp:543-617) and report 300 mWh used
+// (:538-541).
 type demoDem struct {
 	name     string
 	features dem.Feature

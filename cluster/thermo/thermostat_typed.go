@@ -96,10 +96,10 @@ var setpointKeys = map[datatype.AttributeID]struct {
 // preset is kept until the next start drops it. A changed list is saved
 // and re-evaluated, after the call's setpoints, so a setpoint of the
 // occupancy in effect the same call writes overrides the entry it makes
-// current. Mirrors matter.js ThermostatServer.ts:2282, :2288-2299 at
-// db91886c (#reevaluateOnSuggestionsChange: a local write re-evaluates and
+// current. Mirrors matter.js ThermostatServer.ts:2274, :2280-2291 at
+// effbe2151 (#reevaluateOnSuggestionsChange: a local write re-evaluates and
 // checks nothing; the schema's constraint, thermostat-cluster.element.ts:
-// 271-272 and the struct's :666-671, is the datasource's).
+// 271-272 and the struct's :660-666, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
 // the server's own state: [specserver.ErrNotHeld].
 //
@@ -378,8 +378,8 @@ func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 // and reports whether it changed, noting the change. CurrentThermostatSuggestion
 // is left to the re-evaluation, which announces it once with its final
 // value, as matter.js evaluates in the writing transaction and its
-// observers see only that value (ThermostatServer.ts:2288-2299 at
-// db91886c); until it runs a read of an entry that left the list is null.
+// observers see only that value (ThermostatServer.ts:2280-2291 at
+// effbe2151); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
 func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {

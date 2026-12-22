@@ -59,9 +59,9 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // at effbe2151; a batch size below one is an error, :684-686). A batch of
 // several commands numbers them with a CommandRef and matches the
 // responses by it; a batch of one sends no CommandRef and takes the
-// responses by position (:528-535); a response for no command of the batch
+// responses by position (:529-536, :557); a response for no command of the batch
 // is dropped, and a command without a response is NoCommandResponse
-// (:637-667). The batching of single commands across one batch window
+// (:638-667). The batching of single commands across one batch window
 // (#invokeWithBatching) is [Interaction.Invoke]'s, no part of it: the
 // caller's batch is the batch.
 //
@@ -87,7 +87,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		return nil, fmt.Errorf("interaction: cannot split an invoke into batches of %d paths", maxPaths)
 	}
 	// The inference covers the whole request before it is split, so every
-	// part carries it (ClientInteraction.ts:716-737).
+	// part carries it (ClientInteraction.ts:726-745).
 	paths := make([]im.ConcreteCommandPath, len(cmds))
 	for i, cmd := range cmds {
 		if cmd.Request == nil {
@@ -144,7 +144,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 // invokeBatch sends one batch — cmds, numbered by refs when it holds
 // several — and fills out with the Result of every command the peer
 // answered, marking it in answered; a batch of one goes without its
-// CommandRef and takes the answer by position (ClientInteraction.ts:510-517).
+// CommandRef and takes the answer by position (ClientInteraction.ts:529-536, :557).
 //
 // sp is the span the batch's exchange attributes go on ([Interaction.exchangeInvoke]).
 func (c *Interaction) invokeBatch(ctx context.Context, sp tracing.Span, cmds []CommandRequest, refs []uint16, out []Result, answered []bool, opts InvokeOptions) error {

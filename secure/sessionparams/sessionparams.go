@@ -81,7 +81,7 @@ type Parameters struct {
 // at TxtFields.h:38), and matter.js keeps from a discovered record only
 // an interval an advertisement can carry (SessionIntervals.ts:99-118
 // advertisable, in toLongForm at
-// packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:223-227).
+// packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243).
 const MaxUnauthenticatedInterval uint32 = 3_600_000
 
 // ClampUnauthenticated returns p with SessionIdleInterval and

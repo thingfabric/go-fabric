@@ -86,7 +86,7 @@ var timeSyncInst = mustInstance(timesyncdef.Definition, specserver.Selection{Att
 // TimeSource, the source of the node's UTC.
 var timeSyncOptionalAttrs = []datatype.AttributeID{timesyncdef.AttrTimeSource}
 
-// GranularityEnum values per Matter §11.16.5.1.
+// GranularityEnum values per Matter §11.17.6.1.
 const (
 	GranularityNoTime          uint8 = 0
 	GranularityMinutesGran     uint8 = 1
@@ -95,7 +95,7 @@ const (
 	GranularityMicrosecondGran uint8 = 4
 )
 
-// matterEpochOffsetSec is the Matter epoch (2000-01-01 00:00:00 UTC, §A.2)
+// matterEpochOffsetSec is the Matter epoch (2000-01-01 00:00:00 UTC, §7.19.2.4)
 // in Unix seconds: 30 years + 7 leap days.
 const matterEpochOffsetSec int64 = 946684800
 
@@ -130,12 +130,12 @@ func utcOf(c clock.Clock) (time.Time, bool) {
 
 // MatterEpochSeconds is the node's UTC ([TimeSynchronization.UTC]: the
 // clock plus the offset SetUTCTime, the trusted time source or the NTP
-// fallback set) in Matter epoch seconds (§A.2, epoch-s), and false while
+// fallback set) in Matter epoch seconds (§7.19.2.4, epoch-s), and false while
 // UTCTime is null or past what epoch-s holds. It is the one Matter time
 // of the node: connectedhomeip's servers read the system clock through
 // System::Clock::GetClock_MatterEpochS (src/system/SystemClock.cpp:284-306
 // at 043d5633), the clock SetUTCTime sets (TimeSynchronizationCluster.cpp:
-// 856-872, UpdateUTCTime :74-86 at 043d5633). Its method value is the
+// 858-875, UpdateUTCTime :74-86 at 043d5633). Its method value is the
 // MatterTime the node hands its participants at attach — the Valve's
 // AutoCloseTime (valve.Server.AttachMatterTime), ResourceMonitoring's
 // LastChangedTime and the energy servers.
@@ -192,7 +192,7 @@ var (
 
 // MatterRead implements [contract.ClusterServer]. UTCTime is
 // reported as Matter's epoch_us (microseconds since 2000-01-01 UTC,
-// per §A.2), null while the node has no time. Granularity and TimeSource
+// per §7.19.2.3), null while the node has no time. Granularity and TimeSource
 // are the ones the source of the node's UTC gave: the host clock's
 // (MillisecondsGranularity and MixedNTP by default,
 // [TimeSynchronizationConfig].PlatformTime) until SetUTCTime, the trusted
@@ -242,7 +242,7 @@ func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.Att
 	return nil, spec.Errorf(contract.StatusUnsupportedWrite, "core: TimeSynchronization attribute 0x%04X is read-only", attrID)
 }
 
-// timeSyncCmdSetUTCTime is the SetUTCTime command ID (Matter §11.16.9.1).
+// timeSyncCmdSetUTCTime is the SetUTCTime command ID (Matter §11.17.9.1).
 // Mirrors matter.js packages/model/src/standard/elements/time-synchronization.element.ts
 // command id 0x00.
 const timeSyncCmdSetUTCTime = timesyncdef.CmdSetUtcTime

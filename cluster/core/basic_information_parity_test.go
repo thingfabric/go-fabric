@@ -45,7 +45,7 @@ import (
 // TestParityMatterJS_BasicInfoServer_ClusterID pins 0x0028.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:5 (id: 0x0028).
+// basic-information.element.ts:19 (id: 0x0028).
 func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -269,13 +269,12 @@ func TestBasicInformationRootReachableTrue(t *testing.T) {
 }
 
 // TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX pins the
-// Location default. matter.js BasicInformationServer.ts initialises
-// location to "XX" when no value is provided — the spec's placeholder
-// for "unspecified country".
+// Location default. matter.js's model gives Location the default "XX" —
+// the spec's placeholder for "unspecified country".
 //
-// Mirrors matter.js packages/node/src/behaviors/basic-information/
-// BasicInformationServer.ts (location default "XX") and
-// basic-information.element.ts:39 (constraint "2").
+// Mirrors matter.js packages/model/src/standard/elements/
+// basic-information.element.ts:40-41 at effbe2151 (constraint "2",
+// default "XX").
 // Full constraint check covered by TestBasicInfo_DefaultLocation in
 // basic_information_test.go (imports tlv package).
 func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
@@ -301,12 +300,12 @@ func TestParityMatterJS_BasicInfoServer_LocationDefaultsToXX(t *testing.T) {
 
 // TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback asserts
 // that an empty HardwareVersionStr config field defaults to a non-empty
-// string. matter.js basic-information.element.ts:41 has constraint
+// string. matter.js basic-information.element.ts:47-48 has constraint
 // "1 to 64" on HardwareVersionString — an empty string violates the lower
 // bound and causes Apple Home's HAP service mapper to abort pairing.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:41 HardwareVersionString constraint
+// basic-information.element.ts:47-48 HardwareVersionString constraint
 // "1 to 64". Apple Home enforces min=1 silently during Subscribe-Initial.
 func TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback(t *testing.T) {
 	t.Parallel()
@@ -338,7 +337,7 @@ func TestParityMatterJS_BasicInfoServer_HardwareVersionStringFallback(t *testing
 // BasicInformationServer.ts:71
 // `setDefault("softwareVersionString", state.softwareVersion.toString())`
 // and the packages/model/src/standard/elements/
-// basic-information.element.ts:47 SoftwareVersionString constraint
+// basic-information.element.ts:55-56 SoftwareVersionString constraint
 // "1 to 64" (satisfied because even 0 renders as one byte).
 func TestParityMatterJS_BasicInfoServer_SoftwareVersionStringFallback(t *testing.T) {
 	t.Parallel()

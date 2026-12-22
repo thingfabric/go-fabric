@@ -205,8 +205,9 @@ type ClusterServer interface {
 // A server of the root or the Aggregator that implements it advances its
 // own; a bridged endpoint's servers are versioned by the endpoint always.
 //
-// Mirrors matter.js packages/protocol/src/interaction/InteractionServer.ts
-// startReadInteraction DataVersion stamping on AttributeReportPayload.
+// Mirrors matter.js
+// packages/protocol/src/action/server/AttributeReadResponse.ts:301-308 at
+// effbe2151, which reads cluster.version with every value it reports.
 type ClusterDataVersion interface {
 	// MatterDataVersion returns the current per-cluster monotonic counter.
 	// Every value is a version, 0 included: a DataVersionFilter and a
@@ -990,7 +991,7 @@ type Lifecycle interface {
 	MatterClose(ctx context.Context) error
 }
 
-// EventPriority mirrors the Matter §10.6.6.1 priority enum.
+// EventPriority mirrors the Matter §7.14.1.3 priority enum.
 type EventPriority uint8
 
 // EventPriority values.

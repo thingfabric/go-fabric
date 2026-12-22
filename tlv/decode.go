@@ -71,7 +71,7 @@ func (d *Decoder) Next() (Element, error) {
 		// A conformant encoder always pairs EndOfContainer with an
 		// anonymous tag-control -- see [Encoder.EndContainer], which
 		// emits the bare 0x18 byte. A non-anonymous tag-control here is
-		// a malformed stream; mirrors chip TLVReader.cpp:852-856
+		// a malformed stream; mirrors chip TLVReader.cpp:844-849 (at 043d5633)
 		// VerifyElement (CHIP_ERROR_INVALID_TLV_TAG when
 		// mElemTag != AnonymousTag() for EndOfContainer).
 		if kind != TagKindAnonymous {
@@ -299,7 +299,8 @@ func (d *Decoder) need(n int) error {
 
 // Validate walks buf with chip-strict tag/container rules and
 // returns the first violation. Strict rules enforced (mirroring chip
-// TLVReader.cpp:850-878 VerifyElement at 6170af84 + TLVWriter.cpp:WriteElementHead):
+// TLVReader.cpp:842-876 VerifyElement + TLVWriter.cpp:688-718
+// WriteElementHead at 043d5633):
 //
 //   - Context tag at top level (no enclosing container) →
 //     CHIP_ERROR_INVALID_TLV_TAG (chip TLVReader.cpp:857-859).

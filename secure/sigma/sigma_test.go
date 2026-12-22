@@ -229,7 +229,7 @@ func TestSigma1RejectsBadEphPoint(t *testing.T) {
 }
 
 // TestUnmarshalSigma1_ResumptionTagsAllOrNothing pins the chip
-// CASESession.cpp:2438-2449 strictness rule: tags 6 (resumptionId)
+// CASESession.cpp:2571-2582 (at 043d5633) strictness rule: tags 6 (resumptionId)
 // and 7 (initiatorResumeMic) MUST appear together. A Sigma1 with
 // only one of the two is rejected with `CHIP_ERROR_UNEXPECTED_TLV_ELEMENT`
 // in chip; go-fabric mirrors the rejection so a malformed

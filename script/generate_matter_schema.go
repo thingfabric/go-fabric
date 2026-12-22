@@ -1050,8 +1050,9 @@ func writeTimedFile(clusters []snapshotCluster) error {
 		buf.WriteString("\t},\n")
 	}
 	buf.WriteString("}\n\n")
-	// timedWritePaths: matter.js Write.ts:188 makes a write timed when an
-	// attribute's effective access carries the timed quality.
+	// timedWritePaths: matter.js request/Write.ts:195 at effbe2151 makes a
+	// write timed when an attribute's effective access carries the timed
+	// quality.
 	buf.WriteString("// timedWritePaths lists every attribute whose effective access in\n")
 	buf.WriteString("// parity/schema.json carries the timed quality (\"T\"): a client writes\n")
 	buf.WriteString("// it inside a timed interaction.\n")

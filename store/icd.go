@@ -16,7 +16,7 @@ import (
 // RegisteredClients entry of the ICD Management cluster (quality "N",
 // fabric-scoped) together with its ICDToken key, which matter.js keeps
 // beside the attribute in the server's nonvolatile icdKeys
-// (IcdManagementServer.ts:777-791).
+// (IcdManagementServer.ts:777-791 at effbe2151).
 type ICDRegistration struct {
 	FabricIndex      datatype.FabricIndex
 	CheckInNodeID    datatype.NodeID

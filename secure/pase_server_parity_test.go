@@ -4,7 +4,8 @@
 // Package secure_test — PASE / SPAKE2+ parity tests against matter.js HEAD.
 //
 // Canonical source: matter.js packages/protocol/test/session/secure/PasePairingTest.ts
-// (4 test cases: passcode-range guards, generator exhaustion, leading-zero w0
+// at effbe2151 (the cases "random passcode generation" and "Test PASE Spake2
+// process": passcode-range guards, generator exhaustion, leading-zero w0
 // fix, successful PASE process). All other tests below are derived invariants
 // ported from PaseMessenger.ts / PaseServer.ts / Spake2p.ts production code.
 package secure_test
@@ -19,18 +20,18 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Passcode generation (PasePairingTest.ts:14-48)
+// Passcode generation (PasePairingTest.ts:70-104)
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// SPAKE2+ process vectors (PasePairingTest.ts:50-159)
+// SPAKE2+ process vectors (PasePairingTest.ts:205-316)
 // ---------------------------------------------------------------------------
 
 // TestParityMatterJS_PasePairing_LeadingZeroW0_PBKDF verifies the leading-zero
 // w0 fix. The salt produces a w0 whose first byte is 0x00; an older library
 // (elliptic.js) mis-computed it by dropping the leading zero.
 //
-// Mirrors matter.js packages/protocol/test/session/secure/PasePairingTest.ts:51
+// Mirrors matter.js packages/protocol/test/session/secure/PasePairingTest.ts:206
 // (case "test fix for elliptic library failure"):
 //
 //	w0 = 00177867f1e564cc4d9f347edfc28263ee5a50f1e21177cfb9a7dc2504437ccb
@@ -68,7 +69,7 @@ func TestParityMatterJS_PasePairing_LeadingZeroW0_PBKDF(t *testing.T) {
 // TestParityMatterJS_PasePairing_SuccessfulProcess_PBKDF verifies the second
 // salt vector (no leading-zero w0).
 //
-// Mirrors matter.js packages/protocol/test/session/secure/PasePairingTest.ts:108
+// Mirrors matter.js packages/protocol/test/session/secure/PasePairingTest.ts:263
 // (case "do special successful pase process"):
 //
 //	w0 = 501f85a83d1da77983ff6f0c1f742d6d98f6d0ab0ba740a38032200099c8981f
@@ -113,7 +114,7 @@ func TestParityMatterJS_PasePairing_SuccessfulProcess_PBKDF(t *testing.T) {
 //
 // Source-Origin: derived invariant covering the full Pake1/2/3 round-trip
 // end state described in matter.js
-// packages/protocol/test/session/secure/PasePairingTest.ts:108-159
+// packages/protocol/test/session/secure/PasePairingTest.ts:263-314
 // (case "do special successful pase process").
 func TestParityMatterJS_PasePairing_RoundTrip(t *testing.T) {
 	t.Parallel()
@@ -217,7 +218,7 @@ func TestParityMatterJS_PasePairing_ConstantSizes(t *testing.T) {
 }
 
 // TestParityMatterJS_PasePairing_IterationsValidation verifies that PBKDF
-// rejects iterations=0. Mirrors the §3.10.3 floor of 1000.
+// rejects iterations=0. Mirrors the §3.9 floor of 1000.
 //
 // Source-Origin: derived invariant from PBKDF param validation in
 // matter.js packages/protocol/src/session/pase/PaseMessenger.ts.

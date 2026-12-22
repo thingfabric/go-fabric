@@ -298,7 +298,7 @@ type SceneValuesApplier interface {
 // SceneInvalidator is the optional capability of a scene-able cluster
 // server that invalidates the current scene from its own command logic, as
 // matter.js's OnOffServer does only when OnOff actually changes
-// (OnOffServer.ts:97-100, :119-122) and its LevelControlServer and
+// (OnOffServer.ts:98-101, :120-123 at effbe2151) and its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
 // MatterInvalidatesScenes reports whether it does so now; the endpoint
 // then leaves the invalidation after that server's commands to it.

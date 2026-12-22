@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/descriptor/DescriptorServerTest.ts
-// at db91886c: the cases the cluster/core Descriptor parity tests do not
+// at effbe2151: the cases the cluster/core Descriptor parity tests do not
 // cover — a removed part, the TagList edits, full-family composition, the
 // hierarchy orders, membership changes that keep the count and the PartsList
-// order (DescriptorServer.ts addTags :122-147, #updatePartsList :213-225,
+// order (DescriptorServer.ts addTags :122-146, #updatePartsList :213-225,
 // #currentPartsListNumbers :227-254, #composesFullFamily :262-270).
 //
 // matter.js builds MockEndpoints and MockServerNodes and reads
@@ -436,12 +436,12 @@ func TestDescriptorServerIndexedHierarchy(t *testing.T) {
 }
 
 // TestDescriptorServerMembershipChangesThatKeepTheCount ports "updates
-// ${name}" (DescriptorServerTest.ts:522-635 at db91886c; the case is gone at effbe2151): of two children 2 and 3, 3
-// is closed and 4 added; the parent settles on [2, 4], the root on the
-// parent and [2, 4]. matter.js runs four timing windows (the replacement
-// added 14, 20, 29 or 40 microtasks into the close, while the closed child
-// is still a part or after); a Go assembly applies the close and the add in
-// one step, so the two parent types are the cases: the Aggregator (endpoint
+// ${parentType.name} …" (DescriptorServerTest.ts:522-583 at effbe2151): of
+// two children 2 and 3, 3 is closed and 4 added; the parent settles on
+// [2, 4], the root on the parent and [2, 4]. matter.js adds the
+// replacement one microtask later into the close on each run, until the
+// removal is listed first; a Go assembly applies the close and the add in
+// one step, so two parent types are the cases: the Aggregator (endpoint
 // 1, as matter.js's parent; the root settles on [1, 2, 4]) and a composed
 // parent, a part listing its children (the root lists it and the
 // Aggregator besides).

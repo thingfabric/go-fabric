@@ -32,8 +32,8 @@ type HeapReporter interface {
 // WatermarkReporter is the host port for the Watermarks (WTRMRK) feature:
 // a server whose host provides it serves CurrentHeapHighWatermark and
 // accepts ResetWatermarks, as connectedhomeip sets the feature only when
-// its provider supports watermarks (SoftwareDiagnosticsCluster.h
-// GetFeatureMap :82-88).
+// its provider supports watermarks (SoftwareDiagnosticsCluster.h:87-93
+// at 043d5633, GetFeatureMap).
 type WatermarkReporter interface {
 	// CurrentHeapHighWatermark is the most heap memory, in bytes, used
 	// since boot or the last ResetWatermarks; a false ok reads as 0. ctx

@@ -1605,7 +1605,7 @@ func TestElectricalEnergyServerExportedIsUnsupported(t *testing.T) {
 
 // TestElectricalPowerServerAccuracyRangesNonEmpty verifies that
 // attrElPwrAccuracy (0x0002) returns at least one AccuracyRanges entry
-// per Matter §2.13.5.2.
+// per Matter §2.13.5.2.2.5.
 // An empty AccuracyRanges list is schema-invalid and causes chip/Apple
 // CHIP Error 0x26 (Wrong TLV type) during Subscribe validation.
 func TestElectricalPowerServerAccuracyRangesNonEmpty(t *testing.T) {
@@ -1620,16 +1620,16 @@ func TestElectricalPowerServerAccuracyRangesNonEmpty(t *testing.T) {
 		t.Fatalf("Accuracy value is %T, want []AccuracyStruct", v)
 	}
 	if len(list) == 0 {
-		t.Fatal("Accuracy list is empty; Matter §2.13.5.2 requires ≥ 1 AccuracyRanges entry")
+		t.Fatal("Accuracy list is empty; Matter §2.13.5.2.2.5 requires ≥ 1 AccuracyRanges entry")
 	}
 	if len(list[0].AccuracyRanges) == 0 {
-		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.13.5.2 requires ≥ 1 AccuracyRangeStruct entry")
+		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.13.5.2.2.5 requires ≥ 1 AccuracyRangeStruct entry")
 	}
 }
 
 // TestElectricalEnergyServerAccuracyRangesNonEmpty verifies that
 // attrElEnAccuracy (0x0000) returns at least one AccuracyRanges entry
-// per Matter §2.14.5.2.
+// per Matter §2.12.5.1.2.5.
 func TestElectricalEnergyServerAccuracyRangesNonEmpty(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewElectricalEnergy(measurement.ElectricalEnergyConfig{Source: fakeFloat{val: 12345.0, obs: true}}))
@@ -1644,7 +1644,7 @@ func TestElectricalEnergyServerAccuracyRangesNonEmpty(t *testing.T) {
 		t.Fatalf("Accuracy value is %T, want AccuracyStruct", v)
 	}
 	if len(acc.AccuracyRanges) == 0 {
-		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.14.5.2 requires ≥ 1 AccuracyRangeStruct entry")
+		t.Fatalf("AccuracyRanges[0] is empty; Matter §2.12.5.1.2.5 requires ≥ 1 AccuracyRangeStruct entry")
 	}
 }
 
@@ -1767,7 +1767,7 @@ func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 	s := mustServer(measurement.SourcedBooleanState(fakeBool{val: false, obs: true}))
 	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("BooleanState MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
+		t.Errorf("BooleanState MatterDataVersion() = 0, want the module's non-zero seed")
 	}
 }
 
@@ -1776,7 +1776,7 @@ func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 	s := mustServer(measurement.SourcedOccupancy(fakeBool{val: false, obs: true}))
 	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
-		t.Errorf("OccupancySensing MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
+		t.Errorf("OccupancySensing MatterDataVersion() = 0, want the module's non-zero seed")
 	}
 }
 
@@ -2183,7 +2183,7 @@ func TestFromMeasurementClass_WrongType_ReturnsNil(t *testing.T) {
 // TestPowerSourceServer_EndpointList verifies the three states of
 // EndpointList (0x001F): unset → empty list; after SetEndpoint(n>0) →
 // single-element list; after SetEndpoint(0) → empty list again.
-// Matter §11.7.6.20 permits an empty list when the endpoint is unspecified.
+// Matter §11.7.7.32: an empty list stands for the whole node.
 func TestPowerSourceServer_EndpointList(t *testing.T) {
 	t.Parallel()
 	src := fakeBool{class: contract.MeasurementBattery, val: false, obs: true}
@@ -2200,7 +2200,7 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 0 {
-			t.Errorf("EndpointList = %v, want empty (Matter §11.7.6.20 unspecified)", list)
+			t.Errorf("EndpointList = %v, want empty (Matter §11.7.7.32: the whole node)", list)
 		}
 	})
 

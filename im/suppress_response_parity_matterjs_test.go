@@ -25,7 +25,7 @@ func encodeStruct(t *testing.T, body func(enc *tlv.Encoder)) []byte {
 }
 
 // TestParityMatterJS_SuppressResponseOf mirrors matter.js
-// InteractionMessenger.ts suppressResponseOf (4bf21e80, #4570): only field
+// InteractionMessenger.ts:167-176 suppressResponseOf at effbe2151: only field
 // 0, as a boolean; the rest may break the request's schema; malformed TLV,
 // a non-boolean field 0 or a non-structure reads as not suppressed.
 func TestParityMatterJS_SuppressResponseOf(t *testing.T) {

@@ -85,10 +85,11 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	})
 
 	// "enable only features matter.js implements unconditionally"
-	// (:310-340) with its INTENTIONALLY_ENABLED table (:28-38):
-	// BooleanStateServer enables ChangeEvent (:30;
+	// (ClusterBehaviorFeaturesTest.ts:310-340) with its
+	// INTENTIONALLY_ENABLED table (:28-38): BooleanStateServer enables
+	// ChangeEvent (:30;
 	// packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:11-13
-	// at db91886c), so a device that declares nothing about BooleanState
+	// at effbe2151), so a device that declares nothing about BooleanState
 	// serves the feature and lists StateChange.
 	t.Run("BooleanState serves ChangeEvent by default", func(t *testing.T) {
 		t.Parallel()

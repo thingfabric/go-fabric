@@ -12,9 +12,9 @@ import (
 // rotation time in hours and the raw 16-bit policy flags, whose bit layout
 // depends on the Thread revision (Thread spec §8.10.1.15).
 //
-// Mirrors matter.js packages/protocol/src/thread/SecurityPolicy.ts:10-21
+// Mirrors matter.js packages/protocol/src/thread/SecurityPolicy.ts:18-21
 // (SecurityPolicy). Both fields are uint16, so the range checks of
-// SecurityPolicy.encode (:36-41) are the Go type.
+// SecurityPolicy.encode (:36-41 at effbe2151) are the Go type.
 type SecurityPolicy struct {
 	RotationTime uint16
 	Flags        uint16

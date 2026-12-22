@@ -156,7 +156,7 @@ func statusError(r im.ReadResult) error {
 // [Observers].OnEvent receives it: the record of the node's event log,
 // which answers a controller's event read.
 type Event struct {
-	// Number is the node-wide event number (Matter Core §7.14.2.1).
+	// Number is the node-wide event number (Matter Core §7.14.1.1).
 	Number   datatype.EventNumber
 	Priority contract.EventPriority
 	Endpoint datatype.EndpointNumber

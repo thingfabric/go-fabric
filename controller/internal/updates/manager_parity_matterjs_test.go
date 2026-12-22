@@ -139,7 +139,8 @@ func statusPtr(s mattercore.OTAUpdateStatus) *mattercore.OTAUpdateStatus { retur
 
 // TestManagerCancelledResetsForRetryParity: a Cancelled status (a BDX
 // interruption) resets the entry for a retry and reports no failure —
-// OtaTest.ts:1349-1401, #reportAttemptStatus (SoftwareUpdateManager.ts:2021-2050 at db91886c).
+// OtaTest.ts:1566-1619, #reportAttemptStatus
+// (SoftwareUpdateManager.ts:2037-2066 at effbe2151).
 func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -156,8 +157,8 @@ func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 
 // TestManagerStalledAfterApplyDelayParity: an Applying update counts as
 // in progress while the device waits out its apply delay and is given up
-// only past the delay and the progress timeout — OtaTest.ts:1660-1691,
-// queuedUpdates (:293-320).
+// only past the delay and the progress timeout — OtaTest.ts:2039-2074,
+// queuedUpdates (SoftwareUpdateManager.ts:392-430).
 func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -185,7 +186,8 @@ func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 
 // TestManagerApplyFailureOnStartUpParity: a startUp with the previous
 // version after Applying fails the update and drops its entry —
-// OtaTest.ts:1693-1752, #onSoftwareVersionChanged (:778-842).
+// OtaTest.ts:2158-2236, #onSoftwareVersionChanged
+// (SoftwareUpdateManager.ts:1035-1089).
 func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -247,10 +249,10 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 // whose node reports, over a subscription established after its restart
 // deadline, a version below the target failed; one at or above it, one
 // resubscribed before the deadline or during its apply delay, and one
-// waiting for its apply are kept — OtaTest.ts:1754-1900 (the outcome
-// half), #onSubscribedAfterApply (:848-870). The armer's half of these
-// cases (that the resubscription is forced past the deadline) is
-// RebootResubscribeArmerTest's (client/peer).
+// waiting for its apply are kept — OtaTest.ts:2242-2387 (the outcome
+// half), #onSubscribedAfterApply (SoftwareUpdateManager.ts:1098-1118). The
+// armer's half of these cases (that the resubscription is forced past the
+// deadline) is RebootResubscribeArmerTest's (client/peer).
 func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -296,7 +298,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 // TestManagerCleanupPurgesTestImagesParity: with test images not allowed
 // the update check purges the stored test-mode image and keeps the prod
 // and local ones — OtaTest.ts:3457-3502, #cleanupObsoleteUpdates
-// (:483-556).
+// (SoftwareUpdateManager.ts:734-799).
 func TestManagerCleanupPurgesTestImagesParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)

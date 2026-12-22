@@ -4,22 +4,22 @@
 package subscription_test
 
 // How a subscription reports events, held against matter.js
-// packages/node/src/node/server/ServerSubscription.ts at db021da0 (review
-// II, W2-conc-05 and W2-conc-04). matter.js has no test of its own for
-// these clauses at that commit (ServerSubscriptionTest.ts emits no event),
-// so each case names the source lines it holds:
+// packages/node/src/node/server/ServerSubscription.ts at effbe2151 (review
+// II, W2-conc-05 and W2-conc-04). ServerSubscriptionTest.ts covers events
+// where a failed update is sent again (:1775-1825); for the other clauses
+// each case names the source lines it holds:
 //
-//   - :401-409 #sendEventUrgently — urgency is the isUrgent flag of a
+//   - :404-412 #sendEventUrgently — urgency is the isUrgent flag of a
 //     request path that covers the event, wildcards included; the event's
 //     priority is not read.
-//   - :385-399 #handleAddedEvents — every event is owed (the lowest
+//   - :388-402 #handleAddedEvents — every event is owed (the lowest
 //     outstanding number); only an urgent one calls #prepareDataUpdate.
-//   - :454-478 #prepareDataUpdate — an update waits for
+//   - :458-482 #prepareDataUpdate — an update waits for
 //     max(lastUpdateTime + minIntervalFloor, deferredUntil).
-//   - :480-485 #startSendInterval — the send interval's pass takes what is
+//   - :484-489 #startSendInterval — the send interval's pass takes what is
 //     owed.
-//   - :539-555 #sendUpdate — the changed attributes and the owed events
-//     leave in one report; :569-584 a failed one owes both again.
+//   - :538-562 #sendUpdate — the changed attributes and the owed events
+//     leave in one report; :584-585, :629-644 a failed one owes both again.
 
 import (
 	"context"

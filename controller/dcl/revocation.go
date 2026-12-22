@@ -32,7 +32,7 @@ import (
 
 // The CRL revocation check of DclCertificateService.isRevoked
 // (DclCertificateService.ts:691-726) and its lazy, hour-long cache
-// (:302-326, :1434-1747), Matter Core §6.2.6.1.
+// (:302-326, :1434-1747), Matter Core §6.2.4.1.
 
 // revocationCacheExpiry is the cache's expiration, Hours(1) (:322-326);
 // an entry lives an hour past its last use (AsyncCache, packages/general/
@@ -63,9 +63,9 @@ const (
 // each lookup costs the bound's downloads again), logged once (review II,
 // R2-P6-bound-1905; an Ahead-of-matter.js row: matter.js downloads every
 // point, DclCertificateService.ts:1575-1579, :1587-1596 at effbe2151). The
-// value 64 is this module's judgement, not a measured figure: an issuer may
-// partition its revocations over several CRLs (§6.2.6.1), and 64 is meant
-// to sit above any such partition.
+// value 64 is this module's judgement, not a measured figure: the revocations
+// of one issuer can be spread over more than one CRL (§6.2.4.1), and 64 is
+// meant to sit above any such split.
 const maxCRLPointsPerIssuer = 64
 
 // revocationEntry is DclCertificateService.RevocationEntry (:2117-2120):
@@ -83,8 +83,7 @@ type revocationLookup struct {
 }
 
 // crlRejectedError is CrlRejectedError (:165-166): a distribution point
-// §6.2.6.1 says to skip — unlike a download failure, retrying cannot
-// change it.
+// passed over under §6.2.4.1; another download would end the same way.
 type crlRejectedError struct {
 	msg   string
 	cause error
@@ -281,8 +280,8 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 		return empty, nil
 	}
 	crlPoints, perVID, cut := s.boundPoints(akid, crlPoints)
-	// Every entry contributes: an issuer may partition its revocations over
-	// several CRLs (§6.2.6.1); step 7.2 applies to entries sharing VendorID
+	// No entry is left out: one issuer's revocations can be spread over more
+	// than one CRL (§6.2.4.1); step 7.b applies to entries sharing VendorID
 	// and IssuerSubjectKeyID (§11.23.11.8).
 	type result struct {
 		entry revocationEntry
@@ -341,7 +340,7 @@ func (s *CertificateStore) fetchAndValidateRevocation(ctx context.Context, akid 
 
 // boundPoints is points up to maxCRLPointsPerIssuer — cut when some were
 // dropped, logged once — and the number of them per vendor, counted once
-// for step 7.2.
+// for step 7.b.
 func (s *CertificateStore) boundPoints(akid string, points []dcl.RevocationPoint) (_ []dcl.RevocationPoint, perVID map[datatype.VendorID]int, cut bool) {
 	if cut = len(points) > maxCRLPointsPerIssuer; cut {
 		s.log.Warn("dcl.revocation.too_many_points", slog.String("akid", akid), slog.Int("count", len(points)),
@@ -406,15 +405,15 @@ const maxCRLSize = 1 << 20
 // matter.js fetches it without a scheme check (:1639-1641), and the
 // schema text it carries names both schemes, one of which a URL SHALL use
 // (Core §11.23.11.8; packages/types/src/dcl/device-attestation-revocation.ts:98-101
-// at db91886c); either way the destination is guarded
+// at effbe2151); either way the destination is guarded
 // ([dcl.Client].AllowPrivateDestinations) and the CRL is authenticated by its
 // signature. The body is read up to the point's DataFileSize plus one
 // byte — a longer body then fails processRevocationPoint's size check —
 // and, without a DataFileSize, up to maxCRLSize, past which it is a
-// rejection. matter.js reads the whole body (:1639-1648, fetch +
-// arrayBuffer) and rejects a size mismatch afterwards (:1651-1657); the bound
-// keeps that verdict without buffering what a hostile CRL host sends past
-// it.
+// rejection. matter.js reads the whole body
+// (DclCertificateService.ts:1639-1648, fetch + arrayBuffer) and rejects a size
+// mismatch afterwards (:1651-1657); the bound keeps that verdict without
+// buffering what a hostile CRL host sends past it.
 func (s *CertificateStore) downloadCRL(ctx context.Context, dataURL string, dataFileSize uint64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, revocationTimeout)
 	defer cancel()
@@ -458,7 +457,7 @@ type crlAuthority struct {
 	name   []byte
 }
 
-// authenticateCRL is #authenticateCrl (:1568-1624), Matter Core §6.2.6.1
+// authenticateCRL is #authenticateCrl (:1568-1624), Matter Core §6.2.4.1
 // steps 7-10.
 func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (revocationEntry, error) {
 	crl, err := parseCRL(crlDER, auth.name)
@@ -531,10 +530,9 @@ func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) 
 	return nil
 }
 
-// anchorCRLSigner is #anchorCrlSigner (:1632-1713): the CRL signer of a
-// distribution point and the authority whose revocations it signs, per
-// Matter Core §6.2.6.1 steps 2-5 and 9 and the signer forms of
-// §11.23.11.6.
+// anchorCRLSigner is #anchorCrlSigner (:1632-1713): who signs the CRL of a
+// distribution point, and for which authority (Matter Core §6.2.4.1
+// steps 2-5 and 9, §11.23.11.6).
 func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
 	entrySKID := normalizeKeyID(p.IssuerSubjectKeyID)
 
@@ -572,7 +570,7 @@ func (s *CertificateStore) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority,
 }
 
 // checkSignerForm is :1642-1670: the signer forms of §11.23.11.6 and the
-// vendor and product of §6.2.6.1 steps 3-4.
+// vendor and product of §6.2.4.1 steps 3-4.
 func checkSignerForm(p dcl.RevocationPoint, signer, delegator *trustCert, selfSigned bool) error {
 	// RFC 5280 §6.3.3(f) and the §11.23.11.6 formats: every signer may sign
 	// CRLs, and only a PAA or PAI signs as CA.

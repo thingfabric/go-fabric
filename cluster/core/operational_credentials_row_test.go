@@ -456,7 +456,7 @@ func TestRow_FailedAddNOCIsRolledBackByTheFailSafe(t *testing.T) {
 			if err != nil || resp.(core.NOCResponse).StatusCode != opcredsdef.NodeOperationalCertStatusOk {
 				t.Fatalf("the second AddNOC: %+v, %v; want OK", resp, err)
 			}
-			// The fail-safe now belongs to the second fabric (§11.18.6.16).
+			// The fail-safe now belongs to the second fabric (§11.18.6.8).
 			r.armOver(ctx, t, resp.(core.NOCResponse).FabricIndex, 0)
 			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 				t.Fatalf("%d fabric(s) survived the fail-safe's end: %+v", len(fabrics), fabrics)

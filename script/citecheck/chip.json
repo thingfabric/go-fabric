@@ -2,209 +2,15 @@
   "harness": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
   "hard": [
     {
-      "file": "bridge/bridge_assembly.go",
-      "line": 284,
-      "citation": "src/app/clusters/descriptor/descriptor.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/access_control.go",
-      "line": 1472,
-      "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/descriptor_parity_test.go",
-      "line": 328,
-      "citation": "src/app/clusters/descriptor/descriptor.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "line": 142,
-      "citation": "src/protocols/bdx/bdx/DiagnosticLogs.h:29-30",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "line": 147,
-      "citation": "DiagnosticLogs.h:26-27",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 158,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 451,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/general_commissioning.go",
-      "line": 812,
-      "citation": "src/app/clusters/general-commissioning-server/general-commissioning-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/group_key_management.go",
-      "line": 793,
-      "citation": "endpoint_config.h",
-      "kind": "ambiguous",
-      "candidates": 5
-    },
-    {
-      "file": "cluster/core/messages_test.go",
-      "line": 189,
-      "citation": "MessagesManager.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "cluster/core/messages_test.go",
-      "line": 323,
-      "citation": "src/app/clusters/messages-server/messages-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 114,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 183,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 393,
-      "citation": "operational-credentials-server.cpp:484-496",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 760,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 1422,
-      "citation": "endpoint_config.h",
-      "kind": "ambiguous",
-      "candidates": 5
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 1906,
-      "citation": "DataModel/Attestation.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2113,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2329,
-      "citation": "operational-credentials-server.cpp:399",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2382,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 2869,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 3009,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "line": 3248,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_chip_test.go",
-      "line": 106,
-      "citation": "OperationalKeystore.h:114-115",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_chip_test.go",
-      "line": 146,
-      "citation": "OperationalKeystore.h:179-180",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_test.go",
-      "line": 78,
-      "citation": "OperationalKeystore.h:87-88",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_keystore_test.go",
-      "line": 105,
-      "citation": "OperationalKeystore.h:179-180",
-      "kind": "ambiguous",
-      "candidates": 2
-    },
-    {
-      "file": "cluster/core/operational_credentials_parity_test.go",
-      "line": 356,
-      "citation": "src/app/clusters/operational-credentials/operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_parity_test.go",
-      "line": 461,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_revert_acl_test.go",
-      "line": 49,
-      "citation": "operational-credentials-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "cluster/core/operational_credentials_test.go",
-      "line": 649,
-      "citation": "operational-credentials-server.cpp:484-496",
-      "kind": "file not found"
-    },
-    {
       "file": "cluster/jointfabric/datastore.go",
-      "line": 63,
+      "line": 61,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1049,
+      "line": 1078,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
@@ -229,28 +35,9 @@
       "candidates": 159
     },
     {
-      "file": "endpoint/dispatcher_acl_test.go",
-      "line": 253,
-      "citation": "AccessControl.h:53",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
-      "file": "examples/reference-bridge/fleet_node.go",
-      "line": 88,
-      "citation": "examples/all-clusters-app/all-clusters-common/include/all-clusters-common/include/bridged-actions-stub.h:36-40",
-      "kind": "file not found"
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "line": 543,
-      "citation": "application-launcher-server.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "im/dispatcher.go",
-      "line": 93,
-      "citation": "src/app/clusters/access-control-server/access-control-server.cpp",
+      "file": "examples/reference-bridge/control_actions.go",
+      "line": 17,
+      "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
     },
     {
@@ -276,34 +63,40 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
+      "line": 354,
+      "citation": "test_env.yaml",
+      "kind": "file not found"
+    },
+    {
+      "file": "internal/chiptool/chipcases_test.go",
       "line": 681,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 573,
+      "line": 572,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 623,
-      "citation": "src/controller/python/ChipDeviceController-ScriptBinding.cpp:1520-1528",
-      "kind": "line beyond end of file"
+      "line": 619,
+      "citation": "NetworkCommissioningWiFiDriver.cpp",
+      "kind": "ambiguous",
+      "candidates": 11
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 835,
+      "line": 834,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 214,
-      "citation": "AccountLoginManager.h:35",
-      "kind": "ambiguous",
-      "candidates": 2
+      "file": "internal/chiptool/families_table_test.go",
+      "line": 910,
+      "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
+      "kind": "file not found"
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
@@ -328,52 +121,17 @@
     },
     {
       "file": "internal/chiptool/gocert_media_test.go",
-      "line": 566,
+      "line": 567,
       "citation": "MediaInputManager.cpp:93-114",
       "kind": "ambiguous",
       "candidates": 3
     },
     {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 687,
-      "citation": "MediaPlaybackManager.cpp:245-257",
+      "file": "internal/chiptool/otaplumbing_test.go",
+      "line": 50,
+      "citation": "ota_image_tool.py",
       "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 698,
-      "citation": "MediaPlaybackManager.cpp:230-243",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 713,
-      "citation": "MediaPlaybackManager.cpp:305-333",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 765,
-      "citation": "TargetNavigatorManager.cpp:58-74",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/interactive_test.go",
-      "line": 49,
-      "citation": "Commands.cpp",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/parse_test.go",
-      "line": 212,
-      "citation": "PairingCommand.cpp:489-539",
-      "kind": "ambiguous",
-      "candidates": 4
+      "candidates": 2
     },
     {
       "file": "internal/chiptool/subscription_proof_test.go",
@@ -385,9 +143,15 @@
     {
       "file": "internal/chiptool/subscription_proof_test.go",
       "line": 32,
-      "citation": "InteractiveCommands.h:33-46",
+      "citation": "InteractiveCommands.h:34-44",
       "kind": "ambiguous",
       "candidates": 4
+    },
+    {
+      "file": "node/ota_live_test.go",
+      "line": 335,
+      "citation": "logs.txt",
+      "kind": "file not found"
     },
     {
       "file": "node/ota_live_test.go",
@@ -408,17 +172,18 @@
       "kind": "file not found"
     },
     {
-      "file": "node/tls.go",
-      "line": 30,
-      "citation": "push-av-stream-transport-server/push-av-stream-transport-server/CodegenIntegration.cpp:124",
-      "kind": "file not found"
+      "file": "wifi/wpasupplicant/driver.go",
+      "line": 32,
+      "citation": "DBusWpaBss.xml",
+      "kind": "ambiguous",
+      "candidates": 2
     },
     {
-      "file": "thread/otbr/borderrouter.go",
-      "line": 33,
-      "citation": "Delegate.h:78",
+      "file": "wifi/wpasupplicant/driver.go",
+      "line": 32,
+      "citation": "DBusWpaInterface.xml",
       "kind": "ambiguous",
-      "candidates": 7
+      "candidates": 2
     },
     {
       "file": "wifi/wpasupplicant/driver.go",
@@ -441,6 +206,17 @@
       "occurrences": 1
     },
     {
+      "file": "ble/bluez/peripheral_linux.go",
+      "tree": "connectedhomeip",
+      "line": 468,
+      "citation": "BluezAdvertisement.cpp:259-265",
+      "resolved": "src/platform/Linux/bluez/BluezAdvertisement.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "RegisterAdvertisement",
+      "nearest": 228,
+      "occurrences": 1
+    },
+    {
       "file": "bridge/ackpump.go",
       "tree": "connectedhomeip",
       "line": 262,
@@ -454,7 +230,7 @@
     {
       "file": "bridge/decode_error_reply_test.go",
       "tree": "connectedhomeip",
-      "line": 87,
+      "line": 88,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -509,7 +285,7 @@
     {
       "file": "cluster/camera/avstream.go",
       "tree": "connectedhomeip",
-      "line": 645,
+      "line": 607,
       "citation": "CameraAVStreamManagementCluster.cpp:1946-1950",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -520,7 +296,7 @@
     {
       "file": "cluster/camera/chime.go",
       "tree": "connectedhomeip",
-      "line": 66,
+      "line": 73,
       "citation": "ChimeCluster.cpp:75-81",
       "resolved": "src/app/clusters/chime-server/ChimeCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -538,17 +314,6 @@
       "identifier": "WebRTC",
       "nearest": 279,
       "occurrences": 2
-    },
-    {
-      "file": "cluster/camera/provider_peer.go",
-      "tree": "connectedhomeip",
-      "line": 34,
-      "citation": "webrtc-provider-manager.cpp:860",
-      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "FindOrEstablishSession",
-      "nearest": 1041,
-      "occurrences": 1
     },
     {
       "file": "cluster/core/administrator_commissioning.go",
@@ -597,7 +362,7 @@
     {
       "file": "cluster/core/failsafe_context.go",
       "tree": "connectedhomeip",
-      "line": 135,
+      "line": 134,
       "citation": "OperationalCredentialsCluster.cpp:558",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -608,7 +373,7 @@
     {
       "file": "cluster/core/general_commissioning.go",
       "tree": "connectedhomeip",
-      "line": 427,
+      "line": 422,
       "citation": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545",
       "resolved": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -617,9 +382,20 @@
       "occurrences": 6
     },
     {
+      "file": "cluster/core/messages_test.go",
+      "tree": "connectedhomeip",
+      "line": 190,
+      "citation": "examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp:74-88",
+      "resolved": "examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ActiveMessageIds",
+      "nearest": 138,
+      "occurrences": 0
+    },
+    {
       "file": "cluster/core/network_commissioning_wifi.go",
       "tree": "connectedhomeip",
-      "line": 1104,
+      "line": 1105,
       "citation": "WifiScanResponse.cpp:65-69",
       "resolved": "src/app/clusters/network-commissioning/WifiScanResponse.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -630,7 +406,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 839,
+      "line": 841,
       "citation": "FabricTable.cpp:988",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -641,7 +417,7 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 852,
+      "line": 854,
       "citation": "FabricTable.cpp:1996",
       "resolved": "src/credentials/FabricTable.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -652,12 +428,34 @@
     {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
-      "line": 3088,
-      "citation": "OperationalCredentialsCluster.cpp:719-725",
+      "line": 2874,
+      "citation": "OperationalCredentialsCluster.cpp:640",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleUpdateNOC",
+      "nearest": 613,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials.go",
+      "tree": "connectedhomeip",
+      "line": 3092,
+      "citation": "OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "currentFabricIndex",
       "nearest": 887,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials.go",
+      "tree": "connectedhomeip",
+      "line": 3252,
+      "citation": "OperationalCredentialsCluster.cpp:760",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleAddTrustedRootCertificate",
+      "nearest": 741,
       "occurrences": 2
     },
     {
@@ -685,12 +483,23 @@
     {
       "file": "cluster/core/operational_credentials_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 776,
-      "citation": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-725",
+      "line": 777,
+      "citation": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:719-726",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "currentFabricIndex",
       "nearest": 887,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/core/operational_credentials_revert_acl_test.go",
+      "tree": "connectedhomeip",
+      "line": 49,
+      "citation": "OperationalCredentialsCluster.cpp:573-586",
+      "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HandleAddNOC",
+      "nearest": 432,
       "occurrences": 2
     },
     {
@@ -703,6 +512,17 @@
       "identifier": "NoLogs",
       "nearest": 86,
       "occurrences": 2
+    },
+    {
+      "file": "cluster/core/time_synchronization_features.go",
+      "tree": "connectedhomeip",
+      "line": 43,
+      "citation": "TimeSynchronizationCluster.cpp:74-86",
+      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SetUTCTime",
+      "nearest": 481,
+      "occurrences": 7
     },
     {
       "file": "cluster/core/vid_verification.go",
@@ -762,7 +582,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 85,
+      "line": 82,
       "citation": "EvseDelegate.cpp:1339-1354",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -773,7 +593,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 93,
+      "line": 90,
       "citation": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp:485-525",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -784,7 +604,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 124,
+      "line": 121,
       "citation": "EvseDelegate.cpp:1747-1846",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -795,7 +615,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 478,
+      "line": 469,
       "citation": "EvseDelegate.cpp:1733-1738",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -806,7 +626,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 528,
+      "line": 519,
       "citation": "EvseDelegate.cpp:489-500",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -817,7 +637,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 546,
+      "line": 537,
       "citation": "EvseDelegate.cpp:510-521",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -828,7 +648,18 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 709,
+      "line": 571,
+      "citation": "EvseDelegate.cpp:553-565",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetCircuitCapacity",
+      "nearest": 703,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 691,
       "citation": "EvseDelegate.cpp:605-685",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -839,7 +670,18 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 790,
+      "line": 745,
+      "citation": "EvseDelegate.cpp:692-724",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "HwSetFault",
+      "nearest": 881,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 770,
       "citation": "EvseDelegate.cpp:731-743",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -850,7 +692,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 802,
+      "line": 782,
       "citation": "EvseDelegate.cpp:753-787",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -861,7 +703,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 827,
+      "line": 807,
       "citation": "EvseDelegate.cpp:818-833",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -872,7 +714,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1140,
+      "line": 1091,
       "citation": "EnergyEvseDelegateImpl.cpp:1795-1796",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -883,7 +725,18 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1388,
+      "line": 1277,
+      "citation": "EvseDelegate.cpp:125-157",
+      "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EnableDischarging",
+      "nearest": 199,
+      "occurrences": 3
+    },
+    {
+      "file": "cluster/energy/evse.go",
+      "tree": "connectedhomeip",
+      "line": 1299,
       "citation": "EvseDelegate.cpp:356-373",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -894,7 +747,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1440,
+      "line": 1351,
       "citation": "EvseCluster.cpp:574-586",
       "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -905,7 +758,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1441,
+      "line": 1352,
       "citation": "EvseDelegate.cpp:378-399",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -916,7 +769,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1500,
+      "line": 1411,
       "citation": "EvseCluster.cpp:588-598",
       "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -927,7 +780,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1507,
+      "line": 1418,
       "citation": "EvseCluster.cpp:600-604",
       "resolved": "src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -938,7 +791,7 @@
     {
       "file": "cluster/energy/evse.go",
       "tree": "connectedhomeip",
-      "line": 1508,
+      "line": 1419,
       "citation": "EvseDelegate.cpp:429-454",
       "resolved": "examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -980,6 +833,83 @@
       "occurrences": 4
     },
     {
+      "file": "cluster/jointfabric/administrator.go",
+      "tree": "connectedhomeip",
+      "line": 383,
+      "citation": "JointFabricAdministrator.h:80",
+      "resolved": "src/app/server/JointFabricAdministrator.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "GetPeerJFAdminClusterEndpointId",
+      "nearest": 102,
+      "occurrences": 1
+    },
+    {
+      "file": "cluster/jointfabric/administrator.go",
+      "tree": "connectedhomeip",
+      "line": 465,
+      "citation": "joint-fabric-administrator-server.cpp:223-226",
+      "resolved": "src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "AddClusterSpecificFailure",
+      "nearest": 243,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/jointfabric/datastore.go",
+      "tree": "connectedhomeip",
+      "line": 67,
+      "citation": "JointFabricDatastore.cpp:243-245",
+      "resolved": "src/app/server/JointFabricDatastore.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "RefreshNode",
+      "nearest": 48,
+      "occurrences": 7
+    },
+    {
+      "file": "cluster/jointfabric/datastore.go",
+      "tree": "connectedhomeip",
+      "line": 105,
+      "citation": "JointFabricDatastore.h:46-62",
+      "resolved": "src/app/server/JointFabricDatastore.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "NodeACLList",
+      "nearest": 537,
+      "occurrences": 0
+    },
+    {
+      "file": "cluster/jointfabric/datastore.go",
+      "tree": "connectedhomeip",
+      "line": 563,
+      "citation": "JointFabricDatastore.h:75-85",
+      "resolved": "src/app/server/JointFabricDatastore.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "MarkEntryCommittedIfFound",
+      "nearest": 121,
+      "occurrences": 2
+    },
+    {
+      "file": "cluster/jointfabric/datastore.go",
+      "tree": "connectedhomeip",
+      "line": 576,
+      "citation": "JointFabricDatastore.h:129-150",
+      "resolved": "src/app/server/JointFabricDatastore.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "GenericDatastoreNodeInformationEntry",
+      "nearest": 238,
+      "occurrences": 7
+    },
+    {
+      "file": "cluster/jointfabric/datastore.go",
+      "tree": "connectedhomeip",
+      "line": 942,
+      "citation": "JointFabricDatastore.h:323-338",
+      "resolved": "src/app/server/JointFabricDatastore.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OnFabricRemoved",
+      "nearest": 488,
+      "occurrences": 4
+    },
+    {
       "file": "cluster/jointfabric/datastore_rules_test.go",
       "tree": "connectedhomeip",
       "line": 54,
@@ -989,6 +919,17 @@
       "identifier": "RemoveKeySet",
       "nearest": 1921,
       "occurrences": 1
+    },
+    {
+      "file": "cluster/jointfabric/datastore_rules_test.go",
+      "tree": "connectedhomeip",
+      "line": 360,
+      "citation": "JointFabricDatastore.cpp:642-666",
+      "resolved": "src/app/server/JointFabricDatastore.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "CommitFailed",
+      "nearest": 495,
+      "occurrences": 4
     },
     {
       "file": "cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go",
@@ -1026,7 +967,7 @@
     {
       "file": "cluster/netinfra/threaddir.go",
       "tree": "connectedhomeip",
-      "line": 423,
+      "line": 410,
       "citation": "ThreadNetworkDirectoryCluster.cpp:231-245",
       "resolved": "src/app/clusters/thread-network-directory-server/ThreadNetworkDirectoryCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1037,7 +978,7 @@
     {
       "file": "cluster/servicearea/servicearea.go",
       "tree": "connectedhomeip",
-      "line": 888,
+      "line": 887,
       "citation": "ServiceAreaCluster.cpp:970-995",
       "resolved": "src/app/clusters/service-area-server/ServiceAreaCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1090,6 +1031,39 @@
       "occurrences": 11
     },
     {
+      "file": "controller/camera/cameratest/cameratest.go",
+      "tree": "connectedhomeip",
+      "line": 205,
+      "citation": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:966-985",
+      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvideOffer",
+      "nearest": 518,
+      "occurrences": 1
+    },
+    {
+      "file": "controller/commissioner/commissioner.go",
+      "tree": "connectedhomeip",
+      "line": 224,
+      "citation": "examples/jf-control-app/commands/pairing/PairingCommand.cpp:120-121",
+      "resolved": "examples/jf-control-app/commands/pairing/PairingCommand.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "SetCredentialIssuerCATValues",
+      "nearest": 147,
+      "occurrences": 2
+    },
+    {
+      "file": "controller/commissioner/flow.go",
+      "tree": "connectedhomeip",
+      "line": 232,
+      "citation": "src/app/server/CommissioningWindowManager.cpp:265-283",
+      "resolved": "src/app/server/CommissioningWindowManager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "OnSessionEstablished",
+      "nearest": 246,
+      "occurrences": 2
+    },
+    {
       "file": "controller/commissioner/flow_test.go",
       "tree": "connectedhomeip",
       "line": 478,
@@ -1103,7 +1077,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 64,
+      "line": 63,
       "citation": "camera-device.h:87-91",
       "resolved": "examples/camera-app/linux/include/camera-device.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1114,7 +1088,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 127,
+      "line": 126,
       "citation": "zone-manager.cpp:27",
       "resolved": "examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1125,7 +1099,7 @@
     {
       "file": "examples/reference-bridge/camera.go",
       "tree": "connectedhomeip",
-      "line": 457,
+      "line": 445,
       "citation": "camera-app.cpp:74",
       "resolved": "examples/camera-app/camera-common/src/camera-app.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1178,6 +1152,17 @@
       "occurrences": 18
     },
     {
+      "file": "examples/reference-bridge/fleet_energy.go",
+      "tree": "connectedhomeip",
+      "line": 366,
+      "citation": "meter-identification-server/CodegenIntegration.cpp:30-41",
+      "resolved": "src/app/clusters/meter-identification-server/CodegenIntegration.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "MeterType",
+      "nearest": 62,
+      "occurrences": 0
+    },
+    {
       "file": "examples/reference-bridge/fleet_esa.go",
       "tree": "connectedhomeip",
       "line": 18,
@@ -1191,24 +1176,13 @@
     {
       "file": "examples/reference-bridge/fleet_evse.go",
       "tree": "connectedhomeip",
-      "line": 477,
+      "line": 481,
       "citation": "EVSEManufacturerImpl.cpp:73-78",
       "resolved": "examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "DeviceEnergyManagement",
       "nearest": 587,
       "occurrences": 2
-    },
-    {
-      "file": "examples/reference-bridge/media.go",
-      "tree": "connectedhomeip",
-      "line": 59,
-      "citation": "tv-app.matter:4384-4385",
-      "resolved": "examples/tv-app/tv-common/tv-app.matter",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "OnOff",
-      "nearest": 4421,
-      "occurrences": 3
     },
     {
       "file": "examples/reference-bridge/media.go",
@@ -1222,21 +1196,10 @@
       "occurrences": 1
     },
     {
-      "file": "examples/reference-bridge/wifisim.go",
-      "tree": "connectedhomeip",
-      "line": 113,
-      "citation": "TC_CNET_4_4.py:88-89",
-      "resolved": "src/python_testing/TC_CNET_4_4.py",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DebugText",
-      "nearest": 114,
-      "occurrences": 1
-    },
-    {
       "file": "fabrictest/subscription_quota_test.go",
       "tree": "connectedhomeip",
-      "line": 75,
-      "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
+      "line": 76,
+      "citation": "src/app/InteractionModelEngine.cpp:1358-1368",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "SubscribeRequest",
@@ -1257,7 +1220,7 @@
     {
       "file": "im/invoke.go",
       "tree": "connectedhomeip",
-      "line": 550,
+      "line": 551,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1301,7 +1264,7 @@
     {
       "file": "im/subscription/manager.go",
       "tree": "connectedhomeip",
-      "line": 501,
+      "line": 492,
       "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1312,7 +1275,7 @@
     {
       "file": "im/write_parity_test.go",
       "tree": "connectedhomeip",
-      "line": 401,
+      "line": 400,
       "citation": "src/app/tests/TestWriteInteraction.cpp:1551",
       "resolved": "src/app/tests/TestWriteInteraction.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1323,7 +1286,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 280,
+      "line": 279,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1334,7 +1297,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 408,
+      "line": 407,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1345,18 +1308,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 703,
-      "citation": "src/credentials/GroupDataProviderImpl.cpp:1492",
-      "resolved": "src/credentials/GroupDataProviderImpl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "MaxGroupsPerFabric",
-      "nearest": 1313,
-      "occurrences": 0
-    },
-    {
-      "file": "internal/chiptool/families_table_test.go",
-      "tree": "connectedhomeip",
-      "line": 795,
+      "line": 794,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1367,8 +1319,8 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 858,
-      "citation": "TC_SU_2_5.py:519-537",
+      "line": 857,
+      "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "ApplyUpdateRequest",
@@ -1378,7 +1330,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1060,
+      "line": 1059,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1389,7 +1341,29 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1484,
+      "line": 1424,
+      "citation": "TC_WEBRTCP_2_22.py:143",
+      "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvideOffer",
+      "nearest": 124,
+      "occurrences": 2
+    },
+    {
+      "file": "internal/chiptool/families_table_test.go",
+      "tree": "connectedhomeip",
+      "line": 1424,
+      "citation": "webrtc-provider-manager.cpp:605-609",
+      "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "ProvideOffer",
+      "nearest": 518,
+      "occurrences": 1
+    },
+    {
+      "file": "internal/chiptool/families_table_test.go",
+      "tree": "connectedhomeip",
+      "line": 1483,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1400,8 +1374,8 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1496,
-      "citation": "TC_JFADMIN_2_2.py:261-272",
+      "line": 1495,
+      "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "JointFabric",
@@ -1420,10 +1394,21 @@
       "occurrences": 0
     },
     {
+      "file": "internal/chiptool/otaplumbing_test.go",
+      "tree": "connectedhomeip",
+      "line": 125,
+      "citation": "TC_SU_2_2.py:143-152",
+      "resolved": "src/python_testing/TC_SU_2_2.py",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "UpdateState",
+      "nearest": 93,
+      "occurrences": 33
+    },
+    {
       "file": "internal/chiptool/subscription_proof_test.go",
       "tree": "connectedhomeip",
       "line": 30,
-      "citation": "src/app/ReadClient.cpp:595-625",
+      "citation": "src/app/ReadClient.cpp:628-663",
       "resolved": "src/app/ReadClient.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "SubscribeRequest",
@@ -1475,15 +1460,15 @@
       "occurrences": 3
     },
     {
-      "file": "node/commissioning.go",
+      "file": "node/config.go",
       "tree": "connectedhomeip",
-      "line": 336,
-      "citation": "CommissioningWindowManager.cpp:491",
-      "resolved": "src/app/server/CommissioningWindowManager.cpp",
+      "line": 500,
+      "citation": "Linux/NetworkCommissioningDriver.h:61",
+      "resolved": "src/platform/Linux/NetworkCommissioningDriver.h",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kEnabledJointFabric",
-      "nearest": 534,
-      "occurrences": 1
+      "identifier": "NetworkCommissioning",
+      "nearest": 30,
+      "occurrences": 3
     },
     {
       "file": "node/fabric_update_reload_failed_test.go",
@@ -1497,6 +1482,17 @@
       "occurrences": 4
     },
     {
+      "file": "node/matter_time_readers_wire_test.go",
+      "tree": "connectedhomeip",
+      "line": 57,
+      "citation": "EventManagement.cpp:433-439",
+      "resolved": "src/app/EventManagement.cpp",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "EpochTimestamp",
+      "nearest": 392,
+      "occurrences": 1
+    },
+    {
       "file": "node/tls.go",
       "tree": "connectedhomeip",
       "line": 25,
@@ -1506,6 +1502,17 @@
       "identifier": "TlsCertificateManagement",
       "nearest": 448,
       "occurrences": 3
+    },
+    {
+      "file": "script/clustergen/ports_jointfabric.go",
+      "tree": "connectedhomeip",
+      "line": 26,
+      "citation": "JointFabricDatastore.h:196-203",
+      "resolved": "src/app/server/JointFabricDatastore.h",
+      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
+      "identifier": "bindingEntries",
+      "nearest": 346,
+      "occurrences": 2
     },
     {
       "file": "script/clustergen/relaxed.go",
@@ -1530,20 +1537,9 @@
       "occurrences": 38
     },
     {
-      "file": "secure/case_server_parity_test.go",
-      "tree": "connectedhomeip",
-      "line": 415,
-      "citation": "CASESession.cpp:1282",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kResponderSessionParams",
-      "nearest": 1201,
-      "occurrences": 8
-    },
-    {
       "file": "secure/mattercert/tbs_der.go",
       "tree": "connectedhomeip",
-      "line": 484,
+      "line": 485,
       "citation": "CHIPCertToX509.cpp:243-249",
       "resolved": "src/credentials/CHIPCertToX509.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1565,7 +1561,7 @@
     {
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
-      "line": 136,
+      "line": 139,
       "citation": "CHIPCert.cpp:1131",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1574,47 +1570,25 @@
       "occurrences": 23
     },
     {
-      "file": "secure/sigma/sigma.go",
+      "file": "secure/mattercert/verify_rcac_parity_matterjs_test.go",
       "tree": "connectedhomeip",
-      "line": 399,
-      "citation": "CASESession.cpp:2438-2449",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
+      "line": 153,
+      "citation": "src/credentials/CHIPCert.cpp:1131",
+      "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "CHIP_ERROR_UNEXPECTED_TLV_ELEMENT",
-      "nearest": 2581,
-      "occurrences": 1
-    },
-    {
-      "file": "secure/sigma/sigma.go",
-      "tree": "connectedhomeip",
-      "line": 507,
-      "citation": "CASESession.cpp:1282",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "kResponderSessionParams",
-      "nearest": 1201,
-      "occurrences": 8
-    },
-    {
-      "file": "secure/sigma/sigma.go",
-      "tree": "connectedhomeip",
-      "line": 767,
-      "citation": "CASESession.cpp:1113",
-      "resolved": "src/protocols/secure_channel/CASESession.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "outSigma2ResData",
-      "nearest": 1152,
-      "occurrences": 6
+      "identifier": "ChipDN",
+      "nearest": 1020,
+      "occurrences": 23
     },
     {
       "file": "secure/sigma/sigma_test.go",
       "tree": "connectedhomeip",
       "line": 232,
-      "citation": "CASESession.cpp:2438-2449",
+      "citation": "CASESession.cpp:2571-2582",
       "resolved": "src/protocols/secure_channel/CASESession.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "resumptionId",
-      "nearest": 2547,
+      "nearest": 2548,
       "occurrences": 21
     },
     {
@@ -1642,7 +1616,7 @@
     {
       "file": "tlv/decode.go",
       "tree": "connectedhomeip",
-      "line": 307,
+      "line": 308,
       "citation": "TLVReader.cpp:861-863",
       "resolved": "src/lib/core/TLVReader.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1654,7 +1628,7 @@
       "file": "tlv/strict_validate_test.go",
       "tree": "connectedhomeip",
       "line": 24,
-      "citation": "TLVReader.cpp:869-871",
+      "citation": "TLVReader.cpp:861-863",
       "resolved": "src/lib/core/TLVReader.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "EndOfContainer",

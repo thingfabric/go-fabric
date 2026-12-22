@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// (all 5 cases, lines 80–291).
+// at effbe2151, its read and subscribe cases (:99, :170, :205, :247, :299).
 //
 // The matter.js test operates a real InteractionClientMessenger against
 // a mock MessageExchange. Our Go equivalent exercises the same
@@ -21,7 +21,7 @@ import (
 )
 
 // TestMessengerParity_ReadRequestFitsPayload mirrors
-// InteractionClientMessengerTest.ts:80 (case "reads attributes").
+// InteractionClientMessengerTest.ts:99 (case "reads attributes").
 //
 // Invariant: a ReadRequest with one attribute path must encode inside
 // a single MTU-sized payload (< 1200 bytes). Validates that the
@@ -79,7 +79,7 @@ func TestMessengerParity_ReadRequestWithManyDataVersionFilters(t *testing.T) {
 	t.Parallel()
 	const n = 70
 	// Encode a ReadRequestMessage with 70 DataVersionFilter entries.
-	// Wire layout per Matter Core Spec §10.6.4:
+	// Wire layout per Matter Core Spec §10.7.2:
 	//   Structure {
 	//     [0] Array AttributeRequests { List {} }  ← one wildcard path
 	//     [3] bool FabricFiltered = true
@@ -128,7 +128,7 @@ func TestMessengerParity_ReadRequestWithManyDataVersionFilters(t *testing.T) {
 }
 
 // TestMessengerParity_SubscribeRequestRoundTrip mirrors
-// InteractionClientMessengerTest.ts:139 (case "subscribes attributes").
+// InteractionClientMessengerTest.ts:205 (case "subscribes attributes").
 //
 // Validates the SubscribeRequest wire shape: keepSubscriptions, cadence
 // fields, and attribute path all survive a marshal → unmarshal cycle.
@@ -183,7 +183,7 @@ func TestMessengerParity_SubscribeRequestWithManyDataVersionFilters(t *testing.T
 	t.Parallel()
 	const n = 70
 	// Build SubscribeRequestMessage with 70 DataVersionFilter entries.
-	// Wire layout per Matter Core Spec §10.6.9 (tag 8 = DataVersionFilters):
+	// Wire layout per Matter Core Spec §10.7.4 (tag 8 = DataVersionFilters):
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())  // top SubscribeRequestMessage
 	enc.PutBool(tlv.ContextTag(0), true) // KeepSubscriptions
@@ -230,12 +230,12 @@ func TestMessengerParity_SubscribeRequestWithManyDataVersionFilters(t *testing.T
 
 // TestMessengerParity_SubscribeRequestEventRequestsRoundTrip
 //
-// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:139
+// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:205
 // (case "subscribes attributes") — extended to the EventRequests field.
 //
 // The matter.js subscribe test exercises the full SubscribeRequestMessage wire
 // shape. In matter.js HEAD the SubscribeRequest TS type includes an optional
-// eventRequests field (tag 4 per Matter Core Spec §10.6.9). Apple Home and
+// eventRequests field (tag 4 per Matter Core Spec §10.7.4). Apple Home and
 // chip-tool both set EventRequests when subscribing to event-emitting clusters
 // (e.g. Switch — cluster 0x003B). The bridge must propagate the EventRequests
 // list from the decoded SubscribeRequestMessage to the Subscription.EventPaths
@@ -247,7 +247,7 @@ func TestMessengerParity_SubscribeRequestWithManyDataVersionFilters(t *testing.T
 // entry. This locks the EventPaths-wiring invariant: EventPaths are wired in from
 // req.EventRequests when the bridge processes the decoded SubscribeRequest.
 func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
-	// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:139
+	// Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts:205
 	// (case "subscribes attributes") — EventRequests extension.
 	t.Parallel()
 	req := SubscribeRequest{
@@ -296,7 +296,7 @@ func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
 }
 
 // TestMessengerParity_ReportDataSuppressResponseFlag mirrors
-// InteractionClientMessengerTest.ts:230 (case "does not block report
+// InteractionClientMessengerTest.ts:299 (case "does not block report
 // iteration on final status ack and waits on close").
 //
 // The async-flow part (Promise ordering) is un-translatable to

@@ -358,10 +358,10 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // TestDeliveredReportRestartsTheFailedUpdateCount: a report the peer
 // answers with a Success StatusResponse is a delivered update, and the
 // count of failed ones starts again. matter.js ServerSubscription.ts:560-562
-// at db91886c resets #sendUpdateErrorCounter when #sendUpdateMessage
+// at effbe2151 resets #sendUpdateErrorCounter when #sendUpdateMessage
 // returns, which is after the peer's StatusResponse to the report
-// (packages/protocol/src/interaction/InteractionMessenger.ts:839-846,
-// waitForSuccess at :845). The report's acknowledgement alone delivers
+// (packages/protocol/src/interaction/InteractionMessenger.ts:852-859,
+// waitForSuccess at :858). The report's acknowledgement alone delivers
 // nothing (F-db021da0-36).
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()

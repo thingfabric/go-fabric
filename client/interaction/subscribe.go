@@ -72,14 +72,15 @@ type SubscribeRequest struct {
 	ClientRequest
 	// ReplaceSubscriptions is keepSubscriptions false: our other
 	// subscriptions with the peer are closed first and the peer is told to
-	// drop its own (CI:996-1008). keepSubscriptions defaults to true
-	// (Subscribe.ts:44).
+	// drop its own (ClientInteraction.ts:1044-1056). keepSubscriptions defaults
+	// to true (Subscribe.ts:44).
 	ReplaceSubscriptions bool
 	// MinIntervalFloor is the floor of the reporting interval; nil is
-	// [DefaultMinIntervalFloor] (CI:1011).
+	// [DefaultMinIntervalFloor] (ClientInteraction.ts:1059).
 	MinIntervalFloor *time.Duration
 	// MaxIntervalCeiling is the ceiling; nil is
-	// [SubscriptionMaxIntervalPublisherLimit] (CI:1012).
+	// [SubscriptionMaxIntervalPublisherLimit]
+	// (ClientInteraction.ts:1060).
 	MaxIntervalCeiling *time.Duration
 	// Updated receives each report with data, its chunks merged — the
 	// priming report too. An error is a failure of the caller's own
@@ -121,17 +122,17 @@ type SubscribeRequest struct {
 	Retries RetrySchedule
 	// BootstrapRead, for a sustained subscription, runs before an attempt
 	// until it succeeds — the hook of bootstrapWithRead
-	// (SustainedSubscription.ts:187-204), which the node layer fills; an
+	// (SustainedSubscription.ts:209-223), which the node layer fills; an
 	// error fails the attempt.
 	BootstrapRead func(ctx context.Context) error
 	// ActiveChanged, for a sustained subscription, is called when it gains
-	// or loses its underlying subscription (SustainedSubscription.ts:83-95).
+	// or loses its underlying subscription (SustainedSubscription.ts:91-103).
 	ActiveChanged func(ctx context.Context, active bool)
 	// RefreshRequest, for a sustained subscription, rewrites the request
 	// before every attempt but the very first and again right after a
 	// successful bootstrap read — matter.js refreshRequest
-	// (subscription/ClientSubscribe.ts:30-34; SustainedSubscription.ts:182-186,
-	// :200-203), which the node layer fills to send its current
+	// (subscription/ClientSubscribe.ts:32-39; SustainedSubscription.ts:205-208,
+	// :221-222), which the node layer fills to send its current
 	// DataVersionFilters and event minimum. It rewrites the paths and
 	// filters; the interval bounds stay Subscribe's and the subscription
 	// keeps its callbacks.
@@ -168,28 +169,29 @@ func Interval(d time.Duration) *time.Duration { return &d }
 // effbe2151; review II, R2-P6-doc-2906):
 //
 //   - a request without paths is refused, more paths than the provider's
-//     subscribePathsSupported only logged (:1023-1036);
-//   - the peer must have a peer address (:1038-1041);
+//     subscribePathsSupported only logged (:1024-1037);
+//   - the peer must have a peer address (:1039-1042);
 //   - ReplaceSubscriptions closes our subscriptions with the peer first
-//     (:1043-1055);
+//     (:1044-1056);
 //   - the intervals default to 1 s and 60 min, the ceiling may not be below
-//     the floor (:1057-1068), and each is at most 65535 s
+//     the floor (:1058-1069), and each is at most 65535 s
 //     (Subscribe.ts:46-60);
-//   - the attempt (:1070-1145): the request with the intervals in seconds
-//     (:1089-1096), encoded to fit one message
-//     (InteractionMessenger.ts:1249-1256); the priming report's chunks read
-//     and acknowledged (:1098, InteractionMessenger.ts:1025-1062) and handed to
-//     Updated; the SubscribeResponse (:1101); an attempt that fails abandons
-//     the subscription, waiting for the peer's report unless the peer or
-//     the session ended the interaction (:1102-1113); the subscription
+//   - the attempt (:1071-1146): the request with the intervals in seconds
+//     (:1090-1097), encoded to fit one message
+//     (InteractionMessenger.ts:1262-1269); the priming report's chunks read
+//     and acknowledged (ClientInteraction.ts:1099,
+//     InteractionMessenger.ts:1038-1075) and handed to Updated; the
+//     SubscribeResponse (ClientInteraction.ts:1102); an attempt that fails
+//     abandons the subscription, waiting for the peer's report unless the peer
+//     or the session ended the interaction (:1103-1114); the subscription
 //     registered by (peer, id), with the maximum peer response time for the
-//     subscription processing time (:1116-1129) — its liveness timeout the
+//     subscription processing time (:1117-1131) — its liveness timeout the
 //     maximum interval plus twice that time
 //     (action/client/subscription/PeerSubscription.ts:43-45).
 //
 // ctx bounds the establishment of a plain subscription. A sustained one
 // (Sustain) is returned at once and establishes itself on its own until
-// closed (:1159-1185).
+// closed (ClientInteraction.ts:1160-1186).
 //
 // With a tracer the call is a matter.im.subscribe client span; a
 // sustained subscription's span ends with the call, and each of its
@@ -290,7 +292,7 @@ func endSubscribe(sp tracing.Span, sub *Subscription, err error) {
 	endClient(sp, err)
 }
 
-// subscribeOnce is the attempt of CI:1023-1078; add registers the
+// subscribeOnce is the attempt of ClientInteraction.ts:1071-1146; add registers the
 // established subscription (see register). sp is the attempt's span,
 // which takes the exchange's attributes and the interval floor.
 func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer exchange.PeerAddress, req SubscribeRequest, floor, ceiling time.Duration, opts ExchangeOptions, add func(*Subscription)) (*Subscription, error) {
@@ -309,7 +311,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 		}
 	}()
 	// Fitted to the exchange's session, after the exchange chose it
-	// (InteractionMessenger.ts:1145-1165, W4-ctlim-11).
+	// (InteractionMessenger.ts:1205-1223, W4-ctlim-11).
 	payload, allFiltersSent, err := encodeFittingAll(subscribeRequest(im.SubscribeRequest{
 		KeepSubscriptions:  !req.ReplaceSubscriptions,
 		MinIntervalFloor:   uint16(floor / time.Second),   //nolint:gosec // bounded to 65535 s by Subscribe
@@ -442,7 +444,7 @@ func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {
 }
 
 // subscribeRequest is a SubscribeRequest whose DataVersionFilters
-// #encodeReadingRequest may shorten (InteractionMessenger.ts:1052-1055).
+// #encodeReadingRequest may shorten (InteractionMessenger.ts:1262-1269).
 type subscribeRequest im.SubscribeRequest
 
 func (r subscribeRequest) encode(filters []im.DataVersionFilter) ([]byte, error) {

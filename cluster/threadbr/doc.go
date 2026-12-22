@@ -16,7 +16,7 @@
 // thread-border-router-management-server/
 // ThreadBorderRouterManagementCluster.cpp at 043d5633, and src/app/clusters/
 // thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp
-// at 6170af84 for what each diagnostics attribute reads, cited below by line.
+// at 043d5633 for what each diagnostics attribute reads, cited below by line.
 // ThreadBorderRouterManagement is an entry of the "Ahead of matter.js"
 // register (notes/parity/by_design.md, BD-Thread-TBRM-ChipLogic).
 //

@@ -33,7 +33,7 @@ var _ contract.FabricScopedState = (*DoorLockServer)(nil)
 // :2206-2210) and clearFabricFromCredentials (:3304-3397; a
 // credential this server stores is occupied). matter.js
 // keeps the index: DoorLockServer.ts reacts to no fabric's deletion at
-// db021da0 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the
+// effbe2151 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the
 // AuthStore's; the records then keep the index until the next reconcile.
 func (s *DoorLockServer) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if fabricIndex == undefinedFabricIndex {

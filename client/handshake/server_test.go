@@ -325,7 +325,8 @@ func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 }
 
 // TestCASEServerBadSigma3: a Sigma3 whose signature does not verify ends
-// the handshake with InvalidParam (CaseServer.ts:309, :93); no session.
+// the handshake with InvalidParam (CaseServer.ts:317, :94-95 at
+// effbe2151); no session.
 func TestCASEServerBadSigma3(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -497,7 +498,7 @@ func TestCASEServerClose(t *testing.T) {
 // establishes with the responder are capped at five, the least recently
 // used closed without a CloseSession on the wire — matter.js
 // SessionManager.ts:206 MAX_SESSIONS_PER_PEER and :779-810
-// #evictExcessSessionsFor at db91886c. The newest session survives.
+// #evictExcessSessionsFor at effbe2151. The newest session survives.
 func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)

@@ -298,7 +298,7 @@ func init() {
 
 // TestGeneratedSecretMarksMatchSnapshot holds the generated definitions'
 // Secret marks to the snapshot's isSecret marks, cluster by cluster: the
-// 41 marks of parity/schema.json at db91886c, the mark on
+// 41 marks of parity/schema.json (matter.js at effbe2151), the mark on
 // WebRtcTransportDefinitions' ICEServerStruct counted in each cluster that
 // uses the struct. A mark is named by where it stands: "attr <id>", "cmd
 // <id> <direction>.<field id>", "event <id>.<field id>", "<struct>.<field
@@ -371,7 +371,7 @@ func TestGeneratedSecretMarksMatchSnapshot(t *testing.T) {
 		}
 	}
 	if total != 41 {
-		t.Errorf("the snapshot carries %d isSecret marks, want the 41 of b25ed960", total)
+		t.Errorf("the snapshot carries %d isSecret marks, want the 41 at effbe2151", total)
 	}
 	for name := range want {
 		if markedDefinitions[name] == nil {

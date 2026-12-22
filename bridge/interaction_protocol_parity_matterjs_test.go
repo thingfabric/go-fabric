@@ -195,7 +195,7 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// InteractionProtocolTest.ts:2195-2207 at db91886c: a CommandDataIB
+	// InteractionProtocolTest.ts:2242-2254 at effbe2151: a CommandDataIB
 	// without CommandFields runs the command.
 	t.Run("invoke command with no args", func(t *testing.T) {
 		t.Parallel()
@@ -243,7 +243,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2420-2434 at db91886c (#5011, matter.js
+	// InteractionProtocolTest.ts:2467-2481 at effbe2151 (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
 	// generates a CommandDataIB (ref 1) runs both and sends nothing. It
 	// replaces db021da0's two cases that held the response for the

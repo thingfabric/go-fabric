@@ -267,11 +267,11 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	})
 
 	// With the Sender feature an empty endpoint list is legal
-	// (GroupcastServer.ts:206-209 refuses it only without Sender): the
+	// (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender): the
 	// group joins sender-only — a Membership entry from groupProperties
 	// alone, no group table entry, no multicast membership to receive on
 	// (ServerGroupNetworking joins groups with endpoints) and no
-	// auxiliary ACL entry (#emitAuxAcl, core§11.27.10).
+	// auxiliary ACL entry (emitAuxAcl, :99-105, core§11.27.10).
 	t.Run("an empty endpoint list joins sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
@@ -306,7 +306,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	})
 
 	// ReplaceEndpoints with an empty list empties the group and keeps it
-	// sender-only (GroupcastServer.ts:268-269, :290-292 retainedSenderOnly).
+	// sender-only (GroupcastServer.ts:318-319, :339-342 at effbe2151, retainedSenderOnly).
 	t.Run("replacing the endpoints with none keeps the group sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
@@ -435,8 +435,8 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 
 	// With the Sender feature the group losing its last listed endpoint
 	// stays a sender-only member, binding and properties included
-	// (GroupcastServer.ts:344-358, spec kKeepGroupIfEmpty); a LeaveGroup
-	// without endpoints then removes it (:340-342, :363-366).
+	// (GroupcastServer.ts:393-408 at effbe2151, spec kKeepGroupIfEmpty); a
+	// LeaveGroup without endpoints then removes it (:390-392, :413-416).
 	t.Run("removes only the listed endpoints, and keeps the group sender-only with the last", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
@@ -480,8 +480,8 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	})
 
 	// A group the Groups cluster created keeps its policy when LeaveGroup
-	// keeps it sender-only (GroupcastServer.ts:354-358, "groupProperties
-	// keeps it a member" with entry.mcastAddrPolicy).
+	// keeps it sender-only (GroupcastServer.ts:404-408 at effbe2151 writes
+	// its properties with entry.mcastAddrPolicy).
 	t.Run("a Groups-cluster group kept sender-only keeps its policy", func(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
@@ -629,7 +629,8 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// Testing ends after 60 s when the request omits the duration (452d6f5c).
+	// Testing ends after 60 s when the request omits the duration
+	// (GroupcastServer.ts:83, :458 at effbe2151).
 	if _, st := f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1)}); st != contract.StatusSuccess {
 		t.Fatal(st)
 	}

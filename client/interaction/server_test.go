@@ -478,10 +478,10 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 // answered with that status in a StatusResponse, the element before it
 // written, nothing after it; a suppressed one with nothing. matter.js
 // throws the StatusResponseError out of AttributeWriteResponse.process
-// (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73 at
-// db91886c) and the messenger answers it as a StatusResponse unless the
-// request suppressed its response (InteractionMessenger.ts:459-461,
-// :318-323 at db91886c), as the device side does
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:62-96, :426-431 at
+// effbe2151) and the messenger answers it as a StatusResponse unless the
+// request suppressed its response (InteractionMessenger.ts:472-474,
+// :331-336), as the device side does
 // ([im.WriteResponse.Status]).
 func TestServeWriteEndedAtAnElement(t *testing.T) {
 	t.Parallel()

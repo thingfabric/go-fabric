@@ -194,9 +194,9 @@ func (r *exchangeRouting) maybeSweepExpiredTimedDeadlines(now time.Time, at time
 // deadline is unambiguously garbage: [Bridge.checkTimedGate] rejects
 // the follow-up Write / Invoke with TIMEOUT once it passes, so nothing
 // downstream can ever consume the entry again. matter.js arms one
-// per-exchange timer instead (MessageExchange.ts:1014); a table plus a
-// periodic sweep costs one Range a minute rather than one goroutine
-// per in-flight timed interaction.
+// per-exchange timer instead (MessageExchange.ts:1088-1106 at effbe2151); a
+// table plus a periodic sweep costs one Range a minute rather than one
+// goroutine per in-flight timed interaction.
 func (r *exchangeRouting) sweepExpiredTimedDeadlines(now time.Time) int {
 	reclaimed := 0
 	r.timedDeadlines.Range(func(k, v any) bool {
@@ -370,7 +370,7 @@ func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 // its count against [maxChunkedWritesPerSession] do not outlive it (review
 // II, R2-P1-dr-req-02). matter.js releases a chunked write's holds when
 // handleWriteRequest leaves its scope (InteractionServer.ts:465-474 at
-// db91886c), which the session's force-close ends.
+// effbe2151), which the session's force-close ends.
 func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	r.writeTxs.Range(func(k, _ any) bool {
 		if key, ok := k.(mrp.ExchangeKey); ok && key.SessionID == sessionID {

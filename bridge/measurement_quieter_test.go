@@ -152,15 +152,13 @@ func TestProjectedQuieterAttributeIsThrottled(t *testing.T) {
 // (packages/general/src/util/Observable.ts:1061-1063), and the backing only
 // registers an observer on it
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-266).
-// The emitters are disposed in Behaviors.close alone
-// (packages/node/src/endpoint/properties/Behaviors.ts:471-474), which the
-// endpoint's own reset and destructor call
-// (packages/node/src/endpoint/Endpoint.ts:934, :1013) — at db91886c. The
-// re-wiring restarts no interval: the change after it is still held.
-// Review II, R2-P4-dr-sub-01. "alone" rests on the two callers of
-// Behaviors.close in packages/node/src at the pin
-// (this.behaviors.close() :934, this.#behaviors?.close() :1013, the two
-// Endpoint.ts lines above), not a read of every caller of reset or close.
+// The emitters are disposed only when the endpoint is reset or destroyed: in
+// Behaviors.close
+// (packages/node/src/endpoint/properties/Behaviors.ts:486-489), which
+// packages/node/src/endpoint/Endpoint.ts:934 and :1013 call and nothing else
+// in packages/node/src, and in the destructor (:1014-1018) — at
+// effbe2151. The re-wiring restarts no interval: the change after it is still
+// held. Review II, R2-P4-dr-sub-01.
 func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

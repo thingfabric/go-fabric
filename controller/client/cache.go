@@ -19,7 +19,7 @@ import (
 )
 
 // cache is one cluster's values and DataVersion — matter.js DatasourceCache
-// (packages/node/src/storage/client/DatasourceCache.ts at 0ceb202d) without
+// (packages/node/src/storage/client/DatasourceCache.ts at effbe2151) without
 // a write path. matter.js settles the values the peer accepted in the cache
 // (RemoteWriteParticipant.ts:59-96); here writes go to the peer, not through
 // the cache (BD-Matter-ClientNode-WriteNotThroughCache). Its fields are

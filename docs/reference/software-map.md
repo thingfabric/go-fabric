@@ -246,7 +246,7 @@ flowchart TD
 | `controller/client` | Package client is the controller's image of a remote node (ADR 0020, stage 4, first half): what the node reports, kept as endpoints and clusters, cached and persisted, and kept live by one sustained subscription. |
 | `controller/client/sqlstore` | Package sqlstore is a durable \[client.Store\] on SQLite (brief AL §8; ADR 0020, stage 4): the images, settings and commissioning records of a controller's client nodes: the images in the tables matter\_client\_values and matter\_client\_versions, the nodes' own entries in matter\_client\_entries. |
 | `controller/commissioner` | Package commissioner commissions Matter nodes onto a fabric the controller owns (ADR 0020, stage 2): the port of matter.js packages/protocol/src/peer/ControllerCommissioner.ts, CommissioningConnection.ts and ControllerCommissioningFlow.ts at 0ceb202d, for nodes on an IP network and, over \[Options\].Channel, over BLE (ADR 0024). |
-| `controller/dcl` | Package dcl is the controller's use of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[CertificateStore\] the parts of DclCertificateService.ts the attestation check consults (the PAA and CD signer trust store, refreshed daily, and the CRL revocation check of Matter Core §6.2.6.1). |
+| `controller/dcl` | Package dcl is the controller's use of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[CertificateStore\] the parts of DclCertificateService.ts the attestation check consults (the PAA and CD signer trust store, refreshed daily, and the CRL revocation check of Matter Core §6.2.4.1). |
 | `controller/dcl/snapshot` | Package snapshot is the controller's offline DCL trust set: the production PAAs and Certification Declaration signers of the CSA Distributed Compliance Ledger as DER files with a SOURCE manifest, embedded from data/ and refreshed by \`make update-dcl-snapshot\` — a review step like the schema refresh, never automatic. |
 | `controller/internal/clientseam` | Package clientseam carries the one-way seam through which the tests of the controller's other packages load a client node as a store holds it, without the registry a node otherwise exists only in (go-fabric#169). |
 | `controller/internal/updates` | Package updates is the controller's software-update manager: the consents, the update queue, the announcements and the OTA provider's update attempts. |
@@ -470,7 +470,7 @@ flowchart TD
 | `dcl` | Package dcl is the client of the CSA Distributed Compliance Ledger: the port of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[Client\] is DclClient.ts, \[OTAVersions\] the parts of DclOtaUpdateService.ts that answer whether a software version is in the ledger and with which checksum, \[VendorInfoService\] the vendor and product information, and \[Store\] the store a trust store is kept in between runs. |
 | `eligibility` | Package eligibility answers two Matter-side questions that every host bridging to Matter has to answer the same way: what will Matter make of this source, and what will the ecosystem on the other end of the fabric make of the result. |
 | `groups` | Package groups is the node's operational view of group communication: for every fabric, the group key sets in derived form (operational group keys, privacy keys, group session ids), the GroupKeyMap that binds a group to a key set, the group table that names the local endpoints of each group, the Groupcast cluster's per-group properties (multicast address policy, auxiliary-ACL flag), and the replay-protection state of received group messages. |
-| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §10.6. |
+| `im` | Package im implements the Matter Interaction Model per Matter Core Specification §8, encoded as its §10. |
 | `im/subscription` | Package subscription implements the Matter subscription state machine layered on top of the \[im\] message codecs. |
 | `internal/aclrule` | Package aclrule is the access-control covering rule: whether an access-control entry's subjects name a requester, whether its targets cover an (endpoint, cluster) and which privileges its privilege grants. |
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
@@ -505,14 +505,14 @@ flowchart TD
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `secure` | Package secure is the root of the module's security packages and holds no code of its own: the Matter Secure Channel and its handshakes live in the packages below it. |
-| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.4.3. |
+| `secure/aesccm` | Package aesccm implements AES-CCM-128 with a 13-byte nonce and a 16-byte tag — the AEAD primitive Matter uses for Secure Channel frame encryption per Matter Core Specification §4.8.1. |
 | `secure/attestation` | Package attestation builds the Device Attestation chain (PAA → PAI → DAC) and the Certification Declaration (CD) the bridge presents to commissioners. |
-| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.4.3. |
+| `secure/channel` | Package channel implements the Matter Secure Channel session wrapper per Matter Core Specification §4.8.1. |
 | `secure/mattercert` | Package mattercert decodes and verifies Matter Operational Certificates (NOC, ICAC, RCAC) per Matter Core Specification §6.5. |
 | `secure/operational` | Package operational wires the CASE handshake (Sigma) into the secure-channel session layer. |
 | `secure/sessionparams` | Package sessionparams is the Matter SessionParameters structure the secure-channel handshakes exchange: Sigma1's initiatorSessionParams, Sigma2's and Sigma2\_Resume's responderSessionParams, and the PASE PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5). |
 | `secure/setup` | Package setup encodes Matter Onboarding Payloads per Matter Core Specification 1.5.1 §5.1 (Manual Pairing Code) and §5.7 (QR Code Onboarding Payload). |
-| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.13. |
+| `secure/sigma` | Package sigma implements Matter CASE (Certificate-Authenticated Session Establishment) per Matter Core Specification §4.14.2. |
 | `secure/spake2` | Package spake2 implements SPAKE2+ over P-256 per Matter Core Specification §3.10 (which itself profiles RFC 9383). |
 | `store` | Package store persists the Matter bridge's operational state: fabrics, node identities (NOC chain + private key + IPK), group keys, and access-control lists. |
 | `store/memstore` | Package memstore is the in-memory implementation of the persistence port \[store.Port\]: the second implementation beside SQLite's \[store.Store\], held to the same contract by store/storetest. |
@@ -530,8 +530,8 @@ flowchart TD
 | `transport/message` | Package message implements the Matter Message Header and Protocol Header framing per Matter Core Specification §4.4. |
 | `transport/mrp` | Package mrp implements the Matter Message Reliability Protocol per Matter Core Specification §4.12. |
 | `transport/route` | Package route names the carrier a Matter session runs on: its transport, the peer's address on it and, for a connection, which connection. |
-| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.3). |
-| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.3. |
+| `transport/tcp` | Package tcp implements the Matter TCP transport: the length-framed stream Matter uses for large payloads (Matter Core Specification §4.15). |
+| `transport/udp` | Package udp implements the Matter UDP transport per Matter Core Specification §4.1.1.2. |
 
 ### foundation
 
@@ -566,6 +566,6 @@ flowchart TD
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
 | `schema` | Package schema exposes typed Go lookups for Matter cluster and device-type metadata extracted from matter.js HEAD. |
 | `thread` | Package thread is the module's codec for the Thread operational dataset and the MeshCoP TLV stream it is written in (Thread spec §8.10), and the data model of a Thread node's diagnostics: the dataset a controller hands a Thread device in AddOrUpdateThreadNetwork, and the dataset a Thread Border Router serves and is given (ADR 0027). |
-| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification §A.7. |
+| `tlv` | Package tlv implements the Matter TLV (Type-Length-Value) codec per Matter Core Specification Appendix A. |
 
 <!-- END GENERATED -->

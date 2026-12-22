@@ -25,7 +25,7 @@ import (
 var writeTimeout = 30 * time.Second
 
 // The bounds matter.js puts on noble's operations
-// (packages/nodejs-ble/src/NobleBleChannel.ts at 0ceb202d).
+// (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
 	// of two minutes (:203).
@@ -495,13 +495,13 @@ func (c *central) devicePath(address string) dbus.ObjectPath {
 }
 
 // Connect implements ble.Central — the connection and interview of
-// NobleBleCentralInterface.openChannel (NobleBleChannel.ts:299-440):
+// NobleBleCentralInterface #openChannel (NobleBleChannel.ts:299-441):
 // Device1.Connect within two minutes (org.bluez.Device.rst, Methods,
 // "void Connect()"), the GATT database resolved within one minute
 // (Properties, "boolean ServicesResolved"), then the Matter service and
 // its C1, C2 and C3 characteristics (org.bluez.GattService.rst and
 // org.bluez.GattCharacteristic.rst, Properties "UUID", "Device",
-// "Service"). A service without C1 or C2 is passed over (:378-384); none
+// "Service"). A service without C1 or C2 is passed over (:381-386); none
 // left is [ErrNoMatterService] and the connection is dropped.
 func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection, error) {
 	path := c.devicePath(p.Address)
@@ -706,7 +706,7 @@ type connection struct {
 // come) or the peer's true maximum — so it waits for the exchange signal
 // (handle) or the 2 s settle timeout, where the minimum is right anyway,
 // as matter.js waits for noble's "mtu" event (attMtuOf,
-// NobleBleChannel.ts:528-569 at db91886c). No property, a BlueZ before
+// NobleBleChannel.ts:528-569 at effbe2151). No property, a BlueZ before
 // 5.62, reports no exchange ever: settled at 0, the BTP minimum.
 func (k *connection) takeMTU(props map[string]dbus.Variant) {
 	mtu, ok := variantAs[uint16](props["MTU"], hasKey(props, "MTU"))
@@ -751,7 +751,7 @@ func (k *connection) ATTMTUExchanged() <-chan struct{} { return k.mtuExchanged }
 // WriteC1 implements ble.Connection: a write with response
 // (org.bluez.GattCharacteristic.rst, Methods, "void WriteValue(array{byte}
 // value, dict options)", option type "request"). A write to a peripheral
-// that is gone wraps btp.ErrDisconnected (NobleBleChannel.ts:770-781).
+// that is gone wraps btp.ErrDisconnected (NobleBleChannel.ts:780-788).
 //
 // The write is bounded by writeTimeout, as ble/esphome bounds its GATT
 // operations: the BTP session writes under a context that is never
@@ -801,7 +801,7 @@ func (k *connection) SubscribeC2(ctx context.Context, on func(data []byte)) erro
 
 // UnsubscribeC2 implements ble.Connection (org.bluez.GattCharacteristic.rst,
 // Methods, "void StopNotify()"), bounded as matter.js bounds it
-// (NobleBleChannel.ts:571-574, BLE_DISCONNECT_TIMEOUT).
+// (NobleBleChannel.ts:575-590, BLE_DISCONNECT_TIMEOUT).
 func (k *connection) UnsubscribeC2(ctx context.Context) error {
 	k.stopNotify()
 	if k.isGone() {

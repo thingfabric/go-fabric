@@ -312,13 +312,13 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 
 // WithdrawBLE ends the BLE advertisement and leaves the GATT service and a
 // commissioning central alone — matter.js's end of a commissioning window,
-// which stops the BLE advertisement (BleAdvertisement.ts:69-71) while the
-// BLE transport stays until the node is commissioned
+// which stops the BLE advertisement (BleAdvertisement.ts:69-71 at effbe2151)
+// while the BLE transport stays until the node is commissioned
 // (ServerNetworkRuntime.ts:294-308). A connected central with no secure
 // session bound to its connection — one that never completed PASE — is
-// disconnected, as connectedhomeip closes every BLE connection when the
-// window closes while it still listens for PASE
-// (src/app/server/CommissioningWindowManager.cpp:431-438 at 6170af84):
+// disconnected, as connectedhomeip closes every BLE connection when the window
+// closes while it still listens for PASE
+// (src/app/server/CommissioningWindowManager.cpp:475-481 at 043d5633):
 // nothing else would end its hold on the one BLE slot (review II,
 // R2-P3-ble-05). It waits for the advertisement to stop until ctx ends;
 // without one it does nothing more.

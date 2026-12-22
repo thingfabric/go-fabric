@@ -108,7 +108,7 @@ func (e *Encoder) PutUint16(tag Tag, v uint16) {
 
 // PutUint32 writes an explicit 4-byte unsigned-int element regardless
 // of v's magnitude. Use for Matter `TlvUInt32` fields (e.g. DataVersion
-// in AttributeDataIB §10.6.1.4, SubscriptionId in ReportData §10.6.4).
+// in AttributeDataIB §10.6.4.1, SubscriptionId in ReportData §10.6.4).
 // Apple Home's MTRDevice IM-decoder is strict on element width and
 // rejects the entire AttributeDataIB when DataVersion arrives as
 // `TypeUnsignedInt1` — even though the magnitude (always 1 in v1.x
@@ -275,7 +275,7 @@ func (e *Encoder) PutUTF8(tag Tag, s string) {
 // PutUTF8WithMax writes a UTF-8 string element, enforcing a caller-supplied
 // byte-length ceiling. When the encoded byte length of s exceeds maxBytes,
 // the string is trimmed to fit (trimming preserves valid UTF-8 rune boundaries)
-// and a warning is logged once so operators can diagnose over-length strings
+// and each time a warning is logged, so operators can diagnose over-length strings
 // without losing the write. maxBytes ≤ 0 skips validation (equivalent to
 // calling PutUTF8 directly).
 func (e *Encoder) PutUTF8WithMax(tag Tag, s string, maxBytes int) {
@@ -389,7 +389,7 @@ func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt8NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt8NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int8 sentinel (−128 / 0x80). Callers on a nullable int8
 // attribute must encode null via [Encoder.PutNull] when the intended
 // semantic is "no value"; passing the sentinel as a regular value would
@@ -409,7 +409,7 @@ func (e *Encoder) PutInt8Bounded(tag Tag, v int8) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt16NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt16NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int16 sentinel (−32768 / 0x8000). See [Encoder.PutInt8Bounded]
 // for the encoding rationale.
 //
@@ -427,7 +427,7 @@ func (e *Encoder) PutInt16Bounded(tag Tag, v int16) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrInt32NullableSentinel] when v equals the Matter §6.6.4.5 Table 26
+// [ErrInt32NullableSentinel] when v equals the Matter §7.19.1.4
 // nullable-int32 sentinel (−2147483648 / 0x80000000). See
 // [Encoder.PutInt8Bounded] for the encoding rationale.
 //
@@ -445,8 +445,8 @@ func (e *Encoder) PutInt32Bounded(tag Tag, v int32) error {
 // width, as matter.js's nullable schema does (TlvNullable.ts wraps
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
-// [ErrUint8NullableSentinel] when v equals 0xFF, the Matter §6.6.4.5
-// Table 26 nullable-uint8 sentinel. Callers on a nullable uint8
+// [ErrUint8NullableSentinel] when v equals 0xFF, the Matter §7.19.1.3
+// nullable-uint8 sentinel. Callers on a nullable uint8
 // attribute (e.g. NullableEnum8, occupancy percentage) must encode
 // null via [Encoder.PutNull] when the intended semantic is "no value";
 // passing 0xFF as a regular value would cause the commissioner to
@@ -468,7 +468,7 @@ func (e *Encoder) PutUint8Bounded(tag Tag, v uint8) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint16NullableSentinel] when v equals 0xFFFF, the Matter
-// §6.6.4.5 Table 26 nullable-uint16 sentinel. See
+// §7.19.1.3 nullable-uint16 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
@@ -486,7 +486,7 @@ func (e *Encoder) PutUint16Bounded(tag Tag, v uint16) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint32NullableSentinel] when v equals 0xFFFFFFFF, the Matter
-// §6.6.4.5 Table 26 nullable-uint32 sentinel. See
+// §7.19.1.3 nullable-uint32 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at
@@ -504,7 +504,7 @@ func (e *Encoder) PutUint32Bounded(tag Tag, v uint32) error {
 // the TlvNumber schema, whose length provider picks the width from the
 // value, TlvNumber.ts:247-300 at effbe2151). Returns
 // [ErrUint64NullableSentinel] when v equals 0xFFFFFFFFFFFFFFFF, the
-// Matter §6.6.4.5 Table 26 nullable-uint64 sentinel. See
+// Matter §7.19.1.3 nullable-uint64 sentinel. See
 // [Encoder.PutUint8Bounded] for the encoding rationale.
 //
 // Mirrors matter.js packages/types/src/tlv/TlvNullable.ts:37-44 at

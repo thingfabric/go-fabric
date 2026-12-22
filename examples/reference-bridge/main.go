@@ -208,7 +208,7 @@ func checkFlags(f flags) (passcode uint32, discriminator uint16, err error) {
 		return 0, 0, errors.New("--icd-idle-mode-duration and --icd-active-mode-duration-ms need --icd-lit")
 	}
 	// IdleModeDuration is 1 s to 18 h, ActiveModeDuration at most the idle
-	// duration (node.ICDConfig, Core § 9.17.6).
+	// duration (node.ICDConfig, Core § 9.16.6.1, § 9.16.6.2).
 	if f.icdLIT && (f.icdIdleSeconds < 1 || f.icdIdleSeconds > 64800 || f.icdActiveMillis > f.icdIdleSeconds*1000) {
 		return 0, 0, fmt.Errorf("--icd-idle-mode-duration %d s must be 1 to 64800 and --icd-active-mode-duration-ms %d at most it", f.icdIdleSeconds, f.icdActiveMillis)
 	}
@@ -604,8 +604,8 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 // consents and applies an image in place (ota.go), so the requestor
 // declares CanConsent, and it waits 250 ms after an announcement instead
 // of matter.js's random 1-600 s — the matter.js cert requestor's wait
-// (OtaRequestorTestInstance.ts:65, :327-335) and its canConsent: true
-// (:337-340).
+// (OtaRequestorTestInstance.ts:65, :330-335) and its canConsent: true
+// (:337-340), at effbe2151.
 func otaConfig(applier *otaApplier) *node.OTAConfig {
 	ota := &node.OTAConfig{Dir: applier.dir, Applier: applier}
 	if applier.harness {

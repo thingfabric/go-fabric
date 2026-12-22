@@ -31,7 +31,7 @@ type FabricRecord struct {
 	// RootPublicKey is the trust anchor — the issuing root CA public
 	// key in uncompressed P-256 form (65 bytes, 0x04 prefix). Cached
 	// alongside RootCert so the CASE sigma key lookup +
-	// CompressedFabricID HKDF (Matter §4.13.2.4) can skip the cert
+	// CompressedFabricID HKDF (Matter §4.3.2.2) can skip the cert
 	// decode on every Sigma1.
 	RootPublicKey []byte
 	// RootCert is the full Matter Certificate TLV envelope received via
@@ -54,7 +54,7 @@ type FabricRecord struct {
 	// Matter spec; not enforced here — that's a cluster-server concern).
 	Label string
 	// CompressedID is the 8-byte compressed fabric identifier
-	// (HKDF over RootPublicKey + FabricID per §4.13.2.4).
+	// (HKDF over RootPublicKey + FabricID per §4.3.2.2).
 	CompressedID [8]byte
 	// Pending is the row's commit state. [Fabrics.AddFabric] takes
 	// [FabricCommitted] or [FabricPendingAdd]; afterwards only
