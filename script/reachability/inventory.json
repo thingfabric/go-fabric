@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12573,
+  "entry_points": 12574,
   "initializers": 421,
   "entry_packages": [
     ".",
@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29794,
+    "total_exported": 29795,
     "reachable": 22821,
-    "whitelisted": 6955,
+    "whitelisted": 6956,
     "unreachable": 18
   },
   "by_package": [
@@ -4904,6 +4904,34 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestForeignSessionEnd",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_session_test.go",
+      "line": 707
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestForeignSessionEndsWhileARequestIsAdmitted",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_session_test.go",
+      "line": 995
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestForeignSessionEndsWhilePriming",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_session_test.go",
+      "line": 952
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestForeignSessionRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_session_test.go",
+      "line": 754
+    },
+    {
+      "package": "bridge",
       "identifier": "TestForeignSigma1ResumeNamesItsSessionW2B2a",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_case_w2b2a_test.go",
@@ -7034,7 +7062,7 @@
       "package": "bridge",
       "identifier": "TestPersistOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 921
     },
     {
@@ -7097,7 +7125,7 @@
       "package": "bridge",
       "identifier": "TestPrimingContentOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 496
     },
     {
@@ -8035,7 +8063,7 @@
       "package": "bridge",
       "identifier": "TestReportsOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 579
     },
     {
@@ -9260,7 +9288,7 @@
       "package": "bridge",
       "identifier": "TestStopDuringAReportOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 1026
     },
     {
@@ -9533,14 +9561,14 @@
       "package": "bridge",
       "identifier": "TestSubscribeGatesOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 379
     },
     {
       "package": "bridge",
       "identifier": "TestSubscribeQuotaOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 454
     },
     {
@@ -9584,34 +9612,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_subscribe_gates_w2b2b_test.go",
       "line": 152
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestSubscriberSessionEnd",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
-      "line": 707
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestSubscriberSessionEndsWhileARequestIsAdmitted",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
-      "line": 995
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestSubscriberSessionEndsWhilePriming",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
-      "line": 952
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestSubscriberSessionRefused",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
-      "line": 754
     },
     {
       "package": "bridge",
@@ -9799,7 +9799,7 @@
       "package": "bridge",
       "identifier": "TestSupersessionAcrossStacks",
       "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/subscriber_session_test.go",
+      "file": "bridge/foreign_session_test.go",
       "line": 810
     },
     {
@@ -15877,6 +15877,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/power_source_configuration_test.go",
       "line": 20
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestQueryReportsAnIdleProgressOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_software_update_requestor_test.go",
+      "line": 1411
     },
     {
       "package": "cluster/core",
