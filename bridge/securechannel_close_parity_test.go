@@ -158,7 +158,7 @@ func closeSessionStatusReportBody() []byte {
 
 // TestAttachSessionRegistry_SelfWiresManagerHooks verifies the attach
 // call installs both reverse hooks on a registry that supports them —
-// the Go translation of matter.js ExchangeManager.ts:767 at db91886c observing
+// a port of matter.js ExchangeManager.ts:767 at db91886c observing
 // session.gracefulClose at session-add time.
 func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 	t.Parallel()

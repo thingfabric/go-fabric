@@ -12,9 +12,8 @@ import (
 // GroupSecurityInfo is the HKDF info string every Matter group-key
 // derivation runs under, the fabric IPK included.
 //
-// Verbatim from matter.js
-// packages/protocol/src/groups/FabricGroups.ts:15
-// (`export const GROUP_SECURITY_INFO = Bytes.fromString("GroupKey v1.0")`).
+// The value is matter.js's GROUP_SECURITY_INFO
+// (packages/protocol/src/groups/FabricGroups.ts:15).
 const GroupSecurityInfo = "GroupKey v1.0"
 
 // OperationalIPKSize is the length of a derived operational IPK in bytes.

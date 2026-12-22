@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-// Mirrors chip src/app/tests/TestReadInteraction.cpp — selected
+// A port of connectedhomeip src/app/tests/TestReadInteraction.cpp — selected
 // TEST_F cases from the Read-side interaction model.
 //
 // Chip uses a full in-process stack (IME + exchange layer + mock

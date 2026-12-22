@@ -14,8 +14,9 @@ copyright notices they carry, so that the people behind them are credited and
 the license obligations travel with any redistribution.
 
 Full license texts referenced below live under [`licenses/`](./licenses/):
-[`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt)
-and [`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
+[`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt),
+[`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt)
+and [`LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt),
 alongside the reproduced upstream
 [`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
 [`NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt).
@@ -77,10 +78,14 @@ matter.js leaves a behaviour open. Derived from it:
   | `cluster/core/diagnostic_logs.go` | `src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp` | 2025 |
   | | `src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp` | 2023 |
   | `examples/reference-bridge/fleet_energy.go` | `examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp`, `WaterHeaterManufacturer.cpp` | 2024 |
+  | `examples/reference-bridge/fleet_evse.go` | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 |
+  | | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp`, `examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp` | 2024 |
 
 - **Ported tests:** unit tests and cases of connectedhomeip in the
   `*_chip_test.go` files (`client/jcm`, `controller/commissioner`, `device`
-  and the packages under `cluster/`); each names its source.
+  and the packages under `cluster/`), in `im/invoke_parity_test.go`,
+  `im/read_parity_test.go` and `im/write_parity_test.go`, and in
+  `store/fabric_parity_test.go`; each names its source.
 - **Mirrored:** the behaviour of cluster servers matter.js serves without
   logic of its own, and tool and controller behaviour; the Go files cite the
   connectedhomeip file and lines.
@@ -88,7 +93,7 @@ matter.js leaves a behaviour open. Derived from it:
 
 - Source: <https://github.com/project-chip/connectedhomeip>
 - Copyright: "Copyright (c) <years> Project CHIP Authors", as the headers of
-  its source files state it: the years above, 2022, 2025 or 2026 for the
+  its source files state it: the years above, 2021, 2022, 2025 or 2026 for the
   sources of the ported tests (`src/app/server/tests/TestJointFabricDatastore.cpp`
   carries no such line); its `LICENSE` names no holder.
 - License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
@@ -158,6 +163,17 @@ documentation of matterjs-server (`docs/websockets_api.md`,
 `a7922e85f4b94a5db94a1dbee1a02c685c2ec71d`), which the JSON value route's
 tests round-trip; the directory's README names the source. They are test
 data only and reach no build of a consumer.
+
+### zigbee-herdsman-converters — MIT
+
+`cluster/spec/colorcontrol/kelvin_to_xy.go` holds the colour-temperature table
+matter.js takes from this project's `src/lib/kelvinToXy.ts` and names as its
+source.
+
+- Source: <https://github.com/Koenkk/zigbee-herdsman-converters>
+- Copyright: Copyright (c) 2018 Koen Kanters
+- License: MIT, reproduced in
+  [`licenses/LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt).
 
 ---
 

@@ -15,7 +15,8 @@ import (
 // controllerParity is what one matter.js controller device file states
 // (packages/node/src/devices/<name>.ts at effbe2151): the type's identity,
 // its `server.mandatory` / `server.optional` blocks and its
-// `client.mandatory` / `client.optional` blocks, transcribed in order —
+// `client.mandatory` / `client.optional` blocks, transcribed in order: this
+// file ports parts of matter.js packages/node/src/devices —
 // packages/node/src/devices/on-off-light-switch.ts:75-95 is the shape of all eleven.
 // CastingVideoClient (casting-video-client.ts at 862ad75f: the Binding
 // server, the optional ContentAppObserver server, client behaviours only)

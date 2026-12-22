@@ -17,9 +17,9 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The chip cases of src/app/clusters/thread-network-directory-server/tests/
-// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), ported by
-// meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
+// A port of connectedhomeip src/app/clusters/thread-network-directory-server/tests/
+// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), case by
+// case by meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
 // default) is a MemoryThreadNetworkStore, a network the chip case adds
 // "directly to storage" is saved to the store and taken in with
 // ReloadNetworks — this server serves its table, chip reads the storage

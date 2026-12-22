@@ -507,7 +507,7 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 }
 
 // handleTCPClose evicts every session bound to a dropped connection —
-// the Go translation of matter.js ExchangeManager.ts:724-740 at db91886c
+// a port of matter.js ExchangeManager.ts:724-740 at db91886c
 // #onConnectionDisconnect, subscribed to the transport's disconnect event
 // at :674-683.
 //

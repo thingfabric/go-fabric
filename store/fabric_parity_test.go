@@ -3,7 +3,8 @@
 
 // Parity tests for fabric store operations against chip FabricTable HEAD.
 //
-// chip reference: src/credentials/tests/TestFabricTable.cpp
+// A port of connectedhomeip src/credentials/tests/TestFabricTable.cpp,
+// selected cases by meaning.
 //
 // go-fabric mapping:
 //   chip::FabricTable maps to [Store] + its AddFabric / RemoveFabric /

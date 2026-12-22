@@ -163,7 +163,7 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst net.Addr, sess *channel
 
 // unbind forgets the route of secure session sid, which is
 // closing or closed. When the route is a connection and sid was the last
-// session bound to it, the connection is closed — the Go translation of
+// session bound to it, the connection is closed — a port of
 // matter.js ExchangeManager.ts:748-755 at db91886c
 // #closeTcpChannelIfLastSession, scheduled from :770-788 #deleteSession
 // for every session whose transport channel is TCP. matter.js recounts the

@@ -13,7 +13,8 @@ import (
 )
 
 // The reasons a binding entry is dropped or waits, matter.js's log
-// messages verbatim (BindingManager.ts at effbe2151, line of each).
+// messages verbatim: this file ports parts of matter.js
+// packages/node/src/behaviors/binding/BindingManager.ts at effbe2151, line of each.
 const (
 	reasonNodeXorGroup        = "Binding entry must have exactly one of node/group"                          // :245
 	reasonGroupFabricUnknown  = "Group binding fabric unknown"                                               // :261
