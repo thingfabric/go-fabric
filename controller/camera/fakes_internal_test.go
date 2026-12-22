@@ -6,6 +6,7 @@ package camera
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -201,7 +202,7 @@ func (l *scriptedLink) readAVSM(ctx context.Context, t target, attr datatype.Att
 type heardEvents struct {
 	onEnded    func(cameraSessionEnded)
 	onEvicted  func(StreamEvicted)
-	onVanished func(managedSession)
+	onVanished func(*lifecycle)
 }
 
 func (h *heardEvents) sessionEnded(e cameraSessionEnded) {
@@ -216,7 +217,7 @@ func (h *heardEvents) streamEvicted(e StreamEvicted) {
 	}
 }
 
-func (h *heardEvents) sessionVanished(s managedSession) {
+func (h *heardEvents) sessionVanished(s *lifecycle) {
 	if h.onVanished != nil {
 		h.onVanished(s)
 	}
@@ -244,4 +245,68 @@ func (m *manager) leasedEndpoints() int {
 // ownsStream reports whether the manager allocated the stream.
 func (m *manager) ownsStream(t target, kind StreamKind, id uint16) bool {
 	return m.leases.owns(t, streamRef{kind, id})
+}
+
+// beginAt registers a start; the case names no key in use.
+func beginAt(r *sessionRegistry, node datatype.NodeID, ep datatype.EndpointNumber, connectionID, key string) *lifecycle {
+	s, err := r.begin(sessionScope{target{node, ep}, sessionOwner{connectionID, key}})
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+// get is the tracked session of the id.
+func (r *sessionRegistry) get(k sessionKey) (*lifecycle, bool) {
+	r.mu.Lock()
+	defer r.unlock()
+	return r.tracked.Get(k)
+}
+
+// trackedSessions are the tracked sessions, in their order.
+func (r *sessionRegistry) trackedSessions() []*lifecycle {
+	r.mu.Lock()
+	defer r.unlock()
+	return slices.Collect(r.tracked.Values())
+}
+
+// clientSessionKeyInUse reports whether a session of the connection has
+// the key.
+func (r *sessionRegistry) clientSessionKeyInUse(connectionID, key string) bool {
+	r.mu.Lock()
+	defer r.unlock()
+	return r.keyInUse(sessionOwner{connectionID, key})
+}
+
+// clientSessionID is the id of the tracked session the owner named key;
+// false while it is still being established.
+func (m *manager) clientSessionID(t target, owner, key string) (uint16, bool) {
+	s, tracked := m.sessions.find(sessionScope{t, sessionOwner{owner, key}})
+	if !tracked {
+		return 0, false
+	}
+	return s.id, true
+}
+
+// keyedSession is a session found by its owner's key: tracked, or still
+// being established.
+type keyedSession struct{ session, pending *lifecycle }
+
+func byClientKey(r *sessionRegistry, node datatype.NodeID, ep datatype.EndpointNumber, connectionID, key string) (keyedSession, bool) {
+	switch s, tracked := r.find(sessionScope{target{node, ep}, sessionOwner{connectionID, key}}); {
+	case s == nil:
+		return keyedSession{}, false
+	case tracked:
+		return keyedSession{session: s}, true
+	default:
+		return keyedSession{pending: s}, true
+	}
+}
+
+// cancelled cancels a start and returns the wait for its end.
+func cancelled(r *sessionRegistry, s *lifecycle) func(context.Context) (bool, error) {
+	if !r.cancel(s) {
+		return func(context.Context) (bool, error) { return false, nil }
+	}
+	return s.givenUp
 }

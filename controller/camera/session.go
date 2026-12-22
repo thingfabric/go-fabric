@@ -609,7 +609,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, SessionRef: req.SessionRef, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
 	var registered *sessionKey
 	args.establishing = func(id uint16, life *lifecycle) {
-		k := sessionKey{args.t.nodeID, args.t.endpointID, id}
+		k := sessionKey{args.t, id}
 		registered = &k
 		s.diag.bind(k, rec, life)
 		sess.ID = id
@@ -634,7 +634,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 		s.diag.failed(registered, rec, err, req.Node != nil && req.Node.ConnectionState() == client.Connected)
 		return nil, err
 	}
-	s.diag.started(sessionKey{args.t.nodeID, args.t.endpointID, res.sessionID}, rec, res)
+	s.diag.started(sessionKey{args.t, res.sessionID}, rec, res)
 	sess.ID, sess.Mode, sess.Talkback = res.sessionID, res.mode, res.talkback
 	if res.video != nil {
 		sess.Streams = append(sess.Streams, leaseOf(StreamVideo, res.video))

@@ -333,12 +333,12 @@ func TestRestartMarkIsUsedOncePerEndpoint(t *testing.T) {
 func TestRegistryKeepsTheOrderOfItsSessions(t *testing.T) {
 	t.Parallel()
 	var ended []uint16
-	r := newSessionRegistry(func(e cameraSessionEnded) { ended = append(ended, e.webRTCSessionID) }, func(managedSession, sessionEndCause) {})
+	r := newSessionRegistry(func(e cameraSessionEnded) { ended = append(ended, e.id) }, func(*lifecycle, sessionEndCause) {})
 	open := func(id uint16) {
 		t.Helper()
-		p := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
-		r.establishing(p, id)
-		if got := r.track(p, sessionOf(id, "conn-1", "", datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint))); got != trackAccepted {
+		p := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "")
+		r.established(p, id)
+		if got := r.track(p); got != trackAccepted {
 			t.Fatalf("track %d = %v", id, got)
 		}
 		r.finish(p)
@@ -346,14 +346,14 @@ func TestRegistryKeepsTheOrderOfItsSessions(t *testing.T) {
 	for _, id := range []uint16{30, 10, 20} {
 		open(id)
 	}
-	r.peerEnded(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), 30, 0, false)
+	r.peerEnded(sessionKey{target{datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint)}, 30}, 0, false)
 	open(30)
-	first := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "a")
-	second := r.begin(datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "b")
+	first := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "a")
+	second := beginAt(r, datatype.NodeID(regNode), datatype.EndpointNumber(regEndpoint), "conn-1", "b")
 	claimed := r.claim(func(sessionScope) bool { return true })
 	ids := make([]uint16, 0, len(claimed.tracked))
 	for _, s := range claimed.tracked {
-		ids = append(ids, s.webRTCSessionID)
+		ids = append(ids, s.id)
 	}
 	if !slices.Equal(ids, []uint16{10, 20, 30}) || len(claimed.starting) != 2 {
 		t.Errorf("claimed %v and %d starts, want [10 20 30] and 2", ids, len(claimed.starting))

@@ -299,9 +299,9 @@ func TestCloseEndsRawSessions(t *testing.T) {
 	// Session 7 is the registry's; another fabric's 4 is not this
 	// service's.
 	reg := f.svc.m.sessions
-	pending := reg.begin(datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), "conn-1", "k")
-	reg.establishing(pending, 7)
-	if refusal := reg.track(pending, managedSession{webRTCSessionID: 7, nodeID: datatype.NodeID(psCamera), endpointID: datatype.EndpointNumber(psEndpoint), connectionID: "conn-1", clientSessionKey: "k"}); refusal != trackAccepted {
+	pending := beginAt(reg, datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), "conn-1", "k")
+	reg.established(pending, 7)
+	if refusal := reg.track(pending); refusal != trackAccepted {
 		t.Fatalf("track: %v", refusal)
 	}
 	reg.finish(pending)

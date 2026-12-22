@@ -118,7 +118,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	}
 	run := func(id uint16, mode Mode, answer bool) *diagreport.Report {
 		t.Helper()
-		k := sessionKey{7, 1, id}
+		k := sessionKey{target{7, 1}, id}
 		rec := r.begin(StartRequest{})
 		life := &lifecycle{}
 		r.bind(k, rec, life)
@@ -128,7 +128,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		}
 		fire[len(fire)-1]()
 		r.signal(k, controller.CameraSignal{Kind: controller.CameraSignalICECandidates, Candidates: []wrdef.ICECandidateStruct{{Candidate: "candidate:1 1 udp 1 192.0.2.1 9 typ host"}}})
-		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, nodeID: 7, endpointID: 1, webRTCSessionID: id})
+		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, sessionKey: sessionKey{target{7, 1}, id}})
 		r.wg.Wait()
 		mu.Lock()
 		defer mu.Unlock()
@@ -151,7 +151,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 	// The camera's Answer may arrive between bind and started: started
 	// arms no timeout for a signal already received.
 	{
-		k := sessionKey{7, 1, 14}
+		k := sessionKey{target{7, 1}, 14}
 		rec := r.begin(StartRequest{})
 		life := &lifecycle{}
 		r.bind(k, rec, life)
@@ -161,7 +161,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		if len(fire) != armed {
 			t.Error("started armed the timeout for an answer already received")
 		}
-		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, nodeID: 7, endpointID: 1, webRTCSessionID: 14})
+		r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "released"}, life: life, sessionKey: sessionKey{target{7, 1}, 14}})
 		r.wg.Wait()
 		mu.Lock()
 		early := kept[len(kept)-1]
@@ -178,7 +178,7 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		stopped := false
 		after := r.after
 		r.after = func(time.Duration, func()) func() bool { return func() bool { stopped = true; return true } }
-		k := sessionKey{7, 1, 15}
+		k := sessionKey{target{7, 1}, 15}
 		rec := r.begin(StartRequest{})
 		r.bind(k, rec, &lifecycle{})
 		r.started(k, rec, &startResult{sessionID: 15, mode: ModeSolicitOffer})
@@ -190,10 +190,10 @@ func TestCameraRecorderSignalTimeout(t *testing.T) {
 		}
 	}
 	// A late end of an older session under the id leaves the record alone.
-	k := sessionKey{7, 1, 13}
+	k := sessionKey{target{7, 1}, 13}
 	rec := r.begin(StartRequest{})
 	r.bind(k, rec, &lifecycle{})
-	r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "peer"}, life: &lifecycle{}, nodeID: 7, endpointID: 1, webRTCSessionID: 13})
+	r.ended(cameraSessionEnded{sessionEnd: sessionEnd{cause: "peer"}, life: &lifecycle{}, sessionKey: sessionKey{target{7, 1}, 13}})
 	r.mu.Lock()
 	_, live := r.live[k]
 	r.mu.Unlock()

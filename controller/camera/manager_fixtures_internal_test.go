@@ -219,9 +219,9 @@ func endingsOf(m *manager) func() []cameraSessionEnded {
 func vanishedOf(m *manager) func() []uint16 {
 	var mu sync.Mutex
 	var seen []uint16
-	heard(m).onVanished = func(s managedSession) {
+	heard(m).onVanished = func(s *lifecycle) {
 		mu.Lock()
-		seen = append(seen, s.webRTCSessionID)
+		seen = append(seen, s.id)
 		mu.Unlock()
 	}
 	return func() []uint16 {

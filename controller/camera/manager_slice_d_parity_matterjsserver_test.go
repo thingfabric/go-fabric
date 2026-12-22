@@ -314,7 +314,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		<-entered.ch
 		sliceDAdvanceBudget(t, clk)
 		<-stopping
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("session 42 no longer tracked after the abandoned EndSession")
 		}
 	})
@@ -368,7 +368,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 		if len(ended) != 2 {
 			t.Fatalf("EndSession nodes = %v, want two", ended)
 		}
-		if m.sessions.peerEnded(datatype.NodeID(other), datatype.EndpointNumber(tEndpoint), 43, 0, false) {
+		if m.sessions.peerEnded(sessionKey{target{datatype.NodeID(other), datatype.EndpointNumber(tEndpoint)}, 43}, 0, false) {
 			t.Fatal("the answered camera's session is still tracked")
 		}
 	})
@@ -409,7 +409,7 @@ func TestSliceDDeviceCleanupBudgetParityMatterjsServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		answer.open()
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("the late EndSession took the session established since")
 		}
 	})
@@ -2160,7 +2160,7 @@ func TestSliceDUntrackedSessionEndsParityMatterjsServer(t *testing.T) {
 		if err != nil || !ended {
 			t.Fatalf("= %v, %v; want ended", ended, err)
 		}
-		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, nodeID: datatype.NodeID(tNode), endpointID: datatype.EndpointNumber(tEndpoint), webRTCSessionID: 77}}
+		want := []cameraSessionEnded{{sessionEnd: sessionEnd{cause: endReleased}, sessionKey: sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 77}}}
 		if got := endings(); !slices.Equal(got, want) {
 			t.Fatalf("endings = %+v, want %+v", got, want)
 		}

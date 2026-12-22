@@ -78,7 +78,7 @@ type managerEvents interface {
 	streamEvicted(StreamEvicted)
 	// sessionVanished follows sessionEnded for a session a report no longer
 	// lists: the local requestor still holds it.
-	sessionVanished(managedSession)
+	sessionVanished(*lifecycle)
 }
 
 // manager is matterjs-server's CameraStreamManager over a deviceIO: the
@@ -108,9 +108,9 @@ func newManager(io deviceIO, provider sessionLayer, events managerEvents, clk cl
 	clk = clock.Or(clk)
 	return &manager{
 		io: io, provider: provider, events: events, clk: clk, log: log, leases: leases{clk: clk},
-		sessions: newSessionRegistry(events.sessionEnded, func(s managedSession, cause sessionEndCause) {
-			log.Info("camera.session.vanished", slog.Uint64("node_id", uint64(s.nodeID)), slog.Int("endpoint", int(s.endpointID)),
-				slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.String("reason", string(cause)))
+		sessions: newSessionRegistry(events.sessionEnded, func(s *lifecycle, cause sessionEndCause) {
+			log.Info("camera.session.vanished", slog.Uint64("node_id", uint64(s.scope.nodeID)), slog.Int("endpoint", int(s.scope.endpointID)),
+				slog.Int("webrtc_session_id", int(s.id)), slog.String("reason", string(cause)))
 			events.sessionVanished(s)
 		}),
 	}
@@ -456,8 +456,8 @@ func (m *manager) deallocate(ctx context.Context, t target, lease *streamLease) 
 // registry's stop, which counts it as an end of the session. Mirrors
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2202-2211
 // at 0bd06f2.
-func (m *manager) sendEndSession(t target, id uint16) func(context.Context) error {
+func (m *manager) sendEndSession(k sessionKey) func(context.Context) error {
 	return func(ctx context.Context) error {
-		return m.provider.endSession(ctx, t, id, endReasonUserHangup)
+		return m.provider.endSession(ctx, k.target, k.id, endReasonUserHangup)
 	}
 }

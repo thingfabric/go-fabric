@@ -306,8 +306,8 @@ func (s *Service) streamEvicted(e StreamEvicted) {
 	}
 }
 
-func (s *Service) sessionVanished(ms managedSession) {
-	s.ps.removeTrackedOf(target{ms.nodeID, ms.endpointID}, ms.webRTCSessionID, ms.life)
+func (s *Service) sessionVanished(life *lifecycle) {
+	s.ps.removeTrackedOf(life.scope.target, life.id, life)
 }
 
 // Close ends every session this service holds, stops its sweeps and
@@ -374,10 +374,10 @@ func (s *Service) Close(ctx context.Context) error {
 // untrackedSessions are the requestor's sessions of this fabric the
 // registry does not name.
 func (s *Service) untrackedSessions() []sessionKey {
-	entries := s.ps.untracked(func(t target, id uint16) bool { return s.m.sessions.knows(t.nodeID, t.endpointID, id) })
+	entries := s.ps.untracked(func(t target, id uint16) bool { return s.m.sessions.knows(sessionKey{t, id}) })
 	out := make([]sessionKey, 0, len(entries))
 	for _, e := range entries {
-		out = append(out, sessionKey{e.PeerNodeId, e.PeerEndpointId, e.Id})
+		out = append(out, sessionKey{target{e.PeerNodeId, e.PeerEndpointId}, e.Id})
 	}
 	return out
 }
@@ -542,8 +542,8 @@ func (s *Service) Release(ctx context.Context, owner Owner) error {
 // the id — its Signals, its recorded offer — alone (review II,
 // R2-P1-cam-b-02).
 func (s *Service) sessionEnded(e cameraSessionEnded) {
-	k := sessionKey{e.nodeID, e.endpointID, e.webRTCSessionID}
-	s.ps.sessionEndedOf(s.ps.key(target{e.nodeID, e.endpointID}, e.webRTCSessionID), e.life)
+	k := e.sessionKey
+	s.ps.sessionEndedOf(s.ps.key(e.target, e.id), e.life)
 	s.diag.ended(e)
 	s.mu.Lock()
 	sess := s.sessions[k]
@@ -559,7 +559,7 @@ func (s *Service) sessionEnded(e cameraSessionEnded) {
 	if s.cfg.Observer.SessionEnded == nil {
 		return
 	}
-	out := SessionEnd{NodeID: e.nodeID, Endpoint: e.endpointID, SessionID: e.webRTCSessionID, Cause: EndCause(e.cause), RequestedBy: OwnerOf(e.requestedBy), SessionRef: SessionRef{Owner: OwnerOf(e.ownerID), Key: e.clientSessionKey}}
+	out := SessionEnd{NodeID: e.nodeID, Endpoint: e.endpointID, SessionID: e.id, Cause: EndCause(e.cause), RequestedBy: OwnerOf(e.requestedBy), SessionRef: SessionRef{Owner: OwnerOf(e.connectionID), Key: e.clientSessionKey}}
 	if e.hasReason {
 		r := e.reason
 		out.Reason = &r
@@ -580,7 +580,7 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 		return
 	}
 	t := target{sig.Session.PeerNodeId, sig.Session.PeerEndpointId}
-	k := sessionKey{t.nodeID, t.endpointID, sig.Session.Id}
+	k := sessionKey{t, sig.Session.Id}
 	if sig.Kind == controller.CameraSignalAnswer && answerDirectionsNarrowed {
 		if offer, ok := s.ps.offerOf(s.ps.key(t, sig.Session.Id)); ok {
 			sig.SDP, _ = answerWithinOfferedDirections(sig.SDP, offer)
@@ -590,7 +590,7 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 	s.mu.Lock()
 	sess := s.sessions[k]
 	s.mu.Unlock()
-	switch _, owned := s.m.sessions.signallingOwner(t.nodeID, t.endpointID, sig.Session.Id); {
+	switch _, owned := s.m.sessions.signallingOwner(k); {
 	case sess != nil:
 		if sess.box.put(sig) {
 			s.signalsOverflowed(sess, t, sig.Session.Id) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
@@ -602,7 +602,7 @@ func (s *Service) onSignal(ctx context.Context, sig controller.CameraSignal) {
 	}
 	if sig.Kind == controller.CameraSignalEnd {
 		s.ps.sessionEnded(s.ps.key(t, sig.Session.Id))
-		s.m.sessions.peerEnded(t.nodeID, t.endpointID, sig.Session.Id, uint8(sig.Reason), true)
+		s.m.sessions.peerEnded(k, uint8(sig.Reason), true)
 	}
 }
 
@@ -632,14 +632,14 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		end := sessionEnd{cause: endSignalOverflow}
 		ctx, cancel := cleanupContext(s.life, s.m.clk)
 		defer cancel()
-		named, _, err := s.m.sessions.stopOf(ctx, life, t.nodeID, t.endpointID, id, end, s.m.sendEndSession(t, id))
+		named, _, err := s.m.sessions.stopOf(ctx, life, end, s.m.sendEndSession(sessionKey{t, id}))
 		if !named || err == nil {
 			return
 		}
 		s.log.WarnContext(ctx, "camera.session.overflow_end_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 		// The sweep is pointed at the id while it still names the
 		// session; a newer session under the id keeps its entry.
-		still := s.m.sessions.names(life, t.nodeID, t.endpointID, id)
+		still := s.m.sessions.names(life)
 		s.m.sessions.abandon(life, end)
 		if !still {
 			return
@@ -716,8 +716,8 @@ func (s *Service) reconcile(nodeID datatype.NodeID, endpointID datatype.Endpoint
 	if restarted {
 		cause = endCameraRestarted
 	}
-	s.m.sessions.reconcile(nodeID, endpointID, present, cause)
-	s.ps.reconcileUntracked(target{nodeID, endpointID}, present, func(t target, id uint16) bool { return s.m.sessions.knows(t.nodeID, t.endpointID, id) })
+	s.m.sessions.reconcile(target{nodeID, endpointID}, present, cause)
+	s.ps.reconcileUntracked(target{nodeID, endpointID}, present, func(t target, id uint16) bool { return s.m.sessions.knows(sessionKey{t, id}) })
 }
 
 // reportCompleted is a report batch of the node applied: each provider

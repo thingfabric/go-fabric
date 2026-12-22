@@ -112,7 +112,7 @@ func providerSend[R ProviderRequest](p *Provider, req R, send func() error) (not
 // session still recorded under the id is one the camera lost.
 func (p *Provider) establish(ctx context.Context, o offer) (offerAnswer, error) {
 	return p.s.ps.establish(ctx, p.t, o, func(id uint16) *lifecycle {
-		p.s.m.sessions.issued(p.t.nodeID, p.t.endpointID, id)
+		p.s.m.sessions.issued(sessionKey{p.t, id})
 		return nil
 	})
 }

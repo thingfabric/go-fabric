@@ -153,7 +153,7 @@ func (r *camRecorder) bind(k sessionKey, rec *camRecord, life *lifecycle) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	id := k.sessionID
+	id := k.id
 	rec.body.SessionID, rec.life = &id, life
 	if r.stopped || len(r.live) >= camSessions {
 		return
@@ -290,7 +290,7 @@ func (r *camRecorder) refused(sig controller.CameraSignal) {
 	if r == nil {
 		return
 	}
-	r.signal(sessionKey{sig.Session.PeerNodeId, sig.Session.PeerEndpointId, sig.Session.Id}, sig)
+	r.signal(sessionKey{target{sig.Session.PeerNodeId, sig.Session.PeerEndpointId}, sig.Session.Id}, sig)
 }
 
 // ended cuts the report of a session that ended.
@@ -298,7 +298,7 @@ func (r *camRecorder) ended(e cameraSessionEnded) {
 	if r == nil {
 		return
 	}
-	k := sessionKey{e.nodeID, e.endpointID, e.webRTCSessionID}
+	k := e.sessionKey
 	r.mu.Lock()
 	rec := r.live[k]
 	if rec == nil || (rec.life != nil && e.life != rec.life) {

@@ -113,7 +113,7 @@ func startEstablishing(f *psFixture, sess *Session) func(uint16) {
 	return func(id uint16) {
 		sess.ID = id
 		f.svc.mu.Lock()
-		f.svc.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), id}] = sess
+		f.svc.sessions[sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, id}] = sess
 		f.svc.mu.Unlock()
 	}
 }
@@ -310,7 +310,7 @@ func raceEnded(f *psFixture, id uint16) bool {
 func TestCameraRefusalReachesTheObserver(t *testing.T) {
 	s := sigService()
 	sess := &Session{box: newMailbox(t.Context(), nil)}
-	s.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9}] = sess
+	s.sessions[sessionKey{target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, 9}] = sess
 	var observed []controller.CameraSignal
 	s.cfg.Observer.Signal = func(_ context.Context, sig controller.CameraSignal) { observed = append(observed, sig) }
 	refused := controller.CameraSignal{Kind: controller.CameraSignalRefused, Refused: wrdef.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}

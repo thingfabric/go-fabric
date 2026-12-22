@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The quirks of tested cameras that this package works around, each a named
@@ -187,26 +186,6 @@ type allocatedSnapshotStream struct {
 	hardwareEncoder bool
 }
 
-// managedSession is a WebRTC session this controller established for a
-// connection. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:123-132 at 0bd06f2.
-type managedSession struct {
-	webRTCSessionID uint16
-	nodeID          datatype.NodeID
-	endpointID      datatype.EndpointNumber
-	connectionID    string
-	// clientSessionKey is the owner's own name for the session; "" when it
-	// gave none. matterjs-server's record also carries the session's video
-	// and audio stream ids, which the stream manager (phase 37 wave C)
-	// keeps.
-	clientSessionKey string
-	// life is the session's identity: the registration that tracks it.
-	// The camera can hand its id to a newer session, so a callback
-	// delivered late acts on the session it names, not on the id (review
-	// II, R2-P1-cam-b-02).
-	life *lifecycle
-}
-
 // sessionEndCause says why a tracked session ended. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraTypes.ts:134-135 at 0bd06f2, whose
 // wire causes are packages/ws-client/src/models/model.ts:816-836 of
@@ -255,17 +234,11 @@ type sessionEnd struct {
 // at 0bd06f2.
 type cameraSessionEnded struct {
 	sessionEnd
-	// life is the ended session's identity (managedSession.life); nil for
-	// an id no registration named.
-	life            *lifecycle
-	nodeID          datatype.NodeID
-	endpointID      datatype.EndpointNumber
-	webRTCSessionID uint16
-	// ownerID is the connection that established the session; "" for a
-	// session with no recorded owner, which every camera-aware connection
+	sessionKey
+	// sessionOwner is who established the session; the zero owner for a
+	// session with no recorded one, which every camera-aware connection
 	// hears of.
-	ownerID string
-	// clientSessionKey is the owner's own name for the session, "" when it
-	// gave none.
-	clientSessionKey string
+	sessionOwner
+	// life is the ended session; nil for an id no registration named.
+	life *lifecycle
 }

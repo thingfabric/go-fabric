@@ -90,7 +90,7 @@ func (x *reuseFixture) endsOf(id uint16) []EndCause {
 // Signals open, its offer recorded and its entry in the requestor.
 func (x *reuseFixture) intact(t *testing.T, sess *Session) {
 	t.Helper()
-	k := sessionKey{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42}
+	k := sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}
 	x.s.mu.Lock()
 	held := x.s.sessions[k]
 	x.s.mu.Unlock()

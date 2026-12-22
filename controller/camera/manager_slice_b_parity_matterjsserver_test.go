@@ -188,7 +188,7 @@ func sliceBEndedSessions(io *fakeIO) []sliceBEnd {
 }
 
 func sliceBEnding(id uint16, owner string, end sessionEnd) cameraSessionEnded {
-	return cameraSessionEnded{sessionEnd: end, nodeID: datatype.NodeID(tNode), endpointID: datatype.EndpointNumber(tEndpoint), webRTCSessionID: id, ownerID: owner}
+	return cameraSessionEnded{sessionEnd: end, sessionKey: sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, id}, sessionOwner: sessionOwner{connectionID: owner}}
 }
 
 func sliceBSameEndings(t *testing.T, got, want []cameraSessionEnded) {
@@ -235,17 +235,17 @@ func sliceBReportOn(m *manager, node datatype.NodeID, ep datatype.EndpointNumber
 	if restarted {
 		cause = endCameraRestarted
 	}
-	m.sessions.reconcile(node, ep, present, cause)
+	m.sessions.reconcile(target{node, ep}, present, cause)
 }
 
 func sliceBOwner(m *manager, id uint16) (string, bool) {
-	o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), id)
+	o, ok := m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, id})
 	return o.connectionID, ok
 }
 
 func sliceBNoOwner(t *testing.T, m *manager, id uint16) {
 	t.Helper()
-	if o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), id); ok {
+	if o, ok := m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, id}); ok {
 		t.Fatalf("signallingOwner(%d) = %+v, want none", id, o)
 	}
 }
@@ -365,7 +365,7 @@ func sliceBClaimed(m *manager) int {
 	m.sessions.mu.Lock()
 	defer m.sessions.mu.Unlock()
 	n := 0
-	for _, r := range m.sessions.pending {
+	for _, r := range m.sessions.starts {
 		if r.claimed != unclaimed {
 			n++
 		}
@@ -1009,7 +1009,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 		es := endings()
 		got := make([]string, 0, len(es))
 		for _, e := range es {
-			got = append(got, fmt.Sprintf("%d %s %q", e.webRTCSessionID, e.ownerID, e.requestedBy))
+			got = append(got, fmt.Sprintf("%d %s %q", e.id, e.connectionID, e.requestedBy))
 		}
 		sliceBSameStrings(t, got, []string{`42 conn-1 ""`, `43 conn-2 ""`})
 	})
@@ -1055,7 +1055,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 		m, _ := sliceBAllocating()
 		endings := endingsOf(m)
 		sliceBMustStart(t, m, "conn-1")
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 9, true) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 9, true) {
 			t.Fatal("endedByPeer = false")
 		}
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endPeer, reason: 9, hasReason: true})})
@@ -1383,7 +1383,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
 		sliceBMustStart(t, m, "conn-1")
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("endedByPeer = false")
 		}
 		if ended, err := m.stopStream(sliceBCtx, tTarget, 42, ""); err != nil || ended {
@@ -1411,7 +1411,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if got := sliceBEndAsClient(m, 42, "conn-2", sliceBNotFound); got != "not_found" {
 			t.Fatalf("endSessionForClient = %s", got)
 		}
-		if got := endings(); len(got) != 1 || got[0].ownerID != "conn-1" {
+		if got := endings(); len(got) != 1 || got[0].connectionID != "conn-1" {
 			t.Fatalf("endings = %+v", got)
 		}
 	})
@@ -1419,7 +1419,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	t.Run("announces the peer's End once, and nothing for an End no entry names", func(t *testing.T) {
 		m, _ := sliceBTracked(t)
 		endings := endingsOf(m)
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 7, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) || m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) || m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 7}, 0, false) {
 			t.Fatal("endedByPeer answered other than true, false, false")
 		}
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endPeer})})
@@ -1450,7 +1450,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			switch r.command {
 			case callProvideOffer:
 				r.establishing(42)
-				foundNoEntry = append(foundNoEntry, !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false))
+				foundNoEntry = append(foundNoEntry, !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false))
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			case callEndSession:
 				return nil, statusErr(contract.StatusNotFound)
@@ -1464,7 +1464,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
 			t.Fatalf("err = %v", err)
 		}
-		if m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
+		if m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
 			t.Fatalf("still named, or commands %v", io.commands())
 		}
 	})
@@ -1486,7 +1486,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			t.Fatalf("stopped = %v", stopped)
 		}
 		sliceBLocal(t, err)
-		if m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
+		if m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
 			t.Fatalf("still named, or commands %v", io.commands())
 		}
 	})
@@ -1496,7 +1496,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		m, _, _ = managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callProvideOffer {
 				r.establishing(42)
-				m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 41, 0, false)
+				m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 41}, 0, false)
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
 			return sliceBAnswers{video: 9}.respond(r)
@@ -1504,7 +1504,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if res := sliceBMustStart(t, m, "conn-1"); res.sessionID != 42 {
 			t.Fatalf("session = %d", res.sessionID)
 		}
-		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
+		if !m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false) {
 			t.Fatal("session 42 is not tracked")
 		}
 	})
@@ -1575,7 +1575,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			if r.command == callProvideOffer {
 				if secondInFlight.Load() {
 					r.establishing(42)
-					m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
+					m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false)
 				}
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
@@ -1747,7 +1747,7 @@ func TestSliceBSessionsReportsInFlightParityMatterjsServer(t *testing.T) {
 		es := endings()
 		got := make([]string, 0, len(es))
 		for _, e := range es {
-			got = append(got, e.ownerID+" "+e.requestedBy)
+			got = append(got, e.connectionID+" "+e.requestedBy)
 		}
 		sliceBSameStrings(t, got, []string{"conn-1 conn-1"})
 	})
@@ -1797,14 +1797,14 @@ func TestSliceBSessionsAnnouncesExactlyOnceParityMatterjsServer(t *testing.T) {
 						case "report":
 							sliceBReport(g.m, false)
 						case "peer":
-							g.m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
+							g.m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false)
 						default:
 							g.answers <- outcome
 							sliceBRecv(t, ending, "the EndSession")
 						}
 					}
 					sliceBSameStrings(t, sliceBCausesBy(endings()), []string{expected})
-					if owner := endings()[0].ownerID; owner != "conn-1" {
+					if owner := endings()[0].connectionID; owner != "conn-1" {
 						t.Fatalf("owner = %q", owner)
 					}
 					want := []uint16{}
@@ -1862,13 +1862,13 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		sliceBMustStart(t, m, "conn-2")
 		endings := endingsOf(m)
 		sliceBReport(m, false, 42, 43)
-		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 2, true)
+		m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 2, true)
 		sliceBReport(m, false)
-		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 43, 2, true)
+		m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 43}, 2, true)
 		es := endings()
 		got := make([]string, 0, len(es))
 		for _, e := range es {
-			got = append(got, fmt.Sprintf("%d %s", e.webRTCSessionID, e.cause))
+			got = append(got, fmt.Sprintf("%d %s", e.id, e.cause))
 		}
 		sliceBSameStrings(t, got, []string{"42 peer", "43 camera_dropped"})
 	})
@@ -1906,7 +1906,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBNumbering())
 		sliceBMustStart(t, m, "conn-1")
 		endings := endingsOf(m)
-		m.sessions.issued(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42)
+		m.sessions.issued(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42})
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endCameraRestarted})})
 		sliceBNoOwner(t, m, 42)
 		m.releaseConnection(sliceBCtx, "conn-1")
@@ -1921,7 +1921,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callProvideOffer {
 				r.establishing(42)
-				m.sessions.issued(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42)
+				m.sessions.issued(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42})
 				_, ownerOnceIssued = sliceBOwner(m, 42)
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
@@ -2001,7 +2001,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		es := endings()
 		got := make([]string, 0, len(es))
 		for _, e := range es {
-			owner := e.ownerID
+			owner := e.connectionID
 			if owner == "" {
 				owner = "undefined"
 			}
@@ -2420,14 +2420,14 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		started := sliceBGo(func() (*startResult, error) { return sliceBStartKeyed(sliceBCtx, g.m, "conn-1", "key-a") })
 		sliceBAwait(t, g.atOffer.ch, "the offer")
 		want := sessionOwner{connectionID: "conn-1", clientSessionKey: "key-a"}
-		if o, _ := g.m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o != want {
+		if o, _ := g.m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}); o != want {
 			t.Fatalf("owner at the offer = %+v", o)
 		}
 		close(g.gate)
 		if r := sliceBRecv(t, started, "the start"); r.err != nil {
 			t.Fatal(r.err)
 		}
-		if o, _ := g.m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o != want {
+		if o, _ := g.m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}); o != want {
 			t.Fatalf("owner once tracked = %+v", o)
 		}
 	})
@@ -2436,10 +2436,10 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		m, _ := sliceBAllocating()
 		endings := endingsOf(m)
 		sliceBMustStart(t, m, "conn-1")
-		if o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); !ok || o != (sessionOwner{connectionID: "conn-1"}) {
+		if o, ok := m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}); !ok || o != (sessionOwner{connectionID: "conn-1"}) {
 			t.Fatalf("owner = %+v", o)
 		}
-		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
+		m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false)
 		if got := endings(); len(got) != 1 || got[0].clientSessionKey != "" {
 			t.Fatalf("endings = %+v", got)
 		}
@@ -2783,7 +2783,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 			return out
 		}
 		sliceBSameStrings(t, keys(), []string{"camera_restarted key-old"})
-		if o, _ := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o.clientSessionKey != "key-new" {
+		if o, _ := m.sessions.signallingOwner(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}); o.clientSessionKey != "key-new" {
 			t.Fatalf("owner = %+v", o)
 		}
 		if _, ok := m.clientSessionID(tTarget, "conn-1", "key-old"); ok {
@@ -2792,7 +2792,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		if id, ok := m.clientSessionID(tTarget, "conn-1", "key-new"); !ok || id != 42 {
 			t.Fatalf("key-new = %d, %v", id, ok)
 		}
-		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
+		m.sessions.peerEnded(sessionKey{target{datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)}, 42}, 0, false)
 		sliceBSameStrings(t, keys(), []string{"camera_restarted key-old", "peer key-new"})
 	})
 
