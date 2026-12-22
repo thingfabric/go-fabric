@@ -70,7 +70,7 @@ func (f *flow) lastCounter() uint32 { return f.next - 1 }
 // validateCounter is Flow.validateCounter (Flow.ts:104-112).
 func validateCounter(got, want uint32) error {
 	if got != want {
-		return newError(StatusBadBlockCounter, "Received Block with unexpected block counter: %d, expected: %d", got, want)
+		return newError(StatusBadBlockCounter, "The block counter is %d, not %d", got, want)
 	}
 	return nil
 }
