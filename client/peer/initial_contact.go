@@ -11,27 +11,29 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 )
 
-// transmissionsPerRefresh is the transmissions of each fresh Sigma1 once
-// the schedule refreshes: "Leaves a late Sigma2 time to arrive and
-// tolerates a single lost transmission before the next refresh." Mirrors
-// matter.js packages/protocol/src/peer/InitialContactSchedule.ts:14-18 at
-// effbe2151 (TRANSMISSIONS_PER_REFRESH = 3).
+// transmissionsPerRefresh is how often a fresh Sigma1 is sent. One of them
+// may get lost, and an answer that is slow to come still finds its exchange
+// open. The value is matter.js's
+// (packages/protocol/src/peer/InitialContactSchedule.ts:18 at effbe2151).
 const transmissionsPerRefresh = 3
 
-// contactOutcome is how the schedule continues after [contactAttempt.fail]
-// — matter.js InitialContactSchedule.Outcome (:189-197): "switched" and
-// "refreshed" start the next, refreshing attempt at once (the first of a
-// run is "switched"); "restarted" starts the next attempt at once after a
-// kick had restarted the schedule; "" is the usual error handling.
+// contactOutcome is what a failed attempt ([contactAttempt.fail]) means for
+// the address. The empty outcome is a failure to be handled as one; after the
+// others the next attempt begins at once.
 type contactOutcome string
 
 const (
-	contactSwitched  contactOutcome = "switched"
+	// contactSwitched: the first Sigma1 brought no answer; from now on fresh
+	// ones are sent.
+	contactSwitched contactOutcome = "switched"
+	// contactRefreshed: a fresh Sigma1 brought no answer; another follows.
 	contactRefreshed contactOutcome = "refreshed"
+	// contactRestarted: a kick had begun the schedule anew before the attempt
+	// failed.
 	contactRestarted contactOutcome = "restarted"
 )
 
-// kickBlock is why a kick may not restart an attempt.
+// kickBlock is what keeps a kick from restarting an attempt.
 type kickBlock string
 
 const (
@@ -49,21 +51,22 @@ const (
 	kickBlockedSaving kickBlock = "saving"
 )
 
-// initialContactSchedule is the Sigma1 transmission schedule of one
-// address a connection tries to reach, spanning the CASE exchanges of the
-// address, one [contactAttempt] each. In the identical phase an attempt
-// sends one Sigma1 with the MRP backoff until both the MRP budget and
-// MaxDelayBetweenInitialContactRetries since its first transmission have
-// passed; in the refreshing phase each attempt sends a fresh Sigma1 —
-// a new exchange, ephemeral key, node id and counter — three times,
-// continuing the backoff. An unacknowledged Sigma1 that ended its
-// attempt makes the next one refresh; every other end of an attempt — the
-// peer answered, a kick restart, another error, an abort — returns the
-// schedule to the identical phase. Mirrors matter.js
-// InitialContactSchedule (InitialContactSchedule.ts:20-177 at effbe2151).
-// Why, in the words of matter.js #4794's commit message (cf651e6a), not
-// of the source: "a fresh Sigma1 is cheap and CHIP never sends one more
-// than MRP_MAX_TRANSMISSIONS times".
+// initialContactSchedule decides how Sigma1 is sent to one address, over all
+// the handshakes a connection begins there; each is a [contactAttempt].
+//
+// It starts with one message that MRP repeats, for as long as
+// MaxDelayBetweenInitialContactRetries and at least as often as MRP repeats
+// any (the identical phase). If nothing acknowledges it, every further
+// attempt sends a new one, on an exchange of its own and
+// transmissionsPerRefresh times, and the pauses go on growing from where they
+// were (the refreshing phase). A new message gets through where something on
+// the way drops repetitions of one it has seen. Whatever else ends an attempt
+// — an answer, another error, a kick, the end of the process — begins again
+// with the identical phase: the peer was there, or somebody has reason to
+// think so.
+//
+// The phases and their ends are matter.js's
+// (packages/protocol/src/peer/InitialContactSchedule.ts:40-177 at effbe2151).
 type initialContactSchedule struct {
 	timing         Timing
 	onUnresponsive func()
@@ -79,13 +82,14 @@ func newInitialContactSchedule(timing Timing, onUnresponsive func()) *initialCon
 	return &initialContactSchedule{timing: timing, onUnresponsive: onUnresponsive}
 }
 
-// errAttemptOpen is begin while the previous attempt is still open — an
-// internal error, as matter.js's InternalError (:66-68).
-var errAttemptOpen = errors.New("peer: initial contact attempt started while the previous one is still open")
+// errAttemptOpen is an attempt begun before the last one was over: a fault of
+// this package.
+var errAttemptOpen = errors.New("peer: a contact attempt began before the last one was over")
 
-// begin starts the attempt for the next exchange; isDelayedFallback starts
-// it at the maximum retry delay. Mirrors InitialContactSchedule.begin
-// (:56-162).
+// begin opens the next attempt, with the send options of the phase the
+// schedule is in. isDelayedFallback lets it wait the longest pause from its
+// first repetition on. An attempt that is still open is an error
+// ([errAttemptOpen]).
 func (s *initialContactSchedule) begin(isDelayedFallback bool) (*contactAttempt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -108,7 +112,7 @@ func (s *initialContactSchedule) begin(isDelayedFallback bool) (*contactAttempt,
 	return a, nil
 }
 
-// resetLocked returns the schedule to the identical phase (:164-169).
+// resetLocked begins the identical phase, with nothing sent.
 func (s *initialContactSchedule) resetLocked() {
 	s.refreshing = false
 	s.earlierTransmissions = 0
@@ -116,9 +120,9 @@ func (s *initialContactSchedule) resetLocked() {
 	s.unresponsiveSignaled = false
 }
 
-// retransmittedLocked signals the peer unresponsive once per run when
-// Sigma1 has been retransmitted past MRP's transmission budget, counted
-// across attempts (:171-176). It reports whether to signal.
+// retransmittedLocked reports whether the peer is now to be called
+// unresponsive: Sigma1 was repeated more often than MRP repeats a message,
+// over all attempts since the last reset. It says so once.
 func (s *initialContactSchedule) retransmittedLocked(retransmissions int) bool {
 	if !s.unresponsiveSignaled && retransmissions > exchange.MaxTransmissions {
 		s.unresponsiveSignaled = true
@@ -127,19 +131,19 @@ func (s *initialContactSchedule) retransmittedLocked(retransmissions int) bool {
 	return false
 }
 
-// contactAttempt is one CASE exchange of an [initialContactSchedule]: it
-// observes the exchange through onSend and onReceive and ends with
-// whichever comes first of fail, restart or dispose. Mirrors matter.js
-// InitialContactSchedule.Attempt (:211-245).
+// contactAttempt is one handshake of an [initialContactSchedule]. The
+// exchange tells it what is sent (onSend) and that the peer has answered
+// (onReceive). It is over with the first call of fail, restart or dispose;
+// the others then change nothing.
 type contactAttempt struct {
 	s         *initialContactSchedule
 	isRefresh bool
 	earlier   int
 
-	// The Sigma1 send options (InitialContactSchedule.SendOptions,
-	// :180-187): MaxInitialRetransmissions (-1 unlimited),
-	// MaxInitialRetransmissionTime, InitialRetransmissionTime,
-	// InitialRetransmissionTimeLimit, InitialBackoffOffset.
+	// How Sigma1 is sent, as handshake.CASEOptions takes it:
+	// MaxInitialRetransmissions (-1 unlimited), MaxInitialRetransmissionTime,
+	// InitialRetransmissionTime, InitialRetransmissionTimeLimit,
+	// InitialBackoffOffset.
 	maxTransmissions          int
 	maxRetransmissionTime     time.Duration
 	initialRetransmissionTime time.Duration
@@ -152,15 +156,15 @@ type contactAttempt struct {
 	restarted       bool
 }
 
-// finishLocked ends the attempt and reports whether it was the current one
-// (:90-94).
+// finishLocked ends the attempt and reports whether that was still to do.
 func (a *contactAttempt) finishLocked() bool {
 	wasCurrent := !a.ended && a.s.current == a
 	a.ended = true
 	return wasCurrent
 }
 
-// onSend observes a (re)transmission of Sigma1 (:100-106).
+// onSend takes note of a transmission of Sigma1. What is sent once the peer
+// has answered belongs to the handshake and does not count.
 func (a *contactAttempt) onSend(retransmission int) {
 	a.s.mu.Lock()
 	if a.ended || a.answered {
@@ -175,16 +179,18 @@ func (a *contactAttempt) onSend(retransmission int) {
 	}
 }
 
-// onReceive observes a message of the peer on the exchange (:108-110).
+// onReceive takes note that the peer is there.
 func (a *contactAttempt) onReceive() {
 	a.s.mu.Lock()
 	a.answered = true
 	a.s.mu.Unlock()
 }
 
-// kickBlocker is why a kick may not restart the attempt, if it may not;
-// it has no side effects. restartIsDelayedFallback measures the saving
-// against the start a restarted attempt would use (:112-126).
+// kickBlocker is what keeps a kick from restarting the attempt; it changes
+// nothing. saving is how much sooner Sigma1 would go out again after a
+// restart at the first pause. With restartIsDelayedFallback the restarted
+// attempt would begin at the longest pause, which takes that much off the
+// saving.
 func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallback bool) kickBlock {
 	a.s.mu.Lock()
 	defer a.s.mu.Unlock()
@@ -206,8 +212,8 @@ func (a *contactAttempt) kickBlocker(saving time.Duration, restartIsDelayedFallb
 	return kickAllowed
 }
 
-// restart ends the attempt because a kick restarts the exchange, and
-// returns the schedule to the identical phase (:128-133).
+// restart ends the attempt for a kick; the next one begins with the identical
+// phase.
 func (a *contactAttempt) restart() {
 	a.s.mu.Lock()
 	defer a.s.mu.Unlock()
@@ -217,12 +223,11 @@ func (a *contactAttempt) restart() {
 	}
 }
 
-// fail ends the attempt because its exchange failed with err (:135-151):
-// a Sigma1 the peer never acknowledged — and never answered — moves the
-// schedule to the refreshing phase; anything else returns it to the
-// identical phase and to the usual error handling. matter.js's
-// PeerAckMissingError is the Go [exchange.PeerUnresponsiveError] the
-// exchange raises for an unacknowledged message.
+// fail ends the attempt with the error of its handshake. Only an
+// unacknowledged Sigma1 — an [exchange.PeerUnresponsiveError] without any
+// message of the peer — keeps the count of transmissions and leads to a fresh
+// one; with anything else the count is forgotten and the failure is one to
+// handle.
 func (a *contactAttempt) fail(err error) contactOutcome {
 	var ackMissing *exchange.PeerUnresponsiveError
 	a.s.mu.Lock()
@@ -250,8 +255,8 @@ func (a *contactAttempt) fail(err error) contactOutcome {
 	return contactSwitched
 }
 
-// dispose ends an attempt that is still the current one and returns the
-// schedule to the identical phase (:153-157).
+// dispose ends an attempt that came to no result of its own — it succeeded,
+// or its process ended.
 func (a *contactAttempt) dispose() {
 	a.s.mu.Lock()
 	defer a.s.mu.Unlock()

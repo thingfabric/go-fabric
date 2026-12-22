@@ -64,7 +64,7 @@ func TestPeerConnectTimeout(t *testing.T) {
 		t.Parallel()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		h, res := connectWith(ctx, t, ConnectOptions{ConnectionTimeout: 5 * time.Second}) // :48
+		h, res := connectWith(ctx, t, ConnectOptions{ConnectionTimeout: 5 * time.Second}) // PeerConnectTimeoutTest.ts:48
 		expectUnreachableAfter(t, h, res, 5*time.Second)
 	})
 

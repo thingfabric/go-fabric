@@ -114,10 +114,10 @@ func waitVerifyCallers(t *testing.T, n int) {
 // "PeerAddressMonitor.verifyReachability" (the other cases are
 // TestMonitorSessionSuspect, TestMonitorMigratesToAnAlternate,
 // TestMonitorStillDiscoveredAndCooldown and TestMonitorAllProbesFail).
-// "session-suspect alone: current fails → no alternate walk" is not
-// ported, and neither is the describe "coalescing"'s "session-suspect
-// stays current-only even when an address-change joins the run": a
-// suspect run walks the alternates here
+// Two cases are not ported, the ones that hold a suspect run to the
+// session's own address, alone and joined by an address change
+// (PeerAddressMonitorTest.ts:144 and :223): a suspect run walks the
+// alternates here
 // (BD-Matter-SuspectProbeWalksAlternates; TestMonitorSessionSuspect and
 // TestMonitorSuspectMigratesToAnAlternate hold this module's behaviour).
 func TestPeerAddressMonitorVerifyReachability(t *testing.T) {
@@ -217,7 +217,7 @@ func TestPeerAddressMonitorBackoff(t *testing.T) {
 	t.Parallel()
 	backoff := func(t *testing.T) (*harness, *Peer, nodeSide) {
 		t.Helper()
-		return monitorFixture(t, 99*time.Hour, 2*time.Second, 24*time.Hour, "fd00::9") // :308-312
+		return monitorFixture(t, 99*time.Hour, 2*time.Second, 24*time.Hour, "fd00::9") // PeerAddressMonitorTest.ts:353-355
 	}
 	// answered runs a verification whose probe the node answers.
 	answered := func(t *testing.T, h *harness, p *Peer, n nodeSide, reason ReachabilityReason) {

@@ -275,7 +275,7 @@
   },
   {
     "file": "client/handshake/server_establishing_test.go",
-    "line": 187,
+    "line": 189,
     "citation": "CaseServer.ts:213-220",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",

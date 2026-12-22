@@ -249,24 +249,6 @@
     "windows": "339362435ab94c80e0234577109d3d24ba20d2fa2da24782"
    }
   ],
-  "client/handshake/messenger.go": [
-   {
-    "hash": "f212ab485ede2dc2",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "f212ab48"
-   }
-  ],
-  "client/handshake/server_establishing_test.go": [
-   {
-    "hash": "b806dcc2fe53c6f2",
-    "words": 12,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/case/CaseServer.ts",
-    "windows": "0f1672c201a3a5044b5d5a07"
-   }
-  ],
   "client/interaction/input_chunk_timestamps_parity_matterjs_test.go": [
    {
     "hash": "7c5af68d13ec248f",
@@ -409,72 +391,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "windows": "f19ed8e66de9f4574ef4b181eaf06de62db5e7fe3740d351aec57d2a3335c4c18875a07a8f165a5498a6541ff4f593dbb2911ccfdec10890a1dd2448247cb623e7a9bc34d1e8126ea925ff7a6f5824def622ee0b24ad84b4c63ecba923a707af1de8753622604be91109e79be06bf9affb7a14c7"
-   }
-  ],
-  "client/peer/descriptor.go": [
-   {
-    "hash": "84231650d220406e",
-    "words": 12,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerDescriptor.ts",
-    "windows": "1bbcbbf1122b864360d871c0"
-   }
-  ],
-  "client/peer/initial_contact.go": [
-   {
-    "hash": "473aa2f5d5634d70",
-    "words": 26,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "0215f09bf56152df50a63bc0183b4d7bd492ac4661a6b884295b7671d11a7b8f4fbcda4f984feab28fbbdbb1d6976369104cd0851db6df2fd1b2f2eae7fbececfb5f795e"
-   },
-   {
-    "hash": "3bada968a027fc72",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "3bada968"
-   },
-   {
-    "hash": "eb68268fdf190e2c",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "25d1d126772ad2f3"
-   },
-   {
-    "hash": "4d0e525e9cbbd870",
-    "words": 17,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "1f2ad909383d917347860f417e8b555602f7a82b44c99431bf121798afbfecc6"
-   }
-  ],
-  "client/peer/initial_contact_schedule_parity_matterjs_test.go": [
-   {
-    "hash": "c68fb8b51985be63",
-    "words": 16,
-    "source": "matter.js",
-    "file": "packages/protocol/test/peer/InitialContactScheduleTest.ts",
-    "windows": "41f2065fa79ecb825ac64c47cf9c8bc1925cf7dc95c51a3d61cb5d9a"
-   }
-  ],
-  "client/peer/monitor.go": [
-   {
-    "hash": "98a55bae6842d27d",
-    "words": 12,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerAddressMonitor.ts",
-    "windows": "302fe84d523c27cbb4ad9a1c"
-   }
-  ],
-  "client/peer/transport.go": [
-   {
-    "hash": "262229150ab13d7b",
-    "words": 15,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/Peer.ts",
-    "windows": "3266bf719cb89ffccd484134f7eee95e928b2a1d84f0a229"
    }
   ],
   "cluster/core/access_control.go": [
@@ -2818,24 +2734,6 @@
     "windows": "ad0116bc"
    }
   ],
-  "client/handshake/pase.go": [
-   {
-    "hash": "8106a3d6243ab6a8",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "8106a3d6"
-   }
-  ],
-  "client/handshake/pase_test.go": [
-   {
-    "hash": "f41ae9134e1b830d",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "889bab0e1e1fae79"
-   }
-  ],
   "client/interaction/client_subscriptions_parity_matterjs_test.go": [
    {
     "hash": "1ecc6432b932f99e",
@@ -3100,128 +2998,6 @@
     "windows": "4b902a1185e604e2"
    }
   ],
-  "client/peer/descriptor.go": [
-   {
-    "hash": "b19c2809c2d91565",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerDescriptor.ts",
-    "windows": "7d9cb2d02dcee9d0"
-   },
-   {
-    "hash": "0ed1748c340cec6a",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/Peer.ts",
-    "windows": "db907fe1be17c2de"
-   }
-  ],
-  "client/peer/initial_contact.go": [
-   {
-    "hash": "9b66fa4fed979f60",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "5d76969178c82e2d"
-   },
-   {
-    "hash": "9ef31cbd23f1e150",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "9ef31cbd"
-   },
-   {
-    "hash": "808981d9aaac88e5",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "808981d9"
-   },
-   {
-    "hash": "1bd96ecde2bfca39",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "1bd96ecd"
-   },
-   {
-    "hash": "608a3b03d09e5660",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "608a3b03"
-   },
-   {
-    "hash": "fa630b9689a511de",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "fa630b96"
-   },
-   {
-    "hash": "bce132477914bfe9",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "bf67b60779545c36"
-   },
-   {
-    "hash": "0c9eb79408dd1482",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "8e6237c02497c0d7"
-   },
-   {
-    "hash": "27c4c0968c7c5df8",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "853540e02344ee91"
-   },
-   {
-    "hash": "e3e242d622e0538e",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "4519824dfa630b96"
-   }
-  ],
-  "client/peer/initial_contact_schedule_parity_matterjs_test.go": [
-   {
-    "hash": "9ef31cbd23f1e150",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "9ef31cbd"
-   }
-  ],
-  "client/peer/monitor.go": [
-   {
-    "hash": "8b00ed80615d2785",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerAddressMonitor.ts",
-    "windows": "338b89d9f1148d265e2b8c4b"
-   }
-  ],
-  "client/peer/peer.go": [
-   {
-    "hash": "7b531326b2a1bf5e",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/Peer.ts",
-    "windows": "3c23a1dee08e3320d06be944"
-   },
-   {
-    "hash": "9e572f4d030ec478",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerAddressMonitor.ts",
-    "windows": "09d52e5b0e723b3270a1decf"
-   }
-  ],
   "client/peer/peer_address_monitor_parity_matterjs_test.go": [
    {
     "hash": "1d2ae7a189ff0a77",
@@ -3229,91 +3005,6 @@
     "source": "matter.js",
     "file": "packages/protocol/test/peer/PeerAddressMonitorTest.ts",
     "windows": "1d2ae7a1"
-   }
-  ],
-  "client/peer/reboot_armer.go": [
-   {
-    "hash": "d24ac1ae861ac5e9",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/RebootResubscribeArmer.ts",
-    "windows": "f9637ba42ac33ec9"
-   },
-   {
-    "hash": "9541304ace9df60e",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts",
-    "windows": "8bcdf9ee318598326ffd958a"
-   },
-   {
-    "hash": "ed07d73b053c0321",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/SessionManager.ts",
-    "windows": "ed07d73b"
-   },
-   {
-    "hash": "1a6f62039b390fcb",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/RebootResubscribeArmer.ts",
-    "windows": "1a6f6203"
-   },
-   {
-    "hash": "3a69163a638f02aa",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/RebootResubscribeArmer.ts",
-    "windows": "c26742454da178ca1d341e25"
-   },
-   {
-    "hash": "1b1603f983f812d4",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/RebootResubscribeArmer.ts",
-    "windows": "a3ec768b4495c305"
-   }
-  ],
-  "client/peer/sigma1_refresh_parity_matterjs_test.go": [
-   {
-    "hash": "ffaf87f80784d019",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/node/test/node/ClientConnectivityTest.ts",
-    "windows": "966a44adce6ec237ddf16b11"
-   },
-   {
-    "hash": "c7471781602f5582",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/node/test/node/ClientConnectivityTest.ts",
-    "windows": "c7471781"
-   }
-  ],
-  "client/peer/timing.go": [
-   {
-    "hash": "57c72f6f4893d5e1",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerTimingParameters.ts",
-    "windows": "57c72f6f"
-   }
-  ],
-  "client/peer/transport.go": [
-   {
-    "hash": "0ed1748c340cec6a",
-    "words": 8,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/Peer.ts",
-    "windows": "db907fe1be17c2de"
-   },
-   {
-    "hash": "9b63aead628b4091",
-    "words": 7,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/Peer.ts",
-    "windows": "9b63aead"
    }
   ],
   "cluster/core/access_restriction.go": [
@@ -4973,33 +4664,6 @@
     "windows": "bb73089bf5ea8588"
    }
   ],
-  "client/handshake/messenger.go": [
-   {
-    "hash": "1de800d30aea7992",
-    "words": 10,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "02e1c8cc7191828fdeb51446133097db4a1cc2fa"
-   }
-  ],
-  "client/handshake/pase.go": [
-   {
-    "hash": "5b6c5cbe708ee90b",
-    "words": 6,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/pase/PaseClient.ts",
-    "windows": "5b6c5cbe"
-   }
-  ],
-  "client/handshake/server.go": [
-   {
-    "hash": "1cfb818eb88a1fbd",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/session/case/CaseServer.ts",
-    "windows": "0b11337382efa1ee53dc71fbc9a577f5"
-   }
-  ],
   "client/interaction/invoke_batch.go": [
    {
     "hash": "0650e7c828d2a7cc",
@@ -5094,33 +4758,6 @@
     "source": "matter.js",
     "file": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "windows": "5900abc15dab5150bad16baaf8bd746ec00f94918862f12287c1b012f59739bfe40f6aaf41046f32b711f949661c7592569a9bd253f1e287"
-   }
-  ],
-  "client/peer/initial_contact.go": [
-   {
-    "hash": "c05e72ee03d4f7a6",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/InitialContactSchedule.ts",
-    "windows": "85b31638c47394cf5375c4bdc3ac266bb3d85179f7e2851b"
-   }
-  ],
-  "client/peer/reboot_armer.go": [
-   {
-    "hash": "7893e7707ce9e7e4",
-    "words": 9,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/RebootResubscribeArmer.ts",
-    "windows": "089bd489cc65a7c2f5595bc102254223"
-   }
-  ],
-  "client/peer/transport.go": [
-   {
-    "hash": "ff8fab97d5c7f42b",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/protocol/src/peer/PeerConnection.ts",
-    "windows": "7b178206c2ab3866c1eb87d116c6edda9c7efe3a3059738b"
    }
   ],
   "cluster/core/access_control.go": [
