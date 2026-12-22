@@ -35,7 +35,7 @@ const DefaultUpdateInterval = 24 * time.Hour
 type TestCertificates uint8
 
 const (
-	// TestCertificatesDefault leaves it to what the option's field names.
+	// TestCertificatesDefault leaves it to the default of the option it is in.
 	TestCertificatesDefault TestCertificates = iota
 	// TestCertificatesAccepted lets them count.
 	TestCertificatesAccepted

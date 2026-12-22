@@ -23,13 +23,14 @@ type PAA struct {
 	// Production is false for a test or development root.
 	Production bool
 	// FetchedAt is when the store obtained the root; the zero time is
-	// unknown and skips the PaaTrustStoreTimeMismatch check (DAV:388-401).
+	// unknown and skips the PaaTrustStoreTimeMismatch check
+	// (DeviceAttestationValidator.ts:388-401 at effbe2151).
 	FetchedAt time.Time
 }
 
 // PAAStore is the trust store [Validate] consults — the part of matter.js
-// DclCertificateService the validator uses (DeviceAttestationValidator.ts:
-// 321-486 at db021da0): getCertificate / getCertificateAsDer by subject key
+// DclCertificateService the validator uses (DeviceAttestationValidator.ts:367-530
+// at effbe2151): getCertificate / getCertificateAsDer by subject key
 // identifier with test certificates considered, acceptsTestCertificates,
 // lookupCdSigner, isRevoked. A lookup takes the validation's context: a
 // Commission that is canceled ends the lookups it started (E7).
@@ -38,7 +39,8 @@ type PAAStore interface {
 	// when the store has none or the lookup ended with ctx.
 	PAA(ctx context.Context, skid []byte) (PAA, bool)
 	// AcceptsTestCertificates reports whether a test root is trusted as
-	// one; when false a test root is an error finding (DAV:378-386).
+	// one; when false a test root is an error finding
+	// (DeviceAttestationValidator.ts:378-386 at effbe2151).
 	AcceptsTestCertificates() bool
 	// CDSigner returns the public key of the Certification Declaration
 	// signer whose subject key identifier is skid. [Validate] asks only
