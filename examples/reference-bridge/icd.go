@@ -86,7 +86,7 @@ type demoICD struct {
 	// modes is the mode machine the windows drive: the node's ICD, a
 	// fake in a test.
 	modes      icdModes
-	counter    func(by int64) error
+	counter    func(by uint32) uint32
 	active     time.Duration
 	idle       time.Duration
 	keepActive bool
@@ -115,7 +115,7 @@ func attachICD(d *demoICD, n *node.Node) {
 	d.icd = n.ICD()
 	d.modes = d.icd
 	if srv := n.Root().ICDManagement; srv != nil {
-		d.counter = func(by int64) error { _, err := srv.Counter().Advance(by); return err }
+		d.counter = srv.Counter().Advance
 	}
 	d.mu.Unlock()
 	d.icd.OnModeChange(func(ctx context.Context, e node.ICDModeEvent) {
@@ -220,12 +220,13 @@ func (d *demoICD) testEventTrigger(ctx context.Context, trigger uint64) (handled
 		if counter == nil {
 			return true, errICDCounter
 		}
-		by := int64(0x7fffffff)
+		by := uint32(0x7fffffff)
 		if trigger == triggerICDInvalidateAllCounterVals {
 			by = 0xffffffff
 		}
-		d.log.Info("icd.test_event.counter_advance", slog.Int64("by", by))
-		return true, counter(by)
+		d.log.Info("icd.test_event.counter_advance", slog.Uint64("by", uint64(by)))
+		counter(by)
+		return true, nil
 	case triggerICDDSLSForceSIT:
 		return true, icd.SetOperatingMode(ctx, node.ICDModeSIT)
 	case triggerICDDSLSWithdrawSIT:
