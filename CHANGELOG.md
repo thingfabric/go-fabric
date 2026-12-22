@@ -137,6 +137,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 - mDNS: a late wait timer of a completed truncated query no longer answers the same querier's next truncated query from its first part.
 - BDX: a failed or cancelled transfer no longer writes its byte counts into the `*Error` passed to `Messenger.Cancel`; they go on a copy that still matches it under `errors.Is`.
 - `cluster/camera`: a write of the SelectedChime the server already holds answers NOT_FOUND once that sound is no longer installed, as connectedhomeip checks it; it answered SUCCESS. `Chime` keeps SelectedChime and Enabled only as served attributes, so a set the server refuses cannot leave `SelectedChime()` ahead of the attribute.
+- `cluster/core`: BridgedDeviceBasicInformation tells its change listeners after its locks are released, as documented; a listener that called `SetReachable`, `SetNodeLabel` or `SetHostName` blocked for good. ReachableChanged events keep the order of the changes.
 
 ## [0.45.0] — 2026-12-19
 
