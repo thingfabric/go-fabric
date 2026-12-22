@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // discovered is a PeerBehavior.DiscoveredClusterShape as the peer reports
@@ -159,7 +160,7 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		if !c.Supports(levelControlRemainingTime) {
 			t.Fatal("RemainingTime not supported")
 		}
-		if a := c.Definition().Attribute(levelControlRemainingTime); a == nil || a.Conformance.Applicability(spec.Context(c.Definition(), levelControlLightingFeature)) != spec.ApplicabilityMandatory {
+		if a := c.Definition().Attribute(levelControlRemainingTime); a == nil || a.Conformance.Applicability(spec.Context(c.Definition(), levelControlLightingFeature)) != schema.ApplicabilityMandatory {
 			t.Fatal("RemainingTime is not mandatory under the Lighting feature")
 		}
 	})

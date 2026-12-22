@@ -1,39 +1,74 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-package spec
+package schema
 
-import "thingfabric.dev/go-fabric/schema"
+import "slices"
 
-// Choice is the parameter of a choice node ("O.a+"): the choice group,
-// how many of its members to pick, and whether more or fewer are allowed.
-type Choice struct {
+// ConformanceOp is the node type of a [Conformance]: matter.js's node type
+// verbatim. The generator states every node of the snapshot as one of
+// these constants and fails on a node type it does not know (#125).
+type ConformanceOp string
+
+// Conformance node types.
+const (
+	ConfMandatory   ConformanceOp = "M"
+	ConfOptional    ConformanceOp = "O"
+	ConfProvisional ConformanceOp = "P"
+	ConfDeprecated  ConformanceOp = "D"
+	ConfDisallowed  ConformanceOp = "X"
+	ConfObsolete    ConformanceOp = "Z"
+	ConfEmpty       ConformanceOp = "empty"
+	ConfDesc        ConformanceOp = "desc"
+	ConfName        ConformanceOp = "name"
+	ConfValue       ConformanceOp = "value"
+	ConfChoice      ConformanceOp = "choice"
+	ConfOtherwise   ConformanceOp = "otherwise"
+	ConfOptionalIf  ConformanceOp = "optionalIf"
+	ConfRevision    ConformanceOp = "revision"
+	ConfNot         ConformanceOp = "!"
+	ConfEq          ConformanceOp = "=="
+	ConfNe          ConformanceOp = "!="
+	ConfOr          ConformanceOp = "|"
+	ConfXor         ConformanceOp = "^"
+	ConfAnd         ConformanceOp = "&"
+	ConfDot         ConformanceOp = "."
+	ConfGt          ConformanceOp = ">"
+	ConfLt          ConformanceOp = "<"
+	ConfGte         ConformanceOp = ">="
+	ConfLte         ConformanceOp = "<="
+)
+
+// Conformance is a conformance expression, a tree: the condition under
+// which a cluster element, a field or a device type's requirement is
+// mandatory, optional or disallowed. The generated cluster definitions
+// (cluster/spec) and the device-type tables of this package state it in this
+// one type. The zero value states nothing and counts as optional.
+type Conformance struct {
+	// Text is the expression as matter.js prints it; set on the root only.
+	Text string
+	Op   ConformanceOp
+	// Name is the referenced name of a [ConfName] node: a feature, a
+	// condition, another element or a field.
+	Name string
+	// Value is the JSON text of a [ConfValue] node.
+	Value string
+	// Rev is the revision of a [ConfRevision] node ("Rev >= v4").
+	Rev int
+	// Choice is the parameter of a [ConfChoice] node ("O.a+").
+	Choice *ConformanceChoice
+	// Args are the operands: the terms of an otherwise list, [lhs, rhs] of a
+	// binary operator, the operand of "!", an optionalIf or a choice.
+	Args []Conformance
+}
+
+// ConformanceChoice is the parameter of a choice node: the group, how many
+// of its members to pick, and whether more or fewer may be.
+type ConformanceChoice struct {
 	Name   string
 	Num    int
 	OrMore bool
 	OrLess bool
-}
-
-// Conformance is a conformance AST node, the structure matter.js parses a
-// conformance expression into. The zero value is the empty conformance,
-// which matter.js treats as optional.
-type Conformance struct {
-	// Text is the expression as matter.js prints it; set on the root only.
-	Text string
-	Op   schema.ConformanceOp
-	// Name is the referenced name of a schema.ConfName node (a feature, or
-	// another element or field).
-	Name string
-	// Value is the JSON text of a schema.ConfValue node's value.
-	Value string
-	// Rev is the revision of a schema.ConfRevision node ("Rev >= v3").
-	Rev int
-	// Choice is the parameter of a schema.ConfChoice node.
-	Choice *Choice
-	// Args are the operands: the terms of an otherwise list, [lhs, rhs] of
-	// a binary operator, the single operand of "!", an optionalIf or a
-	// choice.
-	Args []Conformance
 }
 
 // Applicability is matter.js's Conformance.Applicability.
@@ -74,7 +109,7 @@ type RevisionContext interface {
 	Revision() uint16
 }
 
-// revisionApplicability decides a schema.ConfRevision node: Mandatory where the
+// revisionApplicability decides a ConfRevision node: Mandatory where the
 // context's revision reaches c.Rev, None below it, Conditional without a
 // revision.
 func revisionApplicability(c Conformance, ctx FeatureContext) Applicability {
@@ -97,14 +132,14 @@ func revisionApplicability(c Conformance, ctx FeatureContext) Applicability {
 // mandatory (ValueModel.mandatory, which TlvOfModel encodes as TlvField).
 func (c Conformance) IsMandatory() bool {
 	switch c.Op {
-	case schema.ConfMandatory:
+	case ConfMandatory:
 		return true
-	case schema.ConfOtherwise:
+	case ConfOtherwise:
 		for _, t := range c.Args {
 			switch t.Op {
-			case schema.ConfProvisional:
+			case ConfProvisional:
 				return false
-			case schema.ConfMandatory:
+			case ConfMandatory:
 				return true
 			default:
 			}
@@ -115,7 +150,7 @@ func (c Conformance) IsMandatory() bool {
 }
 
 // IsDisallowed reports a bare "X".
-func (c Conformance) IsDisallowed() bool { return c.Op == schema.ConfDisallowed }
+func (c Conformance) IsDisallowed() bool { return c.Op == ConfDisallowed }
 
 // Applicability mirrors Conformance.applicabilityFor (computeApplicability
 // in packages/model/src/aspects/Conformance.ts) for a server: deprecated
@@ -134,16 +169,16 @@ func (c Conformance) ApplicabilityDeprecatedOptional(ctx FeatureContext) Applica
 }
 
 func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool) Applicability {
-	if c.Op == schema.ConfOtherwise {
+	if c.Op == ConfOtherwise {
 		fallback := ApplicabilityNone
 		provisional := false
 		for i, node := range c.Args {
-			if node.Op == schema.ConfProvisional {
+			if node.Op == ConfProvisional {
 				provisional = true
 				continue
 			}
 			// The "D" itself decides nothing.
-			if node.Op == schema.ConfDeprecated && i == len(c.Args)-1 {
+			if node.Op == ConfDeprecated && i == len(c.Args)-1 {
 				continue
 			}
 			switch assessOuter(node, ctx, deprecatedIsOptional) {
@@ -168,30 +203,30 @@ func (c Conformance) applicability(ctx FeatureContext, deprecatedIsOptional bool
 
 func assessOuter(c Conformance, ctx FeatureContext, deprecatedIsOptional bool) Applicability {
 	switch c.Op {
-	case schema.ConfChoice:
+	case ConfChoice:
 		// Choice conformance is ignored for these purposes.
 		return assessOuter(arg(c), ctx, deprecatedIsOptional)
-	case schema.ConfOptional, schema.ConfEmpty, "":
+	case ConfOptional, ConfEmpty, "":
 		return ApplicabilityOptional
-	case schema.ConfOptionalIf:
+	case ConfOptionalIf:
 		if a := assessInner(arg(c), ctx); a != ApplicabilityMandatory {
 			return a
 		}
 		return ApplicabilityOptional
-	case schema.ConfDisallowed:
+	case ConfDisallowed:
 		return ApplicabilityNone
-	case schema.ConfDeprecated, schema.ConfObsolete:
+	case ConfDeprecated, ConfObsolete:
 		if deprecatedIsOptional {
 			return ApplicabilityOptional
 		}
 		return ApplicabilityNone
-	case schema.ConfProvisional:
+	case ConfProvisional:
 		return ApplicabilityOptional
-	case schema.ConfMandatory:
+	case ConfMandatory:
 		return ApplicabilityMandatory
-	case schema.ConfDesc:
+	case ConfDesc:
 		return ApplicabilityConditional
-	case schema.ConfRevision:
+	case ConfRevision:
 		return revisionApplicability(c, ctx)
 	default:
 		return assessInner(c, ctx)
@@ -200,7 +235,7 @@ func assessOuter(c Conformance, ctx FeatureContext, deprecatedIsOptional bool) A
 
 func assessInner(c Conformance, ctx FeatureContext) Applicability {
 	switch c.Op {
-	case schema.ConfName:
+	case ConfName:
 		if ctx.Defined(c.Name) {
 			if ctx.Supported(c.Name) {
 				return ApplicabilityMandatory
@@ -209,7 +244,7 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 		}
 		// A field or element name: indeterminate here.
 		return ApplicabilityConditional
-	case schema.ConfNot:
+	case ConfNot:
 		switch assessInner(arg(c), ctx) {
 		case ApplicabilityNone:
 			return ApplicabilityMandatory
@@ -218,7 +253,7 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 		default:
 			return ApplicabilityConditional
 		}
-	case schema.ConfAnd:
+	case ConfAnd:
 		lhs, rhs := assessInner(lhsOf(c), ctx), assessInner(rhsOf(c), ctx)
 		switch {
 		case lhs == ApplicabilityNone || rhs == ApplicabilityNone:
@@ -227,9 +262,9 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 			return ApplicabilityConditional
 		}
 		return ApplicabilityMandatory
-	case schema.ConfRevision:
+	case ConfRevision:
 		return revisionApplicability(c, ctx)
-	case schema.ConfOr:
+	case ConfOr:
 		lhs, rhs := assessInner(lhsOf(c), ctx), assessInner(rhsOf(c), ctx)
 		switch {
 		case lhs == ApplicabilityNone && rhs == ApplicabilityNone:
@@ -245,9 +280,10 @@ func assessInner(c Conformance, ctx FeatureContext) Applicability {
 	}
 }
 
+// arg, lhsOf and rhsOf are the operands of a node; a missing one is empty.
 func arg(c Conformance) Conformance {
 	if len(c.Args) == 0 {
-		return Conformance{Op: schema.ConfEmpty}
+		return Conformance{Op: ConfEmpty}
 	}
 	return c.Args[0]
 }
@@ -256,24 +292,56 @@ func lhsOf(c Conformance) Conformance { return arg(c) }
 
 func rhsOf(c Conformance) Conformance {
 	if len(c.Args) < 2 {
-		return Conformance{Op: schema.ConfEmpty}
+		return Conformance{Op: ConfEmpty}
 	}
 	return c.Args[1]
 }
 
-// choiceOf returns the choice a conformance states at its top level or in
-// one of its otherwise terms ("O.a+", "[LEV].b"), with the expression it
-// qualifies.
-func (c Conformance) choiceOf() (*Choice, Conformance, bool) {
-	if c.Op == schema.ConfChoice && c.Choice != nil {
-		return c.Choice, arg(c), true
-	}
-	if c.Op == schema.ConfOtherwise {
-		for _, t := range c.Args {
-			if ch, expr, ok := t.choiceOf(); ok {
-				return ch, expr, true
-			}
+// Names returns the names an expression references — conditions, features
+// and elements — in the order they appear, each once. A chain of "." over
+// plain names is one name ("RootNode.GroupcastListenerCond").
+func (c Conformance) Names() []string { return c.appendNames(nil) }
+
+func (c Conformance) appendNames(names []string) []string {
+	if name := c.qualifiedName(); name != "" {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
 		}
+		return names
 	}
-	return nil, Conformance{}, false
+	for n := range c.Args {
+		names = c.Args[n].appendNames(names)
+	}
+	return names
+}
+
+// qualifiedName is the name c spells, "" when it is neither a name nor a
+// chain of names.
+func (c Conformance) qualifiedName() string {
+	switch c.Op {
+	case ConfName:
+		return c.Name
+	case ConfDot:
+		if l, r := lhsOf(c).qualifiedName(), rhsOf(c).qualifiedName(); l != "" && r != "" {
+			return l + "." + r
+		}
+	default:
+	}
+	return ""
+}
+
+// clone is a deep copy of c.
+func (c Conformance) clone() Conformance {
+	if c.Choice != nil {
+		choice := *c.Choice
+		c.Choice = &choice
+	}
+	if c.Args != nil {
+		args := make([]Conformance, len(c.Args))
+		for n := range c.Args {
+			args[n] = c.Args[n].clone()
+		}
+		c.Args = args
+	}
+	return c
 }

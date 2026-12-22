@@ -23,7 +23,7 @@ import (
 // it.
 var listAppendCluster = func() *spec.Cluster {
 	rw := spec.Access{RW: spec.RWReadWrite}
-	m := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	m := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}
 	return &spec.Cluster{ID: 0xFFF1FC11, Name: "ListAppend", Revision: 1, Attributes: []spec.Attribute{

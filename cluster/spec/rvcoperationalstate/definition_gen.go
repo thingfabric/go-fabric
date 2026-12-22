@@ -83,25 +83,25 @@ const (
 
 // ErrorStateEnumDef describes ErrorStateEnum.
 var ErrorStateEnumDef = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "NoError", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "UnableToStartOrResume", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "UnableToCompleteOperation", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "CommandInvalidInState", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 64, Name: "FailedToFindChargingDock", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 65, Name: "Stuck", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 66, Name: "DustBinMissing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 67, Name: "DustBinFull", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 68, Name: "WaterTankEmpty", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 69, Name: "WaterTankMissing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 70, Name: "WaterTankLidOpen", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 71, Name: "MopCleaningPadMissing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 72, Name: "LowBattery", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 73, Name: "CannotReachTargetArea", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 74, Name: "DirtyWaterTankFull", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 75, Name: "DirtyWaterTankMissing", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 76, Name: "WheelsJammed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 77, Name: "BrushJammed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 78, Name: "NavigationSensorObscured", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "NoError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "UnableToStartOrResume", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "UnableToCompleteOperation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "CommandInvalidInState", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 64, Name: "FailedToFindChargingDock", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 65, Name: "Stuck", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 66, Name: "DustBinMissing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 67, Name: "DustBinFull", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 68, Name: "WaterTankEmpty", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 69, Name: "WaterTankMissing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 70, Name: "WaterTankLidOpen", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 71, Name: "MopCleaningPadMissing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 72, Name: "LowBattery", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 73, Name: "CannotReachTargetArea", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 74, Name: "DirtyWaterTankFull", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 75, Name: "DirtyWaterTankMissing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 76, Name: "WheelsJammed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 77, Name: "BrushJammed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 78, Name: "NavigationSensorObscured", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }, Ranges: []spec.EnumRange{
 	{Name: "ManufacturerError", Min: 128, Max: 191},
 }}
@@ -155,9 +155,9 @@ func (v ErrorStateStruct) Clone() ErrorStateStruct {
 
 // ErrorStateStructDef describes ErrorStateStruct.
 var ErrorStateStructDef = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-	{ID: 1, Name: "ErrorStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "ErrorStateID >= 128 & ErrorStateID <= 191", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfGte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
-	{ID: 2, Name: "ErrorStateDetails", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "ErrorStateId", Type: spec.Type{Name: "ErrorStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ErrorStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 1, Name: "ErrorStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "ErrorStateID >= 128 & ErrorStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ErrorStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 2, Name: "ErrorStateDetails", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
 // OperationalStateEnum is the OperationalStateEnum enum8.
@@ -180,17 +180,17 @@ const (
 
 // OperationalStateEnumDef describes OperationalStateEnum.
 var OperationalStateEnumDef = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Stopped", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Running", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Paused", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Error", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 64, Name: "SeekingCharger", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 65, Name: "Charging", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 66, Name: "Docked", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 67, Name: "EmptyingDustBin", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 68, Name: "CleaningMop", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 69, Name: "FillingWaterTank", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{Value: 70, Name: "UpdatingMaps", Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 0, Name: "Stopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Running", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Paused", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Error", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 64, Name: "SeekingCharger", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 65, Name: "Charging", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 66, Name: "Docked", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 67, Name: "EmptyingDustBin", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 68, Name: "CleaningMop", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 69, Name: "FillingWaterTank", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{Value: 70, Name: "UpdatingMaps", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }, Ranges: []spec.EnumRange{
 	{Name: "ManufacturerStates", Min: 128, Max: 191},
 }}
@@ -234,8 +234,8 @@ func (v OperationalStateStruct) Clone() OperationalStateStruct {
 
 // OperationalStateStructDef describes OperationalStateStruct.
 var OperationalStateStructDef = &spec.Struct{Name: "OperationalStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
-	{ID: 1, Name: "OperationalStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "OperationalStateID >= 128 & OperationalStateID <= 191", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfGte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 0, Name: "OperationalStateId", Type: spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: float64(0)},
+	{ID: 1, Name: "OperationalStateLabel", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "OperationalStateID >= 128 & OperationalStateID <= 191", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfGte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "128"}}}, {Op: schema.ConfLte, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OperationalStateID"}, {Op: schema.ConfValue, Value: "191"}}}}}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
 
 // PauseRequest is the Pause command payload.
@@ -470,7 +470,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPhaseList, Name: "PhaseList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 32[max 64]", Max: &spec.Bound{Int: 32}, Entry: &spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
@@ -478,7 +478,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPhase, Name: "CurrentPhase",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -486,7 +486,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCountdownTime, Name: "CountdownTime",
 			Type:          spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance:   spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance:   schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "max 259200", Max: &spec.Bound{Int: 259200}},
@@ -496,7 +496,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperationalStateList, Name: "OperationalStateList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: OperationalStateStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrOperationalStateList,
@@ -504,13 +504,13 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperationalState, Name: "OperationalState",
 			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOperationalError, Name: "OperationalError",
 			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     ErrorStateStruct{ErrorStateId: 0},
@@ -521,44 +521,44 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdPause, Name: "Pause", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "Resume, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Resume"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "Resume, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Resume"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodePauseRequest,
 		},
 		{
 			ID: CmdStop, Name: "Stop", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStopRequest,
 		},
 		{
 			ID: CmdStart, Name: "Start", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStartRequest,
 		},
 		{
 			ID: CmdResume, Name: "Resume", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "Pause, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "Pause, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeResumeRequest,
 		},
 		{
 			ID: CmdOperationalCommandResponse, Name: "OperationalCommandResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
+			Conformance: schema.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalCommandResponse,
 		},
 		{
 			ID: CmdGoHome, Name: "GoHome", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeGoHomeRequest,
 		},
@@ -566,21 +566,21 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventOperationalError, Name: "OperationalError", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalErrorEvent,
 		},
 		{
 			ID: EventOperationCompletion, Name: "OperationCompletion", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CompletionErrorCode", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 2, Name: "PausedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "CompletionErrorCode", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 2, Name: "PausedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeOperationCompletionEvent,
 		},

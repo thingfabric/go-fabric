@@ -3,7 +3,7 @@
 
 // Package spec is the model vocabulary of the generated cluster
 // definitions: the types a generated definition is made of, their
-// conformance, the TLV and JSON codecs built from them, the value forms
+// conformance (package schema's), the TLV and JSON codecs built from them, the value forms
 // and the status a server spells a wire status with. A client, a
 // controller and a host's handler need nothing else; what a cluster
 // server derives from a definition — the element set of a feature
@@ -25,9 +25,8 @@
 //   - [Cluster] and its parts: ids, typed enum / bitmap / struct metadata,
 //     the conformance of every element as matter.js's AST, access, quality
 //     and constraint.
-//   - [Conformance.Applicability]: a port of matter.js
-//     packages/model/src/aspects/Conformance.ts (computeApplicability); [CheckFeatures]
-//     and [Context] judge a feature selection against it.
+//   - [CheckFeatures] and [Context]: a feature selection judged against the
+//     definition's conformances ([schema.Conformance.Applicability]).
 //   - The TLV codecs generated structs are built from ([Node], the Put* and
 //     Decode* helpers, [Nullable]), the JSON form ([EncodeJSON]) and the
 //     registry ([Register], [DecodeRequest]) the bridge decodes generated

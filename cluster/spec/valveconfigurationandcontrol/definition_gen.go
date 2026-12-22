@@ -81,7 +81,7 @@ const (
 
 // StatusCodeEnumDef describes StatusCodeEnum.
 var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 2, Name: "FailureDueToFault", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "FailureDueToFault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ValveFaultBitmap is the ValveFaultBitmap map16.
@@ -99,12 +99,12 @@ const (
 
 // ValveFaultBitmapDef describes ValveFaultBitmap.
 var ValveFaultBitmapDef = &spec.Bitmap{Name: "ValveFaultBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "GeneralFault", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Blocked", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Leaking", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "NotConnected", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "ShortCircuit", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "CurrentExceeded", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "GeneralFault", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Blocked", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Leaking", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "NotConnected", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "ShortCircuit", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "CurrentExceeded", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ValveStateEnum is the ValveStateEnum enum8.
@@ -119,9 +119,9 @@ const (
 
 // ValveStateEnumDef describes ValveStateEnum.
 var ValveStateEnumDef = &spec.Enum{Name: "ValveStateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Closed", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Open", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Transitioning", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Closed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Open", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Transitioning", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OpenRequest is the Open command payload.
@@ -260,14 +260,14 @@ func decodeValveFaultEvent(n spec.Node) (any, error) { return spec.DecodeStruct[
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "TS", Title: "TimeSync", Bit: 0, Conformance: spec.Conformance{Text: "desc", Op: schema.ConfDesc}},
-		{Name: "LVL", Title: "Level", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "TS", Title: "TimeSync", Bit: 0, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
+		{Name: "LVL", Title: "Level", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrOpenDuration, Name: "OpenDuration",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
@@ -275,7 +275,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDefaultOpenDuration, Name: "DefaultOpenDuration",
 			Type:        spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}},
@@ -283,14 +283,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrAutoCloseTime, Name: "AutoCloseTime",
 			Type:        spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "TS", Op: schema.ConfName, Name: "TS"},
+			Conformance: schema.Conformance{Text: "TS", Op: schema.ConfName, Name: "TS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrRemainingDuration, Name: "RemainingDuration",
 			Type:          spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance:   spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance:   schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			QuietInterval: time.Second,
@@ -298,21 +298,21 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentState, Name: "CurrentState",
 			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrTargetState, Name: "TargetState",
 			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrCurrentLevel, Name: "CurrentLevel",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"},
+			Conformance: schema.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
@@ -320,7 +320,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTargetLevel, Name: "TargetLevel",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"},
+			Conformance: schema.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}},
@@ -328,7 +328,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrDefaultOpenLevel, Name: "DefaultOpenLevel",
 			Type:        spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LVL"}}},
+			Conformance: schema.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LVL"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}},
@@ -337,14 +337,14 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrValveFault, Name: "ValveFault",
 			Type:        spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     float64(0),
 		},
 		{
 			ID: AttrLevelStep, Name: "LevelStep",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LVL"}}},
+			Conformance: schema.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LVL"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "1 to 50", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 50}},
@@ -355,18 +355,18 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdOpen, Name: "Open", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OpenDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 1, Name: "TargetLevel", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "LVL"}}}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
+				{ID: 0, Name: "OpenDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+				{ID: 1, Name: "TargetLevel", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "[LVL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LVL"}}}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
 			},
 			Decode: decodeOpenRequest,
 		},
 		{
 			ID: CmdClose, Name: "Close", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeCloseRequest,
 		},
@@ -374,20 +374,20 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventValveStateChanged, Name: "ValveStateChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ValveState", Type: spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ValveLevel", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
+				{ID: 0, Name: "ValveState", Type: spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ValveLevel", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 			},
 			Decode: decodeValveStateChangedEvent,
 		},
 		{
 			ID: EventValveFault, Name: "ValveFault", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ValveFault", Type: spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ValveFault", Type: spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeValveFaultEvent,
 		},

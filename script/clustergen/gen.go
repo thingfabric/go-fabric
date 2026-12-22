@@ -2168,7 +2168,7 @@ func encodedUnit(fv map[string]any, typeName, metatype string) (float64, bool) {
 	return n, true
 }
 
-// confLiteral renders a conformance AST as a spec.Conformance literal.
+// confLiteral renders a conformance AST as a schema.Conformance literal.
 //
 // A node it cannot render fails the generation ([renderError], recovered
 // into generate's error) rather than degrading to "desc": a pin lift that
@@ -2178,13 +2178,13 @@ func encodedUnit(fv map[string]any, typeName, metatype string) (float64, bool) {
 // (W3-clugen-03).
 func confLiteral(c *conformance) string {
 	if c == nil {
-		return "spec.Conformance{}"
+		return "schema.Conformance{}"
 	}
 	body, err := astLiteral(c.AST)
 	if err != nil {
 		panic(renderError{fmt.Errorf("conformance %q: %w", c.Text, err)})
 	}
-	return fmt.Sprintf("spec.Conformance{Text: %q, %s}", c.Text, body)
+	return fmt.Sprintf("schema.Conformance{Text: %q, %s}", c.Text, body)
 }
 
 // renderError carries a form a writer cannot render — a conformance
@@ -2211,14 +2211,14 @@ func within(where string) {
 
 // conformanceOps are schema.ConformanceOp's constants keyed by the
 // snapshot's node type, read from the constants themselves
-// (schema/devicetype_requirements.go) so no second table restates them
+// (schema/conformance.go) so no second table restates them
 // (wave C, N1); a node type without a constant fails the generation.
 var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
 	root, err := moduleRoot()
 	if err != nil {
 		return nil, err
 	}
-	return schemaconst.Of(filepath.Join(root, "schema", "devicetype_requirements.go"), "ConformanceOp")
+	return schemaconst.Of(filepath.Join(root, "schema", "conformance.go"), "ConformanceOp")
 })
 
 // astLiteral renders the fields of one AST node (without the braces).
@@ -2274,12 +2274,12 @@ func astLiteral(raw json.RawMessage) (string, error) {
 		if err := json.Unmarshal(node.Param, &ch); err != nil {
 			return "", err
 		}
-		parts = append(parts, fmt.Sprintf("Choice: &spec.Choice{Name: %q, Num: %d, OrMore: %t, OrLess: %t}", ch.Name, ch.Num, ch.OrMore, ch.OrLess))
+		parts = append(parts, fmt.Sprintf("Choice: &schema.ConformanceChoice{Name: %q, Num: %d, OrMore: %t, OrLess: %t}", ch.Name, ch.Num, ch.OrMore, ch.OrLess))
 		e, err := child(ch.Expr)
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, "Args: []spec.Conformance{"+e+"}")
+		parts = append(parts, "Args: []schema.Conformance{"+e+"}")
 	case "otherwise":
 		var terms []json.RawMessage
 		if err := json.Unmarshal(node.Param, &terms); err != nil {
@@ -2293,13 +2293,13 @@ func astLiteral(raw json.RawMessage) (string, error) {
 			}
 			args = append(args, e)
 		}
-		parts = append(parts, "Args: []spec.Conformance{"+strings.Join(args, ", ")+"}")
+		parts = append(parts, "Args: []schema.Conformance{"+strings.Join(args, ", ")+"}")
 	case "optionalIf", "!":
 		e, err := child(node.Param)
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, "Args: []spec.Conformance{"+e+"}")
+		parts = append(parts, "Args: []schema.Conformance{"+e+"}")
 	case "==", "!=", "|", "^", "&", ".", ">", "<", ">=", "<=":
 		var bin struct {
 			LHS json.RawMessage `json:"lhs"`
@@ -2316,7 +2316,7 @@ func astLiteral(raw json.RawMessage) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, "Args: []spec.Conformance{"+l+", "+r+"}")
+		parts = append(parts, "Args: []schema.Conformance{"+l+", "+r+"}")
 	}
 	return strings.Join(parts, ", "), nil
 }

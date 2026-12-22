@@ -58,7 +58,7 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 		}
 		return nil, false
 	}
-	mandatory := spec.Conformance{Text: "M", Op: schema.ConfMandatory}
+	mandatory := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	attr := func(id uint32, name string, typ spec.Type, c spec.Constraint) spec.Attribute {
 		return spec.Attribute{
 			ID: matterid.AttributeID(id), Name: name, Type: typ, Conformance: mandatory, Constraint: c,

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -112,7 +113,7 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 			continue
 		}
 		inst.accepted = append(inst.accepted, c.ID)
-		if c.Conformance.Applicability(ctx) == spec.ApplicabilityMandatory {
+		if c.Conformance.Applicability(ctx) == schema.ApplicabilityMandatory {
 			inst.required = append(inst.required, c.ID)
 		}
 		if resp := def.ResponseOf(c); resp != nil && !slices.Contains(inst.generated, resp.ID) {
@@ -145,11 +146,11 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 }
 
 // resolve decides one element's presence.
-func resolve(cluster, kind, name string, c spec.Conformance, ctx spec.FeatureContext, declared bool) (bool, error) {
+func resolve(cluster, kind, name string, c schema.Conformance, ctx schema.FeatureContext, declared bool) (bool, error) {
 	switch c.Applicability(ctx) {
-	case spec.ApplicabilityMandatory:
+	case schema.ApplicabilityMandatory:
 		return true, nil
-	case spec.ApplicabilityNone:
+	case schema.ApplicabilityNone:
 		if declared {
 			return false, fmt.Errorf("%w: %s %s %s (%q)", ErrDisallowed, cluster, kind, name, c.Text)
 		}
@@ -177,7 +178,7 @@ func (i *Elements) Revision() uint16 { return i.def.Revision }
 
 // Context returns the conformance context of the instance's feature
 // selection.
-func (i *Elements) Context() spec.FeatureContext { return spec.Context(i.def, i.features) }
+func (i *Elements) Context() schema.FeatureContext { return spec.Context(i.def, i.features) }
 
 // MatterDescribe returns the description the definition and the feature
 // selection give the cluster ([contract.ClusterDescription]): the served

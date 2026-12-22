@@ -268,7 +268,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPhaseList, Name: "PhaseList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "string", Kind: spec.KindString}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "max 32[max 64]", Max: &spec.Bound{Int: 32}, Entry: &spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
@@ -276,7 +276,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPhase, Name: "CurrentPhase",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -284,7 +284,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCountdownTime, Name: "CountdownTime",
 			Type:          spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32},
-			Conformance:   spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance:   schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:        spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:       spec.Quality{Nullable: true, Quieter: true},
 			Constraint:    spec.Constraint{Text: "max 259200", Max: &spec.Bound{Int: 259200}},
@@ -294,7 +294,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperationalStateList, Name: "OperationalStateList",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "OperationalStateStruct", Kind: spec.KindStruct, Struct: operationalstate.OperationalStateStructDef}}},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Decode:      decodeAttrOperationalStateList,
@@ -302,13 +302,13 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOperationalState, Name: "OperationalState",
 			Type:        spec.Type{Name: "OperationalStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: operationalstate.OperationalStateEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrOperationalError, Name: "OperationalError",
 			Type:        spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 			Default:     operationalstate.ErrorStateStruct{ErrorStateId: 0},
@@ -319,37 +319,37 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdPause, Name: "Pause", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodePauseRequest,
 		},
 		{
 			ID: CmdStop, Name: "Stop", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "Start, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Start"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "Start, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Start"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStopRequest,
 		},
 		{
 			ID: CmdStart, Name: "Start", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeStartRequest,
 		},
 		{
 			ID: CmdResume, Name: "Resume", Direction: spec.Request,
 			Response:    "OperationalCommandResponse",
-			Conformance: spec.Conformance{Text: "X", Op: schema.ConfDisallowed},
+			Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Decode:      decodeResumeRequest,
 		},
 		{
 			ID: CmdOperationalCommandResponse, Name: "OperationalCommandResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
+			Conformance: schema.Conformance{Text: "Pause | Stop | Start | Resume", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Pause"}, {Op: schema.ConfName, Name: "Stop"}}}, {Op: schema.ConfName, Name: "Start"}}}, {Op: schema.ConfName, Name: "Resume"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "CommandResponseState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalCommandResponse,
 		},
@@ -357,21 +357,21 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventOperationalError, Name: "OperationalError", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "ErrorStateStruct", Kind: spec.KindStruct, Struct: operationalstate.ErrorStateStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOperationalErrorEvent,
 		},
 		{
 			ID: EventOperationCompletion, Name: "OperationCompletion", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CompletionErrorCode", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
-				{ID: 2, Name: "PausedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "CompletionErrorCode", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
+				{ID: 2, Name: "PausedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeOperationCompletionEvent,
 		},

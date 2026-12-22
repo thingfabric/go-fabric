@@ -79,16 +79,16 @@ const (
 
 // PHYRateEnumDef describes PHYRateEnum.
 var PHYRateEnumDef = &spec.Enum{Name: "PHYRateEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Rate10M", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Rate100M", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Rate1G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Rate25G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "Rate5G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 5, Name: "Rate10G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 6, Name: "Rate40G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 7, Name: "Rate100G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 8, Name: "Rate200G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 9, Name: "Rate400G", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Rate10M", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Rate100M", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Rate1G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Rate25G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "Rate5G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 5, Name: "Rate10G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 6, Name: "Rate40G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 7, Name: "Rate100G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 8, Name: "Rate200G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 9, Name: "Rate400G", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // ResetCountsRequest is the ResetCounts command payload.
@@ -116,14 +116,14 @@ func decodeResetCountsRequest(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PKTCNT", Title: "PacketCounts", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "ERRCNT", Title: "ErrorCounts", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrPhyRate, Name: "PhyRate",
 			Type:        spec.Type{Name: "PHYRateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PHYRateEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
@@ -131,7 +131,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrFullDuplex, Name: "FullDuplex",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
@@ -139,7 +139,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPacketRxCount, Name: "PacketRxCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -147,7 +147,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPacketTxCount, Name: "PacketTxCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
+			Conformance: schema.Conformance{Text: "PKTCNT", Op: schema.ConfName, Name: "PKTCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -155,7 +155,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTxErrCount, Name: "TxErrCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -163,7 +163,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCollisionCount, Name: "CollisionCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -171,7 +171,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOverrunCount, Name: "OverrunCount",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
+			Conformance: schema.Conformance{Text: "ERRCNT", Op: schema.ConfName, Name: "ERRCNT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -179,7 +179,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCarrierDetect, Name: "CarrierDetect",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, ChangesOmitted: true},
 			Default:     spec.NullDefault{},
@@ -187,7 +187,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTimeSinceReset, Name: "TimeSinceReset",
 			Type:        spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
 			Default:     float64(0),
@@ -197,7 +197,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdResetCounts, Name: "ResetCounts", Direction: spec.Request,
 			Response:    "status",
-			Conformance: spec.Conformance{Text: "PKTCNT | ERRCNT", Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PKTCNT"}, {Op: schema.ConfName, Name: "ERRCNT"}}},
+			Conformance: schema.Conformance{Text: "PKTCNT | ERRCNT", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PKTCNT"}, {Op: schema.ConfName, Name: "ERRCNT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Decode:      decodeResetCountsRequest,
 		},

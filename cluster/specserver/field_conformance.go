@@ -118,6 +118,24 @@ func asNonvalue(n confNode) confNode {
 	return n
 }
 
+// arg, lhsOf and rhsOf are the operands of a conformance node; a missing
+// one is empty.
+func arg(c schema.Conformance) schema.Conformance {
+	if len(c.Args) == 0 {
+		return schema.Conformance{Op: schema.ConfEmpty}
+	}
+	return c.Args[0]
+}
+
+func lhsOf(c schema.Conformance) schema.Conformance { return arg(c) }
+
+func rhsOf(c schema.Conformance) schema.Conformance {
+	if len(c.Args) < 2 {
+		return schema.Conformance{Op: schema.ConfEmpty}
+	}
+	return c.Args[1]
+}
+
 // confChoice counts the fields of one choice group a struct holds
 // (ValidationLocation.Choice).
 type confChoice struct {
@@ -303,7 +321,7 @@ func (c *confCompiler) createNameReference(name string) confNode {
 }
 
 // compile is conformance-compiler.ts:233-310.
-func (c *confCompiler) compile(ast spec.Conformance) confNode {
+func (c *confCompiler) compile(ast schema.Conformance) confNode {
 	switch ast.Op {
 	case "", schema.ConfEmpty, schema.ConfDesc, schema.ConfProvisional, schema.ConfDeprecated, schema.ConfOptional:
 		return confNode{code: codeOptional}
@@ -344,7 +362,7 @@ func (c *confCompiler) compile(ast spec.Conformance) confNode {
 }
 
 // createChoice is conformance-compiler.ts:311-361.
-func (c *confCompiler) createChoice(ast spec.Conformance) confNode {
+func (c *confCompiler) createChoice(ast schema.Conformance) confNode {
 	compiled := c.compile(arg(ast))
 	if compiled.static() {
 		if code := asConformance(compiled).code; code == codeNonconformant || code == codeDisallowed {
@@ -376,7 +394,7 @@ func (c *confCompiler) createChoice(ast spec.Conformance) confNode {
 
 // createGroup is conformance-compiler.ts:363-420: the first member that is
 // not nonconformant decides; a trailing "D" is dropped.
-func (c *confCompiler) createGroup(param []spec.Conformance) confNode {
+func (c *confCompiler) createGroup(param []schema.Conformance) confNode {
 	if n := len(param); n > 0 && param[n-1].Op == schema.ConfDeprecated {
 		param = param[:n-1]
 	}
@@ -432,7 +450,7 @@ func (c *confCompiler) createName(name string) confNode {
 }
 
 // createDotAccess is conformance-compiler.ts:460-511.
-func (c *confCompiler) createDotAccess(lhs, rhs spec.Conformance) confNode {
+func (c *confCompiler) createDotAccess(lhs, rhs schema.Conformance) confNode {
 	left := c.compile(lhs)
 	if rhs.Op != schema.ConfName {
 		return confNode{code: codeValue}
@@ -464,7 +482,7 @@ func (c *confCompiler) createDotAccess(lhs, rhs spec.Conformance) confNode {
 }
 
 // createOptionalIf is conformance-compiler.ts:513-544.
-func (c *confCompiler) createOptionalIf(param spec.Conformance) confNode {
+func (c *confCompiler) createOptionalIf(param schema.Conformance) confNode {
 	node := asConformance(c.compile(param))
 	switch node.code {
 	case codeConformant:
@@ -511,7 +529,7 @@ func createLogicalInversion(n confNode) confNode {
 }
 
 // createLogicalBinaryOp is conformance-compiler.ts:582-668.
-func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
+func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs schema.Conformance) confNode {
 	l := createBooleanTest(c.compile(lhs))
 	r := createBooleanTest(c.compile(rhs))
 	dynamic := func(fn func(a, b bool) bool) confNode {
@@ -571,7 +589,7 @@ func (c *confCompiler) createLogicalBinaryOp(op schema.ConformanceOp, lhs, rhs s
 // createComparisonOp is conformance-compiler.ts:670-709: where the
 // left-hand side names an enum sibling, a name on the right-hand side is
 // a member of that enum.
-func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs spec.Conformance) confNode {
+func (c *confCompiler) createComparisonOp(op schema.ConformanceOp, lhs, rhs schema.Conformance) confNode {
 	saved := c.nameRef
 	defer func() { c.nameRef = saved }()
 	if lhs.Op == schema.ConfName && c.fields != nil {
@@ -786,7 +804,7 @@ func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler,
 		text       string
 		node       confNode
 	}
-	compileMember := func(conf spec.Conformance) confNode {
+	compileMember := func(conf schema.Conformance) confNode {
 		if conf.Op == schema.ConfChoice {
 			conf = arg(conf)
 		}

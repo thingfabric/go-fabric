@@ -39,7 +39,7 @@ func collectorCluster() *spec.Cluster {
 			Access: spec.Access{Write: datatype.PrivilegeOperate}, Decode: decodesAs[collectorRequest](),
 			Fields: []spec.Field{
 				{ID: 0, Name: "Num", Type: spec.Type{Kind: spec.KindInt, Bits: 8}, Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 5", Max: &spec.Bound{Int: 5}}},
-				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}},
+				{ID: 1, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}, Conformance: schema.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}},
 				{
 					ID: 2, Name: "Modes", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: ab}}},
 					Conformance: op(schema.ConfMandatory), Constraint: spec.Constraint{Text: "max 1", Max: &spec.Bound{Int: 1}},
@@ -115,7 +115,7 @@ type gateRequest struct {
 // as command 1 with INVALID_COMMAND.
 func gateCluster() *spec.Cluster {
 	ab := &spec.Enum{Name: "AB", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B"}}}
-	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: spec.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}}}}
+	gated := &spec.Enum{Name: "Gated", Bits: 8, Values: []spec.EnumValue{{Value: 0, Name: "A"}, {Value: 1, Name: "B", Conformance: schema.Conformance{Text: "F", Op: schema.ConfName, Name: "F"}}}}
 	free := &spec.Enum{Name: "Free", Bits: 8}
 	flags := &spec.Bitmap{Name: "Flags", Bits: 8, Members: []spec.BitmapMember{{Name: "One", Bit: 0, Width: 1}}}
 	fields := []spec.Field{

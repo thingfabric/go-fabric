@@ -327,8 +327,8 @@ func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 		return true
 	}
 	ctx := peerContext{FeatureContext: spec.Context(c.def, s.featureMap), revision: c.Revision()}
-	return a.Conformance.Applicability(ctx) != spec.ApplicabilityNone ||
-		a.Conformance.ApplicabilityDeprecatedOptional(ctx) != spec.ApplicabilityNone
+	return a.Conformance.Applicability(ctx) != schema.ApplicabilityNone ||
+		a.Conformance.ApplicabilityDeprecatedOptional(ctx) != schema.ApplicabilityNone
 }
 
 // peerContext is a cluster definition's conformance context under the
@@ -336,7 +336,7 @@ func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 // judged against it, PeerBehaviorTest "judges a revision-conformant
 // element against the revision the peer sent").
 type peerContext struct {
-	spec.FeatureContext
+	schema.FeatureContext
 	revision uint16
 }
 

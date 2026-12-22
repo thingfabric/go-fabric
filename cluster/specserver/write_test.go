@@ -30,10 +30,10 @@ type features map[string]bool // defined name → supported
 func (f features) Defined(name string) bool   { _, ok := f[name]; return ok }
 func (f features) Supported(name string) bool { return f[name] }
 
-func name(n string) spec.Conformance { return spec.Conformance{Op: schema.ConfName, Name: n} }
+func name(n string) schema.Conformance { return schema.Conformance{Op: schema.ConfName, Name: n} }
 
-func op(o schema.ConformanceOp, args ...spec.Conformance) spec.Conformance {
-	return spec.Conformance{Op: o, Args: args}
+func op(o schema.ConformanceOp, args ...schema.Conformance) schema.Conformance {
+	return schema.Conformance{Op: o, Args: args}
 }
 
 func rw(id datatype.AttributeID, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -57,7 +56,7 @@ func TestConditionScopesGolden(t *testing.T) {
 		out = append(out, fmt.Sprintf("%s: resolved %s", dt.Name, digest(resolved)))
 		walkRequirements(dt.Requirements, func(r *schema.DeviceTypeRequirement) {
 			none, all := l.requirementApplicability(r, nil, known), l.requirementApplicability(r, known, known)
-			if none != spec.ApplicabilityOptional || all != spec.ApplicabilityOptional {
+			if none != schema.ApplicabilityOptional || all != schema.ApplicabilityOptional {
 				out = append(out, fmt.Sprintf("%s: %s %s %q %d/%d", dt.Name, r.Element, r.Name, r.Conformance.Text, none, all))
 			}
 		})

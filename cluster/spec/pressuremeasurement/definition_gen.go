@@ -57,13 +57,13 @@ func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "EXT", Title: "Extended", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "EXT", Title: "Extended", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMeasuredValue, Name: "MeasuredValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}},
@@ -71,7 +71,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinMeasuredValue, Name: "MinMeasuredValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32766", Max: &spec.Bound{Int: 32766}},
@@ -79,7 +79,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxMeasuredValue, Name: "MaxMeasuredValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue + 1 to 32767", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minMeasuredValue"}, {Op: spec.BoundNumber, Num: 1}}}}, Max: &spec.Bound{Int: 32767}},
@@ -87,7 +87,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTolerance, Name: "Tolerance",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}},
@@ -96,7 +96,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrScaledValue, Name: "ScaledValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
+			Conformance: schema.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minScaledValue to maxScaledValue", Min: &spec.Bound{Ref: "minScaledValue"}, Max: &spec.Bound{Ref: "maxScaledValue"}},
@@ -104,7 +104,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinScaledValue, Name: "MinScaledValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
+			Conformance: schema.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 32766", Max: &spec.Bound{Int: 32766}},
@@ -112,7 +112,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxScaledValue, Name: "MaxScaledValue",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
+			Conformance: schema.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "minScaledValue + 1 to 32767", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minScaledValue"}, {Op: spec.BoundNumber, Num: 1}}}}, Max: &spec.Bound{Int: 32767}},
@@ -120,7 +120,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrScaledTolerance, Name: "ScaledTolerance",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[EXT]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "EXT"}}},
+			Conformance: schema.Conformance{Text: "[EXT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EXT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}},
@@ -129,7 +129,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrScale, Name: "Scale",
 			Type:        spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8},
-			Conformance: spec.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
+			Conformance: schema.Conformance{Text: "EXT", Op: schema.ConfName, Name: "EXT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min -127", Min: &spec.Bound{Int: -127}},

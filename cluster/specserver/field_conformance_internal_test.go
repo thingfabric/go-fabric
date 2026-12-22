@@ -24,14 +24,14 @@ import (
 
 var ctDef = &spec.Cluster{
 	ID: 0xFFF1FC0B, Name: "CT", Revision: 2,
-	Features: []spec.Feature{{Name: "F", Title: "Foo", Bit: 0, Conformance: spec.Conformance{Op: schema.ConfOptional}}},
+	Features: []spec.Feature{{Name: "F", Title: "Foo", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfOptional}}},
 	Commands: []spec.Command{
 		{ID: 1, Name: "Go", Direction: spec.Request, Response: "status"},
 		{ID: 2, Name: "Ask", Direction: spec.Request, Response: "Answer"},
 		{ID: 3, Name: "Answer", Direction: spec.Response},
 	},
 	Events:     []spec.Event{{ID: 0, Name: "Happened"}},
-	Attributes: []spec.Attribute{{ID: 0, Name: "Peer", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}},
+	Attributes: []spec.Attribute{{ID: 0, Name: "Peer", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}},
 }
 
 func ctInstance(t *testing.T, features uint32) *Elements {
@@ -43,10 +43,10 @@ func ctInstance(t *testing.T, features uint32) *Elements {
 	return inst
 }
 
-func cName(n string) spec.Conformance { return spec.Conformance{Op: schema.ConfName, Name: n} }
+func cName(n string) schema.Conformance { return schema.Conformance{Op: schema.ConfName, Name: n} }
 
-func cOp(op schema.ConformanceOp, args ...spec.Conformance) spec.Conformance {
-	return spec.Conformance{Op: op, Args: args}
+func cOp(op schema.ConformanceOp, args ...schema.Conformance) schema.Conformance {
+	return schema.Conformance{Op: op, Args: args}
 }
 
 type ctRecord struct {
@@ -57,7 +57,7 @@ type ctRecord struct {
 type ctOpts struct{ Enable *any }
 
 // evalStatic compiles c over the record struct and evaluates it.
-func evalStatic(t *testing.T, features uint32, c spec.Conformance, rec ctRecord, scope nameScope) confNode {
+func evalStatic(t *testing.T, features uint32, c schema.Conformance, rec ctRecord, scope nameScope) confNode {
 	t.Helper()
 	s := &spec.Struct{Name: "R", Fields: []spec.Field{{ID: 0, Name: "Value"}, {ID: 1, Name: "Opts"}}}
 	cc := &confCompiler{inst: ctInstance(t, features), fields: s}
@@ -74,7 +74,7 @@ func TestCompilerBranches(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		features uint32
-		conf     spec.Conformance
+		conf     schema.Conformance
 		rec      ctRecord
 		want     confCode
 	}{
@@ -88,34 +88,34 @@ func TestCompilerBranches(t *testing.T) {
 		{"static false ^ dynamic", 0, cOp(schema.ConfXor, cName("F"), cName("Value")), set, codeConformant},
 		{"dynamic ^ static true", 1, cOp(schema.ConfXor, cName("Value"), cName("F")), empty, codeConformant},
 		{"dynamic ^ static false", 0, cOp(schema.ConfXor, cName("Value"), cName("F")), empty, codeNonconformant},
-		{"static value & static value", 0, cOp(schema.ConfAnd, spec.Conformance{Op: schema.ConfValue, Value: "1"}, spec.Conformance{Op: schema.ConfValue, Value: "x"}), empty, codeConformant},
-		{"static false & static", 0, cOp(schema.ConfAnd, cName("F"), spec.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeNonconformant},
+		{"static value & static value", 0, cOp(schema.ConfAnd, schema.Conformance{Op: schema.ConfValue, Value: "1"}, schema.Conformance{Op: schema.ConfValue, Value: "x"}), empty, codeConformant},
+		{"static false & static", 0, cOp(schema.ConfAnd, cName("F"), schema.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeNonconformant},
 		{"command name", 0, cName("Go"), empty, codeConformant},
 		{"event name", 0, cName("Happened"), empty, codeConformant},
-		{"revision met", 0, spec.Conformance{Op: schema.ConfRevision, Rev: 2}, empty, codeConformant},
+		{"revision met", 0, schema.Conformance{Op: schema.ConfRevision, Rev: 2}, empty, codeConformant},
 		{"!F", 0, cOp(schema.ConfNot, cName("F")), empty, codeConformant},
 		{"!F enabled", 1, cOp(schema.ConfNot, cName("F")), empty, codeNonconformant},
-		{"unknown op", 0, spec.Conformance{Op: "?"}, empty, codeOptional},
-		{"group with trailing D", 0, cOp(schema.ConfOtherwise, cName("F"), cName("Value"), spec.Conformance{Op: schema.ConfDeprecated}), set, codeValue},
+		{"unknown op", 0, schema.Conformance{Op: "?"}, empty, codeOptional},
+		{"group with trailing D", 0, cOp(schema.ConfOtherwise, cName("F"), cName("Value"), schema.Conformance{Op: schema.ConfDeprecated}), set, codeValue},
 		{"group all nonconformant", 0, cOp(schema.ConfOtherwise, cName("F"), cName("F")), empty, codeNonconformant},
-		{"group runtime then optional", 0, cOp(schema.ConfOtherwise, cOp(schema.ConfAnd, cName("Value"), cName("Value")), spec.Conformance{Op: schema.ConfOptional}), empty, codeOptional},
-		{"dot rhs not a name", 0, cOp(schema.ConfDot, cName("Opts"), spec.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeValue},
-		{"dot on static value", 0, cOp(schema.ConfDot, spec.Conformance{Op: schema.ConfValue, Value: "1"}, cName("Enable")), empty, codeValue},
-		{"dot on null value", 0, cOp(schema.ConfDot, spec.Conformance{Op: schema.ConfValue, Value: "null"}, cName("Enable")), empty, codeValue},
-		{"dot on a conformant node", 0, cOp(schema.ConfDot, spec.Conformance{Op: schema.ConfMandatory}, cName("Enable")), empty, codeValue},
+		{"group runtime then optional", 0, cOp(schema.ConfOtherwise, cOp(schema.ConfAnd, cName("Value"), cName("Value")), schema.Conformance{Op: schema.ConfOptional}), empty, codeOptional},
+		{"dot rhs not a name", 0, cOp(schema.ConfDot, cName("Opts"), schema.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeValue},
+		{"dot on static value", 0, cOp(schema.ConfDot, schema.Conformance{Op: schema.ConfValue, Value: "1"}, cName("Enable")), empty, codeValue},
+		{"dot on null value", 0, cOp(schema.ConfDot, schema.Conformance{Op: schema.ConfValue, Value: "null"}, cName("Enable")), empty, codeValue},
+		{"dot on a conformant node", 0, cOp(schema.ConfDot, schema.Conformance{Op: schema.ConfMandatory}, cName("Enable")), empty, codeValue},
 		{"dot on a sibling struct", 0, cOp(schema.ConfDot, cName("Opts"), cName("Enable")), ctRecord{Opts: &ctOpts{Enable: some(true)}}, codeValue},
 		{"dot on an absent sibling", 0, cOp(schema.ConfDot, cName("Opts"), cName("Enable")), empty, codeValue},
-		{"compare a non-value", 0, cOp(schema.ConfEq, spec.Conformance{Op: schema.ConfMandatory}, spec.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeNonconformant},
-		{"compare strings ==", 0, cOp(schema.ConfEq, spec.Conformance{Op: schema.ConfValue, Value: `"a"`}, spec.Conformance{Op: schema.ConfValue, Value: `"a"`}), empty, codeConformant},
-		{"compare strings !=", 0, cOp(schema.ConfNe, spec.Conformance{Op: schema.ConfValue, Value: `"a"`}, spec.Conformance{Op: schema.ConfValue, Value: `"b"`}), empty, codeConformant},
-		{"compare strings >", 0, cOp(schema.ConfGt, spec.Conformance{Op: schema.ConfValue, Value: `"a"`}, spec.Conformance{Op: schema.ConfValue, Value: `"b"`}), empty, codeNonconformant},
-		{"compare numbers <=", 0, cOp(schema.ConfLte, spec.Conformance{Op: schema.ConfValue, Value: "1"}, spec.Conformance{Op: schema.ConfValue, Value: "2.5"}), empty, codeConformant},
-		{"compare numbers <", 0, cOp(schema.ConfLt, spec.Conformance{Op: schema.ConfValue, Value: "1"}, spec.Conformance{Op: schema.ConfValue, Value: "0x02"}), empty, codeConformant},
-		{"compare int sibling", 0, cOp(schema.ConfGte, cName("Value"), spec.Conformance{Op: schema.ConfValue, Value: "-1"}), ctRecord{Value: some(int16(-1))}, codeConformant},
-		{"compare float sibling", 0, cOp(schema.ConfEq, cName("Value"), spec.Conformance{Op: schema.ConfValue, Value: "0.5"}), ctRecord{Value: some(float32(0.5))}, codeConformant},
-		{"choice without parameter", 0, spec.Conformance{Op: schema.ConfChoice, Args: []spec.Conformance{cName("Value")}}, set, codeValue},
-		{"choice gated off", 0, spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1}, Args: []spec.Conformance{cName("F")}}, empty, codeNonconformant},
-		{"choice dynamic gate off", 0, spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1}, Args: []spec.Conformance{cOp(schema.ConfAnd, cName("Value"), cName("Value"))}}, empty, codeNonconformant},
+		{"compare a non-value", 0, cOp(schema.ConfEq, schema.Conformance{Op: schema.ConfMandatory}, schema.Conformance{Op: schema.ConfValue, Value: "1"}), empty, codeNonconformant},
+		{"compare strings ==", 0, cOp(schema.ConfEq, schema.Conformance{Op: schema.ConfValue, Value: `"a"`}, schema.Conformance{Op: schema.ConfValue, Value: `"a"`}), empty, codeConformant},
+		{"compare strings !=", 0, cOp(schema.ConfNe, schema.Conformance{Op: schema.ConfValue, Value: `"a"`}, schema.Conformance{Op: schema.ConfValue, Value: `"b"`}), empty, codeConformant},
+		{"compare strings >", 0, cOp(schema.ConfGt, schema.Conformance{Op: schema.ConfValue, Value: `"a"`}, schema.Conformance{Op: schema.ConfValue, Value: `"b"`}), empty, codeNonconformant},
+		{"compare numbers <=", 0, cOp(schema.ConfLte, schema.Conformance{Op: schema.ConfValue, Value: "1"}, schema.Conformance{Op: schema.ConfValue, Value: "2.5"}), empty, codeConformant},
+		{"compare numbers <", 0, cOp(schema.ConfLt, schema.Conformance{Op: schema.ConfValue, Value: "1"}, schema.Conformance{Op: schema.ConfValue, Value: "0x02"}), empty, codeConformant},
+		{"compare int sibling", 0, cOp(schema.ConfGte, cName("Value"), schema.Conformance{Op: schema.ConfValue, Value: "-1"}), ctRecord{Value: some(int16(-1))}, codeConformant},
+		{"compare float sibling", 0, cOp(schema.ConfEq, cName("Value"), schema.Conformance{Op: schema.ConfValue, Value: "0.5"}), ctRecord{Value: some(float32(0.5))}, codeConformant},
+		{"choice without parameter", 0, schema.Conformance{Op: schema.ConfChoice, Args: []schema.Conformance{cName("Value")}}, set, codeValue},
+		{"choice gated off", 0, schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1}, Args: []schema.Conformance{cName("F")}}, empty, codeNonconformant},
+		{"choice dynamic gate off", 0, schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1}, Args: []schema.Conformance{cOp(schema.ConfAnd, cName("Value"), cName("Value"))}}, empty, codeNonconformant},
 		{"optional-if static", 0, cOp(schema.ConfOptionalIf, cName("F")), empty, codeNonconformant},
 		{"attribute without peers", 0, cName("Peer"), empty, codeValue},
 		{"outer without resolver", 0, cName("Elsewhere"), empty, codeValue},
@@ -176,10 +176,10 @@ func TestEnumAndValidatorBranches(t *testing.T) {
 	t.Parallel()
 	e := &spec.Enum{Name: "E", Bits: 8, Values: []spec.EnumValue{
 		{Value: 0, Name: "Zero"},
-		{Value: 1, Name: "Chosen", Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "c", Num: 1}, Args: []spec.Conformance{cName("F")}}},
+		{Value: 1, Name: "Chosen", Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "c", Num: 1}, Args: []schema.Conformance{cName("F")}}},
 		{Value: 2, Name: "ByPeer", Conformance: cName("Peer")},
 	}, Ranges: []spec.EnumRange{{Name: "Low", Min: 10, Max: 20, Conformance: cName("F")}}}
-	field := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: e}, Quality: spec.Quality{Nullable: true}, Conformance: spec.Conformance{Op: schema.ConfMandatory}}
+	field := spec.Field{ID: 0, Name: "Mode", Type: spec.Type{Kind: spec.KindEnum, Bits: 8, Enum: e}, Quality: spec.Quality{Nullable: true}, Conformance: schema.Conformance{Op: schema.ConfMandatory}}
 	s := &spec.Struct{Name: "R", Fields: []spec.Field{field}}
 	inst := ctInstance(t, 0)
 	check := func(rec ctEnumRec, scope nameScope) error {
@@ -214,11 +214,11 @@ func TestEnumAndValidatorBranches(t *testing.T) {
 	// Static value conformances, a deprecated untyped field and an or-less
 	// choice group.
 	fields := []spec.Field{
-		{ID: 0, Name: "Mode", Conformance: spec.Conformance{Op: schema.ConfDeprecated}},
-		{ID: 1, Name: "Value", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfValue, Value: "1"}},
-		{ID: 2, Name: "Other", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfValue, Value: "1"}, Quality: spec.Quality{Nullable: true}},
+		{ID: 0, Name: "Mode", Conformance: schema.Conformance{Op: schema.ConfDeprecated}},
+		{ID: 1, Name: "Value", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfValue, Value: "1"}},
+		{ID: 2, Name: "Other", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfValue, Value: "1"}, Quality: spec.Quality{Nullable: true}},
 		{ID: 3, Name: "Gone", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: cName("Missing")},
-		{ID: 4, Name: "Pick", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfChoice, Choice: &spec.Choice{Name: "x", Num: 2, OrLess: true}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
+		{ID: 4, Name: "Pick", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "x", Num: 2, OrLess: true}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	}
 	type rec struct{ Mode, Value, Other, Gone, Pick *any }
 	if err := inst.checkFieldConformance("R", &spec.Struct{Name: "R", Fields: fields}, reflect.ValueOf(rec{Value: some(1)}), nameScope{conformance: true}); err != nil {
@@ -242,7 +242,7 @@ func TestResponseCheckShapes(t *testing.T) {
 	def := &spec.Cluster{ID: 0xFFF1FC0C, Name: "Q", Revision: 1, Commands: []spec.Command{
 		{ID: 1, Name: "Go", Direction: spec.Request, Response: "status"},
 		{ID: 2, Name: "Ask", Direction: spec.Request, Response: "Answer"},
-		{ID: 3, Name: "Answer", Direction: spec.Response, Decode: func(spec.Node) (any, error) { return ctAnswer{}, nil }, Fields: []spec.Field{{ID: 0, Name: "Yes", Conformance: spec.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Kind: spec.KindBool}}}},
+		{ID: 3, Name: "Answer", Direction: spec.Response, Decode: func(spec.Node) (any, error) { return ctAnswer{}, nil }, Fields: []spec.Field{{ID: 0, Name: "Yes", Conformance: schema.Conformance{Op: schema.ConfMandatory}, Type: spec.Type{Kind: spec.KindBool}}}},
 	}}
 	inst, err := NewElements(def, Selection{Commands: []datatype.CommandID{1, 2}})
 	if err != nil {
@@ -292,22 +292,22 @@ type ctPatchInner struct{ X *uint8 }
 
 func TestPatchBranches(t *testing.T) {
 	t.Parallel()
-	inner := &spec.Struct{Name: "I", Fields: []spec.Field{{ID: 0, Name: "X", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: float64(3)}}}
+	inner := &spec.Struct{Name: "I", Fields: []spec.Field{{ID: 0, Name: "X", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(3)}}}
 	s := &spec.Struct{Name: "P", Fields: []spec.Field{
-		{ID: 0, Name: "A", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfOptional}, Default: float64(1)},
-		{ID: 1, Name: "B", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 2, Name: "C", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
-		{ID: 3, Name: "D", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: spec.NullDefault{}},
-		{ID: 4, Name: "E", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: "text"},
-		{ID: 5, Name: "F", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: float64(-1)},
-		{ID: 6, Name: "L", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 7, Name: "N", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 8, Name: "Absent", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Op: schema.ConfMandatory}, Default: float64(1)},
+		{ID: 0, Name: "A", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfOptional}, Default: float64(1)},
+		{ID: 1, Name: "B", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 2, Name: "C", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
+		{ID: 3, Name: "D", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: spec.NullDefault{}},
+		{ID: 4, Name: "E", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: "text"},
+		{ID: 5, Name: "F", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(-1)},
+		{ID: 6, Name: "L", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 7, Name: "N", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 8, Name: "Absent", Type: spec.Type{Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Op: schema.ConfMandatory}, Default: float64(1)},
 	}}
 	def := &spec.Cluster{ID: 0xFFF1FC0D, Name: "P", Revision: 1, Attributes: []spec.Attribute{
-		{ID: 0, Name: "V", Type: spec.Type{Kind: spec.KindStruct, Struct: s}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 1, Name: "L", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
-		{ID: 2, Name: "S", Type: spec.Type{Kind: spec.KindStruct}, Conformance: spec.Conformance{Op: schema.ConfMandatory}},
+		{ID: 0, Name: "V", Type: spec.Type{Kind: spec.KindStruct, Struct: s}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 1, Name: "L", Type: spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
+		{ID: 2, Name: "S", Type: spec.Type{Kind: spec.KindStruct}, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 	}}
 	inst, err := NewElements(def, Selection{})
 	if err != nil {

@@ -114,10 +114,10 @@ func (v CommodityPriceComponentStruct) Clone() CommodityPriceComponentStruct {
 
 // CommodityPriceComponentStructDef describes CommodityPriceComponentStruct.
 var CommodityPriceComponentStructDef = &spec.Struct{Name: "CommodityPriceComponentStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "Source", Type: spec.Type{Name: "TariffPriceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffPriceTypeEnumDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "Description", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 3, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 0, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Source", Type: spec.Type{Name: "TariffPriceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffPriceTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Description", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 3, Name: "TariffComponentId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
 // TariffPriceTypeEnum is the TariffPriceTypeEnum enum8.
@@ -134,11 +134,11 @@ const (
 
 // TariffPriceTypeEnumDef describes TariffPriceTypeEnum.
 var TariffPriceTypeEnumDef = &spec.Enum{Name: "TariffPriceTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Standard", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Critical", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "Virtual", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "Incentive", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 4, Name: "IncentiveSignal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Standard", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "Virtual", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "Incentive", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 4, Name: "IncentiveSignal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CommodityPriceDetailBitmap is the CommodityPriceDetailBitmap map16.
@@ -152,8 +152,8 @@ const (
 
 // CommodityPriceDetailBitmapDef describes CommodityPriceDetailBitmap.
 var CommodityPriceDetailBitmapDef = &spec.Bitmap{Name: "CommodityPriceDetailBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "Description", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Components", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Description", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Components", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // CommodityPriceStruct is the CommodityPriceStruct struct.
@@ -237,12 +237,12 @@ func (v CommodityPriceStruct) Clone() CommodityPriceStruct {
 
 // CommodityPriceStructDef describes CommodityPriceStruct.
 var CommodityPriceStructDef = &spec.Struct{Name: "CommodityPriceStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PeriodStart", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "periodStart"}, {Op: spec.BoundNumber, Num: 1}}}}}},
-	{ID: 2, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: spec.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-	{ID: 3, Name: "PriceLevel", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: spec.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-	{ID: 4, Name: "Description", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 5, Name: "Components", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommodityPriceComponentStruct", Kind: spec.KindStruct, Struct: CommodityPriceComponentStructDef}}}, Conformance: spec.Conformance{Text: "[Price]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "Price"}}}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Default: spec.EmptyListDefault{}},
+	{ID: 0, Name: "PeriodStart", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PeriodEnd", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "min periodStart + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "periodStart"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+	{ID: 2, Name: "Price", Type: spec.Type{Name: "money", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 3, Name: "PriceLevel", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+	{ID: 4, Name: "Description", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
+	{ID: 5, Name: "Components", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommodityPriceComponentStruct", Kind: spec.KindStruct, Struct: CommodityPriceComponentStructDef}}}, Conformance: schema.Conformance{Text: "[Price]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Price"}}}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Default: spec.EmptyListDefault{}},
 }}
 
 // TariffUnitEnum is the TariffUnitEnum enum8.
@@ -256,8 +256,8 @@ const (
 
 // TariffUnitEnumDef describes TariffUnitEnum.
 var TariffUnitEnumDef = &spec.Enum{Name: "TariffUnitEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "KWh", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "KVAh", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "KWh", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "KVAh", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // Currency is the currency struct.
@@ -284,8 +284,8 @@ func (v *Currency) DecodeTLV(n spec.Node) error {
 
 // CurrencyDef describes currency.
 var CurrencyDef = &spec.Struct{Name: "currency", Fields: []spec.Field{
-	{ID: 0, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}},
-	{ID: 1, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 0, Name: "Currency", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 999", Max: &spec.Bound{Int: 999}}},
+	{ID: 1, Name: "DecimalPoints", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // GetDetailedPriceRequestRequest is the GetDetailedPriceRequest command payload.
@@ -480,19 +480,19 @@ func decodeAttrPriceForecast(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "FORE", Title: "Forecasting", Bit: 0, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "FORE", Title: "Forecasting", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrTariffUnit, Name: "TariffUnit",
 			Type:        spec.Type{Name: "TariffUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: TariffUnitEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrCurrency, Name: "Currency",
 			Type:        spec.Type{Name: "currency", Kind: spec.KindStruct, Struct: CurrencyDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrCurrency,
@@ -500,7 +500,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPrice, Name: "CurrentPrice",
 			Type:        spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Decode:      decodeAttrCurrentPrice,
@@ -508,7 +508,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPriceForecast, Name: "PriceForecast",
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}}},
-			Conformance: spec.Conformance{Text: "FORE", Op: schema.ConfName, Name: "FORE"},
+			Conformance: schema.Conformance{Text: "FORE", Op: schema.ConfName, Name: "FORE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 56", Max: &spec.Bound{Int: 56}},
 			Decode:      decodeAttrPriceForecast,
@@ -518,38 +518,38 @@ var Definition = &spec.Cluster{
 		{
 			ID: CmdGetDetailedPriceRequest, Name: "GetDetailedPriceRequest", Direction: spec.Request,
 			Response:    "GetDetailedPriceResponse",
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Details", Type: spec.Type{Name: "CommodityPriceDetailBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommodityPriceDetailBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Details", Type: spec.Type{Name: "CommodityPriceDetailBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommodityPriceDetailBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetDetailedPriceRequestRequest,
 		},
 		{
 			ID: CmdGetDetailedPriceResponse, Name: "GetDetailedPriceResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "GetDetailedPriceRequest", Op: schema.ConfName, Name: "GetDetailedPriceRequest"},
+			Conformance: schema.Conformance{Text: "GetDetailedPriceRequest", Op: schema.ConfName, Name: "GetDetailedPriceRequest"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CurrentPrice", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "CurrentPrice", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeGetDetailedPriceResponse,
 		},
 		{
 			ID: CmdGetDetailedForecastRequest, Name: "GetDetailedForecastRequest", Direction: spec.Request,
 			Response:    "GetDetailedForecastResponse",
-			Conformance: spec.Conformance{Text: "[FORE]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FORE"}}},
+			Conformance: schema.Conformance{Text: "[FORE]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FORE"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Details", Type: spec.Type{Name: "CommodityPriceDetailBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommodityPriceDetailBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Details", Type: spec.Type{Name: "CommodityPriceDetailBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommodityPriceDetailBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeGetDetailedForecastRequestRequest,
 		},
 		{
 			ID: CmdGetDetailedForecastResponse, Name: "GetDetailedForecastResponse", Direction: spec.Response,
-			Conformance: spec.Conformance{Text: "GetDetailedForecastRequest", Op: schema.ConfName, Name: "GetDetailedForecastRequest"},
+			Conformance: schema.Conformance{Text: "GetDetailedForecastRequest", Op: schema.ConfName, Name: "GetDetailedForecastRequest"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PriceForecast", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 56", Max: &spec.Bound{Int: 56}}},
+				{ID: 0, Name: "PriceForecast", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 56", Max: &spec.Bound{Int: 56}}},
 			},
 			Decode: decodeGetDetailedForecastResponse,
 		},
@@ -557,10 +557,10 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventPriceChange, Name: "PriceChange", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CurrentPrice", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "CurrentPrice", Type: spec.Type{Name: "CommodityPriceStruct", Kind: spec.KindStruct, Struct: CommodityPriceStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodePriceChangeEvent,
 		},

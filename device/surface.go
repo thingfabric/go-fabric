@@ -252,7 +252,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 				continue
 			}
 			el := surface.Element{Endpoint: key, Cluster: r.ID, Kind: kind, ID: id, Provenance: surface.ProvenanceHostDeclared}
-			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == spec.ApplicabilityMandatory {
+			if c, ok := conformanceOf(def, kind, id); ok && c.Applicability(ctx) == schema.ApplicabilityMandatory {
 				el.Provenance, el.Mandatory = surface.ProvenanceClusterMandatory, true
 			}
 			elements[elementID{kind, id}] = el
@@ -283,7 +283,7 @@ var requirementKind = map[schema.RequirementElement]surface.Kind{
 
 // conformanceOf returns the conformance of an element of def; false for
 // an element def does not define.
-func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Conformance, bool) {
+func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (schema.Conformance, bool) {
 	switch kind {
 	case surface.KindAttribute:
 		if a := def.Attribute(datatype.AttributeID(id)); a != nil {
@@ -299,7 +299,7 @@ func conformanceOf(def *spec.Cluster, kind surface.Kind, id uint32) (spec.Confor
 		}
 	default:
 	}
-	return spec.Conformance{}, false
+	return schema.Conformance{}, false
 }
 
 // surfaceCut is what the policy chain removed, by cluster: whole

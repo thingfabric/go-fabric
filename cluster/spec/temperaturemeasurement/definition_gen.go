@@ -41,7 +41,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMeasuredValue, Name: "MeasuredValue",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Constraint:  spec.Constraint{Text: "minMeasuredValue to maxMeasuredValue", Min: &spec.Bound{Ref: "minMeasuredValue"}, Max: &spec.Bound{Ref: "maxMeasuredValue"}},
@@ -49,7 +49,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinMeasuredValue, Name: "MinMeasuredValue",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "-27315 to 32766", Min: &spec.Bound{Int: -27315}, Max: &spec.Bound{Int: 32766}},
@@ -57,7 +57,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxMeasuredValue, Name: "MaxMeasuredValue",
 			Type:        spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "min minMeasuredValue + 1", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundAdd, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "minMeasuredValue"}, {Op: spec.BoundNumber, Num: 1}}}}},
@@ -65,7 +65,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrTolerance, Name: "Tolerance",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "max 2048", Max: &spec.Bound{Int: 2048}},

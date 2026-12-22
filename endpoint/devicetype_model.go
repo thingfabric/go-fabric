@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -83,7 +82,7 @@ type dtLookups struct {
 	// KnownNames.all without the cluster's features.
 	unqualified map[*schema.DeviceTypeDefinition]map[string]bool
 	// conformances caches the evaluable tree of each requirement.
-	conformances map[*schema.DeviceTypeRequirement]spec.Conformance
+	conformances map[*schema.DeviceTypeRequirement]schema.Conformance
 	byName       map[string]*schema.DeviceTypeDefinition
 	aggregator   *schema.DeviceTypeDefinition
 	bridgedNode  *schema.DeviceTypeDefinition
@@ -107,7 +106,7 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 		scopes:      map[*schema.DeviceTypeDefinition]map[string]dtCondition{},
 		unqualified: map[*schema.DeviceTypeDefinition]map[string]bool{},
 
-		conformances: map[*schema.DeviceTypeRequirement]spec.Conformance{},
+		conformances: map[*schema.DeviceTypeRequirement]schema.Conformance{},
 	}
 	all := m.all()
 	byName := map[string]*schema.DeviceTypeDefinition{}
@@ -162,7 +161,7 @@ func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 	}
 	for _, dt := range all {
 		walkRequirements(dt.Requirements, func(r *schema.DeviceTypeRequirement) {
-			l.conformances[r] = spec.ConformanceFromSchema(r.Conformance)
+			l.conformances[r] = r.Conformance
 		})
 	}
 	return l
@@ -178,7 +177,7 @@ func walkRequirements(reqs []schema.DeviceTypeRequirement, visit func(*schema.De
 
 // conformanceOf returns a requirement of the model's device types as
 // cluster/spec evaluates it; the lookups converted every one up front.
-func (l *dtLookups) conformanceOf(r *schema.DeviceTypeRequirement) spec.Conformance {
+func (l *dtLookups) conformanceOf(r *schema.DeviceTypeRequirement) schema.Conformance {
 	return l.conformances[r]
 }
 
@@ -224,7 +223,7 @@ func (l *dtLookups) knownNames(dt *schema.DeviceTypeDefinition, cluster datatype
 	return all, features
 }
 
-// nameSet answers spec.FeatureContext from two name sets.
+// nameSet answers schema.FeatureContext from two name sets.
 type nameSet struct {
 	defined, supported map[string]bool
 }
@@ -236,7 +235,7 @@ func (n nameSet) Supported(name string) bool { return n.supported[name] }
 // (packages/model/src/logic/RequirementApplicability.ts): the conformance
 // evaluated with the true names as supported features and the known names
 // as defined ones, so an unknown name leaves it conditional.
-func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames, known map[string]bool) spec.Applicability {
+func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, trueNames, known map[string]bool) schema.Applicability {
 	return l.conformanceOf(r).Applicability(nameSet{defined: known, supported: trueNames})
 }
 
@@ -244,15 +243,15 @@ func (l *dtLookups) requirementApplicability(r *schema.DeviceTypeRequirement, tr
 // alone never disallows — None is answered only when the features of the
 // conformance forbid the element whatever the conditions; otherwise it is
 // Conditional, which is not judged.
-func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames map[string]bool, s reqScope) spec.Applicability {
+func (l *dtLookups) applicabilityOf(r *schema.DeviceTypeRequirement, trueNames map[string]bool, s reqScope) schema.Applicability {
 	all, features := l.knownNames(s.dt, s.cluster, s.hasCluster)
 	for n := range s.unknown {
 		delete(all, n)
 		delete(features, n)
 	}
 	a := l.requirementApplicability(r, trueNames, all)
-	if a == spec.ApplicabilityNone && l.requirementApplicability(r, trueNames, features) != spec.ApplicabilityNone {
-		return spec.ApplicabilityConditional
+	if a == schema.ApplicabilityNone && l.requirementApplicability(r, trueNames, features) != schema.ApplicabilityNone {
+		return schema.ApplicabilityConditional
 	}
 	return a
 }

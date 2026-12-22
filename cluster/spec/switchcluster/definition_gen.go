@@ -231,18 +231,18 @@ func decodeMultiPressCompleteEvent(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "LS", Title: "LatchingSwitch", Bit: 0, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "MS", Title: "MomentarySwitch", Bit: 1, Conformance: spec.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "MSR", Title: "MomentarySwitchRelease", Bit: 2, Conformance: spec.Conformance{Text: "[MS & !AS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AS"}}}}}}}},
-		{Name: "MSL", Title: "MomentarySwitchLongPress", Bit: 3, Conformance: spec.Conformance{Text: "[MS & (MSR | AS)]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MSR"}, {Op: schema.ConfName, Name: "AS"}}}}}}}},
-		{Name: "MSM", Title: "MomentarySwitchMultiPress", Bit: 4, Conformance: spec.Conformance{Text: "AS, [MS & MSR]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AS"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfName, Name: "MSR"}}}}}}}},
-		{Name: "AS", Title: "ActionSwitch", Bit: 5, Conformance: spec.Conformance{Text: "[MS]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MS"}}}},
+		{Name: "LS", Title: "LatchingSwitch", Bit: 0, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MS", Title: "MomentarySwitch", Bit: 1, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "MSR", Title: "MomentarySwitchRelease", Bit: 2, Conformance: schema.Conformance{Text: "[MS & !AS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AS"}}}}}}}},
+		{Name: "MSL", Title: "MomentarySwitchLongPress", Bit: 3, Conformance: schema.Conformance{Text: "[MS & (MSR | AS)]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MSR"}, {Op: schema.ConfName, Name: "AS"}}}}}}}},
+		{Name: "MSM", Title: "MomentarySwitchMultiPress", Bit: 4, Conformance: schema.Conformance{Text: "AS, [MS & MSR]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AS"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MS"}, {Op: schema.ConfName, Name: "MSR"}}}}}}}},
+		{Name: "AS", Title: "ActionSwitch", Bit: 5, Conformance: schema.Conformance{Text: "[MS]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MS"}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrNumberOfPositions, Name: "NumberOfPositions",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 2", Min: &spec.Bound{Int: 2}},
@@ -250,7 +250,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCurrentPosition, Name: "CurrentPosition",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "max numberOfPositions - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}},
@@ -258,7 +258,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMultiPressMax, Name: "MultiPressMax",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "MSM", Op: schema.ConfName, Name: "MSM"},
+			Conformance: schema.Conformance{Text: "MSM", Op: schema.ConfName, Name: "MSM"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "min 2", Min: &spec.Bound{Int: 2}},
@@ -267,66 +267,66 @@ var Definition = &spec.Cluster{
 	Events: []spec.Event{
 		{
 			ID: EventSwitchLatched, Name: "SwitchLatched", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "LS", Op: schema.ConfName, Name: "LS"},
+			Conformance: schema.Conformance{Text: "LS", Op: schema.ConfName, Name: "LS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeSwitchLatchedEvent,
 		},
 		{
 			ID: EventInitialPress, Name: "InitialPress", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MS", Op: schema.ConfName, Name: "MS"},
+			Conformance: schema.Conformance{Text: "MS", Op: schema.ConfName, Name: "MS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeInitialPressEvent,
 		},
 		{
 			ID: EventLongPress, Name: "LongPress", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MSL", Op: schema.ConfName, Name: "MSL"},
+			Conformance: schema.Conformance{Text: "MSL", Op: schema.ConfName, Name: "MSL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeLongPressEvent,
 		},
 		{
 			ID: EventShortRelease, Name: "ShortRelease", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MSR", Op: schema.ConfName, Name: "MSR"},
+			Conformance: schema.Conformance{Text: "MSR", Op: schema.ConfName, Name: "MSR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeShortReleaseEvent,
 		},
 		{
 			ID: EventLongRelease, Name: "LongRelease", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MSL", Op: schema.ConfName, Name: "MSL"},
+			Conformance: schema.Conformance{Text: "MSL", Op: schema.ConfName, Name: "MSL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
 			Decode: decodeLongReleaseEvent,
 		},
 		{
 			ID: EventMultiPressOngoing, Name: "MultiPressOngoing", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MSM & !AS", Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "MSM"}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AS"}}}}},
+			Conformance: schema.Conformance{Text: "MSM & !AS", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MSM"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AS"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
-				{ID: 1, Name: "CurrentNumberOfPressesCounted", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "2 to multiPressMax", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Ref: "multiPressMax"}}},
+				{ID: 0, Name: "NewPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 1, Name: "CurrentNumberOfPressesCounted", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "2 to multiPressMax", Min: &spec.Bound{Int: 2}, Max: &spec.Bound{Ref: "multiPressMax"}}},
 			},
 			Decode: decodeMultiPressOngoingEvent,
 		},
 		{
 			ID: EventMultiPressComplete, Name: "MultiPressComplete", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "MSM", Op: schema.ConfName, Name: "MSM"},
+			Conformance: schema.Conformance{Text: "MSM", Op: schema.ConfName, Name: "MSM"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
-				{ID: 1, Name: "TotalNumberOfPressesCounted", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max multiPressMax", Max: &spec.Bound{Ref: "multiPressMax"}}},
+				{ID: 0, Name: "PreviousPosition", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to numberOfPositions - 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "numberOfPositions"}, {Op: spec.BoundNumber, Num: 1}}}}}},
+				{ID: 1, Name: "TotalNumberOfPressesCounted", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max multiPressMax", Max: &spec.Bound{Ref: "multiPressMax"}}},
 			},
 			Decode: decodeMultiPressCompleteEvent,
 		},

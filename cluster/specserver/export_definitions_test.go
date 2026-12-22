@@ -8,6 +8,7 @@ import (
 	"reflect"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The judgements the golden tests of the generated definitions read
@@ -101,7 +102,7 @@ func EachBitmapForTests(def *spec.Cluster, visit func(b *spec.Bitmap)) {
 }
 
 // EachConformanceForTests calls visit for every conformance def states.
-func EachConformanceForTests(def *spec.Cluster, visit func(c spec.Conformance)) {
+func EachConformanceForTests(def *spec.Cluster, visit func(c schema.Conformance)) {
 	for n := range def.Features {
 		visit(def.Features[n].Conformance)
 	}

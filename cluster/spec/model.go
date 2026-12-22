@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // RW is an element's stated read and write access, the snapshot's "rw".
@@ -251,7 +252,7 @@ type Field struct {
 	ID          uint32
 	Name        string
 	Type        Type
-	Conformance Conformance
+	Conformance schema.Conformance
 	Quality     Quality
 	Constraint  Constraint
 	// FabricSensitive is access "S": the field is withheld from other
@@ -320,7 +321,7 @@ func (f *Field) Mandatory() bool { return f.Conformance.IsMandatory() }
 type EnumValue struct {
 	Value       uint64
 	Name        string
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // EnumRange is a range of values an enum reserves as a whole, such as
@@ -332,7 +333,7 @@ type EnumValue struct {
 type EnumRange struct {
 	Name        string
 	Min, Max    uint64
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Contains reports whether v lies in the range, both ends included.
@@ -353,7 +354,7 @@ type BitmapMember struct {
 	Name string
 	// Bit is the first bit; Width the number of bits (1 for a flag).
 	Bit, Width  uint
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Mask is the member's bits within the bitmap.
@@ -386,7 +387,7 @@ type Attribute struct {
 	ID          datatype.AttributeID
 	Name        string
 	Type        Type
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Quality     Quality
 	Constraint  Constraint
@@ -433,7 +434,7 @@ type Command struct {
 	// Response names the response command of a request, or "status" for
 	// one answered with a status only; empty on a response.
 	Response    string
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Fields      []Field
 	// Check is how a request's fields are held to the model before the
@@ -498,7 +499,7 @@ type Event struct {
 	ID          datatype.EventID
 	Name        string
 	Priority    Priority
-	Conformance Conformance
+	Conformance schema.Conformance
 	Access      Access
 	Fields      []Field
 	// Decode decodes the payload into the generated payload type.
@@ -513,7 +514,7 @@ type Feature struct {
 	// Title is the long name ("ConstantPressure").
 	Title       string
 	Bit         uint
-	Conformance Conformance
+	Conformance schema.Conformance
 }
 
 // Mask is the feature's FeatureMap bit.

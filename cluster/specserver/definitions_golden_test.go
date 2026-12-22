@@ -166,12 +166,12 @@ func TestDefinitionsConformanceGolden(t *testing.T) {
 	t.Parallel()
 	lines := map[string]bool{}
 	for _, def := range definitions(t) {
-		specserver.EachConformanceForTests(def, func(c spec.Conformance) { lines[conformanceLine(c)] = true })
+		specserver.EachConformanceForTests(def, func(c schema.Conformance) { lines[conformanceLine(c)] = true })
 	}
 	var walk func(rs []schema.DeviceTypeRequirement)
 	walk = func(rs []schema.DeviceTypeRequirement) {
 		for n := range rs {
-			lines[conformanceLine(spec.ConformanceFromSchema(rs[n].Conformance))] = true
+			lines[conformanceLine(rs[n].Conformance)] = true
 			walk(rs[n].Requirements)
 		}
 	}
@@ -186,7 +186,7 @@ func TestDefinitionsConformanceGolden(t *testing.T) {
 	golden(t, "conformance.golden", slices.Sorted(maps.Keys(lines)))
 }
 
-func conformanceLine(c spec.Conformance) string {
+func conformanceLine(c schema.Conformance) string {
 	line := make([]string, 0, 4)
 	line = append(line, fmt.Sprintf("%q names %q mandatory %t disallowed %t:", c.Text, c.Names(), c.IsMandatory(), c.IsDisallowed()))
 	for _, n := range []names{{false, false}, {true, false}, {true, true}} {
