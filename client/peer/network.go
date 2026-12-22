@@ -6,6 +6,7 @@ package peer
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"math"
 	"strconv"
@@ -16,23 +17,24 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// Network profiles: matter.js packages/protocol/src/peer/NetworkProfile.ts
-// at effbe2151. A network profile is a logical segment of nodes that share
-// rate limits — a throttle (a [Semaphore]) and an MRP margin. matter.js
-// selects a profile by the peer's medium (ForPeer) or by the id an
-// interaction names (Select); a profile may carry a sub-profile for CASE
-// establishment (connect) and one for address probes (probe).
+// Network profiles. Peers on one network share its limits: how many
+// exchanges run at once and how far apart they begin (a [Semaphore]), and
+// what is added to the MRP backoff for the latency of the medium. A peer's
+// medium chooses its profile ([NetworkProfiles.ForPeer]), or an interaction
+// names one ([NetworkProfiles.Select]); a profile may have a sub-profile for
+// CASE establishment and one for address probes. The profiles, their values
+// and the choice are matter.js's
+// (packages/protocol/src/peer/NetworkProfile.ts at effbe2151).
 
 // ErrUnknownNetworkProfile is a profile id neither configured nor a
-// template — matter.js UnknownNetworkProfileError (NetworkProfile.ts:28).
+// template.
 var ErrUnknownNetworkProfile = errors.New("peer: unknown network profile")
 
-// UnlimitedExchanges is the exchange limit of an unthrottled profile,
-// matter.js's Infinity (NetworkProfile.ts:364-365).
+// UnlimitedExchanges is the exchange limit of an unthrottled profile.
 const UnlimitedExchanges = math.MaxInt
 
-// The template ids (NetworkProfile.ts:289-345). "thread:<channel>" and
-// "group" are profiles ForPeer derives from the thread and fast templates.
+// The template ids. "thread:<channel>" is a profile ForPeer derives from the
+// thread template.
 const (
 	NetworkFast         = "fast"
 	NetworkWiFi         = "wifi"
@@ -43,8 +45,73 @@ const (
 	NetworkICDLit       = "icdLit"
 )
 
-// ConcreteLimits throttle one profile — matter.js
-// NetworkProfiles.ConcreteLimits (NetworkProfile.ts:237-257).
+// PerNetwork is a value for each standard profile: Fast for Ethernet, WiFi
+// with Fast's concurrency and a margin for Wi-Fi power save, Thread per
+// channel, Conservative the base of constrained networks, Unknown for a peer
+// whose medium is unknown, Unlimited only when an interaction names it,
+// ICDLit the unthrottled profile of an await-mode LIT ICD's interactions
+// (its MRP margin stays the medium's).
+type PerNetwork[T any] struct {
+	Fast, WiFi, Thread, Conservative, Unknown, Unlimited, ICDLit T
+}
+
+// Templates are the limits of the standard profiles.
+type Templates = PerNetwork[Limits]
+
+// ProfilesConfig changes the templates; the zero value leaves them as they
+// are.
+type ProfilesConfig = PerNetwork[ProfileOverride]
+
+// all are the values by template id: the one table of the ids.
+func (p *PerNetwork[T]) all() iter.Seq2[string, *T] {
+	return func(yield func(string, *T) bool) {
+		_ = yield(NetworkFast, &p.Fast) &&
+			yield(NetworkWiFi, &p.WiFi) &&
+			yield(NetworkThread, &p.Thread) &&
+			yield(NetworkConservative, &p.Conservative) &&
+			yield(NetworkUnknown, &p.Unknown) &&
+			yield(NetworkUnlimited, &p.Unlimited) &&
+			yield(NetworkICDLit, &p.ICDLit)
+	}
+}
+
+// of is the value of the template id, nil for another id.
+func (p *PerNetwork[T]) of(id string) *T {
+	for name, v := range p.all() {
+		if name == id {
+			return v
+		}
+	}
+	return nil
+}
+
+// Setting is a value that is given or left to whatever it would replace.
+// The zero value is left; [To] gives one.
+type Setting[T any] struct {
+	value T
+	given bool
+}
+
+// To is the setting v.
+func To[T any](v T) Setting[T] { return Setting[T]{value: v, given: true} }
+
+// Or is the setting's value, other when it is left.
+func (s Setting[T]) Or(other T) T {
+	if s.given {
+		return s.value
+	}
+	return other
+}
+
+// orElse is s, other when s is left.
+func (s Setting[T]) orElse(other Setting[T]) Setting[T] {
+	if s.given {
+		return s
+	}
+	return other
+}
+
+// ConcreteLimits throttle one profile.
 type ConcreteLimits struct {
 	// Exchanges is the number of concurrent exchanges (below 1 is 1;
 	// [UnlimitedExchanges] for none).
@@ -54,151 +121,100 @@ type ConcreteLimits struct {
 	// Timeout releases an exchange's slot after this long in any case; 0
 	// is none.
 	Timeout time.Duration
-	// AdditionalMrpDelay is the profile's MRP retransmission margin; nil
-	// inherits the parent profile's, else 0.
-	AdditionalMrpDelay *time.Duration
+	// AdditionalMrpDelay is the profile's MRP retransmission margin; left,
+	// it is the parent profile's, and 0 without one.
+	AdditionalMrpDelay Setting[time.Duration]
 }
 
-// Limits are a profile's limits with its BDX margin and its sub-profiles —
-// matter.js's Limits (NetworkProfile.ts:262-284).
+// Limits are a profile's limits with its BDX margin and its sub-profiles.
 type Limits struct {
 	ConcreteLimits
-	// BDXAdditionalMrpDelay is the margin of bulk transfer exchanges; nil
-	// is AdditionalMrpDelay. Values above roughly 7 s are inert: a BDX
-	// retransmission interval is capped so the schedule fits the peer's
-	// response budget.
-	BDXAdditionalMrpDelay *time.Duration
-	// Connect limits CASE session establishment; nil is the profile's.
-	Connect *ConcreteLimits
-	// ProbeAddress limits address probe reads; nil is the profile's.
-	ProbeAddress *ConcreteLimits
+	// BDXAdditionalMrpDelay is the margin of bulk transfer exchanges; left,
+	// it is AdditionalMrpDelay. More than about 7 s changes nothing: the
+	// interval of a BDX retransmission has a cap.
+	BDXAdditionalMrpDelay Setting[time.Duration]
+	// Connect limits CASE session establishment; left, the profile's limits
+	// do.
+	Connect Setting[ConcreteLimits]
+	// ProbeAddress limits address probe reads; left, the profile's limits
+	// do.
+	ProbeAddress Setting[ConcreteLimits]
 }
 
-// Templates are the standard profiles — matter.js NetworkProfiles.Templates
-// (NetworkProfile.ts:289-345): Fast for Ethernet, WiFi with Fast's
-// concurrency and a margin for Wi-Fi power save, Thread per channel,
-// Conservative the base of constrained networks, Unknown for a peer whose
-// medium is unknown, Unlimited only when an interaction names it, ICDLit
-// the unthrottled profile of an await-mode LIT ICD's interactions (its
-// MRP margin stays the medium's).
-type Templates struct {
-	Fast, WiFi, Thread, Conservative, Unknown, Unlimited, ICDLit Limits
+// LimitsOverride changes the limits it gives and leaves the others.
+type LimitsOverride struct {
+	Exchanges                          Setting[int]
+	Delay, Timeout, AdditionalMrpDelay Setting[time.Duration]
 }
 
-func durationPtr(d time.Duration) *time.Duration { return &d }
+// ProfileOverride is a [LimitsOverride] of a profile, its BDX margin and its
+// sub-profiles. A sub-profile the template lacks is made when anything of it
+// is given.
+type ProfileOverride struct {
+	LimitsOverride
+	BDXAdditionalMrpDelay Setting[time.Duration]
+	Connect, ProbeAddress LimitsOverride
+}
 
-// ConservativeLimits are matter.js's conservative profile
-// (NetworkProfile.ts:347-361): 4 exchanges 100 ms apart, a 1.5 s MRP
-// margin, CASE establishment 4 at a time each released after 10 s, address
-// probes 2 at a time released after 15 s.
-func ConservativeLimits() Limits {
-	return Limits{
-		ConcreteLimits: ConcreteLimits{Exchanges: 4, Delay: 100 * time.Millisecond, AdditionalMrpDelay: durationPtr(1500 * time.Millisecond)},
-		Connect:        &ConcreteLimits{Exchanges: 4, Timeout: 10 * time.Second},
-		ProbeAddress:   &ConcreteLimits{Exchanges: 2, Timeout: 15 * time.Second},
+// over is c with the values o gives.
+func (o LimitsOverride) over(c ConcreteLimits) ConcreteLimits {
+	return ConcreteLimits{
+		Exchanges:          o.Exchanges.Or(c.Exchanges),
+		Delay:              o.Delay.Or(c.Delay),
+		Timeout:            o.Timeout.Or(c.Timeout),
+		AdditionalMrpDelay: o.AdditionalMrpDelay.orElse(c.AdditionalMrpDelay),
 	}
 }
 
-// DefaultTemplates are matter.js NetworkProfiles.defaults
-// (NetworkProfile.ts:363-371): unlimited and icdLit unthrottled without a
-// margin, fast 200 exchanges without one, wifi 200 with 1 s, and thread,
-// conservative and unknown the conservative limits.
+// overSub is the sub-profile c with the values o gives.
+func (o LimitsOverride) overSub(c Setting[ConcreteLimits]) Setting[ConcreteLimits] {
+	if o == (LimitsOverride{}) {
+		return c
+	}
+	return To(o.over(c.Or(ConcreteLimits{})))
+}
+
+// over is l with the values o gives.
+func (o *ProfileOverride) over(l *Limits) Limits {
+	return Limits{
+		ConcreteLimits:        o.LimitsOverride.over(l.ConcreteLimits),
+		BDXAdditionalMrpDelay: o.BDXAdditionalMrpDelay.orElse(l.BDXAdditionalMrpDelay),
+		Connect:               o.Connect.overSub(l.Connect),
+		ProbeAddress:          o.ProbeAddress.overSub(l.ProbeAddress),
+	}
+}
+
+// ConservativeLimits are the limits of a constrained network: 4 exchanges
+// 100 ms apart, a 1.5 s MRP margin, CASE establishment 4 at a time each
+// released after 10 s, address probes 2 at a time released after 15 s.
+func ConservativeLimits() Limits {
+	return Limits{
+		ConcreteLimits: ConcreteLimits{Exchanges: 4, Delay: 100 * time.Millisecond, AdditionalMrpDelay: To(1500 * time.Millisecond)},
+		Connect:        To(ConcreteLimits{Exchanges: 4, Timeout: 10 * time.Second}),
+		ProbeAddress:   To(ConcreteLimits{Exchanges: 2, Timeout: 15 * time.Second}),
+	}
+}
+
+// DefaultTemplates are the default limits: unlimited and icdLit unthrottled
+// without a margin, fast 200 exchanges without one, wifi 200 with 1 s, and
+// thread, conservative and unknown the conservative limits.
 func DefaultTemplates() Templates {
+	plain := func(exchanges int, margin time.Duration) Limits {
+		return Limits{ConcreteLimits: ConcreteLimits{Exchanges: exchanges, AdditionalMrpDelay: To(margin)}}
+	}
 	return Templates{
-		Unlimited:    Limits{ConcreteLimits: ConcreteLimits{Exchanges: UnlimitedExchanges, AdditionalMrpDelay: durationPtr(0)}},
-		ICDLit:       Limits{ConcreteLimits: ConcreteLimits{Exchanges: UnlimitedExchanges, AdditionalMrpDelay: durationPtr(0)}},
-		Fast:         Limits{ConcreteLimits: ConcreteLimits{Exchanges: 200, AdditionalMrpDelay: durationPtr(0)}},
-		WiFi:         Limits{ConcreteLimits: ConcreteLimits{Exchanges: 200, AdditionalMrpDelay: durationPtr(time.Second)}},
+		Unlimited:    plain(UnlimitedExchanges, 0),
+		ICDLit:       plain(UnlimitedExchanges, 0),
+		Fast:         plain(200, 0),
+		WiFi:         plain(200, time.Second),
 		Thread:       ConservativeLimits(),
 		Conservative: ConservativeLimits(),
 		Unknown:      ConservativeLimits(),
 	}
 }
 
-// template is the Templates field of id, false for none — matter.js's
-// Object.hasOwn(defaults, id), which refuses a prototype key
-// (NetworkProfile.ts:143).
-func (t *Templates) template(id string) (*Limits, bool) {
-	switch id {
-	case NetworkFast:
-		return &t.Fast, true
-	case NetworkWiFi:
-		return &t.WiFi, true
-	case NetworkThread:
-		return &t.Thread, true
-	case NetworkConservative:
-		return &t.Conservative, true
-	case NetworkUnknown:
-		return &t.Unknown, true
-	case NetworkUnlimited:
-		return &t.Unlimited, true
-	case NetworkICDLit:
-		return &t.ICDLit, true
-	}
-	return nil, false
-}
-
-// PartialConcreteLimits and PartialLimits override the fields they set —
-// matter.js NetworkProfiles.PartialOptions (NetworkProfile.ts:230-235),
-// the NetworkServer.ConcreteLimitsConfig and LimitsConfig of a node's
-// configuration (packages/node/src/behavior/system/network/NetworkServer.ts:137-160).
-type PartialConcreteLimits struct {
-	Exchanges                          *int
-	Delay, Timeout, AdditionalMrpDelay *time.Duration
-}
-
-// PartialLimits is a partial [Limits], as [PartialConcreteLimits] is a
-// partial [ConcreteLimits].
-type PartialLimits struct {
-	PartialConcreteLimits
-	BDXAdditionalMrpDelay *time.Duration
-	Connect, ProbeAddress *PartialConcreteLimits
-}
-
-// ProfilesConfig overrides templates field-wise — matter.js
-// NetworkServer.ProfilesConfig (NetworkServer.ts:162-183).
-type ProfilesConfig struct {
-	Fast, WiFi, Thread, Conservative, Unknown, Unlimited, ICDLit *PartialLimits
-}
-
-func (c *ProfilesConfig) each(fn func(id string, p *PartialLimits)) {
-	for _, e := range []struct {
-		id string
-		p  *PartialLimits
-	}{
-		{NetworkFast, c.Fast},
-		{NetworkWiFi, c.WiFi},
-		{NetworkThread, c.Thread},
-		{NetworkConservative, c.Conservative},
-		{NetworkUnknown, c.Unknown},
-		{NetworkUnlimited, c.Unlimited},
-		{NetworkICDLit, c.ICDLit},
-	} {
-		if e.p != nil {
-			fn(e.id, e.p)
-		}
-	}
-}
-
-func (c ConcreteLimits) merged(p PartialConcreteLimits) ConcreteLimits {
-	if p.Exchanges != nil {
-		c.Exchanges = *p.Exchanges
-	}
-	if p.Delay != nil {
-		c.Delay = *p.Delay
-	}
-	if p.Timeout != nil {
-		c.Timeout = *p.Timeout
-	}
-	if p.AdditionalMrpDelay != nil {
-		c.AdditionalMrpDelay = durationPtr(*p.AdditionalMrpDelay)
-	}
-	return c
-}
-
-// NetworkProfile is one profile: its throttle and its MRP margins, with
-// the connect and probe sub-profiles when its limits name them — matter.js
-// ConcreteNetworkProfile and NetworkProfile (NetworkProfile.ts:30-76).
+// NetworkProfile is one profile: its throttle and its MRP margins, with the
+// connect and probe sub-profiles when its limits name them.
 type NetworkProfile struct {
 	// ID is the profile's id ("fast", "thread:15", "unknown:connect", …).
 	ID string
@@ -207,15 +223,14 @@ type NetworkProfile struct {
 	// AdditionalMrpDelay is the profile's MRP margin.
 	AdditionalMrpDelay time.Duration
 	// Margins are the margins by traffic class: Messaging is
-	// AdditionalMrpDelay, BDX the BDX margin (NetworkProfile.ts:155-158).
+	// AdditionalMrpDelay, BDX the BDX margin.
 	Margins exchange.Margins
 	// Connect and ProbeAddress are the sub-profiles; nil is none.
 	Connect, ProbeAddress *NetworkProfile
 }
 
-// NetworkProfiles is the set of profiles of a [Set] — matter.js
-// NetworkProfiles (NetworkProfile.ts:81-222). It is safe for concurrent
-// use.
+// NetworkProfiles is the set of profiles of a [Set]. It is safe for
+// concurrent use.
 type NetworkProfiles struct {
 	clock clock.Clock
 	log   *slog.Logger
@@ -226,8 +241,7 @@ type NetworkProfiles struct {
 }
 
 // NewNetworkProfiles returns the profiles over templates (nil is
-// [DefaultTemplates]) on clk (nil is the system clock) — the constructor
-// at NetworkProfile.ts:85-90.
+// [DefaultTemplates]) on clk (nil is the system clock).
 func NewNetworkProfiles(clk clock.Clock, templates *Templates, log *slog.Logger) *NetworkProfiles {
 	t := DefaultTemplates()
 	if templates != nil {
@@ -239,42 +253,20 @@ func NewNetworkProfiles(clk clock.Clock, templates *Templates, log *slog.Logger)
 	return &NetworkProfiles{clock: clock.Or(clk), log: log, networks: map[string]*NetworkProfile{}, defaults: t}
 }
 
-// SetDefaults layers cfg onto the current templates and drops every
-// configured profile, which derived from the previous ones; successive
-// calls compose (NetworkProfile.ts:92-117).
+// SetDefaults changes the templates by cfg; a later call changes what an
+// earlier one left. The configured profiles go, for they came of the
+// templates before.
 func (n *NetworkProfiles) SetDefaults(cfg ProfilesConfig) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.networks = map[string]*NetworkProfile{}
-	cfg.each(func(id string, p *PartialLimits) {
-		base, _ := n.defaults.template(id)
-		merged := *base
-		merged.ConcreteLimits = merged.merged(p.PartialConcreteLimits)
-		if p.BDXAdditionalMrpDelay != nil {
-			merged.BDXAdditionalMrpDelay = durationPtr(*p.BDXAdditionalMrpDelay)
-		}
-		if p.Connect != nil {
-			c := ConcreteLimits{}
-			if merged.Connect != nil {
-				c = *merged.Connect
-			}
-			c = c.merged(*p.Connect)
-			merged.Connect = &c
-		}
-		if p.ProbeAddress != nil {
-			c := ConcreteLimits{}
-			if merged.ProbeAddress != nil {
-				c = *merged.ProbeAddress
-			}
-			c = c.merged(*p.ProbeAddress)
-			merged.ProbeAddress = &c
-		}
-		*base = merged
-	})
+	for id, o := range cfg.all() {
+		t := n.defaults.of(id)
+		*t = o.over(t)
+	}
 }
 
-// Select is the profile id names, or the peer's medium profile when id is
-// "" (NetworkProfile.ts:123-129).
+// Select is the profile id names, or the peer's medium profile when id is "".
 func (n *NetworkProfiles) Select(p *Peer, id string) (*NetworkProfile, error) {
 	if id != "" {
 		return n.Get(id)
@@ -282,54 +274,45 @@ func (n *NetworkProfiles) Select(p *Peer, id string) (*NetworkProfile, error) {
 	return n.ForPeer(p), nil
 }
 
-// Get is the profile id: one configured before, else a template's
-// (NetworkProfile.ts:136-148); any other id is [ErrUnknownNetworkProfile].
+// Get is the profile id: one configured before, else a template's; any other
+// id is [ErrUnknownNetworkProfile].
 func (n *NetworkProfiles) Get(id string) (*NetworkProfile, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if p, ok := n.networks[id]; ok {
 		return p, nil
 	}
-	t, ok := n.defaults.template(id)
-	if !ok {
+	t := n.defaults.of(id)
+	if t == nil {
 		return nil, fmt.Errorf("%w: network profile %s is not configured", ErrUnknownNetworkProfile, id)
 	}
-	return n.configureLocked(id, *t, nil), nil
+	return n.configureLocked(id, *t, 0), nil
 }
 
-// Configure builds and registers profile id from limits: its margin is
-// the limits', else parentDelay, else 0; its BDX margin the limits' BDX
-// margin, else its margin; its connect and probe sub-profiles inherit its
-// margin (NetworkProfile.ts:150-182).
-func (n *NetworkProfiles) Configure(id string, limits Limits, parentDelay *time.Duration) *NetworkProfile {
+// Configure builds and registers profile id from limits. Its margin is the
+// limits' (0 when left), its BDX margin the limits' BDX margin, else its
+// margin; its connect and probe sub-profiles inherit its margin.
+func (n *NetworkProfiles) Configure(id string, limits Limits) *NetworkProfile {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.configureLocked(id, limits, parentDelay)
+	return n.configureLocked(id, limits, 0)
 }
 
-func (n *NetworkProfiles) configureLocked(id string, limits Limits, parentDelay *time.Duration) *NetworkProfile {
-	delay := time.Duration(0)
-	switch {
-	case limits.AdditionalMrpDelay != nil:
-		delay = *limits.AdditionalMrpDelay
-	case parentDelay != nil:
-		delay = *parentDelay
-	}
-	bdx := delay
-	if limits.BDXAdditionalMrpDelay != nil {
-		bdx = *limits.BDXAdditionalMrpDelay
-	}
+// configureLocked is Configure for a profile whose parent has the margin
+// inherited.
+func (n *NetworkProfiles) configureLocked(id string, limits Limits, inherited time.Duration) *NetworkProfile {
+	delay := limits.AdditionalMrpDelay.Or(inherited)
 	p := &NetworkProfile{
 		ID:                 id,
 		Semaphore:          NewSemaphore(n.clock, "network semaphore "+id, limits.Exchanges, limits.Delay, limits.Timeout),
 		AdditionalMrpDelay: delay,
-		Margins:            exchange.Margins{Messaging: delay, BDX: bdx},
+		Margins:            exchange.Margins{Messaging: delay, BDX: limits.BDXAdditionalMrpDelay.Or(delay)},
 	}
-	if limits.Connect != nil {
-		p.Connect = n.configureLocked(id+":connect", Limits{ConcreteLimits: *limits.Connect}, &delay)
+	if limits.Connect.given {
+		p.Connect = n.configureLocked(id+":connect", Limits{ConcreteLimits: limits.Connect.value}, delay)
 	}
-	if limits.ProbeAddress != nil {
-		p.ProbeAddress = n.configureLocked(id+":probe", Limits{ConcreteLimits: *limits.ProbeAddress}, &delay)
+	if limits.ProbeAddress.given {
+		p.ProbeAddress = n.configureLocked(id+":probe", Limits{ConcreteLimits: limits.ProbeAddress.value}, delay)
 	}
 	n.log.Debug("matter.controller.network.configure", slog.String("profile", id), slog.Int("exchanges", limits.Exchanges),
 		slog.Duration("delay", limits.Delay), slog.Duration("additional_mrp_delay", delay))
@@ -338,10 +321,7 @@ func (n *NetworkProfiles) configureLocked(id string, limits Limits, parentDelay 
 }
 
 // Medium is the part of a peer's physical properties that selects its
-// profile — matter.js PhysicalDeviceProperties's supports*, *Active,
-// rootEndpointServerList and threadChannel
-// (packages/protocol/src/peer/PhysicalDeviceProperties.ts:32-61), which a
-// client node computes from the peer's attributes ([Peer.SetMedium]).
+// profile, read from its attributes ([Peer.SetMedium]).
 type Medium struct {
 	SupportsThread, SupportsWifi, SupportsEthernet bool
 	// RootEndpointServers is the length of the root endpoint's ServerList.
@@ -353,14 +333,13 @@ type Medium struct {
 	ThreadChannel uint16
 }
 
-// ForPeer is the profile of p's medium (NetworkProfile.ts:184-221): a
-// peer whose medium is unknown "unknown"; an active (or, without data, a
-// supporting) Thread interface "thread:<channel>", or "thread" without a
-// channel; an active Wi-Fi interface, or a Wi-Fi-capable peer without
-// medium data, "wifi"; Ethernet support, or none of the three but a root
-// server list (other means), "fast"; "unknown" otherwise. A group peer's
-// "group" profile (fast) has no counterpart: this module has no group
-// peers in the set.
+// ForPeer is the profile of p's medium: a peer whose medium is unknown
+// "unknown"; an active (or, without data, a supporting) Thread interface
+// "thread:<channel>", or "thread" without a channel; an active Wi-Fi
+// interface, or a Wi-Fi-capable peer without medium data, "wifi"; Ethernet
+// support, or none of the three but a root server list (other means), "fast";
+// "unknown" otherwise. matter.js has a "group" profile beside them, for its
+// group peers; this module has no group peers in the set.
 func (n *NetworkProfiles) ForPeer(p *Peer) *NetworkProfile {
 	var m *Medium
 	if p != nil {
@@ -389,7 +368,7 @@ func (n *NetworkProfiles) ForMedium(m *Medium) *NetworkProfile {
 	if p, ok := n.networks[id]; ok {
 		return p
 	}
-	return n.configureLocked(id, limits, nil)
+	return n.configureLocked(id, limits, 0)
 }
 
 func truth(b *bool) bool { return b != nil && *b }
