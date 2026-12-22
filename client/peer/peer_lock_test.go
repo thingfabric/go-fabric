@@ -30,8 +30,14 @@ func TestAddingASessionDoesNotHoldThePeerAcrossTheDiscoveryLoop(t *testing.T) {
 		go func() { _, _ = h.names.Browse(ctx, "_held._tcp.local") }()
 		synctest.Wait()
 		s := h.secureSession(t, 0x0201, udpAddr("[fd00::1]:5540"))
-		go h.set.Adopt(s)
+		adopted := make(chan struct{})
+		go func() { h.set.Adopt(s); close(adopted) }()
 		synctest.Wait() // Adopt waits for the loop
+		select {
+		case <-adopted:
+			t.Fatal("precondition: Adopt returned while the discovery loop was held, so the lock was not tested")
+		default:
+		}
 		if !p.mu.TryLock() {
 			t.Fatal("the peer's lock is held while the session waits for the discovery loop")
 		}

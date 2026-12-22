@@ -300,6 +300,11 @@ func TestMonitorSuspectCheckDoesNotTakeAnAddressChangeResult(t *testing.T) {
 		synctest.Wait()
 		suspect := verifyAsync(context.Background(), p, ReasonSessionSuspect)
 		synctest.Wait()
+		select {
+		case r := <-change:
+			t.Fatalf("precondition: the address-change run ended (%+v) while the discovery loop was held, so the suspect check found none in flight", r)
+		default:
+		}
 		release()
 		if r := waitVerify(t, change); !r.ok {
 			t.Fatal("nothing discovered: the address-change run wants true without a probe")
