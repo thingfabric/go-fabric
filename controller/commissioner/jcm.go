@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/jcm"
@@ -49,10 +48,9 @@ type JointFabricOptions struct {
 	// Consent must return when ctx ends. ctx ends with Commission's, whose
 	// error is then the stage's cause, and when the fail-safe can be kept
 	// no longer (the device's cumulative limit, a re-arm that failed), with
-	// that as the cause. The stage fails either way and gives Consent one
-	// more second to return; one that takes longer runs on by itself, and
-	// its answer is dropped (review II, R2-P6-fsm-1860, owner decision
-	// 215).
+	// that as the cause. The stage fails at once either way: a Consent that
+	// does not return runs on by itself, and its answer is dropped and
+	// logged (review II, R2-P6-fsm-1860, owner decision 215).
 	Consent func(ctx context.Context, info jcm.Info) (bool, error)
 	// TrustAnchors finds the globally trusted root of the administrator's
 	// vendor (the DCL's Operational Trust Anchors). nil fails the Vendor ID
@@ -341,9 +339,6 @@ func (t *jcmTrust) performVendorIDVerification(ctx context.Context) (jcm.Result,
 	return jcm.Success, nil
 }
 
-// consentJoinWait bounds the wait for a Consent whose context ended.
-const consentJoinWait = time.Second
-
 // consentAnswer is what the host's Consent returned.
 type consentAnswer struct {
 	ok  bool
@@ -355,8 +350,9 @@ type consentAnswer struct {
 // the host's answer, the end of ctx and the end of the fail-safe: a fail-safe
 // that can be kept no longer fails this stage, not a later step.
 //
-// Consent runs on a goroutine, so that the stage ends even when it does not;
-// its context ends with the stage, and its answer after that is dropped.
+// Consent runs on a goroutine, so that the stage ends at once even when it does
+// not; its context ends with the stage, and an answer after that is logged and
+// dropped.
 func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
 	if t.opts.Consent == nil {
 		return jcm.TrustVerificationDelegateNotSet, nil
@@ -372,12 +368,15 @@ func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
 	}
 	asked, end := context.WithCancel(ctx)
 	defer end()
-	answered := make(chan consentAnswer, 1)
+	answered := make(chan consentAnswer)
 	go func() {
 		ok, err := t.opts.Consent(asked, t.info)
-		answered <- consentAnswer{ok, err}
+		select {
+		case answered <- consentAnswer{ok, err}:
+		case <-asked.Done():
+			t.logger().InfoContext(asked, "matter.controller.commissioning.consent_dropped", slog.Bool("consent", ok), slog.Any("err", err))
+		}
 	}()
-	var cause error
 	select {
 	case a := <-answered:
 		switch {
@@ -388,17 +387,10 @@ func (t *jcmTrust) askUserForConsent(ctx context.Context) (jcm.Result, error) {
 		}
 		return jcm.Success, nil
 	case <-ctx.Done():
-		cause = ctx.Err()
-	case cause = <-lapsed:
+		return jcm.InternalError, ctx.Err()
+	case err := <-lapsed:
+		return jcm.InternalError, err
 	}
-	end()
-	wait, stopWaiting := context.WithTimeout(context.WithoutCancel(ctx), consentJoinWait)
-	defer stopWaiting()
-	select {
-	case <-answered:
-	case <-wait.Done():
-	}
-	return jcm.InternalError, cause
 }
 
 // flowSigner sends SignVIDVerificationRequest over the commissioning session,

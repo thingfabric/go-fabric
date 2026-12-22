@@ -6,9 +6,11 @@
 package commissioner
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -138,6 +140,8 @@ func endedConsent(t *testing.T, ignores bool, end func(cancel context.CancelFunc
 			<-ctx.Done()
 			return false, ctx.Err()
 		}
+		var logged bytes.Buffer
+		tr.log = slog.New(slog.NewTextHandler(&logged, nil))
 		stopped := 0
 		tr.keepArmed = func(context.Context) (func(), <-chan error, error) { return func() { stopped++ }, lapse, nil }
 		ctx, cancel := context.WithCancel(t.Context())
@@ -151,15 +155,25 @@ func endedConsent(t *testing.T, ignores bool, end func(cancel context.CancelFunc
 		began := time.Now()
 		end(cancel, lapse)
 		<-done
-		// A Consent that honours its context has returned with the stage,
-		// one that does not is waited for no longer than the bound.
-		if waited := time.Since(began); ignores && waited != consentJoinWait || !ignores && (waited != 0 || !returned) {
-			t.Errorf("the stage ended after %v, Consent returned: %v", waited, returned)
+		if waited := time.Since(began); waited != 0 {
+			t.Errorf("the stage ended after %v, want at once", waited)
+		}
+		synctest.Wait()
+		if returned == ignores {
+			t.Errorf("Consent returned: %v; want it told with the stage's end", returned)
 		}
 		if stopped != 1 {
 			t.Errorf("the re-arm ended %d times, want once", stopped)
 		}
+		before, reason := failure, cause
 		close(release)
+		synctest.Wait()
+		if !returned || failure != before || cause != reason { //nolint:errorlint // the same outcome
+			t.Errorf("the late answer changed the outcome to %+v, %v", failure, cause)
+		}
+		if n := strings.Count(logged.String(), "consent_dropped"); n != 1 {
+			t.Errorf("%d log lines of the dropped answer, want 1", n)
+		}
 	})
 	return failure, cause
 }
