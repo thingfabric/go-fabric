@@ -46,8 +46,8 @@ const (
 	CertificationDeclarationUnparseable Check = "CertificationDeclarationUnparseable"
 	// CertificationDeclarationFormatInvalid: the CD decodes and is not of the
 	// form Matter Core §6.3.1 gives it, in its CMS envelope or its
-	// format_version. A certification_type out of the reserved ones is
-	// reported by it as well, as chip refuses such a CD
+	// format_version. A reserved certification_type is reported
+	// by it as well, since chip refuses such a CD
 	// (DeviceAttestationValidator.ts:80-84 at effbe2151).
 	CertificationDeclarationFormatInvalid Check = "CertificationDeclarationFormatInvalid"
 	// CdSignerUnknown: none of the signers of cdsigners.go signed the CD — it
