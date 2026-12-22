@@ -3785,7 +3785,7 @@ docs/matterjs-comparison.md	0990432e7ea9	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	a30462c79e6b	1
 docs/reference/provenance.md	0375a911d259	0
-docs/reference/software-map.md	61c2371c0768	0
+docs/reference/software-map.md	395d9b1a9233	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
@@ -5718,7 +5718,7 @@ script/ble-virtual/package-lock.json	722e8c0b0989	0
 script/ble-virtual/package.json	4bfdc8fb8b55	0
 script/ble-virtual/peripheral.mjs	fcc29363ebdf	0
 script/chiptool-setup.sh	e0d200bb6065	0
-script/citecheck/bare.json	4e7a7993a1ed	0
+script/citecheck/bare.json	2c78bbb9fca9	0
 script/citecheck/barecheck.go	f0ef90a6c073	0
 script/citecheck/check.go	066266486b0f	0
 script/citecheck/chipcheck.go	f6e09f18579d	0

@@ -443,7 +443,7 @@ const citecheckDriftRatchet = 246
 // effbe2151, moved there. What is left is to be read: a text the lift
 // changed, a line part whose file the sentence leaves open, a sentence
 // comparing commits, a citation recorded as wrong.
-const citecheckOffPinRatchet = 448
+const citecheckOffPinRatchet = 445
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
@@ -1278,7 +1278,7 @@ func TestCitecheckChipTree(t *testing.T) {
 // more citations are at the harness commit and so checked.
 const (
 	citecheckChipHardRatchet  = 66
-	citecheckChipDriftRatchet = 124
+	citecheckChipDriftRatchet = 112
 )
 
 func TestCitecheckChipOnRatchet(t *testing.T) {
@@ -1316,7 +1316,7 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
 // ambiguous one, 95 beyond its end.
 // 5090 after -moves: parts read at the harness commit for the first time.
-const citecheckBareRatchet = 5090
+const citecheckBareRatchet = 4876
 
 func TestCitecheckBareOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("bare.json")
