@@ -228,7 +228,8 @@ func TestResponderObserverHearsOneEventAtATime(t *testing.T) {
 	}
 	close(release)
 	<-done
-	want := []string{"0"}
+	want := make([]string, 1, 1+maxObservedPending)
+	want[0] = "0"
 	for i := range maxObservedPending {
 		want = append(want, strconv.Itoa(i+11))
 	}
