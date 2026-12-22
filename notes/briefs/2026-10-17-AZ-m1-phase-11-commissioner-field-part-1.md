@@ -88,7 +88,7 @@ never read the working tree). Mirror, cite (`// Mirrors matter.js … at
    `credentials/production/`; the `SOURCE` file names ledger URL, fetch
    time, count and SHA-256 per file. The reference controller also takes
    `--trust-dir <path>` for a newer local set. CRL / revocation stays
-   online (the relying-party duty, CP §1.4.5, §4.9.6).
+   online (the relying-party duty, Matter PKI Certificate Policy §1.4.5 and §4.9.6).
 4. **A.5 README status table.** Directly after the opening paragraph: a
    compact "Status" table — device side, controller side, BLE (controller:
    milestone 1 in progress; device: milestone 7), Thread (dataset

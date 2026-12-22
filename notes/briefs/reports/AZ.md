@@ -117,7 +117,7 @@ signers from `https://on.dcl.csa-iot.org`, fetched 2026-10-17T19:22:08Z
 `CheckTrustStoreCertificate`, `PEMToDER`, `ErrSKIDMismatch`.
 Reference controller `--trust development|production|none` (default
 development), `--trust-dir`, debug line `controller.dcl_snapshot` with
-the fetch time. THIRD-PARTY-NOTICES paragraph (CP §2.2 Table 5, §4.4.2,
+the fetch time. THIRD-PARTY-NOTICES paragraph (Matter PKI Certificate Policy §2.2 Table 5 and §4.4.2,
 URL, chip precedent); `docs/security.md` rows updated.
 **Guard.** `TestEmbedded`, `TestLoad`, `TestFetch` (fake ledger),
 `TestSnapshotIsNoRevocationSource`, `TestTrustModes` (the snapshot holds
