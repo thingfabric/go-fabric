@@ -1,0 +1,521 @@
+"!CustomNetworkConfig" names ["CustomNetworkConfig"] mandatory false disallowed false: 2/2 3/3 0/0
+"!Endpoint" names ["Endpoint"] mandatory false disallowed false: 2/2 3/3 0/0
+"!Group" names ["Group"] mandatory false disallowed false: 2/2 3/3 0/0
+"!IS" names ["IS"] mandatory false disallowed false: 2/2 3/3 0/0
+"!LF & TL" names ["LF" "TL"] mandatory false disallowed false: 2/2 0/0 0/0
+"!OFFONLY" names ["OFFONLY"] mandatory false disallowed false: 2/2 3/3 0/0
+"!PERZONESENS" names ["PERZONESENS"] mandatory false disallowed false: 2/2 3/3 0/0
+"" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"AA" names ["AA"] mandatory false disallowed false: 2/2 0/0 3/3
+"ADO" names ["ADO"] mandatory false disallowed false: 2/2 0/0 3/3
+"ALBU" names ["ALBU"] mandatory false disallowed false: 2/2 0/0 3/3
+"ALIRO" names ["ALIRO"] mandatory false disallowed false: 2/2 0/0 3/3
+"AP" names ["AP"] mandatory false disallowed false: 2/2 0/0 3/3
+"AS" names ["AS"] mandatory false disallowed false: 2/2 0/0 3/3
+"AS, [MS & MSR]" names ["AS" "MS" "MSR"] mandatory false disallowed false: 2/2 0/0 3/3
+"AT" names ["AT"] mandatory false disallowed false: 2/2 0/0 3/3
+"AUD" names ["AUD"] mandatory false disallowed false: 2/2 0/0 3/3
+"AUT" names ["AUT"] mandatory false disallowed false: 2/2 0/0 3/3
+"AUTO" names ["AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"AUTO, O.a+" names ["AUTO"] mandatory false disallowed false: 2/2 1/1 3/3
+"AUX" names ["AUX"] mandatory false disallowed false: 2/2 0/0 3/3
+"AVG" names ["AVG"] mandatory false disallowed false: 2/2 0/0 3/3
+"AclExtensionCond" names ["AclExtensionCond"] mandatory false disallowed false: 2/2 0/0 3/3
+"Active" names ["Active"] mandatory false disallowed false: 2/2 0/0 3/3
+"Active, O" names ["Active"] mandatory false disallowed false: 2/2 1/1 3/3
+"BA" names ["BA"] mandatory false disallowed false: 2/2 0/0 3/3
+"BALA" names ["BALA"] mandatory false disallowed false: 2/2 0/0 3/3
+"BAT" names ["BAT"] mandatory false disallowed false: 2/2 0/0 3/3
+"BC" names ["BC"] mandatory false disallowed false: 2/2 0/0 3/3
+"BIS" names ["BIS"] mandatory false disallowed false: 2/2 0/0 3/3
+"BTW" names ["BTW"] mandatory false disallowed false: 2/2 0/0 3/3
+"BU" names ["BU"] mandatory false disallowed false: 2/2 0/0 3/3
+"BridgedPowerSourceInfo" names ["BridgedPowerSourceInfo"] mandatory false disallowed false: 2/2 0/0 3/3
+"BridgedPowerSourceInfo, D" names ["BridgedPowerSourceInfo"] mandatory false disallowed false: 2/2 0/0 3/3
+"CALFMT" names ["CALFMT"] mandatory false disallowed false: 2/2 0/0 3/3
+"CHGEVENT, O" names ["CHGEVENT"] mandatory false disallowed false: 2/2 1/1 3/3
+"CIP" names ["CIP"] mandatory false disallowed false: 2/2 0/0 3/3
+"CL | LI" names ["CL" "LI"] mandatory false disallowed false: 2/2 0/0 3/3
+"CL" names ["CL"] mandatory false disallowed false: 2/2 0/0 3/3
+"CL, O" names ["CL"] mandatory false disallowed false: 2/2 1/1 3/3
+"CO" names ["CO"] mandatory false disallowed false: 2/2 0/0 3/3
+"CON" names ["CON"] mandatory false disallowed false: 2/2 0/0 3/3
+"CONF" names ["CONF"] mandatory false disallowed false: 2/2 0/0 3/3
+"COOL & OCC" names ["COOL" "OCC"] mandatory false disallowed false: 2/2 0/0 3/3
+"COOL" names ["COOL"] mandatory false disallowed false: 2/2 0/0 3/3
+"COTA & PIN" names ["COTA" "PIN"] mandatory false disallowed false: 2/2 0/0 3/3
+"CRI" names ["CRI"] mandatory false disallowed false: 2/2 0/0 3/3
+"CS | UP" names ["CS" "UP"] mandatory false disallowed false: 2/2 0/0 3/3
+"CS" names ["CS"] mandatory false disallowed false: 2/2 0/0 3/3
+"CT" names ["CT"] mandatory false disallowed false: 2/2 0/0 3/3
+"CUME & EXPE" names ["CUME" "EXPE"] mandatory false disallowed false: 2/2 0/0 3/3
+"CUME & IMPE" names ["CUME" "IMPE"] mandatory false disallowed false: 2/2 0/0 3/3
+"CUME" names ["CUME"] mandatory false disallowed false: 2/2 0/0 3/3
+"ContainerType == CMAF" names ["ContainerType" "CMAF"] mandatory false disallowed false: 2/2 2/2 2/2
+"ContentAppPlatform" names ["ContentAppPlatform"] mandatory false disallowed false: 2/2 0/0 3/3
+"ControllableEsa, O" names ["ControllableEsa"] mandatory false disallowed false: 2/2 1/1 3/3
+"CopyScene" names ["CopyScene"] mandatory false disallowed false: 2/2 0/0 3/3
+"D" names [] mandatory false disallowed false: 0/1 0/1 0/1
+"DEPONOFF" names ["DEPONOFF"] mandatory false disallowed false: 2/2 0/0 3/3
+"DIR" names ["DIR"] mandatory false disallowed false: 2/2 0/0 3/3
+"DMTEST" names ["DMTEST"] mandatory false disallowed false: 2/2 0/0 3/3
+"DPS" names ["DPS"] mandatory false disallowed false: 2/2 0/0 3/3
+"DPTZ" names ["DPTZ"] mandatory false disallowed false: 2/2 0/0 3/3
+"DYPF" names ["DYPF"] mandatory false disallowed false: 2/2 0/0 3/3
+"DeviceName" names ["DeviceName"] mandatory false disallowed false: 2/2 0/0 3/3
+"Duplicate" names ["Duplicate"] mandatory false disallowed false: 2/2 0/0 3/3
+"EG" names ["EG"] mandatory false disallowed false: 2/2 0/0 3/3
+"EHUE" names ["EHUE"] mandatory false disallowed false: 2/2 0/0 3/3
+"EHUE, O" names ["EHUE"] mandatory false disallowed false: 2/2 1/1 3/3
+"EM" names ["EM"] mandatory false disallowed false: 2/2 0/0 3/3
+"ERRCNT" names ["ERRCNT"] mandatory false disallowed false: 2/2 0/0 3/3
+"EXPE & CUME" names ["EXPE" "CUME"] mandatory false disallowed false: 2/2 0/0 3/3
+"EXPE & PERE" names ["EXPE" "PERE"] mandatory false disallowed false: 2/2 0/0 3/3
+"EXT" names ["EXT"] mandatory false disallowed false: 2/2 0/0 3/3
+"EXTS" names ["EXTS"] mandatory false disallowed false: 2/2 0/0 3/3
+"EndSystime" names ["EndSystime"] mandatory false disallowed false: 2/2 0/0 3/3
+"EndTimestamp" names ["EndTimestamp"] mandatory false disallowed false: 2/2 0/0 3/3
+"Endpoint" names ["Endpoint"] mandatory false disallowed false: 2/2 0/0 3/3
+"ErrorStateID >= 128 & ErrorStateID <= 191" names ["ErrorStateID"] mandatory false disallowed false: 2/2 2/2 2/2
+"FA & PFR" names ["FA" "PFR"] mandatory false disallowed false: 2/2 0/0 3/3
+"FA" names ["FA"] mandatory false disallowed false: 2/2 0/0 3/3
+"FACE" names ["FACE"] mandatory false disallowed false: 2/2 0/0 3/3
+"FAIR" names ["FAIR"] mandatory false disallowed false: 2/2 0/0 3/3
+"FAULTEV, O" names ["FAULTEV"] mandatory false disallowed false: 2/2 1/1 3/3
+"FGP" names ["FGP"] mandatory false disallowed false: 2/2 0/0 3/3
+"FLW" names ["FLW"] mandatory false disallowed false: 2/2 0/0 3/3
+"FLW, [AUTO]" names ["FLW" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"FOCUSZONES" names ["FOCUSZONES"] mandatory false disallowed false: 2/2 0/0 3/3
+"FORE" names ["FORE"] mandatory false disallowed false: 2/2 0/0 3/3
+"FQ" names ["FQ"] mandatory false disallowed false: 2/2 0/0 3/3
+"FabricSynchronization" names ["FabricSynchronization"] mandatory false disallowed false: 2/2 0/0 3/3
+"FabricSynchronizedNode" names ["FabricSynchronizedNode"] mandatory false disallowed false: 2/2 0/0 3/3
+"FabricSynchronizedNode, O" names ["FabricSynchronizedNode"] mandatory false disallowed false: 2/2 1/1 3/3
+"GetDetailedForecastRequest" names ["GetDetailedForecastRequest"] mandatory false disallowed false: 2/2 0/0 3/3
+"GetDetailedPriceRequest" names ["GetDetailedPriceRequest"] mandatory false disallowed false: 2/2 0/0 3/3
+"GroupcastListenerCond | GroupcastSenderCond, O" names ["GroupcastListenerCond" "GroupcastSenderCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"GroupcastListenerCond" names ["GroupcastListenerCond"] mandatory false disallowed false: 2/2 0/0 3/3
+"GroupcastListenerCond, GroupcastSenderCond, O" names ["GroupcastListenerCond" "GroupcastSenderCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"GroupcastListenerCond, O" names ["GroupcastListenerCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"GroupcastSenderCond, O" names ["GroupcastSenderCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"HARM" names ["HARM"] mandatory false disallowed false: 2/2 0/0 3/3
+"HDR" names ["HDR"] mandatory false disallowed false: 2/2 0/0 3/3
+"HDSCH" names ["HDSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"HEAT & OCC" names ["HEAT" "OCC"] mandatory false disallowed false: 2/2 0/0 3/3
+"HEAT | COOL" names ["HEAT" "COOL"] mandatory false disallowed false: 2/2 0/0 3/3
+"HEAT" names ["HEAT"] mandatory false disallowed false: 2/2 0/0 3/3
+"HS | XY | CT" names ["HS" "XY" "CT"] mandatory false disallowed false: 2/2 0/0 3/3
+"HS" names ["HS"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedDelay, [HoldTime & (PIR | !PIR & !US & !PHY)], D" names ["HoldTime" "PIR" "US" "PHY" "PirUnoccupiedToOccupiedDelay"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D" names ["HoldTime" "PIR" "US" "PHY" "PirUnoccupiedToOccupiedThreshold"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedDelay, [HoldTime & PHY], D" names ["HoldTime" "PHY" "PhysicalContactUnoccupiedToOccupiedDelay"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D" names ["HoldTime" "PHY" "PhysicalContactUnoccupiedToOccupiedThreshold"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & US & UltrasonicUnoccupiedToOccupiedDelay, [HoldTime & US], D" names ["HoldTime" "US" "UltrasonicUnoccupiedToOccupiedDelay"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D" names ["HoldTime" "US" "UltrasonicUnoccupiedToOccupiedThreshold"] mandatory false disallowed false: 2/2 0/0 3/3
+"HoldTime" names ["HoldTime"] mandatory false disallowed false: 2/2 0/0 3/3
+"IMPE & CUME" names ["IMPE" "CUME"] mandatory false disallowed false: 2/2 0/0 3/3
+"IMPE & PERE" names ["IMPE" "PERE"] mandatory false disallowed false: 2/2 0/0 3/3
+"LEV" names ["LEV"] mandatory false disallowed false: 2/2 0/0 3/3
+"LF & !TL | !LF & TL" names ["LF" "TL"] mandatory false disallowed false: 2/2 0/0 0/0
+"LF & !TL" names ["LF" "TL"] mandatory false disallowed false: 2/2 0/0 0/0
+"LF & PA_LF" names ["LF" "PA_LF"] mandatory false disallowed false: 2/2 0/0 3/3
+"LF & PA_LF, [LF]" names ["LF" "PA_LF"] mandatory false disallowed false: 2/2 0/0 3/3
+"LF & TL" names ["LF" "TL"] mandatory false disallowed false: 2/2 0/0 3/3
+"LF" names ["LF"] mandatory false disallowed false: 2/2 0/0 3/3
+"LI" names ["LI"] mandatory false disallowed false: 2/2 0/0 3/3
+"LITS" names ["LITS"] mandatory false disallowed false: 2/2 0/0 3/3
+"LITS, O" names ["LITS"] mandatory false disallowed false: 2/2 1/1 3/3
+"LM" names ["LM"] mandatory false disallowed false: 2/2 0/0 3/3
+"LN" names ["LN"] mandatory false disallowed false: 2/2 0/0 3/3
+"LOCAL" names ["LOCAL"] mandatory false disallowed false: 2/2 0/0 3/3
+"LPMS" names ["LPMS"] mandatory false disallowed false: 2/2 0/0 3/3
+"LS" names ["LS"] mandatory false disallowed false: 2/2 0/0 3/3
+"LT | OO" names ["LT" "OO"] mandatory false disallowed false: 2/2 0/0 3/3
+"LT" names ["LT"] mandatory false disallowed false: 2/2 0/0 3/3
+"LVL" names ["LVL"] mandatory false disallowed false: 2/2 0/0 3/3
+"LanguageLocale" names ["LanguageLocale"] mandatory false disallowed false: 2/2 0/0 3/3
+"Lit" names ["Lit"] mandatory false disallowed false: 2/2 0/0 3/3
+"M" names [] mandatory true disallowed false: 3/3 3/3 3/3
+"M, D" names [] mandatory true disallowed false: 3/3 3/3 3/3
+"MAPS" names ["MAPS"] mandatory false disallowed false: 2/2 0/0 3/3
+"MD" names ["MD"] mandatory false disallowed false: 2/2 0/0 3/3
+"MEA" names ["MEA"] mandatory false disallowed false: 2/2 0/0 3/3
+"MED" names ["MED"] mandatory false disallowed false: 2/2 0/0 3/3
+"METADATA & WebRTCSessionID == null" names ["METADATA" "WebRTCSessionID"] mandatory false disallowed false: 2/2 0/0 2/2
+"METADATA" names ["METADATA"] mandatory false disallowed false: 2/2 0/0 3/3
+"MNGD" names ["MNGD"] mandatory false disallowed false: 2/2 0/0 3/3
+"MO" names ["MO"] mandatory false disallowed false: 2/2 0/0 3/3
+"MOD" names ["MOD"] mandatory false disallowed false: 2/2 0/0 3/3
+"MPAN | MTILT | MZOOM" names ["MPAN" "MTILT" "MZOOM"] mandatory false disallowed false: 2/2 0/0 3/3
+"MPAN" names ["MPAN"] mandatory false disallowed false: 2/2 0/0 3/3
+"MPRESETS" names ["MPRESETS"] mandatory false disallowed false: 2/2 0/0 3/3
+"MS" names ["MS"] mandatory false disallowed false: 2/2 0/0 3/3
+"MSCH" names ["MSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"MSL" names ["MSL"] mandatory false disallowed false: 2/2 0/0 3/3
+"MSM & !AS" names ["MSM" "AS"] mandatory false disallowed false: 2/2 0/0 0/0
+"MSM" names ["MSM"] mandatory false disallowed false: 2/2 0/0 3/3
+"MSR" names ["MSR"] mandatory false disallowed false: 2/2 0/0 3/3
+"MTILT" names ["MTILT"] mandatory false disallowed false: 2/2 0/0 3/3
+"MZOOM" names ["MZOOM"] mandatory false disallowed false: 2/2 0/0 3/3
+"NTPC" names ["NTPC"] mandatory false disallowed false: 2/2 0/0 3/3
+"NTPS" names ["NTPS"] mandatory false disallowed false: 2/2 0/0 3/3
+"NU" names ["NU"] mandatory false disallowed false: 2/2 0/0 3/3
+"NV" names ["NV"] mandatory false disallowed false: 2/2 0/0 3/3
+"NetworkingStatus == Success" names ["NetworkingStatus" "Success"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 0, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 1, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 2, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 3, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 4, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"NumberOfPrimaries > 5, O" names ["NumberOfPrimaries"] mandatory false disallowed false: 2/2 2/2 2/2
+"O" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O, D" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O, [Rev >= v2].a+" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"O.a" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.a+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.a2+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.b" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.b+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.c+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"O.d+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"OCC" names ["OCC"] mandatory false disallowed false: 2/2 0/0 3/3
+"OCCEVENT, O" names ["OCCEVENT"] mandatory false disallowed false: 2/2 1/1 3/3
+"OCR" names ["OCR"] mandatory false disallowed false: 2/2 0/0 3/3
+"OCRIADJ | OMAJADJ | OMINADJ | UMINADJ | UMAJADJ | UCRIADJ" names ["OCRIADJ" "OMAJADJ" "OMINADJ" "UMINADJ" "UMAJADJ" "UCRIADJ"] mandatory false disallowed false: 2/2 0/0 3/3
+"OSD" names ["OSD"] mandatory false disallowed false: 2/2 0/0 3/3
+"OVER & MAJOR" names ["OVER" "MAJOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"OVER & MINOR" names ["OVER" "MINOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"OVER" names ["OVER"] mandatory false disallowed false: 2/2 0/0 3/3
+"ObserverClient" names ["ObserverClient"] mandatory false disallowed false: 2/2 0/0 3/3
+"OperationalStateID >= 128 & OperationalStateID <= 191" names ["OperationalStateID"] mandatory false disallowed false: 2/2 2/2 2/2
+"OutdoorTemperature" names ["OutdoorTemperature"] mandatory false disallowed false: 2/2 0/0 3/3
+"P" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"P, APPE" names ["APPE"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, AUD" names ["AUD"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, CS" names ["CS"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, GCAST" names ["GCAST"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, HA | OI | AUD | OC & OI" names ["HA" "OI" "AUD" "OC"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, HA | OI | AUD" names ["HA" "OI" "AUD"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, HA | OI | OC | AUD" names ["HA" "OI" "OC" "AUD"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, HA" names ["HA"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, M" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"P, NR" names ["NR"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, O" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"P, O.a" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"P, O.a+" names [] mandatory false disallowed false: 1/1 1/1 1/1
+"P, OC & OI" names ["OC" "OI"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, OC" names ["OC"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, OI" names ["OI"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, PRED" names ["PRED"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, REAE" names ["REAE"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, TEVT & !LTNE" names ["TEVT" "LTNE"] mandatory false disallowed false: 2/2 0/0 0/0
+"P, TEVT & AUTO" names ["TEVT" "AUTO"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, TEVT & MSCH" names ["TEVT" "MSCH"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, TEVT & OCC" names ["TEVT" "OCC"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, TEVT & PRES" names ["TEVT" "PRES"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, TEVT" names ["TEVT"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, WATTS" names ["WATTS"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, [OC & OI]" names ["OC" "OI"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, [OC]" names ["OC"] mandatory false disallowed false: 2/2 0/0 1/1
+"P, [Rev >= v2 & ICTL & !ImageRotation].b+" names ["ICTL" "ImageRotation"] mandatory false disallowed false: 2/2 0/0 0/0
+"P, [Rev >= v2]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"P, [Rev >= v6]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"PA | STA | PAU | FA | CON" names ["PA" "STA" "PAU" "FA" "CON"] mandatory false disallowed false: 2/2 0/0 3/3
+"PA" names ["PA"] mandatory false disallowed false: 2/2 0/0 3/3
+"PAU" names ["PAU"] mandatory false disallowed false: 2/2 0/0 3/3
+"PA_LF" names ["PA_LF"] mandatory false disallowed false: 2/2 0/0 3/3
+"PA_TL" names ["PA_TL"] mandatory false disallowed false: 2/2 0/0 3/3
+"PC" names ["PC"] mandatory false disallowed false: 2/2 0/0 3/3
+"PD" names ["PD"] mandatory false disallowed false: 2/2 0/0 3/3
+"PEA" names ["PEA"] mandatory false disallowed false: 2/2 0/0 3/3
+"PERE & EXPE" names ["PERE" "EXPE"] mandatory false disallowed false: 2/2 0/0 3/3
+"PERE & IMPE" names ["PERE" "IMPE"] mandatory false disallowed false: 2/2 0/0 3/3
+"PERE" names ["PERE"] mandatory false disallowed false: 2/2 0/0 3/3
+"PERZONESENS" names ["PERZONESENS"] mandatory false disallowed false: 2/2 0/0 3/3
+"PFR | SFR" names ["PFR" "SFR"] mandatory false disallowed false: 2/2 0/0 3/3
+"PFR" names ["PFR"] mandatory false disallowed false: 2/2 0/0 3/3
+"PGA" names ["PGA"] mandatory false disallowed false: 2/2 0/0 3/3
+"PIN | RID | FGP | FACE | ALIRO" names ["PIN" "RID" "FGP" "FACE" "ALIRO"] mandatory false disallowed false: 2/2 0/0 3/3
+"PIN | RID" names ["PIN" "RID"] mandatory false disallowed false: 2/2 0/0 3/3
+"PIN" names ["PIN"] mandatory false disallowed false: 2/2 0/0 3/3
+"PKTCNT | ERRCNT" names ["PKTCNT" "ERRCNT"] mandatory false disallowed false: 2/2 0/0 3/3
+"PKTCNT" names ["PKTCNT"] mandatory false disallowed false: 2/2 0/0 3/3
+"PM" names ["PM"] mandatory false disallowed false: 2/2 0/0 3/3
+"PNC" names ["PNC"] mandatory false disallowed false: 2/2 0/0 3/3
+"PREF" names ["PREF"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRES | MSCH" names ["PRES" "MSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRES" names ["PRES"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRICE" names ["PRICE"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRIV" names ["PRIV"] mandatory false disallowed false: 2/2 0/0 3/3
+"PROG" names ["PROG"] mandatory false disallowed false: 2/2 0/0 3/3
+"PROT" names ["PROT"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRSCOMP" names ["PRSCOMP"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRSCOMP, [AUTO]" names ["PRSCOMP" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRSCONST" names ["PRSCONST"] mandatory false disallowed false: 2/2 0/0 3/3
+"PRSCONST, [AUTO]" names ["PRSCONST" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"PS" names ["PS"] mandatory false disallowed false: 2/2 0/0 3/3
+"PT" names ["PT"] mandatory false disallowed false: 2/2 0/0 3/3
+"PWRLMTS" names ["PWRLMTS"] mandatory false disallowed false: 2/2 0/0 3/3
+"PWRNUM" names ["PWRNUM"] mandatory false disallowed false: 2/2 0/0 3/3
+"PWRQ" names ["PWRQ"] mandatory false disallowed false: 2/2 0/0 3/3
+"PWRTHLD" names ["PWRTHLD"] mandatory false disallowed false: 2/2 0/0 3/3
+"Pause | Stop | Start | Resume" names ["Pause" "Stop" "Start" "Resume"] mandatory false disallowed false: 2/2 0/0 3/3
+"Pause, O" names ["Pause"] mandatory false disallowed false: 2/2 1/1 3/3
+"PhysicalInputs" names ["PhysicalInputs"] mandatory false disallowed false: 2/2 0/0 3/3
+"PowerSourceCond, O" names ["PowerSourceCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"ProvideOffer.AudioStreamID, D" names ["ProvideOffer.AudioStreamID"] mandatory false disallowed false: 2/2 2/2 2/2
+"ProvideOffer.VideoStreamID, D" names ["ProvideOffer.VideoStreamID"] mandatory false disallowed false: 2/2 2/2 2/2
+"RCK" names ["RCK"] mandatory false disallowed false: 2/2 0/0 3/3
+"RECHG" names ["RECHG"] mandatory false disallowed false: 2/2 0/0 3/3
+"REP" names ["REP"] mandatory false disallowed false: 2/2 0/0 3/3
+"REPLC" names ["REPLC"] mandatory false disallowed false: 2/2 0/0 3/3
+"RESET" names ["RESET"] mandatory false disallowed false: 2/2 0/0 3/3
+"RESP" names ["RESP"] mandatory false disallowed false: 2/2 0/0 3/3
+"RID" names ["RID"] mandatory false disallowed false: 2/2 0/0 3/3
+"RINSE" names ["RINSE"] mandatory false disallowed false: 2/2 0/0 3/3
+"RNDM" names ["RNDM"] mandatory false disallowed false: 2/2 0/0 3/3
+"RO" names ["RO"] mandatory false disallowed false: 2/2 0/0 3/3
+"RP & EG" names ["RP" "EG"] mandatory false disallowed false: 2/2 0/0 3/3
+"RP" names ["RP"] mandatory false disallowed false: 2/2 0/0 3/3
+"RPLY" names ["RPLY"] mandatory false disallowed false: 2/2 0/0 3/3
+"Ranges" names ["Ranges"] mandatory false disallowed false: 2/2 0/0 3/3
+"Reachable" names ["Reachable"] mandatory false disallowed false: 2/2 0/0 3/3
+"RequiresEncodedPixels == true" names ["RequiresEncodedPixels"] mandatory false disallowed false: 2/2 2/2 2/2
+"Resume, O" names ["Resume"] mandatory false disallowed false: 2/2 1/1 3/3
+"Rev >= v2" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v3" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v4" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v4, O" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v5" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v6" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"Rev >= v7, O" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"SCR" names ["SCR"] mandatory false disallowed false: 2/2 0/0 3/3
+"SD" names ["SD"] mandatory false disallowed false: 2/2 0/0 3/3
+"SENSLVL" names ["SENSLVL"] mandatory false disallowed false: 2/2 0/0 3/3
+"SET" names ["SET"] mandatory false disallowed false: 2/2 0/0 3/3
+"SFR" names ["SFR"] mandatory false disallowed false: 2/2 0/0 3/3
+"SMOKE" names ["SMOKE"] mandatory false disallowed false: 2/2 0/0 3/3
+"SNP & (WMARK | OSD)" names ["SNP" "WMARK" "OSD"] mandatory false disallowed false: 2/2 0/0 3/3
+"SNP & STOR" names ["SNP" "STOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"SNP" names ["SNP"] mandatory false disallowed false: 2/2 0/0 3/3
+"SOC" names ["SOC"] mandatory false disallowed false: 2/2 0/0 3/3
+"SOC, O.a+" names ["SOC"] mandatory false disallowed false: 2/2 1/1 3/3
+"SP" names ["SP"] mandatory false disallowed false: 2/2 0/0 3/3
+"SPD" names ["SPD"] mandatory false disallowed false: 2/2 0/0 3/3
+"SPD, [AUTO]" names ["SPD" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"SPIN" names ["SPIN"] mandatory false disallowed false: 2/2 0/0 3/3
+"SPKR" names ["SPKR"] mandatory false disallowed false: 2/2 0/0 3/3
+"SPRS" names ["SPRS"] mandatory false disallowed false: 2/2 0/0 3/3
+"ST" names ["ST"] mandatory false disallowed false: 2/2 0/0 3/3
+"STA | FA | CON" names ["STA" "FA" "CON"] mandatory false disallowed false: 2/2 0/0 3/3
+"STA" names ["STA"] mandatory false disallowed false: 2/2 0/0 3/3
+"STEP" names ["STEP"] mandatory false disallowed false: 2/2 0/0 3/3
+"Simple & Client" names ["Simple" "Client"] mandatory false disallowed false: 2/2 0/0 3/3
+"Sit | Lit" names ["Sit" "Lit"] mandatory false disallowed false: 2/2 0/0 3/3
+"SkipArea" names ["SkipArea"] mandatory false disallowed false: 2/2 0/0 3/3
+"SolicitOffer.AudioStreamID, D" names ["SolicitOffer.AudioStreamID"] mandatory false disallowed false: 2/2 2/2 2/2
+"SolicitOffer.VideoStreamID, D" names ["SolicitOffer.VideoStreamID"] mandatory false disallowed false: 2/2 2/2 2/2
+"Start, O" names ["Start"] mandatory false disallowed false: 2/2 1/1 3/3
+"Status == Busy, O" names ["Status" "Busy"] mandatory false disallowed false: 2/2 2/2 2/2
+"Status == Success" names ["Status" "Success"] mandatory false disallowed false: 2/2 2/2 2/2
+"Status == UpdateAvailable" names ["Status" "UpdateAvailable"] mandatory false disallowed false: 2/2 2/2 2/2
+"StatusCode == Ok, O" names ["StatusCode" "Ok"] mandatory false disallowed false: 2/2 2/2 2/2
+"TAGLIST" names ["TAGLIST"] mandatory false disallowed false: 2/2 0/0 3/3
+"TC" names ["TC"] mandatory false disallowed false: 2/2 0/0 3/3
+"TEMP" names ["TEMP"] mandatory false disallowed false: 2/2 0/0 3/3
+"TEMP, [AUTO]" names ["TEMP" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"TEVT & AUTO, [AUTO]" names ["TEVT" "AUTO"] mandatory false disallowed false: 2/2 0/0 3/3
+"TH" names ["TH"] mandatory false disallowed false: 2/2 0/0 3/3
+"TL & PA_TL" names ["TL" "PA_TL"] mandatory false disallowed false: 2/2 0/0 3/3
+"TL & PA_TL, [TL]" names ["TL" "PA_TL"] mandatory false disallowed false: 2/2 0/0 3/3
+"TL" names ["TL"] mandatory false disallowed false: 2/2 0/0 3/3
+"TN" names ["TN"] mandatory false disallowed false: 2/2 0/0 3/3
+"TP" names ["TP"] mandatory false disallowed false: 2/2 0/0 3/3
+"TR" names ["TR"] mandatory false disallowed false: 2/2 0/0 3/3
+"TS" names ["TS"] mandatory false disallowed false: 2/2 0/0 3/3
+"TSC" names ["TSC"] mandatory false disallowed false: 2/2 0/0 3/3
+"TSUGGEST" names ["TSUGGEST"] mandatory false disallowed false: 2/2 0/0 3/3
+"TT" names ["TT"] mandatory false disallowed false: 2/2 0/0 3/3
+"TWODCART & USERDEFINED" names ["TWODCART" "USERDEFINED"] mandatory false disallowed false: 2/2 0/0 3/3
+"TWODCART & ZoneType == TwoDCARTZone" names ["TWODCART" "ZoneType" "TwoDCARTZone"] mandatory false disallowed false: 2/2 0/0 2/2
+"TWODCART" names ["TWODCART"] mandatory false disallowed false: 2/2 0/0 3/3
+"TZ" names ["TZ"] mandatory false disallowed false: 2/2 0/0 3/3
+"TargetReheat, [TP]" names ["TargetReheat" "TP"] mandatory false disallowed false: 2/2 0/0 3/3
+"TimeLocale" names ["TimeLocale"] mandatory false disallowed false: 2/2 0/0 3/3
+"TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsClientCond, TlsCertificatesCond, O" names ["TimeSyncCond" "TimeSyncWithClientCond" "TimeSyncWithNtpcCond" "TimeSyncWithTzCond" "TlsClientCond" "TlsCertificatesCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TimeSyncWithClientCond, O" names ["TimeSyncWithClientCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TimeSyncWithClientCond, [TlsCertificatesCond | TlsClientCond].a+, O" names ["TimeSyncWithClientCond" "TlsCertificatesCond" "TlsClientCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TimeSyncWithNtpcCond, [TlsCertificatesCond | TlsClientCond].a+, O" names ["TimeSyncWithNtpcCond" "TlsCertificatesCond" "TlsClientCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TimeSyncWithTzCond, O" names ["TimeSyncWithTzCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TlsCertificatesCond, O" names ["TlsCertificatesCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TlsClientCond, O" names ["TlsClientCond"] mandatory false disallowed false: 2/2 1/1 3/3
+"TriggerType == Command | TriggerType == Motion" names ["TriggerType" "Command" "Motion"] mandatory false disallowed false: 2/2 2/2 2/2
+"TriggerType == Command" names ["TriggerType" "Command"] mandatory false disallowed false: 2/2 2/2 2/2
+"TriggerType == Motion & !PERZONESENS" names ["TriggerType" "Motion" "PERZONESENS"] mandatory false disallowed false: 2/2 2/2 0/0
+"TriggerType == Motion" names ["TriggerType" "Motion"] mandatory false disallowed false: 2/2 2/2 2/2
+"UAT" names ["UAT"] mandatory false disallowed false: 2/2 0/0 3/3
+"UBOLT" names ["UBOLT"] mandatory false disallowed false: 2/2 0/0 3/3
+"UNDER & MAJOR" names ["UNDER" "MAJOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"UNDER & MINOR" names ["UNDER" "MINOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"UNDER" names ["UNDER"] mandatory false disallowed false: 2/2 0/0 3/3
+"UP" names ["UP"] mandatory false disallowed false: 2/2 0/0 3/3
+"USERDEFINED" names ["USERDEFINED"] mandatory false disallowed false: 2/2 0/0 3/3
+"USR & COTA & PIN" names ["USR" "COTA" "PIN"] mandatory false disallowed false: 2/2 0/0 3/3
+"USR" names ["USR"] mandatory false disallowed false: 2/2 0/0 3/3
+"UT" names ["UT"] mandatory false disallowed false: 2/2 0/0 3/3
+"UnitLocale" names ["UnitLocale"] mandatory false disallowed false: 2/2 0/0 3/3
+"V2X" names ["V2X"] mandatory false disallowed false: 2/2 0/0 3/3
+"VDO & (WMARK | OSD)" names ["VDO" "WMARK" "OSD"] mandatory false disallowed false: 2/2 0/0 3/3
+"VDO & STOR" names ["VDO" "STOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"VDO | SNP" names ["VDO" "SNP"] mandatory false disallowed false: 2/2 0/0 3/3
+"VDO" names ["VDO"] mandatory false disallowed false: 2/2 0/0 3/3
+"VIS | AUD" names ["VIS" "AUD"] mandatory false disallowed false: 2/2 0/0 3/3
+"VIS" names ["VIS"] mandatory false disallowed false: 2/2 0/0 3/3
+"VPOOR" names ["VPOOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"VS" names ["VS"] mandatory false disallowed false: 2/2 0/0 3/3
+"VT" names ["VT"] mandatory false disallowed false: 2/2 0/0 3/3
+"WDSCH | YDSCH" names ["WDSCH" "YDSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"WDSCH" names ["WDSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"WI | TH" names ["WI" "TH"] mandatory false disallowed false: 2/2 0/0 3/3
+"WI" names ["WI"] mandatory false disallowed false: 2/2 0/0 3/3
+"WIRED" names ["WIRED"] mandatory false disallowed false: 2/2 0/0 3/3
+"WMARK" names ["WMARK"] mandatory false disallowed false: 2/2 0/0 3/3
+"WND" names ["WND"] mandatory false disallowed false: 2/2 0/0 3/3
+"WRN" names ["WRN"] mandatory false disallowed false: 2/2 0/0 3/3
+"WTRMRK" names ["WTRMRK"] mandatory false disallowed false: 2/2 0/0 3/3
+"WebRTCSessionID == null, O" names ["WebRTCSessionID"] mandatory false disallowed false: 2/2 2/2 2/2
+"X" names [] mandatory false disallowed true: 0/0 0/0 0/0
+"XPOOR" names ["XPOOR"] mandatory false disallowed false: 2/2 0/0 3/3
+"XY" names ["XY"] mandatory false disallowed false: 2/2 0/0 3/3
+"YDSCH" names ["YDSCH"] mandatory false disallowed false: 2/2 0/0 3/3
+"[!(LT | DF)]" names ["LT" "DF"] mandatory false disallowed false: 2/2 1/1 0/0
+"[!AUT].a" names ["AUT"] mandatory false disallowed false: 2/2 1/1 0/0
+"[!LTNE]" names ["LTNE"] mandatory false disallowed false: 2/2 1/1 0/0
+"[!OFFONLY]" names ["OFFONLY"] mandatory false disallowed false: 2/2 1/1 0/0
+"[!PA].a" names ["PA"] mandatory false disallowed false: 2/2 1/1 0/0
+"[!PA].a, STA | PAU | FA | CON, O" names ["PA" "STA" "PAU" "FA" "CON"] mandatory false disallowed false: 2/2 1/1 3/3
+"[!TP], [TP].a-" names ["TP"] mandatory false disallowed false: 2/2 1/1 1/1
+"[!USR & PIN]" names ["USR" "PIN"] mandatory false disallowed false: 2/2 0/0 0/0
+"[ADO]" names ["ADO"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ALIRO]" names ["ALIRO"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ALTC]" names ["ALTC"] mandatory false disallowed false: 2/2 0/0 1/1
+"[AUT].b" names ["AUT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[AUXLD].b+" names ["AUXLD"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ActiveTariff].a+" names ["ActiveTariff"] mandatory false disallowed false: 2/2 0/0 1/1
+"[BAT]" names ["BAT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[CONF]" names ["CONF"] mandatory false disallowed false: 2/2 0/0 1/1
+"[COOL]" names ["COOL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[COTA & PIN]" names ["COTA" "PIN"] mandatory false disallowed false: 2/2 0/0 1/1
+"[CO]" names ["CO"] mandatory false disallowed false: 2/2 0/0 1/1
+"[CUME]" names ["CUME"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ControllableEsa].a+" names ["ControllableEsa"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Cooler]" names ["Cooler"] mandatory false disallowed false: 2/2 0/0 1/1
+"[CurrentArea | Progress]" names ["CurrentArea" "Progress"] mandatory false disallowed false: 2/2 0/0 1/1
+"[CurrentArea]" names ["CurrentArea"] mandatory false disallowed false: 2/2 0/0 1/1
+"[DPS]" names ["DPS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[DPTZ]" names ["DPTZ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[EXPE]" names ["EXPE"] mandatory false disallowed false: 2/2 0/0 1/1
+"[EXT]" names ["EXT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ElectricalEnergy].a+" names ["ElectricalEnergy"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Ethernet]" names ["Ethernet"] mandatory false disallowed false: 2/2 0/0 1/1
+"[FCRED].b+" names ["FCRED"] mandatory false disallowed false: 2/2 0/0 1/1
+"[FORE]" names ["FORE"] mandatory false disallowed false: 2/2 0/0 1/1
+"[FixedMax]" names ["FixedMax"] mandatory false disallowed false: 2/2 0/0 1/1
+"[FixedMin]" names ["FixedMin"] mandatory false disallowed false: 2/2 0/0 1/1
+"[HEAT & COOL]" names ["HEAT" "COOL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[HEAT]" names ["HEAT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Heater]" names ["Heater"] mandatory false disallowed false: 2/2 0/0 1/1
+"[HoldTime & (PIR | !PIR & !US & !PHY)], D" names ["HoldTime" "PIR" "US" "PHY"] mandatory false disallowed false: 2/2 0/0 1/1
+"[HoldTime & PHY], D" names ["HoldTime" "PHY"] mandatory false disallowed false: 2/2 0/0 1/1
+"[HoldTime & US], D" names ["HoldTime" "US"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ICTL].b+" names ["ICTL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[IMPE]" names ["IMPE"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LEV]" names ["LEV"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LF & PA_LF]" names ["LF" "PA_LF"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LF]" names ["LF"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LITS]" names ["LITS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LN]" names ["LN"] mandatory false disallowed false: 2/2 0/0 1/1
+"[LVL]" names ["LVL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MACCNT]" names ["MACCNT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MAJOR]" names ["MAJOR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MEA]" names ["MEA"] mandatory false disallowed false: 2/2 0/0 1/1
+"[METADATA]" names ["METADATA"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MLECNT]" names ["MLECNT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MPAN | MTILT | MZOOM]" names ["MPAN" "MTILT" "MZOOM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MPAN].b+" names ["MPAN"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MPAN].c+" names ["MPAN"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MS & !AS]" names ["MS" "AS"] mandatory false disallowed false: 2/2 0/0 0/0
+"[MS & (MSR | AS)]" names ["MS" "MSR" "AS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MSCH]" names ["MSCH"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MS]" names ["MS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MTILT].b+" names ["MTILT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MTILT].c+" names ["MTILT"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MZOOM].b+" names ["MZOOM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[MZOOM].c+" names ["MZOOM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[ManagedAclAllowed]" names ["ManagedAclAllowed"] mandatory false disallowed false: 2/2 0/0 1/1
+"[NV]" names ["NV"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OCRIADJ].b+" names ["OCRIADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OMAJADJ].b+" names ["OMAJADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OMINADJ].b+" names ["OMINADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OSD].c+" names ["OSD"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OSD].d+" names ["OSD"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OVER & MAJOR]" names ["OVER" "MAJOR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OVER & MINOR]" names ["OVER" "MINOR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[OVER]" names ["OVER"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PEAKP].b+" names ["PEAKP"] mandatory false disallowed false: 2/2 0/0 1/1
+"[POLY]" names ["POLY"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PREF]" names ["PREF"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PRES]" names ["PRES"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PRES].b+" names ["PRES"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PRICE].b+" names ["PRICE"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PS & !IS]" names ["PS" "IS"] mandatory false disallowed false: 2/2 0/0 0/0
+"[PS]" names ["PS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PS].b" names ["PS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PWRNUM]" names ["PWRNUM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PWRNUM].b+" names ["PWRNUM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PWRTHLD].b+" names ["PWRTHLD"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PercentMax]" names ["PercentMax"] mandatory false disallowed false: 2/2 0/0 1/1
+"[PercentMin]" names ["PercentMin"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Price]" names ["Price"] mandatory false disallowed false: 2/2 0/0 1/1
+"[RECHG]" names ["RECHG"] mandatory false disallowed false: 2/2 0/0 1/1
+"[REPLC | RECHG]" names ["REPLC" "RECHG"] mandatory false disallowed false: 2/2 0/0 1/1
+"[REPLC]" names ["REPLC"] mandatory false disallowed false: 2/2 0/0 1/1
+"[RFID]" names ["RFID"] mandatory false disallowed false: 2/2 0/0 1/1
+"[RNDM]" names ["RNDM"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Rev >= v2 & WebRTCSessionID == null].d+, O" names ["WebRTCSessionID"] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v2]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v2].b+, O" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v3]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v4]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v6]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[Rev >= v7]" names [] mandatory false disallowed false: 2/2 2/2 2/2
+"[SENSLVL]" names ["SENSLVL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[SET]" names ["SET"] mandatory false disallowed false: 2/2 0/0 1/1
+"[SMOKE]" names ["SMOKE"] mandatory false disallowed false: 2/2 0/0 1/1
+"[SOC], O.a+" names ["SOC"] mandatory false disallowed false: 2/2 1/1 1/1
+"[SP]" names ["SP"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Status == Success], M" names ["Status" "Success"] mandatory true disallowed false: 3/3 3/3 3/3
+"[TL & PA_TL]" names ["TL" "PA_TL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[TL]" names ["TL"] mandatory false disallowed false: 2/2 0/0 1/1
+"[TN]" names ["TN"] mandatory false disallowed false: 2/2 0/0 1/1
+"[TP].a-" names ["TP"] mandatory false disallowed false: 2/2 0/0 1/1
+"[TWODCART]" names ["TWODCART"] mandatory false disallowed false: 2/2 0/0 1/1
+"[Thread]" names ["Thread"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UCRIADJ].b+" names ["UCRIADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UMAJADJ].b+" names ["UMAJADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UMINADJ].b+" names ["UMINADJ"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UNDER & MAJOR]" names ["UNDER" "MAJOR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UNDER & MINOR]" names ["UNDER" "MINOR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[UNDER]" names ["UNDER"] mandatory false disallowed false: 2/2 0/0 1/1
+"[USERDEFINED]" names ["USERDEFINED"] mandatory false disallowed false: 2/2 0/0 1/1
+"[USR]" names ["USR"] mandatory false disallowed false: 2/2 0/0 1/1
+"[V2X]" names ["V2X"] mandatory false disallowed false: 2/2 0/0 1/1
+"[VDO | SNP]" names ["VDO" "SNP"] mandatory false disallowed false: 2/2 0/0 1/1
+"[VIS | AUD]" names ["VIS" "AUD"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WATTS].b+" names ["WATTS"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WIRED]" names ["WIRED"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WI]" names ["WI"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WMARK].c+" names ["WMARK"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WMARK].d+" names ["WMARK"] mandatory false disallowed false: 2/2 0/0 1/1
+"[WiFi]" names ["WiFi"] mandatory false disallowed false: 2/2 0/0 1/1
+"desc" names [] mandatory false disallowed false: 2/2 2/2 2/2

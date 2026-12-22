@@ -39,6 +39,38 @@ func TestAttributeChangesNotifiesInOrderAndUnsubscribes(t *testing.T) {
 	}
 }
 
+// TestAttributeChangesTellsBothSetsInOneOrder: change and report listeners
+// share one registration order, each sees the changes meant for its set, and
+// a notification reaches the listeners registered when it starts: one that
+// is stopped or added during it still counts as it was.
+func TestAttributeChangesTellsBothSetsInOneOrder(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	var got []string
+	var stopLast func()
+	c.OnAttributeReport(func(_ context.Context, change contract.Change) {
+		got = append(got, "report1:"+change.Origin.String())
+	})
+	c.OnAttributeChange(func(context.Context, contract.Change) {
+		got = append(got, "change2")
+		stopLast()
+		c.OnAttributeChange(func(context.Context, contract.Change) { got = append(got, "late") })
+	})
+	c.OnAttributeReport(func(context.Context, contract.Change) { got = append(got, "report3") })
+	stopLast = c.OnAttributeChange(func(context.Context, contract.Change) { got = append(got, "change4") })
+	c.ReportFrom(t.Context(), contract.OriginCommand, 1)
+	c.NotifyFrom(t.Context(), contract.OriginCommand, 1)
+	c.ChangedFrom(t.Context(), contract.OriginCommand, 1)
+	want := []string{
+		"report1:" + contract.OriginCommand.String(), "report3",
+		"report1:" + contract.OriginCommand.String(), "change2", "report3", "change4",
+		"change2", "late",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("calls %v, want %v", got, want)
+	}
+}
+
 // ctxKey is a host value the change's context carries.
 type ctxKey struct{}
 

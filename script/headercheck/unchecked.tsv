@@ -20,9 +20,14 @@ ble/esphome/NOTICE	header,overlap	own	the notice itself
 ble/esphome/go.mod	header,overlap	own	written by the go command
 ble/esphome/go.sum	header,overlap	generated	written by the go command
 ble/esphome/licenses/	header,overlap	third party	licence texts and notices of third parties, verbatim
+cluster/specserver/testdata/bits.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/bounds.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/conformance.golden	header,overlap	data	test data: the judgements a test compares with
+cluster/specserver/testdata/fields.golden	header,overlap	data	test data: the judgements a test compares with
 controller/dcl/snapshot/data/SOURCE	header,overlap	data	the record of a download
 docs/requirements.in	header,overlap	own	a list of packages
 docs/requirements.txt	header,overlap	generated	a list of packages, written by pip-compile
+endpoint/testdata/condition_scopes.golden	header,overlap	data	test data: the judgements a test compares with
 endpoint/testdata/stored_acl_decisions_713.golden	header,overlap	data	test data: the decisions a test compares with
 examples/ble-wifi-light/go.mod	header,overlap	own	written by the go command
 examples/ble-wifi-light/go.sum	header,overlap	generated	written by the go command
