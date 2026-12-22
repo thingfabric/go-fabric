@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -71,6 +72,8 @@ type ThreadNetworkCommissioningConfig struct {
 	// bound is the context SetActiveDataset gets, so one that ignores it is
 	// waited for.
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
+	// Clock is the clock that bound is measured on; nil is [clock.System].
+	Clock clock.Clock
 }
 
 // threadNetcommInst is the definition bound to the Thread feature.
@@ -95,6 +98,7 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 	}
 	n := &ThreadNetworkCommissioning{br: cfg.BorderRouter}
 	n.kind, n.inst, n.backend = "Thread", threadNetcommInst, n
+	n.clk = clock.Or(cfg.Clock)
 	n.hooks = netcommHooks{abandoned: n.reattachReverted}
 	n.maxNetworks = 1
 	n.scanMax, n.connectMax = cmp.Or(cfg.ScanMaxTimeSeconds, 10), cmp.Or(cfg.ConnectMaxTimeSeconds, 20)

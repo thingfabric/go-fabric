@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -98,6 +99,7 @@ var ErrPeerMessageMissing = errors.New("bdx: no message from the peer before the
 // Mirrors matter.js packages/protocol/src/bdx/BdxMessenger.ts.
 type Messenger struct {
 	ex      Exchange
+	clock   clock.Clock
 	timeout time.Duration
 
 	// mu guards the cancellation: the reason, whether the BlockEof went
@@ -150,13 +152,14 @@ func (m *Messenger) cancelled() error {
 	return r
 }
 
-// NewMessenger returns a messenger over ex waiting timeout for each message
-// of the peer; zero means [TransferIdleTimeout] (BdxMessenger.ts:63).
-func NewMessenger(ex Exchange, timeout time.Duration) *Messenger {
+// NewMessenger returns a messenger over ex waiting timeout on clk for each
+// message of the peer; zero means [TransferIdleTimeout] (BdxMessenger.ts:63),
+// a nil clk [clock.System].
+func NewMessenger(ex Exchange, clk clock.Clock, timeout time.Duration) *Messenger {
 	if timeout <= 0 {
 		timeout = TransferIdleTimeout
 	}
-	return &Messenger{ex: ex, timeout: timeout}
+	return &Messenger{ex: ex, clock: clock.Or(clk), timeout: timeout}
 }
 
 // Exchange is the exchange the messenger runs on.
@@ -176,10 +179,12 @@ func (m *Messenger) MaxPayloadSize() int { return m.ex.MaxPayloadSize() }
 // another protocol is dropped as matter.js's exchange drops it
 // (MessageExchange.ts:505-511).
 func (m *Messenger) Next(ctx context.Context, expected ...MessageType) (MessageType, Body, error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, m.timeout, ErrPeerMessageMissing)
-	defer cancel()
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
+	// The timer is the innermost context: only its own Err is DeadlineExceeded
+	// on every clock ([clock.WithTimeout]).
+	ctx, cancel := clock.WithTimeoutCause(ctx, m.clock, m.timeout, ErrPeerMessageMissing)
+	defer cancel()
 	m.mu.Lock()
 	if r := m.cancelReason; r != nil {
 		m.mu.Unlock()

@@ -518,6 +518,13 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // cryptographically valid certificate from standing in for an identity it
 // does not name.
 func checkNOCShape(c *Certificate) error {
+	// The issuer names an ICAC or a root (matter.js Noc.ts:46-48 at effbe2151).
+	// connectedhomeip looks the issuer up by its whole name, and takes only a CA
+	// that has an id in it (src/credentials/CHIPCert.cpp:276, :407, :439 at
+	// 043d5633).
+	if !c.Issuer.Has(DNICACID) && !c.Issuer.Has(DNRCACID) {
+		return fmt.Errorf("%w: NOC issuer names neither an ICAC nor a root", ErrMalformed)
+	}
 	if c.Subject.Has(DNICACID) || c.Subject.Has(DNRCACID) {
 		return fmt.Errorf("%w: NOC subject must not carry an ICAC-ID or RCAC-ID", ErrMalformed)
 	}

@@ -140,7 +140,8 @@ type CommissionerControlConfig struct {
 	// Rand mints the passcode, discriminator and salt; nil is
 	// crypto/rand.
 	Rand io.Reader
-	// Clock is the clock of ApprovalValidity. Nil is [clock.System].
+	// Clock is the clock of ApprovalValidity, ApprovalTimeout and the
+	// CommissioningTimeout. Nil is [clock.System].
 	Clock clock.Clock
 	// Logger receives the server's log; nil discards it.
 	Logger *slog.Logger
@@ -355,7 +356,7 @@ func (c *CommissionerControl) approve(ctx context.Context, release context.Cance
 	defer release()
 	if c.cfg.ApprovalTimeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.cfg.ApprovalTimeout)
+		ctx, cancel = clock.WithTimeout(ctx, c.cfg.Clock, c.cfg.ApprovalTimeout)
 		defer cancel()
 	}
 	type decision struct {
@@ -529,7 +530,7 @@ func (c *CommissionerControl) commission(ctx context.Context, release context.Ca
 	defer c.wg.Done()
 	defer release()
 	defer c.reset()
-	ctx, cancel := context.WithTimeout(ctx, rc.CommissioningTimeout)
+	ctx, cancel := clock.WithTimeout(ctx, c.cfg.Clock, rc.CommissioningTimeout)
 	defer cancel()
 	if err := c.cfg.Commissioner.CommissionNode(ctx, rc); err != nil {
 		c.log.WarnContext(ctx, "matter.commissioner_control.commission_failed", slog.Uint64("request_id", rc.Request.RequestID), slog.Any("err", err),

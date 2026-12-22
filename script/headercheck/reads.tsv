@@ -561,13 +561,13 @@ cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521
 cluster/core/general_diagnostics_test.go	4ec2996e2013	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	-
 cluster/core/gkm_request_helper_test.go	f28f7df5cd6e	own	-	-	whole	-
 cluster/core/gkm_stale_groups_test.go	c0df90e027a8	own	-	-	whole	-
-cluster/core/group_key_management.go	865c3597e705	mirrors behaviour	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	whole	-
+cluster/core/group_key_management.go	461841287078	mirrors behaviour	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	passages	-
 cluster/core/group_key_management_test.go	d252d0fb1899	mirrors behaviour	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	passages	-
 cluster/core/group_key_management_write_lock_internal_test.go	8f41d8f76428	own	-	-	whole	-
 cluster/core/groupcast.go	fd35dc6a0f19	mirrors behaviour	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	whole	-
 cluster/core/groups.go	f3257213c58f	mirrors behaviour	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	whole	-
 cluster/core/helpers_c5b_test.go	7375d308db69	own	-	-	whole	-
-cluster/core/icd_management.go	47b141844403	parallel structure	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	whole	-
+cluster/core/icd_management.go	43eec30583b4	parallel structure	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	passages	-
 cluster/core/icd_management_internal_test.go	66920cee76e6	own	-	-	whole	-
 cluster/core/identify.go	f8ad74b88bab	mirrors behaviour	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	whole	-
 cluster/core/identify_countdown_parity_matterjs_test.go	92a1d5c0ddfe	ported test	matter.js	packages/node/test/behaviors/identify/IdentifyServerTest.ts	passages	-
@@ -642,7 +642,7 @@ cluster/core/time_synchronization_test.go	1589a078e3e4	own	-	-	whole	-
 cluster/core/unit_localization.go	ff7ac3dcd289	mirrors behaviour	matter.js	packages/node/src/behaviors/unit-localization/UnitLocalizationServer.ts	whole	-
 cluster/core/user_label.go	a7c4b7743ac6	mirrors behaviour	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	whole	-
 cluster/core/utf8.go	48d30ba06e1d	mirrors behaviour	matter.js	packages/general/src/util/Bytes.ts	whole	-
-cluster/core/vid_verification.go	9269bb4c509f	mirrors behaviour	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	whole	-
+cluster/core/vid_verification.go	46ed91a61476	mirrors behaviour	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	passages	-
 cluster/core/wifi_network_diagnostics.go	873064067edf	mirrors behaviour	connectedhomeip	src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp	whole	-
 cluster/core/write_verdict_serialised_test.go	c3a48365c8b6	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
 cluster/cover/windowcovering_appclim_test.go	f120c8601084	own	-	-	whole	-
@@ -1048,11 +1048,11 @@ controller/ble/scanner.go	1c72024c7474	parallel structure	matter.js	packages/pro
 controller/ble/seam.go	910027036262	own	-	-	whole	-
 controller/ble/transport.go	d06ad27b4d26	own	-	-	whole	-
 controller/ble_test.go	cdcbf76de0b4	own	-	-	whole	-
-controller/ca/ca.go	35a258929855	mirrors behaviour	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	whole	-
+controller/ca/ca.go	b038f0a6cdb5	mirrors behaviour	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	passages	-
 controller/ca/cats_parity_matterjs_test.go	41f16db4d2f8	mirrors behaviour	matter.js	packages/types/src/datatype/CaseAuthenticatedTag.ts	whole	-
 controller/ca/crypto_parity_matterjs_test.go	55b7f910ce14	ported test	matter.js	packages/general/test/crypto/StandardCryptoTest.ts	passages	-
 controller/ca/doc.go	0e6aebf7a471	own	-	-	whole	-
-controller/ca/encode.go	84a3e5269218	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	whole	-
+controller/ca/encode.go	3746cef8e85f	mirrors behaviour	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	passages	-
 controller/ca/keyfile/keyfile.go	048b32b23d8b	own	-	-	whole	-
 controller/ca/keyfile/keyfile_test.go	4d5623bcbf57	own	-	-	whole	-
 controller/ca/persist.go	011e0cfa5d8b	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	whole	-
@@ -1649,7 +1649,7 @@ groups/store_lock_test.go	64eeb9134a78	own	-	-	whole	-
 icd/backoff.go	e1cdbc9f545a	parallel structure	matter.js	packages/protocol/src/icd/IcdCheckInBackOff.ts	whole	-
 icd/checkin/checkin.go	b650603a3930	parallel structure	matter.js	packages/protocol/src/icd/CheckInMessage.ts	whole	-
 icd/checkin/fuzz_checkin_test.go	babb84ecf13a	own	-	-	whole	-
-icd/counter.go	e670ec4fab01	parallel structure	matter.js	packages/protocol/src/icd/IcdCounter.ts	whole	-
+icd/counter.go	c4e8d3428f69	parallel structure	matter.js	packages/protocol/src/icd/IcdCounter.ts	passages	-
 icd/doc.go	0e84aef20e1e	mirrors behaviour	matter.js	packages/protocol/src/icd/index.ts	whole	-
 icd/mode.go	b1cda5fbabf1	parallel structure	matter.js	packages/node/src/behaviors/icd-management/IcdMode.ts	whole	-
 icd/peer_schedule.go	23783ba40e56	parallel structure	matter.js	packages/protocol/src/icd/IcdPeerSchedule.ts	whole	-
@@ -2195,22 +2195,23 @@ secure/doc.go	6d62f75d2f0c	own	-	-	whole	-
 secure/mattercert/certificates_der_parity_matterjs_test.go	b22a8aba25d7	ported test	matter.js	packages/protocol/test/certificate/CertificatesTest.ts	passages	-
 secure/mattercert/crypto_parity_matterjs_test.go	3757023e8109	ported test	matter.js	packages/general/test/crypto/EcdsaSignatureTest.ts	passages	-
 secure/mattercert/csr.go	b02dd04e31d6	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
-secure/mattercert/decode.go	78d93dd736e9	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	whole	-
+secure/mattercert/decode.go	57715d92b251	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	passages	-
 secure/mattercert/decode_field_shape_test.go	e1ccb8100b7d	mirrors behaviour	matter.js	packages/types/src/tlv/TlvArray.ts	passages	-
-secure/mattercert/der.go	cd9cc6484f78	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	whole	-
+secure/mattercert/der.go	34ec30e2a03d	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	-
 secure/mattercert/der_codec_parity_matterjs_test.go	56f4fbcfcc08	ported test	matter.js	packages/general/test/codec/DerCodecTest.ts	passages	-
 secure/mattercert/der_edges_test.go	a6c6074d8ba0	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	passages	-
+secure/mattercert/dn.go	ff7460a2295b	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
 secure/mattercert/dn_rules_pin_db021da0_test.go	88199852ce3d	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
 secure/mattercert/dn_standard_test.go	f50199b934c2	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
 secure/mattercert/doc.go	d9656e438d97	own	-	-	whole	-
-secure/mattercert/encode.go	cdae5c73b98e	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	whole	-
+secure/mattercert/encode.go	be3d7fc85af9	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	passages	-
 secure/mattercert/serial.go	ba22deac873e	mirrors behaviour	connectedhomeip	src/credentials/CHIPCertToX509.cpp	whole	-
-secure/mattercert/tbs_der.go	7f2157098445	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	whole	-
+secure/mattercert/tbs_der.go	a0cff349781d	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	passages	-
 secure/mattercert/tbs_der_parity_matterjs_test.go	e9654cf9063b	ported test	matter.js	packages/protocol/test/certificate/TestCertificates.ts	passages	-
-secure/mattercert/verify.go	ee9c95615625	mirrors behaviour	connectedhomeip	src/credentials/CHIPCert.cpp	whole	-
+secure/mattercert/verify.go	2ffcd1c00ea3	mirrors behaviour	connectedhomeip	src/credentials/CHIPCert.cpp	passages	-
 secure/mattercert/verify_fabric_binding_test.go	bec01526721c	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 secure/mattercert/verify_test.go	fe4fa01cf6c0	ported test	matter.js	packages/protocol/test/certificate/DeviceAttestationValidatorTest.ts	passages	-
-secure/mattercert/vvsc.go	5ad91ec7bc96	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts	whole	-
+secure/mattercert/vvsc.go	1057f9ec2f32	mirrors behaviour	matter.js	packages/protocol/src/certificate/kinds/Vvsc.ts	passages	-
 secure/operational/doc.go	4044ec06eae7	own	-	-	whole	-
 secure/operational/manager.go	7bb12ac680c1	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceAdvertiser.ts	whole	-
 secure/operational/manager_exhaustion_test.go	fe6d75423511	mirrors behaviour	matter.js	packages/protocol/src/session/SessionManager.ts	passages	-

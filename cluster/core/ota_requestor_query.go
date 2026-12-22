@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -38,13 +39,13 @@ import (
 // does: #handleUpdatedDefaultOtaProviders tests for its absence (:365),
 // #scheduleUpdateQuery for running (:496).
 type queryTimer struct {
-	stop    func() bool
+	timer   clock.Timer
 	running bool
 }
 
 func (r *OTASoftwareUpdateRequestor) stopTimerLocked() {
 	if r.timer != nil && r.timer.running {
-		r.timer.stop()
+		r.timer.timer.Stop()
 		r.timer.running = false
 	}
 }
@@ -85,7 +86,7 @@ func (r *OTASoftwareUpdateRequestor) scheduleUpdateQuery(delay *time.Duration, r
 	}
 	r.logger.Info("matter.ota.query_scheduled", slog.Duration("in", d), slog.String("reason", reason.String()))
 	t := &queryTimer{running: true}
-	t.stop = r.clock.AfterFunc(d, func() {
+	t.timer = r.clock.AfterFunc(d, func() {
 		r.mu.Lock()
 		current := r.timer == t && t.running
 		if current {
@@ -370,12 +371,12 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 // cancellable internal.updateDelayPromise, :816-821, :1351).
 func (r *OTASoftwareUpdateRequestor) sleep(ctx context.Context, d time.Duration) error {
 	done := make(chan struct{})
-	stop := r.clock.AfterFunc(d, func() { close(done) })
+	t := r.clock.AfterFunc(d, func() { close(done) })
 	select {
 	case <-done:
 		return nil
 	case <-ctx.Done():
-		stop()
+		t.Stop()
 		return ctx.Err()
 	}
 }
@@ -648,20 +649,20 @@ func (e *otaFetchRejected) Unwrap() error { return e.cause }
 // otaIdleTimer fires when it is not re-armed within d. One goroutine, the
 // download's, arms and halts it.
 type otaIdleTimer struct {
-	clock otaClock
+	clock clock.Clock
 	d     time.Duration
 	fire  func()
-	stop  func() bool
+	timer clock.Timer
 }
 
 func (t *otaIdleTimer) arm() {
 	t.halt()
-	t.stop = t.clock.AfterFunc(t.d, t.fire)
+	t.timer = t.clock.AfterFunc(t.d, t.fire)
 }
 
 func (t *otaIdleTimer) halt() {
-	if t.stop != nil {
-		t.stop()
+	if t.timer != nil {
+		t.timer.Stop()
 	}
 }
 
@@ -894,7 +895,7 @@ func (r *OTASoftwareUpdateRequestor) bdxAttempt(ctx context.Context, sess OtaPro
 		return 0, err
 	}
 	defer func() { _ = ex.Close() }()
-	res, err := bdx.Receive(ctx, bdx.NewMessenger(ex, 0), bdx.ReceiveOptions{
+	res, err := bdx.Receive(ctx, bdx.NewMessenger(ex, r.clock, 0), bdx.ReceiveOptions{
 		TransferFileDesignator: fd,
 		Sink:                   bdx.NewFileSink(r.downloadPath()),
 		PreferredDriverModes:   []bdx.DriverMode{bdx.ReceiverDrive},
