@@ -57,8 +57,8 @@ type Extra struct {
 	// SerialNumberNumeric is set.
 	SerialNumber        string
 	SerialNumberNumeric bool
-	// PBKDFIterations (tag 0x01) and PBKDFSalt (tag 0x02) are present
-	// together or not at all; 0 / nil is absent.
+	// PBKDFIterations is tag 0x01 and PBKDFSalt tag 0x02; 0 and nil are
+	// absent. One without the other is refused.
 	PBKDFIterations uint32
 	PBKDFSalt       []byte
 	// NumberOfDevices is tag 0x03; 0 is absent.
@@ -95,19 +95,20 @@ type ManualPayload struct {
 // and its list :160-162 (INVALID_PASSCODES); it is [IsValidSetupPIN].
 func IsValidPasscode(passcode uint32) bool { return IsValidSetupPIN(passcode) }
 
-// assertValidPayloadIdentity rejects a vendor/product pair an onboarding
-// payload may not carry. Mirrors matter.js
-// packages/types/src/schema/PairingCodeSchema.ts:217-230
-// (assertValidPayloadIdentity); 0 is "unspecified" (:188-200).
+// assertValidPayloadIdentity refuses a vendor id above the test vendors'
+// (0xFFF4), a product id of more than 16 bits, and a vendor id without a
+// product id. 0 is "not given" for both.
+// Mirrors matter.js packages/types/src/schema/PairingCodeSchema.ts:217-230
+// (assertValidPayloadIdentity; PairingCodeSchema.ts:188-200 for the 0).
 func assertValidPayloadIdentity(vendorID, productID uint32) error {
 	if vendorID != 0 && vendorID > maxVendorID {
-		return invalid("Invalid vendor ID %d in onboarding payload", vendorID)
+		return invalid("%d is not a vendor id a payload can carry", vendorID)
 	}
 	if productID > 0xFFFF {
-		return invalid("Invalid product ID %d in onboarding payload", productID)
+		return invalid("%d is not a product id a payload can carry", productID)
 	}
 	if productID == 0 && vendorID != 0 {
-		return invalid("An onboarding payload naming vendor ID %d must name a product too", vendorID)
+		return invalid("the payload has vendor id %d and no product id", vendorID)
 	}
 	return nil
 }
@@ -135,7 +136,7 @@ func DecodeQRCode(s string) (Payload, error) {
 // [DecodeExtra] when it decodes and kept as raw bytes otherwise.
 func DecodeQRCodes(s string) ([]Payload, error) {
 	if !strings.HasPrefix(s, qrPrefix) {
-		return nil, invalid("The pairing code should start with MT:")
+		return nil, invalid("a QR code begins with MT:, this one does not")
 	}
 	parts := strings.Split(s[len(qrPrefix):], "*")
 	out := make([]Payload, 0, len(parts))
@@ -230,7 +231,7 @@ func base38Decode(s string) ([]byte, error) {
 			v = v*38 + uint32(c) //nolint:gosec // G115: an index of the 38-character alphabet
 		}
 		if v >= 1<<(8*bytes) {
-			return invalid("Base38 group at %d decodes to more than %d bytes", off, bytes)
+			return invalid("the base38 group at %d is too large for %d bytes", off, bytes)
 		}
 		for i := range bytes {
 			out = append(out, byte(v>>(8*i))) //nolint:gosec // G115: one byte of the group, truncation intended
@@ -284,11 +285,11 @@ func DecodeExtra(b []byte) (Extra, error) {
 			break
 		}
 		if el.Tag.Kind != tlv.TagKindContext {
-			return Extra{}, invalid("Onboarding payload top-level TLV elements must use context-specific tags")
+			return Extra{}, invalid("an element of the TLV data has no context tag")
 		}
 		tag := el.Tag.Number
 		if tag > 0x04 && tag < 0x80 {
-			return Extra{}, invalid("Reserved onboarding payload TLV tag 0x%02X: manufacturer-specific tags must use 0x80–0xFF", tag)
+			return Extra{}, invalid("tag 0x%02X of the TLV data is reserved, a manufacturer's are 0x80 to 0xFF", tag)
 		}
 		if el.IsContainer {
 			if err := skipRest(dec); err != nil {
@@ -310,7 +311,7 @@ func DecodeExtra(b []byte) (Extra, error) {
 		return Extra{}, invalid("TLV data: %d trailing bytes", dec.Remaining())
 	}
 	if (e.PBKDFIterations == 0) != (e.PBKDFSalt == nil) {
-		return Extra{}, invalid("PBKDF iteration count and salt must both be present or both absent")
+		return Extra{}, invalid("the TLV data has one of PBKDF iteration count and salt without the other")
 	}
 	return e, nil
 }
@@ -379,7 +380,8 @@ func skipRest(dec *tlv.Decoder) error {
 // validation (packages/types/src/schema/Schema.ts:18-25): the passcode (:429-431) and the
 // vendor/product identity (:457-459).
 func DecodeManualCode(s string) (ManualPayload, error) {
-	// :462 — "we SHALL be robust against other characters".
+	// Spaces and hyphens, which people type, and whatever else is no digit
+	// (PairingCodeSchema.ts:462).
 	var sb strings.Builder
 	for i := range len(s) {
 		if s[i] >= '0' && s[i] <= '9' {
@@ -391,11 +393,12 @@ func DecodeManualCode(s string) (ManualPayload, error) {
 		return ManualPayload{}, invalid("Invalid pairing code")
 	}
 	first := int(code[0] - '0')
-	// :466-469 — a first digit of 8 or 9 marks a future format.
+	// In version 1 the first digit is at most 7
+	// (PairingCodeSchema.ts:466-469).
 	if first >= 8 {
-		return ManualPayload{}, invalid("Unsupported onboarding payload version (first digit %c)", code[0])
+		return ManualPayload{}, invalid("the first digit, %c, is of a later format of the code", code[0])
 	}
-	// :470-472 — the Verhoeff check digit.
+	// PairingCodeSchema.ts:470-472 — the Verhoeff check digit.
 	check, err := verhoeffCheck(code[:len(code)-1])
 	if err != nil {
 		return ManualPayload{}, invalid("%v", err)
@@ -403,19 +406,19 @@ func DecodeManualCode(s string) (ManualPayload, error) {
 	if check != int(code[len(code)-1]-'0') {
 		return ManualPayload{}, invalid("Invalid checksum")
 	}
-	// :473-482 — VID_PID_PRESENT and the length state the same thing.
+	// PairingCodeSchema.ts:473-482 — VID_PID_PRESENT and the length state the same thing.
 	hasVP := first&(1<<2) != 0
 	if hasVP != (len(code) == 21) {
 		if len(code) == 21 {
-			return ManualPayload{}, invalid("A 21-digit manual pairing code must set VID_PID_PRESENT")
+			return ManualPayload{}, invalid("a code of 21 digits without VID_PID_PRESENT")
 		}
-		return ManualPayload{}, invalid("An 11-digit manual pairing code must not set VID_PID_PRESENT")
+		return ManualPayload{}, invalid("a code of 11 digits with VID_PID_PRESENT")
 	}
 	num := func(a, b int) uint32 {
 		v, _ := strconv.ParseUint(code[a:b], 10, 32) // digits only, at most 5
 		return uint32(v)
 	}
-	// :483-484.
+	// PairingCodeSchema.ts:483-484.
 	mp := ManualPayload{
 		ShortDiscriminator: uint8((first&0x03)<<2) | uint8((num(1, 6)>>14)&0x3),
 		Passcode:           (num(1, 6) & 0x3FFF) | num(6, 10)<<14,

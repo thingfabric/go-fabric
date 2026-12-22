@@ -95,7 +95,7 @@ func sigmaTLVDecoder(b []byte) *sigmaDecoder {
 // (R2-P6-wire-0101). Mirrors matter.js, which refuses another top-level
 // type (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151);
 // connectedhomeip does the same for TBE2 and TBE3
-// (src/protocols/secure_channel/CASESession.cpp:1754-1756, :2176-2177 at
+// (src/protocols/secure_channel/CASESession.cpp:1754-1756, src/protocols/secure_channel/CASESession.cpp:2176-2177 at
 // 043d5633).
 func (d *sigmaDecoder) openStruct() error {
 	el, err := d.dec.Next()

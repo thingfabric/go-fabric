@@ -45,7 +45,7 @@ const (
 )
 
 // Payload is the input to [QRCode]. Field bit-widths match Matter
-// §5.1.4.1.
+// §5.1.3.1.
 type Payload struct {
 	// Version is the onboarding payload format version. Matter 1.x
 	// defines exactly one (0); reserved 3 bits.
@@ -136,7 +136,7 @@ func qrCode(p Payload, check bool) (string, error) {
 
 // qrEncode packs a validated payload.
 func qrEncode(p Payload) (string, error) {
-	// Pack into a single 88-bit big.Int per §5.1.4.1, low-bit-first
+	// Pack into a single 88-bit big.Int per §5.1.3.1, low-bit-first
 	// allocation order (matches connectedhomeip's reference implementation
 	// `QRCodeSetupPayloadGenerator::payloadBase38Representation`).
 	bits := new(big.Int)
@@ -172,7 +172,7 @@ func qrEncode(p Payload) (string, error) {
 	}
 	code := qrPrefix + base38Encode(raw)
 	if len(code) > MaxQRCodeLength {
-		return "", fmt.Errorf("setup: encoded pairing code is too long: %d characters (max %d)", len(code), MaxQRCodeLength)
+		return "", fmt.Errorf("setup: the QR code has %d characters, at most %d are allowed", len(code), MaxQRCodeLength)
 	}
 	return code, nil
 }
@@ -286,9 +286,8 @@ func manualCode(discriminator uint16, passcode uint32, vendorProduct *[2]uint16,
 	return tenDigits + string(rune('0'+check)), nil //nolint:gosec // G115: see above.
 }
 
-// verhoeffTable_d, verhoeffTable_p, verhoeffTable_inv are the permutation,
-// dihedral-multiplication, and inverse tables of the Verhoeff scheme
-// (Wikipedia: Verhoeff algorithm).
+// The tables of the Verhoeff scheme: D is the multiplication of the dihedral
+// group D5, P the permutation by position, Inv the inverse in D5.
 var (
 	verhoeffTableD = [10][10]int{
 		{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},

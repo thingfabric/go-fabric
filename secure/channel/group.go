@@ -36,33 +36,22 @@ var ErrSourceNodeMismatch = errors.New("channel: group encode sender node id dif
 // `headerBytes.slice(0, 4)`).
 const privacyHeaderOffset = 4
 
-// EncryptGroup seals payload — the protocol header and the application
-// payload — under an operational group key and returns the packet header
-// bytes it authenticated and the ciphertext with its 16-byte MIC. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:298-326 at effbe2151) line
-// by line:
+// EncryptGroup seals payload, the protocol header and the application payload,
+// under an operational group key. It returns the packet header bytes and the
+// ciphertext with its 16-byte MIC. The header goes in as the caller built it,
+// with the group session id in it, and is not changed.
 //
-//   - :301-304 the header must name a destination group and a source node
-//     id ([ErrNotGroupHeader], [ErrSourceNodeMismatch]);
-//   - :306 headerBytes = MessageCodec.encodePacketHeader(packetHeader) —
-//     [message.Header.MarshalPacket], with its group constraint;
-//   - :307 securityFlags = headerBytes[3];
-//   - :310 nonce = Session.generateNonce(securityFlags, messageId,
-//     header.sourceNodeId) — the 13-byte nonce of Matter §4.8.1.1 with the
-//     header's source node id (below);
-//   - :311 ciphertext = crypto.encrypt(operationalGroupKey, payload,
-//     nonce, headerBytes) — AES-CCM, the unobfuscated header bytes as AAD.
-//
-// The header is the one the caller built (sessionId already the group
-// session id, GroupSession.ts:299); EncryptGroup does not change it.
-//
-// The nonce is built from header.SourceNodeID, the id receivers read back
-// and rebuild the nonce from. sourceNodeID names the sender's node id and
-// must agree with the header ([ErrSourceNodeMismatch]); a nonce from any
-// other id would seal a message no receiver can open. Mirrors matter.js
-// packages/protocol/src/session/GroupSession.ts:301-310 at effbe2151
-// ("Receivers derive the nonce from the header, so the header's source
-// node ID is the only one used").
+// It has to name a destination group and a source node id
+// ([ErrNotGroupHeader]). The header's bytes, as [message.Header.MarshalPacket]
+// writes them and before any obfuscation, are the associated data of the
+// AES-CCM. The 13-byte nonce (Matter §4.8.1.1) is of their fourth byte, the
+// security flags, the message counter, and the source node id. That id is
+// taken from the header, where a receiver takes it from as well, and
+// sourceNodeID, the sender's own, has to be the same
+// ([ErrSourceNodeMismatch]): with another one in the nonce nobody could open
+// the message.
+// Mirrors matter.js packages/protocol/src/session/GroupSession.ts:298-326 at
+// effbe2151 (GroupSession.encode).
 func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
 	if header.SessionType != message.SessionGroup || header.DestSize != message.DestGroup {
 		return nil, nil, ErrNotGroupHeader
@@ -87,23 +76,13 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 	return headerBytes, ciphertext, nil
 }
 
-// ObfuscateGroupHeader applies the privacy enhancement to a sealed group
-// message's header and returns the header as it goes on the wire. Mirrors
-// matter.js GroupSession.encode (GroupSession.ts:320-325 at effbe2151)
-// line by line:
-//
-//   - :320 mic = the last CRYPTO_AEAD_MIC_LENGTH_BYTES (16) of the
-//     ciphertext;
-//   - :321 privacyNonce = MessagePrivacy.buildNonce(header.sessionId, mic)
-//     — [PrivacyNonce], which [PrivacyKeystream] builds;
-//   - :322 region = headerBytes.slice(4);
-//   - :323 obfuscated = MessagePrivacy.obfuscate(fabric.crypto,
-//     privacyKey, region, privacyNonce) — obfuscate, over the receive
-//     path's keystream ([PrivacyKeystream]);
-//   - :324 the wire header is headerBytes[0:4] followed by the obfuscated
-//     region.
-//
-// The input slices are not modified.
+// ObfuscateGroupHeader hides a sealed group message's header behind the
+// privacy key and returns it as it goes on the wire. Its first four bytes stay
+// readable. The rest is XORed with the keystream of [PrivacyKeystream], the
+// one the receive path removes, whose nonce ([PrivacyNonce]) is of sessionID
+// and of the MIC, the last 16 bytes of ciphertext. headerBytes and ciphertext
+// are not modified. Mirrors matter.js GroupSession.ts:320-325 at effbe2151
+// (GroupSession.encode).
 func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, headerBytes, ciphertext []byte) ([]byte, error) {
 	if len(headerBytes) < privacyHeaderOffset {
 		return nil, fmt.Errorf("channel: group header is %d bytes", len(headerBytes))
@@ -121,17 +100,18 @@ func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, heade
 	return append(out, obfuscated...), nil
 }
 
-// PrivacyNonce builds the 13-byte privacy nonce: the session id
-// big-endian, then the last 11 bytes of the 16-byte MIC. Mirrors matter.js
-// MessagePrivacy.buildNonce (MessagePrivacy.ts:38-47), which refuses a MIC
-// of any other length (:40-42).
+// PrivacyNonce is unlike the nonce of the payload: it is made of what a
+// receiver can read before it has the header, the session id (2 bytes,
+// big-endian) and the end of the MIC (11 bytes). A MIC that is not 16 bytes
+// long is an error. Mirrors matter.js MessagePrivacy.buildNonce
+// (MessagePrivacy.ts:38-47 at effbe2151).
 func PrivacyNonce(sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	if len(mic) != privacyMICLength {
-		return nil, fmt.Errorf("%w: privacy nonce requires a %d-byte MIC, got %d", ErrPrivacyMICShort, privacyMICLength, len(mic))
+		return nil, fmt.Errorf("%w: want %d bytes for the privacy nonce, got %d", ErrPrivacyMICShort, privacyMICLength, len(mic))
 	}
 	nonce := make([]byte, 0, PrivacyNonceSize)
-	nonce = binary.BigEndian.AppendUint16(nonce, uint16(sessionID))           // :44
-	return append(nonce, mic[privacyMICLength-privacyNonceMICBytes:]...), nil // :45 NONCE_MIC_OFFSET = 16 - 11
+	nonce = binary.BigEndian.AppendUint16(nonce, uint16(sessionID))
+	return append(nonce, mic[privacyMICLength-privacyNonceMICBytes:]...), nil
 }
 
 // obfuscate XORs data with the privacy keystream of privacyKey, sessionID

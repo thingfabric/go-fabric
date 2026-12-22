@@ -50,13 +50,13 @@ func ValidateProduct(chain *Chain, vendorID datatype.VendorID, productID uint16)
 		return fmt.Errorf("attestation: PAI: %w", err)
 	}
 	if dacVID != nil && *dacVID != vendorID {
-		return fmt.Errorf("%w: DAC VendorID %#04x does not match product VendorID %#04x", ErrProductMismatch, *dacVID, vendorID)
+		return fmt.Errorf("%w: the DAC is for vendor %#04x, the product is of vendor %#04x", ErrProductMismatch, *dacVID, vendorID)
 	}
 	if dacPID != nil && *dacPID != productID {
-		return fmt.Errorf("%w: DAC ProductID %#04x does not match product ProductID %#04x", ErrProductMismatch, *dacPID, productID)
+		return fmt.Errorf("%w: the DAC is for product %#04x, the product is %#04x", ErrProductMismatch, *dacPID, productID)
 	}
 	if paiVID != nil && *paiVID != vendorID {
-		return fmt.Errorf("%w: PAI VendorID %#04x does not match product VendorID %#04x", ErrProductMismatch, *paiVID, vendorID)
+		return fmt.Errorf("%w: the PAI is for vendor %#04x, the product is of vendor %#04x", ErrProductMismatch, *paiVID, vendorID)
 	}
 	return nil
 }
@@ -73,13 +73,12 @@ func certificateIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, e
 	return attestids.FromRawName(c.RawSubject, true)
 }
 
-// productIDsOf reads a DN's vendor and product id as matter.js's DER parse
-// does with acceptMalformedVidPid: the rule of [attestids.FromName] with
-// acceptMalformed, where a malformed or repeated matter-oid-vid or
-// matter-oid-pid attribute is read as absent and a malformed commonName
-// fallback is still an error. controller/attestation reads the same rule
-// without acceptMalformedVidPid, where a malformed or repeated id is a
-// profile violation.
+// productIDsOf reads a DN's vendor and product id for the device's own
+// certificates, by the rule of [attestids.FromName] with acceptMalformed: an
+// id attribute that is malformed or there twice counts as missing, a malformed
+// commonName fallback is still an error. The commissioner's read of the same
+// DN is the strict one, a profile violation (controller/attestation). In
+// matter.js the two are acceptMalformedVidPid set and not set.
 func productIDsOf(name pkix.Name) (vid *datatype.VendorID, pid *uint16, err error) {
 	return attestids.FromName(name, true)
 }
