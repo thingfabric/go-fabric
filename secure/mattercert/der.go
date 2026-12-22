@@ -427,7 +427,7 @@ func derExtensions(ctx asn1.RawValue) (CertificateExtensions, error) {
 		valueIdx := 1
 		if len(parts) > 2 && parts[1].Tag == asn1.TagBoolean {
 			valueIdx = 2 // critical
-			// derBoolean (Certificate.ts:391-397, called at :460-462 at
+			// derBoolean (Certificate.ts:391-397, called at :460-463 at
 			// effbe2151): one content byte, whatever the extension.
 			if n := len(parts[1].Bytes); n != 1 {
 				return ext, fmt.Errorf("%w: critical flag of an extension is a BOOLEAN of %d bytes", ErrMalformed, n)

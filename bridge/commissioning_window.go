@@ -9,7 +9,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -52,6 +51,10 @@ type FailSafeChecker interface {
 // be goroutine-safe.
 type FailSafeExpirer interface {
 	ExpireFailSafeArmedOverPASE(ctx context.Context)
+	// ExpireFailSafeOfPASESession is ExpireFailSafeArmedOverPASE for the
+	// fail-safe the PASE session id armed; one another session armed stays,
+	// also when id has extended it since.
+	ExpireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID)
 	// ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE
 	// session the peer closed with CloseSession, with the rollback its
 	// timeout runs (matter.js FailsafeContext.ts:77-86 at db91886c); the
@@ -237,10 +240,11 @@ type CommissioningWindow struct {
 	// itself. Set by [Bridge.AttachCommissioningWindow].
 	sessionOwner func(ctx context.Context)
 	// lateSession, when non-nil, closes the PASE session that bridge
-	// established after sessionOwner ran, if it came from the window
-	// generation names or an earlier one, and reports whether there was
-	// one. RevokeWindow calls it once the window is closed.
-	lateSession func(ctx context.Context, generation uint64) bool
+	// established last, if it came from the window generation names — or,
+	// with earlier, one before it — and ends the fail-safe it armed.
+	// RevokeWindow and the end of a failed open call it once the window is
+	// closed.
+	lateSession func(ctx context.Context, generation uint64, earlier bool)
 
 	// installVerifier, when non-nil, installs a window-lifetime PASE
 	// acceptor from a commissioner-supplied PAKE verifier on the Enhanced
@@ -312,7 +316,7 @@ func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 
 // setSessionOwner wires (or clears, when nil) the bridge's own close of
 // its PASE sessions; see the sessionOwner and lateSession fields.
-func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, generation uint64) bool) {
+func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, generation uint64, earlier bool)) {
 	w.mu.Lock()
 	w.sessionOwner, w.lateSession = closePASE, closeLate
 	w.mu.Unlock()
@@ -1063,16 +1067,15 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 		restore, err := install(generation, params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
 		if err != nil {
 			// The open's hooks are not run; its transition is given back
-			// once the revoke below returned (the deferred give-back).
-			// The window is useless without the acceptor — revoke to avoid a
+			// once the close below returned (the deferred give-back).
+			// The window is useless without the acceptor — close it to avoid a
 			// dangling open state, then surface the error to the cluster
-			// handler. No lock spans the open and this revoke: a PASE
+			// handler. No lock spans the open and this close: a PASE
 			// session established against the window meanwhile — the
 			// commissioner's fail-safe was checked before the open, outside
-			// w.mu — is closed by the revoke, as an administrator's
-			// RevokeCommissioning closes it; nobody gains a session the
+			// w.mu — goes with the window; nobody gains a session the
 			// failed open promised (review II, N-noc-5).
-			_ = w.revokeFailedOpen(ctx, generation)
+			w.closeFailedOpen(ctx, generation)
 			return fmt.Errorf("install PASE verifier: %w", err)
 		}
 		if !w.setRestoreOf(generation, restore) {
@@ -1125,24 +1128,52 @@ func (w *CommissioningWindow) expirePASEFailSafe(ctx context.Context) {
 	}
 }
 
-// revokeFailedOpen is revokeWindow for the window generation names, whose
-// open failed after it opened: it touches nothing once that window closed,
-// whoever's is open now.
-func (w *CommissioningWindow) revokeFailedOpen(ctx context.Context, generation uint64) error {
-	if current, open := w.windowGeneration(); !open || current != generation {
-		return nil
+// expireFailSafeOf ends the fail-safe the PASE session id armed, with its
+// rollback.
+func (w *CommissioningWindow) expireFailSafeOf(ctx context.Context, id datatype.SessionID) {
+	w.mu.RLock()
+	expirer := w.failSafeExpirer
+	w.mu.RUnlock()
+	if expirer != nil {
+		expirer.ExpireFailSafeOfPASESession(context.WithoutCancel(ctx), id)
 	}
-	return w.revoke(ctx, WindowClosedOpenFailed, func() bool { return w.generation == generation })
+}
+
+// closeFailedOpen ends the window generation names, whose open failed after
+// it opened: the window closes, then the PASE session established in it, if
+// any, and the fail-safe that session armed. Whether the window is still
+// open is decided in the lock hold that closes it, before anything else is
+// touched: once it closed, nothing is, whoever's window is open now, and a
+// session of a window opened after the close stays with its fail-safe.
+//
+// The host's [PaseSessionCloser] names no window. It runs only while no
+// other one was opened.
+func (w *CommissioningWindow) closeFailedOpen(ctx context.Context, generation uint64) {
+	w.mu.Lock()
+	if !w.open || w.generation != generation {
+		w.mu.Unlock()
+		return
+	}
+	hook, restore := w.closeLocked(WindowClosedOpenFailed)
+	late := w.lateSession
+	w.mu.Unlock()
+	// Deferred: a restore or hook that panics leaves no session either.
+	defer func() {
+		if late != nil {
+			late(ctx, generation, false)
+		}
+		w.mu.RLock()
+		closer, latest := w.paseSessionCloser, w.generation == generation
+		w.mu.RUnlock()
+		if closer != nil && latest {
+			_ = closer.ClosePaseSessions(context.WithoutCancel(ctx))
+		}
+	}()
+	runClose(hook, restore)
 }
 
 // revokeWindow is [CommissioningWindow.RevokeWindow] closing for reason.
 func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowCloseReason) error {
-	return w.revoke(ctx, reason, func() bool { return true })
-}
-
-// revoke is revokeWindow closing the window open then only if closes, asked
-// under w.mu, says so.
-func (w *CommissioningWindow) revoke(ctx context.Context, reason WindowCloseReason, closes func() bool) error {
 	// Matter §11.19.7.3 step 1: close any open PASE session before
 	// touching window state. Mirrors matter.js
 	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
@@ -1188,11 +1219,11 @@ func (w *CommissioningWindow) revoke(ctx context.Context, reason WindowCloseReas
 	w.mu.Lock()
 	generation, late := w.generation, w.lateSession
 	defer func() {
-		if late != nil && late(ctx, generation) {
-			w.expirePASEFailSafe(ctx)
+		if late != nil {
+			late(ctx, generation, true)
 		}
 	}()
-	if !w.open || !closes() {
+	if !w.open {
 		w.mu.Unlock()
 		// Idempotent — internal Bridge.RevokeWindow is callable from
 		// timer expiry, shutdown path, and the cluster wire handler.
@@ -1384,14 +1415,14 @@ func (o *CommissioningWindowOpener) OpenCommissioningWindow(ctx context.Context,
 		DiscoveryCaps: setup.DiscoveryOnIP,
 	})
 	if err != nil {
-		// Best-effort: revoke the window so the daemon doesn't dangle
-		// a half-open state. RevokeWindow itself fires the restore.
-		_ = o.window.revokeFailedOpen(ctx, generation)
+		// Best-effort: close the window so the daemon doesn't dangle
+		// a half-open state. The close itself fires the restore.
+		o.window.closeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	manual, err := setup.ManualCode(disc, pass)
 	if err != nil {
-		_ = o.window.revokeFailedOpen(ctx, generation)
+		o.window.closeFailedOpen(ctx, generation)
 		return OpenCommissioningWindowResult{}, err
 	}
 	return OpenCommissioningWindowResult{
@@ -1414,34 +1445,9 @@ func RandomDiscriminator() (uint16, error) {
 	return binary.BigEndian.Uint16(b[:]) & 0x0FFF, nil
 }
 
-// maxPasscodeDraws bounds the candidates of one [RandomPasscode]: about
-// three in four are valid, so running out means a broken random source.
-// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at effbe2151
-// (MAX_PASSCODE_GENERATION_ATTEMPTS).
-const maxPasscodeDraws = 100
-
-// RandomPasscode returns a passcode drawn uniformly from the valid ones
-// ([setup.IsValidPasscode]): 1..99999998 without the all-same-digit
-// values, 12345678 and 87654321. A candidate is 27 random bits, and one
-// that is not valid is drawn again, never reduced into the range: a
-// remainder would make the low values more likely. Mirrors matter.js
-// packages/protocol/src/session/pase/PaseClient.ts:55-67 at effbe2151
-// (generateRandomPasscode).
-func RandomPasscode() (uint32, error) { return drawPasscode(rand.Reader) }
-
-// drawPasscode is [RandomPasscode] on the random bytes of r.
-func drawPasscode(r io.Reader) (uint32, error) {
-	var b [4]byte
-	for range maxPasscodeDraws {
-		if _, err := io.ReadFull(r, b[:]); err != nil {
-			return 0, fmt.Errorf("rand passcode: %w", err)
-		}
-		if v := binary.BigEndian.Uint32(b[:]) & (1<<27 - 1); setup.IsValidPasscode(v) {
-			return v, nil
-		}
-	}
-	return 0, fmt.Errorf("bridge: random passcode: no valid one in %d draws", maxPasscodeDraws)
-}
+// RandomPasscode is [setup.RandomPasscode] on crypto/rand: every valid
+// passcode with the same probability.
+func RandomPasscode() (uint32, error) { return setup.RandomPasscode(rand.Reader) }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
 // longest salt Matter §3.10.1.5 admits (16 to 32 bytes). Mirrors matter.js

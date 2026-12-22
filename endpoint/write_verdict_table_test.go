@@ -511,6 +511,11 @@ func (m *memACL) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*memACL) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 // memGroupKeys holds a GroupKeyMap in memory; it keeps no key sets.
 type memGroupKeys struct {
 	mu   sync.Mutex

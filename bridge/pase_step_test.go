@@ -5,9 +5,11 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -163,4 +165,177 @@ func TestLateSessionGoesWithItsWindow(t *testing.T) {
 			})
 		})
 	}
+}
+
+// laterWindow is a bridge whose windows are paired one after the other: the
+// pairing of the window opened last completes with session id, its fail-safe
+// armed.
+type laterWindow struct {
+	*attemptRig
+	reg openSessions
+}
+
+func newLaterWindow(t *testing.T) *laterWindow {
+	t.Helper()
+	r := &laterWindow{newAttemptRig(t, newStartedBridge(t)), openSessions{newSessionListingRegistry()}}
+	r.b.AttachSessionRegistry(r.reg)
+	t.Cleanup(func() { r.fs.ExpireFailSafeArmedOverPASE(context.Background()) })
+	return r
+}
+
+// step is the handler of a pairing that establishes id.
+func (r *laterWindow) step(id datatype.SessionID) *lastStep {
+	return &lastStep{id: id, establish: func() error {
+		r.reg.open(id)
+		return r.fs.ArmOnPaseSession(context.Background(), id)
+	}}
+}
+
+// pake3 delivers the last message of the pairing on exchange.
+func (r *laterWindow) pake3(t *testing.T, exchange datatype.ExchangeID) {
+	t.Helper()
+	if err := r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, exchange, false, 0), nil); err != nil {
+		t.Errorf("Pake3: %v", err)
+	}
+}
+
+// pair opens an administrator's window and completes its pairing.
+func (r *laterWindow) pair(t *testing.T, id datatype.SessionID, exchange datatype.ExchangeID) {
+	t.Helper()
+	openAdmin(t, r.w)
+	r.b.attachSharedPaseHandler(r.step(id))
+	beginPase(t, r.b, scKey(exchange))
+	r.pake3(t, exchange)
+}
+
+// wantPaired checks that the session id alone is open, with its fail-safe
+// and the window open.
+func (r *laterWindow) wantPaired(t *testing.T, id datatype.SessionID) {
+	t.Helper()
+	open := r.reg.Sessions()
+	if len(open) != 1 || open[0].SessionID != id || !r.gc.FailSafeArmed() || !r.w.isOpen() {
+		t.Errorf("sessions %v, fail-safe %v, window %v; want session %#x with its fail-safe in an open window",
+			open, r.gc.FailSafeArmed(), r.w.isOpen(), id)
+	}
+}
+
+// failingInstaller fails the install of a window's verifier.
+type failingInstaller struct{ then func() }
+
+func (f failingInstaller) InstallVerifier([]byte, uint32, []byte) (restore func(), err error) {
+	if f.then != nil {
+		f.then()
+	}
+	return nil, errors.New("malformed verifier")
+}
+
+// failOpen opens an administrator's window whose verifier does not install.
+func (r *laterWindow) failOpen(t *testing.T) {
+	t.Helper()
+	if err := r.w.OpenWindow(context.Background(), core.OpenWindowParams{
+		CommissioningTimeoutSeconds: 180, Discriminator: 0xABC, PAKEPasscodeVerifier: []byte{1},
+	}); err == nil {
+		t.Error("a window whose verifier does not install opened")
+	}
+}
+
+// TestFailedOpenLeavesTheNextWindowsSession: an administrator's open fails
+// after its window opened. Another administrator revokes that window, opens
+// its own and its commissioner completes a pairing, all of it before the
+// failed open first asks for a session to close: that pairing keeps its
+// session and its fail-safe.
+func TestFailedOpenLeavesTheNextWindowsSession(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		var others int
+		other := func() {
+			others++
+			if others > 1 {
+				return
+			}
+			if err := r.w.RevokeWindow(t.Context()); err != nil {
+				t.Error(err)
+			}
+			r.pair(t, 0x22, 2)
+		}
+		r.w.setSessionOwner(func(ctx context.Context) {
+			other()
+			r.b.closePASESessionsOnRevoke(ctx)
+		}, func(ctx context.Context, generation uint64, earlier bool) {
+			other()
+			r.b.closePASESessionOfWindow(ctx, generation, earlier)
+		})
+		r.w.SetPaseVerifierInstaller(failingInstaller{})
+		r.failOpen(t)
+		if others == 0 {
+			t.Fatal("the failed open asked for no session")
+		}
+		r.wantPaired(t, 0x22)
+	})
+}
+
+// TestFailedOpenEndsItsOwnPairing: a pairing completed in the window before
+// its open failed goes with it, and its fail-safe.
+func TestFailedOpenEndsItsOwnPairing(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
+			r.b.attachSharedPaseHandler(r.step(0x11))
+			beginPase(t, r.b, scKey(1))
+			r.pake3(t, 1)
+		}})
+		r.failOpen(t)
+		if st := r.w.Snapshot(); len(r.reg.Sessions()) != 0 || r.gc.FailSafeArmed() || st.Open || st.CloseReason != WindowClosedOpenFailed {
+			t.Errorf("sessions %v, fail-safe %v, window %+v; want nothing left of the failed open", r.reg.Sessions(), r.gc.FailSafeArmed(), st)
+		}
+	})
+}
+
+// TestFailedOpenBesideTheNextWindow is TestFailedOpenLeavesTheNextWindowsSession
+// in whatever order the scheduler gives the two.
+func TestFailedOpenBesideTheNextWindow(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		done := make(chan struct{})
+		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
+			go func() {
+				defer close(done)
+				if err := r.w.RevokeWindow(context.Background()); err != nil {
+					t.Error(err)
+				}
+				r.pair(t, 0x22, 2)
+			}()
+		}})
+		r.failOpen(t)
+		<-done
+		r.wantPaired(t, 0x22)
+	})
+}
+
+// TestAbortedStepLeavesTheNextWindowsFailSafe: the window of a pairing
+// closes while its Pake3 is handled, and the next window's pairing
+// completes before that handler establishes its session. The late session
+// goes; the fail-safe the other pairing armed stays with its session.
+func TestAbortedStepLeavesTheNextWindowsFailSafe(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		openAdmin(t, r.w)
+		late := r.step(0x11)
+		late.before = func() {
+			r.w.CloseFor(WindowClosedTimeout)
+			r.b.AttachPaseHandlerProvider(nil)
+			r.pair(t, 0x22, 2)
+		}
+		r.b.attachSharedPaseHandler(late)
+		beginPase(t, r.b, scKey(1))
+		r.pake3(t, 1)
+		if !late.established {
+			t.Fatal("the late pairing established no session")
+		}
+		r.wantPaired(t, 0x22)
+	})
 }

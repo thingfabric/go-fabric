@@ -56,6 +56,11 @@ func (f *aclStoreFake) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ [
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*aclStoreFake) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}, {FabricIndex: 2}}, nil
+}
+
 // accessControlACLPath is the AccessControl.ACL attribute (endpoint 0,
 // cluster 0x001F, attribute 0x0000) — the fabric-sensitive path
 // readAuthorizedResults exists to protect (Matter §9.10.5.3: ACL/Extension

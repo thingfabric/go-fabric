@@ -34,6 +34,11 @@ func (f *fakeACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ [
 	return f.replaceACLErr
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*fakeACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}, {FabricIndex: 2}, {FabricIndex: 3}}, nil
+}
+
 // seededACLStore is a richer ACLStoreFacade that returns a configurable
 // snapshot from ListACL so the event-emitter tests can exercise the
 // Added / Removed / Changed classification logic.
@@ -48,6 +53,11 @@ func (s *seededACLStore) ListACL(_ context.Context, _ datatype.FabricIndex) ([]m
 
 func (s *seededACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return s.replaceACLErr
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*seededACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 // minimalACLEntry returns a well-formed store.ACLEntry for use in tests.
@@ -626,6 +636,11 @@ func (c *captureACLStore) ReplaceACL(_ context.Context, fabricIndex datatype.Fab
 	return nil
 }
 
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*captureACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}, {FabricIndex: 4}}, nil
+}
+
 // TestAccessControl_ACLWrite_FabricFromContext pins that
 // AccessControl.MatterWrite resolves the target fabric from the IM
 // context stamped by bridge/receive.go from the inbound CASE session —
@@ -721,6 +736,11 @@ func (s *aclStoreWithEntries) ListACL(_ context.Context, _ datatype.FabricIndex)
 
 func (s *aclStoreWithEntries) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*aclStoreWithEntries) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 // listingACLStore is aclStoreWithEntries that can enumerate its fabrics,
@@ -965,6 +985,11 @@ type recordingACLStore struct {
 func (r *recordingACLStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	r.replaced++
 	return nil
+}
+
+// ListFabrics satisfies core.ACLStoreFacade.
+func (*recordingACLStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
 // TestAccessControl_MatterWrite_NoAccessingFabricIsUnsupportedAccess pins

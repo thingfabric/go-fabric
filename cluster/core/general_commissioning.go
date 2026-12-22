@@ -83,6 +83,10 @@ type GeneralCommissioning struct {
 	// fail-safe ends. RevokeCommissioning expires only such a fail-safe
 	// ([FailSafeControl.ExpireFailSafeArmedOverPASE]).
 	failSafeOverPASE bool
+	// failSafePASESession is the PASE session whose arm started the
+	// fail-safe context, 0 when that arm named none; read only while
+	// failSafeOverPASE is set. Set by the fresh arm only.
+	failSafePASESession datatype.SessionID
 	// closed: Close ran; no watcher expires the fail-safe from here on.
 	closed bool
 	// failSafeWatch is the expiry watcher of the armed window, nil when
@@ -784,6 +788,9 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	extending := g.failSafeArmed
 	g.failSafeFabricAdded = g.failSafeFabricAdded && extending
 	g.failSafeOverPASE = extending && g.failSafeOverPASE || !extending && (sessFabric == 0 || contract.SubjectOf(ctx).IsPASE())
+	if !extending {
+		g.failSafePASESession = InvokeSessionIDFromContext(ctx)
+	}
 	g.failSafeArmed = true
 	g.failSafeExpiresAt = now.Add(time.Duration(req.ExpiryLengthSeconds) * time.Second)
 	// The cumulative limit is a timer of its own that expires the fail-safe,
@@ -1398,6 +1405,7 @@ func (g *GeneralCommissioning) armFailSafeFor(ctx context.Context, seconds uint3
 	g.failSafeFabricAdded = g.failSafeFabricAdded && !fresh
 	if fresh {
 		g.failSafeOverPASE = fabricIndex == 0
+		g.failSafePASESession = paseSession
 	}
 	now := g.clock.Now()
 	// An arm from the disarmed state — the PASE auto-arm included — starts
@@ -1483,6 +1491,20 @@ func (g *GeneralCommissioning) expireFailSafe(ctx context.Context) {
 func (g *GeneralCommissioning) expireFailSafeArmedOverPASE(ctx context.Context) {
 	g.mu.Lock()
 	if !g.failSafeArmed || !g.failSafeOverPASE {
+		g.mu.Unlock()
+		return
+	}
+	g.expireNowLocked(ctx, pairsignal.FailSafeRevoked)
+}
+
+// expireFailSafeOfPASESession is
+// [GeneralCommissioning.expireFailSafeArmedOverPASE] for the fail-safe
+// whose context the PASE session id started. The bridge calls it for a
+// session it closes because its window went: a pairing of the next window
+// can have armed its own by then.
+func (g *GeneralCommissioning) expireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID) {
+	g.mu.Lock()
+	if !g.failSafeArmed || !g.failSafeOverPASE || id == 0 || g.failSafePASESession != id {
 		g.mu.Unlock()
 		return
 	}

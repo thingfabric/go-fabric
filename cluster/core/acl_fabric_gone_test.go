@@ -115,28 +115,6 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	}
 }
 
-// With a store that cannot list fabrics, an unfiltered read of Extension
-// still covers every fabric the server holds an entry of (review II,
-// N4-w3core-1).
-func TestACLUnfilteredExtensionReadWithoutAFabricListing(t *testing.T) {
-	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	for _, f := range []uint8{1, 2} {
-		if _, err := ac.MatterWrite(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: datatype.FabricIndex(f), FabricFiltered: true}), 0x0001, []acldef.AccessControlExtensionStruct{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	v, ok := ac.MatterRead(contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), 0x0001)
-	got, _ := v.([]acldef.AccessControlExtensionStruct)
-	if !ok || len(got) != 2 {
-		t.Errorf("unfiltered Extension read from fabric 1 = %+v, want both fabrics' entries", v)
-	}
-}
-
 // A fabric whose row is still pending — after AddNOC, before
 // CommissioningComplete — is held: the commissioner's Acl and Extension
 // writes inside the fail-safe are stored (review II, R2-P6-store-1010).
