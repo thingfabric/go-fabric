@@ -530,8 +530,8 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 }
 
 // validateStreams is chip's ValidateStreamParameters
-// (PushAVStreamTransportLogic.cpp:849-1061): the stream lists or the
-// deprecated ids, never both and one at least; the lists free of duplicate
+// (PushAVStreamTransportLogic.cpp:849-1061): the stream
+// lists or the deprecated ids, never both and one at least; the lists free of duplicate
 // names and ids and naming allocated streams; a null deprecated id selects
 // the usage's stream (INVALID_IN_STATE without one), an id must be allocated
 // (InvalidStream). It returns the options to store: the deprecated ids become
