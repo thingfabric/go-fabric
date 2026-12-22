@@ -14,6 +14,7 @@
 package fileheader
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -53,12 +54,12 @@ const (
 
 // claims are the sources' notices as a copyright line states them. The
 // years are those of the projects' own file headers: matter.js at the
-// schema pin, connectedhomeip at the harness commit (the ported files'
-// headers run from 2021 to 2026), matterjs-server at the commit
-// script/testparity pins.
+// schema pin, matterjs-server at the commit script/testparity pins. The
+// headers of connectedhomeip differ by file, so its years are those of the
+// files the row in [CHIPFile] names; %s stands for them.
 var claims = [SourceCount]string{
 	MatterJS:       matterJSClaim,
-	CHIP:           "connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0",
+	CHIP:           "connectedhomeip, Copyright %sProject CHIP Authors, Apache-2.0",
 	MatterJSServer: "matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0",
 }
 
@@ -102,8 +103,9 @@ func (s Sources) List() []Source {
 }
 
 // Line is the copyright line, without a comment leader, of a file with
-// portions of s.
-func Line(s Sources) string {
+// portions of s. chipYears are the years of its connectedhomeip sources, ""
+// when their headers state none.
+func Line(s Sources, chipYears string) string {
 	list := s.List()
 	if len(list) == 0 {
 		return Copyright
@@ -111,6 +113,12 @@ func Line(s Sources) string {
 	notices := make([]string, len(list))
 	for i, src := range list {
 		notices[i] = claims[src]
+		if src == CHIP {
+			if chipYears != "" {
+				chipYears += " "
+			}
+			notices[i] = fmt.Sprintf(claims[src], chipYears)
+		}
 	}
 	return Copyright + portions + strings.Join(notices, "; from ") + "."
 }

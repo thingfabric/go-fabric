@@ -126,7 +126,12 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 			continue
 		}
 		perSource[sourceNames(v.Sources())]++
-		if setHead(sources[name], tree.Want(name)) {
+		want, err := tree.Want(name)
+		if err != nil {
+			fmt.Fprintf(w, "%s: %v\n", name, err)
+			continue
+		}
+		if setHead(sources[name], want) {
 			if err := write(name, sources[name]); err != nil {
 				return err
 			}
@@ -139,19 +144,8 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 			}
 		}
 	}
-	redundant := tree.Redundant()
-	for _, r := range redundant {
-		fmt.Fprintf(w, "carried.tsv: %s (%s) is redundant\n", r.Path, r.Source)
-	}
-	if len(redundant) > 0 && !dry {
-		name := filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile))
-		l, err := fileheader.ReadList(name)
-		if err != nil {
-			return err
-		}
-		if err := writeFile(name, l.Without(redundant)); err != nil {
-			return err
-		}
+	if err := dropRedundant(w, root, tree, dry); err != nil {
+		return err
 	}
 	fmt.Fprintf(w, "%d files with a header, %d of them generated (left to their generators), %d rewritten, documentation included\n",
 		len(names), generated, changed)
@@ -170,6 +164,23 @@ func runHeaders(w *bytes.Buffer, root string, dry bool) error {
 		fmt.Fprintf(w, "%d left for TestLicenseHeaderOnEveryGoFile: a generated file's line is its generator's, a file without a line needs one\n", len(wrong))
 	}
 	return nil
+}
+
+// dropRedundant removes the rows of the committed list another rule covers.
+func dropRedundant(w *bytes.Buffer, root string, tree *fileheader.Tree, dry bool) error {
+	redundant := tree.Redundant()
+	for _, r := range redundant {
+		fmt.Fprintf(w, "carried.tsv: %s (%s) is redundant\n", r.Path, r.Source)
+	}
+	if len(redundant) == 0 || dry {
+		return nil
+	}
+	name := filepath.Join(root, filepath.FromSlash(fileheader.CarriedFile))
+	l, err := fileheader.ReadList(name)
+	if err != nil {
+		return err
+	}
+	return writeFile(name, l.Without(redundant))
 }
 
 func sourceNames(s fileheader.Sources) string {

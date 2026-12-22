@@ -126,7 +126,8 @@ func (c *Coverage) Count(outcome string) {
 	if c.counts == nil {
 		c.counts = map[string]int{}
 	}
-	if c.counts[outcome]++; !slices.Contains(c.outcomes, outcome) {
+	c.counts[outcome]++
+	if !slices.Contains(c.outcomes, outcome) {
 		c.outcomes = append(c.outcomes, outcome)
 	}
 }
@@ -219,6 +220,11 @@ func CheckHeaders(root string) (*Coverage, []string, error) {
 	}
 	for _, r := range tree.Redundant() {
 		wrong = append(wrong, fmt.Sprintf("%s: the row of %s is redundant: the file says so itself, or is gone", CarriedFile, r.Path))
+	}
+	for _, name := range tree.chip.paths() {
+		if !tree.Has(name) || !tree.Verdict(name).Sources()[CHIP] {
+			wrong = append(wrong, fmt.Sprintf("%s: %s has no portions of connectedhomeip, or is gone", CHIPFile, name))
+		}
 	}
 	if p := cov.Problem(); p != "" {
 		wrong = append(wrong, p)

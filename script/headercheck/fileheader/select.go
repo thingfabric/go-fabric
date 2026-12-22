@@ -5,6 +5,7 @@ package fileheader
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -109,6 +110,7 @@ type Tree struct {
 	// serverTests are the base names in [ServerTests].
 	serverTests map[string]bool
 	carried     *List
+	chip        CHIPSources
 	files       map[string]*file
 	// packages are the port statements of the package comments, by
 	// directory.
@@ -137,6 +139,9 @@ func Read(root string, names []string) (*Tree, error) {
 		return nil, err
 	}
 	t := newTree(root, tests, carried)
+	if t.chip, err = ReadCHIPSources(root); err != nil {
+		return nil, err
+	}
 	for _, name := range names {
 		src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // G304: a file of the checkout
 		if err != nil {
@@ -242,16 +247,27 @@ func (t *Tree) Verdict(name string) Verdict {
 	return v
 }
 
-// Want is the copyright line, without a comment leader, name carries.
-func (t *Tree) Want(name string) string { return Line(t.Verdict(name).Sources()) }
+// Want is the copyright line, without a comment leader, name carries. It
+// is an error when the file has portions of connectedhomeip and [CHIPFile]
+// does not name their source files.
+func (t *Tree) Want(name string) (string, error) {
+	s := t.Verdict(name).Sources()
+	row, ok := t.chip[name]
+	if s[CHIP] && !ok {
+		return "", errors.New("has portions of connectedhomeip and no row in " + CHIPFile)
+	}
+	return Line(s, row.Years), nil
+}
 
 // Problem says what is wrong with the header of name, "" for nothing.
 func (t *Tree) Problem(name string) string {
 	f := t.files[name]
-	want := t.Want(name)
+	want, err := t.Want(name)
 	switch {
 	case f.unread != nil:
 		return "its comments cannot be read: " + f.unread.Error()
+	case err != nil:
+		return err.Error()
 	case f.header == "":
 		return "no copyright line; want " + want + ", or a row in " + UncheckedFile
 	case !f.spdx:

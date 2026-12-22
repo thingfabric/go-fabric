@@ -189,6 +189,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.ServerTests, `{"commit":"`+at+`","files":[{"path":"packages/ws-client/test/ATest.ts"}]}`)
 	put(fileheader.CarriedFile, "")
 	put(exemptFile, "")
+	put(fileheader.CHIPFile, "")
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\nMakefile\theader\ttest\n")
 	put(snapshotFile, `{"carriedRuns":{}}`)
 	return root, dirs, put
@@ -237,7 +238,7 @@ func TestOverlapEndToEnd(t *testing.T) {
 	put(fileheader.UncheckedFile, "*.json\toverlap\tdata\n*.tsv\toverlap\tdata\n*.xyz\toverlap\ttest\n")
 	check("a row for it", false)
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\tpackages/x/src/Gone.ts\n")
-	check("a listed source file that is not there", false, "matter.js has no packages/x/src/Gone.ts")
+	check("a listed source file that is not there, for no text", false, "matter.js has no packages/x/src/Gone.ts", "a/a.go carries no text of matter.js")
 
 	dirs[fileheader.CHIP] = filepath.Join(root, "missing")
 	if err := runOverlap(&bytes.Buffer{}, root, dirs, false); !errors.Is(err, errEnv) {
@@ -269,7 +270,7 @@ func TestHeaders(t *testing.T) {
 
 	var mjs fileheader.Sources
 	mjs[fileheader.MatterJS] = true
-	own, derived := fileheader.Copyright, fileheader.Line(mjs)
+	own, derived := fileheader.Copyright, fileheader.Line(mjs, "")
 	want := map[string]string{
 		"a/port.go": derived, "a/listed.go": derived, "a/x_gen.go": "Copyright (C) 2026 SukramJ.", "notes/n.md": "Copyright (C) 2026 SukramJ.",
 	}
@@ -301,6 +302,25 @@ func TestHeaders(t *testing.T) {
 	}
 	if len(l.Rows) != 1 || l.Rows[0].Path != "a/listed.go" {
 		t.Errorf("the list holds %v, want the row of a/listed.go", l.Rows)
+	}
+}
+
+// TestCheckCHIPYears: a year that is not the source header's and a source
+// file that is not there are findings.
+func TestCheckCHIPYears(t *testing.T) {
+	t.Parallel()
+	heads := map[string]string{"src/a.cpp": "// Copyright (c) 2025 Project CHIP Authors\n"}
+	for _, tc := range []struct {
+		row  fileheader.CHIPRow
+		want int
+	}{
+		{fileheader.CHIPRow{Years: "2025", Files: []string{"src/a.cpp"}}, 0},
+		{fileheader.CHIPRow{Years: "2021", Files: []string{"src/a.cpp"}}, 1},
+		{fileheader.CHIPRow{Years: "2025", Files: []string{"src/a.cpp", "src/gone.cpp"}}, 1},
+	} {
+		if got := checkCHIPYears(fileheader.CHIPSources{"a.go": tc.row}, heads); len(got) != tc.want {
+			t.Errorf("%v: findings %q, want %d", tc.row, got, tc.want)
+		}
 	}
 }
 

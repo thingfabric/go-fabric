@@ -434,9 +434,9 @@ const citecheckDriftRatchet = 362
 // effbe2151 when they moved into CheckFixedHeader.
 // 4902 with the OTA requestor's failed query: diagreport's citation of
 // matter.js's catch re-ranged at effbe2151 with the behaviour it explains.
-// 4899 with the provenance unit's port statements: three citations at
+// 4898 with the provenance unit's port statements: four citations at
 // db91886c became statements that name the source file without a line.
-const citecheckOffPinRatchet = 4899
+const citecheckOffPinRatchet = 4898
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

@@ -6,8 +6,6 @@ bridge/commissioning_window.go	matter.js	packages/protocol/src/protocol/DeviceCo
 bridge/handshake_retransmit_parity_matterjs_test.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
 bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts
 bridge/outbound_reliable_unsecured_bound_test.go	matter.js	packages/protocol/src/session/SessionIntervals.ts
-bridge/pase_close.go	matter.js	packages/protocol/src/common/FailsafeContext.ts
-bridge/pase_close_failsafe_expiry_test.go	matter.js	packages/protocol/src/common/FailsafeContext.ts
 bridge/receive.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts
 bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
 bridge/subscribe_report.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
@@ -26,7 +24,6 @@ cluster/camera/zone.go	matter.js	packages/node/src/behaviors/zone-management/Zon
 cluster/camera/zone_geometry.go	matter.js	packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts
 cluster/core/access_control.go	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts
 cluster/core/descriptor.go	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts
-cluster/core/general_diagnostics.go	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts
 cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts
 cluster/core/icd_management_test.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts
 cluster/core/identify.go	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts
@@ -58,10 +55,8 @@ controller/software_updates.go	matter.js	packages/node/src/behavior/system/softw
 controller/softwareupdate/images.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts
 controller/softwareupdate/types.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
 device/base.go	matter.js	packages/model/src/logic/device-types/ModelLookups.ts
-device/device_test.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts
 endpoint/devicetype_subject.go	matter.js	packages/model/src/logic/device-types/DeviceTypeFacts.ts
 endpoint/devicetype_validation.go	matter.js	packages/model/src/logic/device-types/DeviceTypeViolation.ts
-endpoint/dispatcher.go	matter.js	packages/protocol/src/interaction/FabricAccessControl.ts
 endpoint/helpers.go	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts
 examples/reference-bridge/bridge_sim.go	matter.js	support/chip-testing/src/BridgeTestInstance.ts
 examples/reference-bridge/fleet_energy_market.go	matter.js	support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts
@@ -70,14 +65,10 @@ examples/reference-bridge/light_switch.go	matter.js	support/chip-testing/src/Lig
 examples/reference-bridge/ota.go	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts
 examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts
 fabrictest/controller.go	matter.js	packages/matter.js/test/util/LegacyControllerSite.ts
-groups/counter.go	matter.js	packages/protocol/src/session/SessionManager.ts
 groups/decode.go	matter.js	packages/protocol/src/session/GroupSession.ts
 groups/events.go	matter.js	packages/protocol/src/session/GroupSession.ts
-groups/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts
 groups/manager.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts
 groups/sender.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts
-icd/backoff.go	matter.js	packages/protocol/src/icd/IcdCheckInBackOff.ts
-icd/checkin/checkin.go	matter.js	packages/protocol/src/icd/CheckInMessage.ts
 icd/mode.go	matter.js	packages/node/src/behaviors/icd-management/IcdMode.ts
 icd/peer_schedule.go	matter.js	packages/protocol/src/icd/IcdPeerSchedule.ts
 icd/peer_table.go	matter.js	packages/protocol/src/icd/FabricIcd.ts
@@ -91,7 +82,6 @@ internal/chiptool/gocert_icd_test.go	matter.js	support/chip-testing/test/cert/TC
 internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts
 internal/controllerseam/controllerseam.go	matter.js	packages/node/test/behaviors/ota/OtaTest.ts
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts
-mdns/announce.go	matter.js	packages/protocol/src/mdns/MdnsServer.ts
 mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts
 mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts
 mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts
@@ -104,12 +94,8 @@ schema/devicetype_requirements.go	matter.js	packages/model/src/logic/device-type
 script/devicegen/gen.go	matter.js	support/codegen/src/endpoints/RequirementGenerator.ts
 secure/attestation/testpaa.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts
 secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts
-secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/definitions/asn.ts
-secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Noc.ts
 secure/mattercert/verify_validity_by_design_test.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts
-secure/mattercert/vvsc.go	matter.js	packages/protocol/src/certificate/kinds/Noc.ts
 secure/operational/manager.go	matter.js	packages/protocol/src/session/SessionManager.ts
 secure/operational/manager_test.go	matter.js	packages/protocol/src/session/SessionManager.ts
 secure/sessionparams/sessionparams.go	matter.js	packages/protocol/src/session/SessionParameters.ts
 transport/message/message.go	matter.js	packages/protocol/src/codec/MessageCodec.ts
-transport/mrp/window_test.go	matter.js	packages/protocol/src/protocol/MessageReceptionState.ts

@@ -201,7 +201,7 @@ type bridgeOptions struct {
 	// unitTesting serves CHIP's UnitTesting cluster on the Aggregator
 	// (--unit-testing, examples/reference-bridge/unit_testing.go): the
 	// Go-TH leg's DUT only (gocert_test.go newGoTH; owner decisions 337,
-	// 354), for the data-type steps of TC-IDM-3.1 and TC-IDM-4.1 and the
+	// 354), for what TC-IDM-3.1 and TC-IDM-4.1 write per data type and the
 	// manufacturer-specific cluster TC-IDM-2.1 step 21 reads. Every other
 	// daemon leaves it off: chip's TC-IDM-13.1 fails a device that serves
 	// UnitTesting, and the suite's data-model leg holds every served

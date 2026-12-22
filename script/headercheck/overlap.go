@@ -56,17 +56,24 @@ type exemption struct {
 
 var seed = maphash.MakeSeed()
 
-// words are the words of a comment: lower case, punctuation dropped.
+// words are the words of a comment, in lower case. White space, a slash, a
+// hyphen and a dash end a word; other punctuation is dropped from it, so a
+// name or a version stays one word. A number is no word.
 func words(text string) []string {
 	out := make([]string, 0, len(text)/6)
-	for _, f := range strings.Fields(text) {
+	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/-–—", r) }) {
+		letters := false
 		w := strings.Map(func(r rune) rune {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if unicode.IsLetter(r) {
+				letters = true
 				return unicode.ToLower(r)
+			}
+			if unicode.IsDigit(r) {
+				return r
 			}
 			return -1
 		}, f)
-		if w != "" {
+		if letters {
 			out = append(out, w)
 		}
 	}
@@ -226,11 +233,19 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 		return err
 	}
 	present := map[fileheader.Source]map[string]bool{}
+	chip, err := fileheader.ReadCHIPSources(root)
+	if err != nil {
+		return err
+	}
+	chipTexts := map[string]string{}
 	for _, st := range trees {
 		files := map[string]bool{}
 		unread, err := st.read(func(name, text string) {
 			files[name] = true
 			c.match(st.source, name, text)
+			if st.source == fileheader.CHIP {
+				chipTexts[name] = text[:min(len(text), 1000)]
+			}
 		})
 		if err != nil {
 			return err
@@ -247,11 +262,8 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 	if err != nil {
 		return err
 	}
-	for _, r := range list.Rows {
-		if !present[r.Source][r.File] {
-			findings = append(findings, fmt.Sprintf("carried.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
-		}
-	}
+	findings = append(findings, checkList(list, found, present)...)
+	findings = append(findings, checkCHIPYears(chip, chipTexts)...)
 	name := filepath.Join(root, filepath.FromSlash(snapshotFile))
 	committed, err := readSnapshot(name)
 	if err != nil {
@@ -276,6 +288,42 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 		return fmt.Errorf("%d findings: write the comment in own words and cite the source; %s and overlap.go state the rules", len(findings), snapshotFile)
 	}
 	return nil
+}
+
+// checkList finds the rows of the list whose source file is not there, and
+// those whose file carries no run of the source any more.
+func checkList(list *fileheader.List, found []run, present map[fileheader.Source]map[string]bool) []string {
+	var out []string
+	for _, r := range list.Rows {
+		if !present[r.Source][r.File] {
+			out = append(out, fmt.Sprintf("carried.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
+		}
+		if !slices.ContainsFunc(found, func(f run) bool { return f.file == r.Path && f.source == r.Source }) {
+			out = append(out, fmt.Sprintf("carried.tsv: %s carries no text of %s; remove the row and run `make headers`", r.Path, r.Source))
+		}
+	}
+	return out
+}
+
+// checkCHIPYears holds the years of the connectedhomeip list to the headers
+// of the source files it names; heads are the first bytes of every file.
+func checkCHIPYears(rows fileheader.CHIPSources, heads map[string]string) []string {
+	var out []string
+	for _, name := range sortedKeys(rows) {
+		row := rows[name]
+		texts := make([]string, 0, len(row.Files))
+		for _, f := range row.Files {
+			text, ok := heads[f]
+			if !ok {
+				out = append(out, fmt.Sprintf("chip.tsv: %s: connectedhomeip has no %s at the harness commit", name, f))
+			}
+			texts = append(texts, text)
+		}
+		if years := fileheader.CHIPYears(texts); years != row.Years {
+			out = append(out, fmt.Sprintf("chip.tsv: %s has the years %q, the headers of its sources state %q", name, row.Years, years))
+		}
+	}
+	return out
 }
 
 // fill reads the comments of the tracked files into the corpus and reports

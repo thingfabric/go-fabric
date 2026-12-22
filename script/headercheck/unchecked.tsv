@@ -41,6 +41,7 @@ script/citecheck/testdata/sample.go.txt	header	a test fixture whose line numbers
 script/extract-from-matter-js.ts	header	a script without a header line; its comments are measured
 script/extract-levels-from-matter-js.ts	header	a script without a header line; its comments are measured
 script/headercheck/carried.tsv	header,overlap	a list of paths
+script/headercheck/chip.tsv	header,overlap	a list of paths
 script/headercheck/exempt.tsv	header,overlap	a list of paths
 script/headercheck/unchecked.tsv	header,overlap	this list
 script/requiredchecks/required.txt	header,overlap	a list of job names

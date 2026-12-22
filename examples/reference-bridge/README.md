@@ -229,8 +229,8 @@ the same two mechanisms CHIP's own example apps take (`control.go`):
 
 - `--unit-testing` (TESTING ONLY) serves CHIP's UnitTesting cluster
   (`0xFFF1FC05`, `unit_testing.go`) on the Aggregator, endpoint 1, as
-  matter.js's all-clusters test app serves it: the four attributes the
-  data-type steps of TC-IDM-3.1 and TC-IDM-4.1 write (`floatSingle`,
+  matter.js's all-clusters test app serves it: the four attributes
+  TC-IDM-3.1 and TC-IDM-4.1 write for their data types (`floatSingle`,
   `octetString`, `structAttr`, `listLongOctetString`), stored as written,
   and the manufacturer-specific cluster TC-IDM-2.1 step 21 looks for. The
   cluster is stated by hand through `cluster/spec`; it is in no Matter

@@ -446,8 +446,8 @@ kept its previous certificate, reverted to it, has the new one in place,
 or whether that is unknown (the node then reverts when its fail-safe
 expires, unless the fail-safe was completed), and `FabricIndexOnPeer` the
 fabric index the node reported; `errors.Is` matches
-`ErrCertificateUpdateBusy` (the node's fail-safe may be in use: retry
-later) and `ErrCertificateUpdateRefused`. `ctx` bounds the waits for a
+`ErrCertificateUpdateBusy` (another commissioner may hold the node's
+fail-safe) and `ErrCertificateUpdateRefused`. `ctx` bounds the waits for a
 CASE session and the decision to recover; the commands themselves run to
 their response timeouts.
 

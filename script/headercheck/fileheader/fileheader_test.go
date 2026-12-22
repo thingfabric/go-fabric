@@ -28,20 +28,20 @@ func TestLine(t *testing.T) {
 	}{
 		{Sources{}, own},
 		{sources(MatterJS), own + " Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0."},
-		{sources(CHIP), own + " Portions derived from connectedhomeip, Copyright 2021-2026 Project CHIP Authors, Apache-2.0."},
+		{sources(CHIP), own + " Portions derived from connectedhomeip, Copyright 2021-2023 Project CHIP Authors, Apache-2.0."},
 		{
 			sources(MatterJSServer, MatterJS), own + " Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0;" +
 				" from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.",
 		},
 	} {
-		if got := Line(tc.in); got != tc.want {
+		if got := Line(tc.in, "2021-2023"); got != tc.want {
 			t.Errorf("Line(%v) = %q, want %q", tc.in.List(), got, tc.want)
 		}
-		if _, leader, line, ok := Head([]string{"// " + Line(tc.in)}); !ok || leader != "// " || line != tc.want {
+		if _, leader, line, ok := Head([]string{"// " + Line(tc.in, "2021-2023")}); !ok || leader != "// " || line != tc.want {
 			t.Errorf("Head does not read back %q: %q %q %t", tc.want, leader, line, ok)
 		}
 	}
-	if want := "// " + SPDX + "\n// " + Line(sources(MatterJS)) + "\n"; want != FromMatterJS {
+	if want := "// " + SPDX + "\n// " + Line(sources(MatterJS), "") + "\n"; want != FromMatterJS {
 		t.Errorf("FromMatterJS is %q, want %q", FromMatterJS, want)
 	}
 }
@@ -173,7 +173,7 @@ func TestHead(t *testing.T) {
 	}{
 		{"// SPDX\n// Copyright (C) 2026 SukramJ.", 1, true},
 		{"//go:build race\n\n// SPDX\n// Copyright (C) 2026 The go-fabric Authors.", 3, true},
-		{"#!/bin/sh\n# SPDX\n# " + Line(sources(CHIP)), 2, true},
+		{"#!/bin/sh\n# SPDX\n# " + Line(sources(CHIP), "2025"), 2, true},
 		{"-- SPDX\n-- Copyright (C) 2026 SukramJ.", 1, true},
 		{"// see Copyright (C) 2026 SukramJ.", 0, false},
 		{strings.Repeat("\n", headLines) + "// Copyright (C) 2026 SukramJ.", 0, false},
@@ -191,10 +191,10 @@ func TestLineComments(t *testing.T) {
 	tree := newTree("", nil, &List{})
 	tree.add("a/x.sh", []byte("#!/bin/sh\n# "+SPDX+"\n# "+Copyright+"\n#\n# A port of matter.js\n# packages/x.\nexit\n"))
 	tree.add("a/y.sql", []byte("-- "+SPDX+"\n-- "+Copyright+"\nSELECT 'a port of matter.js';\n"))
-	if got := tree.Want("a/x.sh"); got != Line(sources(MatterJS)) {
+	if got, err := tree.Want("a/x.sh"); err != nil || got != Line(sources(MatterJS), "") {
 		t.Errorf("a/x.sh: %q", got)
 	}
-	if got := tree.Want("a/y.sql"); got != Copyright {
+	if got, err := tree.Want("a/y.sql"); err != nil || got != Copyright {
 		t.Errorf("a/y.sql: %q", got)
 	}
 }
@@ -202,7 +202,7 @@ func TestLineComments(t *testing.T) {
 // TestProblem: the guard's judgement, wrong in each direction.
 func TestProblem(t *testing.T) {
 	t.Parallel()
-	derived := "// " + SPDX + "\n// " + Line(sources(MatterJS)) + "\n\n"
+	derived := "// " + SPDX + "\n// " + Line(sources(MatterJS), "") + "\n\n"
 	const port = "// A port of matter.js X.ts.\n\npackage a\n"
 	for _, tc := range []struct {
 		name, file, src string
@@ -212,7 +212,7 @@ func TestProblem(t *testing.T) {
 		{"derived", "a.go", derived + port, false},
 		{"attribution missing", "a.go", head + port, true},
 		{"attribution without a rule", "a.go", derived + "package a\n", true},
-		{"another source's attribution", "a.go", "// " + SPDX + "\n// " + Line(sources(CHIP)) + "\n\n" + port, true},
+		{"another source's attribution", "a.go", "// " + SPDX + "\n// " + Line(sources(CHIP), "2025") + "\n\n" + port, true},
 		{"the former line", "a.go", "// " + SPDX + "\n// Copyright (C) 2026 SukramJ.\n\npackage a\n", true},
 		{"no header", "a.go", "package a\n", true},
 		{"no SPDX line", "a.go", "// " + Copyright + "\n\npackage a\n", true},
@@ -305,7 +305,8 @@ func TestCheckHeader(t *testing.T) {
 	if p := cov.Problem(); p != "" {
 		t.Error(p)
 	}
-	if cov.Total++; cov.Problem() == "" {
+	cov.Total++
+	if cov.Problem() == "" {
 		t.Error("a file without an outcome is no problem")
 	}
 	for name, text := range map[string]string{
@@ -313,6 +314,51 @@ func TestCheckHeader(t *testing.T) {
 	} {
 		if _, err := ParseUnchecked(text, HeaderCheck); err == nil {
 			t.Errorf("%s: %q was accepted", name, text)
+		}
+	}
+}
+
+// TestCHIPYears: a file's line carries the years its source files state,
+// and a file without a row fails.
+func TestCHIPYears(t *testing.T) {
+	t.Parallel()
+	const h = "/*\n *    Copyright (c) "
+	for _, tc := range []struct {
+		texts []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"#include <x>\n"}, ""},
+		{[]string{h + "2025 Project CHIP Authors\n"}, "2025"},
+		{[]string{h + "2023-2024 Project CHIP Authors\n", "no header", h + "2021, 2022 Project CHIP Authors\n"}, "2021-2024"},
+		{[]string{h + "2018 Google LLC.\n"}, ""},
+	} {
+		if got := CHIPYears(tc.texts); got != tc.want {
+			t.Errorf("CHIPYears(%q) = %q, want %q", tc.texts, got, tc.want)
+		}
+	}
+	rows, err := ParseCHIPSources("a.go\t2023-2025\tsrc/a.cpp,src/b.cpp\nb.go\tnone\tsrc/c.cpp\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := newTree("", nil, &List{})
+	tree.chip = rows
+	for name, want := range map[string]string{
+		"a.go": "connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.",
+		"b.go": "connectedhomeip, Copyright Project CHIP Authors, Apache-2.0.",
+	} {
+		tree.add(name, []byte(head+"// A port of connectedhomeip src/a.cpp.\n\npackage a\n"))
+		if got, err := tree.Want(name); err != nil || !strings.HasSuffix(got, "derived from "+want) {
+			t.Errorf("%s: %q, %v, want %q", name, got, err, want)
+		}
+	}
+	tree.add("c.go", []byte(head+"// A port of connectedhomeip src/a.cpp.\n\npackage a\n"))
+	if tree.Problem("c.go") == "" {
+		t.Error("a file without a row has no problem")
+	}
+	for _, text := range []string{"a.go\t2025\n", "a.go\t25\tx\n", "a.go\t2025\tx\na.go\t2025\tx\n"} {
+		if _, err := ParseCHIPSources(text); err == nil {
+			t.Errorf("%q was accepted", text)
 		}
 	}
 }
