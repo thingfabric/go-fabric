@@ -235,7 +235,7 @@ func TestInvokeTimeouts(t *testing.T) {
 		for _, row := range rows {
 			s := newScripted(t)
 			c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
-			want := exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(s.mgr.LocalParameters()), row.ept)
+			want := exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(s.mgr.LocalParameters()), row.ept, exchange.Pad{})
 			if got := c.MaximumPeerResponseTime(row.ept, false); got != want {
 				t.Errorf("%s: MaximumPeerResponseTime %v, want %v", row.name, got, want)
 			}

@@ -277,7 +277,7 @@ func (m *Manager) LocalAdditionalMrpDelay() time.Duration { return m.localAdditi
 func (m *Manager) LocalFixedMrpBackoff() time.Duration { return m.localFixed }
 
 // LocalPad is the pad our own retransmissions carry: the local additional
-// delay and the fixed backoff, as [MaxPeerResponseTimePadded] takes them.
+// delay and the fixed backoff, as [MaxPeerResponseTime] takes them.
 func (m *Manager) LocalPad() Pad {
 	return Pad{Additional: m.localAdditional, Fixed: m.localFixed}
 }

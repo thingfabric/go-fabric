@@ -199,10 +199,10 @@ func (p *sessionProvider) MaximumPeerResponseTime(ept time.Duration, includeSend
 	local := exchange.IntervalsOf(p.mgr.LocalParameters())
 	pad := p.mgr.LocalPad()
 	if !includeSending {
-		return exchange.MaxPeerResponseTimePadded(nil, false, local, ept, pad)
+		return exchange.MaxPeerResponseTime(nil, false, local, ept, pad)
 	}
 	peerIntervals := exchange.IntervalsOf(p.s.Parameters())
-	return exchange.MaxPeerResponseTimePadded(&peerIntervals, p.s.IsPeerActive(), local, ept, pad)
+	return exchange.MaxPeerResponseTime(&peerIntervals, p.s.IsPeerActive(), local, ept, pad)
 }
 
 func (p *sessionProvider) VerifyReachability(context.Context) bool { return true }
@@ -313,10 +313,10 @@ func (p *peerProvider) MaximumPeerResponseTime(ept time.Duration, includeSending
 	local := exchange.IntervalsOf(mgr.LocalParameters())
 	pad := mgr.LocalPad()
 	if !includeSending {
-		return exchange.MaxPeerResponseTimePadded(nil, true, local, ept, pad)
+		return exchange.MaxPeerResponseTime(nil, true, local, ept, pad)
 	}
 	peerIntervals := exchange.IntervalsOf(p.p.SessionParameters())
-	return exchange.MaxPeerResponseTimePadded(&peerIntervals, true, local, ept, pad)
+	return exchange.MaxPeerResponseTime(&peerIntervals, true, local, ept, pad)
 }
 
 // VerifyReachability is Peer.verifyReachability with reason

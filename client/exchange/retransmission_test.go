@@ -31,7 +31,7 @@ func TestRetransmissionCountAndRestartSaving(t *testing.T) {
 	done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 	iv, active := s.timing()
-	base := RetransmissionInterval(0, iv, active, 0.5)
+	base := RetransmissionInterval(0, iv, active, 0.5, Pad{})
 	if n, saving := x.RetransmissionCount(), x.RetransmissionRestartSaving(); n != 0 || saving != 0 {
 		t.Fatalf("after the first transmission count %d saving %v, want 0, 0", n, saving)
 	}
@@ -42,11 +42,11 @@ func TestRetransmissionCountAndRestartSaving(t *testing.T) {
 		t.Fatalf("count after one retransmission = %d", n)
 	}
 	iv, active = s.timing()
-	want := RetransmissionInterval(1, iv, active, 0.5) - RetransmissionInterval(0, iv, active, 0.5)
+	want := RetransmissionInterval(1, iv, active, 0.5, Pad{}) - RetransmissionInterval(0, iv, active, 0.5, Pad{})
 	if got := x.RetransmissionRestartSaving(); got != want {
 		t.Fatalf("saving after one retransmission = %v, want %v", got, want)
 	}
-	clock.Advance(RetransmissionInterval(1, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(1, iv, active, 0.5, Pad{}))
 	conn.next(t)
 	_ = x.HasUnackedMessage()
 	if n := x.RetransmissionCount(); n != 2 {

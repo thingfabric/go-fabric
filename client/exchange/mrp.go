@@ -55,30 +55,30 @@ type Intervals struct {
 // value in [0, 1); 1 gives the maximum), floored to whole milliseconds.
 //
 // Mirrors matter.js packages/protocol/src/protocol/MRP.ts:162-190
-// (retransmissionIntervalOf) at effbe2151 with additionalDelay and
-// fixedBackoff zero, through transport/mrp.BackoffDuration, the same
-// formula; [RetransmissionIntervalPadded] takes the pad an exchange's
-// network profile gives it.
-func RetransmissionInterval(n int, p Intervals, peerActive bool, rand01 float64) time.Duration {
+// (retransmissionIntervalOf) at effbe2151 through
+// transport/mrp.BackoffDuration, the same formula. pad is the sender's
+// addition, the zero Pad none; it applies to the maximum (rand01 = 1) too,
+// so a timer sized from it upper-bounds the real schedule.
+func RetransmissionInterval(n int, p Intervals, peerActive bool, rand01 float64, pad Pad) time.Duration {
 	base := p.Idle
 	if peerActive {
 		base = p.Active
 	}
-	d := mrp.BackoffDuration(base, n, func() float64 { return rand01 })
-	return d.Truncate(time.Millisecond)
+	d := mrp.BackoffDuration(base+pad.Additional, n, func() float64 { return rand01 })
+	return satAdd(d, pad.Fixed).Truncate(time.Millisecond)
 }
 
 // maxResponseTime is the longest one direction of an exchange can take:
 // the maximum backoff of all MaxTransmissions transmissions, where a peer
 // assumed active turns idle once the accumulated wait passes its active
 // threshold. Mirrors matter.js MRP.ts:198-224 (maxResponseTimeOf).
-func maxResponseTime(p Intervals, peerActive bool) time.Duration {
+func maxResponseTime(p Intervals, peerActive bool, pad Pad) time.Duration {
 	var total time.Duration
 	for i := range MaxTransmissions {
 		if peerActive && total > p.ActiveThreshold {
 			peerActive = false
 		}
-		total += RetransmissionInterval(i, p, peerActive, 1)
+		total += RetransmissionInterval(i, p, peerActive, 1, pad)
 	}
 	return total
 }
@@ -99,16 +99,17 @@ const reliablePeerResponseTime = 30 * time.Second
 // message over UDP with MRP: our own worst-case retransmission time
 // (local intervals, assumed active), the expected processing time and a
 // 5 s buffer, plus — when peer is not nil — the peer's worst-case
-// retransmission time back to us. Mirrors matter.js MRP.ts:79-120
-// (maxPeerResponseTimeOf, the "udp" case).
+// retransmission time back to us. pad is on our own retransmissions, never
+// on the peer's. Mirrors matter.js MRP.ts:79-120 (maxPeerResponseTimeOf, the
+// "udp" case).
 //
 // Exchange.Next passes no peer intervals: matter.js MessageExchange.ts:900-907
 // calls calculateMaximumPeerResponseTime with includeMaximumSendingTime
 // undefined, and MessageChannel.ts:239-241 then omits the peer direction.
-func MaxPeerResponseTime(peer *Intervals, peerActive bool, local Intervals, expectedProcessingTime time.Duration) time.Duration {
+func MaxPeerResponseTime(peer *Intervals, peerActive bool, local Intervals, expectedProcessingTime time.Duration, pad Pad) time.Duration {
 	var d time.Duration
 	if peer != nil {
-		d = maxResponseTime(*peer, peerActive)
+		d = maxResponseTime(*peer, peerActive, Pad{})
 	}
-	return d + maxResponseTime(local, true) + expectedProcessingTime + peerResponseTimeBuffer
+	return d + maxResponseTime(local, true, pad) + expectedProcessingTime + peerResponseTimeBuffer
 }

@@ -253,7 +253,7 @@ func TestConnectionErrorDelays(t *testing.T) {
 // caseResponseTimeout is the wait for Sigma2 after Sigma1 was acked: our
 // worst-case retransmission time plus CASE's 35 s and the 5 s buffer.
 func caseResponseTimeout() time.Duration {
-	return exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(exchange.DefaultLocalParameters()), 35*time.Second)
+	return exchange.MaxPeerResponseTime(nil, false, exchange.IntervalsOf(exchange.DefaultLocalParameters()), 35*time.Second, exchange.Pad{})
 }
 
 // TestNoSharedTrustRootsDeletesTheRecordAndRetries: the record goes and

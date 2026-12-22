@@ -45,7 +45,7 @@ func TestMRPSendSpanRetransmitThenAck(t *testing.T) {
 	go func() { done <- x.Send(parent, im.OpcodeReadRequest, nil, SendOptions{}) }()
 	first := p.decode(t, conn.nextOn(t, x).bytes)
 	iv, active := s.timing()
-	clock.Advance(RetransmissionInterval(0, iv, active, 0.5))
+	clock.Advance(RetransmissionInterval(0, iv, active, 0.5, Pad{}))
 	conn.next(t)
 	p.send(t, s.ID(), ackFor(x.ID(), first.hdr.MessageCounter), nil)
 	if err := waitErr(t, done); err != nil {

@@ -281,7 +281,7 @@ func TestConnectionThrottledByTheConnectProfile(t *testing.T) {
 	}
 	// The first retransmission waits the padded backoff.
 	iv := exchange.IntervalsOf(p.SessionParameters())
-	h.clock.waitTimer(t, exchange.RetransmissionIntervalPadded(0, iv, false, 0.5, exchange.Pad{Additional: 1500 * time.Millisecond}))
+	h.clock.waitTimer(t, exchange.RetransmissionInterval(0, iv, false, 0.5, exchange.Pad{Additional: 1500 * time.Millisecond}))
 	p.Close(closingCtx())
 	eventually(t, "the slot released", func() bool { return connect.Semaphore.Running() == 0 })
 }
