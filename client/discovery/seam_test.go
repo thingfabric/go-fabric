@@ -97,10 +97,10 @@ func TestSeam_ClosedCacheRunsNothing(t *testing.T) {
 	}
 }
 
-// TestSeam_FollowUpsOfATurn: a turn ends after at most two queries and one
-// follow-up per service that changed, here with every service's change
-// asking for a further host.
-func TestSeam_FollowUpsOfATurn(t *testing.T) {
+// TestSeam_EachServiceSpeaksOnceInATurn: a turn ends after each service
+// that changed has told its observers once, and sends one query, here with
+// every service's change asking for a further host.
+func TestSeam_EachServiceSpeaksOnceInATurn(t *testing.T) {
 	t.Parallel()
 	for _, services := range []int{0, 1, 2, 7} {
 		n, conn, _ := testNames(t)
@@ -121,15 +121,14 @@ func TestSeam_FollowUpsOfATurn(t *testing.T) {
 			t.Fatal(err)
 		}
 		n.handleMessage(mdns.QueryResponse{Msg: b})
-		followUps := n.settle()
+		told := n.settle()
 		n.mu.Unlock()
 		n.outbox.Deliver(false)
-		queries := min(1+services, 2)
-		if followUps != queries+services {
-			t.Errorf("%d services: %d follow-ups, want %d", services, followUps, queries+services)
+		if told != services {
+			t.Errorf("%d services: %d told their observers", services, told)
 		}
-		if got := len(conn.queries(t)); got != queries {
-			t.Errorf("%d services: %d packets, want %d", services, got, queries)
+		if got := len(conn.queries(t)); got != 1 {
+			t.Errorf("%d services: %d packets, want 1", services, got)
 		}
 	}
 }

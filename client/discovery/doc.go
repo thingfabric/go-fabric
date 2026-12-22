@@ -27,13 +27,12 @@
 // changes is coalesced (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 // A turn is one exported call, one received packet or one timer, run under
 // the one lock that guards a [Names] and everything built on it. In a turn,
-// after its own work,
-// each name whose records changed tells its observers once and a name
-// nothing needs is dropped; then one query packet is put together for all
-// that is asked for, and each service whose addresses or parameters changed
-// tells its observers once. Two calls in a row are two turns, so they send
-// two packets. Packets and callbacks leave after the lock is released
-// ([Names] has the rule for callbacks).
+// after its own work, each name whose records changed tells its observers
+// once and a name nothing needs is dropped; then each service whose
+// addresses or parameters changed tells its observers once; and last one
+// query is put together for all that was asked for on the way. Two calls in
+// a row are two turns, so they send two. Packets and callbacks leave after
+// the lock is released ([Names] has the rule for callbacks).
 //
 // The package imports mdns, clock, datatype, internal/ordered,
 // internal/outbox and the standard library only; it does not import

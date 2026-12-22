@@ -86,35 +86,30 @@ type recordReaction struct {
 	unused bool
 }
 
-// followUp is what a turn does once every name has reacted: a service
-// tells its observers, or the solicitor, when service is nil, puts the
-// turn's query together.
-type followUp struct{ service *Service }
-
-// settle does what the turn's changes lead to, in the order they were
-// recorded: first the reactions to changed records, then the follow-ups,
-// each with the reactions it causes in turn. So a query holds all that one
-// packet leaves open, and a service speaks once about all that changed. It
-// reports how many follow-ups it ran.
+// settle does what the turn's changes lead to: first the reactions to
+// changed records, in the order they were recorded; then each service whose
+// addresses or parameters changed tells its observers, once, with the
+// reactions that causes; and last the solicitor puts one query together for
+// all that was asked for on the way. It reports how many services spoke.
 //
-// It ends: a query is due at most once at a time and changes nothing, a
-// service speaks once for its changes, and what its observers do — asking
-// for a host, delivering a device — changes no record. A turn therefore
-// has at most two queries and one follow-up per service that changed.
-func (n *Names) settle() (followUps int) {
+// The query comes last because in matter.js the service's pause begins
+// before the solicitor's, so what a service's change leads to joins the
+// pending query (packages/general/src/net/dns-sd/IpService.ts:342-355 and
+// DnssdSolicitor.ts:213-230 at effbe2151).
+//
+// It ends: what a service's observers do — asking for a host, delivering a
+// device — changes no record, so each service speaks once, and the query
+// changes nothing.
+func (n *Names) settle() (told int) {
 	n.react()
-	for len(n.followUps) > 0 {
-		f := n.followUps[0]
-		n.followUps = n.followUps[1:]
-		if f.service != nil {
-			f.service.emitChanged()
-		} else {
-			n.solicitor.emit()
-		}
+	for ; len(n.changed) > 0; told++ {
+		s := n.changed[0]
+		n.changed = n.changed[1:]
+		s.emitChanged()
 		n.react()
-		followUps++
 	}
-	return followUps
+	n.solicitor.emit()
+	return told
 }
 
 func (n *Names) react() {

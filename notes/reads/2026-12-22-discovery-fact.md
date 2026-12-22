@@ -11,3 +11,16 @@ connectedhomeip `043d5633`, go-fabric `8699bb3fe` (its line numbers in the table
 | 7 | One received packet can cause two query packets | The solicitor sends once per loop iteration: wait for names, one `Time.sleep(0)`, gather, send (`DnssdSolicitor.ts:213-230`); a service notifies after its own `Time.sleep(0)` (`IpService.ts:351-354`); the resolution's observer then starts a host discovery, which solicits at once (`IpServiceResolution.ts:55-58`, `DnssdSolicitor.ts:194`) and wakes the next iteration (`:152`). | **Same as matter.js**: the second packet is a later iteration. | **Keep**; a turn can send two packets. |
 | — | `Peer.connect` loops until a session exists | `Peer.ts:428-481` (`while (true)`; waits on `#connecting?.done`, `:478`). `addressChanges` ends only on abort (`IpService.ts:184-186`, `:195-198`); it has no "service or cache closed" exit. | The loop shape is matter.js's; **the spin is this module's**: the Go stream also ends when the service or the cache closes (`service.go:337`, `:348`, `:372`), an end matter.js's stream does not have, and `Connect` does not tell it from an attempt that ended. | **Change**: a process whose stream ended while its own context lives ends with `ErrClosed`. |
 | — | chip | `Resolver_ImplMinimalMdns.cpp:368-383` asks for the target host's addresses whenever a resolver still lacks an address and an active resolve or browse wants it — at once with the SRV. chip has no address stream. | chip differs from matter.js on finding 4; matter.js models the behaviour, so it decides (order of authority 1). No certification case was looked for; ADR 0037 is not invoked. | — |
+
+## Correction, 2026-12-22: row 7 does not hold
+
+matter.js at `effbe2151` sends **one** packet for such a response, not two. Measured with
+`notes/parity/matter/dnssd-query-packets.ts` on Node v26.15.1, `packages/general` transpiled from the pin's
+sources: a response with the SRV and TXT of a resolving service and a PTR whose target is asked for, in three record
+orders, 40 runs each, gives `[instance SRV, instance TXT, host A, host AAAA]` every time. The lines the row cites are
+right; the conclusion missed the order of the two pauses. `Time.sleep` is a one-shot timer (`Time.ts:101-119`,
+`StandardTime.ts` `StandardTimer`), the service starts its pause from the name's notification (`IpService.ts:342-354`),
+and the solicitor starts its own only after it has woken (`DnssdSolicitor.ts:216-221`). So the service tells its change
+first, and what that asks for joins the pending query. The commissionable scanner was represented by an observer of
+`discovered`; it was not part of the run. `client/discovery` sends one packet since this correction
+(`TestParityDiscovery_OneQueryPerResponse`).

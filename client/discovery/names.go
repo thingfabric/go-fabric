@@ -199,10 +199,11 @@ type Names struct {
 	// the outbox and a search's delivery queue have a lock taken inside it.
 	mu     sync.Mutex
 	closed bool
-	// reactions and followUps are what the turn in progress has yet to do
+	// reactions and changed, the services that have yet to tell their
+	// observers, are what the turn in progress has still to do
 	// ([Names.settle]); between turns they are empty.
 	reactions []recordReaction
-	followUps []followUp
+	changed   []*Service
 	// outbox is what the turns have to hand to the outside — query packets
 	// and watch callbacks — in the order they decided it.
 	outbox outbox.Queue
