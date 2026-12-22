@@ -118,7 +118,9 @@ What to do with it, step by step (the same procedure every wave used):
    the golden and PICS files; `chip-families-custom/` (on failure) holds
    `tmp/families.log` and `bin/chip-harness/logs/` with `<CASE>.log`,
    `<CASE>-daemon.log` and, for SU, `<CASE>-provider-*.log`.
-3. `cp -R <dir>/chip-fixtures-custom/. .` into the repo, then
+3. `cp -R <dir>/chip-fixtures-custom/. .` into the repo and delete the slices under
+   `internal/chiptool/testdata/pics*/` the artefact no longer has (`cp` keeps them, and the
+   variant's families then stop at "no longer matches its committed PICS slices"), then
    `go test ./internal/chiptool/ -run TestCertifiabilityDocument -args -update-certifiability-doc`.
 4. A case still red: read its three logs, then the case source at the
    harness pin (§4), then matter.js. Fix in code, or add it to the family's
