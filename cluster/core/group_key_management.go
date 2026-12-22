@@ -116,12 +116,6 @@ type GroupKeyManagement struct {
 	changes cluster.AttributeChanges
 }
 
-// groupTableLister is the optional store capability the fabric drop reads
-// a fabric's GroupTable entries with ([store.Groups] has it).
-type groupTableLister interface {
-	ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupTableEntry, error)
-}
-
 // GroupStoreFacade is the subset of [store.Store] this cluster uses.
 // ListFabrics is what an unfiltered read of a fabric-scoped list covers.
 type GroupStoreFacade interface {
@@ -136,6 +130,9 @@ type GroupStoreFacade interface {
 	// fabric's whole map, atomic.
 	ReplaceGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex, mappings []store.GroupKeyMapping) error
 	ListGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeyMapping, error)
+	// ListGroupTable is the fabric's GroupTable entries: whether the removal
+	// of the fabric takes some with it, and so is reported.
+	ListGroupTable(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupTableEntry, error)
 }
 
 // The cluster's elements, from the generated definition.
@@ -293,13 +290,9 @@ func (g *GroupKeyManagement) markTableHeld(ctx context.Context, fabric datatype.
 }
 
 // tableRows is the number of fabric's GroupTable entries the store holds;
-// false when the store cannot say.
+// false when the store fails.
 func (g *GroupKeyManagement) tableRows(ctx context.Context, fabric datatype.FabricIndex) (int, bool) {
-	lister, ok := g.store.(groupTableLister)
-	if !ok {
-		return 0, false
-	}
-	rows, err := lister.ListGroupTable(ctx, fabric)
+	rows, err := g.store.ListGroupTable(ctx, fabric)
 	if err != nil {
 		return 0, false
 	}

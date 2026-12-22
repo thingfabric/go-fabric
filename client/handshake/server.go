@@ -351,6 +351,10 @@ func (r *responderFabrics) ResolveSigma1Destination(destinationID [32]byte, init
 	return f.Identity, f.Verifier, true
 }
 
+// CommitResolution implements sigma.IdentityResolver: the server reads what
+// was resolved only after the Sigma1 was accepted.
+func (*responderFabrics) CommitResolution() {}
+
 // ResolveFabricIndex implements sigma.FabricIndexResolver for the resume
 // path: the record's fabric (CaseServer.ts:162 at effbe2151).
 func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {

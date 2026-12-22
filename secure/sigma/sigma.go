@@ -222,6 +222,13 @@ type PeerVerifier interface {
 // `findFabricFromDestinationId`.
 type IdentityResolver interface {
 	ResolveSigma1Destination(destinationID [32]byte, initiatorRandom [RandomSize]byte) (*Identity, PeerVerifier, bool)
+	// CommitResolution says that the Sigma1 the last resolution served was
+	// accepted: from here on the handshake answers under that resolution. A
+	// resolution for a Sigma1 the responder then refuses — a bad ephemeral
+	// key, no session id — is never committed (review II, decision 244). It
+	// runs under the responder's lock and must not call back into it. A
+	// resolver that keeps nothing between the two does nothing here.
+	CommitResolution()
 }
 
 // FabricIndexResolver is the optional companion to [IdentityResolver]

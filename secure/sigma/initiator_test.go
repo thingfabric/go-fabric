@@ -59,6 +59,8 @@ func (r singleFabricResolver) ResolveSigma1Destination(dest [32]byte, random [Ra
 	return nil, nil, false
 }
 
+func (singleFabricResolver) CommitResolution() {}
+
 func (r singleFabricResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return r.id, r.verifier, true
 }

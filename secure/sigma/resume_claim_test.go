@@ -43,7 +43,7 @@ func (s *claimingStore) ClaimResumptionID(id []byte) (func(), bool) {
 
 // committingResolver resolves the one destination id it holds, and every
 // fabric index, to ours, and counts the commits the responder tells it of
-// ([resolutionCommitter]).
+// ([IdentityResolver].CommitResolution).
 type committingResolver struct {
 	dest    [32]byte
 	ours    *Identity

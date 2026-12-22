@@ -155,6 +155,10 @@ func (c *caseIdentities) ResolveSigma1Destination(destinationID [32]byte, initia
 	return id, ver, ok
 }
 
+// CommitResolution implements [sigma.IdentityResolver]; what a handshake
+// keeps of a resolution, [handshakeResolver] keeps.
+func (*caseIdentities) CommitResolution() {}
+
 // resolveSigma1Destination is ResolveSigma1Destination, with the load the
 // identity comes from ([caseFabric.gen]).
 func (c *caseIdentities) resolveSigma1Destination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (*sigma.Identity, sigma.PeerVerifier, uint64, bool) {
@@ -293,7 +297,7 @@ var (
 	_ sigma.FabricIndexResolver = handshakeResolver{}
 )
 
-// CommitResolution implements the sigma responder's optional commit: the
+// CommitResolution implements [sigma.IdentityResolver]: the
 // Sigma1 the last resolution served was accepted, so the handshake answers
 // under that resolution now. A resolution for a Sigma1 the responder
 // refused after resolving it is never committed (review II, decision 244).

@@ -147,17 +147,6 @@ type ResumptionStore interface {
 	ClaimResumptionID(resumptionID []byte) (release func(), ok bool)
 }
 
-// resolutionCommitter is the optional capability of an [IdentityResolver]
-// to learn when the Sigma1 its last resolution served is accepted: the
-// responder calls CommitResolution at its commit point, once that Sigma1
-// can no longer be refused, so a resolution made for a Sigma1 the
-// responder then refuses — a bad ephemeral key, no session id — never
-// stands for the handshake in progress (review II, decision 244). It runs
-// under the responder's lock and must not call back into it.
-type resolutionCommitter interface {
-	CommitResolution()
-}
-
 // Sigma1ProcessResult is the discriminated union returned by
 // [Responder.ProcessSigma1]. Callers check IsResume to
 // decide which opcode to send.
@@ -486,11 +475,11 @@ func (r *Responder) SetSessionIDRenewer(fn func(previous datatype.SessionID) (da
 	r.mu.Unlock()
 }
 
-// commitResolutionLocked tells the resolver, when it can be told, that the
+// commitResolutionLocked tells the resolver, when there is one, that the
 // Sigma1 its last resolution served is accepted. Caller holds r.mu.
 func (r *Responder) commitResolutionLocked() {
-	if c, ok := r.identityResolver.(resolutionCommitter); ok {
-		c.CommitResolution()
+	if r.identityResolver != nil {
+		r.identityResolver.CommitResolution()
 	}
 }
 

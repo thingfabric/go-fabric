@@ -432,6 +432,8 @@ func (s stubFabricIndexResolver) ResolveSigma1Destination(_ [32]byte, _ [RandomS
 	return s.identity, s.verifier, true
 }
 
+func (stubFabricIndexResolver) CommitResolution() {}
+
 func (s stubFabricIndexResolver) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	if fabricIndex != s.fabricIndex {
 		return nil, nil, false
@@ -537,6 +539,8 @@ type stubIdentityOnlyResolver struct {
 func (s stubIdentityOnlyResolver) ResolveSigma1Destination(_ [32]byte, _ [RandomSize]byte) (*Identity, PeerVerifier, bool) {
 	return s.identity, s.verifier, true
 }
+
+func (stubIdentityOnlyResolver) CommitResolution() {}
 
 // TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline
 // verifies that an IdentityResolver which does not also implement

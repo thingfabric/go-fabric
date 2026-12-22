@@ -57,6 +57,10 @@ func (*brokenGroupStore) ListFabrics(context.Context) ([]mstore.FabricRecord, er
 	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
 }
 
+func (*brokenGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]mstore.GroupTableEntry, error) {
+	return nil, nil
+}
+
 func (s *brokenGroupStore) UpsertGroupKeySet(context.Context, mstore.GroupKeySet) error {
 	if s.failUpsert {
 		return errStoreDown

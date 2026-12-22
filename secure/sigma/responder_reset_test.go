@@ -159,6 +159,8 @@ func (missingFabric) ResolveSigma1Destination([32]byte, [RandomSize]byte) (*Iden
 	return nil, nil, false
 }
 
+func (missingFabric) CommitResolution() {}
+
 // TestResponderTakesItsSessionIDForAnAcceptedSigma1Only: a responder built
 // without a session id takes one from its renewer once a Sigma1 is
 // accepted, and a Sigma1 that is not — it does not parse, or addresses no
