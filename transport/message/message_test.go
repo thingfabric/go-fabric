@@ -139,6 +139,26 @@ func TestHeaderSecurityFlagsMatchesTheWireByte(t *testing.T) {
 	}
 }
 
+// TestHeaderSecurityFlagsBits holds the value of each bit, which the
+// comparison with the encoder above cannot: both use the same constants.
+func TestHeaderSecurityFlagsBits(t *testing.T) {
+	for _, tc := range []struct {
+		h    Header
+		want uint8
+	}{
+		{Header{}, 0x00},
+		{Header{SessionType: SessionGroup}, 0x01},
+		{Header{SessionType: 3}, 0x03},
+		{Header{HasExtension: true}, 0x20},
+		{Header{Control: true}, 0x40},
+		{Header{Privacy: true}, 0x80},
+	} {
+		if got := tc.h.SecurityFlags(); got != tc.want {
+			t.Errorf("%+v: SecurityFlags() = 0x%02X, want 0x%02X", tc.h, got, tc.want)
+		}
+	}
+}
+
 // TestHeaderSecurityFlagsAfterDecode — a header that came off the wire
 // reports the security-flags byte it was decoded from. Reserved bits 4-2
 // are out of scope on purpose: UnmarshalHeader does not retain them, which

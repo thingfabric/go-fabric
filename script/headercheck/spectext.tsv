@@ -6363,7 +6363,7 @@ transport/message/bench_test.go	e6a2a088dc30	0
 transport/message/doc.go	9a2836e67a45	0
 transport/message/fuzz_message_test.go	66d028531cf6	0
 transport/message/message.go	803697ef85db	0
-transport/message/message_test.go	6f22c5258d59	0
+transport/message/message_test.go	c9dca5986998	0
 transport/message/messagecodec_parity_matterjs_test.go	c99dfa8f127f	0
 transport/message/nonce_flags_test.go	db0960409a4a	0
 transport/message/packet.go	25ca7d5a7474	0
