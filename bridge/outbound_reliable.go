@@ -560,17 +560,17 @@ const unsecuredEntryLimit = 16
 
 // unsecuredEntryLifetime is how long a message on the unsecured session may
 // wait for its acknowledgement. An entry normally ends sooner — with its
-// acknowledgement, or when its handshake moves past it or is ended from outside
-// ([outboundReliableTracker.AbandonUnsecuredExchange]) — but three kinds
+// acknowledgement, when its handshake moves past it or is ended from outside
+// ([outboundReliableTracker.AbandonUnsecuredExchange]), or at the end of its
+// PASE claim ([Bridge.dropExpiredPaseReplies]) — but three kinds
 // are bounded by no handshake timeout: the StatusReport that ends a
 // handshake, which is retransmitted after the handshake is over and paced
 // by the intervals the peer stated (clamped to an hour,
 // [sessionparams.MaxUnauthenticatedInterval], where they are adopted —
 // [handshakePeerTimingOf]); a CASE reply the table evicted, whose
 // handshake's record then ends at a deadline counted from this lifetime
-// ([Bridge.sigma1BeganHandshake], [Bridge.sigma3Handled]); and a PASE reply whose slot
-// nobody takes over, since [pasePairingTimeout] is looked at by the next
-// PBKDFParamRequest only. The value is [pasePairingTimeout]'s — matter.js's
+// ([Bridge.sigma1BeganHandshake], [Bridge.sigma3Handled]); and a reply a
+// failing message left unacknowledged (owner decision 173). The value is [pasePairingTimeout]'s — matter.js's
 // PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:35
 // at effbe2151) — applied to every message of the unsecured session; the
 // rule itself is this module's own.
@@ -951,16 +951,18 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // and :241-246 at 043d5633, `Abort` → `DoClose(true)` →
 // `ClearRetransTable(this)`). A handshake that fails on a message does not
 // call it: what it sent goes on being retransmitted
-// ([Bridge.sendHandshakeFailureReport], owner decision 173). Neither
-// reference drops at its own timeout: connectedhomeip's response timeout
-// clears the response-expected flag before the pairing session is cleared,
-// so the exchange is closed, not aborted, and keeps its entry
-// (ExchangeContext.cpp:470-475, :499-509, :261-270), and matter.js's PASE
-// pairing timeout closes the exchange without a cause, which goes on
-// retransmitting a message whose send still waits for its acknowledgement
-// (packages/protocol/src/session/pase/PaseServer.ts:127-131, :208-222;
-// packages/protocol/src/protocol/MessageExchange.ts:1187-1215, :959-965 at
-// db91886c).
+// ([Bridge.sendHandshakeFailureReport], owner decision 173). At a
+// timeout the references differ. matter.js's PASE pairing timer closes the
+// exchange with a TimeoutError, and a close with a cause stops the
+// retransmission timer at once
+// (packages/protocol/src/session/pase/PaseServer.ts:129-138;
+// packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1227 at
+// effbe2151); a pairing that fails on a message is closed without a cause
+// (PaseServer.ts:208-222) and keeps its unacknowledged message. This module
+// follows it ([Bridge.dropExpiredPaseReplies]). connectedhomeip's response
+// timeout clears the response-expected flag before the pairing session is
+// cleared, so the exchange is closed, not aborted, and keeps its entry
+// (ExchangeContext.cpp:470-475, :499-509, :261-270).
 //
 // Session 0 only, and that initiator's only: exchange ids are the
 // initiator's choice, so an entry of a secure session whose peer happened
@@ -992,6 +994,22 @@ func (t *outboundReliableTracker) abandonUnsecuredExchange(hk HandshakeKey) (cle
 		cleared++
 	}
 	return cleared, installed
+}
+
+// dropUnsecuredTrackedBy drops the entries of the handshake hk that were
+// tracked no later than end, and returns their number. A later one on the
+// same initiator and exchange is another handshake's.
+func (t *outboundReliableTracker) dropUnsecuredTrackedBy(hk HandshakeKey, end time.Time) (dropped int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, key := range slices.Clone(t.unsecured) {
+		e := t.pending[key]
+		if e.exchangeID == hk.ExchangeID && e.initiator == hk.InitiatorNodeID && !e.trackedAt.After(end) {
+			t.dropLocked(key)
+			dropped++
+		}
+	}
+	return dropped
 }
 
 // DropSession drops every entry of the secure session sessionID — the

@@ -210,6 +210,17 @@ func (r *scRouter) claimPase(key HandshakeKey, now time.Time, window uint64) (cl
 	return paseClaimTaken, expired, held, old
 }
 
+// expiredPaseClaim returns the handshake whose claim ran out by now and that
+// nobody took the slot from yet, and the time the claim ended.
+func (r *scRouter) expiredPaseClaim(now time.Time) (key HandshakeKey, end time.Time, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paseInFlightSince.IsZero() || now.Sub(r.paseInFlightSince) <= pasePairingTimeout {
+		return HandshakeKey{}, time.Time{}, false
+	}
+	return r.paseInFlight, r.paseInFlightSince.Add(pasePairingTimeout), true
+}
+
 // setPaseTrace gives the claim key holds its span t and arms, on clk, the
 // end of t at the claim's expiry: a PASE handshake is over once its claim
 // ran out ([Bridge.resolvePaseContinuation]), though the claim itself is

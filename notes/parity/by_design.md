@@ -8592,8 +8592,10 @@ entry tracked first loses its place — its datagram went out when it was
 tracked, it loses its retransmissions and nothing else, and a warning
 `matter.tx.reliable.unsecured_evicted` names it. An entry ends with its
 acknowledgement, when its handshake moves past it or fails, when its
-retries are spent, or `unsecuredEntryLifetime` = 60 s after it was tracked,
-due or not. The StatusReport that ends a handshake is sent after the
+retries are spent, when the PASE claim it was sent under runs out, as
+matter.js's pairing timer ends it
+(`packages/protocol/src/session/pase/PaseServer.ts:129-138` at `effbe2151`),
+or `unsecuredEntryLifetime` = 60 s after it was tracked, due or not. The StatusReport that ends a handshake is sent after the
 handshake's other entries were dropped, as a reliable message, so it is
 the one entry the exchange keeps and is retransmitted — as both references
 send a StatusReport they send: matter.js through `exchange.send` without
