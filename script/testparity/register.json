@@ -492,7 +492,6 @@
       "path": "packages/general/test/net/RetryScheduleTest.ts",
       "status": "partial",
       "go": [
-        "clock:TestRetryIntervals",
         "client/discovery:TestParityDiscovery_RetrySchedule",
         "client/discovery:TestSolicitor_DiscoverEndsWithTheScheduleAndTheCache",
         "client/interaction:TestRetries"

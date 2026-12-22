@@ -5490,7 +5490,7 @@ notes/parity/matter/generate-session-params-fixtures.ts	1ff8853e1604	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	b621821c1452	0
 notes/parity/matter_behaviour_findings.md	d5195a0267be	0
 notes/parity/matter_behaviour_findings_closed.md	828765cc4184	0
-notes/parity/matterjs_tests.md	66937d92be39	0
+notes/parity/matterjs_tests.md	e8e2425d3b9d	0
 notes/parity/matterjsserver_tests.md	b1a27d451e6e	0
 notes/parity/pin-lifts.md	5ced27edb391	0
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	041ada25ffbf	0
@@ -5970,7 +5970,7 @@ script/testparity/matterjs_tests.json	b5c7924eb262	0
 script/testparity/matterjsserver_register.json	8aac85b88d09	0
 script/testparity/matterjsserver_tests.json	8d58b31fb195	0
 script/testparity/register.go	32d4452ea339	0
-script/testparity/register.json	ffe7d266d81b	0
+script/testparity/register.json	1fa33aa18755	0
 script/testparity/register_test.go	24c19e251c46	0
 script/testparity/render.go	8c7d58581c15	0
 script/testquality/testquality_test.go	55baa294ef0a	0
