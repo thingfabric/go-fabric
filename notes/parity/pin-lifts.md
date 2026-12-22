@@ -172,8 +172,8 @@ Classified, by area (the units of the wave plan; each "gap" closed in this lift)
 Citations: `make cite-check` — no hard error after the lift's fixes. The labels `at db91886c` were relabelled `at effbe2151` by script in every Go file whose every citation and file mention labelled db91886c binds a matter.js file byte-identical between the pins (decision 309's rule, at file granularity; 793 labels), generated files from their generators; a file with a bare line part bound to no file, or a citation of a changed file, keeps db91886c, which stays checked at db91886c. The citations the pin's move left drifting were re-ranged or relabelled db91886c where the behaviour moved. The matter.js test register (`make testparity-snapshot`): 49 test files changed, 10 new; every case the units ported is mapped, the rest stay `missing` with the unit named. Certification cases: no `TC-*.test.ts` added, removed or modified under `support/chip-testing/test/cert`; `matterjs-cert-cases.json` moves its `commit`.
 
 Since then (certification wave, 2026-12-21): the test register moved from 183 ported, 1152 missing cases, 803
-left and 6 planned files to 188, 859, 880 and 2 (`script/testparity/register_test.go`). The ports found one gap that
-stays open, F-effbe2151-1 (LevelControl's OnOffTransitionTime and DefaultMoveRate, `matter_behaviour_findings.md`).
+left and 6 planned files to 188, 859, 880 and 2 (`script/testparity/register_test.go`). The ports found one gap,
+F-effbe2151-1 (LevelControl's OnOffTransitionTime and DefaultMoveRate), closed since: both attributes are served on request.
 The `binding/` and `groupcast.go` citations of `BindingManager.ts` and `GroupcastServer.ts` are at effbe2151.
 
 ## b25ed960 → db91886c (2026-11-27, review II phase 9)

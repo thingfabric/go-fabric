@@ -316,9 +316,11 @@ const testparityPlannedRatchet = 2
 // Unit U3 (controller OTA cases) completes OtaTest.ts: 65 of its missing
 // cases ported on the update manager and the controller, one left:
 // 189 ported, 793 missing.
+// LevelControl's OnOffTransitionTime completes LevelControlServerTest.ts:
+// 190 ported, 791 missing.
 const (
-	testparityPortedRatchet  = 189
-	testparityMissingRatchet = 793
+	testparityPortedRatchet  = 190
+	testparityMissingRatchet = 791
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the

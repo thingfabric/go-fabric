@@ -316,7 +316,7 @@ by type assertion.
 
 | Interface | On | What it does | When absent |
 | --- | --- | --- | --- |
-| `levelcontroldef.NativeRamp` | the device declared as `levelcontroldef.Declare{Ramp: …}` (or behind `levelcontrol.NewNativeSource`) | ramps its level by itself; the source keeps Options and OnLevel and turns each command into one target and one duration | — (it is the port) |
+| `levelcontroldef.NativeRamp` | the device declared as `levelcontroldef.Declare{Ramp: …}` (or behind `levelcontrol.NewNativeSource`) | ramps its level by itself; the source keeps Options and OnLevel and turns each command into one target and one duration. A MoveToLevel without a time and a Move without a rate take the cluster's OnOffTransitionTime and DefaultMoveRate where the declaration's `Initial` sets these optional attributes, and jump otherwise | — (it is the port) |
 | `levelcontroldef.NativeMover` | a `NativeRamp` | replaces the Move logic; a device for which a jump to the bound means nothing (a speaker's volume) keeps its level | the source ramps to the bound |
 | `levelcontroldef.NativeSwitcher` | a `NativeRamp` | writes On/Off and level together (`SwitchOn(level, d)`, `SwitchOff(d)`); the source then leaves the OnOff attribute to the host | matter.js's order: switch on, then ramp; ramp down, then switch off |
 | `levelcontroldef.NativePersister` | a `NativeRamp` | receives Options and OnLevel before a write takes effect (`PersistLevel`); an error refuses the write | the values live in memory |
