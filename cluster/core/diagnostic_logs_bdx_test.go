@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -54,25 +53,22 @@ func (p *dlPipe) Receive(ctx context.Context) (bdx.Message, error) {
 func (p *dlPipe) MaxPayloadSize() int { return 1178 }
 func (p *dlPipe) Close() error        { p.once.Do(func() { close(p.closed) }); return nil }
 
-// dlOpener hands out the node end of a fresh pipe per exchange and
-// records the session the exchange was asked for.
+// dlOpener hands out the node end of a fresh pipe per exchange.
 type dlOpener struct {
-	mu       sync.Mutex
-	sessions []uint16
-	peers    chan *dlPipe
-	nodes    []*dlPipe
-	err      error
+	mu    sync.Mutex
+	peers chan *dlPipe
+	nodes []*dlPipe
+	err   error
 }
 
 func newDLOpener() *dlOpener { return &dlOpener{peers: make(chan *dlPipe, 4)} }
 
-func (o *dlOpener) OpenSessionExchange(_ context.Context, sessionID datatype.SessionID) (bdx.Exchange, error) {
+func (o *dlOpener) open(context.Context) (bdx.Exchange, error) {
 	if o.err != nil {
 		return nil, o.err
 	}
 	n, p := newDLPipes()
 	o.mu.Lock()
-	o.sessions = append(o.sessions, uint16(sessionID))
 	o.nodes = append(o.nodes, n)
 	o.mu.Unlock()
 	o.peers <- p
@@ -182,11 +178,11 @@ func bdxRequest(designator string) diaglogsdef.RetrieveLogsRequestRequest {
 	return diaglogsdef.RetrieveLogsRequestRequest{Intent: diaglogsdef.IntentEndUserSupport, RequestedProtocol: diaglogsdef.TransferProtocolBdx, TransferFileDesignator: &designator}
 }
 
-// invokeCtx is a command on CASE session 0x0102 that defers work until
+// invokeCtx is a command on a session o opens exchanges on that defers work until
 // its response is out, as the bridge's receive path does.
-func invokeCtx() (context.Context, *im.AfterResponse) {
+func invokeCtx(o *dlOpener) (context.Context, *im.AfterResponse) {
 	after := &im.AfterResponse{}
-	return im.WithAfterResponse(core.WithInvokeSessionID(context.Background(), 0x0102), after), after
+	return im.WithAfterResponse(core.WithInvokeBDX(context.Background(), o.open), after), after
 }
 
 func dlStatusOf(t *testing.T, err error) contract.Status {
@@ -204,7 +200,7 @@ func dlStatusOf(t *testing.T, err error) contract.Status {
 func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	t.Parallel()
 	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: bytes.Repeat([]byte{1}, 5000)}}))
-	ctx, _ := invokeCtx()
+	ctx, _ := invokeCtx(newDLOpener())
 	req := bdxRequest("x")
 	req.TransferFileDesignator = nil
 	if _, err := d.MatterInvoke(ctx, 0x00, req); dlStatusOf(t, err) != contract.StatusInvalidCommand {
@@ -227,19 +223,19 @@ func TestDiagLogsBDX_RequestRules(t *testing.T) {
 // 1024 bytes, Exhausted (:158-160).
 func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	t.Parallel()
-	ctx, _ := invokeCtx()
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener}))
+	ctx, _ := invokeCtx(opener)
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true}))
 	resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
 	if err != nil || resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no collector: %+v %v", resp, err)
 	}
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{}}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true, Collector: &dlCollector{}}))
 	if resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt")); resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no logs: %+v", resp)
 	}
 	small := bytes.Repeat([]byte("s"), 100)
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Exchanges: opener, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
 	r := mustResp(t, d, ctx, bdxRequest("logs.txt"))
 	if r.Status != diaglogsdef.StatusExhausted || !bytes.Equal(r.LogContent, small) || deref(r.UtcTimeStamp) != 7 {
 		t.Fatalf("100 bytes: %+v", r)
@@ -247,7 +243,7 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	if r.TimeSinceBoot != nil {
 		t.Fatal("the collector's UTC timestamp alone")
 	}
-	if len(opener.sessions) != 0 {
+	if len(opener.nodes) != 0 {
 		t.Fatal("a BDX exchange was opened for logs that fit the response")
 	}
 
@@ -292,9 +288,9 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	gate := make(chan struct{})
 	c := &dlCollector{logs: logs, utc: ptr64(1234), boot: ptr64(99), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
 
-	ctx, after := invokeCtx()
+	ctx, after := invokeCtx(opener)
 	type answer struct {
 		r   diaglogsdef.RetrieveLogsResponse
 		err error
@@ -313,11 +309,8 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	if !init.TransferControl.SenderDrive || init.TransferControl.ReceiverDrive || init.MaxBlockSize != 1024 || init.MaxLength != nil || string(init.FileDesignator) != "logs.txt" {
 		t.Fatalf("SendInit %+v", init)
 	}
-	if opener.sessions[0] != 0x0102 {
-		t.Fatalf("exchange on session %d", opener.sessions[0])
-	}
 	// Busy while the transfer runs.
-	ctx2, _ := invokeCtx()
+	ctx2, _ := invokeCtx(opener)
 	if r := mustResp(t, d, ctx2, bdxRequest("logs2.txt")); r.Status != diaglogsdef.StatusBusy {
 		t.Fatalf("second request: %+v", r)
 	}
@@ -344,7 +337,7 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	// request between the two is answered Busy and opens no exchange.
 	_ = d.MatterClose(context.Background())
 	// The next request is no longer Busy.
-	ctx3, after3 := invokeCtx()
+	ctx3, after3 := invokeCtx(opener)
 	third := make(chan struct{})
 	go func() {
 		_, _ = d.MatterInvoke(ctx3, 0x00, bdxRequest("logs3.txt"))
@@ -368,8 +361,8 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 
 	c := &dlCollector{logs: logs, ended: make(chan error, 1)}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: opener}))
-	ctx, _ := invokeCtx()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	ctx, _ := invokeCtx(opener)
 	answered := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
 		resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
@@ -387,16 +380,20 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 		"start fails": {logs: logs, startErr: errors.New("no log store")},
 		"size fails":  {logs: logs, sizeErr: errors.New("no log store")},
 	} {
-		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: coll, Exchanges: newDLOpener()}))
+		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: coll, BDX: true}))
 		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}
 	noExchange := newDLOpener()
 	noExchange.err = errors.New("session gone")
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: logs}, Exchanges: noExchange}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: logs}, BDX: true}))
+	ctx, _ = invokeCtx(noExchange)
 	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 		t.Errorf("no exchange: %+v", r)
+	}
+	if r := mustResp(t, d, context.Background(), bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
+		t.Errorf("no session to open an exchange on: %+v", r)
 	}
 	// Each failure released the transfer slot: not Busy afterwards.
 	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status == diaglogsdef.StatusBusy {
@@ -422,8 +419,8 @@ func (c *dlDeafCollector) StartLogCollection(ctx context.Context, intent uint8) 
 func TestDiagLogsBDX_CloseEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	c := &dlDeafCollector{&dlCollector{logs: make([]byte, 5*1024)}, make(chan struct{}), make(chan struct{})}
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, Exchanges: newDLOpener()}))
-	ctx, _ := invokeCtx()
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	ctx, _ := invokeCtx(newDLOpener())
 	answered := make(chan struct{})
 	go func() {
 		defer close(answered)

@@ -41,7 +41,7 @@ type FabricTable interface {
 }
 
 // The window bounds of a commissioned node
-// (CommissioningWindowManager.h:70-74, .cpp:318-330 at 6170af84) and the
+// (CommissioningWindowManager.h:82-86, .cpp:361-373 at 043d5633) and the
 // PAKE bounds (kSpake2p_Min/Max_PBKDF_Iterations,
 // kSpake2p_Min/Max_PBKDF_Salt_Length, kSpake2p_VerifierSerialized_Length,
 // kMaxDiscriminatorValue).
@@ -76,7 +76,7 @@ type AdministratorConfig struct {
 	// Operational Trust Anchors). nil fails the Vendor ID Verification
 	// closed: a joint commissioning answers VendorIDVerificationFailed.
 	// jcm.SelfAnchored, the commissioner's own RCAC, is connectedhomeip's
-	// placeholder (JCMCommissionee.cpp:71-81 at 6170af84) and verifies
+	// placeholder (JCMCommissionee.cpp:71-81 at 043d5633) and verifies
 	// nothing about the vendor — an explicit opt-in for tests and
 	// self-minted fabrics (review II, R2-P6-sec-1850, owner decision 190).
 	TrustAnchors jcm.TrustAnchorLookup
@@ -118,7 +118,7 @@ type Administrator struct {
 	// (JointFabricAdministrator.h:76-92 at 043d5633), 0 none.
 	vidVerified datatype.FabricIndex
 	// peerEndpoint is the announcing commissioner's
-	// JointFabricAdministrator endpoint (:71-74, :102).
+	// JointFabricAdministrator endpoint (JointFabricAdministrator.h:71-74, :102).
 	peerEndpoint datatype.EndpointNumber
 	// addICACInvoked is the fail-safe's AddICAC flag
 	// (FailSafeContext::AddICACCommandHasBeenInvoked).
@@ -128,7 +128,7 @@ type Administrator struct {
 	// (R2-P6-conc-1112).
 	announce *announcement
 	// attempt is the joint commissioning in progress, joined the fabric one
-	// completed on, 0 for none (mJCMOwner, mJCMCompleted, :106-114).
+	// completed on, 0 for none (mJCMOwner, mJCMCompleted, joint-fabric-administrator-server.cpp:106-114).
 	attempt jcmAttempt
 	joined  datatype.FabricIndex
 }
@@ -402,7 +402,7 @@ func nocCATs(noc []byte) []uint32 {
 	if err != nil {
 		return nil
 	}
-	return c.Subject.CASEAuthTags
+	return c.Subject.CASEAuthTags()
 }
 
 // hasCATIdentifier is CATValues::ContainsIdentifier (CASEAuthTag.h:158-169).
@@ -421,7 +421,7 @@ func (a *Administrator) PeerAdministratorEndpoint() datatype.EndpointNumber {
 }
 
 // VIDVerifiedFabric returns the fabric whose VID verification succeeded,
-// 0 when none (WasVidVerificationExecutedForFabric, :89-92).
+// 0 when none (WasVidVerificationExecutedForFabric, JointFabricAdministrator.h:89-92).
 func (a *Administrator) VIDVerifiedFabric() datatype.FabricIndex {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -499,24 +499,24 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 	// code (AddClusterSpecificFailure,
 	// joint-fabric-administrator-server.cpp:240-243, :477-480).
 	switch {
-	case err != nil: // :214
+	case err != nil: // joint-fabric-administrator-server.cpp:214
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodePakeParameterError), "JointFabricAdministrator: the accessing fabric is not the node's")
-	case a.administratorFabricIndex() == 0: // :215-219
+	case a.administratorFabricIndex() == 0: // joint-fabric-administrator-server.cpp:215-219
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex), "JointFabricAdministrator: AdministratorFabricIndex is null")
-	case armed: // :220
+	case armed: // joint-fabric-administrator-server.cpp:220
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: the fail-safe is armed")
 	case window == nil:
 		return nil, statusErr(contract.StatusFailure, "no commissioning window")
-	case windowOpen(ctx, window): // :222
+	case windowOpen(ctx, window): // joint-fabric-administrator-server.cpp:222
 		return nil, spec.ClusterErrorf(contract.StatusFailure, uint8(jfadef.ICACCSRResponseStatusCodeBusy), "JointFabricAdministrator: a commissioning window is open")
-	case req.Iterations < minIterations || req.Iterations > maxIterations, // :223-224
-		len(req.Salt) < minSaltLength || len(req.Salt) > maxSaltLength,                             // :225-226
-		req.CommissioningTimeout > maxWindowSeconds || req.CommissioningTimeout < minWindowSeconds, // :228-229
-		req.Discriminator > maxDiscriminator,                                                       // :230
-		len(req.PakePasscodeVerifier) != verifierLength:                                            // :232-233
+	case req.Iterations < minIterations || req.Iterations > maxIterations, // joint-fabric-administrator-server.cpp:223-224
+		len(req.Salt) < minSaltLength || len(req.Salt) > maxSaltLength,                             // joint-fabric-administrator-server.cpp:225-226
+		req.CommissioningTimeout > maxWindowSeconds || req.CommissioningTimeout < minWindowSeconds, // joint-fabric-administrator-server.cpp:228-229
+		req.Discriminator > maxDiscriminator,                                                       // joint-fabric-administrator-server.cpp:230
+		len(req.PakePasscodeVerifier) != verifierLength:                                            // joint-fabric-administrator-server.cpp:232-233
 		return nil, statusErr(contract.StatusInvalidCommand, "OpenJointCommissioningWindow parameters out of bounds")
 	}
-	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // :234-236
+	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // joint-fabric-administrator-server.cpp:234-236
 		CommissioningTimeoutSeconds: req.CommissioningTimeout, PAKEPasscodeVerifier: req.PakePasscodeVerifier,
 		Discriminator: req.Discriminator, Iterations: req.Iterations, Salt: req.Salt,
 		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, JointFabric: true,
@@ -719,7 +719,7 @@ func (a *Administrator) transferAnchorRequest(context.Context, any) (any, error)
 }
 
 // transferAnchorComplete answers SUCCESS without effect: a status-only
-// command (controller-clusters.matter:13205 at 6170af84, DefaultSuccess).
+// command (controller-clusters.matter:13134 at 043d5633, DefaultSuccess).
 // connectedhomeip's HandleTransferAnchorComplete (:756-760) is an empty
 // body that adds no status; the SUCCESS is this module's.
 func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error) { return nil, nil }

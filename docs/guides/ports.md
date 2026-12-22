@@ -209,7 +209,7 @@ new violation on the added endpoint, its descendants, its ancestors or its
 siblings. A new violation that a change of an installed endpoint left behind —
 a changed device type, a removed part — is logged and refuses nothing, as
 matter.js refuses only at construction. A misplaced singleton is refused in
-every mode, one endpoint at a time, in tree order. A mandatory
+every mode; the refusal names one endpoint, the earliest in tree order. A mandatory
 command a server leaves unimplemented is `endpoint.ViolationUnimplemented`:
 logged in warn and off, refused in strict. A mode that is none of the three
 fails `node.New`. A node that commissions over BLE (`node.Network.GATT`,

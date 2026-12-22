@@ -78,7 +78,7 @@ func TestWhichPAAIsAccepted(t *testing.T) {
 				got = accepted
 			}
 			for _, fd := range result.Findings {
-				if fd.Check == attestation.TrustedAsTestCertificate && strings.HasPrefix(fd.Message, "PAA ") {
+				if fd.Check == attestation.TrustedAsTestCertificate && strings.HasPrefix(fd.Message, "The root ") {
 					got = refused
 				}
 			}

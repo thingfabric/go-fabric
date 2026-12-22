@@ -210,7 +210,7 @@ func (t *jcmTrust) parseOperationalCredentials(r *interaction.Report) error {
 		found := false
 		for _, fd := range fabrics {
 			if vvs, has := field(fabricDef, fd, "VidVerificationStatement"); has && vvs != nil {
-				return fmt.Errorf("%w: a fabric with a VID Verification Statement is not commissioned", errJCMParse)
+				return fmt.Errorf("%w: this commissioner takes no fabric that has a VID Verification Statement", errJCMParse)
 			}
 			if idx, has := fieldUint[datatype.FabricIndex](fabricDef, fd, "FabricIndex"); has && idx == t.info.AdminFabricIndex {
 				rootKey, _ := fieldBytes(fabricDef, fd, "RootPublicKey")
@@ -319,7 +319,7 @@ func (t *jcmTrust) verifyAdministratorInformation(context.Context) (jcm.Result, 
 		return jcm.InvalidAdministratorFabricIndex, nil
 	}
 	noc, err := mattercert.Decode(t.info.AdminNOC)
-	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags, func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
+	if err != nil || !slices.ContainsFunc(noc.Subject.CASEAuthTags(), func(c uint32) bool { return c>>16 == uint32(adminCATIdentifier) }) {
 		return jcm.InvalidAdministratorCAT, nil //nolint:nilerr // the result says what the NOC lacks, whether it decodes or not
 	}
 	return jcm.Success, nil

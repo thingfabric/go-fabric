@@ -17,6 +17,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -981,8 +982,10 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Subject.CASEAuthTags = cats
-	c.Subject.Order = nil
+	c.Subject = slices.DeleteFunc(c.Subject, func(a mattercert.RDN) bool { return a.Tag == mattercert.DNCASEAuthTag })
+	for _, cat := range cats {
+		c.Subject = append(c.Subject, mattercert.RDN{Tag: mattercert.DNCASEAuthTag, ID: uint64(cat)})
+	}
 	out, err := mattercert.Encode(c)
 	if err != nil {
 		t.Fatal(err)

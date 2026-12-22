@@ -1239,7 +1239,11 @@ matter.js deletes an address when discovery drops it and aborts the attempt in f
 
 ### BD-Matter-PeerBusyDeadline — a Busy holds every address only from the proven address, and for the peer rather than the connection process
 
-matter.js holds every new Sigma1 of a connection process after a Busy from **any** address until the minimum wait the peer asked for has passed: the deadline `peerBusyUntil` is a local of one `PeerConnection` call (`packages/protocol/src/peer/PeerConnection.ts:176` at `db91886c`), set to now plus the raw `busyDelay` and only ever moved later (`holdNewSigma1WhilePeerBusy`, `:536-545`), recorded in `attemptOnce`'s catch for every address before `attempt.fail` and so before the `handleError` hook (`:683`, `:686`), and waited out before the attempt and again once its socket is open, each wait with a jitter drawn once (`waitWhilePeerBusy`, `:523-534`, `:558`, `:580`). This module does the same in value, jitter, handler independence and re-check (decision 734; `client/peer/connection.go` `holdBusyAt`, `waitOutBusy`) and differs in scope. Narrower: a Busy holds every address only when it arrives at the peer's proven operational address, zone aside (`Peer.provenAddress`); one from any other address — a foreign SRV target's (issue 507), or another address of the node's own host, whose AAAA record any host on the link can announce — is unauthenticated and holds only the attempt that received it, for at least the raw delay whatever the error handler returns (decision 743; review II, R2-P1-net-05, R2-P3-ctl-lan-07; pinned by `client/peer:TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt`, `TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt` and the unproven case of `TestPeerConnectionBusyParity`), so a node answering Busy from another of its own addresses is held per attempt where matter.js holds the connection. Wider: the deadline lives on the Peer (`client/peer/peer.go` `busyUntil`, `holdBusy`) across connection processes until it passes or a session is added, and a Busy handled while the peer has a session holds nothing; matter.js's ends with its process. Reason: an unauthenticated Busy must not let another host silence the node's proven address, and the node's Busy is the node's, not the process's — issue 507's node answered Busy with the 16-bit maximum (65.5 s) while discovery flipped its addresses. The narrower part does not retire (a security restriction of this module); the wider part retires when matter.js keeps the deadline on the peer.
+matter.js holds every new Sigma1 of a connection process after a Busy from **any** address until the minimum wait the peer asked for has passed: the deadline `peerBusyUntil` is a local of one `PeerConnection` call (`packages/protocol/src/peer/PeerConnection.ts:176` at `db91886c`), set to now plus the raw `busyDelay` and only ever moved later (`holdNewSigma1WhilePeerBusy`, `:536-545`), recorded in `attemptOnce`'s catch for every address before `attempt.fail` and so before the `handleError` hook (`:683`, `:686`), and waited out before the attempt and again once its socket is open, each wait with a jitter drawn once (`waitWhilePeerBusy`, `:523-534`, `:558`, `:580`). This module does the same in value, jitter, handler independence and re-check (decision 734; `client/peer/attempt.go` `holdBusyAt`, `waitOutBusy`) and differs in scope. Narrower: a Busy holds every address only when it arrives at the peer's proven operational address, its interface included (`Peer.provenAddress`); one from any other address — a foreign SRV target's (issue 507), or another address of the node's own host, whose AAAA record any host on the link can announce — is unauthenticated and holds only the attempt that received it, for at least the raw delay whatever the error handler returns (decision 743; review II, R2-P1-net-05, R2-P3-ctl-lan-07; pinned by `client/peer:TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt`, `TestBusyAtAnotherAddressOfTheProvenHostHoldsOnlyItsAttempt` and the unproven case of `TestPeerConnectionBusyParity`), so a node answering Busy from another of its own addresses is held per attempt where matter.js holds the connection. Wider: the deadline lives on the Peer (`client/peer/peer.go` `busyUntil`, `holdBusy`) across connection processes until it passes or a session is added, and a Busy handled while the peer has a session holds nothing; matter.js's ends with its process. Reason: an unauthenticated Busy must not let another host silence the node's proven address, and the node's Busy is the node's, not the process's — issue 507's node answered Busy with the 16-bit maximum (65.5 s) while discovery flipped its addresses. The narrower part does not retire (a security restriction of this module); the wider part retires when matter.js keeps the deadline on the peer.
+
+### BD-Matter-SecondSessionClosed — of two sessions one connection process establishes, the second is closed
+
+Two attempts of one connection process can each complete CASE before either learns of the other. matter.js keeps both sessions: the attempt that completes sets the process's result without looking whether there is one (`packages/protocol/src/peer/PeerConnection.ts:675-677` at `effbe2151`), and every session the session manager gets is added to its peer (`packages/protocol/src/peer/PeerSet.ts:104`, `:113-125`). Here (`client/peer/connection.go` `adopt`) the first is the process's and the peer's; the second never reaches the peer and is closed with a CloseSession, so the node learns of it. Reason: one session is in use, and none is left behind on a node that has few session slots; the operational address, which a Busy is measured against, stays the one of the session in use. Cost: when both transports of one address complete together, the session kept may be the less preferred one. Owner decision 2026-12-22. Pinned by `client/peer:TestConnectionSecondSessionIsNotAdopted`.
 
 ### BD-Matter-Commissioner-ReconnectProbe — during Reconnect the commissioner asks the device for its network state and connects to the addresses it reports
 
@@ -1785,7 +1789,8 @@ Code: `im/subscription/manager.go` `Subscribe()` comment.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` gives each
 ServerSubscription its own `Time.getTimer(sendInterval, callback)`. chip uses
 per-ReadHandler state in the IM engine. go-fabric uses one shared ticker at
-`cfg.TickInterval` (default 250 ms) that iterates all subscriptions. A
+`cfg.TickInterval` (default 250 ms) that iterates all subscriptions and rests
+between the ticks at which none has anything due (`internal/restticker`). A
 subscription can fire up to 250 ms early compared to a strict per-timer model —
 unobservable by any Matter commissioner because it falls within the spec window
 and the MinIntervalFloor gate prevents over-reporting. The shared ticker is the
@@ -1835,7 +1840,8 @@ event loop) does not apply. No commissioner correctness impact.
 matter.js `packages/node/src/node/server/ServerSubscription.ts:191` owns an
 independent `Time.getTimer(sendInterval, callback)` per subscription. chip has
 per-ReadHandler state machines. go-fabric uses a shared 250 ms engine ticker in
-`im/subscription/engine.go:22-36` polling all subscriptions.
+`im/subscription/engine.go` (`Manager.run`) for all subscriptions, which rests
+until the first one has something due.
 Per-subscription goroutines would create O(N_subscriptions) goroutines with no
 functional advantage for a bridge with O(10) concurrent subscribers. Granularity
 is 250 ms vs. per-subscription precision — practically irrelevant.
@@ -6265,7 +6271,7 @@ matter.js validates the peer's session parameters inside `caseClient.pair`
 (`validateSessionParameters`, `packages/protocol/src/peer/PeerConnection.ts:608-628`
 at `b25ed960`), so a TCP attempt whose peer denies a TCP server while
 DNS-SD advertises none fails before the session exists. `client/handshake.CASE` has no validation hook,
-so `client/peer/connection.go` (brief CM §2) applies the same rule to the
+so `client/peer/attempt.go` (brief CM §2) applies the same rule to the
 established session's reported parameters: the peer is marked
 (`MarkTCPUnsupported`), the session closed, `ErrTCPUnsupported` returned,
 and the connection falls back to UDP as matter.js's does. Reasoning: the
@@ -8338,9 +8344,10 @@ handling gives an error that is neither a status response nor a
 `timing.delayAfterUnhandledError` and the category "general"
 (`:715-717`), a warning (`:762-764`) and another attempt. `client/peer`
 mirrors it: after `Set.Disconnect` an attempt returns `ErrNotConnectable`
-(`client/peer/connection.go:1381-1383`), which the classifier answers
-with `DelayAfterUnhandledError` and "general" (`:1747-1748`; the error
-handler may replace the delay or end the process, `:1643-1656`).
+(`client/peer/attempt.go` `attemptOnce`), which the classifier answers
+with `DelayAfterUnhandledError` and "general" (`classifyError`; the error
+handler may replace the delay or end the process,
+`handleConnectionError`).
 Mirrored, not improved: a refusal in `initiateConnection` would be an
 *Ahead of matter.js* row with `PeerSet.ts:85` as its marker (review II,
 W4-ctlnet-07). Pinned for the attempt's error by
@@ -10578,7 +10585,7 @@ The manager's record of a peer it created ends when the set no longer holds the 
 
 ### BD-chip-ClientSubscription-DisplacedCloses — a subscription displaced by one the peer granted the same id is closed, as connectedhomeip ends it
 
-matter.js keys a peer's subscriptions by id and replaces an entry without closing it (`forPeer.set(subscription.subscriptionId, subscription)`, `packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140` at `db021da0`), and its liveness timer walks that table only. connectedhomeip has no table keyed by id: every `ReadClient` arms its own liveness timer (`src/app/ReadClient.cpp:976-993` at `6170af84`), and an unsolicited report goes to the first active client of that peer whose id matches (`src/app/InteractionModelEngine.cpp:1017-1030`); that a second client with the same id therefore runs into its own liveness timeout is inferred from those lines. Here (`client/interaction/subscriptions.go` `AddPeer`) a subscription displaced by one the peer granted the same id is closed at once with the timeout cause, so a sustained one re-establishes; closing at once rather than at its own MaxInterval is this module's choice, connectedhomeip's end is the later of the two. Review II, R2-P6-fsm-2105, owner decision 207. Pinned by `client/interaction:TestSubscriptionDisplacedByTheSameIDCloses`. Register row above; the row closes when matter.js ends a displaced subscription.
+matter.js keys a peer's subscriptions by id and replaces an entry without closing it (`forPeer.set(subscription.subscriptionId, subscription)`, `packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140` at `db021da0`), and its liveness timer walks that table only. connectedhomeip has no table keyed by id: every `ReadClient` arms its own liveness timer (`src/app/ReadClient.cpp:976-993` at `6170af84`), and an unsolicited report goes to the first active client of that peer whose id matches (`src/app/InteractionModelEngine.cpp:1017-1030`); that a second client with the same id therefore runs into its own liveness timeout is inferred from those lines. Here (`client/interaction/subscriptions.go` `addPeer`) a subscription displaced by one the peer granted the same id is closed at once with the timeout cause, so a sustained one re-establishes; closing at once rather than at its own MaxInterval is this module's choice, connectedhomeip's end is the later of the two. Review II, R2-P6-fsm-2105, owner decision 207. Pinned by `client/interaction:TestSubscriptionDisplacedByTheSameIDCloses`. Register row above; the row closes when matter.js ends a displaced subscription.
 
 ### BD-Matter-SustainedSubscription-ShortLivedPaced — a peer that grants and drops a subscription at once is re-subscribed on a backoff
 
@@ -10952,6 +10959,10 @@ matter.js decodes an InvokeResponse with the command path's endpoint optional (`
 ### BD-Matter-HostCallIsTheHosts — a host call made under a controller's context keeps the host's authority (owner decision K1, #811)
 
 matter.js runs a reaction in the emitter's context: `#react` takes the context from the emission's last argument (`packages/node/src/behavior/internal/Reactors.ts:305`) and, unless the reactor is registered `offline`, executes in it (`:308-317`); `#bindReactor` creates the behavior on `agentFor(context)` (`:438-444`), so the reaction's state writes are authorised against the emitter's session (`packages/node/src/behavior/state/managed/values/StructManager.ts:185-186`) and share its transaction (for a reaction that runs before the commit). Only `offline` (or no emitter context) gives an independent `LocalActorContext` (`Reactors.ts:328-341`), all at `db91886c`. This module makes every host call the host's: an exported entry that changes module state (`Set`, `SetAttributes`, `MarkChanged`, `EmitEvent`, `Record<Event>`, the generated `Host` mutators and the hand-written host setters) passes its ctx through `internal/hostcall.Enter`, which strips cancellation and deadline and answers nil for every module request key — each key type carries the marker method `ModuleRequestKey()`, held by `TestEveryModuleContextKeyIsMarked` (`internal/hostcall/keys_test.go`). A host that hands an observer's ctx back into `Set` therefore changes state with origin `OriginHostSet`, no accessing subject (fail-closed) and no share in the triggering write's commit window, transaction, after-response hook or session turn; local reads keep running as `InternalSubject`. Reasoning: with explicit ctx parameters in Go, matter.js's join would happen by accident of which variable is in scope, where in matter.js it is a declared reactor option — so the module makes the host's authority a property of the call, and this only tightens (no ACL path widens). Not ahead of matter.js in one respect, deliberately: a failed host reaction to an event raised inside a request does not roll the request back. Concept v15 §D, decisions K1, A15, A18.
+
+### BD-Matter-GKM-MappingKeepsItsPlace — a group bound again by Groupcast keeps its place in the GroupKeyMap
+
+Groupcast's JoinGroup and UpdateGroupKey bind a group to a key set. matter.js takes the group's entry out of the list and appends the new one (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:827-833` at `effbe2151`), so the entry moves to the end and a binding the list already had counts as a change unless it was the last. This module serves the order the store keeps, where a group bound again stays in its place, and a binding that was held leaves the DataVersion (`GroupKeyManagement.setGroupKeyMapping`). A controller finds an entry by its group id; the list has no meaning by position. Pinned by `cluster/core:TestGroupKeyManagementVersionSteps`.
 
 ### BD-Matter-GKM-MaxEpochStartDisablesSlot — a KeySetWrite whose EpochStartTime is 0xFFFFFFFFFFFFFFFF on the wire disables that slot, where matter.js refuses the command
 

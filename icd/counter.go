@@ -29,9 +29,9 @@ type Counter struct {
 	changed func(uint32)
 }
 
-// RandomInitialValue is where the counter starts after a factory reset: 1 to
-// 2^28, so most of the range lies ahead (Core §4.6.1.1, §4.6.3). Mirrors
-// matter.js IcdCounter.ts:46-48 (randomInitialValue).
+// RandomInitialValue draws the first counter of a new or reset device from 1
+// to 2^28, far from the wrap (Core §4.6.1.1, §4.6.3). Mirrors matter.js
+// IcdCounter.ts:46-48 (randomInitialValue).
 func RandomInitialValue() uint32 {
 	var b [4]byte
 	_, _ = rand.Read(b[:]) // crypto/rand.Read never fails (Go 1.24+)
@@ -70,13 +70,10 @@ func (c *Counter) Increment() uint32 {
 	return c.Advance(1)
 }
 
-// Advance moves the counter on by `by`, wrapping at 2^32, reports the new
-// value to the change callback and returns it. Test event triggers use it to
-// put a client's stored counter out of date, like CHIP's
-// InvalidateHalfCheckInCounterValues.
-//
-// Mirrors matter.js IcdCounter.ts:77-84 (advance), whose check of the range is
-// by's type here.
+// Advance lets a test event trigger jump ahead, by up to 2^32-1, to see how a
+// client takes a counter it did not expect. The change callback runs as for
+// [Counter.Increment]. Mirrors matter.js IcdCounter.ts:77-84 (advance), whose
+// check of the range is by's type here.
 func (c *Counter) Advance(by uint32) uint32 {
 	c.mu.Lock()
 	c.value += by
@@ -86,4 +83,15 @@ func (c *Counter) Advance(by uint32) uint32 {
 		fn(v)
 	}
 	return v
+}
+
+// Reserve takes the next n values for the caller, n at least 1, and returns
+// the first of them. Unlike [Counter.Advance] it reports nothing: the caller
+// stores the counter before it uses a value.
+func (c *Counter) Reserve(n uint32) (first uint32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	first = c.value + 1
+	c.value += n
+	return first
 }

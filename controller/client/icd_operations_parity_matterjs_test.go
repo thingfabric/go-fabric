@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -89,7 +90,7 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		})
 		p.wakeDevice(t)
 		p.eventually(t, "the forget", func() bool { f := forgetting.Load(); return f != nil && f.done.Load() })
-		p.advance(t, advanceStep)
+		p.advance(t, 2*time.Second)
 		if p.icd().Registered() {
 			t.Fatal("still registered")
 		}
@@ -193,7 +194,7 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		p.icd().OnUnregistered(unregistered.inc)
 		hold := holdToDevice(p)
 		registering := start(func() error { return p.icd().Register(parityCtx(t), uncovered) })
-		p.advance(t, advanceStep)
+		p.advance(t, 2*time.Second)
 		if err := p.do(t, func(ctx context.Context) error { return p.icd().Forget(ctx) }); err != nil {
 			t.Fatal(err)
 		}

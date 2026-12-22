@@ -46,7 +46,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	write := func(gkm *core.GroupKeyManagement, id uint16, policy uint8) error {
-		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(core.GroupKeySetStruct{
+		_, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(keySet{
 			GroupKeySetID: id, EpochKey0: make([]byte, 16), EpochStartTime0: 1, GroupKeyMulticastPolicy: policy,
 		}))
 		return err
@@ -70,8 +70,8 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := resp.(core.KeySetReadResponse).GroupKeySet
-		if got.GroupKeyMulticastPolicy != core.GroupKeyMulticastPolicyPerGroupID || got.EpochKey0 != nil {
+		got := resp.(gkmdef.KeySetReadResponse).GroupKeySet
+		if got.GroupKeyMulticastPolicy == nil || *got.GroupKeyMulticastPolicy != gkmdef.GroupKeyMulticastPolicyPerGroupId || !got.EpochKey0.Null {
 			t.Fatalf("KeySetRead = %+v, want PerGroupID and no key", got)
 		}
 	})
@@ -90,7 +90,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		}
 		// matter.js lists the written key sets in write order, the store
 		// in id order; the list is a set, only key set 0 leading is pinned.
-		got := resp.(core.KeySetReadAllIndicesResponse).GroupKeySetIDs
+		got := resp.(gkmdef.KeySetReadAllIndicesResponse).GroupKeySetIds
 		if len(got) != 3 || got[0] != 0 || !slices.Contains(got, 3) || !slices.Contains(got, 9) {
 			t.Fatalf("GroupKeySetIDs = %v, want 0 followed by 3 and 9", got)
 		}
@@ -169,7 +169,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
-		if _, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, keySetWrite(core.GroupKeySetStruct{
+		if _, err := gkm.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x00, keySetWrite(keySet{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
 		})); err != nil {
 			t.Fatal(err)
@@ -467,7 +467,7 @@ func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 	admin := as(1, 5)
 	nameOf := func(gid datatype.GroupID) (*string, bool) {
 		for _, e := range f.groupTable(t, 1) {
-			if e.GroupID == gid {
+			if e.GroupId == gid {
 				return e.GroupName, true
 			}
 		}

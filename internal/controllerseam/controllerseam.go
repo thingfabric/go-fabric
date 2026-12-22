@@ -104,13 +104,12 @@ type OTAScript struct {
 // OtaScriptedQueryAnswer (packages/testing/src/chip/cert/
 // controller-adapter.ts:560-582 at effbe2151).
 type QueryImageScript struct {
-	// Response, when set, is answered as it stands, without a call of the
-	// provider: that would stage an in-progress entry and register the peer
-	// for BDX, and neither fits another status sent in its place
-	// (InProcessControllerAdapter.ts:685-698 at effbe2151). In an
-	// UpdateAvailable the script has to fill every field, for the provider has
-	// no such image (#unheldUpdate, InProcessControllerAdapter.ts:731-749 at
-	// effbe2151).
+	// Response, when set, goes out unchanged and the provider never hears of
+	// the query. It would otherwise be ready for a transfer that this answer
+	// does not announce (InProcessControllerAdapter.ts:685-698 at effbe2151).
+	// In an UpdateAvailable the script has to fill every field, for the
+	// provider has no such image (#unheldUpdate,
+	// InProcessControllerAdapter.ts:731-749 at effbe2151).
 	Response *provdef.QueryImageResponse
 	// UserConsentNeeded, without Response, is laid over the provider's own
 	// answer (withUserConsent, InProcessControllerAdapter.ts:948-953 at
@@ -148,8 +147,8 @@ type ApplyUpdateScript struct {
 // (InProcessControllerAdapter.ts:626-628 at effbe2151).
 type ProviderExchange struct {
 	Peer exchange.PeerAddress
-	// At is when the provider received the command, on the manager's clock;
-	// use it to measure the time between two exchanges (receivedAtMs,
+	// At is a reading of the manager's clock when the command arrived; the
+	// difference of two is what the cases check (receivedAtMs,
 	// controller-adapter.ts:420-431 at effbe2151).
 	At                  time.Time
 	QueryImage          *QueryImageExchange

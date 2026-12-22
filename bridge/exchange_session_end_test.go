@@ -83,9 +83,9 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 		}
 		runtime.Gosched()
 	}
-	r.nodeEx, err = dev.br.OpenSessionExchange(context.Background(), r.sid)
+	r.nodeEx, err = dev.br.openSessionExchange(context.Background(), r.sid)
 	if err != nil {
-		t.Fatalf("OpenSessionExchange: %v", err)
+		t.Fatalf("openSessionExchange: %v", err)
 	}
 	return r
 }
@@ -201,7 +201,7 @@ func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		held := exchangeIDOf(t, r.nodeEx)
 		r.dev.br.outboundExchangeID.Store(uint32(held - 1))
-		next, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid)
+		next, err := r.dev.br.openSessionExchange(context.Background(), r.sid)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +267,7 @@ func TestSessionExchangesAreBounded(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		for range maxExchangesPerSession {
-			if _, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid); err != nil {
+			if _, err := r.dev.br.openSessionExchange(context.Background(), r.sid); err != nil {
 				t.Fatal(err)
 			}
 		}

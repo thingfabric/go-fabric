@@ -12,41 +12,38 @@ import (
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
-// Descriptor is what is known about a peer — a node on one of our
-// fabrics — and what a [Store] keeps of it. It is matter.js PeerDescriptor
-// (packages/protocol/src/peer/PeerDescriptor.ts:39-75 at effbe2151)
-// without its caseAuthenticatedTags, which matter.js stores and does not
-// apply (:68-74).
+// Descriptor is what is known about a peer — a node on one of our fabrics —
+// and what a [Store] keeps of it. matter.js keeps the same
+// (packages/protocol/src/peer/PeerDescriptor.ts:39-75 at effbe2151) but for
+// OperationalHost, and with CASE authenticated tags that it does not use.
 type Descriptor struct {
-	// Address is the peer's logical address: our fabric index and its node
-	// id (:40-43).
+	// Address says which node it is: our fabric index and its node id.
 	Address exchange.PeerAddress
 	// OperationalAddress is where the peer was last reached, nil when
-	// unknown (:45-48). It is kept as a UDP address: matter.js
-	// OperationalAddress.from (:22-31) tags an untyped address as UDP; a
-	// TCP session's address is recorded with the discovered port, the
-	// transport not kept.
+	// unknown. It is an IP address and a port only: of a TCP session it has
+	// the port discovery names, for the session's own may be a passing one,
+	// and not that it was TCP.
 	OperationalAddress *net.UDPAddr
-	// OperationalHost is the discovered SRV target that owned the
-	// session's address when the peer was last reached
-	// ([discovery.Address.Host]), empty when unknown. matter.js persists
-	// the operational address and not the host it belonged to
-	// (PeerDescriptor.ts:48 at effbe2151); the host is this module's, ahead
-	// of matter.js: while discovery still advertises it, its addresses are
-	// tried first on reconnect (issue 478, a border router answering a
-	// node's instance with an SRV to its own host).
+	// OperationalHost is the discovered SRV target that owned the session's
+	// address when the peer was last reached ([discovery.Address.Host]),
+	// empty when unknown. It is this module's, ahead of matter.js, which
+	// stores the address alone
+	// (packages/protocol/src/peer/PeerDescriptor.ts:48 at effbe2151): while
+	// discovery still advertises the host, its addresses are tried first on
+	// reconnect (issue 478, a border router answering a node's instance with
+	// an SRV to its own host).
 	OperationalHost string
-	// DiscoveryData is what the peer's operational TXT record announced,
-	// nil when nothing is known (:50-53).
+	// DiscoveryData is what the peer's operational TXT record announced, nil
+	// when nothing is known.
 	DiscoveryData *discovery.TXTData
-	// ReportedSessionParameters is what the peer reported in its most
-	// recent session that reported any; a report replaces the previous one
-	// as a whole (:55-60).
+	// ReportedSessionParameters are the session parameters of the last
+	// session in which the peer sent any. They are not merged with those of a
+	// session before: what the peer leaves out now is unknown.
 	ReportedSessionParameters *sessionparams.Parameters
-	// TCPUnsupported records a peer that negotiated a TCP session but
-	// reported no TCP server: TCP is not attempted again until a later
-	// session reports TCP server support (PeerDescriptor.ts:62-66,
-	// Peer.ts:358-360 at effbe2151).
+	// TCPUnsupported marks a peer that has said in a TCP session that it has
+	// no TCP server, with a DNS-SD record that names none either
+	// ([Peer.MarkTCPUnsupported]). No TCP is attempted until a session says
+	// otherwise.
 	TCPUnsupported bool
 }
 

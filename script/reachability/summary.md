@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12637 across 335 test packages, and 423 package initializers.
+Entry points: 12683 across 338 test packages, and 426 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29830 |
-| Reached by a test | 22822 |
-| Whitelisted | 6990 |
+| Total exported | 29897 |
+| Reached by a test | 22849 |
+| Whitelisted | 7030 |
 | **Unreached** | **18** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -31,9 +31,9 @@ Entry points: 12637 across 335 test packages, and 423 package initializers.
 
 | Package | Identifier | File | Line |
 |---|---|---|---|
-| bdx | ServerSession.InitType | bdx/responder.go | 658 |
-| bdx | ServerSession.Scope | bdx/responder.go | 652 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1294 |
+| bdx | ServerSession.InitType | bdx/responder.go | 654 |
+| bdx | ServerSession.Scope | bdx/responder.go | 648 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 1295 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 320 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |

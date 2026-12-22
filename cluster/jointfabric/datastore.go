@@ -60,7 +60,7 @@ const (
 
 // Errors of the datastore that carry no IM status — connectedhomeip's plain
 // CHIP_ERRORs, which a command answers FAILURE
-// (ClusterStatusCode(CHIP_ERROR), StatusCode.cpp:41-62).
+// (ClusterStatusCode(CHIP_ERROR), src/protocols/interaction_model/StatusCode.cpp:41-63).
 var (
 	// ErrNoSync is an operation that pushes to a node without a
 	// [dsdef.DatastoreSync] (CHIP_ERROR_INCORRECT_STATE).
@@ -152,7 +152,7 @@ const settingPrefix = "jointfabric.datastore:"
 // Datastore implements [contract.ClusterServer] for JointFabricDatastore:
 // the Joint Fabric's registry of its nodes, administrators, groups, key
 // sets, endpoints, bindings and ACLs, with each entry's pending/committed
-// state; the commands change it and push the change to the node through
+// state; the commands change it and send it to the node concerned through
 // the [dsdef.DatastoreSync]; RefreshNode reconciles a node's lists with what the
 // node holds. The rules are connectedhomeip's JointFabricDatastore.cpp and
 // joint-fabric-datastore-server.cpp at 043d5633; matter.js's
@@ -691,7 +691,7 @@ func (d *Datastore) NodeEndpointList() []dsdef.DatastoreEndpointEntryStruct {
 // The host's setters (JointFabricDatastore.h:452-528 at 043d5633).
 
 // SetAnchorRootCA sets the anchor's root certificate; one of 600 bytes or
-// more is refused (:452-461).
+// more is refused (JointFabricDatastore.h:452-461).
 func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 	if len(rcac) >= maxDERCertLength {
 		return ErrInvalidArgument
@@ -703,7 +703,7 @@ func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 	})
 }
 
-// SetAnchorNodeID sets the anchor's node id (:464-468).
+// SetAnchorNodeID sets the anchor's node id (JointFabricDatastore.h:464-468).
 func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorNodeID = nodeID
@@ -712,7 +712,7 @@ func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID)
 	})
 }
 
-// SetAnchorVendorID sets the anchor's vendor id (:471-475).
+// SetAnchorVendorID sets the anchor's vendor id (JointFabricDatastore.h:471-475).
 func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorVendorID = vendorID
@@ -750,8 +750,8 @@ func (d *Datastore) recordAnchor(ctx context.Context, f store.FabricRecord) erro
 	})
 }
 
-// SetAnchorFabricIndex records the Joint Fabric's index on this node, so
-// that its removal wipes the datastore (:481-482), and opens the
+// SetAnchorFabricIndex names the fabric this datastore is for, so
+// that its removal wipes the datastore (JointFabricDatastore.h:481-482), and opens the
 // datastore to that fabric's peers. The fabric's identity (root public
 // key, fabric id) is taken from the fabric table — now, when one is
 // attached, else at [Datastore.AttachNode]; until then no peer is
@@ -858,7 +858,7 @@ func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype
 }
 
 // SetFriendlyName sets the datastore's friendly name; one of 32 bytes or
-// more is refused (:505-516).
+// more is refused (JointFabricDatastore.h:505-516).
 func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 	if len(name) >= MaxFriendlyNameSize {
 		return ErrInvalidArgument
@@ -870,7 +870,7 @@ func (d *Datastore) SetFriendlyName(ctx context.Context, name string) error {
 	})
 }
 
-// SetStatus sets the datastore's status (:523-528).
+// SetStatus sets the datastore's status (JointFabricDatastore.h:523-528).
 func (d *Datastore) SetStatus(ctx context.Context, state dsdef.DatastoreStateEnum, updateTimestamp uint32, failureCode contract.Status) error {
 	return d.update(ctx, func() error {
 		d.t.Status = dsdef.DatastoreStatusEntryStruct{State: state, UpdateTimestamp: updateTimestamp, FailureCode: failureCode}

@@ -38,8 +38,7 @@ const FileIdentifier uint32 = 0x1BEEF11E
 // prefixSize is the fixed prefix: identifier, total size, header size.
 const prefixSize = 4 + 8 + 4
 
-// Digest algorithm identifiers matter.js can compute, by their numbers in
-// IANA's registry of hash algorithms for named information
+// The digests this module can check an image against, by their IANA numbers
 // (packages/general/src/crypto/Crypto.ts:54-74, HashAlgorithmId /
 // hashAlgorithmForId).
 const (

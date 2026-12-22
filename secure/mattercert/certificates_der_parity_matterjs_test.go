@@ -11,6 +11,7 @@ import (
 	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -112,14 +113,14 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 	rcac := certificatesDecodeDER(t, certificatesExternalDER(t, "RCAC"))
 	icac := certificatesDecodeDER(t, certificatesExternalDER(t, "ICAC"))
 	noc := certificatesDecodeDER(t, certificatesExternalDER(t, "NOC"))
-	if !rcac.Subject.HasRCACID || !rcac.Extensions.BasicConstraintsIsCA || len(rcac.Signature) != 64 {
-		t.Fatalf("RCAC: rcacId %v, isCa %v", rcac.Subject.HasRCACID, rcac.Extensions.BasicConstraintsIsCA)
+	if !rcac.Subject.Has(DNRCACID) || !rcac.Extensions.BasicConstraintsIsCA || len(rcac.Signature) != 64 {
+		t.Fatalf("RCAC: rcacId %v, isCa %v", rcac.Subject.Has(DNRCACID), rcac.Extensions.BasicConstraintsIsCA)
 	}
-	if !icac.Subject.HasICACID || !icac.Extensions.BasicConstraintsIsCA {
-		t.Fatalf("ICAC: icacId %v, isCa %v", icac.Subject.HasICACID, icac.Extensions.BasicConstraintsIsCA)
+	if !icac.Subject.Has(DNICACID) || !icac.Extensions.BasicConstraintsIsCA {
+		t.Fatalf("ICAC: icacId %v, isCa %v", icac.Subject.Has(DNICACID), icac.Extensions.BasicConstraintsIsCA)
 	}
-	if !noc.Subject.HasNodeID || !noc.Subject.HasFabricID || noc.Extensions.BasicConstraintsIsCA {
-		t.Fatalf("NOC: nodeId %v, fabricId %v, isCa %v", noc.Subject.HasNodeID, noc.Subject.HasFabricID, noc.Extensions.BasicConstraintsIsCA)
+	if !noc.Subject.Has(DNNodeID) || !noc.Subject.Has(DNFabricID) || noc.Extensions.BasicConstraintsIsCA {
+		t.Fatalf("NOC: nodeId %v, fabricId %v, isCa %v", noc.Subject.Has(DNNodeID), noc.Subject.Has(DNFabricID), noc.Extensions.BasicConstraintsIsCA)
 	}
 	for kind, c := range map[string]*Certificate{"RCAC": rcac, "ICAC": icac, "NOC": noc} {
 		der, err := EncodeDER(c)
@@ -130,7 +131,7 @@ func TestCertificatesExternalParityMatterJS(t *testing.T) {
 			t.Errorf("%s regenerated: %s\nwant %s", kind, hex.EncodeToString(der), hex.EncodeToString(want))
 		}
 	}
-	if icac.Issuer.MatterRCACID != rcac.Subject.MatterRCACID || noc.Issuer.MatterICACID != icac.Subject.MatterICACID {
+	if icac.Issuer.RCACID() != rcac.Subject.RCACID() || noc.Issuer.ICACID() != icac.Subject.ICACID() {
 		t.Fatal("the issuer ids do not name the parents")
 	}
 	if !bytes.Equal(rcac.Extensions.AuthorityKeyID, rcac.Extensions.SubjectKeyID) ||
@@ -205,7 +206,7 @@ func TestCertificatesExtensionEdgesParityMatterJS(t *testing.T) {
 	// OID 2.5.29.99 is not one we read; 0xff is not a DER tag.
 	opaque := certificatesHex(t, "300a"+"0603551d63"+"0403ffffff")
 	c, err := DecodeDER(certificatesWithExtension(t, rcac, opaque))
-	if err != nil || !c.Subject.HasRCACID || !c.Extensions.BasicConstraintsIsCA {
+	if err != nil || !c.Subject.Has(DNRCACID) || !c.Extensions.BasicConstraintsIsCA {
 		t.Errorf("opaque unrecognised extension: err = %v", err)
 	}
 	for _, kind := range []string{"Noc", "Rcac", "Icac"} {
@@ -225,21 +226,21 @@ func TestCertificatesTLVOrderParityMatterJS(t *testing.T) {
 	nocJSON := &Certificate{
 		SerialNumber:       []byte{0x01},
 		SignatureAlgorithm: SigAlgoECDSAWithSHA256,
-		Issuer:             DistinguishedName{MatterRCACID: 0, HasRCACID: true, Order: []uint8{dnTagMatterRCACID}},
+		Issuer:             DistinguishedName{{Tag: DNRCACID}},
 		NotBefore:          734738627,
 		NotAfter:           1081634627,
 		Subject: DistinguishedName{
-			CASEAuthTags:   []uint32{305419896, 1450709556},
-			MatterFabricID: 1, HasFabricID: true,
-			MatterNodeID: 9544138254462263483, HasNodeID: true,
-			Order: []uint8{dnTagMatterCASEAuth, dnTagMatterCASEAuth, dnTagMatterFabricID, dnTagMatterNodeID},
+			{Tag: DNCASEAuthTag, ID: 305419896},
+			{Tag: DNCASEAuthTag, ID: 1450709556},
+			{Tag: DNFabricID, ID: 1},
+			{Tag: DNNodeID, ID: 9544138254462263483},
 		},
 		PublicKeyAlgorithm: PubKeyAlgoEC,
 		EllipticCurveID:    CurvePrime256v1,
 		PublicKey:          certificatesHex(t, "047a13da11a960c91abdbe002c6f969f03b88f7f5c58f36f6755c6dce7e1ddd460ab4b2df33f8ed1da1ff5ebf21c3a293c3251241c445b208a22bea0abec369740"),
 		Extensions: CertificateExtensions{
 			HasBasicConstraints: true, BasicConstraintsIsCA: false,
-			HasKeyUsage: true, KeyUsage: keyUsageDigitalSignature,
+			HasKeyUsage: true, KeyUsage: KeyUsageDigitalSignature,
 			HasExtendedKeyUsage: true, ExtendedKeyUsage: []uint8{2, 1},
 			HasSubjectKeyID: true, SubjectKeyID: certificatesHex(t, "50a7b210085872f47492e9442ccb2bfec82097da"),
 			HasAuthorityKeyID: true, AuthorityKeyID: certificatesHex(t, "9f833bc968b9c7ce347b1d10f046ebda0aeb0b3e"),
@@ -259,8 +260,8 @@ func TestCertificatesTLVOrderParityMatterJS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := unTLV.Subject.Order; !bytes.Equal(got, nocJSON.Subject.Order) {
-		t.Fatalf("subject order after the TLV = %v, want %v", got, nocJSON.Subject.Order)
+	if got := unTLV.Subject; !slices.Equal(got, nocJSON.Subject) {
+		t.Fatalf("subject order after the TLV = %v, want %v", got, nocJSON.Subject)
 	}
 	unASN1, err := TBSToDER(unTLV)
 	if err != nil || !bytes.Equal(unASN1, nocASN1) {

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"time"
 
+	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -89,6 +90,10 @@ type ForeignSession interface {
 	// for one report. An exchange the peer leaves unanswered is a failed
 	// report, never the peer's loss.
 	Initiate() (ForeignExchange, error)
+	// InitiateBDX opens an exchange of the Bulk Data Exchange protocol on
+	// the session, for a transfer a command on it asked for
+	// (core.WithInvokeBDX).
+	InitiateBDX() (bdx.Exchange, error)
 }
 
 // ForeignExchange is one exchange of a [ForeignSession]: the one a
@@ -253,7 +258,13 @@ func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) 
 // subscription that moved to a newer session since is that session's.
 func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool {
 	r, ok := src.(*foreignRoute)
-	return ok && sub.CurrentSessionID() == r.session.ID() && b.routes.foreignSession(r.session.ID()) != r.added
+	return ok && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
+}
+
+// keeps reports whether the bridge still knows the session of r, a request's
+// route: the very one, not another that has its id since.
+func (b *Bridge) keeps(r *foreignRoute) bool {
+	return r.added != nil && b.routes.foreignSession(r.session.ID()) == r.added
 }
 
 // ServeRequest serves a request a peer sent on a session of another stack
@@ -339,23 +350,27 @@ func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
 }
 
 // withInvokeSession stamps what a command's server reads of the session the
-// command came on: for a session of the bridge its id, its identity and its
-// attestation challenge from the registry; for one of another stack its
-// identity and its challenge from the session itself. Its id is not
-// stamped: an id a command carries names a session of the bridge's
-// registry, which keeps none under it ([core.WithInvokeSessionID]).
+// command came on: its id, its identity, its attestation challenge and how
+// to open the exchange of a BDX transfer on it — for a session of the bridge
+// from the registry, for one of another stack from the session itself. The
+// ids are of one space, so the id names one session of the node whichever
+// stack keeps it.
 func (b *Bridge) withInvokeSession(ctx context.Context, src net.Addr, sessionID datatype.SessionID) context.Context {
+	// The operational session id, so OperationalCredentials.handleAddNOC can
+	// verify it matches the session that issued the CSRRequest (matter.js
+	// OperationalCredentialsServer.ts session-ID binding guard).
+	ctx = core.WithInvokeSessionID(ctx, sessionID)
 	if r, ok := src.(*foreignRoute); ok {
+		// Its stack hands the messages of one exchange on past a handler
+		// that waits on another: there is no turn to leave.
+		ctx = core.WithInvokeBDX(ctx, func(context.Context) (bdx.Exchange, error) { return r.session.InitiateBDX() })
 		ctx = core.WithInvokeSession(ctx, r.session.Identity())
 		if challenge := r.session.AttestationChallenge(); len(challenge) > 0 {
 			ctx = core.WithInvokeAttestationChallenge(ctx, challenge)
 		}
 		return ctx
 	}
-	// The operational session id, so OperationalCredentials.handleAddNOC can
-	// verify it matches the session that issued the CSRRequest (matter.js
-	// OperationalCredentialsServer.ts session-ID binding guard).
-	ctx = core.WithInvokeSessionID(ctx, sessionID)
+	ctx = core.WithInvokeBDX(ctx, func(ctx context.Context) (bdx.Exchange, error) { return b.openSessionExchange(ctx, sessionID) })
 	// And the session's identity, which no session of another stack shares:
 	// the CSR of a fail-safe binds to it whichever stack holds the session
 	// ([core.WithInvokeSession]; review II, Fable R2-1).

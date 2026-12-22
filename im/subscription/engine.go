@@ -9,13 +9,14 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 )
 
-// run is the engine's tick loop. Iterates the live subscription set
-// every Config.TickInterval, emitting:
+// run is the engine's tick loop. Iterates the live subscription set at
+// ticks of Config.TickInterval, those at which nothing can be due left out,
+// emitting:
 //
 //   - a report of the changed attributes, and of the events owed with
 //     them, when MinIntervalFloor has elapsed — asked for by an attribute
@@ -32,7 +33,7 @@ import (
 // `Time.getTimer(…, sendInterval, …)`.
 // chip (`src/app/ReadHandler.cpp`) uses per-ReadHandler state inside the IM
 // engine — one state machine per subscription. go-fabric uses a single shared
-// ticker (default 250 ms) that iterates all subscriptions. The ticker granularity
+// ticker (250 ms by default) that iterates all subscriptions. The ticker granularity
 // means a subscription's report can fire up to 250 ms early compared to a strict
 // per-timer model. This is unobservable by any Matter commissioner (Apple Home,
 // chip-tool) because the early-fire falls well within the spec-allowed window and
@@ -47,19 +48,22 @@ import (
 // wait instead of holding Stop for the length of it (review II,
 // W2-conc-06).
 //
-// Without a subscription the engine stops ticking until one is admitted
-// ([Manager.admitLocked]): an idle node does not wake four times a second,
-// and a fake clock moves to its next deadline instead of tick by tick.
+// The ticker rests (internal/restticker) until the first subscription has
+// something due, and without a subscription until one is admitted
+// ([Manager.admitLocked]): a node whose subscriptions owe nothing does not wake
+// four times a second. A change, an event and a deferral wake it.
 func (m *Manager) run(ctx context.Context) {
 	defer m.wg.Done()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ticker := m.cfg.Clock.NewTicker(m.cfg.TickInterval)
-	m.setTicker(ticker)
-	defer m.setTicker(nil)
+	ticker := restticker.New(m.cfg.Clock, m.cfg.TickInterval)
+	defer ticker.Stop()
+	m.ticker.Store(ticker)
 
 	for {
-		m.idleWithoutSubscriptions()
+		seen := ticker.Wakes()
+		due, ok := m.nextDue(m.cfg.Clock.Now())
+		ticker.Rest(seen, due, ok)
 		select {
 		case <-ctx.Done():
 			return
@@ -73,25 +77,22 @@ func (m *Manager) run(ctx context.Context) {
 	}
 }
 
-// setTicker makes t the engine's running ticker, nil for none, and stops
-// the one before.
-func (m *Manager) setTicker(t clock.Ticker) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.ticker != nil {
-		m.ticker.Stop()
+// nextDue is how long from now the engine has nothing to send; false without
+// a subscription.
+func (m *Manager) nextDue(now time.Time) (due time.Duration, ok bool) {
+	for _, sub := range m.snapshot() {
+		if d := sub.dueIn(now); !ok || d < due {
+			due, ok = d, true
+		}
 	}
-	m.ticker, m.idle = t, false
+	return due, ok
 }
 
-// idleWithoutSubscriptions stops the ticker when no subscription is held.
-// It decides under m.mu, as the admission that starts it again.
-func (m *Manager) idleWithoutSubscriptions() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if len(m.byID) == 0 && !m.idle {
-		m.idle = true
-		m.ticker.Stop()
+// wake brings the engine's next tick within the tick interval: what a
+// subscription owes changed. The change is recorded before.
+func (m *Manager) wake() {
+	if t := m.ticker.Load(); t != nil {
+		t.Wake()
 	}
 }
 

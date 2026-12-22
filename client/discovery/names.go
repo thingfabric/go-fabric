@@ -142,16 +142,15 @@ type discoveredObserver struct {
 // the names it cares about with their TTLs, and serves the [Service] views,
 // the [Solicitor] and the [Scanner] built on it.
 //
-// Records enter the cache when their name ends with `._matter._tcp.local`,
-// `._matterc._udp.local` or `._matterd._udp.local` (the ingress filter of
-// matter.js MdnsService) or with a Thread border router's
-// `._meshcop._udp.local` or `._trel._udp.local` (the filter matter.js's
-// BorderRouterRegistry adds), when a scanner's filter accepts them, or when
-// their name is already in the cache (an SRV target, a name someone
-// observes). An A/AAAA record for a host not yet in the cache is staged
-// and replayed once an SRV names that host — but only from a packet that
-// carried a relevant record, so unrelated LAN announcements cannot attach
-// addresses to a later Matter SRV target.
+// What gets in: the names under `._matter._tcp.local`, `._matterc._udp.local`
+// and `._matterd._udp.local`, as by the ingress filter of matter.js
+// MdnsService; those of a Thread border router, `._meshcop._udp.local` and
+// `._trel._udp.local`, as by the filter its BorderRouterRegistry adds; what a
+// scanner's filter accepts; and any name the cache has already, an SRV target
+// or one that is observed. An A or AAAA record can arrive before the SRV that
+// makes its host interesting. Such a record waits for that SRV, but only if
+// its packet had a relevant record too: otherwise any announcement on the LAN
+// could give a later Matter host its address.
 //
 // The methods of a Names, and of the views built on it, may be called from
 // any goroutine. Query packets and callbacks ([Names.Watch]'s fn, a
@@ -501,8 +500,9 @@ func (n *Names) handleMessage(in mdns.QueryResponse) {
 
 // processMessage. Mirrors matter.js effbe2151 DnssdNames.ts:167-314.
 func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
-	// A query's known answers are the querier's cache, maybe from another
-	// link; they are never cached here (:168-172).
+	// What a query names as known is not ours to keep: it is second-hand, and
+	// a link-local address in it need not be of this link
+	// (DnssdNames.ts:168-172).
 	if !msg.Response {
 		return nil
 	}
@@ -532,13 +532,14 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 			}
 		} else {
 			packetRelevant = true
-			// A goodbye takes effect after the eviction delay so a host
-			// that reboots and re-announces keeps its records (:208-210).
+			// Delayed, for a host that is only restarting: its new
+			// announcement arrives in time to keep the records
+			// (DnssdNames.ts:208-210).
 			nm.expireRecord(rec)
 		}
 	}
 
-	// Records the filters accept (:214-230).
+	// Records the filters accept (DnssdNames.ts:214-230).
 	for i, r := range records {
 		if n.accepted(r) {
 			handle(i)
@@ -546,7 +547,7 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) []*Name {
 	}
 
 	// Records of names already in the cache, e.g. an SRV target; repeat
-	// until a pass handles nothing new (:232-244).
+	// until a pass handles nothing new (DnssdNames.ts:232-244).
 	for {
 		before := countFalse(consumed)
 		for i, r := range records {
@@ -617,9 +618,8 @@ func (n *Names) evictOverflow() {
 	}
 }
 
-// unstageGoodbyes honours a goodbye for a staged host regardless of the
-// packet's relevance: it only touches entries admitted under the gate.
-// Mirrors matter.js effbe2151 DnssdNames.ts:246-271.
+// unstageGoodbyes takes staged addresses away on their goodbye, whatever else
+// the packet has in it. Mirrors matter.js effbe2151 DnssdNames.ts:246-271.
 func (n *Names) unstageGoodbyes(records []*Record, consumed []bool) {
 	for i, r := range records {
 		if consumed[i] || (r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA) || r.TTL != 0 {

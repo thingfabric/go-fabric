@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"net"
+
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
@@ -126,6 +128,30 @@ func (b *Bridge) describeSession(sessionID datatype.SessionID) (SessionDescripto
 	return other, known
 }
 
+// describeRequestSession is [Bridge.describeSession] for the session a
+// request came on over route. A session of another stack is the one the
+// route names, as long as the bridge still knows it: one that ended while
+// its request was under way has no descriptor, and a later session under its
+// id is never taken for it.
+func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route net.Addr) (SessionDescriptor, bool) {
+	r, foreign := route.(*foreignRoute)
+	if !foreign {
+		return b.describeSession(sessionID)
+	}
+	b.mu.RLock()
+	sessions := b.sessions
+	b.mu.RUnlock()
+	if _, own := describeSessionWith(sessions, sessionID); own {
+		b.logSharedSessionID(sessionID)
+		return SessionDescriptor{}, false
+	}
+	if !b.keeps(r) {
+		return SessionDescriptor{}, false
+	}
+	d := r.session.Descriptor()
+	return d, d.AuthMode == datatype.AuthModeCASE
+}
+
 // resolveSessionFabric is the fabric of sessionID's descriptor, for the
 // paths that key on the fabric alone (diagnostics, device load, the ICD
 // peer search, retransmission metrics). Answers 0 for sessionID 0 (the
@@ -167,18 +193,18 @@ func (d SessionDescriptor) localNodeID() datatype.NodeID {
 }
 
 // sessionDescriptorOrUnresolvable is one read of sessionID's descriptor
-// for the paths that take its parts without building a subject (the
-// subscription registration and teardown, a former subscription's
-// re-establishment): a known session's descriptor as it is; for an unknown
+// for a request that came over route ([Bridge.describeRequestSession]), for
+// the paths that take its parts without building a subject (the
+// subscription registration and teardown): a known session's descriptor as it is; for an unknown
 // one — or a lookup without a resolver — a descriptor of fabric
 // [endpointpkg.FabricIndexUnresolvable] and no peer or local node, and for
 // sessionID 0 the zero descriptor, as [Bridge.resolveSessionFabric]
 // answers.
-func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID) SessionDescriptor {
+func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID, route net.Addr) SessionDescriptor {
 	if sessionID == 0 {
 		return SessionDescriptor{}
 	}
-	d, ok := b.describeSession(sessionID)
+	d, ok := b.describeRequestSession(sessionID, route)
 	if !ok {
 		return SessionDescriptor{Fabric: endpointpkg.FabricIndexUnresolvable}
 	}

@@ -27,7 +27,7 @@
 // attested pair: a DAC without a ProductID, a PAI ProductID that is not
 // the DAC's, and — when [Context].Clock is set, as the commissioner sets
 // it — a DAC past its notAfter. connectedhomeip refuses all three
-// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
-// :558-563, :650-653 at 043d5633); here they are findings (review II,
+// (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:558-563
+// and DefaultDeviceAttestationVerifier.cpp:650-653 at 043d5633); here they are findings (review II,
 // R2-P6-par-1804, R2-P6-par-1805, owner decision 193).
 package attestation

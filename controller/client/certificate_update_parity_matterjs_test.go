@@ -141,7 +141,7 @@ func TestOperationalCertificateUpdateFacade(t *testing.T) {
 		err := cp.updateCertificate(t)
 		st.failing.Store(false)
 		var ue *commissioner.CertificateUpdateError
-		if !errors.As(err, &ue) || !errors.Is(err, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(err.Error(), "Breadcrumb is 7, so another operation") {
+		if !errors.As(err, &ue) || !errors.Is(err, commissioner.ErrCertificateUpdateBusy) || !strings.Contains(err.Error(), "Breadcrumb is 7, a sign that its fail-safe is in use") {
 			t.Fatalf("got %v", err)
 		}
 		if ue.FabricIndexOnPeer != idx {

@@ -164,11 +164,9 @@ type rootDeps struct {
 	// ([TestEventTriggers]); nil arms none.
 	testEnableKey     []byte
 	testEventTriggers contract.TestEventTriggerHandler
-	// logs and exchanges are DiagnosticLogs' log source (the node's
-	// diagnostic ring) and BDX exchanges (the bridge); nil answers NoLogs
-	// and supports no BDX.
-	logs      mattercore.LogProvider
-	exchanges mattercore.BDXExchangeOpener
+	// logs is DiagnosticLogs' log source (the node's diagnostic ring); nil
+	// answers NoLogs.
+	logs mattercore.LogProvider
 }
 
 // buildRoot constructs endpoint 0's cluster surface and cross-wires the
@@ -327,7 +325,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// ring, hands logs over BDX on the requesting session (ADR 0021) and
 	// stamps UTCTimeStamp with the root TimeSynchronization's UTC when it
 	// is mounted (issue 445).
-	logsCfg := mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger, Provider: d.logs, Exchanges: d.exchanges}
+	logsCfg := mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger, Provider: d.logs, BDX: true}
 	if r.TimeSynchronization != nil {
 		logsCfg.UTCClock = r.TimeSynchronization.UTC
 	}

@@ -130,7 +130,7 @@ func ReportInterrupted(s *Subscription, interruption string) {
 func EstablishedCount(c *Interaction) int {
 	c.estMu.Lock()
 	defer c.estMu.Unlock()
-	return len(c.established)
+	return c.established.Len()
 }
 
 // RegisterPeerSubscription registers a fresh peer subscription of id
@@ -140,14 +140,14 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 	peer, _ := c.provider.PeerAddress()
 	s := c.subs.newSubscription(peer, SubscribeRequest{}, c.log)
 	s.id = id
-	return s, c.register(s, c.subs.AddPeer)
+	return s, c.register(s, c.subs.addPeer)
 }
 
 // BlockAtReportEnd wraps c in a clock for [SubscriptionsConfig].Clock that
 // blocks the registry as BlockNewActivity does once arm names it: on the
 // first Now at which none of its subscriptions is reading. The registry
-// reads Now only in ResetTimer, under its lock, which a report's handler
-// runs after its read ended and before it asks IsBlocked — so a report
+// reads Now only in resetTimer, under its lock, which a report's handler
+// runs after its read ended and before it asks isBlocked — so a report
 // whose wait for the next chunk already failed meets a blocked registry
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
 // at effbe2151, where the wait fails after the handler was blocked; a Go
@@ -173,8 +173,8 @@ func (b *reportEndBlocker) Now() time.Time {
 // anyReadingLocked reports whether a subscription of r is reading; r.mu
 // is held.
 func (r *Subscriptions) anyReadingLocked() bool {
-	for _, forPeer := range r.peers {
-		for _, s := range forPeer {
+	for forPeer := range r.peers.Values() {
+		for s := range forPeer.Values() {
 			s.mu.Lock()
 			reading := s.isReading
 			s.mu.Unlock()
@@ -189,3 +189,12 @@ func (r *Subscriptions) anyReadingLocked() bool {
 // DefaultSustainRetries is the default sustained schedule, for the
 // parity tests.
 func DefaultSustainRetries() clock.RetrySchedule { return defaultSustainRetries }
+
+// PeerSubscription is the peer subscription r routes reports of peer's
+// subscription id to, nil for none.
+func PeerSubscription(r *Subscriptions, peer exchange.PeerAddress, id uint32) *Subscription {
+	return r.getPeer(peer, id)
+}
+
+// Blocked reports whether r takes no new report.
+func Blocked(r *Subscriptions) bool { return r.isBlocked() }

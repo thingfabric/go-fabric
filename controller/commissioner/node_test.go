@@ -342,7 +342,7 @@ func TestRejectedAttestation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{addr}, OnAttestationFailure: attestation.Policy{On: attestation.Reject}})
-	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: Device attestation produced 1 finding(s) and was rejected by policy" {
+	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: The attestation policy refused the device, findings: 1" {
 		t.Fatalf("rejected attestation: %v", err)
 	}
 	if n.Root().GeneralCommissioning.FailSafeArmed() {
@@ -357,7 +357,7 @@ func TestRejectedAttestation(t *testing.T) {
 			return false, "not this one", nil
 		},
 	}})
-	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: not this one: commissioner: Device attestation produced 1 finding(s) and was rejected by policy" {
+	if !errors.Is(err, ErrCommissioning) || err.Error() != "commissioner: not this one: commissioner: The attestation policy refused the device, findings: 1" {
 		t.Fatalf("rejected with a reason: %v", err)
 	}
 }

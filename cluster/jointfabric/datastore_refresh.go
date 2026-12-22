@@ -55,7 +55,7 @@ type refresh struct {
 // fails ends the refresh, except of an endpoint's groups or bindings, which
 // an endpoint without the cluster fails too. Without a Sync, with a refresh
 // running, or for a node not held it is refused; a node with a sync under
-// way or waiting answers BUSY (:546-1711).
+// way or waiting answers BUSY (JointFabricDatastore.cpp:546-1711).
 //
 // A store that refuses a step's save ends the refresh with its error
 // (ErrStore, R2-P6-err-1120); a wipe of the datastore while the refresh
@@ -174,7 +174,7 @@ func isCommitError(err error) bool {
 }
 
 // bury records an entry the refresh drops as a tombstone when it was being
-// removed; the oldest goes when there are bound of them (:2815-2853).
+// removed; the oldest goes when there are bound of them (JointFabricDatastore.cpp:2815-2853).
 func bury[E any, P synced[E]](tombstones *[]E, e P, bound int) {
 	if !removing(e) {
 		return
@@ -205,7 +205,7 @@ func gone[E any, P synced[E]](e P) bool {
 
 // refreshEndpointsLocked takes over the node's endpoints and returns the
 // ones to fetch groups and bindings of, the root endpoint added when the
-// node did not list it (:610-664).
+// node did not list it (JointFabricDatastore.cpp:610-664).
 func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []dsdef.DatastoreEndpointEntryStruct) []datatype.EndpointNumber {
 	ids := make([]datatype.EndpointNumber, 0, len(endpoints)+1)
 	for _, ep := range endpoints {
@@ -225,7 +225,7 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 }
 
 // refreshGroups merges the endpoints' groups and syncs the memberships that
-// are not Committed (:667-857). An add whose key set the node still lacks
+// are not Committed (JointFabricDatastore.cpp:667-857). An add whose key set the node still lacks
 // waits for the key set step (refresh.groups): the node refuses such a group
 // for good, and the next refresh would drop the membership. connectedhomeip
 // sends it here, before the key set (:766-845, :1181-).
@@ -281,7 +281,7 @@ func (d *Datastore) owedKeySetLocked(e *groupEntry) *uint16 {
 }
 
 // mergeGroupsLocked merges the endpoint's fetched groups into its
-// memberships (:681-744). A fetched list longer than MaxGroups, the most
+// memberships (JointFabricDatastore.cpp:681-744). A fetched list longer than MaxGroups, the most
 // one list holds through AddGroupIDToEndpointForNode, is ErrNoMemory before
 // anything changes; the table's total is not bounded, as connectedhomeip's
 // merge appends without one (R2-P6-bound-1113, the module's per-list
@@ -314,7 +314,7 @@ func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.Endpoi
 // refreshBindings merges the endpoints' bindings and writes the node's
 // whole list: every binding but those being removed, which leave with the
 // write. With nothing to have and nothing to remove there is no write — the
-// node may not serve Binding at all (:860-1069).
+// node may not serve Binding at all (JointFabricDatastore.cpp:860-1069).
 func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
 	for _, ep := range endpoints {
 		bindings, err := d.sync.FetchEndpointBindingList(ctx, rf.node, ep)
@@ -382,7 +382,7 @@ func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints 
 }
 
 // mergeBindingsLocked merges the endpoint's fetched bindings, by target,
-// into its bindings; a new one gets a list id (:872-944). A fetched list
+// into its bindings; a new one gets a list id (JointFabricDatastore.cpp:872-944). A fetched list
 // longer than MaxGroups, the most one list holds through
 // AddBindingToEndpointForNode, is ErrNoMemory before anything changes — the
 // refresh then writes no truncated list to the node; the table's total is
@@ -421,7 +421,7 @@ func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.Endp
 // would drop the entry is recorded when the write held one new entry; with
 // several, each records FAILURE and is sent alone
 // to get its own. A removal, which the write left out, never records a
-// status that would drop it (:487-544).
+// status that would drop it (JointFabricDatastore.cpp:487-544).
 func markWriteFailed[E any, P synced[E]](entries []E, node datatype.NodeID, inWrite func(*E) bool, code contract.Status) (alone []E) {
 	isNew := func(e *E) bool {
 		return P(e).node() == node && inWrite(e) && P(e).status().State != stateCommitted
@@ -474,7 +474,7 @@ func (d *Datastore) writeRefused(ctx context.Context, rf *refresh, attr datatype
 
 // refreshKeySets reconciles the node's key set entries with the key sets it
 // lists: a removal of one it does not have is done, any other is sent; then
-// the key sets it lacks are written (:1071-1364), and the memberships that
+// the key sets it lacks are written (JointFabricDatastore.cpp:1071-1364), and the memberships that
 // waited for them. Other nodes' entries are
 // their own refreshes'.
 func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
@@ -491,7 +491,7 @@ func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 		// the node's say-so enrols it as no recipient of a key set
 		// (NodeKeySetList is written by the commands alone). Owner decision
 		// 129, R2-P6-sec-1106; connectedhomeip updates the held entry with
-		// the node's and appends an unknown one (:1138-1155).
+		// the node's and appends an unknown one (JointFabricDatastore.cpp:1138-1155).
 		if _, err := d.sync.FetchGroupKeySet(ctx, rf.node, id); err != nil {
 			return fmt.Errorf("%w: FetchGroupKeySet %d: %w", ErrSync, id, err)
 		}
@@ -526,7 +526,7 @@ func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 }
 
 // keySetRemovalsLocked brings back the tombstones of key sets the node
-// still has and returns the removals to send (:1080-1103, :1184-1217).
+// still has and returns the removals to send (JointFabricDatastore.cpp:1080-1103, :1184-1217).
 func (d *Datastore) keySetRemovalsLocked(node datatype.NodeID, ids []uint16) []nodeSync {
 	drop(&d.t.NodeKeySetTombstones, func(t *nodeKeySetEntry) bool {
 		if t.NodeId != node {
@@ -582,7 +582,7 @@ func (d *Datastore) keySetWrite(node datatype.NodeID, id uint16) nodeSync {
 
 // refreshACLs merges the node's ACL and writes the whole list back, without
 // the entries being removed; the node is Committed when that and every step
-// before went through (:1366-1709).
+// before went through (JointFabricDatastore.cpp:1366-1709).
 func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 	acls, err := d.sync.FetchACLList(ctx, rf.node)
 	if err != nil {
@@ -645,7 +645,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 }
 
 // mergeACLsLocked merges the node's fetched ACL, matched by value: the
-// node's entries carry no list id (:1372-1564). A fetched value is
+// node's entries carry no list id (JointFabricDatastore.cpp:1372-1564). A fetched value is
 //
 //   - an entry's own: the node has the entry;
 //   - a tombstone's: it comes back as an entry being removed;

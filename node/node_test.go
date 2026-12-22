@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -30,6 +31,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
+	"thingfabric.dev/go-fabric/internal/storeimage"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -38,11 +41,18 @@ import (
 
 const testPasscode = 20202021
 
+// nodeDB is a node's database with its schemas (node.New).
+var nodeDB = storeimage.NewTemplate(store.Apply, sqlitestore.Apply)
+
 // openDB opens a file-backed SQLite database with the module's opener, as
-// the node opens its own file (node/store_path.go).
+// the node opens its own file (node/store_path.go), without waiting for the
+// disk. A new file has the node's tables already.
 func openDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := store.OpenSQLite(path)
+	if err := nodeDB.Create(path); err != nil && !errors.Is(err, fs.ErrExist) {
+		t.Fatal(err)
+	}
+	db, err := store.OpenSQLite(path, "synchronous(OFF)")
 	if err != nil {
 		t.Fatal(err)
 	}

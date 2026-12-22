@@ -57,9 +57,9 @@ func (d *regulatoryDevice) handle(req imRequest) (opcode uint8, payload []byte, 
 }
 
 // TestConfigureRegulatoryInformation: only with a Wi-Fi or Thread
-// interface (CF:1109-1112); IndoorOutdoor takes the option (:1125-1126);
-// the breadcrumb increments after the first SetRegulatoryConfig (:1141);
-// ValueOutsideRange retries once with "XX" (:1150-1175).
+// interface (ControllerCommissioningFlow.ts:1216-1219); IndoorOutdoor takes the option (ControllerCommissioningFlow.ts:1232-1233);
+// the breadcrumb increments after the first SetRegulatoryConfig (:1248);
+// ValueOutsideRange retries once with "XX" (:1257-1282).
 func TestConfigureRegulatoryInformation(t *testing.T) {
 	t.Parallel()
 	dev := &regulatoryDevice{}
@@ -109,9 +109,9 @@ func (d *nocDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool
 	return im.OpcodeInvokeResponse, invokeResponseOf(path, nocResponseValue{d.status}), true
 }
 
-// TestUpdateFabricLabel: without a fabric index the step fails (CF:1479-1485);
-// a LabelConflict is a recoverable error around FabricLabelConflictError
-// (:1498-1500, :696-702).
+// TestUpdateFabricLabel: without a fabric index the step fails
+// (ControllerCommissioningFlow.ts:1593-1599); a label another fabric has is a
+// recoverable error (ControllerCommissioningFlow.ts:1612-1614, :725-731).
 func TestUpdateFabricLabel(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, (&nocDevice{status: nocStatusLabelConflict}).handle)
@@ -155,7 +155,7 @@ func fabricsDevice(req imRequest) (opcode uint8, payload []byte, ok bool) {
 }
 
 // TestInitialDataFullFabricTable: commissionedFabrics >= supportedFabrics
-// is MaximumCommissionedFabricsReachedError (CF:759-763).
+// is MaximumCommissionedFabricsReachedError (ControllerCommissioningFlow.ts:788-792).
 func TestInitialDataFullFabricTable(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, fabricsDevice)
@@ -164,7 +164,7 @@ func TestInitialDataFullFabricTable(t *testing.T) {
 		t.Fatalf("full table: %v", err)
 	}
 	var ce *CommissioningError
-	if !errors.As(err, &ce) || ce.Message != "Commissioned fabrics (5) exceed supported fabrics (5). Please remove some fabrics before commissioning." {
+	if !errors.As(err, &ce) || ce.Message != "The device is on 5 fabrics and supports 5. Take it off one of them first." {
 		t.Fatalf("message %q", ce.Message)
 	}
 	if err := response(interactionResultWithout(), "X", func(spec.Node) error { return nil }); !errors.Is(err, errUnexpectedResponse) {

@@ -22,12 +22,12 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	matterlock "thingfabric.dev/go-fabric/cluster/lock"
-	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	doorlockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -174,8 +174,6 @@ func writerCaseSamples() []any {
 		mattercore.BasicCommissioningInfoStruct{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 200},
 		[]mattercore.GroupcastMembershipStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1, 2}, KeySetID: ptr[uint16](3), HasAuxiliaryACL: true, McastAddrPolicy: 1, FabricIndex: 1}},
 		[]mattercore.NetworkInterfaceStruct{{Name: "en0", IsOperational: true, HardwareAddress: []byte{1, 2, 3, 4, 5, 6}, IPv4Addresses: [][]byte{{10, 0, 0, 1}}, IPv6Addresses: [][]byte{make([]byte, 16)}, InterfaceType: gendiagdef.InterfaceTypeWiFi}},
-		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4, 1}, VendorID: 0xF1, FabricID: 1, NodeID: 2, Label: "x", FabricIndex: 1}},
-		[]mattercore.NOCStruct{{NOC: []byte{1}, ICAC: []byte{2}, FabricIndex: 1}},
 		[]mattercore.NetworkInfoStruct{{NetworkID: []byte("eth0"), Connected: true}},
 		[]mattercore.GroupInfoMapStruct{{GroupID: 1, Endpoints: []datatype.EndpointNumber{1}, GroupName: new("g"), FabricIndex: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1), FabricIndex: ptr[datatype.FabricIndex](1), SourceNode: ptr[datatype.NodeID](1)},
@@ -220,7 +218,7 @@ func passThroughSamples() []any {
 		[]acldef.AccessControlEntryStruct{entry, {Privilege: 1, AuthMode: 2, Subjects: spec.Nullable[[]uint64]{Null: true}, Targets: spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true}, FabricIndex: 2}},
 		[]acldef.AccessControlExtensionStruct{ext},
 		[]gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2, FabricIndex: 1}},
-		[]mattermeasure.AccuracyStruct{{MeasurementType: 5, Measured: true, MinMeasuredValue: -1, MaxMeasuredValue: 1, AccuracyRanges: []mattermeasure.AccuracyRangeStruct{{RangeMin: -1, RangeMax: 1, FixedMax: 1}}}},
+		[]epmdef.MeasurementAccuracyStruct{{MeasurementType: 5, Measured: true, MinMeasuredValue: -1, MaxMeasuredValue: 1, AccuracyRanges: []epmdef.MeasurementAccuracyRangeStruct{{RangeMin: -1, RangeMax: 1, FixedMax: new(uint64(1))}}}},
 		[][]byte{{1, 2}, {3}},
 		[]any{},
 		[]string{"a", "b"},
@@ -329,7 +327,7 @@ func TestResidualIntegersAtTheSmallestWidth(t *testing.T) {
 	entry, ext := aclSamples()
 	entry.Targets = spec.Nullable[[]acldef.AccessControlTargetStruct]{Null: true} // its [2] DeviceType 0x100 takes two bytes
 	for _, v := range []any{
-		[]mattercore.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorID: 1, FabricID: 1, NodeID: 1, Label: "x", FabricIndex: 1}},
+		[]opcreddef.FabricDescriptorStruct{{RootPublicKey: []byte{4}, VendorId: 1, FabricId: 1, NodeId: 1, Label: "x", FabricIndex: 1}},
 		matterlock.LockOperationEvent{LockOperationType: 1, OperationSource: 2, UserIndex: ptr[uint16](1)},
 		mattercore.AccessControlEntryChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &entry, FabricIndex: 1},
 		mattercore.AccessControlExtensionChangedEvent{AdminPasscodeID: ptr[uint16](1), ChangeType: acldef.ChangeTypeAdded, LatestValue: &ext, FabricIndex: 1},

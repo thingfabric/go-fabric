@@ -72,25 +72,3 @@ func addTrustedRootCertificateRequestFrom(fields any) (addTrustedRootCertificate
 	r, ok := specserver.RequestOf[opcredsdef.AddTrustedRootCertificateRequest](fields)
 	return addTrustedRootCertificateRequest{RootCACertificate: r.RootCaCertificate}, ok
 }
-
-// setVidVerificationStatementRequestFrom keeps which optional field the
-// request carried: a present empty statement or VVSC clears the stored one.
-func setVidVerificationStatementRequestFrom(fields any) (setVidVerificationStatementRequest, bool) {
-	r, ok := specserver.RequestOf[opcredsdef.SetVidVerificationStatementRequest](fields)
-	var out setVidVerificationStatementRequest
-	if r.VendorId != nil {
-		out.VendorID, out.HasVendorID = *r.VendorId, true
-	}
-	if r.VidVerificationStatement != nil {
-		out.VidVerificationStatement, out.HasVidVerificationStatement = append([]byte{}, *r.VidVerificationStatement...), true
-	}
-	if r.Vvsc != nil {
-		out.Vvsc, out.HasVvsc = append([]byte{}, *r.Vvsc...), true
-	}
-	return out, ok
-}
-
-func signVidVerificationRequestFrom(fields any) (signVidVerificationRequest, bool) {
-	r, ok := specserver.RequestOf[opcredsdef.SignVidVerificationRequestRequest](fields)
-	return signVidVerificationRequest{FabricIndex: r.FabricIndex, ClientChallenge: r.ClientChallenge}, ok
-}

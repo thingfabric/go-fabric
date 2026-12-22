@@ -26,6 +26,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -128,7 +129,7 @@ func TestConnectionStateParityMatterJS(t *testing.T) {
 		cp.eventually(t, "the WaitingForDeviceDiscovery transition in the log", func() bool { return slices.Equal(log.since(mark), want) })
 		// The next unanswered establishments signal again; the latch
 		// emits nothing more.
-		cp.advance(t, 2*advanceStep*30)
+		cp.advance(t, 2*time.Minute)
 		if got := log.since(mark); !slices.Equal(got, want) {
 			t.Errorf("transitions %v after repeated signals, want %v", got, want)
 		}

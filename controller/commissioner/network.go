@@ -37,30 +37,30 @@ type WiFiNetwork struct {
 }
 
 // ThreadNetwork is the Thread network the device is to join — matter.js
-// threadNetwork (:110-113) with the operational dataset as bytes (the
+// threadNetwork (ControllerCommissioningFlow.ts:110-113) with the operational dataset as bytes (the
 // hex string matter.js takes is the caller's to decode).
 type ThreadNetwork struct {
 	// NetworkName, when set, must match the dataset's; empty takes the
-	// dataset's (resolveThreadNetworkName, :263-286).
+	// dataset's (resolveThreadNetworkName, ControllerCommissioningFlow.ts:279-302).
 	NetworkName string
 	// OperationalDataset is the Thread operational dataset (MeshCoP TLVs).
 	OperationalDataset []byte
 }
 
-// Error kinds of the network steps (:236-254).
+// Error kinds of the network steps (ControllerCommissioningFlow.ts:252-270).
 var (
 	// ErrWifiOrThreadNetworkCredentialsNotConfigured: the device has no
 	// Ethernet and no connected network, and no credentials were given
-	// (:236).
+	// (ControllerCommissioningFlow.ts:252).
 	ErrWifiOrThreadNetworkCredentialsNotConfigured = errors.New("commissioner: Wi-Fi or Thread network credentials not configured") //nolint:revive,staticcheck // matter.js's class, by name
 	// ErrWifiNetworkSetupFailed: the device refused the Wi-Fi network or
-	// could not connect to it (:239).
+	// could not connect to it (ControllerCommissioningFlow.ts:255).
 	ErrWifiNetworkSetupFailed = errors.New("commissioner: Wi-Fi network setup failed") //nolint:revive,staticcheck // matter.js's class, by name
 	// ErrThreadNetworkSetupFailed: the device refused the Thread network
-	// or could not connect to it (:242).
+	// or could not connect to it (ControllerCommissioningFlow.ts:258).
 	ErrThreadNetworkSetupFailed = errors.New("commissioner: Thread network setup failed") //nolint:revive,staticcheck // matter.js's class, by name
 	// ErrThreadNetworkNameMismatch: the given network name contradicts the
-	// dataset's (:254).
+	// dataset's (ControllerCommissioningFlow.ts:270).
 	ErrThreadNetworkNameMismatch = errors.New("commissioner: Thread network name mismatch") //nolint:revive,staticcheck // matter.js's class, by name
 )
 
@@ -68,10 +68,11 @@ var (
 const (
 	// BTPIdleAliveInterval is the period of the failsafe re-arm on a BLE
 	// channel during long actions, which keeps the BTP session alive
-	// (BTP_IDLE_ALIVE_INTERVAL, :292).
+	// (BTP_IDLE_ALIVE_INTERVAL, ControllerCommissioningFlow.ts:308).
 	BTPIdleAliveInterval = 25 * time.Second
-	// MinNetworkScanTimeout and MinNetworkConnectTimeout floor the
-	// device's ScanMaxTimeSeconds and ConnectMaxTimeSeconds (:304-305).
+	// MinNetworkScanTimeout and MinNetworkConnectTimeout floor what the device
+	// says of a scan's and a connect's length
+	// (ControllerCommissioningFlow.ts:326-327).
 	MinNetworkScanTimeout    = 60 * time.Second
 	MinNetworkConnectTimeout = 60 * time.Second
 )
@@ -98,9 +99,11 @@ func threadNetworkNameOf(dataset []byte) (name string, ok bool, err error) {
 	return *d.NetworkName, true, nil
 }
 
-// resolveThreadNetworkName is resolveThreadNetworkName (:256-286): the
-// dataset's name when none is given, the given one verified against the
-// dataset's; a dataset that cannot be decoded keeps the given name.
+// resolveThreadNetworkName is ControllerCommissioningFlow.ts:272-302. The name
+// is what the device's scan is searched for, so a given one that contradicts
+// the dataset is an error, and none given is the dataset's. If the dataset
+// does not decode there is nothing to compare: the given name goes on, and the
+// device judges the dataset.
 func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error) {
 	datasetName, has, err := threadNetworkNameOf(t.OperationalDataset)
 	if err != nil {
@@ -111,7 +114,7 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 		return datasetName, nil
 	}
 	if has && datasetName != t.NetworkName {
-		return "", newError(ErrThreadNetworkNameMismatch, fmt.Sprintf("Thread network name %q does not match the name %q in the supplied operational dataset", t.NetworkName, datasetName), nil)
+		return "", newError(ErrThreadNetworkNameMismatch, fmt.Sprintf("the Thread network name given is %q, the one in the dataset %q", t.NetworkName, datasetName), nil)
 	}
 	return t.NetworkName, nil
 }
@@ -162,8 +165,8 @@ func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 	return out, nil
 }
 
-// rootNetwork is the root endpoint's NetworkCommissioning FeatureMap and
-// Networks, as collected (:1597-1602).
+// rootNetwork is what was collected of the root endpoint's network: the
+// features and the networks (ControllerCommissioningFlow.ts:1711-1716).
 func (f *flow) rootNetwork() (featureMap uint32, networks []netcomm.NetworkInfoStruct) {
 	for _, n := range f.data.networkFeatures {
 		if n.endpoint == rootEndpoint {
@@ -184,13 +187,13 @@ func (f *flow) concurrentNotFalse() bool {
 	return f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection
 }
 
-// validateNetwork is step 16.1 (#validateNetwork, :1537-1575): without
+// validateNetwork is step 16.1 (#validateNetwork, ControllerCommissioningFlow.ts:1651-1689): without
 // Wi-Fi or Thread credentials, a device with neither an Ethernet
 // interface (or no NetworkCommissioning at all) nor a connected network
 // cannot be commissioned.
 func (f *flow) validateNetwork(context.Context) (stepResult, error) {
 	if f.data.networkFeatures == nil || f.data.networkStatus == nil {
-		return 0, newError(ErrCommissioning, "Initial information collection failed. No network features or status collected. This should never happen.", nil)
+		return 0, newError(ErrCommissioning, "internal error: the network features and the network status of the device were not read", nil)
 	}
 	wifi := f.opts.WiFiNetwork
 	tn := f.opts.ThreadNetwork
@@ -210,14 +213,14 @@ func (f *flow) validateNetwork(context.Context) (stepResult, error) {
 			}
 		}
 		if !anyEthernet && !anyConnected {
-			return 0, newError(ErrWifiOrThreadNetworkCredentialsNotConfigured, "No Wi-Fi/Thread network credentials are configured for commissioning and no Ethernet interface is available on the device and no interface already connected.", nil)
+			return 0, newError(ErrWifiOrThreadNetworkCredentialsNotConfigured, "The device has neither Ethernet nor a network yet, and there are no Wi-Fi or Thread credentials to give it.", nil)
 		}
 	}
 	return stepSuccess, nil
 }
 
 // networkTimeouts reads ScanMaxTimeSeconds and ConnectMaxTimeSeconds, each
-// floored at 60 s (:1622-1635, :1810-1823).
+// floored at 60 s (ControllerCommissioningFlow.ts:1736-1749, :1924-1937).
 func (f *flow) networkTimeouts(ctx context.Context) (scan, connect time.Duration, err error) {
 	v, ok, err := f.readValues(ctx, rootAttr(netcomm.ClusterID, netcomm.AttrScanMaxTimeSeconds), rootAttr(netcomm.ClusterID, netcomm.AttrConnectMaxTimeSeconds))
 	if err != nil {
@@ -249,7 +252,7 @@ func scanHintSuffix(hint string) string {
 	return " (" + hint + " - verify network name and availability)"
 }
 
-// configureNetworkWifi is step 16.2 (#configureNetworkWifi, :1577-1756):
+// configureNetworkWifi is step 16.2 (#configureNetworkWifi, ControllerCommissioningFlow.ts:1691-1870):
 // skipped without credentials, without the root's Wi-Fi feature, or when
 // the root's first network is connected already; the scan for the SSID
 // on a concurrent device, its failures only a hint; the failsafe armed for
@@ -290,7 +293,7 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 		case scan.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess:
 			hint = "scan failed: status=" + statusText(scan.NetworkingStatus) + debugSuffix(", ", scan.DebugText)
 		case scan.WiFiScanResults == nil || len(*scan.WiFiScanResults) == 0:
-			hint = "network not found in scan results"
+			hint = "the device's scan did not find the network"
 		}
 		if scan != nil {
 			n := 0
@@ -327,14 +330,14 @@ func (f *flow) configureNetworkWifi(ctx context.Context) (stepResult, error) {
 		return stepSuccess, nil
 	}
 	if conn.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-		return 0, newError(ErrWifiNetworkSetupFailed, "Commissionee failed to connect to WiFi network \""+wifi.SSID+"\""+debugSuffix(": ", conn.DebugText)+scanHintSuffix(hint), nil)
+		return 0, newError(ErrWifiNetworkSetupFailed, "The device did not get onto the Wi-Fi network \""+wifi.SSID+"\""+debugSuffix(": ", conn.DebugText)+scanHintSuffix(hint), nil)
 	}
 	f.data.successfullyConnected = true
 	return stepSuccess, nil
 }
 
 // configureNetworkThread is step 16.3 (#configureNetworkThread,
-// :1758-1958): skipped once a network connected, without a dataset,
+// ControllerCommissioningFlow.ts:1872-2072): skipped once a network connected, without a dataset,
 // without the root's Thread feature, or when the root's first network is
 // connected; the network name resolved; the scan when a name is known on
 // a concurrent device, its failures only a hint;
@@ -395,7 +398,7 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 		return stepSuccess, nil
 	}
 	if conn.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-		return 0, newError(ErrThreadNetworkSetupFailed, "Commissionee failed to connect to Thread network: status="+statusText(conn.NetworkingStatus)+debugSuffix(", ", conn.DebugText)+scanHintSuffix(hint), nil)
+		return 0, newError(ErrThreadNetworkSetupFailed, "The device did not get onto the Thread network: status="+statusText(conn.NetworkingStatus)+debugSuffix(", ", conn.DebugText)+scanHintSuffix(hint), nil)
 	}
 	return stepSuccess, nil
 }
@@ -427,7 +430,7 @@ func (f *flow) threadScanHint(ctx context.Context, name string, ds *thread.Opera
 	case scan.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess:
 		hint = "scan failed: status=" + statusText(scan.NetworkingStatus) + debugSuffix(", ", scan.DebugText)
 	case scan.ThreadScanResults == nil || len(*scan.ThreadScanResults) == 0:
-		hint = "no Thread networks found in scan results"
+		hint = "the device's scan found no Thread network"
 	default:
 		found := false
 		for _, r := range *scan.ThreadScanResults {
@@ -436,7 +439,7 @@ func (f *flow) threadScanHint(ctx context.Context, name string, ds *thread.Opera
 			}
 		}
 		if !found {
-			hint = "network \"" + name + "\" not found in scan results"
+			hint = "the device's scan did not find \"" + name + "\""
 		}
 		c := datasetScan(*scan.ThreadScanResults, ds)
 		f.noteScanDataset(c)
@@ -552,10 +555,10 @@ func (f *flow) addWiFiNetwork(ctx context.Context, wifi *WiFiNetwork, hint strin
 	}
 	f.noteNetwork("addOrUpdateWiFiNetwork", resp.NetworkingStatus, nil, resp.DebugText)
 	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee failed to add WiFi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
+		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "The device refused the Wi-Fi network \""+wifi.SSID+"\""+debugSuffix(": ", resp.DebugText)+scanHintSuffix(hint), nil)
 	}
 	if resp.NetworkIndex == nil {
-		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "Commissionee did not return network index", nil)
+		return netcomm.NetworkInfoStruct{}, newError(ErrWifiNetworkSetupFailed, "The device's answer has no network index", nil)
 	}
 	return f.networkAt(ctx, *resp.NetworkIndex, ErrWifiNetworkSetupFailed)
 }
@@ -573,16 +576,16 @@ func (f *flow) addThreadNetwork(ctx context.Context, dataset []byte, hint string
 	}
 	f.noteNetwork("addOrUpdateThreadNetwork", resp.NetworkingStatus, nil, resp.DebugText)
 	if resp.NetworkingStatus != netcomm.NetworkCommissioningStatusSuccess {
-		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee failed to add Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
+		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "The device refused the Thread network: status="+statusText(resp.NetworkingStatus)+debugSuffix(", ", resp.DebugText)+scanHintSuffix(hint), nil)
 	}
 	if resp.NetworkIndex == nil {
-		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "Commissionee did not return network index", nil)
+		return netcomm.NetworkInfoStruct{}, newError(ErrThreadNetworkSetupFailed, "The device's answer has no network index", nil)
 	}
 	return f.networkAt(ctx, *resp.NetworkIndex, ErrThreadNetworkSetupFailed)
 }
 
 // networkAt reads the root's Networks and returns the entry at index
-// (:1699-1711, :1896-1911).
+// (ControllerCommissioningFlow.ts:1813-1825, :2010-2025).
 func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.NetworkInfoStruct, error) {
 	v, ok, err := f.readValues(ctx, rootAttr(netcomm.ClusterID, netcomm.AttrNetworks))
 	if err != nil {
@@ -595,12 +598,12 @@ func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.
 		}
 	}
 	if int(index) >= len(nets) {
-		return netcomm.NetworkInfoStruct{}, newError(kind, fmt.Sprintf("Commissionee did not return network with index %d", index), nil)
+		return netcomm.NetworkInfoStruct{}, newError(kind, fmt.Sprintf("The device does not list a network %d, though it gave that index", index), nil)
 	}
 	return nets[index], nil
 }
 
-// scanNetworks is #scanNetworks (:1959-1998): the failsafe armed for the
+// scanNetworks is #scanNetworks (ControllerCommissioningFlow.ts:2073-2112): the failsafe armed for the
 // scan, ScanNetworks with the scan time as processing time. A refusal
 // with a status, a missing response or none in time is no failure: the
 // reason is returned instead of the response. Any other error is.
@@ -627,7 +630,7 @@ func (f *flow) scanNetworks(ctx context.Context, req netcomm.ScanNetworksRequest
 	return &resp, "", nil
 }
 
-// invokeConnectNetwork is #invokeConnectNetwork (:1049-1075): the failsafe
+// invokeConnectNetwork is #invokeConnectNetwork (ControllerCommissioningFlow.ts:1108-1134): the failsafe
 // armed, ConnectNetwork with the breadcrumb and the connect time as
 // processing time; a dropped channel is reported, not an error.
 func (f *flow) invokeConnectNetwork(ctx context.Context, networkID []byte, connectMax time.Duration) (netcomm.ConnectNetworkResponse, bool, error) {
@@ -661,7 +664,7 @@ func (f *flow) connectNetwork(ctx context.Context, networkID []byte, connectMax 
 	return resp, nil
 }
 
-// connectNetworkFailsafeTime is #connectNetworkFailsafeTime (:953-975):
+// connectNetworkFailsafeTime is #connectNetworkFailsafeTime (ControllerCommissioningFlow.ts:1003-1025):
 // on BLE, or for a device that declared itself non-concurrent, the
 // failsafe covers the connect and the CASE reconnect, at least the
 // default failsafe; else the connect time.
@@ -672,7 +675,7 @@ func (f *flow) connectNetworkFailsafeTime(connectMax time.Duration) time.Duratio
 	return connectMax
 }
 
-// isChannelDrop is #isCommissioningChannelDrop (:977-997): the BLE
+// isChannelDrop is #isCommissioningChannelDrop (ControllerCommissioningFlow.ts:1027-1056): the BLE
 // channel gone, or the peer unresponsive (a missing response counts).
 func isChannelDrop(err error) bool {
 	var pu *exchange.PeerUnresponsiveError
@@ -680,8 +683,8 @@ func isChannelDrop(err error) bool {
 	return errors.Is(err, btp.ErrDisconnected) || errors.As(err, &pu) || errors.As(err, &pm)
 }
 
-// handleChannelDrop is #handleCommissioningChannelDrop (:999-1012): the
-// device is taken as non-concurrent and the re-arm timer stops.
+// handleChannelDrop is ControllerCommissioningFlow.ts:1058-1071: no re-arm
+// goes over a lost channel, and the reconnect is a non-concurrent device's.
 func (f *flow) handleChannelDrop(err error) {
 	f.log.Warn("matter.controller.commissioning.channel_dropped", slog.Any("err", err))
 	concurrent := false
@@ -703,7 +706,7 @@ func (f *flow) absorbChannelDrop(err error) bool {
 	return true
 }
 
-// armInterval is the BLE re-arm timer (#armFailsafeInterval, :905-938):
+// armInterval is the BLE re-arm timer (#armFailsafeInterval, ControllerCommissioningFlow.ts:951-988):
 // every period the failsafe is re-armed for the larger of the default
 // failsafe and what is left, while the PASE session lives and the
 // cumulative failsafe has room. The JCM consent wait runs it on IP too
@@ -767,7 +770,7 @@ func (f *flow) detachArmInterval() *armInterval {
 }
 
 // awaitArmInterval awaits a re-arm of ai in flight without cancelling it,
-// bounded by ctx — `await this.#periodicArm` (:1163 at effbe2151), so the
+// bounded by ctx — `await this.#periodicArm` (ControllerCommissioningFlow.ts:1163 at effbe2151), so the
 // re-arm cannot arm the fail-safe again behind the expiry. ctx ending
 // cancels it.
 func awaitArmInterval(ctx context.Context, ai *armInterval) {
@@ -814,7 +817,7 @@ func (f *flow) stopArmInterval() {
 	}
 }
 
-// startArmInterval (re)starts the timer (:906-938) and returns it.
+// startArmInterval (re)starts the timer (ControllerCommissioningFlow.ts:952-988) and returns it.
 func (f *flow) startArmInterval(ctx context.Context) *armInterval {
 	f.stopArmInterval()
 	actx, cancel := context.WithCancel(context.WithoutCancel(ctx))

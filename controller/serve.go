@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -163,7 +164,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	s.dispatcher.SetACLLister(servedACL{c: c, s: s, ota: c.otaProvider != nil})
 	// The tree's server takes the protocol from the registry's report-only
 	// handler (commissioner.New registered it) and hands the reports on.
-	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{Dispatcher: s.dispatcher, Qualities: servedQualities{}})
+	srv, err := interaction.NewServer(c.subs, interaction.ServerConfig{
+		Dispatcher: s.dispatcher, Qualities: servedQualities{},
+		// What the served clusters read of the session a command came on, as
+		// the bridge stamps it on a node.
+		RequestContext: func(ctx context.Context, s *exchange.Session) context.Context {
+			return mattercore.WithInvokeSession(mattercore.WithInvokeSessionID(ctx, s.ID()), s)
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("controller: serve: %w", err)
 	}

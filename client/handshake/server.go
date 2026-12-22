@@ -23,27 +23,22 @@ import (
 // FabricResolver gives a CASE responder our side of the fabric a Sigma1
 // addresses.
 type FabricResolver interface {
-	// FabricForDestination returns the first fabric one of whose
-	// candidate destination ids equals destinationID for initiatorRandom,
-	// false for none — matter.js FabricManager.findFabricFromDestinationId
+	// FabricForDestination returns the first fabric one of whose candidate
+	// destination ids equals destinationID for initiatorRandom, false for
+	// none. A fabric being deleted counts as none, as in matter.js
 	// (packages/protocol/src/fabric/FabricManager.ts:354-382 at effbe2151).
-	// A fabric being deleted is not returned: matter.js throws
-	// FabricNotFoundError for it (:360-362) as for no match (:381).
 	FabricForDestination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (Fabric, bool)
-	// FabricByIndex returns the fabric of a resumption record — matter.js
-	// keeps the fabric in the record (SessionManager.ts:837-839,
-	// CaseServer.ts:162 at effbe2151).
+	// FabricByIndex returns the fabric of a resumption record, which holds
+	// the index only.
 	FabricByIndex(fabricIndex datatype.FabricIndex) (Fabric, bool)
 }
 
-// FabricList is a [FabricResolver] over a fixed list of fabrics, in the
-// order matter.js's FabricManager iterates them (FabricManager.ts:309).
+// FabricList is a [FabricResolver] over a fixed list of fabrics, asked in its
+// order.
 type FabricList []Fabric
 
-// FabricForDestination implements [FabricResolver]: the candidate is the
-// destination id of the fabric's operational IPK, root public key, fabric
-// id and our node id (Fabric.destinationIdsFor with the one IPK a
-// controller fabric holds).
+// FabricForDestination implements [FabricResolver]. A fabric has one
+// candidate here: a controller holds one IPK of it.
 func (l FabricList) FabricForDestination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (Fabric, bool) {
 	for _, f := range l {
 		if f.Identity == nil {
@@ -75,33 +70,28 @@ type CASEServerConfig struct {
 	// looked up by its resumption id, and every established session's
 	// record is saved. Nil neither resumes nor saves.
 	Resumption ResumptionStore
-	// OnSession is called with every session the responder established
-	// and its fabric index, as its establishment completes — matter.js's
-	// session joins SessionManager.sessions on its established event
-	// (SessionManager.ts:1274-1280 at effbe2151), the establishment
-	// completed at CaseServer.ts:215 (resumed, once the initiator's
-	// Success arrived) or :341 (full, at the first transmission of our
-	// Success, before its acknowledgement is awaited)
-	// — which a peer set observes to adopt the session
-	// (packages/protocol/src/peer/PeerSet.ts:104-110). It runs inside the
-	// establishment, before the per-peer cap's eviction the establishment
-	// sets off, so no effect of an establishment is observable before the
-	// session is handed over (F-b25ed960-44); it must not block on the
-	// session's own handshake. It runs before the record is saved, as
-	// matter.js saves it after (CaseServer.ts:225-226, :366-367). Nil
-	// ignores it.
+	// OnSession is called with every session the responder established and
+	// its fabric index, as its establishment completes: for a resumed one
+	// with the initiator's Success, for a full one with the first
+	// transmission of ours, whose acknowledgement is still to come. A peer
+	// set takes the session from it.
+	//
+	// It runs inside the establishment, before the per-peer cap's eviction
+	// the establishment sets off, so no effect of an establishment is
+	// observable before the session is handed over (F-b25ed960-44); it must
+	// not block on the session's own handshake. The record is saved after it.
+	// Nil ignores it.
 	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 }
 
-// CASEServer is the controller's CASE responder: a peer that opens CASE to
-// us — a node re-establishing its subscriptions after a restart — is
-// answered as a device answers a controller. It is the port of matter.js
-// packages/protocol/src/session/case/CaseServer.ts:50-360 at db91886c
-// over secure/sigma's Responder, which holds the cryptography; this type
-// holds the exchange loop, the status reports, the session and the
-// record.
+// CASEServer is the controller's CASE responder: a peer that opens CASE to us
+// — a node re-establishing its subscriptions after a restart — is answered as
+// a device answers a controller. secure/sigma's Responder holds the
+// cryptography; this type holds the exchange loop, the status reports, the
+// session and the record. Its behaviour is that of matter.js's CaseServer
+// (packages/protocol/src/session/case/CaseServer.ts:50-386 at effbe2151).
 type CASEServer struct {
 	mgr *exchange.Manager
 	cfg CASEServerConfig
@@ -252,9 +242,7 @@ func (c *CASEServer) sendAnswer(ctx context.Context, x *exchange.Exchange, rando
 }
 
 // Register installs the responder as the manager's Secure Channel handler,
-// which receives the Sigma1 of an unsecured session a peer opens —
-// matter.js SecureChannelProtocol.ts:96-100 (the CaseServer it creates)
-// and :146-148 (Sigma1 dispatched to it).
+// which receives the Sigma1 of an unsecured session a peer opens.
 func (c *CASEServer) Register() {
 	c.mgr.SetProtocolHandler(mrp.SecureChannelProtocolID, c.Serve)
 }
@@ -271,14 +259,16 @@ func (c *CASEServer) Close() {
 }
 
 // Serve answers the CASE handshake the peer opened on x with first, its
-// Sigma1. It is the responder's exchange.ProtocolHandler. Mirrors matter.js
-// CaseServer.onNewExchange (CaseServer.ts:62-102 at effbe2151): the handshake; on an
-// error a StatusReport unless the exchange counts as closed or a message
-// we sent is unacknowledged (:84-88) — NoSharedTrustRoots when no fabric
-// matched (:90-92), nothing when the peer reported the failure itself or
-// stopped answering (:93-94), InvalidParam otherwise (:95); and in every
-// case the unsecured session closes (:97-100). A handshake the server's
-// Close cut short reports nothing.
+// Sigma1. It is the responder's exchange.ProtocolHandler. The unsecured
+// session closes with it, whatever came of the handshake.
+//
+// A failure is reported to the initiator: NoSharedTrustRoots when none of our
+// fabrics was addressed, else InvalidParam. Nothing is reported where the
+// report could not arrive — the exchange counts as closed, or a message of
+// ours is unacknowledged — or would tell nothing new: the initiator reported
+// the failure itself, or answers no more
+// (packages/protocol/src/session/case/CaseServer.ts:86-96 at effbe2151). A
+// handshake the server's Close cut short reports nothing either.
 func (c *CASEServer) Serve(x *exchange.Exchange, first *exchange.Message) {
 	defer x.Session().Close()
 	defer x.Close()
@@ -421,17 +411,17 @@ func (l *recordLookup) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
 	}, nil
 }
 
-// handleSigma1 is CaseServer.#handleSigma1 (CaseServer.ts:104-148 at db91886c).
+// handleSigma1 decides what answers a Sigma1: nothing for a repeated one, a
+// resumption, or the full handshake
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at effbe2151).
 func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, first *exchange.Message) error {
-	// readSigma1 (CaseMessenger.ts:22-25): a malformed Sigma1 is data the
-	// peer sent (SecureChannelMessenger.ts:117-139).
 	sigma1, err := sigma.UnmarshalSigma1(first.Payload)
 	if err != nil {
 		return fmt.Errorf("%w: malformed Sigma1: %w", ErrUnexpectedData, err)
 	}
-	// Both or neither of resumptionId and initiatorResumeMic (:108-111).
+	// A resumption id without its MIC, or the MIC alone, offers nothing.
 	if (len(sigma1.ResumptionID) == 0) != (len(sigma1.InitiatorResumeMIC) == 0) {
-		return fmt.Errorf("%w: Sigma1 must carry both resumptionId and initiatorResumeMic or neither", ErrUnexpectedData)
+		return fmt.Errorf("%w: Sigma1 has one of resumptionId and initiatorResumeMic without the other", ErrUnexpectedData)
 	}
 	// A Sigma1 that started a handshake before, or is being checked, is
 	// answered with nothing, before any work for it (review II,
@@ -445,7 +435,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 			c.release(sigma1.InitiatorRandom)
 		}
 	}()
-	// The record the resumption id names, if any (:113-116).
+	// The record the resumption id names, if any.
 	find := func() (*ResumptionRecord, error) {
 		return lookupResumption(ctx, c.log, "matter.controller.case_server.resumption_lookup_failed", func() (ResumptionRecord, bool, error) {
 			if len(sigma1.ResumptionID) == 0 || c.cfg.Resumption == nil {
@@ -458,8 +448,8 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	if err != nil {
 		return err
 	}
-	// The responder session id is taken before Sigma2 (or Sigma2_Resume)
-	// announces it (:173, :266).
+	// Sigma2 or Sigma2_Resume announces the responder session id, so it is
+	// taken first.
 	sessionID, err := reserveID(ctx, c.mgr)
 	if err != nil {
 		return err
@@ -470,18 +460,18 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	lookup := &recordLookup{rec: record, find: find, server: c}
 	cfg := sigma.ResponderConfig{
 		Resolver: fabrics, SessionID: sessionID.id,
-		// Sigma2 and Sigma2_Resume state them (:195-200, :272).
+		// Sigma2 and Sigma2_Resume carry our session parameters.
 		SessionParameters: &local,
 	}
 	if record != nil {
 		cfg.Resumption = lookup
 	}
 	responder := sigma.NewResponder(cfg)
-	// Resume first; a MIC that does not decrypt falls back to the full
-	// handshake (:127-135, :163-172) — secure/sigma's
-	// ProcessSigma1 does both. The third outcome of :137-147
-	// cannot arise: with both fields present and a record, the resume
-	// either succeeds or clears them for the full handshake.
+	// ProcessSigma1 tries the resumption and falls back to the full handshake
+	// when the MIC does not fit. It is always one of the two: with a record,
+	// the resumption succeeds or is given up. matter.js has an error for a
+	// third outcome (packages/protocol/src/session/case/CaseServer.ts:127-142
+	// at effbe2151), which cannot arise here.
 	result, err := responder.ProcessSigma1(first.Payload)
 	if err != nil {
 		return err
@@ -490,11 +480,12 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	// handshake starts.
 	started = true
 	c.remember(sigma1.InitiatorRandom)
-	// From here on the initiator's parameters time the unsecured session; the
-	// report for a refused Sigma1 keeps the default intervals. Mirrors
-	// matter.js packages/protocol/src/session/case/CaseServer.ts:
-	// #adoptPeerTimingParameters (:145-155 at effbe2151), called once the
-	// resume MIC verified (:181) or the destination id named a fabric (:247).
+	// From here on the initiator's parameters time the unsecured session. A
+	// Sigma1 that was refused above has proved nothing, and its report keeps
+	// the default intervals
+	// (packages/protocol/src/session/case/CaseServer.ts:145-155,
+	// packages/protocol/src/session/case/CaseServer.ts:181 and
+	// packages/protocol/src/session/case/CaseServer.ts:247 at effbe2151).
 	if sigma1.InitiatorSessionParams != nil {
 		x.Session().SetTimingParameters(*sigma1.InitiatorSessionParams)
 	}
@@ -504,19 +495,17 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	return c.full(ctx, x, responder, fabrics, sigma1, result, sessionID)
 }
 
-// resume is CaseServer.#resume after the MIC check (CaseServer.ts:157-229
-// at effbe2151): the session from the record, registered establishing
-// (:183-199); Sigma2_Resume with a fresh resumption id, our session id and
-// parameters (:202-211); the initiator's Success awaited and the session's
-// establishment completed then (:213-215) — a session closed during the
-// handshake is refused with errClosedBeforeEstablished (:377-386); any
-// failure in between closes the session without a CloseSession and ends
-// the handshake (:216-220); the record's id replaced and the record saved
-// after (:223-226).
+// resume answers with Sigma2_Resume and has an established session once the
+// initiator's Success is there. When anything fails before, or the session
+// was closed during the handshake (errClosedBeforeEstablished), it closes the
+// session without a CloseSession — the initiator may not have its keys — and
+// the handshake fails. The record takes the new resumption id at the end
+// (packages/protocol/src/session/case/CaseServer.ts:157-229 at effbe2151).
 //
 // The session is registered before Sigma2_Resume goes out and, while it
-// establishes, processes what the initiator sends on it
-// (NodeSession.ts:223-225 at effbe2151): the initiator holds the session once
+// establishes, processes what the initiator sends on it, as in matter.js
+// (packages/protocol/src/session/NodeSession.ts:223-225 at effbe2151): the
+// initiator holds the session once
 // Sigma2_Resume reached it and sends on it at once, its Success first and
 // then its first request, which this manager reads on another goroutine
 // while this one still returns from the send
@@ -579,21 +568,16 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 	return nil
 }
 
-// full is CaseServer.#generateSigma2 (CaseServer.ts:231-370 at effbe2151)
-// around secure/sigma's crypto: Sigma2 sent, Sigma3 read and verified (a
-// fabric id mismatch is UnexpectedData, :313-315, an InvalidParam), the
-// session registered establishing (:319-337), Success sent with the
-// session established — and handed over ([CASEServerConfig.OnSession]) —
-// at its first transmission (:339-341, the send's
-// exchange.SendOptions.OnTransmitted), the record built (:357-364) and
-// saved (:367). A Success whose first
-// transmission fails — or that went out while the session was already
-// closing — closes the session and ends the handshake (:343-346); one that
-// went out and then fails (no acknowledgement) keeps the established
-// session and the handshake completes, since the initiator may use the
-// session from that moment (:347-352). A session closed before its
-// establishment completed is refused with errClosedBeforeEstablished
-// (:354, :377-386) and not closed again: it is closing already.
+// full answers with Sigma2, reads Sigma3 and sends the Success. The session
+// is established, and handed over ([CASEServerConfig.OnSession]), as the
+// Success goes out for the first time, because the initiator may use it from
+// then on. So a send that fails before that moment closes the session, and
+// one that fails after it — the acknowledgement never came — leaves it as it
+// is (packages/protocol/src/session/case/CaseServer.ts:231-370 at effbe2151,
+// the two cases at packages/protocol/src/session/case/CaseServer.ts:341-353).
+//
+// A session closed before its establishment completed is refused with
+// errClosedBeforeEstablished and not closed again: it is closing already.
 func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *sigma.Responder, fabrics *responderFabrics, sigma1 sigma.Sigma1, result sigma.Sigma1ProcessResult, sessionID *reservedID) error {
 	fabric := fabrics.chosen
 	if err := c.sendAnswer(ctx, x, sigma1.InitiatorRandom, mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: result.Sigma2.Marshal()}); err != nil {
@@ -666,15 +650,13 @@ func (c *CASEServer) full(ctx context.Context, x *exchange.Exchange, responder *
 
 // errClosedBeforeEstablished is a responder session closed during its
 // handshake — closed with its peer, its fabric's sessions or the manager —
-// which therefore never becomes established: matter.js's SessionClosedError
-// of completeEstablishmentOf (CaseServer.ts:377-386 at effbe2151). The
-// handshake ends without handing the session over or saving a record, and
-// Serve answers it with InvalidParam unless the exchange counts as closed
-// or a message is unacknowledged (:84-96).
+// which therefore never becomes established. The handshake ends without
+// handing the session over or saving a record, and Serve reports it as any
+// other failure.
 var errClosedBeforeEstablished = fmt.Errorf("%w before its establishment completed", exchange.ErrSessionClosed)
 
-// newEstablishingSession registers the responder session establishing
-// (CaseServer.ts:186-199, :324-337 at effbe2151, establishing: true).
+// newEstablishingSession registers the responder session establishing: it
+// takes messages and is no session of the peer yet.
 func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*exchange.Session, error) {
 	return newEstablishingSecureSession(c.mgr, cfg)
 }
@@ -684,8 +666,7 @@ func (c *CASEServer) newEstablishingSession(cfg exchange.SecureSessionConfig) (*
 // establishes it ([CASEServer.handOver]) — before the per-peer cap's
 // eviction the establishment sets off, so the peer holds every established
 // session (F-b25ed960-44); a session established already was handed over
-// then. Mirrors matter.js CaseServer.ts:377-386 at effbe2151
-// (completeEstablishmentOf).
+// then.
 func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric) error {
 	if !completeSecureSessionEstablishment(s, func() { c.handOver(s, fabric) }) {
 		return fmt.Errorf("handshake: session %d: %w", s.ID(), errClosedBeforeEstablished)
@@ -693,20 +674,17 @@ func (c *CASEServer) completeEstablishmentOf(s *exchange.Session, fabric Fabric)
 	return nil
 }
 
-// handOver hands the established session to [CASEServerConfig.OnSession]:
-// matter.js's established event, which adds the session to
-// SessionManager.sessions (SessionManager.ts:1274-1280 at effbe2151) where
-// the peer set adopts it (PeerSet.ts:104-110).
+// handOver hands the established session to [CASEServerConfig.OnSession].
 func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 	if c.cfg.OnSession != nil {
 		c.cfg.OnSession(s, fabric.Identity.FabricIndex)
 	}
 }
 
-// established logs the session and saves its record — the save of
-// CaseServer.ts:226 and :367 at effbe2151, a failure only logged as the CASE
-// client logs it (CaseClient.ts:369-381). The session was handed over
-// already ([CASEServer.handOver]). It reports whether the record was saved.
+// established logs the session and saves its record; a failure to save is
+// only logged, for the session works without the record. The session was
+// handed over already ([CASEServer.handOver]). It reports whether the record
+// was saved.
 func (c *CASEServer) established(ctx context.Context, s *exchange.Session, fabric Fabric, rec ResumptionRecord) (saved bool) {
 	c.log.InfoContext(ctx, "matter.controller.case_server.session",
 		slog.Int("session_id", int(s.ID())), slog.Bool("resumed", s.Resumed()),

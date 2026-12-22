@@ -358,3 +358,49 @@ func TestCloseWaitsForTheHandlers(t *testing.T) {
 		}
 	})
 }
+
+// TestVendorProtocolIsNoCommonOne: a message of a vendor's protocol whose 16
+// bits are those of the Interaction Model or the Secure Channel reaches no
+// handler; it is acknowledged when it asks for it and dropped. On an exchange
+// of the Interaction Model it is dropped too. Mirrors matter.js
+// packages/protocol/src/codec/MessageCodec.ts:468-469 at effbe2151 (the
+// vendor id is part of the protocol id the handlers are kept by).
+func TestVendorProtocolIsNoCommonOne(t *testing.T) {
+	t.Parallel()
+	vendor := func(p message.ProtocolHeader) message.ProtocolHeader {
+		p.HasVendorID, p.VendorID = true, 0xFFF1
+		return p
+	}
+	synctest.Test(t, func(t *testing.T) {
+		m, conn, _ := newTestManager(t, Config{})
+		s, p := newSecurePair(t, m, 0x0402, false)
+		h, calls := recordingHandler(nil)
+		m.SetProtocolHandler(im.InteractionModelProtocolID, h)
+
+		p.send(t, s.ID(), vendor(peerOpens(0x6101, im.InteractionModelProtocolID, im.OpcodeInvokeRequest, true)), []byte{0x15, 0x18})
+		p.send(t, s.ID(), vendor(peerOpens(0x6102, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport), true)), statusBody(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession))
+		synctest.Wait()
+		if len(calls) != 0 {
+			t.Error("the handler of the common protocol got a vendor's message")
+		}
+		if s.IsClosed() || s.IsClosing() {
+			t.Error("a vendor's message closed the session")
+		}
+		for _, id := range []datatype.ExchangeID{0x6101, 0x6102} {
+			if d := p.decode(t, conn.next(t).bytes); d.proto.ExchangeID != id || d.proto.Opcode != uint8(mrp.StandaloneAckOpcode) || !d.proto.HasAck {
+				t.Errorf("answered %+v, want exchange %#x acknowledged", d.proto, id)
+			}
+		}
+
+		x, err := m.Initiate(s, im.InteractionModelProtocolID, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.send(t, s.ID(), vendor(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReportData, ExchangeID: x.ID()}), []byte{0x15, 0x18})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if msg, err := x.Next(ctx, ReceiveOptions{Timeout: time.Hour}); err == nil {
+			t.Errorf("the exchange took a vendor's message: %+v", msg)
+		}
+	})
+}

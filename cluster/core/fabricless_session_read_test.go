@@ -120,7 +120,7 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 		"OperationalCredentials.NOCs":    len(read[opcredsdef.NOCStruct](ctx, t, f.oc, 0x0000)),
 		"OperationalCredentials.Fabrics": len(read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
 		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
-		"GroupKeyManagement.GroupTable":  len(read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
+		"GroupKeyManagement.GroupTable":  len(read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
 		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
 	}
 	for name, n := range cases {
@@ -176,8 +176,8 @@ func TestUnfilteredReadOnFabriclessSessionWithholdsFabricSensitiveFields(t *test
 	if got := fabricsOf(gkm, func(m gkmdef.GroupKeyMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupKeyMap fabrics %v, want [1 2]", got)
 	}
-	table := read[core.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
-	if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+	table := read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)
+	if got := fabricsOf(table, func(m gkmdef.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("GroupTable fabrics %v, want [1 2]", got)
 	}
 }
@@ -255,11 +255,11 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			t.Errorf("local GroupKeyMap read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}
-	for name, table := range map[string][]core.GroupInfoMapStruct{
-		"MatterReadFiltered": read[core.GroupInfoMapStruct](local, t, f.gkm, 0x0001),
-		"MatterRead":         direct(f.gkm, 0x0001).([]core.GroupInfoMapStruct),
+	for name, table := range map[string][]gkmdef.GroupInfoMapStruct{
+		"MatterReadFiltered": read[gkmdef.GroupInfoMapStruct](local, t, f.gkm, 0x0001),
+		"MatterRead":         direct(f.gkm, 0x0001).([]gkmdef.GroupInfoMapStruct),
 	} {
-		if got := fabricsOf(table, func(m core.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
+		if got := fabricsOf(table, func(m gkmdef.GroupInfoMapStruct) datatype.FabricIndex { return m.FabricIndex }); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 			t.Errorf("local GroupTable read (%s) covers fabrics %v, want [1 2]", name, got)
 		}
 	}

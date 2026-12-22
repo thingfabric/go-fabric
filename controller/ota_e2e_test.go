@@ -341,6 +341,66 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	}
 }
 
+// TestOTAQueryDuringTheTransferIsBusy: a query the requestor repeats on the
+// session its transfer runs on is Busy, and the transfer goes on to the
+// update's end; the provider took it for the requestor's restart, cancelled
+// the transfer and offered the image again. Mirrors matter.js
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at effbe2151
+// (admitQuery).
+func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {
+	t.Parallel()
+	r := newOTARig(t, nil)
+	var again atomic.Pointer[func() (provdef.QueryImageResponse, error)]
+	controller.OnQueryImage(r.c, func(ctx context.Context, own func(context.Context) (provdef.QueryImageResponse, error)) {
+		repeat := func() (provdef.QueryImageResponse, error) { return own(context.WithoutCancel(ctx)) }
+		again.Store(&repeat)
+	})
+	var once sync.Once
+	var during atomic.Pointer[provdef.QueryImageResponse]
+	controller.HoldBDXReceive(r.c, func(ctx context.Context, m bdx.Message) {
+		if k := bdx.MessageType(m.Opcode); m.ProtocolID != bdx.ProtocolID || (k != bdx.MessageBlockQuery && k != bdx.MessageBlockAck) {
+			return
+		}
+		once.Do(func() {
+			// Later than the transfer's last block, as a repeated query is.
+			later := r.site.Clock().NewTimer(time.Second)
+			defer later.Stop()
+			<-later.C()
+			query := again.Load()
+			if query == nil {
+				return
+			}
+			answered := make(chan struct{})
+			go func() {
+				defer close(answered)
+				if resp, err := (*query)(); err == nil {
+					during.Store(&resp)
+				}
+			}()
+			select {
+			case <-answered:
+			case <-ctx.Done(): // the query cancels the transfer and waits for its end
+			}
+		})
+	})
+	r.storeImage(t, 2)
+	r.forceUpdate(t, 2)
+	r.eventually(t, "the update done", func() bool {
+		resp := during.Load()
+		return r.updateDone() || resp != nil && resp.Status != provdef.StatusBusy
+	})
+	resp := during.Load()
+	if resp == nil {
+		t.Fatal("no query during the transfer")
+	}
+	if resp.Status != provdef.StatusBusy {
+		t.Errorf("answered %+v, want Busy", *resp)
+	}
+	if statuses, _, failed := r.snapshot(); failed != 0 || !slices.Equal(statuses, wantPushStatuses) {
+		t.Errorf("statuses %v (%d failed), want %v", statuses, failed, wantPushStatuses)
+	}
+}
+
 // TestOTAPushScriptedProvider: the manager's script and exchange observer
 // reach the controller's provider on the wire (controller/ota_provider.go
 // installs them): a scripted Proceed with a DelayedActionTime is what the device

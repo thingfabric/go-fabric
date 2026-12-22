@@ -628,8 +628,8 @@ func (c *comparer) constraint(path []string, chip, ours *Element) {
 // into an element's effective constraint.
 var typeBounds = map[string]string{"percent": "100", "percent100ths": "10000"}
 
-// access leaves a facet alone that CHIP does not state: the snapshot has
-// inherited it, and there is nothing to hold it against (compare.ts #access).
+// access compares only what CHIP's XML says; an unstated facet there is no
+// claim (compare.ts #access).
 func (c *comparer) access(path []string, chip, ours *Element, ctx elemCtx) {
 	ca := chip.Access
 	if ca == nil {
@@ -707,9 +707,9 @@ func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
 	c.value(path, "quality", chipText, ourText)
 }
 
-// defaults puts both sides into one form: an enum default is an entry's name
-// in the XML and a value in the snapshot, a temperature or percentage is
-// encoded there and not here (compare.ts #default with defaultKey).
+// defaults compares after translation, since the XML writes an enum default by
+// name and encodes temperatures and percentages (compare.ts #default with
+// defaultKey).
 func (c *comparer) defaults(path []string, chip, ours *Element) {
 	if chip.Default == nil {
 		return

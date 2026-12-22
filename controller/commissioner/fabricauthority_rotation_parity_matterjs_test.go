@@ -36,7 +36,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	}
 	t.Run("rotates NOC keypair when getting default fabric with rotateNoc=true", func(t *testing.T) {
 		t.Parallel()
-		// :130-163.
+		// FabricAuthorityTest.ts:130-163.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, []uint32{0x00010001}))
 		if err != nil {
@@ -50,7 +50,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 			t.Fatal("the key pair was not rotated")
 		}
 		s := faNOCSubject(t, rotated)
-		if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, []uint32{0x00010001}) {
+		if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), []uint32{0x00010001}) {
 			t.Fatalf("NOC subject %+v", s)
 		}
 		if rotated.FabricIndex != initial.FabricIndex || rotated.RootNodeID != initial.RootNodeID || !bytes.Equal(rotated.IPK, initial.IPK) {
@@ -59,7 +59,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("rotation occurs exactly once per runtime per fabric", func(t *testing.T) {
 		t.Parallel()
-		// :207-234 and "rotatedFabricIndices Set correctly prevents
+		// FabricAuthorityTest.ts:207-234 and "rotatedFabricIndices Set correctly prevents
 		// duplicate rotations" (:236-259).
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
@@ -93,7 +93,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("new fabric is properly persisted after rotation", func(t *testing.T) {
 		t.Parallel()
-		// :261-288: a later load sees the rotated key.
+		// FabricAuthorityTest.ts:261-288: a later load sees the rotated key.
 		c, st := faCA(t), &ca.MemoryStore{}
 		a := NewFabricAuthority(c, nil)
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
@@ -113,7 +113,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("does not rotate when rotateNoc=false", func(t *testing.T) {
 		t.Parallel()
-		// :290-307.
+		// FabricAuthorityTest.ts:290-307.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		initial, err := a.CreateFabric(context.Background(), cfgOf(st, nil))
 		if err != nil {
@@ -131,7 +131,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 		name string
 		cats []uint32
 	}{
-		// :309-380: the fabric id, node id and CATs of the old NOC, with
+		// FabricAuthorityTest.ts:309-380: the fabric id, node id and CATs of the old NOC, with
 		// and without CATs.
 		{"preserves fabricId, nodeId and caseAuthenticatedTags from operational certificate during rotation", []uint32{0x00010001, 0x00020001}},
 		{"handles fabric without caseAuthenticatedTags during rotation", nil},
@@ -147,14 +147,14 @@ func TestFabricAuthorityRotation(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := faNOCSubject(t, rotated)
-			if s.MatterFabricID != 1 || s.MatterNodeID != 100 || !slices.Equal(s.CASEAuthTags, row.cats) {
+			if s.FabricID() != 1 || s.NodeID() != 100 || !slices.Equal(s.CASEAuthTags(), row.cats) {
 				t.Fatalf("NOC subject %+v, want CATs %v", s, row.cats)
 			}
 		})
 	}
 	t.Run("rotation works with multiple fabrics", func(t *testing.T) {
 		t.Parallel()
-		// :382-421 by meaning: one authority, two stores (a Go controller
+		// FabricAuthorityTest.ts:382-421 by meaning: one authority, two stores (a Go controller
 		// keeps one fabric per store), each rotated once.
 		a := NewFabricAuthority(faCA(t), nil)
 		st1, st2 := &ca.MemoryStore{}, &ca.MemoryStore{}
@@ -200,7 +200,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 	})
 	t.Run("sets the configured label on the default fabric", func(t *testing.T) {
 		t.Parallel()
-		// :97-99.
+		// FabricAuthorityTest.ts:97-99.
 		a, st := NewFabricAuthority(faCA(t), nil), &ca.MemoryStore{}
 		if _, err := a.CreateFabric(context.Background(), cfgOf(st, nil)); err != nil {
 			t.Fatal(err)
@@ -218,7 +218,7 @@ func TestFabricAuthorityRotation(t *testing.T) {
 }
 
 // TestFabricAuthorityFabricAdded: "emits fabricAdded event when creating
-// fabric" (:437-451): CreateFabric reports the fabric after persisting it;
+// fabric" (FabricAuthorityTest.ts:437-451): CreateFabric reports the fabric after persisting it;
 // a loaded default fabric is not added.
 func TestFabricAuthorityFabricAdded(t *testing.T) {
 	t.Parallel()

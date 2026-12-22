@@ -311,11 +311,10 @@ func (c Conformance) clone() Conformance {
 	return c
 }
 
-// BaseDeviceTypes returns the device types classified "base", in practice Base
-// itself. Its requirements hold on all endpoints with a device type, and its
-// conditions can be used in every device type's conformances. The slice and
-// the definitions are the caller's own deep copies.
-//
+// BaseDeviceTypes returns the device types classified "base". A caller judges
+// each endpoint by their requirements beside those of its own types, and may
+// find their conditions in any type's conformance. In practice there is one,
+// Base. The slice and the definitions are the caller's own deep copies.
 // Mirrors matter.js ModelLookups.baseDeviceTypes.
 func BaseDeviceTypes() []*DeviceTypeDefinition {
 	out := make([]*DeviceTypeDefinition, len(baseDeviceTypeDefinitions))

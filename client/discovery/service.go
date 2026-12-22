@@ -260,9 +260,9 @@ func (s *Service) Parameters() Parameters {
 	return s.name.parameters()
 }
 
-// HasTXTRecord reports whether a TXT record of the service is known, even
-// one without keys; false on a closed cache. Mirrors matter.js effbe2151
-// IpService.ts:103-110.
+// HasTXTRecord distinguishes a service without parameters from one that has
+// not answered yet; false on a closed cache. Mirrors matter.js
+// IpService.ts:103-110 at effbe2151.
 func (s *Service) HasTXTRecord() bool {
 	if !s.names.open() {
 		return false

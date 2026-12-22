@@ -3,14 +3,15 @@
 
 package commissioner
 
-// A port of matter.js packages/node/test/node/CommissioningClosedSessionReArmTest.ts
-// at effbe2151: the failsafe re-arm between commissioning steps is skipped
-// once the commissioning session is closed (ControllerCommissioningFlow.ts:868-882).
+// A port of
+// matter.js packages/node/test/node/CommissioningClosedSessionReArmTest.ts at
+// effbe2151: between two steps, no ArmFailSafe goes to a session that is
+// closed (ControllerCommissioningFlow.ts:868-882).
 //
-// matter.js subclasses the flow and keeps GetInitialData and the
-// ArmFailsafe step, then appends a step 16.9 that advances the mock clock
-// by 40 s and closes the PASE session. The Go flow runs over a scripted
-// device on a fake clock (newTestFlow); the steps are the flow's own list.
+// There a subclass of the flow keeps GetInitialData and ArmFailsafe and adds a
+// step 16.9, which moves the mock clock on by 40 s and closes the PASE
+// session. Here the flow has a list of steps to set, a scripted device and a
+// fake clock (newTestFlow).
 
 import (
 	"context"
@@ -21,8 +22,8 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 )
 
-// closingStep is matter.js's "Leave the commissioning channel": it leaves
-// less than half of the 60 s failsafe and closes the session.
+// closingStep is matter.js's "Leave the commissioning channel": it takes
+// advance on the clock and then closes the session.
 func closingStep(f *flow, clock *fakeClock, number, sub int, advance time.Duration) step {
 	return step{number: number, sub: sub, name: "Leave the commissioning channel", run: func(context.Context) (stepResult, error) {
 		clock.Advance(advance)
@@ -48,7 +49,7 @@ func TestCommissioningClosedSessionReArmParity(t *testing.T) {
 			t.Fatalf("ArmFailSafe expiries %v, want [60] (no re-arm on the closed session)", got)
 		}
 	})
-	// The same rule before a step with reArmFailsafe (:385-393): the
+	// The same rule before a step with reArmFailsafe (ControllerCommissioningFlow.ts:412-421): the
 	// network steps re-arm first, not on a closed session.
 	t.Run("skips the re-arm before a network step once the session is closed", func(t *testing.T) {
 		t.Parallel()

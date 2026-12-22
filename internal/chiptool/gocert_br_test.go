@@ -57,8 +57,8 @@ func init() {
 
 // TC-BR-4.test.ts constants.
 const (
-	// brNoticeWait is the DUT's time to notice a change of the TH's by its
-	// subscription, without a poll (NOTICE_WAIT_MS, TC-BR-4.test.ts:110).
+	// brNoticeWait is long enough for a report on the DUT's subscription, the
+	// way it learns of a change (NOTICE_WAIT_MS, TC-BR-4.test.ts:110).
 	brNoticeWait = 20 * time.Second
 	// brPoll is the poll of the DUT's image while it waits (POLL_MS, TC-BR-4.test.ts:111).
 	brPoll = 100 * time.Millisecond

@@ -36,17 +36,17 @@ func TestDumpAppleNOC(t *testing.T) {
 	// The DN values as the TLV spells them: issuer 26 14 0ADC8807 (rcac-id,
 	// tag 20) and 26 15 6903C467 (fabric-id, tag 21); subject 26 15 6903C467
 	// and 26 11 389D8E48 (node-id, tag 17), each a little-endian uint32.
-	if !c.Issuer.HasRCACID || c.Issuer.MatterRCACID != 0x0788DC0A {
-		t.Errorf("issuer rcac-id = %v/%#x, want 0x0788DC0A", c.Issuer.HasRCACID, c.Issuer.MatterRCACID)
+	if !c.Issuer.Has(DNRCACID) || c.Issuer.RCACID() != 0x0788DC0A {
+		t.Errorf("issuer rcac-id = %v/%#x, want 0x0788DC0A", c.Issuer.Has(DNRCACID), c.Issuer.RCACID())
 	}
-	if !c.Issuer.HasFabricID || c.Issuer.MatterFabricID != 0x67C40369 {
-		t.Errorf("issuer fabric-id = %v/%#x, want 0x67C40369", c.Issuer.HasFabricID, c.Issuer.MatterFabricID)
+	if !c.Issuer.Has(DNFabricID) || c.Issuer.FabricID() != 0x67C40369 {
+		t.Errorf("issuer fabric-id = %v/%#x, want 0x67C40369", c.Issuer.Has(DNFabricID), c.Issuer.FabricID())
 	}
-	if !c.Subject.HasFabricID || c.Subject.MatterFabricID != 0x67C40369 {
-		t.Errorf("subject fabric-id = %v/%#x, want 0x67C40369", c.Subject.HasFabricID, c.Subject.MatterFabricID)
+	if !c.Subject.Has(DNFabricID) || c.Subject.FabricID() != 0x67C40369 {
+		t.Errorf("subject fabric-id = %v/%#x, want 0x67C40369", c.Subject.Has(DNFabricID), c.Subject.FabricID())
 	}
-	if !c.Subject.HasNodeID || c.Subject.MatterNodeID != 0x488E9D38 {
-		t.Errorf("subject node-id = %v/%#x, want 0x488E9D38", c.Subject.HasNodeID, c.Subject.MatterNodeID)
+	if !c.Subject.Has(DNNodeID) || c.Subject.NodeID() != 0x488E9D38 {
+		t.Errorf("subject node-id = %v/%#x, want 0x488E9D38", c.Subject.Has(DNNodeID), c.Subject.NodeID())
 	}
 
 	pub, err := hex.DecodeString(appleRCACPubKeyHex)
