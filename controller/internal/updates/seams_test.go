@@ -31,7 +31,6 @@ type testDeps struct {
 
 	check           func(ctx context.Context) error
 	query           func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
-	emitted         func(softwareupdate.UpdateEvent)
 	presenceOf      func() func(exchange.PeerAddress) bool
 	node            func(p exchange.PeerAddress) (nodeView, bool)
 	announce        func(ctx context.Context, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
@@ -65,12 +64,6 @@ func (d *testDeps) queryProducts(ctx context.Context, only *client.Node, include
 		return d.query(ctx, only, includeStored)
 	}
 	return d.live.queryProducts(ctx, only, includeStored)
-}
-
-func (d *testDeps) observeEvent(ev softwareupdate.UpdateEvent) {
-	if d.emitted != nil {
-		d.emitted(ev)
-	}
 }
 
 func (d *testDeps) nodesPresent() func(exchange.PeerAddress) bool {
@@ -142,4 +135,42 @@ func (d *testDeps) disablePeer(p exchange.PeerAddress) error {
 		return d.disableTransfer(p)
 	}
 	return d.live.disablePeer(p)
+}
+
+// nodeView is what a test's registry says of a peer's node: its cached
+// Basic Information (nil without) and the endpoint of its OTA requestor
+// while the node is applicable for updates (nil while it is not).
+type nodeView struct {
+	basic    *basicinfo.State
+	endpoint *datatype.EndpointNumber
+}
+
+// tapped are a manager's events with a look at each as it is emitted, on the emitting
+// goroutine and before the observers have it. For an UpdateTransferProgress m.mu
+// is held, so the look must not call into the manager.
+type tapped struct {
+	events
+	look func(softwareupdate.UpdateEvent)
+}
+
+func (e tapped) emit(ev softwareupdate.UpdateEvent) {
+	e.look(ev)
+	e.events.emit(ev)
+}
+
+// tap sets the look at m's events, in place of an earlier one, before m runs.
+func (m *Manager) tap(look func(softwareupdate.UpdateEvent)) {
+	below := m.obs
+	if e, ok := below.(tapped); ok {
+		below = e.events
+	}
+	m.obs = tapped{below, look}
+}
+
+// untapped is m's own delivery.
+func (m *Manager) untapped() *observers {
+	if e, ok := m.obs.(tapped); ok {
+		return e.events.(*observers) //nolint:forcetypeassert // New's
+	}
+	return m.obs.(*observers) //nolint:forcetypeassert // New's
 }

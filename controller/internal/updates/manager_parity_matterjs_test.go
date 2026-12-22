@@ -66,7 +66,7 @@ func newManagerRig(t *testing.T, edit func(*Config)) *managerRig {
 	}
 	// The events as the change emits them, where the hooks the manager's
 	// Config carried before ran (updateDone, updateFailed).
-	m.seams().emitted = r.record
+	m.tap(r.record)
 	// The manager online without its timers (#nodeOnline's suppressUpdates
 	// lifted); no announcements to send.
 	m.mu.Lock()

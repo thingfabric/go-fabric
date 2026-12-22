@@ -240,7 +240,7 @@ func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, 
 		if only != nil {
 			ev.Peer, _ = only.PeerAddress()
 		}
-		m.emit(ev)
+		m.obs.emit(ev)
 	}
 	return out, failed
 }

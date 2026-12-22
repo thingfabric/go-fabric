@@ -213,3 +213,31 @@ func TestOTABookRequestorForgetsItsProviderFabric(t *testing.T) {
 		t.Error("the provider's fabric's removal kept the record")
 	}
 }
+
+// TestOTABookUnknownRequestorCause: a refusal of the requestor's is the reason of
+// its last query, spelled as the report spells it; an event the book does not know is
+// kept and leaves the reason alone.
+func TestOTABookUnknownRequestorCause(t *testing.T) {
+	t.Parallel()
+	for cause, want := range map[string]string{
+		pairsignal.OTARefusedProtocol:   diagreport.ReasonProtocolRemoved,
+		pairsignal.OTARefusedIncomplete: diagreport.ReasonResponseIncomplete,
+		pairsignal.OTARefusedURINode:    diagreport.ReasonURINodeMismatch,
+		pairsignal.OTARefusedVersion:    diagreport.ReasonVersionNotNewer,
+		pairsignal.OTARefusedNoConsent:  diagreport.ReasonConsentImpossible,
+		"something-new":                 "before",
+	} {
+		p := NewOTABook(diagreport.OTASideRequestor, time.Now, nil).peerLocked(OTAKey{}, time.Now())
+		p.queries.Add(diagreport.OTAQuery{Reason: "before"})
+		p.requestorEvent(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: cause})
+		if got := p.queries.Items()[0].Reason; got != want {
+			t.Errorf("after %q the query's reason is %q, want %q", cause, got, want)
+		}
+		if ev := p.events.Items(); len(ev) != 1 || ev[0].Kind != cause {
+			t.Errorf("events %+v, want %q", ev, cause)
+		}
+	}
+	if pairsignal.OTAProviderUnreachable != diagreport.ReasonProviderUnreachable {
+		t.Error("the requestor and the report spell an unreachable provider differently")
+	}
+}

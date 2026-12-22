@@ -228,7 +228,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 		r.logger.WarnContext(ctx, "matter.ota.provider_failed", slog.Uint64("provider", uint64(provider.ProviderNodeId)), slog.Any("err", err))
 		r.signal(pairsignal.Event{
 			Kind: pairsignal.OTARequestorQuery, FabricIndex: uint8(provider.FabricIndex), PeerNodeID: uint64(provider.ProviderNodeId),
-			Cause: "provider-unreachable", Version: r.cfg.NodeInformation().SoftwareVersion, DebugText: err.Error(),
+			Cause: pairsignal.OTAProviderUnreachable, Version: r.cfg.NodeInformation().SoftwareVersion, DebugText: err.Error(),
 		})
 		r.markActiveOtaProviderNoUpdate(ctx, *provider)
 	}
@@ -305,7 +305,7 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 	case provdef.StatusDownloadProtocolNotSupported:
 		// :691-698: no need to query this one again.
 		r.logger.InfoContext(ctx, "matter.ota.provider_removed_no_protocol", slog.Uint64("provider", uint64(loc.ProviderNodeId)))
-		r.signalCause("protocol-not-supported", 0, "")
+		r.signalCause(pairsignal.OTARefusedProtocol, 0, "")
 		r.removeOtaProvider(ctx, loc)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 		return nil, outcomeFinished, nil
@@ -320,7 +320,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 	// :701-711: the mandatory fields of an UpdateAvailable answer.
 	if resp.ImageUri == nil || resp.SoftwareVersion == nil || resp.SoftwareVersionString == nil || resp.UpdateToken == nil {
 		r.logger.InfoContext(ctx, "matter.ota.response_incomplete")
-		r.signalCause("response-incomplete", 0, "")
+		r.signalCause(pairsignal.OTARefusedIncomplete, 0, "")
 		r.markActiveOtaProviderNoUpdate(ctx, loc)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return nil, outcomeFinished, nil
@@ -334,7 +334,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 		}
 		if source != loc.ProviderNodeId {
 			r.logger.InfoContext(ctx, "matter.ota.uri_node_mismatch", slog.Uint64("uri_node", uint64(source)), slog.Uint64("provider", uint64(loc.ProviderNodeId)))
-			r.signalCause("uri-node-mismatch", 0, "")
+			r.signalCause(pairsignal.OTARefusedURINode, 0, "")
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 			return nil, outcomeFinished, nil
@@ -343,7 +343,7 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 	// :728-736: only a newer version.
 	if *resp.SoftwareVersion <= query.SoftwareVersion {
 		r.logger.InfoContext(ctx, "matter.ota.version_not_newer", slog.Uint64("offered", uint64(*resp.SoftwareVersion)), slog.Uint64("current", uint64(query.SoftwareVersion)))
-		r.signalCause("version-not-newer", *resp.SoftwareVersion, "")
+		r.signalCause(pairsignal.OTARefusedVersion, *resp.SoftwareVersion, "")
 		r.markActiveOtaProviderNoUpdate(ctx, loc)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 		return nil, outcomeFinished, nil
@@ -353,14 +353,14 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 		// :738-752.
 		if !r.cfg.CanConsent {
 			r.logger.InfoContext(ctx, "matter.ota.consent_impossible")
-			r.signalCause("consent-impossible", *resp.SoftwareVersion, "")
+			r.signalCause(pairsignal.OTARefusedNoConsent, *resp.SoftwareVersion, "")
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(ctx, otadef.ChangeReasonSuccess)
 			return nil, outcomeFinished, nil
 		}
 		if r.cfg.NodeInformation().LocalConfigDisabled {
 			r.logger.InfoContext(ctx, "matter.ota.consent_local_config_disabled")
-			r.signalCause("consent-impossible", *resp.SoftwareVersion, "local configuration disabled")
+			r.signalCause(pairsignal.OTARefusedNoConsent, *resp.SoftwareVersion, "local configuration disabled")
 			r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 			return nil, outcomeFinished, nil
 		}
@@ -545,10 +545,10 @@ func (r *OTASoftwareUpdateRequestor) requestUserConsent(ctx context.Context, ver
 		// :1301-1303, the unimplemented default.
 		return false, errors.New("core: seems 'canConsent' is set, but requestUserConsent() not implemented, declining update")
 	}
-	r.signalCause("consent-asked", version, "")
+	r.signalCause(pairsignal.OTAConsentAsked, version, "")
 	ok, err := r.cfg.Applier.RequestUserConsent(ctx, version, versionString)
 	if err == nil && !ok {
-		r.signalCause("consent-denied", version, "")
+		r.signalCause(pairsignal.OTAConsentDenied, version, "")
 	}
 	return ok, err
 }
@@ -827,7 +827,7 @@ func (r *OTASoftwareUpdateRequestor) handleBdxDownload(ctx context.Context, sess
 		r.setProgress(ctx, &zero)
 		transferred, err := r.bdxAttempt(ctx, sess, fd, func() { heard.Store(int64(r.clock.Monotonic())) })
 		if err == nil {
-			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "finished"})
+			r.signal(pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: pairsignal.OTADownloadFinished})
 			return nil
 		}
 		if transferred > 0 {
@@ -980,7 +980,7 @@ func (r *OTASoftwareUpdateRequestor) validateUpdateFile(newSoftwareVersion *uint
 		}
 	}
 	if err != nil {
-		r.signalCause("image-invalid", 0, err.Error())
+		r.signalCause(pairsignal.OTAImageInvalid, 0, err.Error())
 		return otaimage.Header{}, &otaDownloadError{code: otaCode(int64(otadef.UpdateStateUnknown)), msg: "Downloaded OTA file is invalid: " + err.Error(), bytesTransferred: size, cause: err}
 	}
 	return header, nil
@@ -1051,7 +1051,7 @@ func (r *OTASoftwareUpdateRequestor) emitDownloadErrorEvent(ctx context.Context,
 		c := *platformCode
 		code = &c
 	}
-	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "download-error", Version: version, Bytes: bytes, PlatformCode: code})
+	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: pairsignal.OTADownloadError, Version: version, Bytes: bytes, PlatformCode: code})
 }
 
 // otaNullableCode is a platform code as the event carries it: null for
@@ -1074,16 +1074,16 @@ func (r *OTASoftwareUpdateRequestor) signalCause(cause string, version uint32, t
 // BDX status the provider sent or this node sent, the bytes the session
 // counted, an idle timeout, or a write that failed — this node's storage.
 func (r *OTASoftwareUpdateRequestor) signalDownload(attempt int, err error) {
-	e := pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: "failed", DebugText: err.Error()}
+	e := pairsignal.Event{Kind: pairsignal.OTADownload, Count: attempt, Cause: pairsignal.OTADownloadFailed, DebugText: err.Error()}
 	var sre *bdx.StatusResponseError
 	var pe *fs.PathError
 	switch {
 	case errors.As(err, &sre):
 		e.HasStatus, e.Code, e.General = true, uint16(sre.ProtocolStatus), uint16(sre.GeneralStatus)
 	case errors.Is(err, bdx.ErrPeerMessageMissing) || errors.Is(err, context.DeadlineExceeded):
-		e.Cause = "timeout"
+		e.Cause = pairsignal.OTADownloadTimeout
 	case errors.As(err, &pe):
-		r.signalCause("storage-failed", 0, err.Error())
+		r.signalCause(pairsignal.OTAStorageFailed, 0, err.Error())
 	}
 	if be, ok := bdx.AsError(err); ok {
 		e.Bytes, e.Length = be.BytesTransferred, be.TotalBytesLength
@@ -1192,7 +1192,7 @@ func (r *OTASoftwareUpdateRequestor) handlePreviousUpdateOnStart(ctx context.Con
 	info := r.cfg.NodeInformation()
 	if d.NewSoftwareVersion != info.SoftwareVersion {
 		r.logger.WarnContext(ctx, "matter.ota.update_not_running", slog.Uint64("expected", uint64(d.NewSoftwareVersion)), slog.Uint64("running", uint64(info.SoftwareVersion)))
-		r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "apply-failed-startup", Version: info.SoftwareVersion, TargetVersion: d.NewSoftwareVersion})
+		r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: pairsignal.OTAVersionNotTaken, Version: info.SoftwareVersion, TargetVersion: d.NewSoftwareVersion})
 		r.emit(ctx, otadef.EventStateTransition, otadef.StateTransitionEvent{
 			PreviousState: otadef.UpdateStateApplying, NewState: otadef.UpdateStateIdle,
 			Reason: otadef.ChangeReasonFailure, TargetSoftwareVersion: spec.Nullable[uint32]{Null: true},
@@ -1202,7 +1202,7 @@ func (r *OTASoftwareUpdateRequestor) handlePreviousUpdateOnStart(ctx context.Con
 		return
 	}
 	r.emit(ctx, otadef.EventVersionApplied, otadef.VersionAppliedEvent{SoftwareVersion: info.SoftwareVersion, ProductId: info.ProductID})
-	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: "version-applied", Version: info.SoftwareVersion, TargetVersion: d.NewSoftwareVersion})
+	r.signal(pairsignal.Event{Kind: pairsignal.OTARequestorEvent, Cause: pairsignal.OTAVersionApplied, Version: info.SoftwareVersion, TargetVersion: d.NewSoftwareVersion})
 	r.emit(ctx, otadef.EventStateTransition, otadef.StateTransitionEvent{
 		PreviousState: otadef.UpdateStateApplying, NewState: otadef.UpdateStateIdle,
 		Reason: otadef.ChangeReasonSuccess, TargetSoftwareVersion: spec.Nullable[uint32]{Null: true},

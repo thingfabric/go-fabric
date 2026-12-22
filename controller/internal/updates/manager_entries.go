@@ -447,7 +447,7 @@ func (m *Manager) postEventLocked(ev softwareupdate.UpdateEvent) {
 // held: emit only appends to the observers' queue.
 func (m *Manager) emitEventsLocked() {
 	for i := range m.events {
-		m.emit(m.events[i])
+		m.obs.emit(m.events[i])
 	}
 	clear(m.events)
 	m.events = m.events[:0]

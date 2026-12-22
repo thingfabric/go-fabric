@@ -271,7 +271,7 @@ func TestObserveUnsubscribe(t *testing.T) {
 		gone.await(t, 0)
 		stopKept()
 		r.m.Close()
-		r.m.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
+		r.m.obs.emit(softwareupdate.UpdateEvent{Kind: softwareupdate.UpdateDone})
 		synctest.Wait() // nothing more is emitted once the bubble settles
 		kept.await(t, 2)
 	})

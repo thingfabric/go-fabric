@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
@@ -446,7 +445,7 @@ type Manager struct {
 	// runs.
 	deps deps
 	// obs are the observers of [Manager.Observe], with their own lock.
-	obs observers
+	obs events
 	// progress follows the BDX responder's "ota" transfers for
 	// [softwareupdate.UpdateTransferProgress], with its own lock.
 	progress progressFollower
@@ -456,14 +455,6 @@ type Manager struct {
 	// signals is the controller's ota recorder (SetSignals); nil records
 	// nothing.
 	signals atomic.Pointer[pairsignal.Sink]
-}
-
-// nodeView is what a test's registry says of a peer's node: its cached
-// Basic Information (nil without) and the endpoint of its OTA requestor
-// while the node is applicable for updates (nil while it is not).
-type nodeView struct {
-	basic    *basicinfo.State
-	endpoint *datatype.EndpointNumber
 }
 
 // bdxTransfer is what the manager reads of a node's running BDX transfer,
@@ -514,7 +505,7 @@ func New(cfg Config) (*Manager, error) {
 	if m.log == nil {
 		m.log = slog.Default()
 	}
-	m.obs.log = m.log
+	m.obs = &observers{log: m.log}
 	m.progress.follow(cfg.BDX, m.bdxSessionStarted, nil)
 	if m.cfg.AnnouncementInterval == 0 {
 		m.cfg.AnnouncementInterval = 24 * time.Hour

@@ -26,10 +26,6 @@ type deps interface {
 	checkUpdates(ctx context.Context) error
 	// queryProducts is QueryUpdates' product query (queryUpdates).
 	queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
-	// observeEvent sees every event emit queues, on the emitting goroutine,
-	// before the observers take it — for an UpdateTransferProgress with
-	// m.mu held, so it must not call into the manager.
-	observeEvent(ev softwareupdate.UpdateEvent)
 	// nodesPresent answers, from one read of the registry, whether a node has
 	// a peer's address.
 	nodesPresent() func(exchange.PeerAddress) bool
@@ -63,8 +59,6 @@ func (d liveDeps) checkUpdates(ctx context.Context) error { return d.m.checkForU
 func (d liveDeps) queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
 	return d.m.queryUpdates(ctx, only, includeStored)
 }
-
-func (liveDeps) observeEvent(softwareupdate.UpdateEvent) {}
 
 func (d liveDeps) nodesPresent() func(exchange.PeerAddress) bool { return d.m.registryPresence() }
 

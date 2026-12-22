@@ -111,7 +111,7 @@ func (r *availableRig) start(t *testing.T) (*Manager, *kindLog) {
 	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	t.Cleanup(m.Close)
 	l := &kindLog{}
-	m.seams().emitted = l.add
+	m.tap(l.add)
 	m.Start()
 	return m, l
 }

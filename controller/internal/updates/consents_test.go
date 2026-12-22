@@ -619,13 +619,13 @@ func (s *memConsents) setLoadErr(err error) {
 func storeEvents(m *Manager) func() []error {
 	var mu sync.Mutex
 	var got []error
-	m.seams().emitted = func(ev softwareupdate.UpdateEvent) {
+	m.tap(func(ev softwareupdate.UpdateEvent) {
 		if ev.Kind == softwareupdate.UpdateConsentStoreFailed {
 			mu.Lock()
 			got = append(got, ev.Err)
 			mu.Unlock()
 		}
-	}
+	})
 	return func() []error {
 		mu.Lock()
 		defer mu.Unlock()
