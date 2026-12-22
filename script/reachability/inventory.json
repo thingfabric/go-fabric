@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12444,
-  "initializers": 418,
+  "entry_points": 12450,
+  "initializers": 419,
   "entry_packages": [
     ".",
     "bdx",
@@ -287,6 +287,7 @@
     "script/docscheck",
     "script/errprefix",
     "script/fabricscopecheck",
+    "script/fixtures",
     "script/headercheck",
     "script/headercheck/fileheader",
     "script/headercheck/structure",
@@ -335,9 +336,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29665,
+    "total_exported": 29667,
     "reachable": 22768,
-    "whitelisted": 6879,
+    "whitelisted": 6881,
     "unreachable": 18
   },
   "by_package": [
@@ -38585,6 +38586,13 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestCommittedSlicesMatchComposition",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 136
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestDeviceTypeEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/pics_device_events_test.go",
@@ -38680,6 +38688,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/surface_families_test.go",
       "line": 104
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestSliceProblems",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 315
     },
     {
       "package": "internal/chiptool",

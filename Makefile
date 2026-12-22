@@ -633,6 +633,15 @@ chiptool-families-update: chiptool-build ## the families run that rewrites its f
 		-run '^TestChipCertificationFamilies$$' ./internal/chiptool/... \
 		-args -update-chip-cases -update-certifiability-doc
 
+.PHONY: chiptool-fixtures-apply
+chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<directory of gh run download>, COMMIT=<the run's commit> where the artefacts do not name it)
+	@# Entry by entry against the run's commit (script/fixtures): a conflict
+	@# writes nothing. The status page is rendered from the result, and the
+	@# slices are held to the daemon's compositions.
+	$(GO) run ./script/fixtures -dir "$(DIR)" -commit "$(COMMIT)"
+	$(GO) test -count=1 -run '^TestCertifiabilityDocument$$' ./internal/chiptool/ -args -update-certifiability-doc
+	$(GO) test -count=1 -run '^(TestCertifiabilityDocument|TestCommittedSlicesMatchComposition)$$' ./internal/chiptool/
+
 # What fmt and fmt-check hand gofumpt: every top-level directory and the
 # top-level .go files, but not .claude, whose worktrees hold other
 # branches' files (agent worktrees). `gofumpt -w .` rewrote them, and a

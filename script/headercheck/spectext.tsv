@@ -10,7 +10,7 @@
 .github/workflows/chip-image.yml	9c282e143233	0
 .github/workflows/chiptool-on-merge.yml	47100f83247a	0
 .github/workflows/chiptool-release-wait.yml	b7b19e3f1bcd	0
-.github/workflows/chiptool.yml	1127e8082dcb	0
+.github/workflows/chiptool.yml	5b9b6d8dedec	0
 .github/workflows/ci.yml	2212f1797145	0
 .github/workflows/codeql.yml	8fa9c4b3332e	0
 .github/workflows/dependabot-auto-merge.yml	87995acd3b4b	0
@@ -18,7 +18,7 @@
 .github/workflows/matterjs-pin.yml	54dd68f1a955	0
 .github/workflows/mutate.yml	c63d87c98258	0
 .github/workflows/nightly.yml	a6ee28642b42	0
-.github/workflows/otbr-virtual.yml	150b29677d2b	0
+.github/workflows/otbr-virtual.yml	16c2a819c5e7	0
 .github/workflows/pages.yml	7efafb50b489	0
 .github/workflows/release.yml	ba4697562372	0
 .gitignore	4860d6a6b44d	0
@@ -30,7 +30,7 @@ CHANGELOG.md	056942cad2ee	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
-Makefile	d0d5db1a25ab	0
+Makefile	855016acaeec	0
 NOTICE	074a380a718f	0
 README.md	f85a8c07b5cb	0
 THIRD-PARTY-NOTICES.md	ec69a00a6bc2	0
@@ -3785,7 +3785,7 @@ docs/matterjs-comparison.md	1366a3be31d1	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	a30462c79e6b	1
 docs/reference/provenance.md	0375a911d259	0
-docs/reference/software-map.md	a36495d9337b	0
+docs/reference/software-map.md	1630c0f6507c	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
@@ -4448,12 +4448,13 @@ internal/chipdm/support_test.go	b86c21378c01	0
 internal/chiptool/accessory_test.go	1632bfe6f2cf	0
 internal/chiptool/blecases_test.go	0c6869a5b2f7	0
 internal/chiptool/blewifi_test.go	7a6598870e8c	0
-internal/chiptool/bridge_test.go	a34e9c598186	0
+internal/chiptool/bridge_test.go	315c6c89d0c2	0
 internal/chiptool/certifiability_doc_test.go	ba8df9715e1b	0
 internal/chiptool/chipcases_load_test.go	bca6f1f77f8d	0
-internal/chiptool/chipcases_test.go	4fbb68b738c0	0
+internal/chiptool/chipcases_test.go	7be685dee208	0
 internal/chiptool/chipcoverage_test.go	94687f035686	0
 internal/chiptool/commission_test.go	ab90542b3bbd	0
+internal/chiptool/composition_test.go	6546287c845c	0
 internal/chiptool/conformance_eval_test.go	7346a85a2abc	0
 internal/chiptool/container/Dockerfile	cf3e91ccc689	0
 internal/chiptool/container/run.sh	1ba705b905f9	0
@@ -4461,7 +4462,7 @@ internal/chiptool/controller_test.go	c4d420334798	0
 internal/chiptool/datamodel_test.go	4bb74da1e6b7	0
 internal/chiptool/doc.go	d3b666a6ddab	0
 internal/chiptool/families_table_test.go	153bcf74bb00	0
-internal/chiptool/familyrun_test.go	6130bf0752b9	0
+internal/chiptool/familyrun_test.go	cf188cc3c393	0
 internal/chiptool/fixture_test.go	06183efc8f37	0
 internal/chiptool/gocert_app_test.go	d02cb58cb0e3	0
 internal/chiptool/gocert_appliance_test.go	3adaad4ce6ab	0
@@ -5449,7 +5450,7 @@ notes/briefs/review-2026-11-w3.md	867644073f52	0
 notes/briefs/review-2026-11-w4.md	f0ca02bc90eb	0
 notes/briefs/review-2026-11-w5.md	63c2d752c7be	0
 notes/briefs/review-2026-11-w6.md	b8e74e4b6d14	0
-notes/handover.md	ee94654fba17	0
+notes/handover.md	08178b16299f	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	55a37d917f3d	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
@@ -5777,7 +5778,7 @@ script/clustergen/testdata/pumpconfigurationandcontrol_test.go.golden	601aba139f
 script/clustergen/testdata/rvcrunmode.go.golden	aaea0d8ec3b0	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	f20efcc72bdc	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	5203ca71b73a	0
-script/coverfloor/floors.go	891faec5fc0e	0
+script/coverfloor/floors.go	c75f6e7b115c	0
 script/coverfloor/main.go	1f11d999977e	0
 script/coverfloor/main_test.go	68707224624a	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
@@ -5817,6 +5818,9 @@ script/extract-levels-from-matter-js.ts	34360cce309a	0
 script/fabricscopecheck/doc.go	b1449a7d803c	0
 script/fabricscopecheck/fabricscopecheck_test.go	c1064a4f57e2	0
 script/fabricscopecheck/redaction_test.go	52f222b3383c	0
+script/fixtures/fixtures_test.go	39a46d31c62b	0
+script/fixtures/main.go	d727bc5f8eb3	0
+script/fixtures/merge.go	0034c56e8e93	0
 script/generate-level.sh	2cb3f71d8e09	0
 script/generate_matter_schema.go	ca111d76d6ff	0
 script/headercheck/carried.tsv	3e23f76f9e18	0

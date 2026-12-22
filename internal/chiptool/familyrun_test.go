@@ -106,32 +106,6 @@ func (f family) descriptorFamily() string {
 	return f.name
 }
 
-// daemonVariants are the compositions a family row may run against besides
-// the certified default (family.variant): the daemon flags each adds.
-var daemonVariants = map[string][]string{
-	variantWiFiSim: {"--wifi-sim"},
-	variantTLS:     {"--tls-sim"},
-	// The camera's PushAvStreamTransport reaches its TLS endpoints
-	// through the root's TLS clusters (node.Config.TLS), as chip's
-	// camera-app serves both on its root (camera-app.matter endpoint 0).
-	variantCamera:       {"--camera-sim", "--tls-sim"},
-	variantJointFabric:  {"--jointfabric-sim"},
-	variantThread:       {"--otbr", otbrURL},
-	variantTC:           {"--tc-required"},
-	variantTimeSyncFull: {"--timesync-full"},
-	// The cadence of the ICDB cases' lit-icd app (TC_ICDB_1_1.py:21-44 at
-	// 043d5633: --icdIdleModeDuration 10 --icdActiveModeDurationMs 10000);
-	// the ICDM cases start it without, and read only bounds the two
-	// values meet (TC_ICDM_2_1.py:149-191, :286-294).
-	variantICD:                 {"--icd-lit", "--icd-idle-mode-duration", "10", "--icd-active-mode-duration-ms", "10000"},
-	variantThermostatSchedules: {"--thermostat-schedules"},
-}
-
-// otbrURL is the virtual OTBR agent's REST API the thread variant's daemon
-// reaches (script/otbr-virtual-test.sh --rest-listen-address 127.0.0.1
-// --rest-listen-port 8081).
-const otbrURL = "http://127.0.0.1:8081"
-
 // daemonVariant is the variant every daemon of the running family is
 // started with ("" the default); the families run one after another.
 var daemonVariant string
@@ -349,6 +323,17 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 		set.sortedEP = append(set.sortedEP, uint16(ep))
 	}
 	slices.Sort(set.sortedEP)
+	// A committed slice the device has no endpoint for is drift as well: the
+	// loop above goes over the device's endpoints and does not meet it.
+	have, err := os.ReadDir(committed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range have {
+		if !slices.ContainsFunc(entries, func(g os.DirEntry) bool { return g.Name() == e.Name() }) {
+			drift = append(drift, e.Name()+" (no endpoint of the device)")
+		}
+	}
 	// A case aimed at a bridged endpoint still reaches the node's root
 	// clusters on endpoint 0 (ACL, BasicInformation, the commissioning
 	// clusters), so its PICS is the union of the two slices: a code is set
@@ -369,7 +354,7 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 	}
 	if len(drift) > 0 {
 		t.Fatalf("the device no longer matches its committed PICS slices (%s): the daemon's composition changed. "+
-			"Regenerate with -update-chip-cases and read the diff of internal/chiptool/testdata/pics/", strings.Join(drift, ", "))
+			"Regenerate with -update-chip-cases and read the diff of internal/chiptool/%s/", strings.Join(drift, ", "), filepath.ToSlash(committed))
 	}
 	return set
 }

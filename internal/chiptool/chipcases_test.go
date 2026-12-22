@@ -6,7 +6,6 @@
 package chiptool
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/hex"
@@ -548,30 +547,6 @@ func saveGolden(t *testing.T, g *goldenFile) {
 	if err := os.WriteFile(filepath.Join("testdata", chipCasesGoldenFile), buf.Bytes(), 0o644); err != nil { //nolint:gosec // a committed fixture
 		t.Fatal(err)
 	}
-}
-
-// --- PICS --------------------------------------------------------------------
-
-func readPICS(file string) (map[string]string, error) {
-	f, err := os.Open(file) //nolint:gosec // a fixed testdata path
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	out := map[string]string{}
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		k, v, ok := strings.Cut(line, "=")
-		if !ok {
-			return nil, fmt.Errorf("%s: malformed line %q", file, line)
-		}
-		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
-	}
-	return out, sc.Err()
 }
 
 // --- the DUT -----------------------------------------------------------------
