@@ -70,7 +70,7 @@ func TestReachCutBoundOnTheConfiguredClock(t *testing.T) {
 		return nil
 	})
 	c.reach.cutOnce(nodeHex(1))
-	passBound(t, clk, <-under, 4*reachProbeLimit)
+	passBound(<-under, t, clk, 4*reachProbeLimit)
 	c.reach.wg.Wait()
 }
 

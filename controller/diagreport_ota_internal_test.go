@@ -102,13 +102,13 @@ func TestOTACutBoundOnTheConfiguredClock(t *testing.T) {
 		return ctx.Err()
 	}
 	rec.cut(diagrecord.OTAKey{Node: 1})
-	passBound(t, clk, <-under, otaCutLimit)
+	passBound(<-under, t, clk, otaCutLimit)
 	rec.wg.Wait()
 }
 
 // passBound fails unless ctx, or the one it derives from, ends by a bound of d on
 // clk, and not before.
-func passBound(t *testing.T, clk *clocktest.Fake, ctx context.Context, d time.Duration) {
+func passBound(ctx context.Context, t *testing.T, clk *clocktest.Fake, d time.Duration) {
 	t.Helper()
 	if armed := clk.Armed(); !slices.Contains(armed, d) {
 		t.Fatalf("the clock holds %v, want the bound of %v", armed, d)
