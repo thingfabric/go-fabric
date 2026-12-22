@@ -199,10 +199,10 @@ type bridgeOptions struct {
 	// as a host does by default (issue #273).
 	thermostatSchedules bool
 	// unitTesting serves CHIP's UnitTesting cluster on the Aggregator
-	// (--unit-testing, examples/reference-bridge/unit_testing.go): the
-	// Go-TH leg's DUT only (gocert_test.go newGoTH; owner decisions 337,
-	// 354), for what TC-IDM-3.1 and TC-IDM-4.1 write per data type and the
-	// manufacturer-specific cluster TC-IDM-2.1 step 21 reads. Every other
+	// (--unit-testing, examples/reference-bridge/unit_testing.go): the Go-TH
+	// leg's DUT only (gocert_test.go newGoTH; owner decisions 337, 354).
+	// TC-IDM-3.1 and TC-IDM-4.1 have an attribute of each data type there,
+	// TC-IDM-2.1 step 21 its manufacturer-specific cluster. Every other
 	// daemon leaves it off: chip's TC-IDM-13.1 fails a device that serves
 	// UnitTesting, and the suite's data-model leg holds every served
 	// cluster to the matter.js schema. The PICS slices are generated from
@@ -223,7 +223,7 @@ const chipTestEnableKey = "000102030405060708090a0b0c0d0e0f"
 // throwaway database, waits for its pairing banner, and registers the
 // shutdown.
 //
-// --listen :0 rather than the default :5540 so two runs (or a runner with
+// --listen on port 0 rather than on the default 5540 so two runs (or a runner with
 // something already on 5540) cannot collide; the daemon reports the port it
 // actually bound in the banner, which is why an ephemeral port is usable at
 // all. mDNS advertising is left at its default (on): chip-tool commissions
@@ -270,8 +270,8 @@ func startBridgeWith(t *testing.T, bin string, flags map[string]bool, opts bridg
 	// is_dut_tcp_supported: "T key present and not 0").
 	args := []string{"--db", opts.dbPath, "--listen", opts.listen}
 	if flags["log-level"] {
-		// The daemon-side view of a failed handshake is the only thing that
-		// says which stage stopped; chip-tool's output alone cannot.
+		// chip-tool says that a handshake failed; at which stage it did, the
+		// daemon's log has to tell.
 		args = append(args, "--log-level", "debug")
 	}
 	if opts.appPipe != "" {

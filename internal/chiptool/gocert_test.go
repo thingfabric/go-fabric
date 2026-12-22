@@ -137,8 +137,8 @@ type goCertCase struct {
 	// an IPv6-capable LAN interface, as the families' multicast cases do
 	// (familyrun_test.go requireIPv6), and skips whole without one.
 	multicast bool
-	// finalize runs after the last step whatever happened, as the cert
-	// engine runs a case's finalizer in its finally block
+	// finalize runs in any case, also after a failed step, like the cert
+	// engine's finalizer
 	// (packages/testing/src/chip/cert/cert-test.ts:472-476).
 	finalize func(th *goTH)
 	// failureLog is the last log lines of the case's own TH-side
@@ -146,9 +146,9 @@ type goCertCase struct {
 	// controllers' when a step failed; read before finalize, which may
 	// remove them.
 	failureLog func(th *goTH) string
-	// native marks a case whose DUT is a device in matter.js too (the
-	// BDX receiver, SU requestor, BIND switch cases): its PICS are the
-	// device's as stated and are not mirrored onto the server side.
+	// native: matter.js has a device as the DUT too (the BDX receiver, SU
+	// requestor, BIND switch cases), so the case's PICS are the device's as
+	// stated and are not mirrored onto the server side.
 	native bool
 	// daemonArgs are the DUT daemon's further flags (bridgeOptions.extraArgs:
 	// --light-switch for BIND); its endpoints beyond the committed slices'
@@ -741,20 +741,19 @@ func (th *goTH) undeclared(expr string) []string {
 // the ICD client — after matter.js's declarations for its own controller
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:185-484 at
 // effbe2151, MATTERJS_CONTROLLER_PICS), each with the line matter.js
-// declares it at there.
-// A code matter.js leaves to the CHIP PICS file its runs load
-// (src/app/tests/suites/certification/ci-pics-values at connectedhomeip
-// 6170af84, packages/testing/src/chip/config.ts:22) is marked "own" with
-// that file's line and the reason the value holds for this controller.
+// declares it at there. A code matter.js leaves to the CHIP PICS file its runs
+// load (ci-pics-values at connectedhomeip 6170af84,
+// packages/testing/src/chip/config.ts:22) is marked "own" with that file's
+// line and the reason the value holds for this controller.
 // The reference daemon is none of these in any case of the leg, so the
 // codes name the Go controller in either reading and are not mirrored —
 // except where the mirror table names a code (picsSpecial), which a TH case
 // keeps mirroring. A DUT case may only name codes declared here (undeclared).
 var goTHPICS = map[string]string{
-	"MCORE.ROLE.COMMISSIONER":          "1", // :181
-	"MCORE.DD.QR_COMMISSIONING":        "1", // :182
-	"MCORE.DD.MANUAL_PC_COMMISSIONING": "1", // :183
-	"MCORE.DD.SCAN_QR_CODE":            "1", // :186
+	"MCORE.ROLE.COMMISSIONER":          "1", // InProcessControllerAdapter.ts:181
+	"MCORE.DD.QR_COMMISSIONING":        "1", // InProcessControllerAdapter.ts:182
+	"MCORE.DD.MANUAL_PC_COMMISSIONING": "1", // InProcessControllerAdapter.ts:183
+	"MCORE.DD.SCAN_QR_CODE":            "1", // InProcessControllerAdapter.ts:186
 	// Own: ParsePairingCode reads both manual code lengths
 	// (secure/setup.DecodeManualCode); ci-pics-values:1117-1118.
 	"MCORE.DD.11_MANUAL_PC": "1",
@@ -766,32 +765,32 @@ var goTHPICS = map[string]string{
 	"MCORE.DD.USER_INTENT_COMM_FLOW": "1",
 	"MCORE.DD.CUSTOM_COMM_FLOW":      "1",
 	// Own: the controller discovers over BLE (PairOptions.BLE, ADR 0024)
-	// and has no Wi-Fi PAF; ci-pics-values:1128 and :1095 state the same.
+	// and has no Wi-Fi PAF; ci-pics-values:1128 and ci-pics-values:1095 state the same.
 	"MCORE.DD.DISCOVERY_BLE": "1",
 	"MCORE.DD.DISCOVERY_PAF": "0",
 	// Own: client.Node.ICD() is the IcdManagement client; ci-pics-values:2761.
 	"ICDM.C":                       "1",
-	"ICDM.C.C00.Tx":                "1", // :216
-	"ICDM.C.C02.Tx":                "1", // :217
-	"ICDM.C.C03.Tx":                "1", // :218
-	"ICDB.C":                       "1", // :394
-	"MCORE.BDX.Sender":             "1", // :416
-	"MCORE.BDX.Responder":          "1", // :417
-	"MCORE.BDX.SynchronousSender":  "1", // :418
-	"MCORE.OTA.Provider":           "1", // :430
-	"MCORE.OTA.HTTPS":              "0", // :435
-	"MCORE.ACL.Administrator":      "1", // :440
-	"OTAR.C.M.AnnounceOTAProvider": "1", // :441
-	"OTAP.S.M.DelayedActionTime":   "1", // :450
-	"OTAP.S.M.UserConsentNeeded":   "1", // :451
+	"ICDM.C.C00.Tx":                "1", // InProcessControllerAdapter.ts:216
+	"ICDM.C.C02.Tx":                "1", // InProcessControllerAdapter.ts:217
+	"ICDM.C.C03.Tx":                "1", // InProcessControllerAdapter.ts:218
+	"ICDB.C":                       "1", // InProcessControllerAdapter.ts:403
+	"MCORE.BDX.Sender":             "1", // InProcessControllerAdapter.ts:424
+	"MCORE.BDX.Responder":          "1", // InProcessControllerAdapter.ts:425
+	"MCORE.BDX.SynchronousSender":  "1", // InProcessControllerAdapter.ts:426
+	"MCORE.OTA.Provider":           "1", // InProcessControllerAdapter.ts:438
+	"MCORE.OTA.HTTPS":              "0", // InProcessControllerAdapter.ts:443
+	"MCORE.ACL.Administrator":      "1", // InProcessControllerAdapter.ts:448
+	"OTAR.C.M.AnnounceOTAProvider": "1", // InProcessControllerAdapter.ts:449
+	"OTAP.S.M.DelayedActionTime":   "1", // InProcessControllerAdapter.ts:458
+	"OTAP.S.M.UserConsentNeeded":   "1", // InProcessControllerAdapter.ts:459
 	// The bridge client: client.Node holds a bridge's endpoints, their
 	// names, state and battery in its image, kept by its sustained
 	// subscription (controller/client doc.go).
-	"MCORE.BRIDGECLIENT":           "1", // :457
-	"MCORE.DEVLIST.UseDevices":     "1", // :458
-	"MCORE.DEVLIST.UseDeviceName":  "1", // :459
-	"MCORE.DEVLIST.UseDeviceState": "1", // :460
-	"MCORE.DEVLIST.UseBatInfo":     "1", // :461
+	"MCORE.BRIDGECLIENT":           "1", // InProcessControllerAdapter.ts:465
+	"MCORE.DEVLIST.UseDevices":     "1", // InProcessControllerAdapter.ts:466
+	"MCORE.DEVLIST.UseDeviceName":  "1", // InProcessControllerAdapter.ts:467
+	"MCORE.DEVLIST.UseDeviceState": "1", // InProcessControllerAdapter.ts:468
+	"MCORE.DEVLIST.UseBatInfo":     "1", // InProcessControllerAdapter.ts:469
 }
 
 // declares is picsHolds for one code on the step's endpoint.

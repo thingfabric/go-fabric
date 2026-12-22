@@ -242,19 +242,19 @@ func mediaLauncherCase(tc string, cmd datatype.CommandID, name string, fields sp
 	)
 }
 
-// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp (:24-25).
+// caseAPPLAUNCHER371 mirrors TC-APPLAUNCHER-3.7.1: LaunchApp (TC-APPLAUNCHER-3.7.1.test.ts:24-25).
 func caseAPPLAUNCHER371() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.7.1", launcherdef.CmdLaunchApp, "LaunchApp",
 		launcherdef.LaunchAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C00.Tx")
 }
 
-// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp (:24-25).
+// caseAPPLAUNCHER381 mirrors TC-APPLAUNCHER-3.8.1: StopApp (TC-APPLAUNCHER-3.8.1.test.ts:24-25).
 func caseAPPLAUNCHER381() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.8.1", launcherdef.CmdStopApp, "StopApp",
 		launcherdef.StopAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C01.Tx")
 }
 
-// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp (:24-25).
+// caseAPPLAUNCHER391 mirrors TC-APPLAUNCHER-3.9.1: HideApp (TC-APPLAUNCHER-3.9.1.test.ts:24-25).
 func caseAPPLAUNCHER391() goCertCase {
 	return mediaLauncherCase("TC-APPLAUNCHER-3.9.1", launcherdef.CmdHideApp, "HideApp",
 		launcherdef.HideAppRequest{Application: mediaKnownApplication()}, "APPLAUNCHER.C.C02.Tx")
@@ -262,10 +262,10 @@ func caseAPPLAUNCHER391() goCertCase {
 
 // --- AudioOutput -----------------------------------------------------------
 
-// caseAUDIOOUTPUT73 mirrors TC-AUDIOOUTPUT-7.3: SelectOutput to output 2,
-// "An output both THs seed, and not the one they start on" (:15-16).
+// caseAUDIOOUTPUT73 mirrors TC-AUDIOOUTPUT-7.3: SelectOutput to output 2; the
+// THs start on another one (TC-AUDIOOUTPUT-7.3.test.ts:15-16).
 func caseAUDIOOUTPUT73() goCertCase {
-	const index = 2 // INDEX (:16)
+	const index = 2 // INDEX (TC-AUDIOOUTPUT-7.3.test.ts:16)
 	return mediaCase("TC-AUDIOOUTPUT-7.3", 20, "AUDIOOUTPUT.C", "AUDIOOUTPUT.S", dtCastingVideoPlayer,
 		mediaStep{
 			n: "1", line: 24, title: "DUT sends SelectOutput command to TH", pics: "AUDIOOUTPUT.C.C00.Tx",
@@ -289,11 +289,11 @@ func caseAUDIOOUTPUT73() goCertCase {
 }
 
 // caseAUDIOOUTPUT74 mirrors TC-AUDIOOUTPUT-7.4: RenameOutput of output 1
-// to "Kitchen Speakers" (:15-17), which needs the NameUpdates feature.
+// to "Kitchen Speakers" (TC-AUDIOOUTPUT-7.4.test.ts:15-17), which needs the NameUpdates feature.
 func caseAUDIOOUTPUT74() goCertCase {
 	const (
-		index = 1                  // INDEX (:16)
-		name  = "Kitchen Speakers" // NAME (:17)
+		index = 1                  // INDEX (TC-AUDIOOUTPUT-7.4.test.ts:16)
+		name  = "Kitchen Speakers" // NAME (TC-AUDIOOUTPUT-7.4.test.ts:17)
 	)
 	return mediaCase("TC-AUDIOOUTPUT-7.4", 21, "AUDIOOUTPUT.C", "AUDIOOUTPUT.S", dtCastingVideoPlayer,
 		mediaStep{
@@ -348,9 +348,9 @@ func (th *goTH) mediaCurrentChannel(n *client.Node, ep datatype.EndpointNumber, 
 	return nil
 }
 
-// caseCHANNEL54 mirrors TC-CHANNEL-5.4: ChangeChannel matching "PBS", "The
-// name of channel 9.1 on both THs" and no other key of a seeded channel
-// (:15-19).
+// caseCHANNEL54 mirrors TC-CHANNEL-5.4: ChangeChannel matching "PBS", which
+// finds channel 9.1 by its name and nothing else
+// (TC-CHANNEL-5.4.test.ts:15-19).
 func caseCHANNEL54() goCertCase {
 	return mediaCase("TC-CHANNEL-5.4", 23, "CHANNEL.C", "CHANNEL.S", dtCastingVideoPlayer,
 		mediaStep{
@@ -366,8 +366,8 @@ func caseCHANNEL54() goCertCase {
 	)
 }
 
-// caseCHANNEL55 mirrors TC-CHANNEL-5.5: ChangeChannelByNumber to 9.2,
-// "seeded on both THs and not the one they start on" (:15-20).
+// caseCHANNEL55 mirrors TC-CHANNEL-5.5: ChangeChannelByNumber to 9.2, a seeded
+// channel other than the first (TC-CHANNEL-5.5.test.ts:15-20).
 func caseCHANNEL55() goCertCase {
 	return mediaCase("TC-CHANNEL-5.5", 24, "CHANNEL.C", "CHANNEL.S", dtCastingVideoPlayer,
 		mediaStep{
@@ -383,8 +383,9 @@ func caseCHANNEL55() goCertCase {
 	)
 }
 
-// caseCHANNEL56 mirrors TC-CHANNEL-5.6: SkipChannel by -1, "both THs wrap
-// to the last channel" (:15-16) — the last entry of ChannelList.
+// caseCHANNEL56 mirrors TC-CHANNEL-5.6: SkipChannel by -1, which leads from
+// the first channel to the last entry of ChannelList
+// (TC-CHANNEL-5.6.test.ts:15-16).
 func caseCHANNEL56() goCertCase {
 	return mediaCase("TC-CHANNEL-5.6", 20, "CHANNEL.C", "CHANNEL.S", dtCastingVideoPlayer,
 		mediaStep{
@@ -414,7 +415,7 @@ func caseCHANNEL56() goCertCase {
 // --- ContentLauncher -------------------------------------------------------
 
 // caseCONTENTLAUNCHER104 mirrors TC-CONTENTLAUNCHER-10.4: LaunchContent
-// searching ParameterEnum Channel "PBS" with AutoPlay TRUE (:15-20, :31),
+// searching ParameterEnum Channel "PBS" with AutoPlay TRUE (TC-CONTENTLAUNCHER-10.4.test.ts:15-20, :31),
 // which needs the ContentSearch feature.
 func caseCONTENTLAUNCHER104() goCertCase {
 	return mediaCase("TC-CONTENTLAUNCHER-10.4", 24, "CONTENTLAUNCHER.C", "CONTENTLAUNCHER.S", dtCastingVideoPlayer,
@@ -432,7 +433,7 @@ func caseCONTENTLAUNCHER104() goCertCase {
 }
 
 // caseCONTENTLAUNCHER106 mirrors TC-CONTENTLAUNCHER-10.6: LaunchURL with
-// an https URL, a DisplayString and a BrandingInformation (:15-23), which
+// an https URL, a DisplayString and a BrandingInformation (TC-CONTENTLAUNCHER-10.6.test.ts:15-23), which
 // needs the URLPlayback feature.
 func caseCONTENTLAUNCHER106() goCertCase {
 	return mediaCase("TC-CONTENTLAUNCHER-10.6", 27, "CONTENTLAUNCHER.C", "CONTENTLAUNCHER.S", dtCastingVideoPlayer,
@@ -454,7 +455,7 @@ func caseCONTENTLAUNCHER106() goCertCase {
 
 // caseKEYPADINPUT31 mirrors TC-KEYPADINPUT-3.1: SendKey Up.
 func caseKEYPADINPUT31() goCertCase {
-	const keyCodeUp = 1 // KEY_CODE_UP (:16)
+	const keyCodeUp = 1 // KEY_CODE_UP (TC-KEYPADINPUT-3.1.test.ts:16)
 	return mediaCase("TC-KEYPADINPUT-3.1", 20, "KEYPADINPUT.C", "KEYPADINPUT.S", dtCastingVideoPlayer,
 		// The key has no attribute to land in; chip's tv-app answers
 		// UnsupportedKey for a key it does not handle (tv-common's KeypadInputManager.cpp
@@ -469,14 +470,14 @@ func caseKEYPADINPUT31() goCertCase {
 
 // --- LowPower --------------------------------------------------------------------
 
-// caseLOWPOWER22 mirrors TC-LOWPOWER-2.2: Sleep. chip's all-clusters app
-// puts LowPower on endpoint 1 (:14-15); the daemon serves it on the video
-// player, as chip's tv-app does (tv-app.matter:4539 at 043d5633, inside
-// endpoint 1), so the case runs there.
+// caseLOWPOWER22 mirrors TC-LOWPOWER-2.2: Sleep. The TS sends it to endpoint 1
+// of the all-clusters app (TC-LOWPOWER-2.2.test.ts:14-15); the daemon serves
+// LowPower on the video player, as chip's tv-app does (tv-app.matter:4539 at
+// 043d5633, inside endpoint 1), so the case runs there.
 func caseLOWPOWER22() goCertCase {
 	c := mediaCase("TC-LOWPOWER-2.2", 19, "LOWPOWER.C", "LOWPOWER.S", dtCastingVideoPlayer,
 		mediaStep{n: "1", line: 30, pics: "LOWPOWER.C.C00.Tx", title: "DUT sends Sleep command to TH", run: func(th *goTH, n *client.Node, ep datatype.EndpointNumber) error {
-			// The TS's TH-log check (:38, "Sleep carries no parameters")
+			// The TS's TH-log check (TC-LOWPOWER-2.2.test.ts:38, "Sleep carries no parameters")
 			// mirrored onto the daemon's log: its LowPower delegate logs
 			// the Sleep it handled (examples/reference-bridge/media.go
 			// tvSleep, after tv-common's LowPowerManager.cpp:21-26).
@@ -493,7 +494,7 @@ func caseLOWPOWER22() goCertCase {
 			return fmt.Errorf("Sleep on endpoint %d succeeded, but the daemon logged no media.lowpower.sleep", ep)
 		}},
 	)
-	// The TS's setup is its precondition step (:27), not the line after
+	// The TS's setup is its precondition step (TC-LOWPOWER-2.2.test.ts:27), not the line after
 	// certTest.
 	c.steps[0].line, c.steps[0].title = 27, "Preconditions: the DUT commissions the TH."
 	return c
@@ -503,7 +504,7 @@ func caseLOWPOWER22() goCertCase {
 
 // caseMEDIAINPUT314 mirrors TC-MEDIAINPUT-3.14: SelectInput 2.
 func caseMEDIAINPUT314() goCertCase {
-	const index = 2 // INDEX (:16)
+	const index = 2 // INDEX (TC-MEDIAINPUT-3.14.test.ts:16)
 	return mediaCase("TC-MEDIAINPUT-3.14", 20, "MEDIAINPUT.C", "MEDIAINPUT.S", dtCastingVideoPlayer,
 		mediaStep{
 			n: "1", line: 24, pics: "MEDIAINPUT.C.C00.Tx", title: "DUT sends SelectInput command to TH",
@@ -551,8 +552,8 @@ func caseMEDIAINPUT316() goCertCase {
 // caseMEDIAINPUT317 mirrors TC-MEDIAINPUT-3.17: RenameInput 1 "HDMI 1".
 func caseMEDIAINPUT317() goCertCase {
 	const (
-		index = 1        // INDEX (:16)
-		name  = "HDMI 1" // NAME (:17)
+		index = 1        // INDEX (TC-MEDIAINPUT-3.17.test.ts:16)
+		name  = "HDMI 1" // NAME (TC-MEDIAINPUT-3.17.test.ts:17)
 	)
 	return mediaCase("TC-MEDIAINPUT-3.17", 21, "MEDIAINPUT.C", "MEDIAINPUT.S", dtCastingVideoPlayer,
 		mediaStep{
@@ -652,7 +653,7 @@ func caseMEDIAPLAYBACK65() goCertCase {
 // caseMEDIAPLAYBACK67 mirrors TC-MEDIAPLAYBACK-6.7: Play, StartOver, Next,
 // Previous, SkipForward and SkipBackward 10 s.
 func caseMEDIAPLAYBACK67() goCertCase {
-	const delta = 10_000 // DELTA_POSITION_MS (:16)
+	const delta = 10_000 // DELTA_POSITION_MS (TC-MEDIAPLAYBACK-6.7.test.ts:16)
 	// skip reads the position before the command and holds the one after
 	// it to want(before, duration) — the payload's delta as chip's tv-app
 	// applies it.
@@ -705,9 +706,9 @@ func caseMEDIAPLAYBACK67() goCertCase {
 // ActivateTextTrack, DeactivateTextTrack.
 func caseMEDIAPLAYBACK610() goCertCase {
 	const (
-		audioTrackID     = "activeAudioTrackId_1" // AUDIO_TRACK_ID (:19)
-		audioOutputIndex = 1                      // AUDIO_OUTPUT_INDEX (:20)
-		textTrackID      = "activeTextTrackId_1"  // TEXT_TRACK_ID (:21)
+		audioTrackID     = "activeAudioTrackId_1" // AUDIO_TRACK_ID (TC-MEDIAPLAYBACK-6.10.test.ts:19)
+		audioOutputIndex = 1                      // AUDIO_OUTPUT_INDEX (TC-MEDIAPLAYBACK-6.10.test.ts:20)
+		textTrackID      = "activeTextTrackId_1"  // TEXT_TRACK_ID (TC-MEDIAPLAYBACK-6.10.test.ts:21)
 	)
 	// active holds a track attribute's Id to the one the command named:
 	// chip's HandleActivateAudioTrack / HandleActivateTextTrack make the
@@ -754,7 +755,7 @@ func caseMEDIAPLAYBACK610() goCertCase {
 
 // caseTGTNAV82 mirrors TC-TGTNAV-8.2: NavigateTarget 2.
 func caseTGTNAV82() goCertCase {
-	const target = 2 // TARGET (:16)
+	const target = 2 // TARGET (TC-TGTNAV-8.2.test.ts:16)
 	return mediaCase("TC-TGTNAV-8.2", 20, "TGTNAV.C", "TGTNAV.S", dtCastingVideoPlayer,
 		mediaStep{
 			n: "1", line: 24, pics: "TGTNAV.C.C00.Tx", title: "DUT sends NavigateTarget command to TH",

@@ -47,9 +47,10 @@ const (
 // controller as the DUT (support/chip-testing/test/cert at the snapshot's
 // pin, checkMatterJSCertCases; the lines below are those of effbe2151) that the
 // Go controller does not run as the DUT, each with its class and reason;
-// the DD onboarding-payload cases, TC-ICDM-6.1, TC-ICDB-1.3 run since phase
-// 29b-1 (gocert_dddut_test.go, gocert_icd_test.go), TC-BR-4 since 29b-2
-// (gocert_br_test.go). A case the harness
+// the DD onboarding-payload cases and the two of the ICD families, TC-ICDM-6.1
+// and TC-ICDB-1.3, run since phase 29b-1 (gocert_dddut_test.go,
+// gocert_icd_test.go), TC-BR-4 since 29b-2 (gocert_br_test.go). A case the
+// harness
 // image lists in a family gets the reason on its row — a manual one
 // through manualReason, a not-applicable one beside its PICS —; one no
 // family lists is a row of the status page's "Controller role" section.
@@ -69,8 +70,8 @@ var controllerRoleCases = map[string]gap{
 
 // pythonDriven is the row of a case matter.js runs as chip's own Python
 // script, its controller answering the script's prompts
-// (packages/testing/src/chip/cert/prompt-driven-python-test.ts:47,
-// PromptDrivenPythonTest); script names the TS line and the script.
+// (prompt-driven-python-test.ts:47, PromptDrivenPythonTest); script names the
+// TS line and the script.
 func pythonDriven(script string) gap {
 	return gap{class: classNotSupported, reason: "controller role: matter.js drives chip's python script (prompt-driven-python-test.ts:47), the DUT answering its prompts — not ported (" + script + ")"}
 }
@@ -328,7 +329,7 @@ const startUpOnBridged = "the case reboots the DUT and expects the light's Start
 // 2026-11-24: that image's /bin/generate-test-descriptor, byte-identical to
 // matter.js 862ad75f's support/chip/support/generate-test-descriptor,
 // imports every src/python_testing/*.py and skips a file whose import
-// raises (:290-296 at 862ad75f; :282-285 at effbe2151, the matter.js commit
+// raises (lines 290-296 at 862ad75f, 282-285 at effbe2151, the matter.js commit
 // of the 043d5633 base image); re-run in the image it writes the shipped
 // /lib/test-descriptor.json and names each skipped file with its error on
 // stderr. In the 043d5633 image the cause is not re-measured, nor is it
@@ -591,11 +592,10 @@ var chipFamilies = []family{
 			"4.29": {classNotSupported, "TC-CNET-4.29 verifies Wi-Fi ConnectNetwork with per-device credentials; the Ethernet composition has no Wi-Fi feature (CNET.S.F00=0) and the case skips itself once given the endpoint its matcher needs; the Wi-Fi composition runs it as CNETWIFI/4.29, where it skips itself (no per-device credentials)", true},
 		},
 		args: map[string][]string{
-			// These cases' endpoint matchers need --endpoint before they
-			// can skip themselves ("The --endpoint flag is required for
-			// this test"; matter.js test/core/CNET.test.ts:28-31 passes it
-			// to eight cases, these four among them). NetworkCommissioning
-			// lives on the root node.
+			// Without --endpoint the endpoint matchers of these cases fail
+			// them before they could skip themselves (matter.js
+			// test/core/CNET.test.ts:28-31 passes it to eight cases, these
+			// four among them). NetworkCommissioning lives on the root node.
 			"4.25": {"--endpoint", "0"},
 			"4.26": {"--endpoint", "0"},
 			"4.27": {"--endpoint", "0"},
@@ -913,11 +913,11 @@ var chipFamilies = []family{
 	{name: "ACT"},
 	{name: "PSCFG"},
 	{
-		// EcosystemInformation is on the air quality sensor, but both
-		// CHIP cases bring their own DUT: a fabric-sync admin and bridge
-		// pair the runner starts itself (TC_ECOINFO_2_1.py and
-		// TC_ECOINFO_2_2.py CI arguments, header lines 24-27 at
-		// 043d5633: "app: examples/fabric-admin/scripts/fabric-sync-app.py").
+		// EcosystemInformation is on the air quality sensor, but both CHIP
+		// cases bring their own DUT: a fabric-sync admin and bridge pair the
+		// runner starts itself (fabric-sync-app.py, in the CI arguments of
+		// TC_ECOINFO_2_1.py and TC_ECOINFO_2_2.py, header lines 24-27 at
+		// 043d5633).
 		name: "ECOINFO",
 		exclude: map[string]gap{
 			"2.1": {classHarness, "TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},

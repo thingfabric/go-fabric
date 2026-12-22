@@ -89,7 +89,7 @@ type chipCase struct {
 	// commissions the DUT itself in setup_class (commission_device or
 	// CommissionOnNetwork naming dut_node_id): it runs against a
 	// factory-fresh daemon and is handed the setup code only (matter.js
-	// support/chip/support/generate-test-descriptor:222-250, :421-422 and
+	// support/chip/support/generate-test-descriptor, commissions_dut_itself, and
 	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151).
 	StartUncommissioned bool
 }
@@ -895,12 +895,10 @@ func tail(s string, n int) string {
 }
 
 // tcRevision and tcAcknowledgements are the terms the --tc-required daemon
-// requires, the values connectedhomeip's CI starts its
-// terms-and-conditions app with for the CGEN cases
-// (--tc-min-required-version 1 --tc-required-acknowledgements 1,
-// TC_CGEN_2_5.py's CI arguments at 043d5633). A commissioning of that
-// daemon acknowledges them (tcCommissioningArgs), or CommissioningComplete
-// answers TCAcknowledgementsNotReceived.
+// requires: revision 1 and acknowledgement bit 0, as in connectedhomeip's CI
+// for the CGEN cases (TC_CGEN_2_5.py's CI arguments at 043d5633). A
+// commissioning of that daemon acknowledges them (tcCommissioningArgs), or
+// CommissioningComplete answers TCAcknowledgementsNotReceived.
 const (
 	tcRevision         = "1"
 	tcAcknowledgements = "1"
@@ -909,13 +907,11 @@ const (
 // tcCommissioningArgs are the arguments a commissioning by the runner adds
 // against the --tc-required daemon (variantTC): the terms acknowledged
 // during commissioning, as a TC-aware commissioner sends
-// SetTCAcknowledgements before CommissioningComplete. kind "py" is the
-// Python TH's (--tc-version-to-simulate / --tc-user-response-to-simulate,
-// matter/testing/runner.py:1079-1081 at 043d5633, which TC_CGEN_2_10.py's
-// CI arguments use too), "yaml" chip-tool's pairing
-// (--tc-acknowledgements / --tc-acknowledgements-version,
-// examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at
-// 043d5633). Empty for every other variant.
+// SetTCAcknowledgements before CommissioningComplete. kind "py" is for the
+// Python TH (matter/testing/runner.py:1079-1081 at 043d5633), "yaml" for
+// chip-tool's pairing
+// (examples/chip-tool/commands/pairing/PairingCommand.h:278-282 at 043d5633).
+// Empty for every other variant.
 func tcCommissioningArgs(kind string) []string {
 	if daemonVariant != variantTC {
 		return nil
