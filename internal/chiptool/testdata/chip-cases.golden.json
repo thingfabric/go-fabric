@@ -4573,7 +4573,7 @@
     "CAMERA-GO/1.1": {
       "steps": 7,
       "stepsSkipped": 0,
-      "source": "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 6170af84, the SDP over TCP (gocert_camera_test.go)",
+      "source": "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 043d5633, the SDP over TCP (gocert_camera_test.go)",
       "role": "dut"
     },
     "CC/3.4": {
