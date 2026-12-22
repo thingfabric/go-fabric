@@ -507,8 +507,8 @@ func checkMicrowaveOven(modes []ModeOption) error {
 
 // checkEnergyEvse mirrors EnergyEvseModeServer #assertSupportedModes
 // (packages/node/src/behaviors/energy-evse-mode/EnergyEvseModeServer.ts):
-// "Provided supportedModes need to include at least one Manual mode tag,
-// but not together with TimeOfUse or SolarCharging".
+// one mode is tagged Manual and carries neither TimeOfUse nor
+// SolarCharging.
 func checkEnergyEvse(modes []ModeOption) error {
 	if !someMode(modes, func(m ModeOption) bool {
 		return hasTag(m, EvseTagManual) && !hasTag(m, EvseTagTimeOfUse, EvseTagSolarCharging)

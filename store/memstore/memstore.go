@@ -11,10 +11,10 @@
 // under one mutex; every method is atomic, and every slice it returns or
 // takes is copied, so a caller never aliases the store.
 //
-// It is the port of matter.js's MemoryStorageDriver
+// Its role is that of matter.js's MemoryStorageDriver
 // (packages/general/src/storage/MemoryStorageDriver.ts:13), the backend its
-// tests and MockStorageService use; like SQLite it follows the schema's
-// rules rather than a key-value layout: removing a fabric removes the rows
+// tests and MockStorageService use; that one is a key-value driver, this one
+// follows the schema's rules as SQLite does: removing a fabric removes the rows
 // the SQLite schema cascades (store/schema.sql, ON DELETE CASCADE), a row
 // naming an unknown fabric is refused as the foreign key refuses it, and
 // the fabric index comes from the same forward-only counter

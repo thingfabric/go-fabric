@@ -6,7 +6,7 @@
 // Sigma2's and Sigma2_Resume's responderSessionParams, and the PASE
 // PBKDFParamRequest / PBKDFParamResponse fields of the same tag (5).
 //
-// Mirrors matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
+// It ports parts of matter.js packages/protocol/src/session/pase/PaseMessages.ts:28-58
 // (TlvSessionParameters: nine optional context-tagged fields; the same
 // schema is reused by CaseMessages.ts:34, :46, :55) and
 // packages/protocol/src/session/SessionParameters.ts (the fallbacks, the

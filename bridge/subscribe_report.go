@@ -968,7 +968,8 @@ func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.Exchang
 // packages/node/src/node/server/InteractionServer.ts:96-97 at db91886c
 // ("a report we cannot push does not prove they are" gone:
 // SUBSCRIPTION_EXCHANGE_OPTIONS = { suppressPeerLoss: true }, the options
-// of every report exchange, :794-799) and ServerSubscription.ts:584-585
+// of every report exchange, :794-799); this file ports parts of matter.js
+// packages/node/src/node/server/ServerSubscription.ts, here :584-585
 // with #requeueUpdate :629-644, :586-604 (the failed update requeued while
 // #sendUpdateErrorCounter <= 2;
 // at the third, a failure of this communication kind gives the

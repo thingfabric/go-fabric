@@ -38,6 +38,10 @@ import (
 // notAfter is not compared with anything
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
 // db91886c). Its notBefore and notAfter need only name a representable time.
+//
+// This file ports parts of matter.js
+// packages/protocol/src/certificate/kinds/OperationalBase.ts, Noc.ts,
+// Icac.ts and Rcac.ts: the checks each kind of certificate passes.
 type Verifier struct {
 	root *ecdsa.PublicKey
 	// rootSKID is the root certificate's subjectKeyIdentifier when the

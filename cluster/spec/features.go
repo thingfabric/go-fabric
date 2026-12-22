@@ -73,6 +73,8 @@ func Context(def *Cluster, features uint32) FeatureContext {
 // be a defined feature, and the selection must satisfy every feature's
 // conformance, as matter.js's FeatureSelectionErrors judges a selection
 // (packages/model/src/logic/cluster-variance/FeatureSelectionErrors.ts).
+// This file ports parts of matter.js
+// packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts.
 func CheckFeatures(def *Cluster, features uint32) error {
 	if extra := features &^ def.FeatureMask(); extra != 0 {
 		return fmt.Errorf("%w: %s 0x%X", ErrUnknownFeature, def.Name, extra)

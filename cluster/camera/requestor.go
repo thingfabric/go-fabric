@@ -46,8 +46,10 @@ type RequestorConfig struct {
 // camera drives signalling by invoking Offer, Answer, IceCandidates and End;
 // the server checks each against the session the host registered for the
 // peer's fabric and node, tracks the sessions in CurrentSessions, and hands
-// the signalling to the [wrdef.RequestorPort]. Mirrors matter.js
-// WebRtcTransportRequestorServer.ts:26-48.
+// the signalling to the [wrdef.RequestorPort]. This file ports parts of
+// matter.js
+// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts,
+// here :26-48.
 //
 // The host registers a session with [Requestor.UpsertSession] when it
 // knows its id, so the peer's commands for it are accepted, and removes it

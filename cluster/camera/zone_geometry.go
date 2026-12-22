@@ -7,9 +7,9 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 )
 
-// The zone polygon rules of matter.js's TwoDCartesianGeometry
-// (packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts
-// at effbe2151): a zone is a simple polygon, so a repeated vertex, three
+// The zone polygon rules, a port of matter.js
+// packages/node/src/behaviors/zone-management/TwoDCartesianGeometry.ts
+// at effbe2151: a zone is a simple polygon, so a repeated vertex, three
 // collinear vertices of a triangle, or two non-adjacent edges that share
 // a point make it self-intersecting. connectedhomeip's ZoneGeometry
 // (zone-geometry.h at 6170af84) states the same rules.

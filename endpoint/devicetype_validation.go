@@ -22,8 +22,8 @@ import (
 )
 
 // ViolationKind is the kind of a device type violation: matter.js's
-// DeviceTypeViolation.Kind verbatim
-// (packages/model/src/logic/device-types/DeviceTypeViolation.ts).
+// DeviceTypeViolation.Kind verbatim. This file ports parts of matter.js
+// packages/model/src/logic/device-types/DeviceTypeViolation.ts.
 type ViolationKind string
 
 // Violation kinds.

@@ -73,11 +73,12 @@ type ZonesConfig struct {
 // assigns, the validation of a zone (its constraints, the vertex bounds,
 // a duplicate, a self-intersecting polygon) and of a trigger before the
 // host's [zmdef.ZonePort] stores it, the zone limits, the Sensitivity write, and
-// the ZoneTriggered and ZoneStopped events the host reports. The command
-// rules are matter.js's ZoneManagementServer.ts and
-// TwoDCartesianGeometry.ts at db91886c; the configuration limits and the
-// Sensitivity write are the model's constraints
-// (zone-management.element.ts:32-33, :35, :54-55, :58-59 at db91886c),
+// the ZoneTriggered and ZoneStopped events the host reports. For the
+// command rules this file ports parts of matter.js
+// packages/node/src/behaviors/zone-management/ZoneManagementServer.ts
+// at db91886c, with TwoDCartesianGeometry.ts (zone_geometry.go); the
+// configuration limits and the Sensitivity write are the model's
+// constraints (zone-management.element.ts:32-33, :35, :54-55, :58-59 at db91886c),
 // checked as connectedhomeip's ValidateConfiguration and WriteAttribute
 // do (ZoneManagementCluster.cpp at 6170af84).
 type Zones struct {
