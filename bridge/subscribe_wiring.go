@@ -333,24 +333,8 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 		b.wireMeasurementNotifier(set, mgr, ep, notifier, paths)
 		return
 	}
-	// The change's ctx is not read: the version bump and the dirty
-	// marks are the module's and run whatever becomes of it.
-	set.add(notifier.OnMatterValueChanged(func(context.Context) {
-		// A command running against the cluster advances the
-		// version once when it ends (invokeCommitTable).
-		if b.wiring.invokeCommits.hold(ep.ID, clusterID, attrs) {
-			return
-		}
-		// A controller's write being applied to the endpoint settles
-		// them when it ends (writeHoldTable): one commit, one
-		// advance (review II, R2-P5-write-03).
-		if len(paths) > 0 && len(b.wiring.writeHolds.holdPaths(ep, mgr, paths)) == 0 {
-			return
-		}
-		ep.BumpDataVersionOf(clusterID)
-		for _, p := range paths {
-			mgr.OnAttributeChanged(p)
-		}
+	set.add(notifier.OnMatterValueChanged(func(ctx context.Context) {
+		b.markChanged(ctx, mgr, ep, clusterID, paths, changeAdvances)
 	}))
 }
 
@@ -445,78 +429,102 @@ func (b *Bridge) reportServerChange(ctx context.Context, mgr *subscription.Manag
 	if len(attrIDs) == 0 {
 		return
 	}
-	// A report view's mark waits for a write applied meanwhile, the
-	// write's own change included: the write's report marks it after the
-	// dispatcher's advance (Fable read 5b-write R3). A write's own change
-	// told by a server without a report view waits the same way: matter.js
-	// advances the version before the commit's changes are handed on
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-	// :1527 at effbe2151), so no report carries the written value under the
-	// version from before the write (review II, F-db021da0-59).
-	if change.Origin != contract.OriginControllerWrite && (b.wiring.invokeCommits.hold(ep.ID, clusterID, attrIDs) || b.holdWritten(mgr, ep, clusterID, attrIDs, !advance)) ||
-		change.Origin == contract.OriginControllerWrite && b.holdWritten(mgr, ep, clusterID, attrIDs, true) {
-		if hook := b.onAttributeChange.Load(); hook != nil {
-			(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
-		}
-		return
+	by := changeAdvances
+	switch {
+	case change.Origin == contract.OriginControllerWrite:
+		by = changeWritten
+	case !advance:
+		by = changeAdvanced
 	}
-	if advance && change.Origin != contract.OriginControllerWrite {
-		ep.BumpDataVersionOf(clusterID)
+	paths := make([]im.ConcreteAttributePath, len(attrIDs))
+	for i, attr := range attrIDs {
+		paths[i] = attributeOf(ep.ID, clusterID, attr)
 	}
-	if b.obs.tracer.Load() != nil {
-		b.markChangedLinked(ctx, mgr, ep.ID, clusterID, attrIDs)
-	} else {
-		for _, attr := range attrIDs {
-			mgr.OnAttributeChanged(im.ConcreteAttributePath{
-				Endpoint: ep.ID, Cluster: clusterID, Attribute: attr,
-				HasEndpoint: true, HasCluster: true, HasAttribute: true,
-			})
-		}
-	}
+	b.markChanged(ctx, mgr, ep, clusterID, paths, by)
 	if hook := b.onAttributeChange.Load(); hook != nil {
 		(*hook)(b.hookContext(ctx), ep.ID, clusterID, change)
 	}
 }
 
-// markChangedLinked marks the paths of one change dirty, as
-// reportServerChange does without a tracer, and hands the manager ctx —
-// the change's — for the next report of each subscription it marks to
-// link to (concept v16 §E, [subscription.Report.Links]). Only the
-// changes told through a server's notify seam carry a context; the
-// marks a write's or an invoke's commit settles link nothing.
-func (b *Bridge) markChangedLinked(ctx context.Context, mgr *subscription.Manager, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrIDs []datatype.AttributeID) {
-	paths := make([]im.ConcreteAttributePath, len(attrIDs))
-	for i, attr := range attrIDs {
-		paths[i] = im.ConcreteAttributePath{
-			Endpoint: endpoint, Cluster: cluster, Attribute: attr,
-			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+// changeKind says what a change of a cluster's attributes still owes its
+// DataVersion.
+type changeKind uint8
+
+const (
+	// changeAdvances is a change nothing advanced the version for yet.
+	changeAdvances changeKind = iota
+	// changeAdvanced is a server's report view of a change whose advance came
+	// or comes by another way ([Bridge.quieterChanged]): it marks only.
+	changeAdvanced
+	// changeWritten is a controller's write's own change: the dispatcher
+	// advances it.
+	changeWritten
+)
+
+// markChanged is the one way a change of paths, attributes of cluster on ep,
+// reaches the subscriptions: the version advances once, then the paths are
+// marked dirty, so no report carries the change under the version before it.
+// It returns whether it advanced the version now.
+//
+// A change made while a command runs against the cluster is the command's: its
+// end advances and marks ([invokeCommitTable]). One made while a controller's
+// write to the endpoint is applied is settled against the write's record when
+// the write ends ([writeHoldTable]), so a change the host made from inside the
+// write is not advanced and reported beside the write's commit (review II,
+// R2-P5-write-03); a mark alone waits the same way, or a report built meanwhile
+// would carry the change with the version from before the write's commit — a
+// generated server on the root advances its version only at the write's own
+// store, after its Sink's Set reported the sibling (review II, Fable read
+// 5b-write R3). The write's own change is not the command's and waits for the
+// write's end too: matter.js advances the version before the commit's changes
+// are handed on (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
+// :1527 at effbe2151; review II, F-db021da0-59).
+//
+// ctx is the change's, which the reports link to ([Bridge.mark]); the marks of a
+// held change link to the command or the write that settles it. Nothing else is
+// read of it: the hold, the advance and the marks run to their end whatever
+// becomes of it.
+func (b *Bridge) markChanged(ctx context.Context, mgr *subscription.Manager, ep *endpointpkg.Endpoint, cluster datatype.ClusterID, paths []im.ConcreteAttributePath, kind changeKind) (advanced bool) {
+	attrs := make([]datatype.AttributeID, len(paths))
+	for i, p := range paths {
+		attrs[i] = p.Attribute
+	}
+	if kind != changeWritten {
+		if len(attrs) == 0 {
+			if b.wiring.invokeCommits.advanceAtEnd(ep.ID, cluster) {
+				return false
+			}
+		} else if b.wiring.invokeCommits.hold(ep.ID, cluster, attrs) {
+			return false
 		}
 	}
-	mgr.OnAttributesChangedLinked(ctx, paths)
+	if len(paths) > 0 {
+		if kind == changeAdvances {
+			if len(b.wiring.writeHolds.holdPaths(ep, mgr, paths)) == 0 {
+				return false
+			}
+		} else if b.wiring.writeHolds.holdMarks(ep, mgr, cluster, attrs) {
+			return false
+		}
+	}
+	if kind == changeAdvances {
+		ep.BumpDataVersionOf(cluster)
+	}
+	b.mark(ctx, mgr, paths)
+	return kind == changeAdvances
 }
 
-// holdWritten holds a change of attrs of cluster on ep while a
-// controller's write to ep is applied ([writeHoldTable]): the write's end
-// settles it against the write's record, so a change the host made from
-// inside the write — reported with its own origin — is not advanced and
-// reported beside the write's commit (review II, R2-P5-write-03).
-//
-// markOnly is a server's report view, which advances nothing: its mark
-// waits for the write's end too, so a report built meanwhile cannot carry
-// the change with the version from before the write's commit — a
-// generated server on the root advances its version only at the write's
-// own store, after its Sink's Set reported the sibling (review II, Fable
-// read 5b-write R3). The settle marks such a path and advances nothing
-// for it.
-func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint, cluster datatype.ClusterID, attrs []datatype.AttributeID, markOnly bool) bool {
-	if markOnly {
-		return b.wiring.writeHolds.holdMarks(ep, mgr, cluster, attrs)
+// mark marks paths dirty for one change or commit made under ctx. With a tracer
+// attached the next report of each subscription it marks links to ctx
+// ([subscription.Report.Links]).
+func (b *Bridge) mark(ctx context.Context, mgr *subscription.Manager, paths []im.ConcreteAttributePath) {
+	if b.obs.tracer.Load() != nil {
+		mgr.OnAttributesChangedLinked(ctx, paths)
+		return
 	}
-	paths := make([]im.ConcreteAttributePath, len(attrs))
-	for i, a := range attrs {
-		paths[i] = attributeOf(ep.ID, cluster, a)
+	for _, p := range paths {
+		mgr.OnAttributeChanged(p)
 	}
-	return len(b.wiring.writeHolds.holdPaths(ep, mgr, paths)) == 0
 }
 
 // quieterChanged advances the DataVersion of a cluster whose server
@@ -612,11 +620,15 @@ func (l *listenerSet) settlerFor(ep *endpointpkg.Endpoint, cluster datatype.Clus
 	}
 }
 
-// isOpen reports whether a command's commit of (endpoint, cluster) is open.
-func (t *invokeCommitTable) isOpen(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
+// holdQuiet leaves qp to the end of the open commit of its cluster and reports
+// true; false when no commit is open.
+func (t *invokeCommitTable) holdQuiet(qp *quietPath) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	_, ok := t.open[invokedCluster{endpoint, cluster}]
+	c, ok := t.open[invokedCluster{qp.path.Endpoint, qp.path.Cluster}]
+	if ok && !slices.Contains(c.quiet, qp) {
+		c.quiet = append(c.quiet, qp)
+	}
 	return ok
 }
 
@@ -686,42 +698,28 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 				slog.Int("paths", len(pathSet)),
 				slog.Int("changed", len(changed)))
 		}
-		// A command running against a cluster advances its version
-		// once when it ends (invokeCommitTable): its paths are held.
-		changed = slices.DeleteFunc(changed, func(p im.ConcreteAttributePath) bool {
-			return b.wiring.invokeCommits.hold(epID, p.Cluster, []datatype.AttributeID{p.Attribute})
-		})
-		// A controller's write being applied to the endpoint settles
-		// them when it ends (writeHoldTable): the memory holds the new
-		// values already.
-		changed = b.wiring.writeHolds.holdPaths(ep, mgr, changed)
 		bumped := make(map[datatype.ClusterID]struct{}, 1)
-		for _, p := range changed {
-			if _, done := bumped[p.Cluster]; !done {
-				ep.BumpClusterDataVersion(p.Cluster)
-				bumped[p.Cluster] = struct{}{}
+		for len(changed) > 0 {
+			cluster := changed[0].Cluster
+			var paths, rest []im.ConcreteAttributePath
+			for _, p := range changed {
+				if p.Cluster == cluster {
+					paths = append(paths, p)
+				} else {
+					rest = append(rest, p)
+				}
 			}
-		}
-		for _, p := range changed {
-			mgr.OnAttributeChanged(p)
+			if b.markChanged(ctx, mgr, ep, cluster, paths, changeAdvances) {
+				bumped[cluster] = struct{}{}
+			}
+			changed = rest
 		}
 		for _, qp := range quiet {
-			// A command running against the cluster advances its version
-			// once when it ends; the report still waits for the throttle,
-			// so the commit owes the advance alone (advanceAtEnd), not a
-			// mark that would pass the throttle (review II, N4-x3-1).
-			if b.wiring.invokeCommits.isOpen(epID, qp.path.Cluster) {
-				inCommit := map[datatype.ClusterID]struct{}{qp.path.Cluster: {}}
-				if qp.check(ctx, inCommit) && !b.wiring.invokeCommits.advanceAtEnd(epID, qp.path.Cluster) {
-					// The commit ended meanwhile: the change is its own.
-					if _, done := bumped[qp.path.Cluster]; !done {
-						ep.BumpClusterDataVersion(qp.path.Cluster)
-						bumped[qp.path.Cluster] = struct{}{}
-					}
-				}
-				continue
-			}
-			if !b.wiring.writeHolds.holdQuiet(epID, qp) {
+			// A change made while a command runs against the cluster, or while
+			// a controller's write is applied to the endpoint, is looked at
+			// when that ends: the throttle is told once the version moved, so
+			// no report carries the value under the version before it.
+			if !b.wiring.invokeCommits.holdQuiet(qp) && !b.wiring.writeHolds.holdQuiet(epID, qp) {
 				qp.check(ctx, bumped)
 			}
 		}
@@ -797,6 +795,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // its throttle sends is owed to that wiring (review II, R2-P4-dr-sub-01,
 // R2-P4-dr-sub-05, R2-P4-rr-im-04).
 type quietPath struct {
+	b    *Bridge
 	path im.ConcreteAttributePath
 	q    *clusterpkg.Quieter
 	// mu guards ep, last and had and orders the readings and the
@@ -835,7 +834,7 @@ func (l *listenerSet) quietPathFor(b *Bridge, mgr *subscription.Manager, ep *end
 	}
 	fresh := qp == nil
 	if fresh {
-		qp = &quietPath{path: p}
+		qp = &quietPath{b: b, path: p}
 		qp.q = &clusterpkg.Quieter{
 			Clock:    b.clk(),
 			Interval: quietIntervalOf(p.Cluster, p.Attribute),
@@ -907,9 +906,9 @@ func (qp *quietPath) park() {
 }
 
 // reported is the throttle's report: the path marked dirty on the wiring's
-// manager, or owed to the next wiring while qp is parked. The throttle's
-// ctx is not read: the mark is the module's.
-func (qp *quietPath) reported(context.Context) {
+// manager, or owed to the next wiring while qp is parked. ctx is that of the
+// change that made the throttle report.
+func (qp *quietPath) reported(ctx context.Context) {
 	qp.sinkMu.Lock()
 	mgr := qp.mgr
 	if mgr == nil {
@@ -917,7 +916,7 @@ func (qp *quietPath) reported(context.Context) {
 	}
 	qp.sinkMu.Unlock()
 	if mgr != nil {
-		mgr.OnAttributeChanged(qp.path)
+		qp.b.mark(ctx, mgr, []im.ConcreteAttributePath{qp.path})
 	}
 }
 
@@ -980,30 +979,28 @@ func (qp *quietPath) read() (attributeReading, bool) {
 
 // check reads the value of a bound quietPath and, on a change, advances the cluster's
 // DataVersion — unless bumped holds the cluster, advanced by this
-// notification already (or owed by a command's commit), which check adds
+// notification or commit already, which check adds
 // it to — and tells the throttle, with the nullness of the old and the new
-// value; a value no server answers counts as null. It reports whether the
-// value changed. ctx is the change's: the throttle reports under it
+// value; a value no server answers counts as null. ctx is the change's: the throttle reports under it
 // ([clusterpkg.Quieter.Changed]); the reading takes nothing from it.
-func (qp *quietPath) check(ctx context.Context, bumped map[datatype.ClusterID]struct{}) bool {
+func (qp *quietPath) check(ctx context.Context, bumped map[datatype.ClusterID]struct{}) {
 	qp.mu.Lock()
 	defer qp.mu.Unlock()
 	if qp.ep == nil {
-		return false // parked: the next wiring sees the change
+		return // parked: the next wiring sees the change
 	}
 	cur, ok := qp.read()
 	wasNull := !qp.had || qp.last.raw == nil
 	isNull := !ok || cur.raw == nil
 	if (wasNull && isNull) || (ok && qp.had && qp.last.equal(cur)) {
-		return false
+		return
 	}
 	qp.last, qp.had = cur, ok
 	if _, done := bumped[qp.path.Cluster]; !done {
-		qp.ep.BumpClusterDataVersion(qp.path.Cluster)
+		qp.ep.BumpDataVersionOf(qp.path.Cluster)
 		bumped[qp.path.Cluster] = struct{}{}
 	}
 	qp.q.Changed(ctx, wasNull, isNull)
-	return true
 }
 
 // settle reads the value of a bound quietPath into its memory without

@@ -79,11 +79,12 @@ type pushingDevice struct {
 
 // changeSeen is what one change did: how far the endpoint's version of the
 // cluster advanced, how many marks reached the subscription, whether the host's
-// hook heard it and whether the report links to it.
+// hook heard it and the span its report links to: "change", or the "commit" of
+// the command or write around it.
 type changeSeen struct {
 	advanced     uint32
 	marks, hooks int
-	linked       bool
+	linked       string
 }
 
 // changePath is one way a change reaches the subscriptions.
@@ -97,18 +98,13 @@ type changePath struct {
 	// command runs against its cluster and while a controller's write to its
 	// endpoint is applied.
 	outside, invoke, write changeSeen
-	// earlyInvoke is how many of invoke's marks reach the subscription before
-	// the command ends, and with it the version before the change.
-	earlyInvoke int
 }
 
 // TestEveryChangePathHoldsAdvancesAndMarks pins, for each way a change reaches
 // the subscriptions, one advance and its marks, held while a command or a write
-// runs, and where the ways differ: only a server that names its changes reaches
-// the host's hook, only outside a command or write does its report link to the
-// change, and a server with a version of its own advances none here. One mark is
-// not held: that of a quieter attribute a source pushes while a command runs
-// goes out by its throttle, ahead of the version the command's end advances.
+// runs, and one link: to the change, or to the command or write that held it.
+// The ways differ in two points: only a server that names its changes reaches
+// the host's hook, and a server with a version of its own advances none here.
 func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 	t.Parallel()
 	const root, bridged = datatype.EndpointNumber(0), datatype.EndpointNumber(7)
@@ -123,9 +119,9 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 			mount: func(rootEP, _ *endpointpkg.Endpoint) func(context.Context) {
 				srv := &versionedServer{valueServer: valueServer{cluster: onoffdef.ClusterID, attrs: []datatype.AttributeID{0, 0x4001}}}
 				rootEP.PublishClusterServers([]contract.ClusterServer{srv})
-				return func(context.Context) { srv.value.Add(1); srv.version.Add(1); srv.fire() }
+				return func(ctx context.Context) { srv.value.Add(1); srv.version.Add(1); srv.fireFrom(ctx) }
 			},
-			outside: changeSeen{0, 2, 0, false}, invoke: changeSeen{0, 2, 0, false}, write: changeSeen{0, 2, 0, false},
+			outside: changeSeen{0, 2, 0, "change"}, invoke: changeSeen{0, 2, 0, "commit"}, write: changeSeen{0, 2, 0, "commit"},
 		},
 		{
 			name: "a server that names its changes", endpoint: bridged, cluster: onoffdef.ClusterID,
@@ -134,16 +130,16 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 				ep.Source = appDevice{deviceType: 0x010A, servers: []contract.ClusterServer{srv}}
 				return func(ctx context.Context) { srv.changes.NotifyFrom(ctx, contract.OriginHostSet, 0, 0x4001) }
 			},
-			outside: changeSeen{1, 2, 1, true}, invoke: changeSeen{1, 2, 1, false}, write: changeSeen{1, 2, 1, false},
+			outside: changeSeen{1, 2, 1, "change"}, invoke: changeSeen{1, 2, 1, "commit"}, write: changeSeen{1, 2, 1, "commit"},
 		},
 		{
 			name: "a source that pushes", endpoint: bridged, cluster: tempdef.ClusterID,
 			mount: func(_, ep *endpointpkg.Endpoint) func(context.Context) {
 				srv := &valueServer{cluster: tempdef.ClusterID, attrs: []datatype.AttributeID{tempdef.AttrMeasuredValue}}
 				n := serve(ep, srv)
-				return func(context.Context) { srv.value.Add(1); n.fire() }
+				return func(ctx context.Context) { srv.value.Add(1); n.fireFrom(ctx) }
 			},
-			outside: changeSeen{1, 1, 0, false}, invoke: changeSeen{1, 1, 0, false}, write: changeSeen{1, 1, 0, false},
+			outside: changeSeen{1, 1, 0, "change"}, invoke: changeSeen{1, 1, 0, "commit"}, write: changeSeen{1, 1, 0, "commit"},
 		},
 		{
 			name: "a quieter attribute's change ahead of its report", endpoint: bridged, cluster: ccdef.ClusterID,
@@ -152,37 +148,34 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 				ep.Source = appDevice{deviceType: 0x010A, servers: []contract.ClusterServer{srv}}
 				return func(ctx context.Context) { srv.ChangedFrom(ctx, contract.OriginHostSet, ccdef.AttrCurrentHue) }
 			},
-			outside: changeSeen{1, 0, 0, false}, invoke: changeSeen{1, 0, 0, false}, write: changeSeen{1, 0, 0, false},
+			outside: changeSeen{1, 0, 0, ""}, invoke: changeSeen{1, 0, 0, ""}, write: changeSeen{1, 0, 0, ""},
 		},
 		{
 			name: "a quieter attribute a source pushes", endpoint: bridged, cluster: lvldef.ClusterID,
 			mount: func(_, ep *endpointpkg.Endpoint) func(context.Context) {
 				srv := &valueServer{cluster: lvldef.ClusterID, attrs: []datatype.AttributeID{lvldef.AttrCurrentLevel}}
 				n := serve(ep, srv)
-				return func(context.Context) { srv.value.Add(1); n.fire() }
+				return func(ctx context.Context) { srv.value.Add(1); n.fireFrom(ctx) }
 			},
-			outside: changeSeen{1, 1, 0, false}, invoke: changeSeen{1, 1, 0, false}, write: changeSeen{1, 1, 0, false},
-			earlyInvoke: 1,
+			outside: changeSeen{1, 1, 0, "change"}, invoke: changeSeen{1, 1, 0, "commit"}, write: changeSeen{1, 1, 0, "commit"},
 		},
 	} {
 		for _, c := range []struct {
 			when string
 			want changeSeen
-			// early is how many marks are seen before the command or the
-			// write ends; run runs change as when says.
-			early int
-			run   func(b *Bridge, m *subscription.Manager, change func())
+			// run runs change as when says; commit is the command's or the
+			// write's context.
+			run func(commit context.Context, b *Bridge, m *subscription.Manager, change func())
 		}{
-			{"on its own", p.outside, 0, func(_ *Bridge, _ *subscription.Manager, change func()) { change() }},
-			{"while a command runs", p.invoke, p.earlyInvoke, func(b *Bridge, m *subscription.Manager, change func()) {
+			{"on its own", p.outside, func(_ context.Context, _ *Bridge, _ *subscription.Manager, change func()) { change() }},
+			{"while a command runs", p.invoke, func(commit context.Context, b *Bridge, m *subscription.Manager, change func()) {
 				key := invokedCluster{p.endpoint, p.cluster}
 				b.wiring.beginInvoke(key)
 				change()
-				held, advance := b.wiring.endInvoke(key)
-				reportCommandChange(b.Topology(), m, key, held, advance)
+				b.reportCommandChange(commit, b.Topology(), m, key, b.wiring.endInvoke(key))
 			}},
-			{"while a write is applied", p.write, 0, func(b *Bridge, _ *subscription.Manager, change func()) {
-				b.holdWrite(context.Background(), writeScope{endpoints: []datatype.EndpointNumber{p.endpoint}}, func() []im.WriteResult { change(); return nil })
+			{"while a write is applied", p.write, func(commit context.Context, b *Bridge, _ *subscription.Manager, change func()) {
+				b.holdWrite(commit, writeScope{endpoints: []datatype.EndpointNumber{p.endpoint}}, func() []im.WriteResult { change(); return nil })
 			}},
 		} {
 			t.Run(p.name+" "+c.when, func(t *testing.T) {
@@ -194,6 +187,13 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					rec := tracetest.New(t)
 					b.AttachTracer(rec)
 					var got changeSeen
+					ctx, span := rec.StartSpan(context.Background(), contract.SpanClusterWrite, contract.SpanStart{})
+					span.End()
+					commit, span := rec.StartSpan(context.Background(), contract.SpanClusterWrite, contract.SpanStart{})
+					span.End()
+					changeID, _ := tracetest.SpanFromContext(ctx)
+					commitID, _ := tracetest.SpanFromContext(commit)
+					spans := map[int]string{changeID: "change", commitID: "commit"}
 					b.SetOnAttributeChange(func(context.Context, datatype.EndpointNumber, datatype.ClusterID, contract.Change) { got.hooks++ })
 					m := subscription.NewManager(subscription.Config{}, nil)
 					if err := b.AttachSubscriptionManager(m); err != nil {
@@ -201,7 +201,10 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					}
 					m.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
 						got.marks += len(r.Paths)
-						got.linked = got.linked || len(r.Links) > 0
+						for _, l := range r.Links {
+							id, _ := tracetest.SpanFromContext(l)
+							got.linked += spans[id]
+						}
 						return subscription.Sent
 					})
 					sub, err := m.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600, AttributePaths: []im.ConcreteAttributePath{{Endpoint: p.endpoint, HasEndpoint: true, Cluster: p.cluster, HasCluster: true}}})
@@ -213,16 +216,14 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					before := served.ClusterDataVersion(p.cluster)
 					tick := func() { subscriptionseam.Of(m).Tick(context.Background(), time.Now().Add(time.Second)) }
 
-					ctx, span := rec.StartSpan(context.Background(), contract.SpanClusterWrite, contract.SpanStart{})
-					span.End()
-					c.run(b, m, func() {
+					c.run(commit, b, m, func() {
 						change(ctx)
 						if c.when == "on its own" {
 							return
 						}
 						tick()
-						if v := served.ClusterDataVersion(p.cluster); v != before || got.marks != c.early {
-							t.Errorf("before the end: advanced %d, %d marks; want 0 and %d", v-before, got.marks, c.early)
+						if v := served.ClusterDataVersion(p.cluster); v != before || got.marks != 0 {
+							t.Errorf("before the end: advanced %d, %d marks; want none", v-before, got.marks)
 						}
 					})
 					tick()
@@ -234,4 +235,40 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestAChangeThatNamesNoAttributeAdvancesOnce: a root server without reportable
+// attributes that tells something changed advances its version, inside a command
+// at the command's end.
+func TestAChangeThatNamesNoAttributeAdvancesOnce(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b := newReachabilityBridge(t, &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("beside"), Scope: "s"})
+		root := b.Topology().FindByID(0)
+		srv := &struct {
+			valueServer
+			hostNotifier
+		}{valueServer: valueServer{cluster: onoffdef.ClusterID}}
+		root.PublishClusterServers([]contract.ClusterServer{srv})
+		m := subscription.NewManager(subscription.Config{}, nil)
+		if err := b.AttachSubscriptionManager(m); err != nil {
+			t.Fatal(err)
+		}
+		before := root.ClusterDataVersion(onoffdef.ClusterID)
+		advanced := func(want datatype.DataVersion, when string) {
+			t.Helper()
+			if got := root.ClusterDataVersion(onoffdef.ClusterID) - before; got != want {
+				t.Errorf("%s: advanced %d, want %d", when, got, want)
+			}
+		}
+		srv.fire()
+		advanced(1, "on its own")
+		key := invokedCluster{0, onoffdef.ClusterID}
+		b.wiring.beginInvoke(key)
+		srv.fire()
+		srv.fire()
+		advanced(1, "inside the command")
+		b.reportCommandChange(t.Context(), b.Topology(), m, key, b.wiring.endInvoke(key))
+		advanced(2, "after the command")
+	})
 }
