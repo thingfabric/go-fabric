@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	ab0a78439bb1	0
+CHANGELOG.md	50ec5893a4a6	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -2803,7 +2803,7 @@ controller/camera/cameratest/cameratest_test.go	af60ade31331	0
 controller/camera/cameratest/reoffer_test.go	1acb0dd68049	0
 controller/camera/capabilities.go	91eb85bf286d	0
 controller/camera/cleanup_deadline_internal_test.go	78bcd4efbab1	0
-controller/camera/client_io.go	12293af9bdad	0
+controller/camera/client_io.go	6dc3ccefc4df	0
 controller/camera/client_io_internal_test.go	6ce486cea2ec	0
 controller/camera/client_key_race_internal_test.go	5b4217db7d9a	0
 controller/camera/close_inflight_internal_test.go	56ce604df0b9	0
@@ -2867,7 +2867,7 @@ controller/camera/service_parity_matterjsserver_test.go	0293b9875b0e	0
 controller/camera/service_per_controller_internal_test.go	dbb42bbeef14	0
 controller/camera/session.go	efca57bf3111	0
 controller/camera/session_streams_parity_matterjsserver_test.go	5ef06315e701	0
-controller/camera/session_watch.go	c1c66d2c6ed2	0
+controller/camera/session_watch.go	acd2fcddba81	0
 controller/camera/session_watch_parity_matterjsserver_test.go	bf245dbc1055	0
 controller/camera/signal_mailbox_bound_internal_test.go	58ff0c554111	0
 controller/camera/signalling_parity_matterjsserver_test.go	8ee4f0c6d0f4	0
@@ -3420,7 +3420,7 @@ dcl/doc.go	da229f426b44	0
 dcl/found_helper_test.go	e2820a843bf3	0
 dcl/guard_proxy_dial_test.go	b0c7053671f4	0
 dcl/helpers_test.go	75363cac7889	0
-dcl/ota.go	f5e7d7e8d2ff	0
+dcl/ota.go	ca07bd9a414c	0
 dcl/ota_cap_test.go	350995eff526	0
 dcl/ota_parity_matterjs_test.go	a70a0181d6b3	0
 dcl/ota_test.go	56fa0d346919	0
@@ -5749,7 +5749,7 @@ script/citecheck/order_test.go	5185f56e653e	0
 script/citecheck/registers.go	0c38f26fe75e	0
 script/citecheck/testdata/expect.json	4e98d1048174	0
 script/citecheck/testdata/sample.go.txt	ca6f5f7e849c	0
-script/closecheck/closecheck_test.go	497249f9cca9	0
+script/closecheck/closecheck_test.go	11e3b08281bf	0
 script/closecheck/testdata/fixture/fixture.go	7bc51bd059de	0
 script/clustergen/base_types_test.go	8974155bfc11	0
 script/clustergen/bound_runtime_test.go	497933674ff1	0
