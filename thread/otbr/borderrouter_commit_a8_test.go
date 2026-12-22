@@ -42,7 +42,7 @@ func TestCommitKeepsAnActivationThatOverlapsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	br.mu.Lock()
-	configured := br.configured
+	configured := len(br.pending) == 0
 	br.mu.Unlock()
 	if configured {
 		t.Error("the commit took off an activation that started after it began")

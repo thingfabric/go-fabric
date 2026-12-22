@@ -24,106 +24,176 @@ const (
 	KeyFormatPascal KeyFormat = "pascal"
 )
 
-// irregularKeys are the acronym-bearing keys whose camel form is not the
-// first letter lowered: python-otbr-api's _PASCAL_TO_CAMEL table
-// (caseNormalizer.ts:8-17).
-var irregularKeys = map[string]string{
-	"BaId":           "baId",
-	"IP6AddressList": "ip6AddressList",
-	"MACCounters":    "macCounters",
-	"PSKc":           "pskc",
+// object is a JSON object by its keys in lower case, so a key reads alike
+// in either casing, the acronyms (MACCounters, macCounters) included.
+type object map[string]json.RawMessage
+
+func asObject(raw json.RawMessage) (object, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil || m == nil {
+		return nil, false
+	}
+	out := make(object, len(m))
+	for k, v := range m {
+		out[strings.ToLower(k)] = v
+	}
+	return out, true
 }
 
-// normalizeKey is caseNormalizer.ts:19-24.
-func normalizeKey(key string) string {
-	if mapped, ok := irregularKeys[key]; ok {
-		return mapped
-	}
-	if key == "" {
-		return key
-	}
-	return strings.ToLower(key[:1]) + key[1:]
-}
+func (o object) get(key string) json.RawMessage { return o[strings.ToLower(key)] }
 
-// DetectKeyFormat classifies a response object by its key casing
-// (caseNormalizer.ts:32-47): an upper-case first letter on any key is
-// pascal, a non-empty object of lower-case-first keys camel, an object
-// without a non-empty key no signal ("").
-func DetectKeyFormat(raw map[string]any) KeyFormat {
-	sawKey := false
-	for key := range raw {
-		if key == "" {
-			continue
-		}
-		sawKey = true
+// keyFormat classifies a body by its key casing (caseNormalizer.ts:32-47):
+// an upper-case first letter on any key is pascal, a non-empty object of
+// lower-case-first keys camel, everything else no signal ("").
+func keyFormat(body json.RawMessage) KeyFormat {
+	var m map[string]json.RawMessage
+	_ = json.Unmarshal(body, &m) // another shape has no keys
+	delete(m, "")
+	for key := range m {
 		if key[0] >= 'A' && key[0] <= 'Z' {
 			return KeyFormatPascal
 		}
 	}
-	if sawKey {
+	if len(m) > 0 {
 		return KeyFormatCamel
 	}
 	return ""
 }
 
-// NormalizeKeys rewrites the keys of every object in value to camelCase,
-// recursively (caseNormalizer.ts:49-66); arrays are walked, everything
-// else passes through. It is idempotent.
-func NormalizeKeys(value any) any {
-	switch v := value.(type) {
-	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			out[i] = NormalizeKeys(item)
-		}
-		return out
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, item := range v {
-			out[normalizeKey(k)] = NormalizeKeys(item)
-		}
-		return out
-	}
-	return value
+func asList(raw json.RawMessage) ([]json.RawMessage, bool) {
+	var l []json.RawMessage
+	err := json.Unmarshal(raw, &l)
+	return l, err == nil && l != nil
 }
 
-// decodeJSON parses a body, numbers kept as json.Number so a 64-bit counter
-// keeps its precision (translation.ts:140-160 decodes such strings
-// directly for the same reason).
-func decodeJSON(body []byte) (any, error) {
-	dec := json.NewDecoder(bytes.NewReader(body))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		return nil, err
+func asString(raw json.RawMessage) (string, bool) {
+	var s *string
+	if json.Unmarshal(raw, &s) != nil || s == nil {
+		return "", false
 	}
-	if dec.More() {
-		return nil, &json.SyntaxError{Offset: dec.InputOffset()}
-	}
-	return v, nil
+	return *s, true
 }
 
 // asNumber is a finite JSON number (OtbrRestClient.ts:110-125,
 // translation.ts:44-46); false otherwise.
-func asNumber(v any) (float64, bool) {
-	n, ok := v.(json.Number)
-	if !ok {
+func asNumber(raw json.RawMessage) (float64, bool) {
+	var f *float64
+	if json.Unmarshal(raw, &f) != nil || f == nil {
 		return 0, false
 	}
-	f, err := n.Float64()
-	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
-		return 0, false
-	}
-	return f, true
+	return *f, true
 }
 
 // asUint is a finite JSON number that is an integer within [0, max].
-func asUint(v any, maxValue uint64) (uint64, bool) {
-	f, ok := asNumber(v)
+func asUint(raw json.RawMessage, maxValue uint64) (uint64, bool) {
+	f, ok := asNumber(raw)
 	if !ok || f < 0 || f != math.Trunc(f) || f > float64(maxValue) {
 		return 0, false
 	}
 	return uint64(f), true
+}
+
+// asUint64 is a 64-bit counter (translation.ts:140-160): a decimal string,
+// or a number, its fraction cut off; false outside uint64's range.
+func asUint64(raw json.RawMessage) (uint64, bool) {
+	digits, isString := asString(raw)
+	if !isString {
+		digits = string(bytes.TrimSpace(raw)) // exact also past 2^53
+	}
+	if n, err := strconv.ParseUint(digits, 10, 64); err == nil {
+		return n, true
+	}
+	f, ok := asNumber(raw) // false for a string
+	if f = math.Trunc(f); !ok || f < 0 || f >= math.MaxUint64 {
+		return 0, false
+	}
+	return uint64(f), true
+}
+
+// fields reads a record whose every field read is required; err keeps the
+// first failure, a record's within it included.
+type fields struct {
+	rec   object
+	where string
+	err   *error
+}
+
+// read has fn read the record rec, named where in an error.
+func read[T any](rec object, where string, fn func(*fields) T) (T, error) {
+	var err error
+	v := fn(&fields{rec: rec, where: where, err: &err})
+	return v, err
+}
+
+func (f *fields) fail(key, want string) {
+	if *f.err == nil {
+		*f.err = protocolError("%s: field %s is missing or not %s", f.where, key, want)
+	}
+}
+
+func (f *fields) uint(key string, maxValue uint64) uint64 {
+	n, ok := asUint(f.rec.get(key), maxValue)
+	if !ok {
+		f.fail(key, "an integer in its range")
+	}
+	return n
+}
+
+func (f *fields) uint64(key string) uint64 {
+	n, ok := asUint64(f.rec.get(key))
+	if !ok {
+		f.fail(key, "a 64-bit counter")
+	}
+	return n
+}
+
+func (f *fields) str(key string) string {
+	s, ok := asString(f.rec.get(key))
+	if !ok {
+		f.fail(key, "a string")
+	}
+	return s
+}
+
+func (f *fields) hex(key string, n int) []byte {
+	b, err := parseHexBytes(f.str(key), f.where+"."+key, n)
+	if *f.err == nil {
+		*f.err = err
+	}
+	return b
+}
+
+func (f *fields) rloc16(key string) uint16 {
+	n, ok := parseRloc16(f.rec.get(key))
+	if !ok {
+		f.fail(key, "an RLOC16")
+	}
+	return n
+}
+
+func (f *fields) object(key string) *fields {
+	rec, ok := asObject(f.rec.get(key))
+	if !ok {
+		f.fail(key, "an object")
+	}
+	return &fields{rec: rec, where: f.where + "." + key, err: f.err}
+}
+
+// list is the objects of the array key.
+func (f *fields) list(key string) []*fields {
+	l, ok := asList(f.rec.get(key))
+	if !ok {
+		f.fail(key, "an array")
+	}
+	out := make([]*fields, 0, len(l))
+	for _, raw := range l {
+		rec, ok := asObject(raw)
+		if !ok {
+			f.fail(key, "an array of objects")
+		}
+		out = append(out, &fields{rec: rec, where: f.where + "." + key, err: f.err})
+	}
+	return out
 }
 
 var hexDigits = regexp.MustCompile(`^[0-9a-fA-F]*$`)
@@ -149,26 +219,20 @@ var rloc16String = regexp.MustCompile(`^(?:0x[0-9a-fA-F]{1,4}|\d{1,5})$`)
 // parseRloc16 reads a 16-bit RLOC from a JSON number (legacy builds) or a
 // hex string like "0x4800" (post-2024 builds); false for an absent,
 // malformed or out-of-range value (parseHexBytes.ts:33-47).
-func parseRloc16(v any) (uint16, bool) {
-	switch x := v.(type) {
-	case json.Number:
-		n, ok := asUint(x, math.MaxUint16)
+func parseRloc16(raw json.RawMessage) (uint16, bool) {
+	s, ok := asString(raw)
+	if !ok {
+		n, ok := asUint(raw, math.MaxUint16)
 		return uint16(n), ok //nolint:gosec // G115: bounded by asUint
-	case string:
-		if !rloc16String.MatchString(x) {
-			return 0, false
-		}
-		var n uint64
-		var err error
-		if strings.HasPrefix(x, "0x") {
-			n, err = strconv.ParseUint(x[2:], 16, 32)
-		} else {
-			n, err = strconv.ParseUint(x, 10, 32)
-		}
-		if err != nil || n > math.MaxUint16 {
-			return 0, false
-		}
-		return uint16(n), true
 	}
-	return 0, false
+	if !rloc16String.MatchString(s) {
+		return 0, false
+	}
+	digits, isHex := strings.CutPrefix(s, "0x")
+	base := 10
+	if isHex {
+		base = 16
+	}
+	n, err := strconv.ParseUint(digits, base, 16)
+	return uint16(n), err == nil //nolint:gosec // G115: parsed as 16 bits
 }

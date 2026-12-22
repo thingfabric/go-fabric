@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -62,28 +63,25 @@ type BorderRouter struct {
 	c   *Client
 	cfg BorderRouterConfig
 
-	// mu guards configured, activations and pending.
+	// mu guards activations and pending.
 	mu sync.Mutex
-	// configured is chip's ActiveDatasetConfigured, narrowed to this
-	// delegate's own activations (review II, R3-fsm-3350; decision 545):
-	// false only while an activation onto a border router without an
-	// active dataset is uncommitted. A CommissioningComplete sets it true
-	// when the border router is attached and otherwise leaves it as it
-	// is; a clear returns it to true. chip saves IsThreadAttached() at
+	// activations numbers the activations onto a border router without an
+	// active dataset, and pending holds the uncommitted ones not proven
+	// unwritten: an activation adds its number, its own 4xx takes it off,
+	// and a commit or a clear takes off those numbered before it started
+	// (review II, R4-fsm-4303, R5-fsm-5401).
+	//
+	// An empty pending is chip's ActiveDatasetConfigured, narrowed to this
+	// delegate's own activations (review II, R3-fsm-3350; decision 545). A
+	// CommissioningComplete empties it when the border router is attached
+	// and otherwise leaves it as it is. chip saves IsThreadAttached() at
 	// every CommissioningComplete (:196-199;
 	// ThreadBorderRouterManagementCluster.cpp:319-322); over REST the border router
 	// has other writers, so a commit while it is not attached must not arm
 	// the fail-safe's revert against a dataset no activation of this node
 	// set.
-	configured bool
-	// activations numbers the activations onto a border router without an
-	// active dataset, and pending holds those not proven unwritten: an
-	// activation adds its number, its own 4xx takes it off, and a commit
-	// or a clear takes off those numbered before it started; configured
-	// is true exactly when pending is empty (review II, R4-fsm-4303,
-	// R5-fsm-5401).
 	activations uint64
-	pending     *activationSet
+	pending     map[uint64]struct{}
 }
 
 var _ threadborderroutermanagement.BorderRouter = (*BorderRouter)(nil)
@@ -103,7 +101,7 @@ func NewBorderRouter(c *Client, cfg BorderRouterConfig) (*BorderRouter, error) {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	return &BorderRouter{c: c, cfg: cfg, configured: true, pending: &activationSet{m: map[uint64]struct{}{}}}, nil
+	return &BorderRouter{c: c, cfg: cfg, pending: map[uint64]struct{}{}}, nil
 }
 
 // Client is the border router's REST client.
@@ -187,8 +185,7 @@ func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) err
 		b.mu.Lock()
 		b.activations++
 		activation = b.activations
-		b.pending.m[activation] = struct{}{}
-		b.configured = false
+		b.pending[activation] = struct{}{}
 		b.mu.Unlock()
 	} else if bytes.Equal(current, dataset) {
 		if role, err := b.c.State(ctx); err == nil && role.Attached() {
@@ -208,8 +205,7 @@ func (b *BorderRouter) SetActiveDataset(ctx context.Context, dataset []byte) err
 			// overlapping refused ones each take themselves off (review
 			// II, R4-fsm-4302, R5-fsm-5401).
 			b.mu.Lock()
-			delete(b.pending.m, activation)
-			b.configured = len(b.pending.m) == 0
+			delete(b.pending, activation)
 			b.mu.Unlock()
 		}
 		return b.reenable(ctx, current != nil, err)
@@ -231,17 +227,12 @@ func refused(err error) bool {
 
 // settle takes off the activations numbered up to since, those that
 // started before the commit or the clear that read it; an activation that
-// started after is still uncommitted and keeps the flag false (review II,
+// started after is still uncommitted (review II,
 // R4-fsm-4303, R5-fsm-5401).
 func (b *BorderRouter) settle(since uint64) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for n := range b.pending.m {
-		if n <= since {
-			delete(b.pending.m, n)
-		}
-	}
-	b.configured = len(b.pending.m) == 0
+	maps.DeleteFunc(b.pending, func(n uint64, _ struct{}) bool { return n <= since })
 }
 
 // reenable is the step back of an activation that disabled the Thread
@@ -340,7 +331,7 @@ func (b *BorderRouter) CommitActiveDataset(ctx context.Context) error {
 // nothing armed, unless an activation started while it ran.
 func (b *BorderRouter) RevertActiveDataset(ctx context.Context) error {
 	b.mu.Lock()
-	configured := b.configured
+	configured := len(b.pending) == 0
 	b.mu.Unlock()
 	if configured {
 		return nil
@@ -369,19 +360,12 @@ func (b *BorderRouter) Diagnostics(ctx context.Context) (thread.NodeDiagnostics,
 	out := thread.NodeDiagnostics{
 		Role: thread.DeviceRole(node.State), ExtAddress: node.ExtAddress, Rloc16: node.Rloc16, LeaderData: node.LeaderData,
 	}
-	entries, err := b.c.Diagnostics(ctx)
+	out.Mesh, err = b.c.diagnostics(ctx, b.cfg.Logger)
 	switch {
 	case errors.Is(err, errors.ErrUnsupported):
 		return out, nil // a border router without /diagnostics still reports its node
 	case err != nil:
 		return thread.NodeDiagnostics{}, err
-	}
-	for _, e := range entries {
-		r, err := translateEntry(e, b.cfg.Logger)
-		if err != nil {
-			continue
-		}
-		out.Mesh = append(out.Mesh, r)
 	}
 	for i := range out.Mesh {
 		r := &out.Mesh[i]
@@ -393,9 +377,3 @@ func (b *BorderRouter) Diagnostics(ctx context.Context) (thread.NodeDiagnostics,
 	}
 	return out, nil
 }
-
-// activationSet holds the activations not proven unwritten. It sits
-// behind a pointer so BorderRouter stays comparable, as it was at
-// v0.25.0 (a map field would make it not comparable, an API break the
-// fix of R5-fsm-5401 does not need).
-type activationSet struct{ m map[uint64]struct{} }

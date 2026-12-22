@@ -24,8 +24,8 @@ func TestProbeClockAndTranslateLogger(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	s := newStub().on("GET", "/node", 200, otbrtest.NodePascal).on("GET", "/api/diagnostics", 404, "").on("GET", "/diagnostics", 200, "[]")
-	c, err := Probe(context.Background(), Config{Host: "br.example", Port: 8081, HTTPClient: &http.Client{Transport: s}, Clock: clocktest.New(at)})
-	if err != nil || c == nil || !c.ProbedAt.Equal(at) {
+	c, ok, err := Probe(context.Background(), Config{Host: "br.example", Port: 8081, HTTPClient: &http.Client{Transport: s}, Clock: clocktest.New(at)})
+	if err != nil || !ok || !c.ProbedAt.Equal(at) {
 		t.Fatalf("Probe = %+v, %v; want ProbedAt %v", c, err, at)
 	}
 

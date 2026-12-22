@@ -190,11 +190,8 @@ func TestOtbrRestClientGetDiagnostics(t *testing.T) {
 	if err != nil || len(list) != 5 {
 		t.Fatalf("diagnostics %d, %v", len(list), err)
 	}
-	first := list[0].(map[string]any)
-	for _, key := range []string{"extAddress", "ip6AddressList", "macCounters"} {
-		if _, ok := first[key]; !ok {
-			t.Errorf("key %s not normalized", key)
-		}
+	if first := list[0]; len(first.ExtMACAddress) != 8 || first.MacCounters == nil {
+		t.Errorf("first record %+v", first)
 	}
 	if s.last(t).url != "http://br.example:8081/diagnostics" {
 		t.Errorf("url %s", s.last(t).url)
@@ -334,7 +331,7 @@ func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 }
 
 // :397-415 and :432-446: the dataset's 204 and empty body, an undecodable
-// one, the normalized joiners, a state that is not a string.
+// one, the joiners as sent, a state that is not a string.
 func TestOtbrRestClientGetterEdges(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -358,8 +355,8 @@ func TestOtbrRestClientGetterEdges(t *testing.T) {
 	if err != nil || len(joiners) != 1 {
 		t.Fatalf("joiners %v, %v", joiners, err)
 	}
-	if _, ok := joiners[0].(map[string]any)["pskd"]; !ok {
-		t.Error("joiner keys not normalized")
+	if got := string(joiners[0]); got != `{"Pskd":"J01NME","Eui64":"*","Timeout":120}` {
+		t.Errorf("joiner %s, want it as sent", got)
 	}
 	s = newStub().on("GET", "/node/state", 200, "123")
 	_, err = s.client(t).State(ctx)
@@ -563,13 +560,17 @@ func camelWithBadField(t *testing.T) string {
 // refused, an infinite number is no number, a bool no RLOC16.
 func TestOtbrDecodeJSON(t *testing.T) {
 	t.Parallel()
-	if _, err := decodeJSON([]byte(`1 2`)); err == nil {
-		t.Error("two values accepted")
+	s := newStub().on("GET", "/node/state", 200, `"router" 2`)
+	_, err := s.client(t).State(t.Context())
+	expectCode(t, err, CodeProtocol)
+	for _, raw := range []string{"1e999", "null", `"5"`, "true", ""} {
+		if n, ok := asNumber(json.RawMessage(raw)); ok {
+			t.Errorf("%q is the number %v", raw, n)
+		}
 	}
-	if _, ok := asNumber(json.Number("1e999")); ok {
-		t.Error("an infinite number accepted")
-	}
-	if _, ok := parseRloc16(true); ok {
-		t.Error("a bool rloc16 accepted")
+	for _, raw := range []string{"true", "null", "", "1.5", `"70000"`, `"0x"`} {
+		if n, ok := parseRloc16(json.RawMessage(raw)); ok {
+			t.Errorf("%q is the RLOC16 %#x", raw, n)
+		}
 	}
 }
