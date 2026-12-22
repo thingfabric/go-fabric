@@ -338,9 +338,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29781,
+    "total_exported": 29780,
     "reachable": 22815,
-    "whitelisted": 6948,
+    "whitelisted": 6947,
     "unreachable": 18
   },
   "by_package": [
@@ -12321,13 +12321,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/handshake/server_sigma1_memory_test.go",
       "line": 91
-    },
-    {
-      "package": "client/handshake",
-      "identifier": "TestFailedHandshakeGivesItsSessionIDBack",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "client/handshake/reserved_id_test.go",
-      "line": 45
     },
     {
       "package": "client/handshake",

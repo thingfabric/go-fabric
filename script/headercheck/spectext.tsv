@@ -828,7 +828,7 @@ client/handshake/pase_test.go	ae793f919a22	0
 client/handshake/pase_zeroise_test.go	ba77df7b7bab	0
 client/handshake/peer_noc_serial_internal_test.go	1b880a2dcd2c	0
 client/handshake/reserved_id.go	f366552df4fd	0
-client/handshake/reserved_id_test.go	adad34092415	0
+client/handshake/reserved_id_test.go	ca8047c0e039	0
 client/handshake/resumption.go	c13f86748bc6	0
 client/handshake/resumption_lookup_test.go	8dc1f1ab2812	0
 client/handshake/resumption_test.go	64467417166f	0
