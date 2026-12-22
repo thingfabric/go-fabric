@@ -72,6 +72,8 @@ type members struct {
 	hold   map[string]chan struct{}
 	// noGroups makes the endpoints lack the Groups cluster.
 	noGroups bool
+	// needKeys makes a node refuse a group whose key set it lacks.
+	needKeys bool
 }
 
 func (m *members) node(n datatype.NodeID) *memberNode {
@@ -136,12 +138,26 @@ func (m *members) taken(name string) []memberCall {
 
 func (m *members) SyncEndpointGroupID(ctx context.Context, n datatype.NodeID, e dsdef.DatastoreEndpointGroupIDEntryStruct) error {
 	removal := e.StatusEntry.State == stateDeletePending
+	if m.needKeys && !removal {
+		for _, g := range m.d.GroupList() {
+			if g.GroupId == uint64(e.GroupId) && !g.GroupKeySetId.Null && !m.hasKeySet(n, g.GroupKeySetId.Value) {
+				return contract.StatusError{Status: contract.StatusConstraintError}
+			}
+		}
+	}
 	return m.take(ctx, memberCall{name: callGroup, node: n, removal: removal}, func(node *memberNode) {
 		node.groups[e.EndpointId] = slices.DeleteFunc(node.groups[e.EndpointId], func(g datatype.GroupID) bool { return g == e.GroupId })
 		if !removal {
 			node.groups[e.EndpointId] = append(node.groups[e.EndpointId], e.GroupId)
 		}
 	})
+}
+
+func (m *members) hasKeySet(n datatype.NodeID, id uint16) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.node(n).keySets[id]
+	return ok
 }
 
 func firstByte(ks dsdef.DatastoreGroupKeySetStruct) byte {

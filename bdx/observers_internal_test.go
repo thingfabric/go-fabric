@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -181,12 +182,13 @@ func TestObserversUnderConcurrentRegistration(t *testing.T) {
 	t.Parallel()
 	r := NewResponder(nil)
 	s := observed()
+	var started, progressed atomic.Int64
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
 			for range 50 {
-				off := r.OnSessionStarted(func(context.Context, *ServerSession, string) {})
-				s.OnProgress(func(context.Context, uint64, *uint64) {})
+				off := r.OnSessionStarted(func(context.Context, *ServerSession, string) { started.Add(1) })
+				s.OnProgress(func(context.Context, uint64, *uint64) { progressed.Add(1) })
 				r.started.Emit(s.values, r.logger, observerPanic, "session_started", s)
 				s.progress(s.values, 1, nil)
 				off()
@@ -194,4 +196,14 @@ func TestObserversUnderConcurrentRegistration(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	started.Store(0)
+	progressed.Store(0)
+	r.started.Emit(s.values, r.logger, observerPanic, "session_started", s)
+	s.progress(s.values, 1, nil)
+	if n := started.Load(); n != 0 {
+		t.Errorf("%d removed observers still run", n)
+	}
+	if n := progressed.Load(); n != 200 {
+		t.Errorf("%d progress observers ran, 200 are registered", n)
+	}
 }

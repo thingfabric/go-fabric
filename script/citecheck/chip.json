@@ -10,7 +10,7 @@
     },
     {
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1049,
+      "line": 1067,
       "citation": "StatusCode.cpp:41-62",
       "kind": "ambiguous",
       "candidates": 2
@@ -63,13 +63,13 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 354,
+      "line": 353,
       "citation": "test_env.yaml",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 681,
+      "line": 641,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
@@ -1099,7 +1099,7 @@
     {
       "file": "im/invoke.go",
       "tree": "connectedhomeip",
-      "line": 551,
+      "line": 554,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1220,7 +1220,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1424,
+      "line": 1434,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1231,7 +1231,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1424,
+      "line": 1434,
       "citation": "webrtc-provider-manager.cpp:605-609",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1242,7 +1242,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1483,
+      "line": 1493,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1253,7 +1253,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1495,
+      "line": 1505,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1374,7 +1374,7 @@
     {
       "file": "node/tls.go",
       "tree": "connectedhomeip",
-      "line": 25,
+      "line": 26,
       "citation": "examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp:261",
       "resolved": "examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

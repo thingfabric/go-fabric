@@ -103,7 +103,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (64)"]
+  L8["support (65)"]
   L7["facade (3)"]
   L6["roles (24)"]
   L5["endpoints (6)"]
@@ -132,7 +132,7 @@ flowchart TD
   L6 -->|266| L3
   L6 -->|39| L2
   L6 -->|20| L1
-  L6 -->|70| L0
+  L6 -->|71| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -150,7 +150,7 @@ flowchart TD
 
 ### support
 
-64 packages.
+65 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -193,6 +193,7 @@ flowchart TD
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
 | `script/errprefix` | Package errprefix guards the error-text convention of ADR 0026 P11: an error built with errors.New or fmt.Errorf from a string literal starts with "&lt;prefix&gt;:" where prefix is the name of the package the file belongs to (or of its directory), so a message read in a log names the layer it came from. |
 | `script/fabricscopecheck` | Package fabricscopecheck guards two rules of fabric-scoped data: the removal of a fabric's state, and its scoping on a read. |
+| `script/fixtures` | Command fixtures takes the fixtures a CI run rewrote into the working tree (\`make chiptool-fixtures-apply\`). |
 | `script/headercheck` | Package main keeps the copyright line of the module's files: the module's own, followed by the projects the file has portions of (matter.js, connectedhomeip, matterjs-server). |
 | `script/headercheck/fileheader` | Package fileheader states the two lines every source file of the module opens with, and decides from what a file says which copyright line it carries: the module's own, or the module's own followed by the projects the file has portions of. |
 | `script/headercheck/structure` | Package structure measures how much of the structure of a source file a Go file has: which of its functions it holds. |

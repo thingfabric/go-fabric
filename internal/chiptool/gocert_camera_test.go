@@ -61,7 +61,7 @@ import (
 func init() { registerGoCert(caseCameraGo) }
 
 // cameraGoOrigin is the case's golden source.
-const cameraGoOrigin = "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 6170af84, the SDP over TCP (gocert_camera_test.go)"
+const cameraGoOrigin = "the camera acceptance of issue 410: one WebRTC session against chip-camera-app at 043d5633, the SDP over TCP (gocert_camera_test.go)"
 
 // The camera-app's commissioning identity, the leg's own.
 const (

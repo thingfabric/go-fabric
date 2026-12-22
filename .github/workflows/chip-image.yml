@@ -1,14 +1,22 @@
 # go-fabric's certification harness image (internal/chiptool/image): the
 # pinned matter.js CHIP image (the Makefile's CHIP_BASE_IMAGE) with chip's
-# jf-admin-app, jf-control-app and Push AV server added, and BLE + Wi-Fi
-# builds of chip-tool and the all-clusters app (chip-tool-ble,
-# all-clusters-app-ble) with bluezoo for the BLE-Wi-Fi leg, built from the
+# Joint Fabric, fabric-synchronization and all-devices apps, the Push AV
+# server, BLE + Wi-Fi builds of chip-tool and the all-clusters app
+# (chip-tool-ble, all-clusters-app-ble) with bluezoo for the BLE-Wi-Fi leg,
+# two more Python controllers and the NFC packages, built from the
 # Makefile's CHIP_TEST_IMAGE_COMMIT and pushed as
 # ghcr.io/thingfabric/go-fabric-chip:<that commit>.
 #
 # Manual only. After a run the digest the run's summary prints goes into
 # the Makefile's CHIP_TEST_IMAGE (phase 34): the suite then runs in this
-# image, which carries everything matter.js's does.
+# image, which carries everything matter.js's does. The push moves the tag;
+# the image the Makefile names until then stays reachable by its digest.
+#
+# One job per part and one that assembles them. A part is a stage out-<part>
+# of the Dockerfile, uploaded as an OCI layout; the assembling job names each
+# by its digest as the build context that takes the stage's place. So a part
+# that fails is built again alone ("Re-run failed jobs"), and only the
+# assembling job may write packages.
 name: chip-image
 
 on:
@@ -16,40 +24,122 @@ on:
 
 permissions: {}
 
+env:
+  IMAGE: ghcr.io/thingfabric/go-fabric-chip
+
 jobs:
-  build:
-    name: build and push the harness image
+  pins:
+    name: read the pins
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write # push the harness image to ghcr.io
-    # Four CHIP builds since wave 28c; 360 is a hosted runner's limit.
-    timeout-minutes: 360
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.pins.outputs.commit }}
+      base: ${{ steps.pins.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The CHIP source, its bootstrap and four app builds need more than
-      # the runner's free disk: drop the toolchains this job does not use.
-      - name: free disk
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
-      - name: build and push
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
+      - id: pins
         run: |
           set -euo pipefail
           commit=$(sed -n 's/^CHIP_TEST_IMAGE_COMMIT[[:space:]]*?=[[:space:]]*//p' Makefile)
           base=$(sed -n 's/^CHIP_BASE_IMAGE[[:space:]]*?=[[:space:]]*//p' Makefile)
           case "$base" in ghcr.io/matter-js/chip@*) ;; *) echo "::error::CHIP_BASE_IMAGE ($base) is not matter.js's image pinned by digest"; exit 1 ;; esac
-          tag="ghcr.io/thingfabric/go-fabric-chip:$commit"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::CHIP_TEST_IMAGE_COMMIT ($commit) is no full commit hash"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+  part:
+    name: build ${{ matrix.part }}
+    needs: pins
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    # The whole image took 63 minutes in one job with four apps and two
+    # controllers (run 50719777689): the longest part stays far below this.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Dockerfile's out-<part> stages, all of them
+        # (TestChipImageWorkflowBuildsEveryPart).
+        part: [jf, fabricsync, alldevices, bleapps, pyble, pywebrtc]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The CHIP source, its bootstrap and an app build need more than the
+      # runner's free disk may hold: drop the toolchains this job does not use.
+      - name: free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: build
+        env:
+          PART: ${{ matrix.part }}
+          COMMIT: ${{ needs.pins.outputs.commit }}
+        run: |
+          set -euo pipefail
+          docker buildx create --use --name chip
+          # A plain manifest: the attestation belongs to the assembled image.
+          docker buildx build --platform linux/amd64 --target "out-$PART" \
+            --build-arg CHIP_COMMIT="$COMMIT" --provenance=false \
+            --output "type=oci,tar=false,dest=$RUNNER_TEMP/part" internal/chiptool/image
+          df -h /
+      - name: upload the part
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chip-image-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/part
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+
+  build:
+    name: build and push the harness image
+    needs: [pins, part]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # push the harness image to ghcr.io
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: download the parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: chip-image-part-*
+          path: ${{ runner.temp }}/parts
+      - name: build and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          COMMIT: ${{ needs.pins.outputs.commit }}
+          BASE: ${{ needs.pins.outputs.base }}
+        run: |
+          set -euo pipefail
+          tag="$IMAGE:$COMMIT"
+          contexts=()
+          parts=""
+          for dir in "$RUNNER_TEMP"/parts/chip-image-part-*; do
+            part=${dir##*/chip-image-part-}
+            digest=$(jq -er '.manifests | if length == 1 then .[0].digest else error("not one manifest") end' "$dir/index.json")
+            contexts+=(--build-context "out-$part=oci-layout://$dir@$digest")
+            parts+="- \`$part\` \`$digest\`"$'\n'
+          done
+          # The parts the Dockerfile has: one that is not here would be built
+          # by this job instead, unnoticed until the time limit.
+          want=$(grep -c '^FROM scratch AS out-' internal/chiptool/image/Dockerfile)
+          [ "${#contexts[@]}" -eq $((2 * want)) ] || { echo "::error::$((${#contexts[@]} / 2)) parts, the Dockerfile has $want"; exit 1; }
           echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker buildx create --use --name chip
           docker buildx build --platform linux/amd64 --push \
-            --build-arg CHIP_TEST_IMAGE="$base" --build-arg CHIP_COMMIT="$commit" \
-            -t "$tag" internal/chiptool/image
+            --build-arg CHIP_TEST_IMAGE="$BASE" --build-arg CHIP_COMMIT="$COMMIT" \
+            "${contexts[@]}" -t "$tag" internal/chiptool/image
           digest=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}' | tr -d '"')
           {
             echo "### go-fabric CHIP harness image"
@@ -57,6 +147,10 @@ jobs:
             echo "Pushed \`$tag\`. Pin it in the Makefile:"
             echo
             echo '```'
-            echo "CHIP_TEST_IMAGE        ?= ghcr.io/thingfabric/go-fabric-chip@$digest"
+            echo "CHIP_TEST_IMAGE        ?= $IMAGE@$digest"
             echo '```'
+            echo
+            echo "Its parts:"
+            echo
+            echo "$parts"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -14,6 +14,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/inflight"
 )
 
 // writeRecord is the verdict of one write message, read from the
@@ -490,6 +491,8 @@ func (t *writeHoldTable) noteAttributeData(phase uint64, results []im.WriteResul
 type phasedWriter struct {
 	*endpointpkg.TopologyDispatcher
 	holds *writeHoldTable
+	// work counts each write (internal/inflight AttributeWrite).
+	work *inflight.Group
 }
 
 // A phased writer is the dispatcher it wraps, every capability included.
@@ -501,6 +504,8 @@ var (
 )
 
 func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue) []im.WriteResult {
+	w.work.Enter(inflight.AttributeWrite)
+	defer w.work.Leave(inflight.AttributeWrite)
 	phase := w.holds.beginAttributeData(path)
 	results := w.TopologyDispatcher.Write(ctx, subject, path, value)
 	w.holds.noteAttributeData(phase, results)
@@ -508,6 +513,8 @@ func (w phasedWriter) Write(ctx context.Context, subject contract.Subject, path 
 }
 
 func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath, value im.AttributeValue, authorize im.WriteAuthorizer) []im.WriteResult {
+	w.work.Enter(inflight.AttributeWrite)
+	defer w.work.Leave(inflight.AttributeWrite)
 	phase := w.holds.beginAttributeData(path)
 	results := w.TopologyDispatcher.WriteAuthorized(ctx, subject, path, value, authorize)
 	w.holds.noteAttributeData(phase, results)
@@ -520,7 +527,7 @@ func (w phasedWriter) WriteAuthorized(ctx context.Context, subject contract.Subj
 // ([Bridge.holdWrite]).
 func (b *Bridge) applyWriteHeld(ctx context.Context, d im.Dispatcher, req im.WriteRequest) (out im.WriteOutcome) {
 	if td, ok := d.(*endpointpkg.TopologyDispatcher); ok {
-		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds()}
+		d = phasedWriter{TopologyDispatcher: td, holds: b.wiring.holds(), work: inflight.Of(b.clk())}
 	}
 	b.holdWrite(ctx, writeScopeOf(req), func() []im.WriteResult {
 		out = im.HandleWrite(ctx, d, contract.SubjectOf(ctx), req)

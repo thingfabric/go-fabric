@@ -298,10 +298,8 @@ func TestProvisionEndpointRules(t *testing.T) {
 	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 2); err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, owner decision: EndpointInUse
-	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointInUse) {
-		t.Fatalf("in use: %v", err)
-	}
+	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id}) // instance :352, Core §14.5.7.5
+	wantStatus(t, "in use", err, contract.StatusInvalidInState)
 	// An update keeps the id and the count, so the endpoint stays in use
 	// (instance :309-326 at 043d5633).
 	upd.EndpointId = spec.ValueOf(id)
@@ -311,9 +309,7 @@ func TestProvisionEndpointRules(t *testing.T) {
 		t.Fatalf("update %+v", e)
 	}
 	_, err = m.MatterInvoke(ctx, tcldef.CmdRemoveEndpoint, tcldef.RemoveEndpointRequest{EndpointId: id})
-	if code, ok := clusterCode(err); !ok || code != uint8(tcldef.StatusCodeEndpointInUse) {
-		t.Fatalf("in use after the update: %v", err)
-	}
+	wantStatus(t, "in use after the update", err, contract.StatusInvalidInState)
 	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, -5); err != nil { // instance :426
 		t.Fatal(err)
 	}
@@ -365,6 +361,9 @@ func TestPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := provisionEndpoint(t, m, provisionRequest(caid))
+	if err := m.MutateEndpointReferenceCount(context.Background(), datatype.FabricIndex(testFabric), id, 3); err != nil {
+		t.Fatal(err)
+	}
 	c2, err := tls.NewCertificateManagement(context.Background(), ccfg)
 	if err != nil {
 		t.Fatal(err)
@@ -379,8 +378,8 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok {
-		t.Fatal("the endpoint was not restored")
+	if e, ok := m2.ProvisionedEndpoint(datatype.FabricIndex(testFabric), id); !ok || e.ReferenceCount != 0 {
+		t.Fatalf("the restored endpoint %+v, %v: want it, counted by nobody yet", e, ok)
 	}
 	// A failed save keeps the table as it was and answers FAILURE.
 	st.failSet = true
