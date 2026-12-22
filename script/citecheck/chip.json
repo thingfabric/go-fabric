@@ -1952,20 +1952,8 @@
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 68,
-      "citation": "src/a.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 69,
-      "citation": "src/a.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
       "line": 70,
-      "citation": "src/c.cpp",
+      "citation": "src/a.cpp",
       "kind": "file not found"
     },
     {
@@ -1977,90 +1965,102 @@
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
       "line": 72,
-      "citation": "src/gone.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 80,
-      "citation": "src/a.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 80,
-      "citation": "src/a.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 80,
-      "citation": "src/b.cpp",
-      "kind": "file not found"
-    },
-    {
-      "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 80,
       "citation": "src/c.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 80,
+      "line": 73,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 74,
       "citation": "src/gone.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 123,
+      "line": 87,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 87,
+      "citation": "src/a.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 87,
+      "citation": "src/b.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 87,
+      "citation": "src/c.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 87,
+      "citation": "src/gone.cpp",
+      "kind": "file not found"
+    },
+    {
+      "file": "script/headercheck/fileheader/fileheader_test.go",
+      "line": 130,
       "citation": "a.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 123,
+      "line": 130,
       "citation": "b.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 123,
+      "line": 130,
       "citation": "c.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 126,
+      "line": 134,
       "citation": "a.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 126,
+      "line": 134,
       "citation": "b.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 126,
+      "line": 134,
       "citation": "gone.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/fileheader/fileheader_test.go",
-      "line": 127,
+      "line": 135,
       "citation": "gone.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/headercheck_test.go",
-      "line": 253,
+      "line": 256,
       "citation": "tsrc/gone.cpp",
       "kind": "file not found"
     },
     {
       "file": "script/headercheck/headercheck_test.go",
-      "line": 254,
+      "line": 257,
       "citation": "src/gone.cpp",
       "kind": "file not found"
     },
