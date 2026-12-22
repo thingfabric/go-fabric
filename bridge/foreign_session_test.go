@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 const (
@@ -51,6 +52,8 @@ type stackMessage struct {
 	opcode   uint8
 	payload  []byte
 	exchange datatype.ExchangeID
+	// meanwhile, on a message to send, runs before it goes out.
+	meanwhile func()
 }
 
 // fakeForeignSession is a session of another stack. Its peer answers
@@ -130,6 +133,11 @@ type fakeForeignExchange struct {
 	s  *fakeForeignSession
 	id datatype.ExchangeID
 	n  int // the report sent last
+	// follow, when set, is the peer's next message once an answer of the
+	// node reached it; ok false sends none.
+	follow func() (opcode uint8, payload []byte, ok bool)
+	// chunked: the message sent last is one the peer answers with a status.
+	chunked bool
 }
 
 func (x *fakeForeignExchange) ID() datatype.ExchangeID { return x.id }
@@ -153,6 +161,7 @@ func (x *fakeForeignExchange) Send(ctx context.Context, opcode uint8, payload []
 		x.n = x.s.reports
 		x.s.reports++
 	}
+	x.chunked = opcode == im.OpcodeReportData || opcode == im.OpcodeInvokeResponse
 	x.s.got = append(x.s.got, stackMessage{opcode: opcode, payload: slices.Clone(payload), exchange: x.id})
 	return nil
 }
@@ -164,8 +173,13 @@ func (x *fakeForeignExchange) Receive(ctx context.Context, timeout time.Duration
 	if closed {
 		return 0, nil, errFakeSessionClosed
 	}
-	status, answered := contract.StatusSuccess, true
-	if answer != nil {
+	status, answered := contract.StatusSuccess, x.chunked
+	if !x.chunked && x.follow != nil {
+		if opcode, payload, ok := x.follow(); ok {
+			return opcode, payload, nil
+		}
+	}
+	if x.chunked && answer != nil {
 		status, answered = answer(x.n)
 	}
 	if answered {
@@ -201,6 +215,8 @@ type stackRig struct {
 	peer   *channel.Session
 	other  *fakeForeignSession
 	remove func()
+	// exchanges counts the exchanges the peer opened.
+	exchanges int
 }
 
 // newStackRig serves an OnOff server and an AccessControl server on the
@@ -255,8 +271,8 @@ func (wideServer) MatterRead(_ context.Context, id datatype.AttributeID) (any, b
 	return strings.Repeat("x", 400), id < 6
 }
 
-func (wideServer) MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error) {
-	return nil, errors.New("test: not writable")
+func (wideServer) MatterWrite(_ context.Context, id datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
+	return []datatype.AttributeID{id}, nil
 }
 
 func (wideServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
@@ -287,22 +303,45 @@ func (r *stackRig) subscribe(t *testing.T, onOther bool, payload []byte) []stack
 // request is [stackRig.subscribe] for a request with opcode.
 func (r *stackRig) request(t *testing.T, onOther bool, opcode uint8, payload []byte) []stackMessage {
 	t.Helper()
+	return r.converse(t, onOther, stackMessage{opcode: opcode, payload: payload})
+}
+
+// converse sends msgs one after the other on one exchange, each once the
+// one before was served; a message's meanwhile runs before it is sent.
+func (r *stackRig) converse(t *testing.T, onOther bool, msgs ...stackMessage) []stackMessage {
+	t.Helper()
+	r.exchanges++
 	if onOther {
 		before := len(r.other.messages())
-		x, err := r.other.Initiate()
-		if err != nil {
-			t.Fatal(err)
+		x := &fakeForeignExchange{s: r.other, id: datatype.ExchangeID(0x100 + r.exchanges)}
+		r.other.set(func(s *fakeForeignSession) { s.open++ })
+		next := 1
+		x.follow = func() (opcode uint8, payload []byte, ok bool) {
+			if next == len(msgs) {
+				return 0, nil, false
+			}
+			m := msgs[next]
+			next++
+			if m.meanwhile != nil {
+				m.meanwhile()
+			}
+			return m.opcode, m.payload, true
 		}
-		_ = r.b.ServeRequest(t.Context(), stackOtherID, x, opcode, payload)
+		_ = r.b.ServeRequest(t.Context(), stackOtherID, x, msgs[0].opcode, msgs[0].payload)
 		x.Close()
 		return r.other.messages()[before:]
 	}
 	hdr := &message.Header{SessionID: stackOwnID, MessageCounter: 201}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: 77, Initiator: true}
 	done := make(chan struct{})
+	exchangeID := datatype.ExchangeID(0x100 + r.exchanges) //nolint:gosec // a test's few exchanges
 	go func() {
 		defer close(done)
-		_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, proto, payload)
+		for _, m := range msgs {
+			if m.meanwhile != nil {
+				m.meanwhile()
+			}
+			_ = r.b.handleIMOpcode(t.Context(), r.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
+		}
 	}()
 	var got []stackMessage
 	for {
@@ -1173,4 +1212,200 @@ func TestReadOnEitherStack(t *testing.T) {
 			})
 		})
 	}
+}
+
+// writePayload is a WriteRequest of one value to attribute of the wide
+// server.
+func writePayload(t *testing.T, attribute datatype.AttributeID, edit func(*im.WriteRequest)) []byte {
+	t.Helper()
+	req := im.WriteRequest{Writes: []im.AttributeWrite{{Path: stackPath(wideCluster, attribute), Value: im.AttributeValue{Value: "v"}}}}
+	if edit != nil {
+		edit(&req)
+	}
+	enc := tlv.NewEncoder()
+	req.MarshalTLV(enc, defaultAttributeValueWriter)
+	body, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// writeAnswer is the one status of the WriteResponse m, or of the
+// StatusResponse that refused the request whole.
+func writeAnswer(t *testing.T, m stackMessage) contract.Status {
+	t.Helper()
+	if m.opcode == im.OpcodeStatusResponse {
+		return refusal(t, []stackMessage{m})
+	}
+	resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(m.payload))
+	if err != nil || len(resp.Responses) != 1 {
+		t.Fatalf("%+v, %v; want a WriteResponse of one status", resp, err)
+	}
+	return resp.Responses[0].Status.Status
+}
+
+// newWriteRig is newStackRig with the peer allowed to write.
+func newWriteRig(t *testing.T) *stackRig {
+	t.Helper()
+	r := newStackRig(t, subscription.Config{})
+	e := stackView()
+	e.Privilege = datatype.PrivilegeAdminister
+	r.acl.set(e)
+	return r
+}
+
+func more(req *im.WriteRequest) { req.MoreChunkedMessages = true }
+
+// TestWriteHoldAcrossStacks: an attribute a chunked write holds on one stack
+// is BUSY to a write on the other until the last chunk, and free after.
+func TestWriteHoldAcrossStacks(t *testing.T) {
+	t.Parallel()
+	for _, onOther := range []bool{false, true} {
+		t.Run(map[bool]string{false: "held on the bridge", true: "held on the other stack"}[onOther], func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				r := newWriteRig(t)
+				var during contract.Status
+				got := r.converse(t, onOther,
+					stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)},
+					stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, nil), meanwhile: func() {
+						during = r.oneWrite(t, !onOther, 0)
+					}})
+				if during != contract.StatusBusy {
+					t.Errorf("a write on the other stack was answered %s under the hold, want BUSY", during)
+				}
+				var own []contract.Status
+				for _, m := range got {
+					if m.opcode == im.OpcodeWriteResponse {
+						own = append(own, writeAnswer(t, m))
+					}
+				}
+				if after := r.oneWrite(t, !onOther, 0); after != contract.StatusSuccess {
+					t.Errorf("a write after the last chunk was answered %s", after)
+				}
+				if len(own) != 2 || own[0] != contract.StatusSuccess || own[1] != contract.StatusSuccess {
+					t.Errorf("the chunks were answered %v, want Success twice", own)
+				}
+			})
+		})
+	}
+}
+
+// oneWrite is the status of a write of attribute by the peer beside whatever
+// else runs: on a second session of the other stack, or on the bridge's
+// session with the answer recorded instead of read off the peer's socket,
+// which another conversation reads.
+func (r *stackRig) oneWrite(t *testing.T, onOther bool, attribute datatype.AttributeID) contract.Status {
+	t.Helper()
+	s := newFakeForeignSession(31, 1, stackPeer)
+	if !onOther {
+		hdr := &message.Header{SessionID: stackOwnID}
+		x := &fakeForeignExchange{s: s, id: 0x700}
+		route := (&foreignRoute{session: s}).over(t.Context(), x, false)
+		_ = r.b.handleIMOpcode(t.Context(), route, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: 0x700, Initiator: true}, writePayload(t, attribute, nil))
+	} else {
+		remove, err := r.b.AddForeignSession(s)
+		if err != nil {
+			t.Error(err)
+			return contract.StatusFailure
+		}
+		defer remove()
+		_ = r.b.ServeRequest(t.Context(), 31, &fakeForeignExchange{s: s, id: 0x700}, im.OpcodeWriteRequest, writePayload(t, attribute, nil))
+	}
+	got := s.messages()
+	if len(got) != 1 {
+		t.Errorf("%d answers to one write", len(got))
+		return contract.StatusFailure
+	}
+	return writeAnswer(t, got[0])
+}
+
+// TestWriteRefusalsOnEitherStack: what the bridge refuses of a write, it
+// refuses on both stacks, and a suppressed request is answered with nothing.
+func TestWriteRefusalsOnEitherStack(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		msgs func(t *testing.T) []stackMessage
+		want []contract.Status
+	}{
+		{"a Timed flag without a window", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.TimedRequest = true })}}
+		}, []contract.Status{contract.StatusTimedRequestMismatch}},
+		{"suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse = true })}}
+		}, nil},
+		{"chunked and suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse, r.MoreChunkedMessages = true, true })}}
+		}, nil},
+		{"a later chunk suppressed", func(t *testing.T) []stackMessage {
+			t.Helper()
+			return []stackMessage{
+				{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)},
+				{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, func(r *im.WriteRequest) { r.SuppressResponse = true })},
+			}
+		}, []contract.Status{contract.StatusSuccess}},
+		{"a request that does not decode", func(*testing.T) []stackMessage {
+			return []stackMessage{{opcode: im.OpcodeWriteRequest, payload: []byte{0x15, 0x24}}}
+		}, []contract.Status{contract.StatusFailure}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			for _, onOther := range []bool{false, true} {
+				inBubble(t, func(t *testing.T) {
+					r := newWriteRig(t)
+					var got []contract.Status
+					for _, m := range r.converse(t, onOther, tc.msgs(t)...) {
+						got = append(got, writeAnswer(t, m))
+					}
+					if !slices.Equal(got, tc.want) {
+						t.Errorf("on the other stack %v: answered %v, want %v", onOther, got, tc.want)
+					}
+					if s := r.oneWrite(t, onOther, 0); s != contract.StatusSuccess {
+						t.Errorf("on the other stack %v: a hold was left: the next write is %s", onOther, s)
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestAbandonedChunkedWriteOnTheOtherStack: a chunked write whose exchange
+// ends without its last chunk gives its hold back with the exchange.
+func TestAbandonedChunkedWriteOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		start := time.Now()
+		r.converse(t, true, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)})
+		if waited := time.Since(start); waited != writeTxTTL {
+			t.Errorf("the next chunk was waited for %s, want %s", waited, writeTxTTL)
+		}
+		if s := r.oneWrite(t, false, 0); s != contract.StatusSuccess {
+			t.Errorf("a write after the abandoned one: %s", s)
+		}
+	})
+}
+
+// TestChunkedWritesOpenOnTheOtherStack: a session of the other stack is held
+// to the same number of open chunked writes.
+func TestChunkedWritesOpenOnTheOtherStack(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newWriteRig(t)
+		for i := range maxChunkedWritesPerSession {
+			key := mrp.ExchangeKey{SessionID: stackOtherID, ExchangeID: datatype.ExchangeID(i)}
+			if r.b.chunkWriteTransaction(key, true) == nil {
+				t.Fatal("a chunked write within the bound was refused")
+			}
+		}
+		got := r.converse(t, true, stackMessage{opcode: im.OpcodeWriteRequest, payload: writePayload(t, 0, more)})
+		if len(got) != 1 || writeAnswer(t, got[0]) != contract.StatusBusy {
+			t.Fatalf("answered %+v, want BUSY", got)
+		}
+	})
 }

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // A node keeps its sessions in two stacks: the bridge's, whose sessions the
@@ -158,12 +159,13 @@ func (r *foreignRoute) limits() chunkLimits {
 	return connChunkLimits(r.session.MaxPayload())
 }
 
-// reply sends the one message that ends a SubscribeRequest's exchange.
-func (r *foreignRoute) reply(opcode uint8, payload []byte) error {
+// reply sends an answer on the request's exchange; last says that the peer
+// sends nothing more on it but the acknowledgement.
+func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 	if r.exchange == nil {
 		return fmt.Errorf("%w: no exchange", ErrReplySend)
 	}
-	if err := r.exchange.send(opcode, payload, ForeignSendOptions{Last: true}); err != nil {
+	if err := r.exchange.send(opcode, payload, ForeignSendOptions{Last: last}); err != nil {
 		return fmt.Errorf("%w: %w", ErrReplySend, err)
 	}
 	return nil
@@ -238,7 +240,8 @@ func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool 
 
 // ServeRequest serves a request a peer sent on a session of another stack
 // ([Bridge.AddForeignSession]): opcode and payload are its message as it
-// arrived on x. It is the bridge's own path from the Interaction Model entry
+// arrived on x, and x brings the messages that follow in the interaction,
+// the chunks of a write. It is the bridge's own path from the Interaction Model entry
 // on — the decode, the order of the refusals, the bounds, the access checks,
 // the reports — with the session's own subject; every answer goes out on x.
 // It returns once the interaction is over; the caller closes x, which sends
@@ -262,7 +265,33 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 		ExchangeID: x.ID(),
 		ProtocolID: im.InteractionModelProtocolID,
 	}
-	return b.handleIMOpcode(ctx, r.over(ctx, x, false), hdr, proto, payload)
+	route := r.over(ctx, x, false)
+	key := mrp.ExchangeKey{SessionID: sessionID, ExchangeID: proto.ExchangeID, Initiator: !proto.Initiator}
+	// The exchange ends with the call, and so does what the interaction
+	// left open on it: on a session of the bridge the exchange's end is not
+	// told, and a sweep collects it.
+	defer b.endForeignExchange(key)
+	for {
+		if err := b.handleIMOpcode(ctx, route, hdr, proto, payload); err != nil || !b.expectsMore(key) {
+			return err
+		}
+		var err error
+		if proto.Opcode, payload, err = x.Receive(ctx, writeTxTTL, nil); err != nil {
+			return fmt.Errorf("bridge: foreign session: the interaction's next message: %w", err)
+		}
+	}
+}
+
+// expectsMore reports whether the interaction on key's exchange has a
+// message to come: a chunked write whose last chunk announced more.
+func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool { return b.writeContinues(key) }
+
+// endForeignExchange gives back what an interaction left open on key's
+// exchange: the holds of a chunked write that got no last chunk.
+func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
+	if _, open := b.routing.writeTxs.Load(key); open {
+		b.endWriteInteraction(key)
+	}
 }
 
 // describeForeign is the descriptor of the session of another stack under

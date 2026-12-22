@@ -160,7 +160,7 @@ func (s *Server) serves(opcode uint8) bool {
 // handsOver reports whether the role's own server ([ServerConfig].Serve)
 // serves a request with opcode.
 func (s *Server) handsOver(opcode uint8) bool {
-	return s.cfg.Serve != nil && (opcode == im.OpcodeSubscribeRequest || opcode == im.OpcodeReadRequest)
+	return s.cfg.Serve != nil && (opcode == im.OpcodeSubscribeRequest || opcode == im.OpcodeReadRequest || opcode == im.OpcodeWriteRequest)
 }
 
 // HandleExchange handles an IM exchange a peer opened with first. A first

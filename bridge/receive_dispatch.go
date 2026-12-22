@@ -1575,13 +1575,7 @@ func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, mor
 	if !more {
 		return
 	}
-	b.mu.RLock()
-	lookup := b.sessions
-	b.mu.RUnlock()
-	if lookup == nil {
-		return
-	}
-	if _, live := lookup.Lookup(key.SessionID); !live {
+	if !b.sessionLive(key.SessionID) {
 		b.routing.dropSessionWriteTxs(key.SessionID)
 	}
 }
