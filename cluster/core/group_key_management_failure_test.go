@@ -53,6 +53,10 @@ type brokenGroupStore struct {
 	sets []mstore.GroupKeySet
 }
 
+func (*brokenGroupStore) ListFabrics(context.Context) ([]mstore.FabricRecord, error) {
+	return []mstore.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 func (s *brokenGroupStore) UpsertGroupKeySet(context.Context, mstore.GroupKeySet) error {
 	if s.failUpsert {
 		return errStoreDown

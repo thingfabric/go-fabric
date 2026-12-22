@@ -123,7 +123,9 @@ type groupTableLister interface {
 }
 
 // GroupStoreFacade is the subset of [store.Store] this cluster uses.
+// ListFabrics is what an unfiltered read of a fabric-scoped list covers.
 type GroupStoreFacade interface {
+	FabricSource
 	UpsertGroupKeySet(ctx context.Context, rec store.GroupKeySet) error
 	GetGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) (store.GroupKeySet, error)
 	ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeySet, error)
@@ -136,23 +138,30 @@ type GroupStoreFacade interface {
 	ListGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.GroupKeyMapping, error)
 }
 
-// Cluster ID + revision per Matter §11.2.10.
+// The cluster's elements, from the generated definition.
 const (
-	groupKeyMgmtClusterID       datatype.ClusterID = 0x003F
-	groupKeyMgmtClusterRevision uint16             = 4 // matter.js HEAD group-key-management.element.ts:20 default=4 (Matter 1.6.1)
+	groupKeyMgmtClusterID = gkmdef.ClusterID
 
-	groupKeyMgmtAttrGroupKeyMap           datatype.AttributeID = 0x0000
-	groupKeyMgmtAttrGroupTable            datatype.AttributeID = 0x0001
-	groupKeyMgmtAttrMaxGroupsPerFabric    datatype.AttributeID = 0x0002
-	groupKeyMgmtAttrMaxGroupKeysPerFabric datatype.AttributeID = 0x0003
+	groupKeyMgmtAttrGroupKeyMap           = gkmdef.AttrGroupKeyMap
+	groupKeyMgmtAttrGroupTable            = gkmdef.AttrGroupTable
+	groupKeyMgmtAttrMaxGroupsPerFabric    = gkmdef.AttrMaxGroupsPerFabric
+	groupKeyMgmtAttrMaxGroupKeysPerFabric = gkmdef.AttrMaxGroupKeysPerFabric
 
-	groupKeyMgmtCmdKeySetWrite              datatype.CommandID = 0x00
-	groupKeyMgmtCmdKeySetRead               datatype.CommandID = 0x01
-	groupKeyMgmtCmdKeySetReadResponse       datatype.CommandID = 0x02
-	groupKeyMgmtCmdKeySetRemove             datatype.CommandID = 0x03
-	groupKeyMgmtCmdKeySetReadAllIndices     datatype.CommandID = 0x04
-	groupKeyMgmtCmdKeySetReadAllIndicesResp datatype.CommandID = 0x05
+	groupKeyMgmtCmdKeySetWrite          = gkmdef.CmdKeySetWrite
+	groupKeyMgmtCmdKeySetRead           = gkmdef.CmdKeySetRead
+	groupKeyMgmtCmdKeySetRemove         = gkmdef.CmdKeySetRemove
+	groupKeyMgmtCmdKeySetReadAllIndices = gkmdef.CmdKeySetReadAllIndices
 )
+
+// groupKeyMgmtInst is the definition bound to what the server serves: no
+// feature, the mandatory elements.
+var groupKeyMgmtInst = mustInstance(gkmdef.Definition, specserver.Selection{})
+
+// groupKeyMgmtDescription is [GroupKeyManagement.MatterDescribe]'s value,
+// built once: the cluster serves the same elements on every node. A
+// GroupKeyMap change is reported where it is made: by its write, or through
+// OnAttributeChange.
+var groupKeyMgmtDescription = describeWithGlobals(groupKeyMgmtInst, groupKeyMgmtAttrGroupTable)
 
 // Errors.
 // errGroupKeyMgmtInvalidArg is returned for a payload of the wrong Go type
@@ -250,15 +259,11 @@ func NewGroupKeyManagement(cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) 
 }
 
 // loadHeld marks every fabric the store lists whose GroupKeyMap rows or
-// GroupTable entries are not empty (mapHeld, tableHeld). A store that
-// cannot list fabrics, or a list that fails, marks nothing: such a fabric
-// is marked at its next read, write or group table change.
+// GroupTable entries are not empty (mapHeld, tableHeld). A list that
+// fails marks nothing: such a fabric is marked at its next read, write or
+// group table change.
 func (g *GroupKeyManagement) loadHeld(ctx context.Context) {
-	lister, ok := g.store.(fabricLister)
-	if !ok {
-		return
-	}
-	recs, err := lister.ListFabrics(ctx)
+	recs, err := g.store.ListFabrics(ctx)
 	if err != nil {
 		return
 	}
@@ -783,50 +788,8 @@ func (g *GroupKeyManagement) matterReadWithCtx(ctx context.Context, attrID datat
 		v := g.maxGroupKeysPerFabric
 		g.mu.RUnlock()
 		return v, true
-	case spec.AttrFeatureMap:
-		return uint32(0), true
-	case spec.AttrClusterRevision:
-		return groupKeyMgmtClusterRevision, true
-	// Global attributes 0xFFF8–0xFFFB: mirrors matter.js ClusterServer
-	// auto-populated globalAttributes
-	// (packages/node/src/behavior/cluster/ClusterBehavior.ts) and chip
-	// endpoint_config.h cluster metadata tables.
-	case spec.AttrGeneratedCommandList:
-		// GKM generated commands: KeySetReadResponse (0x02),
-		// KeySetReadAllIndicesResp (0x05).
-		return []datatype.CommandID{
-			groupKeyMgmtCmdKeySetReadResponse,       // 0x02
-			groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
-		}, true
-	case spec.AttrAcceptedCommandList:
-		// GKM accepted commands per Matter §11.2.10.
-		return []datatype.CommandID{
-			groupKeyMgmtCmdKeySetWrite,          // 0x00
-			groupKeyMgmtCmdKeySetRead,           // 0x01
-			groupKeyMgmtCmdKeySetRemove,         // 0x03
-			groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
-		}, true
-	case spec.AttrAttributeList:
-		// Full attribute list per Matter §11.2.10 + global attrs.
-		return []datatype.AttributeID{
-			groupKeyMgmtAttrGroupKeyMap,           // 0x0000
-			groupKeyMgmtAttrGroupTable,            // 0x0001
-			groupKeyMgmtAttrMaxGroupsPerFabric,    // 0x0002
-			groupKeyMgmtAttrMaxGroupKeysPerFabric, // 0x0003
-			spec.AttrFeatureMap,                   // 0xFFFC
-			spec.AttrClusterRevision,              // 0xFFFD
-			spec.AttrGeneratedCommandList,         // 0xFFF8
-			spec.AttrAcceptedCommandList,          // 0xFFF9
-			spec.AttrAttributeList,                // 0xFFFB
-		}, true
 	}
-	return nil, false
-}
-
-// fabricLister is the optional store capability an unfiltered read of a
-// fabric-scoped list needs: every fabric's index. Every store.Port has it.
-type fabricLister interface {
-	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
+	return readGlobal(groupKeyMgmtInst, groupKeyMgmtDescription, attrID)
 }
 
 // readFabrics returns the fabrics whose entries a GroupKeyMap / GroupTable
@@ -859,30 +822,16 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 		}
 		return []datatype.FabricIndex{fabric}, nil
 	}
-	if lister, ok := g.store.(fabricLister); ok {
-		recs, err := lister.ListFabrics(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("core: GroupKeyManagement: list fabrics: %w", err)
-		}
-		out := make([]datatype.FabricIndex, 0, len(recs))
-		for i := range recs {
-			out = append(out, recs[i].FabricIndex)
-		}
-		slices.Sort(out)
-		return out, nil
+	recs, err := g.store.ListFabrics(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("core: GroupKeyManagement: list fabrics: %w", err)
 	}
-	if g.groups != nil {
-		idxs, err := g.groups.Fabrics(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("core: GroupKeyManagement: list fabrics: %w", err)
-		}
-		return idxs, nil
+	out := make([]datatype.FabricIndex, 0, len(recs))
+	for i := range recs {
+		out = append(out, recs[i].FabricIndex)
 	}
-	// A store that cannot enumerate fabrics leaves the accessing one.
-	if fabric == 0 {
-		return nil, nil
-	}
-	return []datatype.FabricIndex{fabric}, nil
+	slices.Sort(out)
+	return out, nil
 }
 
 // writeFabric is the fabric a GroupKeyMap write lands on: the accessing
@@ -1266,41 +1215,6 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // packages/model/src/standard/elements/group-key-management.element.ts:48,54,65,71.
 func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
 	return groupKeyMgmtDescription
-}
-
-// groupKeyMgmtDescription is [GroupKeyManagement.MatterDescribe]'s value, built once: the cluster serves the same elements on every node.
-var groupKeyMgmtDescription = contract.ClusterDescription{
-	ID:           groupKeyMgmtClusterID,
-	FilteredRead: true,
-	Attributes: []datatype.AttributeID{
-		groupKeyMgmtAttrGroupKeyMap,
-		groupKeyMgmtAttrGroupTable,
-		groupKeyMgmtAttrMaxGroupsPerFabric,
-		groupKeyMgmtAttrMaxGroupKeysPerFabric,
-		spec.AttrFeatureMap,
-		spec.AttrClusterRevision,
-		spec.AttrGeneratedCommandList,
-		spec.AttrAcceptedCommandList,
-		spec.AttrAttributeList,
-	},
-	AcceptedCommands: []datatype.CommandID{
-		groupKeyMgmtCmdKeySetWrite,          // 0x00
-		groupKeyMgmtCmdKeySetRead,           // 0x01
-		groupKeyMgmtCmdKeySetRemove,         // 0x03
-		groupKeyMgmtCmdKeySetReadAllIndices, // 0x04
-	},
-	GeneratedCommands: []datatype.CommandID{
-		groupKeyMgmtCmdKeySetReadResponse,       // 0x02
-		groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
-	},
-	Reportable:     []datatype.AttributeID{groupKeyMgmtAttrGroupTable},
-	WritePrivilege: map[datatype.AttributeID]datatype.Privilege{groupKeyMgmtAttrGroupKeyMap: datatype.PrivilegeManage},
-	InvokePrivilege: map[datatype.CommandID]datatype.Privilege{
-		groupKeyMgmtCmdKeySetWrite:          datatype.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetRead:           datatype.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetRemove:         datatype.PrivilegeAdminister,
-		groupKeyMgmtCmdKeySetReadAllIndices: datatype.PrivilegeAdminister,
-	},
 }
 
 // max64BitTime mirrors matter.js MAX_64BIT_TIME

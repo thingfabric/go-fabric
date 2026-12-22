@@ -522,6 +522,10 @@ type memGroupKeys struct {
 	maps []store.GroupKeyMapping
 }
 
+func (*memGroupKeys) ListFabrics(context.Context) ([]store.FabricRecord, error) {
+	return []store.FabricRecord{{FabricIndex: 1}}, nil
+}
+
 func (m *memGroupKeys) UpsertGroupKeySet(context.Context, store.GroupKeySet) error { return nil }
 func (m *memGroupKeys) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (store.GroupKeySet, error) {
 	return store.GroupKeySet{}, store.ErrGroupKeySetNotFound
