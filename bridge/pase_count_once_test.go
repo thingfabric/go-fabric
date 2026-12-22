@@ -35,7 +35,7 @@ func (h refusingPaseHandler) ProcessPake3(p []byte) (mrp.HandshakeReply, error) 
 // PASE server reports a pairing's failure once, after its run
 // (packages/protocol/src/session/pase/PaseServer.ts:98-120 at effbe2151);
 // connectedhomeip clears the session at the first error and counts there
-// (src/protocols/secure_channel/PASESession.cpp:994-1003 at 043d5633).
+// (src/protocols/secure_channel/PASESession.cpp:994-1002 at 043d5633).
 func TestAPairingCountsOnce(t *testing.T) {
 	t.Parallel()
 	peerFailed := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
