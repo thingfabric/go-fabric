@@ -209,9 +209,10 @@ func dclCrlIssue(t *testing.T, name string, o dclCrlIssueOptions) dclCrlIssued {
 	return dclCrlIssued{der: der, key: key, skid: skid, name: name, ids: ids}
 }
 
-// The signature algorithm identifiers: X962.EcdsaWithSHA256, ecdsa-with-SHA384
-// (DclCrlAuthenticationTest.ts:551 at effbe2151) and MlDsa.AlgorithmIdentifier
-// (MlDsa.ts:68-76). Its OIDs are the PARAMETERS table (MlDsa.ts:30-35).
+// The signature algorithm identifiers: ecdsa-with-SHA256, ecdsa-with-SHA384
+// (DclCrlAuthenticationTest.ts:551 at effbe2151) and ML-DSA-44
+// (AlgorithmIdentifier, MlDsa.ts:68-76, with the OIDs of PARAMETERS,
+// MlDsa.ts:30-35).
 var (
 	dclCrlECDSAWithSHA256 = dclCrlSeq(dclCrlOID("2a8648ce3d040302"))
 	dclCrlECDSAWithSHA384 = dclCrlSeq(dclCrlOID("2a8648ce3d040303"))

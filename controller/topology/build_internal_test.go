@@ -55,7 +55,8 @@ func be8(v uint64) []byte {
 }
 
 // neighbour is one NeighborTable entry (the test's neighbor,
-// NetworkTopologyServiceTest.ts:39-47 at 0bd06f22); rssi nil is null.
+// NetworkTopologyServiceTest.ts:39-47, matterjs-server at 0bd06f22); rssi nil
+// is null.
 func neighbour(ext uint64, rloc uint16, lqi uint8, rssi *int8, rxOn bool) threaddiagdef.NeighborTableStruct {
 	n := threaddiagdef.NeighborTableStruct{ExtAddress: ext, Rloc16: rloc, Lqi: lqi, RxOnWhenIdle: rxOn, LastRssi: spec.Nullable[int8]{Null: true}}
 	if rssi == nil {
@@ -66,8 +67,8 @@ func neighbour(ext uint64, rloc uint16, lqi uint8, rssi *int8, rxOn bool) thread
 	return n
 }
 
-// threadOpts is the test's ThreadNodeOpts (NetworkTopologyServiceTest.ts:49-57
-// at 0bd06f22).
+// threadOpts is the test's ThreadNodeOpts
+// (NetworkTopologyServiceTest.ts:49-57, matterjs-server at 0bd06f22).
 type threadOpts struct {
 	role        *threaddiagdef.RoutingRoleEnum
 	rloc16      *uint16
@@ -78,9 +79,9 @@ type threadOpts struct {
 	networkName *string
 }
 
-// mkThread is the test's mkThread (NetworkTopologyServiceTest.ts:59-70 at
-// 0bd06f22): the Thread feature and the extended PAN id always, the rest when
-// given.
+// mkThread is the test's mkThread (NetworkTopologyServiceTest.ts:59-70,
+// matterjs-server at 0bd06f22): the Thread feature and the extended PAN id
+// always, the rest when given.
 func mkThread(id uint64, o threadOpts) Image {
 	img := Image{NodeID: datatype.NodeID(id), Available: !o.offline, IsBridge: o.bridge, NetworkFeatures: netcommdef.FeatureThreadNetworkInterface}
 	td := &img.ThreadNetworkDiagnostics
@@ -92,9 +93,9 @@ func mkThread(id uint64, o threadOpts) Image {
 	return img
 }
 
-// mkWifi is the test's mkWifi (NetworkTopologyServiceTest.ts:72-87 at
-// 0bd06f22): SSID "MyWiFi" unless noSSID, the BSSID 11:22:33:44:55:66, the
-// RSSI given (nil is null).
+// mkWifi is the test's mkWifi (NetworkTopologyServiceTest.ts:72-87,
+// matterjs-server at 0bd06f22): SSID "MyWiFi" unless noSSID, the BSSID
+// 11:22:33:44:55:66, the RSSI given (nil is null).
 func mkWifi(id uint64, rssi *int8, noSSID bool) Image {
 	img := Image{NodeID: datatype.NodeID(id), Available: true, NetworkFeatures: netcommdef.FeatureWiFiNetworkInterface}
 	if !noSSID {
@@ -108,9 +109,9 @@ func mkWifi(id uint64, rssi *int8, noSSID bool) Image {
 func role(r threaddiagdef.RoutingRoleEnum) *threaddiagdef.RoutingRoleEnum { return &r }
 
 // fullMesh is the test's fullMeshHarness
-// (NetworkTopologyServiceTest.ts:215-233 at 0bd06f22): a leader and a router
-// that see each other (node 2 matched by RLOC16), the leader's border-router
-// neighbour, a Wi-Fi station.
+// (NetworkTopologyServiceTest.ts:215-233, matterjs-server at 0bd06f22): a
+// leader and a router that see each other (node 2 matched by RLOC16), the
+// leader's border-router neighbour, a Wi-Fi station.
 func fullMesh() []Image {
 	return []Image{
 		mkThread(1, threadOpts{role: role(threaddiagdef.RoutingRoleLeader), rloc16: ptr[uint16](1024), ext: node1Ext, neighbours: []threaddiagdef.NeighborTableStruct{

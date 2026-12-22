@@ -159,7 +159,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 			t.Fatalf("%d skipped", snap.Skipped())
 		}
 	})
-	// The CD signer entry is the NoVID PAA's DER, as matter.js's
+	// The CD signer entry is a PAA's DER, as matter.js's
 	// (DclCertificateServiceSeedTest.ts:214-219 at effbe2151).
 	t.Run("aborts paaRoots stream on malformed entry; cdSigners stream unaffected", func(t *testing.T) {
 		t.Parallel()

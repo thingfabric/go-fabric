@@ -180,17 +180,19 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 		refusal    string // "" accepts
 	}{
 		// SdpMid has a minimum of 1 and no maximum
-		// (WebRtcProviderArgumentsTest.ts:263-271 at 0bd06f2).
+		// (WebRtcProviderArgumentsTest.ts:263-271, matterjs-server at
+		// 0bd06f2).
 		{"refuses an sdpMid below its floor", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf(""))}, "iceCandidates[0].sdpMid must be at least 1 characters"},
 		// This module's: the refusal names the entry it holds.
 		{"names the entry the floor refuses", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf("0")), candidate("candidate:2", spec.ValueOf(""))}, "iceCandidates[1].sdpMid must be at least 1 characters"},
 		// The model limits a Candidate neither way, and neither does the
-		// controller (WebRtcProviderArgumentsTest.ts:273-281 at 0bd06f2).
+		// controller (WebRtcProviderArgumentsTest.ts:273-281, matterjs-server
+		// at 0bd06f2).
 		{"accepts an empty candidate", []wpdef.ICECandidateStruct{candidate("", spec.ValueOf("0"))}, ""},
 		// A null sdpMid is the struct's own (SdpMid: M, min 1, X — nullable).
 		{"accepts a null sdpMid", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.NullOf[string]())}, ""},
-		// The field's minimum (WebRtcProviderArgumentsTest.ts:318-324 at
-		// 0bd06f2).
+		// The field's minimum (WebRtcProviderArgumentsTest.ts:318-324,
+		// matterjs-server at 0bd06f2).
 		{"refuses the empty ice_candidates list the field's minimum forbids", nil, "iceCandidates takes 1 or more entries"},
 	}
 	for _, tc := range cases {
