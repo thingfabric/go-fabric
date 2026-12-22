@@ -8,9 +8,10 @@ import (
 	"time"
 )
 
-// Margins are the additive MRP retransmission margins of a network, by
-// traffic class: bulk transfer sustains many round trips over one path,
-// so it may need a margin different from normal messaging. Mirrors
+// Margins are what a network adds to the MRP backoff, one value for BDX and
+// one for every other protocol ([MarginFor]): a transfer's blocks are many
+// and follow each other, a slow medium can want more or less time for them.
+// Mirrors
 // matter.js MRP.Margins (packages/protocol/src/protocol/MRP.ts:12-19 at
 // effbe2151); a network profile precomputes them (client/peer
 // NetworkProfile.Margins).
@@ -39,8 +40,9 @@ type Pad struct {
 	// Additional joins the base interval, so the exponential backoff
 	// amplifies it: a network profile's margin.
 	Additional time.Duration
-	// Fixed is added to the final backoff after margin, exponent and
-	// jitter, so it is not amplified: an ICD sender's fast-polling grace.
+	// Fixed is added once, to the finished backoff: none of its factors
+	// applies to it. A sleeping sender puts its
+	// fast-polling interval here.
 	Fixed time.Duration
 }
 

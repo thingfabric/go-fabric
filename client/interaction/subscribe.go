@@ -41,8 +41,7 @@ var (
 	// registry (Config.Subscriptions).
 	ErrNoSubscriptions = errors.New("interaction: no subscription registry")
 	// ErrUncommissioned is a Subscribe to a peer without a peer address —
-	// matter.js "Subscription unavailable because peer is uncommissioned"
-	// (ClientInteraction.ts:991-994).
+	// refused by matter.js too (ClientInteraction.ts:1039-1042 at effbe2151).
 	ErrUncommissioned = errors.New("interaction: subscription unavailable because peer is uncommissioned")
 )
 
@@ -159,8 +158,9 @@ type SubscribeRequest struct {
 	// PeerFed, for a sustained subscription, registers fn for the start of
 	// a peer's ICD registration on the fabric, with the peer's node id —
 	// matter.js peerFed (SustainedSubscription.ts:600-605, FabricIcd
-	// peerFed); it returns the unsubscribe. A subscription running without
-	// a wakefulness races it, to recreate itself for the peer's mode.
+	// peerFed); it returns the unsubscribe. Only a subscription without a
+	// Wakefulness uses it: on the peer's registration it is made anew, for
+	// the operating mode the registration states.
 	PeerFed func(fn func(peerNodeID datatype.NodeID)) (unsubscribe func())
 }
 
@@ -173,23 +173,25 @@ func Interval(d time.Duration) *time.Duration { return &d }
 // effbe2151; review II, R2-P6-doc-2906):
 //
 //   - a request without paths is refused, more paths than the provider's
-//     subscribePathsSupported only logged (:1024-1037);
-//   - the peer must have a peer address (:1039-1042);
+//     subscribePathsSupported only logged (ClientInteraction.ts:1024-1037);
+//   - the peer must have a peer address (ClientInteraction.ts:1039-1042);
 //   - ReplaceSubscriptions closes our subscriptions with the peer first
-//     (:1044-1056);
+//     (ClientInteraction.ts:1044-1056);
 //   - the intervals default to 1 s and 60 min, the ceiling may not be below
-//     the floor (:1058-1069), and each is at most 65535 s
+//     the floor (ClientInteraction.ts:1058-1069), and each is at most 65535 s
 //     (Subscribe.ts:46-60);
-//   - the attempt (:1071-1146): the request with the intervals in seconds
-//     (:1090-1097), encoded to fit one message
+//   - the attempt (ClientInteraction.ts:1071-1146): the request with the
+//     intervals in seconds (ClientInteraction.ts:1090-1097), encoded to fit one message
 //     (InteractionMessenger.ts:1262-1269); the priming report's chunks read
 //     and acknowledged (ClientInteraction.ts:1099,
 //     InteractionMessenger.ts:1038-1075) and handed to Updated; the
 //     SubscribeResponse (ClientInteraction.ts:1102); an attempt that fails
-//     abandons the subscription, waiting for the peer's report unless the peer
-//     or the session ended the interaction (:1103-1114); the subscription
-//     registered by (peer, id), with the maximum peer response time for the
-//     subscription processing time (:1117-1131) — its liveness timeout the
+//     is abandoned ([Interaction.abandonSubscription]); where the failure
+//     leaves open whether the peer has the subscription, its report is
+//     awaited and refused (ClientInteraction.ts:1103-1114);
+//     the subscription registered by (peer, id), with the maximum peer
+//     response time for the subscription processing time
+//     (ClientInteraction.ts:1117-1131) — its liveness timeout the
 //     maximum interval plus twice that time
 //     (action/client/subscription/PeerSubscription.ts:43-45).
 //
@@ -209,8 +211,8 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 		return nil, fmt.Errorf("%w: when subscribing to attributes and events, at least one must be specified", ErrMalformedRequest)
 	}
 	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1028-1032
-	// at effbe2151 (subscribe): a sustained subscription re-establishes its
-	// session, so it cannot require an existing one.
+	// at effbe2151 (subscribe): the loop of a sustained subscription connects
+	// again after a loss, which RequireExistingSession forbids.
 	if req.Sustain && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: a sustained subscription re-establishes its session, so it cannot require an existing session", ErrMalformedRequest)
 	}
@@ -329,10 +331,10 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	if err != nil {
 		return nil, err
 	}
-	// A failed establishment is abandoned, not dropped: the request may
-	// have reached the peer, which may hold the subscription and send its
-	// report — unless the peer or the session ended it (ClientInteraction.ts:1100-1113
-	// at effbe2151).
+	// A failed establishment is abandoned, not dropped. For all we know the
+	// peer has the request, made a subscription of it and is about to report
+	// on it. Only an error it answered with, a peer out of reach or a closed
+	// session rules that out (ClientInteraction.ts:1103-1114 at effbe2151).
 	fail := func(err error) (*Subscription, error) {
 		awaitReport := !errors.Is(err, exchange.ErrTransient) && !errors.Is(err, exchange.ErrNetwork) &&
 			!errors.Is(err, exchange.ErrRetransmissionLimit) && !errors.Is(err, exchange.ErrSessionClosed) && !isStatusError(err)
@@ -426,12 +428,11 @@ func isStatusError(err error) bool {
 	return errors.As(err, &se)
 }
 
-// primesCompactly estimates whether a subscribe request like req primes
-// with little data: every attribute path names one attribute, or req
-// carried at least one DataVersionFilter and all of them were sent
-// (allFiltersSent); and it has no event paths or carries an event filter.
-// The estimate ignores attribute sizes and which clusters the filters
-// cover. Mirrors matter.js primesCompactly
+// primesCompactly guesses from req alone that its priming report is small.
+// For the attributes that takes concrete paths only, or DataVersionFilters
+// the request had room for (allFiltersSent); for the events, none asked for
+// or an EventFilter. Neither the size of a value counts nor whether a filter
+// is for a cluster of the paths. Mirrors matter.js primesCompactly
 // (packages/protocol/src/action/client/ClientInteraction.ts:82-99 at
 // effbe2151).
 func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {

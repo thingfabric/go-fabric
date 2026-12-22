@@ -16,11 +16,10 @@ import (
 // packages/protocol/src/protocol/errors.ts at effbe2151; a caller tests
 // them with errors.Is.
 var (
-	// ErrTransient is the class of every error after which the peer may
-	// still be present but cannot be reached right now — matter.js
-	// TransientPeerCommunicationError (PeerCommunicationError.ts:19).
+	// ErrTransient is the class of the failures a new attempt can get past:
 	// [PeerUnresponsiveError], [PeerMessageMissingError] and
-	// [StatusReportError] are transient.
+	// [StatusReportError] wrap it. matter.js's class is
+	// TransientPeerCommunicationError (PeerCommunicationError.ts:19).
 	ErrTransient = errors.New("exchange: transient peer communication error")
 
 	// ErrNetwork wraps a failure of the socket to send — matter.js

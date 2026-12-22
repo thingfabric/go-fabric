@@ -138,18 +138,19 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     AccessControl ACL or Extension (Write.ts:162-184);
 //   - a timed write first sends a TimedRequest on the same exchange and
 //     waits for its Success (ClientInteraction.ts:439-441; the timeout
-//     defaults to 10 s, :194);
+//     defaults to 10 s, ClientInteraction.ts:194);
 //   - the write goes in WriteRequest messages that each fit the session's
 //     payload and whose WriteResponse — every status at its largest —
 //     fits it too, each answered by its WriteResponse, the statuses
 //     concatenated (sendWriteCommand, InteractionMessenger.ts:1344-1407,
-//     #chunkWriteRequest :1443-1551; [chunkWrite]); a timed or suppressed
-//     write that does not fit one message, or a value that fits none, is
-//     an ErrRequestTooLarge before anything is sent;
+//     #chunkWriteRequest, InteractionMessenger.ts:1443-1551; [chunkWrite]). A
+//     timed or suppressed write has to go in one message; it is an
+//     ErrRequestTooLarge when it does not, as is a value too large for any,
+//     and nothing is sent then;
 //   - with SuppressResponse the send expects an acknowledgement only; a
 //     message in its place is tolerated unless it is a StatusResponse
 //     with an error (InteractionMessenger.ts:1567-1591 at effbe2151, the "Matter-SDK
-//     bug" of :1586), and the result is nil (ClientInteraction.ts:452-454);
+//     bug" of InteractionMessenger.ts:1586), and the result is nil (ClientInteraction.ts:452-454);
 //   - a versioned list write sends its ADDs without DataVersion once its
 //     REPLACE answered SUCCESS, and not at all when it answered anything
 //     else: each such ADD gets the REPLACE's status, without
@@ -158,7 +159,7 @@ var ErrMalformedRequest = errors.New("interaction: malformed request")
 //     the write and whose answer is ignored (sendWriteCommand,
 //     InteractionMessenger.ts:1344-1428 at effbe2151; [splitReplacedAdds]);
 //   - otherwise the WriteResponse's statuses are the result, an empty one
-//     an empty result (:455-457).
+//     an empty result (ClientInteraction.ts:455-457).
 //
 // With a tracer the write is a matter.im.write client span; its paths are
 // the caller's writes (concept v16 §E).
