@@ -366,7 +366,7 @@ header-check: ## fail when a file has comment text of a source it does not name,
 	$(GO) test -count=1 -run 'Headercheck' ./script/headercheck/
 
 .PHONY: header-report
-header-report: ## lower script/headercheck/overlap.json to the measured carried comment runs (a rise is refused); headercheckRunsRatchet follows in the same commit
+header-report: ## write script/headercheck/notices.tsv from the sources and lower overlap.json to the measured comment runs (a rise is refused); headercheckRunsRatchet follows in the same commit
 	$(GO) run ./script/headercheck -overlap -update -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
 
 # --- the real-commissioner guard ----------------------------------------

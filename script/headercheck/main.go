@@ -18,6 +18,10 @@
 //   - carried.tsv lists the files with portions of a source that do not
 //     say so, each with its source file.
 //
+// The notice is the one in the header of the source file named: notices.tsv
+// records them, chip.tsv the connectedhomeip files of each file with
+// portions of it.
+//
 // TestLicenseHeaderOnEveryGoFile holds every file to its line, offline.
 //
 // # Modes
@@ -31,7 +35,8 @@
 //
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
-// overlap.json; -overlap -update (`make header-report`) lowers the ratchet
+// overlap.json, and notices.tsv to the headers of the sources; -overlap
+// -update (`make header-report`) lowers the ratchet and writes the notices
 // (overlap.go, snapshot.go).
 //
 // Exit status: 0; 1 for a finding of -overlap or a failed run; 2 when a

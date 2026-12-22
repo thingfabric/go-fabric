@@ -26,7 +26,7 @@ type Row struct {
 // List is the committed list, sorted.
 type List struct {
 	Rows   []Row
-	byPath map[string]Sources
+	byPath map[string]origins
 }
 
 const listHead = "# path\tsource\tsource file"
@@ -35,7 +35,7 @@ const listHead = "# path\tsource\tsource file"
 // and the source file, separated by tabs; the rows are sorted and none is
 // there twice.
 func ParseList(text string) (*List, error) {
-	l := &List{byPath: map[string]Sources{}}
+	l := &List{byPath: map[string]origins{}}
 	for i, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -54,7 +54,7 @@ func ParseList(text string) (*List, error) {
 		}
 		l.Rows = append(l.Rows, r)
 		s := l.byPath[r.Path]
-		s[src] = true
+		s[src] = append(s[src], cols[2])
 		l.byPath[r.Path] = s
 	}
 	return l, nil
@@ -89,4 +89,4 @@ func (l *List) Without(rows []Row) string {
 	return b.String()
 }
 
-func (l *List) sources(name string) Sources { return l.byPath[name] }
+func (l *List) origins(name string) origins { return l.byPath[name] }

@@ -47,7 +47,24 @@ type Verdict struct {
 	Generated bool
 	// By are the sources each rule gives.
 	By [reasonCount]Sources
+	// named are the source files the rules name, by source: a path, a base
+	// name, a directory with a "/" at its end, or "" for none in particular.
+	named [SourceCount][]string
 }
+
+// add records that rule r gives source s, naming files.
+func (v *Verdict) add(r Reason, o origins) {
+	for s, files := range o {
+		if len(files) > 0 {
+			v.By[r][s] = true
+			v.named[s] = append(v.named[s], files...)
+		}
+	}
+}
+
+// origins are source files by source, "" for none in particular; a source
+// without an entry is not one.
+type origins [SourceCount][]string
 
 // Sources are all the sources of the verdict.
 func (v Verdict) Sources() Sources {
@@ -111,10 +128,11 @@ type Tree struct {
 	serverTests map[string]bool
 	carried     *List
 	chip        CHIPSources
+	notices     Notices
 	files       map[string]*file
 	// packages are the port statements of the package comments, by
 	// directory.
-	packages map[string]Sources
+	packages map[string]origins
 }
 
 type file struct {
@@ -142,6 +160,9 @@ func Read(root string, names []string) (*Tree, error) {
 	if t.chip, err = ReadCHIPSources(root); err != nil {
 		return nil, err
 	}
+	if t.notices, err = ReadNotices(root); err != nil {
+		return nil, err
+	}
 	for _, name := range names {
 		src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))) //nolint:gosec // G304: a file of the checkout
 		if err != nil {
@@ -153,7 +174,7 @@ func Read(root string, names []string) (*Tree, error) {
 }
 
 func newTree(root string, serverTests map[string]bool, carried *List) *Tree {
-	return &Tree{root: root, serverTests: serverTests, carried: carried, files: map[string]*file{}, packages: map[string]Sources{}}
+	return &Tree{root: root, serverTests: serverTests, carried: carried, files: map[string]*file{}, packages: map[string]origins{}}
 }
 
 func readServerTests(name string) (map[string]bool, error) {
@@ -194,9 +215,11 @@ func (t *Tree) add(name string, src []byte) {
 	}
 	for _, b := range f.blocks {
 		if b.PackageDoc {
-			s := t.packages[path.Dir(name)]
-			s.add(stated(b.Text))
-			t.packages[path.Dir(name)] = s
+			o := t.packages[path.Dir(name)]
+			for s, files := range stated(b.Text) {
+				o[s] = append(o[s], files...)
+			}
+			t.packages[path.Dir(name)] = o
 		}
 	}
 }
@@ -230,33 +253,50 @@ func (t *Tree) Verdict(name string) Verdict {
 	if g := f.generator(); g != "" {
 		v.Generated = true
 		if s, ok := generatedFrom[g]; ok {
-			v.By[Generated][s] = true
+			var o origins
+			o[s] = []string{""}
+			v.add(Generated, o)
 		}
 		return v
 	}
 	for _, b := range f.blocks {
-		v.By[Port].add(stated(b.Text))
+		v.add(Port, stated(b.Text))
 		if isTest(name) {
-			v.By[NamesTest].add(t.namedTests(b.Text))
+			v.add(NamesTest, t.namedTests(b.Text))
 		}
 	}
 	if strings.HasSuffix(name, ".go") && !isTest(name) {
-		v.By[Port].add(t.packages[path.Dir(name)])
+		v.add(Port, t.packages[path.Dir(name)])
 	}
-	v.By[Listed] = t.carried.sources(name)
+	v.add(Listed, t.carried.origins(name))
 	return v
 }
 
-// Want is the copyright line, without a comment leader, name carries. It
-// is an error when the file has portions of connectedhomeip and [CHIPFile]
-// does not name their source files.
+// Want is the copyright line, without a comment leader, name carries: the
+// notices are those of the source files the rules name. It is an error when
+// the file has portions of connectedhomeip and [CHIPFile] does not name the
+// source files, or [NoticesFile] not their notices.
 func (t *Tree) Want(name string) (string, error) {
-	s := t.Verdict(name).Sources()
-	row, ok := t.chip[name]
-	if s[CHIP] && !ok {
-		return "", errors.New("has portions of connectedhomeip and no row in " + CHIPFile)
+	v := t.Verdict(name)
+	var notices [SourceCount][]Notice
+	for _, s := range v.Sources().List() {
+		if s != CHIP {
+			notices[s] = t.notices.of(s, v.named[s])
+			if len(notices[s]) == 0 {
+				return "", fmt.Errorf("%s has no notice of %s", NoticesFile, s)
+			}
+			continue
+		}
+		files, ok := t.chip[name]
+		if !ok {
+			return "", errors.New("has portions of connectedhomeip and no row in " + CHIPFile)
+		}
+		var err error
+		if notices[s], err = t.notices.ofCHIP(files); err != nil {
+			return "", err
+		}
 	}
-	return Line(s, row.Years), nil
+	return Line(notices), nil
 }
 
 // Problem says what is wrong with the header of name, "" for nothing.
@@ -295,41 +335,61 @@ func (t *Tree) Redundant() []Row {
 	return out
 }
 
-// stated are the sources text states a port of.
-func stated(text string) Sources {
-	var out Sources
+// sourcePath is a path or a file of a TypeScript source in a statement.
+var sourcePath = regexp.MustCompile(`(?:packages|support)/[\w./-]*[\w/]|[\w./-]*\w\.ts\b`)
+
+// stated are the sources text states a port of, with the files and
+// directories the sentence of the statement names.
+func stated(text string) origins {
+	var out origins
 	for s, re := range portStatements {
 		for _, m := range re.FindAllStringIndex(text, -1) {
 			if negated.MatchString(text[:m[0]]) {
 				continue
 			}
-			if Source(s) == MatterJS && portStatements[MatterJSServer].MatchString(text[m[0]:]) && //nolint:gosec // G115: an index of a three-element array
-				portStatements[MatterJSServer].FindStringIndex(text[m[0]:])[0] == 0 {
+			sentence := text[m[0]:]
+			if at := portStatements[MatterJSServer].FindStringIndex(sentence); Source(s) == MatterJS && at != nil && at[0] == 0 { //nolint:gosec // G115: an index of a three-element array
 				continue // a packages/ path of matterjs-server
 			}
-			out[s] = true
+			if end := sentenceEnd.FindStringIndex(sentence); end != nil {
+				sentence = sentence[:end[0]]
+			}
+			out[s] = append(out[s], statedFiles(sentence)...)
 		}
 	}
 	return out
 }
 
-// namedTests are the sources whose test files text names.
-func (t *Tree) namedTests(text string) Sources {
-	var out Sources
+func statedFiles(sentence string) []string {
+	files := sourcePath.FindAllString(sentence, -1)
+	if len(files) == 0 {
+		return []string{""}
+	}
+	for i, f := range files {
+		if path.Ext(f) != ".ts" {
+			files[i] = strings.TrimSuffix(f, "/") + "/"
+		}
+	}
+	return files
+}
+
+// namedTests are the test files of the sources text names.
+func (t *Tree) namedTests(text string) origins {
+	var out origins
 	for _, m := range tsTest.FindAllStringIndex(text, -1) {
 		if deniedInSentence(text[:m[0]]) {
 			continue
 		}
 		name := text[m[0]:m[1]]
+		s := MatterJS
 		if strings.HasPrefix(name, "packages/ws-") || t.serverTests[path.Base(name)] {
-			out[MatterJSServer] = true
-		} else {
-			out[MatterJS] = true
+			s = MatterJSServer
 		}
+		out[s] = append(out[s], name)
 	}
 	for _, m := range chipTest.FindAllStringIndex(text, -1) {
 		if !deniedInSentence(text[:m[0]]) {
-			out[CHIP] = true
+			out[CHIP] = append(out[CHIP], text[m[0]:m[1]])
 		}
 	}
 	return out

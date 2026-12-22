@@ -58,27 +58,26 @@ var seed = maphash.MakeSeed()
 
 // words are the words of a comment, in lower case. White space, a slash, a
 // hyphen and a dash end a word; other punctuation is dropped from it, so a
-// name or a version stays one word. A number is no word.
+// name or a version stays one word.
 func words(text string) []string {
 	out := make([]string, 0, len(text)/6)
 	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/-–—", r) }) {
-		letters := false
 		w := strings.Map(func(r rune) rune {
-			if unicode.IsLetter(r) {
-				letters = true
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
 				return unicode.ToLower(r)
-			}
-			if unicode.IsDigit(r) {
-				return r
 			}
 			return -1
 		}, f)
-		if letters {
+		if w != "" {
 			out = append(out, w)
 		}
 	}
 	return out
 }
+
+// maxNumbers is how many words of a run may be numbers: a list of versions,
+// sections or object identifiers is no text.
+const maxNumbers = 2
 
 // windows calls f with the hash of every [runWords] consecutive words and
 // the index of the first.
@@ -86,11 +85,17 @@ func windows(ws []string, f func(hash uint64, at int)) {
 	for i := 0; i+runWords <= len(ws); i++ {
 		var h maphash.Hash
 		h.SetSeed(seed)
+		numbers := 0
 		for _, w := range ws[i : i+runWords] {
+			if !strings.ContainsFunc(w, unicode.IsLetter) {
+				numbers++
+			}
 			_, _ = h.WriteString(w)
 			_ = h.WriteByte(' ')
 		}
-		f(h.Sum64(), i)
+		if numbers <= maxNumbers {
+			f(h.Sum64(), i)
+		}
 	}
 }
 
@@ -233,19 +238,14 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 		return err
 	}
 	present := map[fileheader.Source]map[string]bool{}
-	chip, err := fileheader.ReadCHIPSources(root)
-	if err != nil {
-		return err
-	}
-	chipTexts := map[string]string{}
+	var heads [fileheader.SourceCount]map[string]string
 	for _, st := range trees {
 		files := map[string]bool{}
+		heads[st.source] = map[string]string{}
 		unread, err := st.read(func(name, text string) {
 			files[name] = true
 			c.match(st.source, name, text)
-			if st.source == fileheader.CHIP {
-				chipTexts[name] = text[:min(len(text), 1000)]
-			}
+			heads[st.source][name] = strings.Clone(text[:min(len(text), 1000)])
 		})
 		if err != nil {
 			return err
@@ -263,7 +263,11 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, update bool) error {
 		return err
 	}
 	findings = append(findings, checkList(list, found, present)...)
-	findings = append(findings, checkCHIPYears(chip, chipTexts)...)
+	stale, err := checkNotices(w, root, heads, update)
+	if err != nil {
+		return err
+	}
+	findings = append(findings, stale...)
 	name := filepath.Join(root, filepath.FromSlash(snapshotFile))
 	committed, err := readSnapshot(name)
 	if err != nil {
@@ -305,25 +309,44 @@ func checkList(list *fileheader.List, found []run, present map[fileheader.Source
 	return out
 }
 
-// checkCHIPYears holds the years of the connectedhomeip list to the headers
-// of the source files it names; heads are the first bytes of every file.
-func checkCHIPYears(rows fileheader.CHIPSources, heads map[string]string) []string {
+// checkNotices holds the committed notices to the heads of the source
+// files. With update it writes them.
+func checkNotices(w *bytes.Buffer, root string, heads [fileheader.SourceCount]map[string]string, update bool) ([]string, error) {
+	chip, err := fileheader.ReadCHIPSources(root)
+	if err != nil {
+		return nil, err
+	}
+	now, gone := fileheader.CollectNotices(heads, chip.Files())
 	var out []string
-	for _, name := range sortedKeys(rows) {
-		row := rows[name]
-		texts := make([]string, 0, len(row.Files))
-		for _, f := range row.Files {
-			text, ok := heads[f]
-			if !ok {
-				out = append(out, fmt.Sprintf("chip.tsv: %s: connectedhomeip has no %s at the harness commit", name, f))
+	if gone != nil {
+		out = strings.Split(gone.Error(), "\n")
+	}
+	name := filepath.Join(root, filepath.FromSlash(fileheader.NoticesFile))
+	raw, err := os.ReadFile(name) //nolint:gosec // G304: a file of the checkout
+	if err != nil {
+		return nil, err
+	}
+	was, want := strings.Split(string(raw), "\n"), strings.Split(now.Text(), "\n")
+	stale := false
+	for _, d := range []struct {
+		have, other []string
+		what        string
+	}{{was, want, "is not what the sources state"}, {want, was, "is missing"}} {
+		for _, line := range d.have {
+			if slices.Contains(d.other, line) {
+				continue
 			}
-			texts = append(texts, text)
-		}
-		if years := fileheader.CHIPYears(texts); years != row.Years {
-			out = append(out, fmt.Sprintf("chip.tsv: %s has the years %q, the headers of its sources state %q", name, row.Years, years))
+			stale = true
+			if !update {
+				out = append(out, fmt.Sprintf("notices.tsv: the row %q %s: run `make header-report`, then `make headers`", line, d.what))
+			}
 		}
 	}
-	return out
+	if stale && update {
+		fmt.Fprintln(w, "headercheck: notices.tsv written; run `make headers`")
+		return out, os.WriteFile(name, []byte(now.Text()), 0o644) //nolint:gosec // G306: a committed file
+	}
+	return out, nil
 }
 
 // fill reads the comments of the tracked files into the corpus and reports

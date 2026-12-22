@@ -43,6 +43,7 @@ script/extract-levels-from-matter-js.ts	header	a script without a header line; i
 script/headercheck/carried.tsv	header,overlap	a list of paths
 script/headercheck/chip.tsv	header,overlap	a list of paths
 script/headercheck/exempt.tsv	header,overlap	a list of paths
+script/headercheck/notices.tsv	header,overlap	a list of paths and notices
 script/headercheck/unchecked.tsv	header,overlap	this list
 script/requiredchecks/required.txt	header,overlap	a list of job names
 secure/mattercert/testdata/fuzz/	header,overlap	fuzz corpus: input bytes

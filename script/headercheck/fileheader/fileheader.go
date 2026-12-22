@@ -14,7 +14,6 @@
 package fileheader
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 )
@@ -36,7 +35,7 @@ const (
 	// Own opens a generated file whose input is the module's own.
 	Own = "// " + SPDX + "\n// " + Copyright + "\n"
 	// FromMatterJS opens a file generated from parity/schema.json, the
-	// matter.js model extract.
+	// matter.js model extract. Its notice is the "*" row of [NoticesFile].
 	FromMatterJS = "// " + SPDX + "\n// " + Copyright + portions + matterJSClaim + ".\n"
 )
 
@@ -51,17 +50,6 @@ const (
 	// SourceCount is the number of sources.
 	SourceCount
 )
-
-// claims are the sources' notices as a copyright line states them. The
-// years are those of the projects' own file headers: matter.js at the
-// schema pin, matterjs-server at the commit script/testparity pins. The
-// headers of connectedhomeip differ by file, so its years are those of the
-// files the row in [CHIPFile] names; %s stands for them.
-var claims = [SourceCount]string{
-	MatterJS:       matterJSClaim,
-	CHIP:           "connectedhomeip, Copyright %sProject CHIP Authors, Apache-2.0",
-	MatterJSServer: "matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0",
-}
 
 var names = [SourceCount]string{MatterJS: "matter.js", CHIP: "connectedhomeip", MatterJSServer: "matterjs-server"}
 
@@ -103,24 +91,24 @@ func (s Sources) List() []Source {
 }
 
 // Line is the copyright line, without a comment leader, of a file with
-// portions of s. chipYears are the years of its connectedhomeip sources, ""
-// when their headers state none.
-func Line(s Sources, chipYears string) string {
-	list := s.List()
-	if len(list) == 0 {
+// portions of the sources that have notices.
+func Line(notices [SourceCount][]Notice) string {
+	var out []string
+	for s, list := range notices {
+		if len(list) == 0 {
+			continue
+		}
+		var claim strings.Builder
+		claim.WriteString(names[s])
+		for _, n := range list {
+			claim.WriteString(", Copyright " + n.String())
+		}
+		out = append(out, claim.String()+", Apache-2.0")
+	}
+	if len(out) == 0 {
 		return Copyright
 	}
-	notices := make([]string, len(list))
-	for i, src := range list {
-		notices[i] = claims[src]
-		if src == CHIP {
-			if chipYears != "" {
-				chipYears += " "
-			}
-			notices[i] = fmt.Sprintf(claims[src], chipYears)
-		}
-	}
-	return Copyright + portions + strings.Join(notices, "; from ") + "."
+	return Copyright + portions + strings.Join(out, "; from ") + "."
 }
 
 // copyrightLine is a copyright line of the module in any form it has had,

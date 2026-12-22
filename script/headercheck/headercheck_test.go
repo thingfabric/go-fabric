@@ -67,6 +67,7 @@ func TestRuns(t *testing.T) {
 		want          int
 	}{
 		{"none", "a comment of its own", 0},
+		{"numbers", "1.4 1.4.1 1.5 1.6 0x01 2 3 4 5 6 7 8", 0},
 		{"nine words", "one two three four five six seven eight nine and more", 0},
 		{"ten words", "so one two three four five six seven eight nine ten", 1},
 		{"one longer stretch", sentence, 1},
@@ -143,6 +144,9 @@ func TestSnapshotDirections(t *testing.T) {
 	}
 }
 
+const notices = "# source\tfile, * for every other one\tcopyright notices of its header\n" +
+	"matter.js\t*\t2022-2026 Matter.js Authors\nmatterjs-server\t*\t2025-2026 Open Home Foundation\n"
+
 // fixture is a module and the clones of its three sources, each a git
 // repository.
 func fixture(t *testing.T) (root string, dirs clones, put func(name, text string)) {
@@ -173,9 +177,9 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 		git(dir, "commit", "-q", "-m", "x")
 		return dir, git(dir, "rev-parse", "HEAD")
 	}
-	mjs, pin := commit("matter.js", "packages/x/src/X.ts", "// "+sentence+"\n")
+	mjs, pin := commit("matter.js", "packages/x/src/X.ts", "// Copyright 2022-2026 Matter.js Authors\n\n// "+sentence+"\n")
 	chip, harness := commit("chip", "src/x.cpp", "// "+other+"\n")
-	server, at := commit("server", "packages/ws-client/src/x.ts", "// nothing\n")
+	server, at := commit("server", "packages/ws-client/src/x.ts", "// Copyright 2025-2026 Open Home Foundation\n")
 	dirs = clones{fileheader.MatterJS: mjs, fileheader.CHIP: chip, fileheader.MatterJSServer: server}
 
 	root = filepath.Join(base, "module")
@@ -190,6 +194,7 @@ func fixture(t *testing.T) (root string, dirs clones, put func(name, text string
 	put(fileheader.CarriedFile, "")
 	put(exemptFile, "")
 	put(fileheader.CHIPFile, "")
+	put(fileheader.NoticesFile, notices)
 	put(fileheader.UncheckedFile, "*.json\theader,overlap\tdata\n*.tsv\theader,overlap\tdata\nMakefile\theader\ttest\n")
 	put(snapshotFile, `{"carriedRuns":{}}`)
 	return root, dirs, put
@@ -240,6 +245,14 @@ func TestOverlapEndToEnd(t *testing.T) {
 	put(fileheader.CarriedFile, "a/a.go\tmatter.js\tpackages/x/src/Gone.ts\n")
 	check("a listed source file that is not there, for no text", false, "matter.js has no packages/x/src/Gone.ts", "a/a.go carries no text of matter.js")
 
+	put(fileheader.CarriedFile, "")
+	put(fileheader.NoticesFile, strings.Replace(notices, "2022-2026", "2022-2025", 1))
+	check("notices the sources no longer state", false, `2022-2025 Matter.js Authors" is not what the sources state`, `2022-2026 Matter.js Authors" is missing`)
+	check("the update writes them", true)
+	check("written", false)
+	put(fileheader.CHIPFile, "a/a.go\tsrc/gone.cpp\n")
+	check("a connectedhomeip file that is not there", false, "connectedhomeip has no src/gone.cpp")
+
 	dirs[fileheader.CHIP] = filepath.Join(root, "missing")
 	if err := runOverlap(&bytes.Buffer{}, root, dirs, false); !errors.Is(err, errEnv) {
 		t.Errorf("a missing clone gives %v, want errEnv", err)
@@ -268,9 +281,8 @@ func TestHeaders(t *testing.T) {
 	}
 	put(fileheader.CarriedFile, "a/listed.go\tmatter.js\tpackages/x/src/X.ts\na/port.go\tmatter.js\tpackages/x/src/X.ts\n")
 
-	var mjs fileheader.Sources
-	mjs[fileheader.MatterJS] = true
-	own, derived := fileheader.Copyright, fileheader.Line(mjs, "")
+	own := fileheader.Copyright
+	derived := own + " Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0."
 	want := map[string]string{
 		"a/port.go": derived, "a/listed.go": derived, "a/x_gen.go": "Copyright (C) 2026 SukramJ.", "notes/n.md": "Copyright (C) 2026 SukramJ.",
 	}
@@ -302,25 +314,6 @@ func TestHeaders(t *testing.T) {
 	}
 	if len(l.Rows) != 1 || l.Rows[0].Path != "a/listed.go" {
 		t.Errorf("the list holds %v, want the row of a/listed.go", l.Rows)
-	}
-}
-
-// TestCheckCHIPYears: a year that is not the source header's and a source
-// file that is not there are findings.
-func TestCheckCHIPYears(t *testing.T) {
-	t.Parallel()
-	heads := map[string]string{"src/a.cpp": "// Copyright (c) 2025 Project CHIP Authors\n"}
-	for _, tc := range []struct {
-		row  fileheader.CHIPRow
-		want int
-	}{
-		{fileheader.CHIPRow{Years: "2025", Files: []string{"src/a.cpp"}}, 0},
-		{fileheader.CHIPRow{Years: "2021", Files: []string{"src/a.cpp"}}, 1},
-		{fileheader.CHIPRow{Years: "2025", Files: []string{"src/a.cpp", "src/gone.cpp"}}, 1},
-	} {
-		if got := checkCHIPYears(fileheader.CHIPSources{"a.go": tc.row}, heads); len(got) != tc.want {
-			t.Errorf("%v: findings %q, want %d", tc.row, got, tc.want)
-		}
 	}
 }
 
