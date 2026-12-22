@@ -7,8 +7,10 @@ import (
 	"context"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -183,5 +185,54 @@ func TestResponderObserverInterfaceChange(t *testing.T) {
 				t.Fatalf("changes %+v, want one %s on the interface", got, c.want)
 			}
 		})
+	}
+}
+
+// TestResponderObserverHearsOneEventAtATime: events of two goroutines are
+// told one after the other, in the order the responder produced them, and
+// while an observer is busy at most [maxObservedPending] wait for it.
+func TestResponderObserverHearsOneEventAtATime(t *testing.T) {
+	t.Parallel()
+	r, _, clk := newWiredResponder(map[int][]string{1: {dummyIP}})
+	t.Cleanup(func() { _ = r.Close() })
+	entered, release := make(chan struct{}), make(chan struct{})
+	var running, overlaps atomic.Int32
+	var names []string
+	first := true
+	t.Cleanup(r.OnObserve(func(e ResponderEvent) {
+		if running.Add(1) != 1 {
+			overlaps.Add(1)
+		}
+		defer running.Add(-1)
+		names = append(names, e.Interface)
+		if first {
+			first = false
+			close(entered)
+			<-release
+		}
+	}))
+	tell := func(name string) {
+		clk.Advance(0)
+		r.mu.Lock()
+		r.observeLocked(ResponderEvent{Kind: ResponderQuery, Interface: name})
+		r.unlock()
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); tell("0") }()
+	<-entered
+	for i := range maxObservedPending + 10 {
+		tell(strconv.Itoa(i + 1))
+	}
+	if n := running.Load(); n != 1 || overlaps.Load() != 0 {
+		t.Fatalf("%d observer calls at once, %d overlapped", n, overlaps.Load())
+	}
+	close(release)
+	<-done
+	want := []string{"0"}
+	for i := range maxObservedPending {
+		want = append(want, strconv.Itoa(i+11))
+	}
+	if !slices.Equal(names, want) {
+		t.Fatalf("told %d events, the second %q, the last %q; want %d from 11 on", len(names), names[1], names[len(names)-1], len(want))
 	}
 }

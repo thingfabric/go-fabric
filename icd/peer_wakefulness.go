@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/outbox"
 )
 
 // AwaitResult is what ended an [PeerWakefulness.AwaitAwake].
@@ -73,17 +74,9 @@ type PeerWakefulness struct {
 	gen           uint64
 	observers     map[uint64]wakeObserver
 	nextObserver  uint64
-	// pending holds the changes not yet delivered, oldest first; the
-	// goroutine that set delivering drains it.
-	pending    []delivery
-	delivering bool
-}
-
-// delivery is one change's events and the observers registered when it
-// happened.
-type delivery struct {
-	evs []event
-	obs []wakeObserver
+	// outbox holds the changes not yet told, each with the observers
+	// registered when it happened.
+	outbox outbox.Queue
 }
 
 type wakeObserver struct {
@@ -519,11 +512,10 @@ func (w *PeerWakefulness) emitAvailableLocked(v bool) event {
 }
 
 // deliver releases the lock the caller holds and runs the callbacks of evs
-// — after those of every earlier change. The changes queue under the lock
-// in the order they happened; one goroutine at a time drains the queue
-// outside it, so two concurrent changes cannot reach an observer in the
-// opposite order, and a callback that changes the state again queues its
-// change behind its own instead of waiting for itself.
+// — after those of every earlier change, in the order the changes happened;
+// a callback that changes the state again has its change told behind its
+// own. A callback that panics keeps the rest of its change from being told;
+// the next change's delivery tells what waited behind it.
 func (w *PeerWakefulness) deliver(evs []event) {
 	if len(evs) == 0 {
 		w.mu.Unlock()
@@ -534,45 +526,16 @@ func (w *PeerWakefulness) deliver(evs []event) {
 	for i, id := range ids {
 		obs[i] = w.observers[id]
 	}
-	w.pending = append(w.pending, delivery{evs: evs, obs: obs})
-	if w.delivering {
-		w.mu.Unlock()
-		return
-	}
-	w.delivering = true
-	for len(w.pending) > 0 {
-		d := w.pending[0]
-		w.pending[0] = delivery{}
-		w.pending = w.pending[1:]
-		w.mu.Unlock()
-		w.runDelivery(d)
-		w.mu.Lock()
-	}
-	w.pending = nil
-	w.delivering = false
+	w.outbox.Add(func() { runCallbacks(evs, obs) })
 	w.mu.Unlock()
+	w.outbox.Deliver(false)
 }
 
-// runDelivery runs one change's callbacks outside the lock. A callback
-// that panics ends the drain: the panic goes on up the draining goroutine,
-// and the next change's deliver drains what is left.
-func (w *PeerWakefulness) runDelivery(d delivery) {
-	ok := false
-	defer func() {
-		if !ok {
-			w.mu.Lock()
-			w.delivering = false
-			w.mu.Unlock()
-		}
-	}()
-	runCallbacks(d)
-	ok = true
-}
-
-// runCallbacks runs d's callbacks in order: per event, every observer.
-func runCallbacks(d delivery) {
-	for _, e := range d.evs {
-		for _, o := range d.obs {
+// runCallbacks runs one change's callbacks in order: per event, every
+// observer.
+func runCallbacks(evs []event, obs []wakeObserver) {
+	for _, e := range evs {
+		for _, o := range obs {
 			switch {
 			case e.kind == 0 && o.awake != nil:
 				o.awake(e.value)
