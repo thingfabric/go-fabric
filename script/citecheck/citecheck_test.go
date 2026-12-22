@@ -447,7 +447,7 @@ const citecheckDriftRatchet = 130
 // comparing commits, a citation recorded as wrong.
 // Lower with that reading. What stays off the pin says where a test port
 // was taken from, compares commits, or waits for a change of the code.
-const citecheckOffPinRatchet = 42
+const citecheckOffPinRatchet = 30
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

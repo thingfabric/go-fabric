@@ -197,7 +197,6 @@ bridge/pase_pairing_in_progress_test.go	5e4dc22107ee	mirrors behaviour	matter.js
 bridge/pase_pbkdf_request_fields_test.go	3b6fbb519a2f	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseMessages.ts	passages	-
 bridge/pase_provider.go	7613c7c8e8a6	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 bridge/pase_step.go	3e8561cd8ea8	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
-bridge/pase_window_settle_test.go	4b27399f5b5e	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/peer_loss_heard_test.go	788d26191537	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
 bridge/peer_loss_registration_test.go	2680e27b86bc	ported test	matter.js	packages/protocol/test/protocol/MessageExchangeTest.ts	passages	-
 bridge/peer_loss_test.go	1fb202e26f0d	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
