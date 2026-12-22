@@ -92,8 +92,8 @@ func requestedResolution(available resolution, target *resolutionTarget) resolut
 	}
 }
 
-// usesHardwareEncoder: RequiresHardwareEncoder "is only considered if
-// RequiresEncodedPixels is true" (§11.2.6.9.5). Mirrors matterjs-server
+// usesHardwareEncoder: RequiresHardwareEncoder counts only beside
+// RequiresEncodedPixels (Application Cluster §11.2.6.9.5). Mirrors matterjs-server
 // packages/ws-controller/src/camera/snapshotPolicy.ts:73-76 at 0bd06f2.
 func usesHardwareEncoder(c snapshotCapability) bool {
 	return c.requiresEncodedPixels && c.requiresHardwareEncoder

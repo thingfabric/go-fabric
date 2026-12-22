@@ -93,8 +93,8 @@ const ExternalTimeUnit = 100 * time.Millisecond
 
 // reportFloor is the remaining time, in tenths, a command must exceed to
 // be reported, and the change it must exceed (matter.js
-// #updateRemainingTime and start: "less than 1 second … SHALL NOT be
-// reported").
+// #updateRemainingTime and start: under one second it SHALL NOT be
+// reported, Application Cluster §1.6.6.3).
 const reportFloor = 10
 
 // Property bounds one transitionable attribute (matter.js
@@ -470,9 +470,8 @@ func (e *Engine) beginLocked(t Transition) (Change, bool) {
 	}
 	remaining := e.RemainingTime()
 	if remaining < reportFloor {
-		// "For commands with a transition time or changes to the
-		// transition time less than 1 second, changes to this attribute
-		// SHALL NOT be reported."
+		// Under one second, RemainingTime SHALL NOT be reported
+		// (Application Cluster §1.6.6.3).
 		return Change{}, false
 	}
 	e.updateRemainingTime(remaining, true)

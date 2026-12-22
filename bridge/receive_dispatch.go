@@ -572,9 +572,8 @@ func (b *Bridge) dispatchWriteRequest(ctx context.Context, src net.Addr, request
 	// A write inside a running timed window may not be chunked, whatever
 	// its own Timed flag says, and this is judged before the timed gate —
 	// matter.js InteractionServer.ts:422-429 at db91886c
-	// (`receivedWithinTimedInteraction && moreChunkedMessages`, "Write
-	// Request action that is part of a Timed Write Interaction SHALL NOT
-	// be chunked"). The window goes with the refusal, as the exchange does
+	// (`receivedWithinTimedInteraction && moreChunkedMessages`): a timed
+	// write SHALL NOT be chunked (Core §10.7.6.2). The window goes with the refusal, as the exchange does
 	// in matter.js.
 	if req.MoreChunkedMessages && b.timedWindowRunning(requestHdr.SessionID, proto.ExchangeID) {
 		b.routing.timedDeadlines.Delete(timedKey{sessionID: requestHdr.SessionID, exchangeID: proto.ExchangeID})

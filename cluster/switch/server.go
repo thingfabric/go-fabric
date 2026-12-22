@@ -634,8 +634,8 @@ func (s *Server) decidePosition(ctx context.Context, position uint8) {
 	s.previouslyReportedPosition = position
 
 	if s.ls {
-		// Generated when the latching switch is moved to a new position
-		// (:234-238).
+		// A latching switch reports each change of position (:234-238;
+		// Application Cluster §1.13.6.1).
 		s.queueEvent(ctx, swdef.EventSwitchLatched, swdef.SwitchLatchedEvent{NewPosition: position})
 		return
 	}

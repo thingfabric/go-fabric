@@ -406,7 +406,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, 
 	switch attrID {
 	case fandef.AttrPercentSetting:
 		if !isNum {
-			return settings{}, false, nil // null: "the attribute value shall NOT change" (resource :86-87)
+			return settings{}, false, nil // a null SHALL leave the value (resource :86-87)
 		}
 		if held := s.src.FanState(ctx).PercentSetting; held != nil && uint64(*held) == n {
 			return settings{}, false, nil

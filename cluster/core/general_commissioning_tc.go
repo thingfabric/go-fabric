@@ -267,8 +267,8 @@ func (g *GeneralCommissioning) revertTermsLocked() bool {
 }
 
 // lastFabricRemoved resets the terms-and-conditions acceptance once the
-// node's last fabric is gone — "the device SHALL delete all Matter
-// related data on the node which was created since it was commissioned"
+// node's last fabric is gone: the Matter data gathered since commissioning
+// SHALL go with it (Core §11.18.6.12)
 // (OnFabricRemoved :357-374, ResetAcceptance :234-240). The node calls it
 // after the fabric's removal; it is a no-op without the feature.
 func (g *GeneralCommissioning) lastFabricRemoved(ctx context.Context) error {

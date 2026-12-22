@@ -82,9 +82,9 @@ var (
 )
 
 // ErrTemperatureRefused is what a [tc.TemperatureSetter] returns (or wraps)
-// when the device cannot accept a temperature change at the time — "due
-// to the design of a device it cannot accept a change in its temperature
-// setting after it has begun operation". The server answers
+// when the device cannot accept a temperature change at the time, such as
+// one built not to change its setting while it runs (Application Cluster
+// §8.2.6.1.3). The server answers
 // INVALID_IN_STATE, as connectedhomeip's HandleSetTemperature does
 // (TemperatureControlCluster.cpp:191, :215).
 var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the change now")

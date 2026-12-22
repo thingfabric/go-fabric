@@ -149,8 +149,8 @@ func (s *Sender) liveNodeID() (datatype.NodeID, error) {
 }
 
 // currentKey selects the key a sender uses for groupID: the key set
-// GroupKeyMap maps the group to, and of it the epoch key with the latest
-// start time that is not in the future. Mirrors Groups.currentKeyForId
+// GroupKeyMap maps the group to, and of it the newest epoch key that has
+// already started (Core §4.17.3.1). Mirrors Groups.currentKeyForId
 // (Groups.ts:122-133) and KeySets.currentKeyForId (KeySets.ts:108-135):
 //
 //   - Groups.ts:123-126 no mapping, Groups.ts:127-131 a mapping to a key

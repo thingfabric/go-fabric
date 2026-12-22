@@ -891,8 +891,8 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // [AccessControl] refuses its lists. A local write — MatterWrite without a
 // request context — has no accessing fabric and is refused the same way;
 // the entries' own FabricIndex is raw input and never a scope. Mirrors chip src/app/WriteHandler.cpp:805-811 at
-// 6170af84 ("a fabric-scoped list and there is no accessing fabric →
-// UNSUPPORTED_ACCESS") and matter.js
+// 6170af84 (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing
+// fabric, Core §8.7.3.2) and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365 at db91886c
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess).

@@ -404,8 +404,8 @@ const maxCRLSize = 1 << 20
 // db91886c): a client error is a rejection, a server error, request
 // timeout or rate limit transient. The point's URL may be http or https:
 // matter.js fetches it without a scheme check (:1639-1641), and the
-// schema text it carries reads "All URLs SHALL use either the http or
-// https scheme" (packages/types/src/dcl/device-attestation-revocation.ts:98-101
+// schema text it carries names both schemes, one of which a URL SHALL use
+// (Core §11.23.11.8; packages/types/src/dcl/device-attestation-revocation.ts:98-101
 // at db91886c); either way the destination is guarded
 // ([dcl.Client].AllowPrivateDestinations) and the CRL is authenticated by its
 // signature. The body is read up to the point's DataFileSize plus one
