@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // ProjectsFile lists the projects the module's comments name, each with its
@@ -32,11 +33,21 @@ type Projects struct {
 	refused, taken *ports
 }
 
-// ports finds statements of a port of some projects; names are theirs, in
-// lower case.
+// ports finds statements of a port of some projects; names are theirs.
 type ports struct {
 	statement *regexp.Regexp
-	names     []string
+	names     []string // squashed
+}
+
+// squash is the letters and digits of s in lower case: a name however it is
+// spelled.
+func squash(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, s)
 }
 
 // ReadProjects reads the list of the module at root.
@@ -95,7 +106,9 @@ func portOf(names []string) *ports {
 	p := &ports{}
 	quoted := make([]string, len(names))
 	for i, n := range names {
-		p.names, quoted[i] = append(p.names, strings.ToLower(n)), regexp.QuoteMeta(n)
+		p.names = append(p.names, squash(n))
+		letters := strings.Split(squash(n), "")
+		quoted[i] = "@?" + strings.Join(letters, `[-_. /]?`)
 	}
 	p.statement = regexp.MustCompile(`(?i)\b(?:(?:` + takenOver + `|taken(?: over)?|based)` + manner + ` (?:of|from|after|on|upon) |` +
 		`(?:ports|porting|translates|transcribes|transliterates) |follow(?:s|ed|ing)? )` +
@@ -109,7 +122,7 @@ var followed = regexp.MustCompile(`(?i)\b(?:line|step|statement|function) (?:by|
 
 // find is the project the sentence states a port of, "" for none.
 func (p *ports) find(sentence string) string {
-	if lower := strings.ToLower(sentence); !containsAny(lower, p.names) || !containsAny(lower, verbHints) {
+	if !containsAny(strings.ToLower(sentence), verbHints) || !containsAny(squash(sentence), p.names) {
 		return ""
 	}
 	for _, m := range p.statement.FindAllStringSubmatchIndex(sentence, -1) {
@@ -160,23 +173,98 @@ func (t *Tree) foreign(name string) string {
 // refusedPort finds a statement of a port of a project whose licence is not
 // accepted.
 func (t *Tree) refusedPort(b Block) string {
-	if !containsAny(strings.ToLower(b.Text), t.projects.refused.names) {
+	if !containsAny(squash(b.Text), t.projects.refused.names) {
 		return ""
 	}
 	for _, sentence := range sentences(plain(b.Text)) {
 		if p := t.projects.refused.find(sentence); p != "" {
 			return fmt.Sprintf("line %d: %q states a port of %s, whose licence, %s, is not one code may be taken under (%s): cite it for facts only, and write the code from the standard",
-				b.Line, sentence, p, t.projects.licences[strings.ToLower(p)], ProjectsFile)
+				b.Line, sentence, p, t.projects.licence(p), ProjectsFile)
 		}
 	}
 	return ""
 }
 
+// licence is that of the project called name, in any spelling.
+func (p *Projects) licence(name string) string {
+	for n, l := range p.licences {
+		if squash(n) == squash(name) {
+			return l
+		}
+	}
+	return ""
+}
+
+// The object of a statement of a port. After a verb that is only said of code
+// it is the origin of some, whatever it is; "a port of" is also said of a
+// number and of an interface, so there only a name is one.
+var (
+	surePort = regexp.MustCompile(`(?i)\b(?:ported|translated|transcribed|transliterated|adapted|re-?implementations?|forked|copy-pasted|code (?:comes|is))` + manner +
+		` (?:of|from|after) ((?:the |its |an? )?\S+)`)
+	namedPort = regexp.MustCompile(`(?i)\b(?:is|as|an?|the) (?:(?:go|direct|literal|partial) )?(?:port|fork|translation|transcription|adaptation)` + manner + ` (?:of|from) (?:the )?([\w@][\w./@+-]*)`)
+	// noName is a word that opens a description, not a name.
+	noName = regexp.MustCompile(`(?i)^(?:the|an?|its?|this|that|these|those|every|each|any|all|some|one|two|three|both|either|another|lines?|\d.*|\w)\W*$`)
+	// isName is a word that is one by its form, or a name in lower case that
+	// ends the phrase or owns what follows ("libfoo.", "libfoo's").
+	isName = regexp.MustCompile(`^(?:[A-Z@]|\w*[a-z][A-Z]|lib\w|\w+[./]\w)`)
+)
+
+// unknownOrigin is the object of a statement of a port that is neither a
+// source nor a project of the list, "" for none.
+func (p *Projects) unknownOrigin(t *Tree, sentence string) string {
+	known := func(at int) bool {
+		rest := sentence[at:]
+		for s, re := range mentions {
+			if m := re.FindStringIndex(rest); containsAny(strings.ToLower(rest), sourceHints[s]) && m != nil && m[0] <= maxObject {
+				return true
+			}
+		}
+		for _, name := range ownPath.FindAllString(rest[:min(len(rest), maxObject)], -1) {
+			if t.holds(name) {
+				return true
+			}
+		}
+		return p.refused.find(sentence) != "" || p.taken.find(sentence) != "" || foreignFile.MatchString(sentence)
+	}
+	for _, m := range surePort.FindAllStringSubmatchIndex(sentence, -1) {
+		if !denied(sentence[:m[0]]) && !noName.MatchString(sentence[m[2]:m[3]]) && !known(m[2]) {
+			return sentence[m[2]:m[3]]
+		}
+	}
+	for _, m := range namedPort.FindAllStringSubmatchIndex(sentence, -1) {
+		name := sentence[m[2]:m[3]]
+		if !denied(sentence[:m[0]]) && !noName.MatchString(name) && isName.MatchString(name) && !known(m[2]) {
+			return name
+		}
+	}
+	return ""
+}
+
+// ownPath is a path of two or more parts.
+var ownPath = regexp.MustCompile(`\w[\w.-]*(?:/\w+)+(?:\.\w+)?`)
+
+// holds reports whether name is a file of the module, or a directory of one.
+func (t *Tree) holds(name string) bool {
+	if t.files[name] != nil {
+		return true
+	}
+	for file := range t.files {
+		if strings.HasPrefix(file, name+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// maxObject is how far behind the verb the name of a source may stand.
+const maxObject = 60
+
 // otherOrigin is what a sentence states a port of that is no source of the
-// module: a project of the list, or a file of another language.
+// module: a project of the list, a file of another language, or a name no list
+// knows.
 func (t *Tree) otherOrigin(sentence string) string {
 	if t.projects == nil || !containsAny(strings.ToLower(sentence), verbHints) {
 		return ""
 	}
-	return cmp.Or(t.projects.taken.find(sentence), foreignFile.FindString(sentence))
+	return cmp.Or(t.projects.taken.find(sentence), foreignFile.FindString(sentence), t.projects.unknownOrigin(t, sentence))
 }

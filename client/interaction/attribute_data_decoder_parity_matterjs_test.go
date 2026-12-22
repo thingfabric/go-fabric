@@ -4,8 +4,8 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataDecoderTest.ts
-// at 862ad75f: decoding attribute reports into values — chunked lists with
-// indexed changes, chip-tool captures, duplicates, tag compression,
+// at 862ad75f. The cases decode attribute reports into values: chunked lists
+// with indexed changes, chip-tool captures, duplicates, tag compression,
 // unknown clusters.
 //
 // matter.js decodes through normalizeAndDecodeReadAttributeReport and its

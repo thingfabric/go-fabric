@@ -18,34 +18,38 @@ import (
 // says what was read.
 
 const (
-	// annotatedLines and annotatedDecls are how many code lines or
-	// declarations annotated with a source's lines make a file undecided.
+	// annotatedLines is how many code lines and declarations annotated with a
+	// source's lines make a file undecided, annotatedDecls how many
+	// declarations alone do.
 	annotatedLines = 5
 	annotatedDecls = 3
 
 	// annotatedKey opens the key of a decision about them.
 	annotatedKey = "annotated:"
 
-	citedFile = `[\w./-]*\w\.(?:cpp|hpp|h|mm|tsx?|py|proto|matter)\b`
+	citedFile = `[\w./-]*\w\.(?:cpp|cc|c|hpp|h|mm|tsx?|py|proto|matter)\b`
 )
 
 var (
 	// annotation is a source's lines in a comment after code: ":12-14" or
-	// "X.cpp:12".
-	annotation = regexp.MustCompile(`(?:^|[\s(,])(` + citedFile + `)?:\d+`)
+	// "X.cpp:12", also as a link's anchor, "X.cpp#L12".
+	annotation = regexp.MustCompile(`(?:^|[\s(,])(` + citedFile + `)?(?::|#L)\d+`)
+	// onlyLines is a comment that is nothing but such an annotation: above a
+	// statement it annotates it as one behind it does.
+	onlyLines = regexp.MustCompile(`^(?:(?:see|cf\.?) )?\(?(?:` + citedFile + `)?(?::|#L)\d+(?:[-–,\d :]*)\)?\.?$`)
 	// identity opens a doc comment that says what the declaration is in the
 	// source: "Play is HandlePlay (:124-134)".
-	identity = regexp.MustCompile(`^(?:The )?[\w.]+ (?:is|are) (?:[^.;:()]|\w\.\w){1,80}[ (](` + citedFile + `)?:\d+`)
+	identity = regexp.MustCompile(`^(?:The )?[\w.]+ (?:is|are) (?:[^.;:()]|\w\.\w){1,80}[ (](` + citedFile + `)?(?::|#L)\d+`)
 	cited    = regexp.MustCompile(citedFile)
 )
 
 // citedHints are in every citation of a file; see verbHints.
-var citedHints = []string{".cpp", ".hpp", ".h", ".mm", ".ts", ".py", ".proto", ".matter"}
+var citedHints = []string{".cpp", ".c", ".hpp", ".h", ".mm", ".ts", ".py", ".proto", ".matter"}
 
-// lineRef reports whether a colon stands before a digit in text.
+// lineRef reports whether a colon, or "#L", stands before a digit in text.
 func lineRef(text string) bool {
 	for i := 1; i < len(text); i++ {
-		if text[i-1] == ':' && '0' <= text[i] && text[i] <= '9' {
+		if (text[i-1] == ':' || text[i-1] == 'L') && '0' <= text[i] && text[i] <= '9' {
 			return true
 		}
 	}
@@ -76,7 +80,7 @@ func (t *Tree) annotated(name string) (lines, decls [SourceCount]int) {
 	for _, b := range t.files[name].blocks {
 		text := plain(b.Text)
 		pattern, count := identity, &decls
-		if b.trailing {
+		if b.trailing || onlyLines.MatchString(text) {
 			pattern, count = annotation, &lines
 		}
 		names := containsAny(text, citedHints)
@@ -111,7 +115,7 @@ func (t *Tree) unclassified(name string) string {
 	for s := range lines {
 		src := Source(s) //nolint:gosec // G115: an index of the array of sources
 		n := lines[s] + decls[s]
-		if have[s] || lines[s] < annotatedLines && decls[s] < annotatedDecls || t.decided.hasAnnotated(name, src, n) {
+		if have[s] || n < annotatedLines && decls[s] < annotatedDecls || t.decided.hasAnnotated(name, src, n) {
 			continue
 		}
 		return fmt.Sprintf("%d code lines and %d declarations are annotated with lines of %s, and nothing decides whether the file is a port: state it, "+

@@ -19,7 +19,7 @@
 //
 // The comparison is a port of matter.js's own
 // (support/codegen/src/chipdm/, validate-chipdm-model.ts), which validates
-// matter.js's specification scrape against the same XML; it reads the CHIP
+// matter.js's specification scrape against the same XML. It reads the CHIP
 // XML the same way, normalizes the same representation differences, and
 // starts its acknowledged table from matter.js's by-design.ts. What differs:
 // matter.js compares its model objects, this package compares the extract

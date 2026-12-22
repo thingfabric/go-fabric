@@ -36,8 +36,8 @@ import (
 // the window carries, and fall back to its configured state when the window
 // closes or is revoked. The cluster server owns the command surface; the
 // [bridge.CommissioningWindow] owns the window; this file plugs the
-// two into the node's PASE provider and advertisement (ported from
-// examples/reference-bridge/commissioning.go). Mirrors matter.js
+// two into the node's PASE provider and advertisement, for every host
+// that builds a node with this package. Mirrors matter.js
 // AdministratorCommissioningServer.ts openCommissioningWindow →
 // PaseServer.fromVerificationValue, and the advertisement of
 // DeviceCommissioner.ts.

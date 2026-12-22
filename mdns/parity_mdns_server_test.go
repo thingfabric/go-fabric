@@ -168,7 +168,7 @@ func TestParityMdnsServer_RecordsGeneratorReplacement(t *testing.T) {
 //
 // Source-Origin: derived from matter.js MdnsBroadcaster.ts
 // buildCommissionableInstanceData and MdnsTest.ts commissionable record
-// assertions; matches chip src/lib/dnssd/TxtFields.cpp required keys.
+// assertions. The required keys match chip src/lib/dnssd/TxtFields.cpp.
 func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 	t.Parallel()
 

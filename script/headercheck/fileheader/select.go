@@ -405,16 +405,17 @@ func (t *Tree) Problem(name string) string {
 
 var (
 	// notice is the beginning of a copyright notice in a comment.
-	notice = regexp.MustCompile(`(?i)(?:\bcopyright\b[\s:,]*(?:\(c\)|©|\d{4})|\(c\)\s*\d{4}|©|\bSPDX-FileCopyrightText:|\bSPDX-License-Identifier:\s*\w)[^;]{0,80}`)
+	notice = regexp.MustCompile(`(?i)(?:\b(?:copyrights?\b|copr\.)[\s:,]*(?:\(c\)|©|\d{4})|\(c\)\s*\d{4}|©|\bSPDX-FileCopyrightText:|\bSPDX-License-Identifier:\s*\w)[^;]{0,80}`)
 	// headNotice is any word of one, for a comment of the file's head;
 	// "copyright" in lower case is prose.
 	headNotice = regexp.MustCompile(`(?:\b(?:Copyright|COPYRIGHT)\b|\([cC]\) |\bSPDX-|\b[Aa]ll rights reserved\b)[^;]{0,80}`)
-	// lineNotice opens a comment with a holder and no year.
-	lineNotice = regexp.MustCompile(`^(?:Copyright|COPYRIGHT)\b[\s:,]*(?:by )?[A-Z][^;]{0,80}`)
+	// lineNotice opens a comment with a holder and no year, an author or a
+	// licence.
+	lineNotice = regexp.MustCompile(`^(?:Copyrights?|COPYRIGHT)\b[\s:,]*(?:by )?[A-Z][^;]{0,80}|^(?:@author\b|Licensed under (?:the|an?) )[^;]{0,80}`)
 )
 
 // noticeHints are in every notice; see verbHints.
-var noticeHints = []string{"copyright", "(c)", "©", "spdx-", "all rights reserved"}
+var noticeHints = []string{"copyright", "copr.", "@author", "licensed under", "(c)", "©", "spdx-", "all rights reserved"}
 
 // headEnd is how far the head of a file that is not Go goes.
 const headEnd = 20

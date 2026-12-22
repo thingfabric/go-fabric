@@ -369,7 +369,15 @@ func TestProblem(t *testing.T) {
 		{"decided", "decided.go", head + "package a\n\n// A name matter.js has is copied at run time.\n", false},
 		{"other words under the decision", "decided.go", head + "package a\n\n// A name matter.js has is copied by hand.\n", true},
 		{"undecided, two projects joined", "a.go", derived + "// A port of matter.js X.ts and of connectedhomeip src/app/Foo." + "cpp.\n\npackage a\n", true},
-		{"a second project as context", "a.go", derived + "// A port of matter.js X.ts, which chip answers in another order.\n\npackage a\n", false},
+		{"undecided, a second project after a comma", "a.go", derived + "// A port of matter.js X.ts, connectedhomeip src/app/Foo." + "cpp and others.\n\npackage a\n", true},
+		{"undecided, a second project behind with", "a.go", derived + "// A port of matter.js X.ts, with the checks of connectedhomeip src/app/Foo." + "cpp.\n\npackage a\n", true},
+		{"undecided, a second project after a semicolon", "a.go", derived + "// A port of matter.js X.ts; the timer part is connectedhomeip's Foo." + "cpp.\n\npackage a\n", true},
+		{"a second project in a sentence of its own", "a.go", derived + "// A port of matter.js X.ts. chip answers in another order.\n\npackage a\n", false},
+		{"a source spelled apart", "a.go", head + "package a\n\n// Ported from Matter JS.\n", true},
+		{"undecided, verbatim", "a.go", head + "package a\n\n// The table is matter.js X.ts, verbatim.\n", true},
+		{"undecided, the same code", "a.go", head + "package a\n\n// Same code as matter.js X.ts.\n", true},
+		{"undecided, where the code comes from", "a.go", head + "package a\n\n// The code comes from matter.js X.ts.\n", true},
+		{"undecided, statement for statement", "a.go", head + "package a\n\n// Reproduces matter.js X.ts statement for statement.\n", true},
 		{"undecided, two projects without a statement", "a.go", derived + port + "\n// Copied where matter.js and connectedhomeip agree.\n", true},
 		{"undecided, taken over", "a.go", head + "package a\n\n// Taken over function by function from X.ts.\n", true},
 		{"undecided, line by line", "a.go", head + "package a\n\n// It follows X.ts line by line.\n", true},
@@ -381,10 +389,22 @@ func TestProblem(t *testing.T) {
 		{"a notice with commas", "a.go", head + "package a\n\n// Copyright, 2022, Project CHIP Authors\n", true},
 		{"a notice by a holder", "a.go", head + "// Copyright by Matter.js Authors. All rights reserved.\n\npackage a\n", true},
 		{"a notice in a sentence of the head", "a.go", head + "// Some text. Copyright Somebody.\n\npackage a\n", true},
+		{"a notice in the plural", "a.go", head + "package a\n\n// Copyrights 2022 Somebody\n", true},
+		{"a notice abbreviated", "a.go", head + "package a\n\n// Copr. 2022 Somebody\n", true},
+		{"a licence sentence", "a.go", head + "package a\n\n// Licensed under the Mozilla Public License 2.0.\n", true},
+		{"an author line", "a.go", head + "package a\n\n// @author Somebody\n", true},
 		{"a second licence line", "a.go", head + "// SPDX-License-Identifier: MIT\n\npackage a\n", true},
 		{"a refused project's port", "a.go", head + "package a\n\n// The parser is ported from libfoo's.\n", true},
 		{"a refused project's port, linked", "a.go", head + "package a\n\n// It is modeled on the [libfoo](https://x.example).\n", true},
 		{"a refused project followed step by step", "a.go", head + "package a\n\n// It follows libfoo step by step.\n", true},
+		{"a refused project's port, spelled apart", "a.go", head + "package a\n\n// A port of lib-foo's parser.\n", true},
+		{"a refused project denied, spelled apart", "a.go", head + "package a\n\n// Not a port of Lib_Foo.\n", false},
+		{"a project not in the list", "a.go", head + "package a\n\n// The curve is ported from tinycurve.\n", true},
+		{"a project not in the list, a port of it", "a.go", head + "package a\n\n// This is a port of OpenSSL's table.\n", true},
+		{"a project not in the list, with an article", "a.go", head + "package a\n\n// Translated from the kernel.\n", true},
+		{"a port of a file of the module", "a.go", head + "package a\n\n// Ported from the helpers of decided.go/x.\n", true},
+		{"a port that is a number", "a.go", head + "package a\n\n// The port of the peer is a port of 0 or a port of its own.\n", false},
+		{"a port that is an interface", "a.go", head + "package a\n\n// The host ports of the OnOff server.\n", false},
 		{"a refused project cited for a fact", "a.go", head + "package a\n\n// The peer (libfoo) follows RFC 1 and refuses a second pair.\n", false},
 		{"a refused project denied", "a.go", head + "package a\n\n// This is not ported from libfoo.\n", false},
 		{"an accepted project's port", "a.go", head + "package a\n\n// The parser is ported from libbar's.\n", true},
@@ -393,6 +413,10 @@ func TestProblem(t *testing.T) {
 		{"a repository not in the list", "a.go", head + "package a\n\n// See https://github.com/foo/other.\n", true},
 		{"annotated line by line", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 5) + "\n", true},
 		{"annotated, four lines", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 4) + "\n", false},
+		{"annotated above the lines", "a.go", head + "package a\n" + strings.Repeat("\n// Foo."+"cpp:12\nvar _ = 1\n", 5), true},
+		{"annotated with anchors", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp#L12", 5) + "\n", true},
+		{"annotated, a C file", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // foo."+"c:12", 5) + "\n", true},
+		{"lines and declarations annotated", "a.go", head + "package a\n" + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 3) + "\n" + strings.Repeat("\n// play is HandlePlay (Foo."+"cpp:12-14).\nfunc play() {}\n", 2), true},
 		{"annotated, with a port", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // :12", 5) + "\n", false},
 		{"annotated with another source", "a.go", derived + port + strings.Repeat("\nvar _ = 1 // Foo."+"cpp:12", 5) + "\n", true},
 		{"declarations annotated", "a.go", head + "package a\n" + strings.Repeat("\n// play is HandlePlay (Foo."+"cpp:12-14).\nfunc play() {}\n", 3), true},
@@ -586,6 +610,47 @@ func TestParseProjectsRefuses(t *testing.T) {
 		if _, err := ParseProjects(text); err == nil {
 			t.Errorf("%s: read", name)
 		}
+	}
+}
+
+// projectLicences are the licences of every project of [ProjectsFile], stated
+// a second time: a row added, removed or given another licence fails until
+// this table says the same.
+var projectLicences = map[string]string{
+	"Apache-2.0": "connectedhomeip, Home Assistant, home-assistant-matter-bridge, matter.js, matterjs-server, pigweed, python-matter-server",
+	"MIT": "aioesphomeapi, aiohomematic, bleak-esphome, bleno, cenkalti/backoff, dustin/go-humanize, grandcat/zeroconf, mattn/go-isatty, " +
+		"ncruces/go-strftime, noble, zigbee-herdsman-converters",
+	"BSD-2-Clause": "godbus/dbus",
+	"BSD-3-Clause": "filippo.io/nistec, flynn/noise, golang.org/x, google/uuid, miekg/dns, modernc.org/sqlite, OpenThread, ot-br-posix, " +
+		"remyoudompheng/bigfft, wpa_supplicant",
+	"MPL-2.0":         "libdatachannel, libjuice",
+	"LGPL-2.1":        "avahi, systemd",
+	"GPL-2.0":         "BlueZ, crudini, Linux kernel, NetworkManager",
+	"GPL-3.0":         "ESPHome, golangci/golangci-lint, zigbee2mqtt",
+	"CC-BY-NC-SA-4.0": "Open Home Foundation AI policy",
+}
+
+// TestProjectLicences holds the list to the table, in both directions.
+func TestProjectLicences(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join("../../..", filepath.FromSlash(ProjectsFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{}
+	for licence, names := range projectLicences {
+		for _, name := range strings.Split(names, ", ") {
+			want[name] = licence
+		}
+	}
+	have := map[string]string{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if cols := strings.Split(line, "\t"); len(cols) == 3 && !strings.HasPrefix(line, "#") {
+			have[cols[0]] = cols[2]
+		}
+	}
+	if !maps.Equal(have, want) {
+		t.Errorf("%s and projectLicences differ: a licence is read from the project before either changes\nlist  %v\ntable %v", ProjectsFile, have, want)
 	}
 }
 

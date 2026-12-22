@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/
-// AttestationCertificateProfileTest.ts at effbe2151: the DAC and PAI
+// AttestationCertificateProfileTest.ts at effbe2151. It holds the DAC and PAI
 // certificate profile on connectedhomeip's commissioner DUT vectors and on
 // edited certificates, the encoding the parser keeps, and the validator's
 // DacFormatInvalid / PaiFormatInvalid. The "VendorID and ProductID in the
