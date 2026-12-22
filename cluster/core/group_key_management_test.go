@@ -223,7 +223,7 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 // set 0 (a fabric added before AddNOC wrote one) the key set
 // KeySetReadAllIndices lists can be read, as matter.js answers it from the
 // fabric (GroupKeyManagementServer.ts:531-537 at effbe2151, the values of
-// FabricGroups.ts:38-52).
+// FabricGroups.ts:37-52).
 func TestGKM_KeySetRead_IPKWithoutARow(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)

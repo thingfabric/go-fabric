@@ -212,7 +212,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"subject key id unreadable", p.with(6, exts(derExt(t, oidExtSubjectKeyID, []byte{0xff}))).cert(t), "subject-key-id: ", ErrMalformed},
 		{"authority key id unreadable", p.with(6, exts(derExt(t, oidExtAuthorityKeyID, []byte{0xff}))).cert(t), "authority-key-id: ", ErrMalformed},
 		// The critical flag of any extension holds one content byte
-		// (Certificate.ts:391-397, :460-462 at effbe2151).
+		// (Certificate.ts:391-397, :460-463 at effbe2151).
 		{"critical flag without content", p.with(6, exts(criticalExt(oidExtKeyUsage))).cert(t), "critical flag", ErrMalformed},
 		{"critical flag of two bytes", p.with(6, exts(criticalExt(oidExtKeyUsage, 0xff, 0xff))).cert(t), "critical flag", ErrMalformed},
 		{"critical flag of two bytes on an extension not read", p.with(6, exts(append([][]byte{criticalExt(asn1.ObjectIdentifier{2, 5, 29, 99}, 0xff, 0xff)}, slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "critical flag", ErrMalformed},
