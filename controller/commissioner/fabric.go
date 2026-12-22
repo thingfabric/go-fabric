@@ -499,7 +499,7 @@ func loadSignerFabric(ctx context.Context, c *ca.CA, cfg FabricConfig, rec ca.Fa
 func fabricRecord(f *Fabric, c *ca.CA) ca.FabricRecord {
 	r := ca.FabricRecord{
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, RootVendorID: f.RootVendorID,
-		IPK: f.IPK, FabricIndex: f.FabricIndex, Label: f.Label, RootPublicKey: c.RootPublicKey(),
+		IPK: f.IPK, FabricIndex: f.FabricIndex, Label: f.CurrentLabel(), RootPublicKey: c.RootPublicKey(),
 	}
 	if id := f.Identity; id != nil && f.key == nil && id.Signer != nil {
 		pub, _ := ca.P256PublicKey(id.Signer) // checked when the fabric was built
