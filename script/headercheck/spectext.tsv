@@ -7,10 +7,10 @@
 .github/PULL_REQUEST_TEMPLATE.md	20ace79693cc	0
 .github/dependabot.yml	25e85daa75bc	0
 .github/workflows/ble-virtual.yml	b8072288e77b	0
-.github/workflows/chip-image.yml	9c282e143233	0
+.github/workflows/chip-image.yml	19ec357bdafc	0
 .github/workflows/chiptool-on-merge.yml	47100f83247a	0
 .github/workflows/chiptool-release-wait.yml	b7b19e3f1bcd	0
-.github/workflows/chiptool.yml	1127e8082dcb	0
+.github/workflows/chiptool.yml	5b9b6d8dedec	0
 .github/workflows/ci.yml	2212f1797145	0
 .github/workflows/codeql.yml	8fa9c4b3332e	0
 .github/workflows/dependabot-auto-merge.yml	87995acd3b4b	0
@@ -18,7 +18,7 @@
 .github/workflows/matterjs-pin.yml	54dd68f1a955	0
 .github/workflows/mutate.yml	c63d87c98258	0
 .github/workflows/nightly.yml	a6ee28642b42	0
-.github/workflows/otbr-virtual.yml	150b29677d2b	0
+.github/workflows/otbr-virtual.yml	16c2a819c5e7	0
 .github/workflows/pages.yml	7efafb50b489	0
 .github/workflows/release.yml	ba4697562372	0
 .gitignore	4860d6a6b44d	0
@@ -26,13 +26,13 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	bdfc6685da1d	0
+CHANGELOG.md	0b8c3e005e4a	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
-Makefile	d0d5db1a25ab	0
+Makefile	c3238131f99c	0
 NOTICE	074a380a718f	0
-README.md	f85a8c07b5cb	0
+README.md	8012ad3d4937	0
 THIRD-PARTY-NOTICES.md	ec69a00a6bc2	0
 bdx/bdx_parity_matterjs_test.go	bdaa862e63a2	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
@@ -987,9 +987,9 @@ client/peer/transport_test.go	66e7ccfc1464	0
 client/peer/unicast_destination_test.go	d130352d766f	0
 clock/clock.go	c49f69d7a3fb	0
 clock/clock_test.go	1dd707ee6a3e	0
-clock/clocktest/fake.go	deed808642e3	0
+clock/clocktest/fake.go	45eece068ee4	0
 clock/clocktest/fake_internal_test.go	b0d32a9310a5	0
-clock/clocktest/fake_test.go	c0cca50ad448	0
+clock/clocktest/fake_test.go	31b7474e5164	0
 clock/clocktest/monotonic_test.go	d877542c3910	0
 clock/context.go	29693ca796a0	0
 clock/context_test.go	fdc9e98caf29	0
@@ -3742,7 +3742,7 @@ docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	29aff448a
 docs/adr/0038-operational-keystore-port.md	0a82e3c305ff	0
 docs/adr/README.md	6d5aaa0ca237	0
 docs/architecture.md	cb66b14838cb	0
-docs/certifiability.md	34cc77e0d870	0
+docs/certifiability.md	9c15384ca88e	0
 docs/chip-datamodel-crosscheck.md	388eb11993ba	0
 docs/concept-v13-roadmap-extension.md	c30f7e5ef183	0
 docs/concept-v15-host-context.md	f112cf17cd23	0
@@ -3793,7 +3793,7 @@ docs/matterjs-comparison.md	1366a3be31d1	0
 docs/reference/device-types.md	2184c5041a35	0
 docs/reference/glossary.md	a30462c79e6b	1
 docs/reference/provenance.md	0375a911d259	0
-docs/reference/software-map.md	eb1eb9e52268	0
+docs/reference/software-map.md	54ea2aa9395f	0
 docs/reference/spec-levels.md	b83a68ec2331	0
 docs/requirements.in	d1edf0e42661	0
 docs/roadmap.md	55b479eee0ec	0
@@ -4122,7 +4122,7 @@ fabrictest/commission_session_test.go	d069f39191ca	0
 fabrictest/controller.go	da12ce78caed	0
 fabrictest/controller_advertiser.go	834ad56f9476	0
 fabrictest/controller_advertiser_internal_test.go	d8efdcf955ca	0
-fabrictest/controller_config.go	18ff3eddf30d	0
+fabrictest/controller_config.go	1fc49cac0d55	0
 fabrictest/controller_config_loopback_internal_test.go	4618137e243a	0
 fabrictest/controller_config_test.go	0fb157c3299f	0
 fabrictest/controller_internal_test.go	a6bd79b6cf80	0
@@ -4150,7 +4150,7 @@ fabrictest/multicast_test.go	ab361a543938	0
 fabrictest/net.go	10c0fe3260c3	0
 fabrictest/node.go	8ce4b8fe2042	0
 fabrictest/node_test.go	eea2ac0c0b71	0
-fabrictest/pacing_internal_test.go	97c86b3b80bc	0
+fabrictest/pacing_internal_test.go	a1489558c39b	0
 fabrictest/pase.go	4261701cdacb	0
 fabrictest/power_source_test.go	275b8e13e120	0
 fabrictest/raw.go	12a57fd76b33	0
@@ -4167,7 +4167,7 @@ fabrictest/seam.go	dfa62ec86046	0
 fabrictest/second_pase_session_test.go	75f498cbe755	0
 fabrictest/sessions_test.go	cae062f3c065	0
 fabrictest/silent_restart_test.go	37cb74a48b9a	0
-fabrictest/site.go	43993e4215d4	0
+fabrictest/site.go	355e4a447d47	0
 fabrictest/site_test.go	b2f4e6242fb3	0
 fabrictest/start_failure_test.go	64685654bb6f	0
 fabrictest/subscription_quota_test.go	2aacd24ea2c7	0
@@ -4456,12 +4456,13 @@ internal/chipdm/support_test.go	b86c21378c01	0
 internal/chiptool/accessory_test.go	1632bfe6f2cf	0
 internal/chiptool/blecases_test.go	0c6869a5b2f7	0
 internal/chiptool/blewifi_test.go	7a6598870e8c	0
-internal/chiptool/bridge_test.go	a34e9c598186	0
+internal/chiptool/bridge_test.go	315c6c89d0c2	0
 internal/chiptool/certifiability_doc_test.go	ba8df9715e1b	0
 internal/chiptool/chipcases_load_test.go	bca6f1f77f8d	0
-internal/chiptool/chipcases_test.go	4fbb68b738c0	0
+internal/chiptool/chipcases_test.go	e45e7c7e82db	0
 internal/chiptool/chipcoverage_test.go	94687f035686	0
 internal/chiptool/commission_test.go	ab90542b3bbd	0
+internal/chiptool/composition_test.go	6546287c845c	0
 internal/chiptool/conformance_eval_test.go	7346a85a2abc	0
 internal/chiptool/container/Dockerfile	cf3e91ccc689	0
 internal/chiptool/container/run.sh	1ba705b905f9	0
@@ -4469,7 +4470,7 @@ internal/chiptool/controller_test.go	c4d420334798	0
 internal/chiptool/datamodel_test.go	4bb74da1e6b7	0
 internal/chiptool/doc.go	d3b666a6ddab	0
 internal/chiptool/families_table_test.go	cc171b32e304	0
-internal/chiptool/familyrun_test.go	6130bf0752b9	0
+internal/chiptool/familyrun_test.go	cf188cc3c393	0
 internal/chiptool/fixture_test.go	06183efc8f37	0
 internal/chiptool/gocert_app_test.go	d02cb58cb0e3	0
 internal/chiptool/gocert_appliance_test.go	3adaad4ce6ab	0
@@ -4496,8 +4497,8 @@ internal/chiptool/gocontroller_test.go	c1e96e6dd0b8	0
 internal/chiptool/golden_test.go	2cfbc3bc7dfc	0
 internal/chiptool/groups_proof_test.go	da1addcb251f	0
 internal/chiptool/harness_test.go	3275bfff11e3	0
-internal/chiptool/image/Dockerfile	bb3a80a3d337	0
-internal/chiptool/image_pin_test.go	ebbb5745ad67	0
+internal/chiptool/image/Dockerfile	d186f5aa3c1a	0
+internal/chiptool/image_pin_test.go	4b7dae420021	0
 internal/chiptool/interactive_test.go	93fccf770db4	0
 internal/chiptool/long-exercised-paths.txt	8ecd46c8c087	0
 internal/chiptool/matterjs_cert_cases_test.go	87349605933c	0
@@ -4513,7 +4514,7 @@ internal/chiptool/suite_test.go	6a6b567c47a9	0
 internal/chiptool/surface_families_test.go	ba41576c6176	0
 internal/chiptool/testdata/blecases_driver.py	f6210b9b8fed	0
 internal/chiptool/testdata/blewifi_driver.py	af43f15cb83b	0
-internal/chiptool/testdata/chip-cases.golden.json	14da1fdd1ef3	0
+internal/chiptool/testdata/chip-cases.golden.json	bc12691e7057	0
 internal/chiptool/testdata/chip-prefixes.json	241e4a5c630a	0
 internal/chiptool/testdata/gen_pics.py	276ef3d5f7c0	0
 internal/chiptool/testdata/matterjs-cert-cases.json	f3bf4e3be163	0
@@ -4571,7 +4572,7 @@ internal/hostcall/norequest.go	ebec20822736	0
 internal/hostcall/norequest_test.go	46b2ebb0a219	0
 internal/idvalue/idvalue.go	1c3550657964	0
 internal/idvalue/idvalue_test.go	bed2ca1df7fe	0
-internal/inflight/inflight.go	29db16a46272	0
+internal/inflight/inflight.go	849ed6fb7f79	0
 internal/inflight/inflight_test.go	ec9ef8f6e10f	0
 internal/memnet/memnet.go	cba24ac60a0e	0
 internal/memnet/memnet_test.go	c5fbb72b442c	0
@@ -4631,6 +4632,7 @@ internal/specbase/specbase.go	3ac65ee4cfd9	0
 internal/specbase/specbase_test.go	da83d1c29cfa	0
 internal/specbase/values.go	e9f686218df4	0
 internal/specbase/values_test.go	8e09112aec23	0
+internal/storeseam/storeseam.go	75a9084c6602	0
 internal/subscriptionseam/subscriptionseam.go	a0fd52ce051d	0
 internal/surfaceseam/surfaceseam.go	6f946822bd68	0
 internal/tracing/guard_test.go	c88bd6c087e3	0
@@ -5457,7 +5459,7 @@ notes/briefs/review-2026-11-w3.md	867644073f52	0
 notes/briefs/review-2026-11-w4.md	f0ca02bc90eb	0
 notes/briefs/review-2026-11-w5.md	63c2d752c7be	0
 notes/briefs/review-2026-11-w6.md	b8e74e4b6d14	0
-notes/handover.md	ee94654fba17	0
+notes/handover.md	08178b16299f	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
@@ -5713,7 +5715,7 @@ script/apidiff/typing_test.go	dd91192888aa	0
 script/archcheck/aliases_test.go	9d15143ac90d	0
 script/archcheck/archcheck_test.go	0b7d601ab072	0
 script/archcheck/doc.go	a6567feb8181	0
-script/archcheck/layers.json	720cbb5a61e2	0
+script/archcheck/layers.json	308a90523459	0
 script/archcheck/race_off_test.go	cd9a7c37d73d	0
 script/archcheck/race_on_test.go	cd9a7c37d73d	0
 script/archcheck/reexports_test.go	ba909275639e	0
@@ -5785,7 +5787,7 @@ script/clustergen/testdata/pumpconfigurationandcontrol_test.go.golden	601aba139f
 script/clustergen/testdata/rvcrunmode.go.golden	aaea0d8ec3b0	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	f20efcc72bdc	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	5203ca71b73a	0
-script/coverfloor/floors.go	891faec5fc0e	0
+script/coverfloor/floors.go	553755eabee2	0
 script/coverfloor/main.go	1f11d999977e	0
 script/coverfloor/main_test.go	68707224624a	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
@@ -5825,6 +5827,9 @@ script/extract-levels-from-matter-js.ts	34360cce309a	0
 script/fabricscopecheck/doc.go	b1449a7d803c	0
 script/fabricscopecheck/fabricscopecheck_test.go	c1064a4f57e2	0
 script/fabricscopecheck/redaction_test.go	52f222b3383c	0
+script/fixtures/fixtures_test.go	39a46d31c62b	0
+script/fixtures/main.go	d727bc5f8eb3	0
+script/fixtures/merge.go	0034c56e8e93	0
 script/generate-level.sh	2cb3f71d8e09	0
 script/generate_matter_schema.go	ca111d76d6ff	0
 script/headercheck/carried.tsv	3e23f76f9e18	0
@@ -5912,7 +5917,7 @@ script/quiescecheck/testdata/gaps/twotypes/twotypes.go	4f1b239d9229	0
 script/quiescecheck/testdata/gaps/wrapper/wrapper.go	51d4a8ce57f1	0
 script/reachability/analyzer_test.go	ac4d53caf780	0
 script/reachability/crosscheck.go	db2248b71519	0
-script/reachability/inventory_test.go	292569cfa997	0
+script/reachability/inventory_test.go	168fa7af1639	0
 script/reachability/main.go	64659af2ab8f	0
 script/reachability/mentions.go	dd4024594a3b	0
 script/reachability/mentions_test.go	977d1f7cf33e	0
@@ -6254,8 +6259,10 @@ store/settings_test.go	cc94862c4f1f	0
 store/snapshot.go	ec11730195df	0
 store/snapshot_internal_test.go	c987e4d6be1e	0
 store/snapshot_test.go	dbad10465c0a	0
-store/sqlite.go	5be131e45269	0
+store/sqlite.go	a7156279c7ba	0
 store/sqlite_test.go	38809d9999fa	0
+store/sqlite_work.go	42c33f9e4985	0
+store/sqlite_work_internal_test.go	b45e6341d634	0
 store/store.go	8b1bc492f6d0	0
 store/store_closed_db_test.go	5641d41707c5	0
 store/storetest/bounds.go	a5508f568f96	0

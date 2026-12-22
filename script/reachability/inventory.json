@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12472,
-  "initializers": 418,
+  "entry_points": 12482,
+  "initializers": 419,
   "entry_packages": [
     ".",
     "bdx",
@@ -287,6 +287,7 @@
     "script/docscheck",
     "script/errprefix",
     "script/fabricscopecheck",
+    "script/fixtures",
     "script/headercheck",
     "script/headercheck/fileheader",
     "script/headercheck/structure",
@@ -335,9 +336,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29693,
-    "reachable": 22776,
-    "whitelisted": 6899,
+    "total_exported": 29701,
+    "reachable": 22778,
+    "whitelisted": 6905,
     "unreachable": 18
   },
   "by_package": [
@@ -13612,105 +13613,112 @@
       "identifier": "Fake",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 29
+      "line": 30
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Advance",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 213
+      "line": 226
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.AdvanceToNext",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 239
+      "line": 252
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.AfterFunc",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 106
+      "line": 110
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Armed",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 172
+      "line": 185
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Monotonic",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 76
+      "line": 80
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.NewTicker",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 122
+      "line": 126
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.NewTimer",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 114
+      "line": 118
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Next",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 160
+      "line": 173
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Now",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 68
+      "line": 72
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Pending",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 152
+      "line": 156
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Resolve",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 329
+      "line": 343
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Set",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 87
+      "line": 91
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.StepWall",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 97
+      "line": 101
+    },
+    {
+      "package": "clock/clocktest",
+      "identifier": "Fake.Unread",
+      "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
+      "file": "clock/clocktest/fake.go",
+      "line": 164
     },
     {
       "package": "clock/clocktest",
       "identifier": "Fake.Yield",
       "reason": "auto-whitelist:pattern=mock-fake-stub-dummy",
       "file": "clock/clocktest/fake.go",
-      "line": 316
+      "line": 330
     },
     {
       "package": "clock/clocktest",
@@ -35183,6 +35191,13 @@
     },
     {
       "package": "fabrictest",
+      "identifier": "TestStoreCallsAndUnreadTimersHoldTheClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/pacing_internal_test.go",
+      "line": 235
+    },
+    {
+      "package": "fabrictest",
       "identifier": "TestTeardownErrorsAreReported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/teardown_report_internal_test.go",
@@ -38690,6 +38705,13 @@
     },
     {
       "package": "internal/chiptool",
+      "identifier": "TestChipImageWorkflowBuildsEveryPart",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/image_pin_test.go",
+      "line": 67
+    },
+    {
+      "package": "internal/chiptool",
       "identifier": "TestChipPyCaseID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
@@ -38708,6 +38730,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/chipcoverage_test.go",
       "line": 252
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestCommittedSlicesMatchComposition",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 136
     },
     {
       "package": "internal/chiptool",
@@ -38749,7 +38778,7 @@
       "identifier": "TestMakefileImagesPinnedByDigest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/image_pin_test.go",
-      "line": 38
+      "line": 40
     },
     {
       "package": "internal/chiptool",
@@ -38806,6 +38835,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/surface_families_test.go",
       "line": 104
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestSliceProblems",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/composition_test.go",
+      "line": 315
     },
     {
       "package": "internal/chiptool",
@@ -45694,6 +45730,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "store/seal_upgrade_steps_internal_test.go",
       "line": 106
+    },
+    {
+      "package": "store",
+      "identifier": "TestStoreseamCountsTheCallsUnderWay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "store/sqlite_work_internal_test.go",
+      "line": 15
     },
     {
       "package": "store",
