@@ -6,7 +6,17 @@ module `thingfabric.dev/go-fabric`, whose own
 [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) covers everything that
 module links. This file records only what this module adds to a build.
 
-No third-party source is copied into this tree. The D-Bus mapping is written
+`peripheral_linux.go` holds a part ported from connectedhomeip
+(https://github.com/project-chip/connectedhomeip) at `043d5633`,
+`src/platform/Linux/bluez/BluezEndpoint.cpp`: the methods AcquireWrite and
+AcquireNotify with their error texts. That file carries two notices:
+"Copyright (c) 2020-2022 Project CHIP Authors", Apache-2.0 (the text is this
+module's [`LICENSE`](./LICENSE), the project's notice is reproduced in
+[`licenses/NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt)),
+and "Copyright (c) 2016-2019, The OpenThread Authors.", BSD-3-Clause, reproduced
+in [`licenses/LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt).
+
+No other third-party source is copied into this tree. The D-Bus mapping is written
 from the BlueZ API documents (https://github.com/bluez/bluez/tree/master/doc)
 and cites them by file and section; BlueZ itself is a system service reached
 over the bus, not linked.

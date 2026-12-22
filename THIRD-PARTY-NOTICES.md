@@ -16,7 +16,8 @@ the license obligations travel with any redistribution.
 
 Full license texts referenced below live under [`licenses/`](./licenses/):
 [`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt),
-[`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt)
+[`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
+[`LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt)
 and [`LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt),
 alongside the reproduced upstream
 [`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
@@ -83,7 +84,8 @@ matter.js leaves a behaviour open. Derived from it:
   (`src/credentials/jcm`) and `controller/commissioner/jcm.go`
   (`src/controller/jcm`), "Copyright (c) 2025 Project CHIP Authors". Both
   reach a build that imports them.
-- **Ported, transcribed rule by rule:**
+- **Ported:** whole servers transcribed rule by rule, or parts of a file, which
+  names them:
 
   | File | Source | Its copyright years |
   | --- | --- | --- |
@@ -100,6 +102,98 @@ matter.js leaves a behaviour open. Derived from it:
   | | `examples/energy-gateway-app/meter-identification/src/MeterIdentificationEventTriggers.cpp` | 2025 |
   | `examples/reference-bridge/fleet_evse.go` | `examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp` | 2023-2024 |
   | | `examples/evse-app/evse-common/src/EnergyEvseEventTriggers.cpp`, `examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp` | 2024 |
+  | `cluster/spec/json.go` | `examples/chip-tool/commands/clusters/ComplexArgument.h` | 2022 |
+  | `cluster/core/operational_credentials.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024; and 2013-2017 Nest Labs, Inc |
+  | `cluster/modebase/modebase_server.go` | `examples/all-clusters-app/all-clusters-common/src/rvc-modes.cpp` | 2023-2026 |
+  | `secure/mattercert/decode.go` | `src/controller/CHIPDeviceController.cpp` | 2020-2024; and 2013-2017 Nest Labs, Inc |
+  | `cluster/camera/zone.go` | `src/app/clusters/zone-management-server/ZoneManagementCluster.cpp` | 2025-2026 |
+  | `cluster/core/commissioner_control.go` | `examples/fabric-sync/bridge/CommissionerControlDelegate.cpp` | 2024-2026 |
+  | | `examples/fabric-sync/bridge/CommissionerControlDelegate.h` | 2024-2026 |
+  | | `src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp` | 2024-2026 |
+  | `cluster/core/time_synchronization_client.go` | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 |
+  | `cluster/netinfra/wifimgmt.go` | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.cpp` | 2024-2026 |
+  | | `src/app/clusters/wifi-network-management-server/WiFiNetworkManagementCluster.h` | 2024-2026 |
+  | `cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 |
+  | `cluster/spec/cameraavstreammanagement/server_gen.go` | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 |
+  | `cluster/spec/pushavstreamtransport/server_gen.go` | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 |
+  | `cluster/spec/webrtctransportprovider/server_gen.go` | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 |
+  | `examples/reference-bridge/camera.go` | `examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp` | 2025 |
+  | | `examples/camera-app/linux/src/clusters/zone-mgmt/zone-manager.cpp` | 2025 |
+  | | `examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp` | 2025 |
+  | `examples/reference-bridge/fleet_energy_market.go` | `examples/energy-gateway-app/commodity-metering/src/CommodityMeteringEventTriggers.cpp` | 2025 |
+  | | `examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp` | 2025 |
+  | | `examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h` | 2025 |
+  | | `examples/energy-gateway-app/commodity-tariff/src/CommodityTariffEventTriggers.cpp` | 2025 |
+  | | `examples/energy-gateway-app/electrical-grid-conditions/src/ElectricalGridConditionsEventTriggers.cpp` | 2025 |
+  | `script/clustergen/ports_camera.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 |
+  | | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 |
+  | | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 |
+  | | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 |
+  | `thread/view.go` | `src/lib/support/ThreadOperationalDataset.cpp` | 2021 |
+  | | `src/lib/support/ThreadOperationalDataset.h` | 2021 |
+  | `wifi/wpasupplicant/driver.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026; and 2019 Nest Labs, Inc; and 2025 NXP |
+  | | `src/platform/Linux/WpaSupplicantClient.cpp` | 2026 |
+  | `ble/bluez/peripheral_linux.go` | `src/platform/Linux/bluez/BluezEndpoint.cpp` | 2020-2022; and 2016-2019, "The OpenThread Authors", BSD-3-Clause |
+  | `cluster/camera/avsettings.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementConstants.h` | 2025 |
+  | | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.cpp` | 2025 |
+  | | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 |
+  | `cluster/camera/avstream.go` | `examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp` | 2025 |
+  | | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp` | 2025 |
+  | | `src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.h` | 2025 |
+  | `cluster/camera/chime.go` | `src/app/clusters/chime-server/ChimeCluster.cpp` | 2024-2025 |
+  | `cluster/camera/provider.go` | `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp` | 2025 |
+  | | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.cpp` | 2025 |
+  | `cluster/camera/pushtransport.go` | `examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp` | 2025 |
+  | | `src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp` | 2025 |
+  | | `src/app/clusters/push-av-stream-transport-server/constants.h` | 2021-2025 |
+  | | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-storage.h` | 2025 |
+  | `cluster/camera/pushurl.go` | `src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp` | 2025 |
+  | `cluster/closure/closuredimension_server.go` | `src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp` | 2024 |
+  | `cluster/core/ecosystem_information.go` | `src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp` | 2024 |
+  | `cluster/core/network_commissioning_thread.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 |
+  | | `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp` | 2021 |
+  | | `src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.h` | 2021 |
+  | `cluster/core/network_commissioning_wifi.go` | `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp` | 2021-2025 |
+  | `cluster/core/time_synchronization_features.go` | `src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp` | 2023 |
+  | | `src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp` | 2023-2025 |
+  | `cluster/energy/commodityprice.go` | `src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp` | 2026 |
+  | `cluster/energy/commoditytariff.go` | `src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp` | 2025 |
+  | | `src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.h` | 2025 |
+  | | `src/app/clusters/commodity-tariff-server/CommodityTariffConsts.h` | 2025 |
+  | | `src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp` | 2025 |
+  | `cluster/jointfabric/administrator.go` | `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` | 2025 |
+  | | `src/app/server/JointFabricAdministrator.h` | 2025 |
+  | `cluster/jointfabric/commissionee.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 |
+  | | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.h` | 2025 |
+  | `cluster/jointfabric/datastore_ops.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 |
+  | `cluster/jointfabric/datastore_refresh.go` | `src/app/server/JointFabricDatastore.cpp` | 2025 |
+  | `cluster/sensing/ambient.go` | `src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp` | 2026 |
+  | `cluster/sensing/occupancy.go` | `src/app/clusters/occupancy-sensor-server/OccupancySensingCluster.cpp` | 2025 |
+  | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 |
+  | | `src/app/clusters/thermostat-server/Setpoints.h` | 2026 |
+  | `cluster/threadbr/management.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp` | 2026 |
+  | `cluster/tls/certificates.go` | `examples/all-clusters-app/all-clusters-common/src/tls-certificate-management-instance.cpp` | 2025, "Matter Authors" |
+  | | `src/app/clusters/tls-certificate-management-server/CertificateTableImpl.cpp` | 2025 |
+  | | `src/app/clusters/tls-certificate-management-server/TLSCertificateManagementCluster.cpp` | 2025 |
+  | `cluster/tls/client.go` | `examples/all-clusters-app/all-clusters-common/src/tls-client-management-instance.cpp` | 2025, "Matter Authors" |
+  | | `src/app/clusters/tls-client-management-server/TLSClientManagementCluster.cpp` | 2025 |
+  | `contract/keystore.go` | `src/crypto/OperationalKeystore.h` | 2022 |
+  | `examples/reference-bridge/media.go` | `examples/tv-app/tv-common/clusters/account-login/AccountLoginManager.h` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/application-launcher/ApplicationLauncherManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/audio-output/AudioOutputManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/channel/ChannelManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/content-launcher/ContentLauncherManager.h` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/keypad-input/KeypadInputManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/low-power/LowPowerManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/media-input/MediaInputManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/media-playback/MediaPlaybackManager.h` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/target-navigator/TargetNavigatorManager.h` | 2021 |
+  | | `examples/tv-app/tv-common/clusters/wake-on-lan/WakeOnLanManager.cpp` | 2021 |
+  | | `examples/tv-app/tv-common/src/AppTv.cpp` | 2021-2026 |
+  | `wifi/wpasupplicant/bss.go` | `src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp` | 2020-2026; and 2019 Nest Labs, Inc; and 2025 NXP |
 
 - **Ported tests:** unit tests and cases of connectedhomeip in the
   `*_chip_test.go` files (`client/jcm`, `controller/commissioner`, `device`
@@ -113,9 +207,15 @@ matter.js leaves a behaviour open. Derived from it:
 
 - Source: <https://github.com/project-chip/connectedhomeip>
 - Copyright: "Copyright (c) <years> Project CHIP Authors", as the headers of
-  its source files state it: the years above, 2021, 2022, 2025 or 2026 for the
+  its source files state it, unless the table names another: the years above, 2021, 2022, 2025 or 2026 for the
   sources of the ported tests (`src/app/server/tests/TestJointFabricDatastore.cpp`
   carries no such line); its `LICENSE` names no holder.
+- Other holders: two of the example files name "Matter Authors", and
+  `src/platform/Linux/bluez/BluezEndpoint.cpp` carries a second notice,
+  "Copyright (c) 2016-2019, The OpenThread Authors.", under the BSD-3-Clause
+  licence, reproduced in
+  [`licenses/LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt) and in
+  the module `ble/bluez`, which holds the ported part.
 - License: Apache License 2.0 — see [`licenses/Apache-2.0.txt`](./licenses/Apache-2.0.txt).
 - Upstream `NOTICE`, reproduced verbatim (commit `043d5633`) as required by
   its own final line:

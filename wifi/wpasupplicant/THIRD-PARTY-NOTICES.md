@@ -22,6 +22,10 @@ Copyright (c) 2025 NXP
 connectedhomeip's `NOTICE` is reproduced in
 [`licenses/NOTICE-connectedhomeip.txt`](./licenses/NOTICE-connectedhomeip.txt).
 
+`driver.go` takes eight log texts and the order of its calls from the same file
+and from `src/platform/Linux/WpaSupplicantClient.cpp` ("Copyright (c) 2026 Project
+CHIP Authors").
+
 Otherwise the driver follows connectedhomeip's Linux platform by behaviour and
 cites it by file and line; the D-Bus names come from its interface descriptions and from
 wpa_supplicant's D-Bus documentation (`doc/dbus.doxygen` in hostap). wpa_supplicant
