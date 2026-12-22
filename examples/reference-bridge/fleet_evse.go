@@ -76,7 +76,7 @@ const (
 
 // The EnergyEvse test event triggers (src/app/clusters/energy-evse-server/
 // EnergyEvseTestEventTriggerHandler.h:44-82); the handler clears the
-// endpoint bits first (:95), the mask the SmokeCoAlarm triggers use here.
+// endpoint bits first (EnergyEvseTestEventTriggerHandler.h:95), the mask the SmokeCoAlarm triggers use here.
 const (
 	triggerEvseBasicFunctionality      = energy.TriggerEvseBasicFunctionality
 	triggerEvseBasicFunctionalityClear = energy.TriggerEvseBasicFunctionalityClear

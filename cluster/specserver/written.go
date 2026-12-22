@@ -68,7 +68,7 @@ func CheckWrite(def *spec.Cluster, features uint32, attrID datatype.AttributeID,
 		return err
 	}
 	if c.In != "" && v != nil && !i.inPeer(c.In, v, peers) {
-		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is not one of the values allowed by %q", def.Name, a.Name, v, a.Constraint.Text)
+		return spec.Errorf(contract.StatusConstraintError, "%s: %s %v is none of those %q lists", def.Name, a.Name, v, a.Constraint.Text)
 	}
 	if v == nil {
 		return nil

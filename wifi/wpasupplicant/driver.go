@@ -57,8 +57,8 @@ const (
 // CHIP_DEVICE_CONFIG_WIFI_STATION_IF_NAME, DefaultConnectTimeout the
 // connect deadline its Linux driver advertises as ConnectMaxTimeSeconds
 // and enforces, kWiFiConnectNetworkTimeoutSeconds 30
-// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, :90 at
-// 043d5633; 20 at 6170af84, :87).
+// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, NetworkCommissioningDriver.h:90 at
+// 043d5633; 20 at 6170af84, NetworkCommissioningDriver.h:87).
 //
 // DefaultScanTimeout is a safety net, not the advertised value: the
 // cluster keeps advertising ScanMaxTimeSeconds 10 (chip's
@@ -91,7 +91,7 @@ const (
 
 // The IEEE 802.11 reason codes connectedhomeip reports as an
 // authentication failure (src/platform/Linux/WirelessDefs.h:127-128,
-// :140-141, :148 at 043d5633).
+// WirelessDefs.h:140-141, WirelessDefs.h:148 at 043d5633).
 const (
 	wlanReasonPrevAuthNotValid      = 2
 	wlanReasonDeauthLeaving         = 3
@@ -113,8 +113,9 @@ const (
 // connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
 // at 043d5633 (_OnWpaPropertiesChanged): OtherConnectionFailure by
-// default (:332), AuthFailure for the reasons 2, 3, 15, 16 and 23 of the
-// reason's absolute value (:361, :371-379) — wpa_supplicant reports a
+// default (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:332), AuthFailure for the reasons 2, 3, 15, 16 and 23 of the
+// reason's absolute value
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:361, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:371-379) — wpa_supplicant reports a
 // locally generated reason negated.
 func disconnectStatus(reason int32) uint8 {
 	if reason < 0 {
@@ -132,8 +133,9 @@ func disconnectStatus(reason int32) uint8 {
 // NetworkNotFound when the association never started, else
 // OtherConnectionFailure. Mirrors connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
-// at 043d5633: the connect timer started per attempt (:922-925) and
-// OnWiFiConnectTimeout (:938-963), errorValue 0.
+// at 043d5633: the connect timer started per attempt
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:922-925) and
+// OnWiFiConnectTimeout (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:938-963), errorValue 0.
 func timeoutStatus(started bool) uint8 {
 	if started {
 		return statusOtherFailure
@@ -280,8 +282,9 @@ const removeTimeout = 2 * time.Second
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:484-544
 // at 043d5633 (_OnWpaInterfaceReady): GetInterface(ifname), on failure
 // CreateInterface({"Ifname": ifname}); then auto scan, which would block
-// the driver's own scan, is switched off (:473-481, StopAutoScan
-// :1379-1399), a failure of that logged, not fatal.
+// the driver's own scan, is switched off
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:473-481, StopAutoScan
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1379-1399), a failure of that logged, not fatal.
 func newDriver(ctx context.Context, b bus, opts Options) (*Driver, error) {
 	d := &Driver{
 		bus: b, scanTimeout: opts.ScanTimeout, connectTimeout: opts.ConnectTimeout, log: opts.Logger,
@@ -501,10 +504,11 @@ func (d *Driver) handle(s *dbus.Signal) {
 // ScanNetworks implements contract.WiFiDriver. Mirrors connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1401-1430
 // (StartWiFiScan: one scan at a time, Scan({"Type": "active"})) and
-// :1695-1753 (_OnWpaInterfaceScanDone: the BSSs read once the scan is
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1695-1753 (_OnWpaInterfaceScanDone: the BSSs read once the scan is
 // done, each one's properties, a directed scan filtered by SSID at
-// :1718-1723) at 043d5633. The wait for ScanDone is armed before the Scan
-// call, as connectedhomeip sets its scan callback first (:1419-1420): a
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1718-1723) at 043d5633. The wait for ScanDone is armed before the Scan
+// call, as connectedhomeip sets its scan callback first
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420): a
 // ScanDone sent right behind the call's reply ends it ([Driver.run]); a
 // Scan call that fails disarms it. A scan that does not end within the
 // timeout or the call's context is UnknownError — also one whose hand-over
@@ -603,7 +607,8 @@ var _ contract.WiFiLinkReporter = (*Driver)(nil)
 // from that network's Properties, its quotes stripped, as connectedhomeip's
 // WpaSupplicantClient::GetConfiguredNetwork reads it
 // (src/platform/Linux/WpaSupplicantClient.cpp:380-427 at 043d5633). A
-// CurrentNetwork of "/" is no network (:397-403). known is false when a
+// CurrentNetwork of "/" is no network
+// (WpaSupplicantClient.cpp:397-403). known is false when a
 // read fails or the SSID is not a quoted string: wpa_supplicant's form of
 // an SSID it does not quote is not decoded here. Each read is bounded by
 // removeTimeout, as the put-back's calls are.
@@ -636,11 +641,22 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 
 // ConnectNetwork implements contract.WiFiDriver. Mirrors connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
-// at 043d5633: ConnectWiFiNetworkAsync (:989-1020; one join at a time,
-// :1007-1008; the network {ssid, psk, key_mgmt "SAE WPA-PSK"}, :936-940 at
-// 6170af84) and _ConnectWiFiNetworkAsync (:871-927): AddNetwork (:880,
-// :1099-1100), Disconnect with its errors ignored (:891-894) and
-// SelectNetwork (:903-910). A disabled interface fails (:882, :912-914;
+// at 043d5633: ConnectWiFiNetworkAsync
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:989-1020; one join
+// at a time, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1007-1008;
+// the network {ssid, psk, key_mgmt "SAE WPA-PSK"},
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1012-1016) and
+// _ConnectWiFiNetworkAsync
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:871-927): AddNetwork
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:880,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1099-1100),
+// Disconnect with its errors ignored
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:891-894) and
+// SelectNetwork
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:903-910). A disabled
+// interface fails
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:882,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:912-914;
 // WpaSupplicantClient.cpp:209-215): here before AddNetwork, there after
 // SelectNetwork, so wpa_supplicant keeps that network and joins when the
 // block is lifted. The verdict follows the interface's State as
@@ -649,31 +665,39 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // "authenticating", "associating", "4way_handshake",
 // "group_handshake" and "associated" start the attempt — wpa_supplicant
 // batches State changes, so any of them can be the first one seen
-// (:298-304, :409-411); "completed" after it is Success (:419-437);
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:298-304,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:409-411);
+// "completed" after it is Success
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-437);
 // "disconnected" after it fails with the
-// interface's DisconnectReason as errorValue (:305-307, :395) — unless
+// interface's DisconnectReason as errorValue
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:305-307,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:395) — unless
 // AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the
-// network again (:334-359). Its status is [disconnectStatus]'s. The join's
+// network again
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:334-359). Its status is [disconnectStatus]'s. The join's
 // bound (the timeout or a deadline of the call's context) ends it with
 // Success when the
 // interface's State then reads "completed" (OnWiFiConnectTimeout,
-// :944-951), else with [timeoutStatus]'s status, errorValue 0 —
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:944-951), else with [timeoutStatus]'s status, errorValue 0 —
 // NetworkNotFound for a network wpa_supplicant never began to associate
 // with. A "completed" signalled before the attempt started is not taken
-// as Success, where connectedhomeip at 043d5633 takes it (:419-434): a
+// as Success, where connectedhomeip at 043d5633 takes it
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-434): a
 // signal of the network that was current can still arrive after the
 // hand-over ([Driver.run]: godbus delivers a signal that finds the
 // channel full from a goroutine of its own, default_handler.go:316-333
 // at v5.2.4), so such a join is decided by the State read at the bound.
 // The call's context cancelled and Close end it with UnknownError and
 // errorValue 0; connectedhomeip reports no result for a cancelled
-// attempt (CancelConnectWiFiNetwork, :929-936).
+// attempt (CancelConnectWiFiNetwork,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:929-936).
 //
 // The attempt follows the State changes from SelectNetwork on only
 // ([Driver.listen]). connectedhomeip removes every network before it adds
 // the new one and disables that one after a failed join
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-985,
-// :1036-1067 at 043d5633); here the current network is kept
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1067 at 043d5633); here the current network is kept
 // until the join has ended: a join that ends in Success removes it then,
 // and a join that does not removes the network it added
 // ([Driver.removeAdded]) and selects the kept
@@ -849,7 +873,7 @@ func (d *Driver) listen(ctx context.Context) (a *attempt, debugText string) {
 // join the node already reported as failed. connectedhomeip disables
 // the network and removes it at the next join
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:965-987,
-// :1069-1078 at 043d5633). The call runs on a context of
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1069-1078 at 043d5633). The call runs on a context of
 // its own, since the join's may have ended; a failure is logged by its
 // D-Bus error name.
 func (d *Driver) removeAdded(ctx context.Context, network dbus.ObjectPath) {
@@ -1140,7 +1164,8 @@ func (d *Driver) await(ctx context.Context, a *attempt, network dbus.ObjectPath,
 // "completed" is a join that succeeded unseen. Mirrors connectedhomeip
 // src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp
 // at 043d5633: OnWiFiConnectTimeout reports Success when the station is
-// connected (:944-951). The read has a bound of its own, the join's
+// connected
+// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:944-951). The read has a bound of its own, the join's
 // context having ended.
 func (d *Driver) completedNow(ctx context.Context) bool {
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
@@ -1173,7 +1198,7 @@ const rawPSKHexLength = 64
 // value unless its key is in dont_quote ("ssid" and "psk" are not), and a
 // byte array into an unquoted hex string (hostap
 // wpa_supplicant/dbus/dbus_new_handlers.c:141-170, dont_quote and
-// should_quote_opt, and :225-257 in set_network_properties, at 6d3d778).
+// should_quote_opt, and dbus_new_handlers.c:225-257 in set_network_properties, at 6d3d778).
 // A quoted psk is a passphrase of 8 to 63 characters, an unquoted one
 // 64 hex digits, the raw PSK (wpa_supplicant/config.c:620-695,
 // wpa_config_parse_psk; wpa_supplicant/wpa_supplicant.conf:1171-1175); an
@@ -1192,7 +1217,8 @@ const rawPSKHexLength = 64
 //     passphrase. Every other credential goes as a string; one that is not
 //     valid UTF-8 or holds a NUL cannot be a D-Bus string and is refused;
 //   - a network with a credential offers protected management frames
-//     without demanding them, ieee80211w 1, as connectedhomeip (:1016-1017
+//     without demanding them, ieee80211w 1, as connectedhomeip
+//     (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1016-1017
 //     at 043d5633), for an access point that requires them.
 //
 // Empty credentials join an open network: key_mgmt "NONE" without a psk

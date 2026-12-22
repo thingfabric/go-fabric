@@ -12,7 +12,7 @@
 // (validation-test-utils.ts:73-113 validate); the Go subject is a struct
 // value the definition types — the test's fields are the struct "Test" of
 // the cluster's attribute "Record", judged by specserver.Elements.CheckConformance.
-// The generated cases, testValidation over AllTests (:49-1140), run as a
+// The generated cases, testValidation over AllTests (conformanceTest.ts:49-1140), run as a
 // table over testdata/conformance_matterjs.json: the tree flattened by a
 // node script at the pin, one entry per `it` with its describe path, the
 // fields, features, selection, record and the error the case expects.
@@ -22,8 +22,9 @@
 // null, so absence and null are told apart as matter.js tells undefined
 // from null. A case expecting an error asserts its kind (the sentinel of
 // ConformanceError, EnumValueConformanceError or UnknownEnumValueError)
-// and the message matter.js prints after its "Validating Test.<field>: "
-// path, which the Go message carries after its own.
+// and the content of matter.js's message: the field, the conformance or
+// choice, the counts and the enum member, in the words of this module
+// ([ownWords]).
 package specserver_test
 
 import (
@@ -31,6 +32,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -261,8 +263,32 @@ func judge(t *testing.T, def *spec.Cluster, features uint32, record map[string]a
 	return inst.CheckConformance(0, recordOf(t, def.Attributes[0].Type.Struct, record), peers)
 }
 
-// expectError holds err to the error a case expects: its kind and the
-// message matter.js prints after the record path.
+// messageForms pairs each form of matter.js's messages with this module's.
+var messageForms = []struct {
+	theirs *regexp.Regexp
+	ours   string
+}{
+	{regexp.MustCompile(`Matter requires you to set this attribute$`), "the value has to be there and is absent"},
+	{regexp.MustCompile(`Matter does not allow you to set this attribute$`), "a value is there and must be absent"},
+	{regexp.MustCompile(`Matter does not allow enum value (.+) here$`), "the enum member $1 must not be used"},
+	{regexp.MustCompile(`Matter does not define the enum value (\d+) for (\S+)$`), "$1 has no member in $2"},
+	{regexp.MustCompile(`Too few fields present \((\d+) of min (\d+)\)$`), "$1 chosen, at least $2 needed"},
+	{regexp.MustCompile(`Too many fields present \((\d+) of max (\d+)\)$`), "$1 chosen, at most $2 accepted"},
+}
+
+// ownWords is matter.js's message in the words of this module, false for one
+// of a form [messageForms] does not hold.
+func ownWords(message string) (string, bool) {
+	for _, f := range messageForms {
+		if f.theirs.MatchString(message) {
+			return f.theirs.ReplaceAllString(message, f.ours), true
+		}
+	}
+	return "", false
+}
+
+// expectError holds err to the error a case expects: its kind, the field
+// matter.js names and what its message says ([ownWords]).
 func expectError(t *testing.T, err error, kind, message string) {
 	t.Helper()
 	sentinel := map[string]error{
@@ -286,8 +312,12 @@ func expectError(t *testing.T, err error, kind, message string) {
 			}
 		}
 	}
-	if !strings.Contains(err.Error(), rest) {
-		t.Errorf("message %q does not carry %q", err.Error(), rest)
+	want, ok := ownWords(rest)
+	if !ok {
+		t.Fatalf("message %q has no form in messageForms", rest)
+	}
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("message %q does not carry %q", err.Error(), want)
 	}
 }
 
