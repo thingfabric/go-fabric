@@ -47,7 +47,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		})
 		b.outboundReliable = newOutboundReliableTracker(nil, nil)
 
-		target := subTarget{src: peerConn.LocalAddr(), exchangeID: 7, sessionID: sessionID, peerInitiator: true, flush: true}
+		target := reportSend{subTarget: subTarget{src: peerConn.LocalAddr(), sessionID: sessionID}, exchangeID: 7, peerInitiator: true, flush: true}
 		report := im.ReportData{
 			HasSubscription: true,
 			SubscriptionID:  0x99,

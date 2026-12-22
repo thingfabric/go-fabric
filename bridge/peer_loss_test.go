@@ -239,7 +239,7 @@ func (p *chunkedReportPeer) send(t *testing.T) <-chan error {
 	done := make(chan error, 1)
 	report := threeChunkReport(t, p.reportSub)
 	go func() {
-		_, _, err := p.dev.br.sendInitiatedReport(p.target, report)
+		_, _, err := p.dev.br.sendInitiatedReport(reportSend{subTarget: p.target}, report)
 		done <- err
 	}()
 	return done

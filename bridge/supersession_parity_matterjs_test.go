@@ -91,11 +91,9 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			t.Fatal(err)
 		}
 		b.reports.targetMap().Store(sub.ID, subTarget{
-			src:           peerAddr,
-			sessionID:     datatype.SessionID(former),
-			exchangeID:    21,
-			peerInitiator: true,
-			subject:       contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
+			src:       peerAddr,
+			sessionID: datatype.SessionID(former),
+			subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB4444},
 		})
 		return b, m, sub
 	}

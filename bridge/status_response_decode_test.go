@@ -55,9 +55,7 @@ func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          19,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		answer := func(status contract.Status) {

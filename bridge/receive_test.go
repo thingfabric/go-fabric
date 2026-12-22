@@ -751,11 +751,7 @@ func TestCaptureSubTarget_StoresMetadata(t *testing.T) {
 		HasSourceNodeID: true,
 		SourceNodeID:    0xDEADBEEFCAFEBABE,
 	}
-	proto := message.ProtocolHeader{
-		Initiator:  true,
-		ExchangeID: 42,
-	}
-	b.captureSubTarget(99, src, hdr, proto, contract.Subject{})
+	b.captureSubTarget(99, src, hdr, contract.Subject{})
 
 	raw, ok := b.reports.targetMap().Load(uint32(99))
 	if !ok {
@@ -771,14 +767,8 @@ func TestCaptureSubTarget_StoresMetadata(t *testing.T) {
 	if target.sessionID != 7 {
 		t.Errorf("sessionID = %d, want 7", target.sessionID)
 	}
-	if target.exchangeID != 42 {
-		t.Errorf("exchangeID = %d, want 42", target.exchangeID)
-	}
 	if !target.hasPeerSourceNodeID || target.peerSourceNodeID != 0xDEADBEEFCAFEBABE {
 		t.Errorf("peerSourceNodeID echo missing or wrong: %+v", target)
-	}
-	if !target.peerInitiator {
-		t.Error("peerInitiator = false, want true (peer opened the Subscribe exchange)")
 	}
 }
 
@@ -789,11 +779,10 @@ func TestCaptureSubTarget_SkipsZeroOrNil(t *testing.T) {
 	b := &Bridge{}
 	src := &net.UDPAddr{IP: net.IPv4(1, 2, 3, 4), Port: 1}
 	hdr := &message.Header{}
-	proto := message.ProtocolHeader{}
 
-	b.captureSubTarget(0, src, hdr, proto, contract.Subject{}) // subID==0
-	b.captureSubTarget(1, nil, hdr, proto, contract.Subject{}) // nil src
-	b.captureSubTarget(2, src, nil, proto, contract.Subject{}) // nil hdr
+	b.captureSubTarget(0, src, hdr, contract.Subject{}) // subID==0
+	b.captureSubTarget(1, nil, hdr, contract.Subject{}) // nil src
+	b.captureSubTarget(2, src, nil, contract.Subject{}) // nil hdr
 
 	count := 0
 	b.reports.targetMap().Range(func(_, _ any) bool { count++; return true })

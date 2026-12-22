@@ -122,7 +122,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// and so does the subscription's close (R2-P6-fsm-0513).
 	abort, endAbort := b.reportAbort(ctx, sub.ID)
 	defer endAbort()
-	target.abort = abort
+	send := reportSend{subTarget: target, abort: abort}
 
 	// Same bridge-initiated exchange as the attribute path: the
 	// commissioner closed its Subscribe exchange when the
@@ -132,7 +132,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:900).
-	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
 	if !sent {
 		return
 	}

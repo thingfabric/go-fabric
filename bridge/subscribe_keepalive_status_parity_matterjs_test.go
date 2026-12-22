@@ -51,9 +51,7 @@ func TestKeepAliveStatusParity(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          21,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		keepAliveAnswered := func(status contract.Status) {

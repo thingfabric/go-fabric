@@ -61,9 +61,7 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB5555,
-			exchangeID:          31,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 			subject:             contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0xBBBB5555},
 		}
 		b.reports.targetMap().Store(sub.ID, target)

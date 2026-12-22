@@ -117,9 +117,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    peerNodeID,
-			exchangeID:          9,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		// Empty paths: no attribute survived the dirty-set / ACL gate, so

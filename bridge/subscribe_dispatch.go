@@ -498,7 +498,7 @@ func (b *Bridge) registerSubscriptionAt(
 		subID = sub.ID
 		initialReport.HasSubscription = true
 		initialReport.SubscriptionID = subID
-		b.captureSubTarget(subID, reportRoute(src), requestHdr, proto, subject)
+		b.captureSubTarget(subID, reportRoute(src), requestHdr, subject)
 		// A newer session that superseded the request's while the route
 		// was captured has the subscription already ([Bridge.SessionSuperseded]).
 		b.followMovedSession(m, subID)

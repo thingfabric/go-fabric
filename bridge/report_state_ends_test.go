@@ -296,7 +296,7 @@ func newFailingReportRig(t *testing.T) *failingReportRig {
 		t.Fatal(err)
 	}
 	r.sub.EndPriming(time.Now())
-	b.reports.storeTarget(r.sub.ID, subTarget{src: peer, sessionID: 175, peerInitiator: true, subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
+	b.reports.storeTarget(r.sub.ID, subTarget{src: peer, sessionID: 175, subject: contract.Subject{AuthMode: datatype.AuthModePASE}})
 	return r
 }
 

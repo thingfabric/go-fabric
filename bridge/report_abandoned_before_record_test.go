@@ -34,7 +34,7 @@ func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 		}
 		report := im.ReportData{SubscriptionID: r.sub.ID, HasSubscription: true}
 		report.Reports = []im.AttributeReport{{Path: undeliveredReportPath, Value: im.AttributeValue{Value: "x"}}}
-		counters, _, err := r.dev.br.sendInitiatedReport(target, report)
+		counters, _, err := r.dev.br.sendInitiatedReport(reportSend{subTarget: target}, report)
 		if err != nil {
 			t.Fatalf("send: %v", err)
 		}

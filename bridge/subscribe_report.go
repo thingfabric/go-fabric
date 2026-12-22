@@ -26,10 +26,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// subTarget captures the per-subscription routing metadata needed to
-// ship ongoing ReportData datagrams. Populated by
-// handleSubscribeRequest when Subscribe succeeds; consumed by
-// [Bridge.reportSubscription] from the manager's tick.
+// subTarget is where a subscription's reports go and whom they are for: what the
+// admission of the subscription captured and a newer session replaces
+// ([Bridge.followMovedSession]). What one report adds is [reportSend].
 //
 // peerSourceNodeID is the value the commissioner stamped into
 // SourceNodeID on the original SubscribeRequest header — the bridge
@@ -44,9 +43,7 @@ type subTarget struct {
 	src                 net.Addr
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
-	exchangeID          datatype.ExchangeID
 	sessionID           datatype.SessionID
-	peerInitiator       bool // true if peer opened the exchange (always true for Subscribe inbound)
 
 	// Authorization context captured at Subscribe time, so ongoing
 	// reports enforce the SAME ACL + fabric projection as the initial
@@ -59,6 +56,14 @@ type subTarget struct {
 	// AddNOC adopted the session onto a fabric. The zero subject is refused
 	// every report.
 	subject contract.Subject
+}
+
+// reportSend is one report on its way to a target: the exchange it rides and
+// what holds for this report alone.
+type reportSend struct {
+	subTarget
+	exchangeID    datatype.ExchangeID
+	peerInitiator bool // the peer opened the exchange
 
 	// hasAck / ackCounter piggyback an acknowledgement on the next
 	// message sent for this target. Set only per chunk by the priming
@@ -74,17 +79,14 @@ type subTarget struct {
 	// ack but is not handed to the outbound reliable tracker
 	// ([Bridge.sendUnsolicitedIM]).
 	flush bool
-	// trace is the span of the report being sent, nil when none
-	// ([Bridge.sendSubscriptionReport]): the copy a reporter sends with
-	// notes its chunks there. Never stored in the routing table.
+	// trace is the report's span, nil when none
+	// ([Bridge.sendSubscriptionReport]); its chunks are noted there.
 	trace *imTrace
 	// abort, when it closes, ends the wait for the peer's answer to a
-	// chunk of the report being sent ([errChunkWaitAborted]). The ongoing
-	// reporters set it to their context's Done on the copy they send
-	// with — the subscription engine's stop — the flush reporter to its
-	// flush's ctx (Stop's budget, a fabric removal), and it is never
-	// stored in the routing table. Nil: the wait ends with its answer or
-	// its timer.
+	// chunk of the report ([errChunkWaitAborted]): for an ongoing report the
+	// subscription engine's stop, for a flush the end of the flush's ctx
+	// (Stop's budget, a fabric removal). Nil: the wait ends with its answer
+	// or its timer.
 	abort <-chan struct{}
 }
 
@@ -125,7 +127,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// and so does the subscription's close (R2-P6-fsm-0513).
 	abort, endAbort := b.reportAbort(ctx, sub.ID)
 	defer endAbort()
-	target.abort = abort
+	send := reportSend{subTarget: target, abort: abort}
 
 	generated := b.clk().Now()
 	report := im.ReportData{
@@ -145,7 +147,7 @@ func (b *Bridge) reportSubscription(ctx context.Context, sub *subscription.Subsc
 	// effbe2151 (the keep-alive's `suppressResponse: false`, "Requested so
 	// the peer's INVALID_SUBSCRIPTION answer (Core § 8.5) is read on every
 	// transport") and :976-988 (an error status ends it).
-	freshExch, sent := b.deliverOngoingReport(ctx, sub, target, report, &owedReport{paths: paths, generated: generated}, "report")
+	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated}, "report")
 	if !sent {
 		return
 	}
@@ -520,16 +522,16 @@ func (b *Bridge) reportSubscriptionFlush(ctx context.Context, sub *subscription.
 	if len(report.Reports) == 0 && len(report.EventReports) == 0 {
 		return
 	}
-	target.flush = true
+	send := reportSend{subTarget: target, flush: true}
 	trace := b.imTraceOf(ctx)
 	trace.noteReports(len(report.Reports), len(report.EventReports))
-	target.trace = trace
+	send.trace = trace
 	// ctx ends every chunk's wait, not only the last one's
 	// (awaitFlushedReport): Stop's stopSessionCloseBudget and a fabric
 	// removal's ctx bound the whole flush however many chunks it takes
 	// (review II, R2-P2-dr-req-01).
-	target.abort = ctx.Done()
-	_, freshExch, wait, err := b.sendInitiatedReportArmed(target, report, true)
+	send.abort = ctx.Done()
+	_, freshExch, wait, err := b.sendInitiatedReportArmed(send, report, true)
 	if err != nil && !errors.Is(err, errChunkWaitAborted) {
 		trace.noteFail(err)
 	}
@@ -808,7 +810,7 @@ func (o *owedReport) requeueAborted(sub *subscription.Subscription) {
 // SessionClosed ran before the manager's CloseSession. The subscription
 // closes with its session either way; the count reaches nothing on the
 // wire (review II, DR5b-c1-06).
-func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Subscription, target subTarget, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
+func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Subscription, target reportSend, report im.ReportData, owed *owedReport, op string) (exchangeID datatype.ExchangeID, delivered bool) {
 	owed.subID = sub.ID
 	// The report's span (concept v16 §E): what it carries, the exchange it
 	// went out on, and — failing it — a send that failed or an update the
@@ -922,7 +924,7 @@ var reportAnswerBoundForTests time.Duration
 // without an answer (the session's close, the ACK pump giving the message
 // up) — or aborted by the engine's stop. An answer's standalone ack goes
 // out at once: nothing of ours follows on the exchange to piggyback it on.
-func (b *Bridge) awaitReportAnswer(target subTarget, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, op string) (answer statusAnswer, answered, aborted bool) {
+func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, op string) (answer statusAnswer, answered, aborted bool) {
 	// One timer from the send, on [Bridge.chunkStatusResponseTimeout]'s
 	// bound: over UDP the sum of two schedule terms — this node's own
 	// retransmissions (with its sender pad) and the peer's, summed on one
@@ -1116,7 +1118,7 @@ func reportCounterKey(sessionID datatype.SessionID, counter datatype.MessageCoun
 // engine guarantees ordering of Subscribe-then-tick on the same ID. subject
 // is the one the request was judged by: the ongoing reports are authorised
 // against the exact identity that opened the subscription.
-func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, subject contract.Subject) {
+func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *message.Header, subject contract.Subject) {
 	if subID == 0 || isNilRoute(src) || requestHdr == nil {
 		return
 	}
@@ -1125,9 +1127,7 @@ func (b *Bridge) captureSubTarget(subID uint32, src net.Addr, requestHdr *messag
 		src:                 src,
 		hasPeerSourceNodeID: requestHdr.HasSourceNodeID,
 		peerSourceNodeID:    datatype.NodeID(requestHdr.SourceNodeID),
-		exchangeID:          proto.ExchangeID,
 		sessionID:           requestHdr.SessionID,
-		peerInitiator:       proto.Initiator,
 		subject:             subject,
 	})
 }
@@ -1199,7 +1199,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // the chunks before it are this loop's own, on the same key, so arming the
 // final wait up front would have the first of them replace and close it.
 // A failed send disarms it.
-func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, armFinal bool) (counters []datatype.MessageCounter, finalWait <-chan statusAnswer, err error) {
+func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData, armFinal bool) (counters []datatype.MessageCounter, finalWait <-chan statusAnswer, err error) {
 	limits := b.chunkLimitsFor(target.src, target.sessionID)
 	chunks, err := chunkReportData(b.logger, report, limits.budget, limits.hardCap)
 	if err != nil {
@@ -1299,7 +1299,7 @@ func (b *Bridge) sendReportChunksNotify(target subTarget, report im.ReportData, 
 // before the waiter exists; the caller receives on wait through
 // [Bridge.awaitFlushedReport], which disarms it. A failed send disarms
 // it here.
-func (b *Bridge) sendInitiatedReportArmed(target subTarget, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
+func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
 	if r, ok := target.src.(*foreignRoute); ok {
 		return b.sendForeignReport(r, target, report, arm)
 	}
@@ -1378,7 +1378,7 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 // target's exchange attached, discharging the obligation so the ack pump
 // does not also send it standalone. target is returned unchanged when
 // nothing is owed or no tracker is wired.
-func (b *Bridge) piggybackOwedAck(target subTarget, ourRole bool) subTarget {
+func (b *Bridge) piggybackOwedAck(target reportSend, ourRole bool) reportSend {
 	if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, ourRole); ok {
 		target.hasAck = true
 		target.ackCounter = counter
@@ -1386,7 +1386,7 @@ func (b *Bridge) piggybackOwedAck(target subTarget, ourRole bool) subTarget {
 	return target
 }
 
-func (b *Bridge) sendUnsolicitedIM(target subTarget, opcode uint8, payload []byte) (datatype.MessageCounter, error) {
+func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []byte) (datatype.MessageCounter, error) {
 	b.load.imSent.Add(1)
 	b.countIMRun(contract.MetricIMSent, target.sessionID, false)
 	b.mu.RLock()

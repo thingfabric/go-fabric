@@ -45,7 +45,6 @@ func subscribeAndCapture(t *testing.T, b *Bridge, m *subscription.Manager, sessi
 		sub.ID,
 		&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5555},
 		&message.Header{SessionID: datatype.SessionID(sessionID)},
-		message.ProtocolHeader{ExchangeID: 21, Initiator: true},
 		contract.Subject{},
 	)
 	if _, ok := b.reports.targetMap().Load(sub.ID); !ok {

@@ -424,7 +424,7 @@ func (b *Bridge) routeOnSession(sessionID datatype.SessionID, former net.Addr) n
 // returns, so wait holds the outcome already.
 //
 //nolint:contextcheck // a report runs under the bridge's run, whose end target.abort carries; the report path hands no context down
-func (b *Bridge) sendForeignReport(r *foreignRoute, target subTarget, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
+func (b *Bridge) sendForeignReport(r *foreignRoute, target reportSend, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
 	x, err := r.session.Initiate()
 	if err != nil {
 		return nil, 0, nil, err

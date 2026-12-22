@@ -59,9 +59,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          14,
 			sessionID:           liveSessionID + 100,
-			peerInitiator:       true,
 		})
 
 		sub := &subscription.Subscription{ID: subID}
@@ -76,9 +74,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          15,
 			sessionID:           liveSessionID,
-			peerInitiator:       true,
 		})
 		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 		if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
@@ -103,9 +99,7 @@ func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          16,
 			sessionID:           sessionID + 100, // unknown to the lookup — every send fails
-			peerInitiator:       true,
 		})
 
 		sub := &subscription.Subscription{ID: subID}

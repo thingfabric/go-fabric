@@ -79,7 +79,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 					Priority: im.EventPriorityInfo,
 					Data:     im.AttributeValue{Value: uint8(1)},
 				}}
-				target := subTarget{src: peerAddr, exchangeID: 5, sessionID: sessionID, peerInitiator: true, flush: true}
+				target := reportSend{subTarget: subTarget{src: peerAddr, sessionID: sessionID}, exchangeID: 5, peerInitiator: true, flush: true}
 
 				done := make(chan struct{})
 				go func() {

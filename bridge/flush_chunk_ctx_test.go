@@ -66,9 +66,7 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          12,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 		b.reports.sendErrorCountMap().Store(subID, sendErrorRetryLimit)
 

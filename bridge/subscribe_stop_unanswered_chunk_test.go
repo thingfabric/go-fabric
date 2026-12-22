@@ -51,7 +51,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 		b.reports.targetMap().Store(sub.ID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 23, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		for _, p := range paths {
 			mgr.OnAttributeChanged(p)
@@ -110,9 +110,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          24,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 			subject:             contract.Subject{AuthMode: datatype.AuthModePASE},
 		})
 		returned := make(chan struct{})

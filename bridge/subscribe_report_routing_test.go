@@ -125,9 +125,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          datatype.ExchangeID(subscribeExchange),
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
@@ -173,9 +171,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 			src:                 oldAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          18,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		// The peer moves: an authenticated IM datagram on the same session

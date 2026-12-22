@@ -282,10 +282,8 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	b.recordSubscriptionsActive(ctx, m)
 	target := subTarget{
-		src:           link.addr,
-		sessionID:     link.sessionID,
-		exchangeID:    b.nextOutboundExchangeID(),
-		peerInitiator: false, // this node opens the exchange
+		src:       link.addr,
+		sessionID: link.sessionID,
 		// A persisted subscription is a CASE peer's
 		// ([Bridge.persistSubscription] keeps no PASE one).
 		subject: contract.Subject{
@@ -336,7 +334,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	}
 	limits := b.chunkLimitsFor(target.src, target.sessionID)
 	chunker := newReportChunker(b.logger, im.ReportData{HasSubscription: true, SubscriptionID: sub.ID}, limits.budget, limits.hardCap, attributes.next, events)
-	if err := b.sendPrimingReport(target, chunker); err != nil {
+	if err := b.sendPrimingReport(reportSend{subTarget: target, exchangeID: b.nextOutboundExchangeID()}, chunker); err != nil {
 		_ = m.Release(sub.ID)
 		return err
 	}
@@ -369,7 +367,7 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 // cancels it — and not with the context the re-establishment was called
 // under, which a host may bound to its start-up (node.Start derives the
 // node's lifetime from its ctx WithoutCancel).
-func (b *Bridge) sendPrimingReport(target subTarget, chunker *reportChunker) error {
+func (b *Bridge) sendPrimingReport(target reportSend, chunker *reportChunker) error {
 	leg := chunkLeg{
 		op: "subscribe.reestablish", src: target.src,
 		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true,

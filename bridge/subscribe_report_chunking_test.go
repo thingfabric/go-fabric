@@ -259,9 +259,7 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          12,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		done := make(chan struct{})
@@ -308,9 +306,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 			src:                 peerAddr,
 			hasPeerSourceNodeID: true,
 			peerSourceNodeID:    0xBBBB4444,
-			exchangeID:          13,
 			sessionID:           sessionID,
-			peerInitiator:       true,
 		})
 
 		events := make([]im.EventReport, 0, 120)
@@ -367,7 +363,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 		b.reports.targetMap().Store(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		done := make(chan struct{})
 		go func() {
@@ -410,7 +406,7 @@ func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 		b.reports.targetMap().Store(subID, subTarget{
 			subject: contract.Subject{AuthMode: datatype.AuthModePASE}, // a PASE subscriber: the report is not ACL-gated
 			src:     peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
+			sessionID: sessionID,
 		})
 		var acks []uint32
 		done := make(chan struct{})

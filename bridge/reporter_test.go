@@ -21,7 +21,7 @@ import (
 func TestReporterTargetsRoundTrip(t *testing.T) {
 	var r reporter
 	const subID = uint32(99)
-	want := subTarget{sessionID: 3, exchangeID: 5, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
+	want := subTarget{sessionID: 3, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}}
 
 	if _, ok := r.loadTarget(subID); ok {
 		t.Fatal("unexpected hit on empty table")
@@ -36,7 +36,7 @@ func TestReporterTargetsRoundTrip(t *testing.T) {
 	if !ok {
 		t.Fatalf("value type = %T, want subTarget", raw)
 	}
-	if got.sessionID != want.sessionID || got.exchangeID != want.exchangeID || got.subject.Fabric != want.subject.Fabric {
+	if got.sessionID != want.sessionID || got.subject.Fabric != want.subject.Fabric {
 		t.Errorf("got = %+v, want %+v", got, want)
 	}
 
