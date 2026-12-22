@@ -10,6 +10,9 @@ One pull request, after the certification wave (#838) and before the next one: i
   2022-2026 Matter.js Authors, Apache-2.0"; a script selects the files, a guard holds the result.
 - **P3 (2026-12-22):** the same rule for connectedhomeip ("Project CHIP Authors") and matterjs-server ("Open Home
   Foundation"), per file; `NOTICE`, `THIRD-PARTY-NOTICES.md` and `licenses/` are corrected to match.
+- **P4 (2026-12-22):** test data that originates in the specification is not committed. The tests mint their own
+  certificates of the same shape; the comparison with the original values reads them from the matter.js checkout at
+  the pin (`make pqc-examples-check`, in `make ci-net`).
 
 ## Units
 
