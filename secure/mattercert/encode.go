@@ -139,9 +139,10 @@ func missingFromOrder(dn *DistinguishedName) (tag uint8, missing bool) {
 		named[t]++
 	}
 	for _, t := range canonicalDNOrder(dn) {
-		if named[t]--; named[t] < 0 {
+		if named[t] == 0 {
 			return t, true
 		}
+		named[t]--
 	}
 	return 0, false
 }

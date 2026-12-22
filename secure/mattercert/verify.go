@@ -366,17 +366,8 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		if err := checkICACShape(icacCert, nocCert); err != nil {
 			return sigma.PeerIdentity{}, fmt.Errorf("icac: %w", err)
 		}
-		// The ICAC's issuer names the root when the root certificate is
-		// known. matter.js compares the ids of an ICAC only, not those of a
-		// NOC the root issued itself.
-		if v.hasRootRCACID && (!icacCert.Issuer.HasRCACID || icacCert.Issuer.MatterRCACID != v.rootRCACID) {
-			return sigma.PeerIdentity{}, fmt.Errorf("%w: ICAC issuer RCAC-ID 0x%016X is not the root's 0x%016X",
-				ErrChainBroken, icacCert.Issuer.MatterRCACID, v.rootRCACID)
-		}
-		// The ICAC's authorityKeyIdentifier names the root when the root
-		// certificate is known (matter.js Icac.ts:159-163).
-		if v.hasRootSKID && !bytesEqual(icacCert.Extensions.AuthorityKeyID, v.rootSKID[:]) {
-			return sigma.PeerIdentity{}, fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
+		if err := v.checkICACNamesRoot(icacCert); err != nil {
+			return sigma.PeerIdentity{}, err
 		}
 		// ICAC must be signed by the root.
 		if err := VerifySignature(icacCert, v.root); err != nil {
@@ -563,6 +554,22 @@ func checkNOCShape(c *Certificate) error {
 	// SHALL be present and 160 bit long.
 	if !ext.HasAuthorityKeyID || len(ext.AuthorityKeyID) != 20 {
 		return fmt.Errorf("%w: NOC authorityKeyIdentifier must be present and 160 bit", ErrMalformed)
+	}
+	return nil
+}
+
+// checkICACNamesRoot checks the links from an ICAC to the root when the root
+// certificate is known: the issuer's matter-rcac-id (matter.js
+// Icac.ts:110-117 at effbe2151) and the authorityKeyIdentifier
+// (Icac.ts:159-163). matter.js compares the ids of an ICAC only, not those
+// of a NOC the root issued itself.
+func (v *Verifier) checkICACNamesRoot(icac *Certificate) error {
+	if v.hasRootRCACID && (!icac.Issuer.HasRCACID || icac.Issuer.MatterRCACID != v.rootRCACID) {
+		return fmt.Errorf("%w: ICAC issuer RCAC-ID 0x%016X is not the root's 0x%016X",
+			ErrChainBroken, icac.Issuer.MatterRCACID, v.rootRCACID)
+	}
+	if v.hasRootSKID && !bytesEqual(icac.Extensions.AuthorityKeyID, v.rootSKID[:]) {
+		return fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
 	}
 	return nil
 }
