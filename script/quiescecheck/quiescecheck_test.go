@@ -85,9 +85,7 @@ var exceptions = map[string]string{
 	// whether the timer outlives the server: each is its owner unit's.
 	"cluster/core.GeneralCommissioning":       "general_commissioning.go: the fail-safe watch timer (unit coresys)",
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
-	"cluster/core.netcommCore":                "the deadline of one ConnectNetwork's driver call, a context the command cancels when it returns",
-	"cluster/core.ThreadNetworkCommissioning": "the deadline of one ConnectNetwork's attach, a context the command cancels when it returns",
-	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer, the disconnect and the connect / scan deadlines (unit coresec)",
+	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer and the disconnect (unit coresec)",
 	"cluster/levelcontrol.NativeSource":       "native.go: the ramp deadline of the host's native transition (unit applight)",
 	"cluster/levelcontrol.nativeDriven":       "holds NativeSource (unit applight)",
 }

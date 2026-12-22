@@ -65,7 +65,6 @@ type WiFiNetworkCommissioning struct {
 	// construction; while set, no list is stored (saveLocked).
 	loadErr error
 	logger  *slog.Logger
-	clk     clock.Clock
 
 	// networks is the staged list, committed the list a CommissioningComplete
 	// confirmed, restored when the failsafe expires (CommitConfiguration,
@@ -152,8 +151,9 @@ type WiFiNetworkCommissioningConfig struct {
 	Store store.Settings
 	// Logger logs a store failure; nil is slog.Default().
 	Logger *slog.Logger
-	// Clock is the clock the rejoin of the committed network backs off
-	// on; nil is [clock.System].
+	// Clock is the clock the rejoin of the committed network backs off on
+	// and the driver's scan and connect are bounded on; nil is
+	// [clock.System].
 	Clock clock.Clock
 	// OnConnected, when set, runs after each join Driver reports
 	// successful — a ConnectNetwork command's and the rejoin of the
@@ -206,11 +206,12 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 	}
 	w := &WiFiNetworkCommissioning{
 		driver: cfg.Driver, caps: wifiCapsOf(cfg.Driver), onConnected: cfg.OnConnected,
-		store: cfg.Store, logger: cfg.Logger, clk: clock.Or(cfg.Clock),
+		store: cfg.Store, logger: cfg.Logger,
 		life: context.Background(),
 	}
 	w.kind, w.inst, w.backend = "Wi-Fi", wifiNetcommInst, w
 	w.hooks = netcommHooks{yieldLocked: w.yieldLocked, freedLocked: w.rejoinNowLocked, beforeConnect: w.enableForConnect}
+	w.clk = clock.Or(cfg.Clock)
 	w.enabled = true
 	w.maxNetworks = cmp.Or(cfg.MaxNetworks, 1)
 	w.scanMax, w.connectMax = cmp.Or(cfg.ScanMaxTimeSeconds, 10), cmp.Or(cfg.ConnectMaxTimeSeconds, 30)
@@ -489,7 +490,7 @@ func (w *WiFiNetworkCommissioning) disconnect() {
 	if life.Err() != nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(life, time.Duration(w.connectMax)*time.Second)
+	ctx, cancel := clock.WithTimeout(life, w.clk, time.Duration(w.connectMax)*time.Second)
 	defer cancel()
 	if err := w.caps.disconnector.DisconnectNetwork(ctx); err != nil {
 		w.log().WarnContext(ctx, "matter.wifi.disconnect", slog.Any("err", err))
@@ -518,7 +519,7 @@ func (w *WiFiNetworkCommissioning) connected(ctx context.Context) {
 // ended — a command cancelled the attempt, or the lifetime ended —
 // records the link only: nothing failed on the air.
 func (w *WiFiNetworkCommissioning) joinCommitted(ctx context.Context, target wifiNetwork) bool {
-	jctx, cancel := context.WithTimeout(ctx, time.Duration(w.connectMax)*time.Second)
+	jctx, cancel := clock.WithTimeout(ctx, w.clk, time.Duration(w.connectMax)*time.Second)
 	defer cancel()
 	code, _, errValue := w.driver.ConnectNetwork(jctx, target.ssid, target.credentials)
 	status := netcommdef.NetworkCommissioningStatusEnum(code)
@@ -932,7 +933,7 @@ func (w *WiFiNetworkCommissioning) scan(ctx context.Context, req netcommdef.Scan
 	}
 	// The driver's scan is bounded by the ScanMaxTimeSeconds the server
 	// advertises (review II, R2-P6-bound-1012).
-	sctx, cancel := context.WithTimeout(ctx, time.Duration(w.scanMax)*time.Second)
+	sctx, cancel := clock.WithTimeout(ctx, w.clk, time.Duration(w.scanMax)*time.Second)
 	code, text, results := w.driver.ScanNetworks(sctx, ssid)
 	cancel()
 	status := netcommdef.NetworkCommissioningStatusEnum(code)

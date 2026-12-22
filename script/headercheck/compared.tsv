@@ -156,9 +156,11 @@ cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/genera
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	617-675	portion	the statements of the lines
 cluster/core/general_commissioning_tc.go	connectedhomeip	src/app/server/DefaultTermsAndConditionsProvider.cpp	153-165	portion	the statements of the lines
 cluster/core/general_diagnostics.go	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	93-95, 99-101, 107-118, 144-153, 186-204, 213-223, 225-233, 253-298, 459-467, 506-518	portion	the statements of the lines
-cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	437-448, 461-497, 502-519, 690-698, 708-728	portion	the statements of the lines
+cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	437-448, 461-497, 540-550	mirrors behaviour	the checks and their statuses, laid down in Core §4.17.3.1, §11.2.5.4, §11.2.7.1 and §11.2.7.2
+cluster/core/group_key_management.go	matter.js	packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts	502-519, 690-698, 708-728	portion	the statements of the lines
 cluster/core/groupcast.go	matter.js	packages/node/src/behaviors/groupcast/GroupcastServer.ts	226-241, 243-343, 345-373, 378-419, 421-440, 442-453, 455-476, 508-571, 809-824, 847-853	portion	the statements of the lines
 cluster/core/groups.go	matter.js	packages/node/src/behaviors/groups/GroupsServer.ts	94-126, 128-149, 151-176, 178-202, 204-217, 219-231	portion	the statements of the lines
+cluster/core/icd_management.go	matter.js	packages/node/src/behaviors/icd-management/IcdManagementServer.ts	418-441	portion	the statements of the lines
 cluster/core/identify.go	matter.js	packages/node/src/behaviors/identify/IdentifyServer.ts	118-123, 134-138, 149-180, 187-191	portion	the statements of the lines
 cluster/core/network_commissioning_core.go	connectedhomeip	src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp	143-153, 603-632, 848-906, 997-1019	portion	the statements of the lines
 cluster/core/network_commissioning_thread.go	connectedhomeip	src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp	112-154, 156-176, 178-191, 193-203, 205-250, 284-299, 301-315	portion	the statements of the lines
@@ -168,10 +170,10 @@ cluster/core/operational_credentials_keystore.go	connectedhomeip	src/crypto/Pers
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/DefaultTimeSyncDelegate.cpp	42-58	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/time_synchronization_client.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	401-428, 436-493, 527-541, 543-556	portion	the statements of the lines
 cluster/core/utf8.go	matter.js	packages/general/src/util/Bytes.ts	156-159	portion	the statements of the lines
-cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	mirrors behaviour	the order and the outcomes of the steps
-cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	portion	the statements of the lines
+cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	505-524	mirrors behaviour	the order and the outcomes of the steps
+cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts	478-503	portion	not read since the file was rewritten, in doubt a portion
 cluster/core/vid_verification.go	matter.js	packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts	64-97	protocol layout	laid down in Core §6.4.10.1
-cluster/core/vid_verification.go	matter.js	packages/protocol/src/fabric/Fabric.ts	210-246	portion	the statements of the lines
+cluster/core/vid_verification.go	matter.js	packages/protocol/src/fabric/Fabric.ts	210-246	mirrors behaviour	the order and the outcomes of the steps
 cluster/core/vid_verification.go	connectedhomeip	src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp	906-940	mirrors behaviour	the order and the outcomes of the steps
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	111-157, 120-135, 185-190, 487-504, 518-614, 585-591, 607-613	mirrors behaviour	the order and the outcomes of the steps
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	162-200, 202-214, 289-292	portion	the statements of the lines
@@ -259,9 +261,11 @@ controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServ
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	301-304	portion	the statements of the lines
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/test/NobleBleChannelTest.ts	211-233, 239-263, 268-278, 279-288, 296-324	portion	the statements of the lines
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	528-569, 595-670, 673-717, 681-692, 772-850, 866-891, 893-920, 922-928, 930-936, 946-955, 1006-1023	portion	the statements of the lines
-controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 225-249, 233-234, 251-285, 287-320, 336-355, 357-389, 391-409, 411-429, 439-484	portion	the statements of the lines
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	251-285, 287-320, 411-429	mirrors behaviour	the order and the outcomes of the steps
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 336-355, 357-389, 391-409, 439-484	portion	the statements of the lines
 controller/ca/ca.go	matter.js	packages/types/src/datatype/CaseAuthenticatedTag.ts	32-33, 96-105	mirrors behaviour	the order and the outcomes of the steps
 controller/ca/ca.go	matter.js	packages/types/src/datatype/GlobalFabricId.ts	11, 36-47	mirrors behaviour	the order and the outcomes of the steps
+controller/ca/encode.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	225-249, 256-275, 296-316	mirrors behaviour	the order and the outcomes of the steps
 controller/camera/capabilities.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	500-535, 969-1030	portion	the statements of the lines
 controller/camera/field_ranges.go	matterjs-server	packages/ws-controller/src/camera/cameraFieldRanges.ts	11-14, 24-31, 47-55, 65-71, 73-79, 91-105, 108-125	portion	the statements of the lines
 controller/camera/field_ranges.go	matterjs-server	packages/ws-controller/src/camera/wireArgumentChecks.ts	29-31	portion	the statements of the lines
@@ -499,11 +503,15 @@ secure/attestation/product.go	matter.js	packages/protocol/src/certificate/Device
 secure/attestation/testpaa.go	matter.js	packages/protocol/src/certificate/ChipPAAuthorities.ts	13-24, 26-36	portion	the statements of the lines
 secure/channel/group.go	matter.js	packages/protocol/src/codec/MessagePrivacy.ts	38-47, 53-56	portion	the statements of the lines
 secure/channel/group.go	matter.js	packages/protocol/src/session/GroupSession.ts	301-311, 320-324	portion	the statements of the lines
-secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	61-89	portion	the statements of the lines
+secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/OperationalBase.ts	61-89	mirrors behaviour	the order and the outcomes of the steps
 secure/mattercert/decode.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	37-50, 129-151	protocol layout	laid down in Core §6.5.2; laid down in Core §6.5.11
 secure/mattercert/der.go	matter.js	packages/general/src/codec/DerCodec.ts	288-318	portion	the statements of the lines
 secure/mattercert/der.go	matter.js	packages/general/src/crypto/EcdsaSignature.ts	23-37	mirrors behaviour	the order and the outcomes of the steps
-secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	302-382, 400-406, 431-493, 494-596, 667-837, 698-705, 742-776	portion	the statements of the lines
+secure/mattercert/der.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	400-406, 431-493, 494-596, 667-837, 698-705, 742-776	portion	the statements of the lines
+secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts	242-249, 302-358	portion	the statements of the lines
+secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/DistinguishedName.ts	277-283, 489-583, 613-666	mirrors behaviour	the order and the outcomes of the steps
+secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/asn.ts	93-114	protocol layout	laid down in Core §6.5.6.1
+secure/mattercert/dn.go	matter.js	packages/protocol/src/certificate/kinds/definitions/operational.ts	56-112	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/tbs_der.go	matter.js	packages/general/src/crypto/X520.ts	46-75	protocol layout	laid down in Core §6.5.6.1
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Icac.ts	119-152	portion	the statements of the lines
 secure/mattercert/verify.go	matter.js	packages/protocol/src/certificate/kinds/Noc.ts	137-172	portion	the statements of the lines

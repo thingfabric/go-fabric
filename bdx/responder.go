@@ -369,7 +369,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	if first.ProtocolID != ProtocolID || (t != MessageSendInit && t != MessageReceiveInit) {
 		// BdxProtocol.ts:263-268.
 		r.logger.Warn("bdx.unexpected_new_exchange", slog.String("type", t.String()))
-		_ = NewMessenger(ex, 0).SendError(ctx, StatusUnexpectedMessage)
+		_ = NewMessenger(ex, nil, 0).SendError(ctx, StatusUnexpectedMessage)
 		return
 	}
 	init, err := DecodeInit(first.Payload)
@@ -386,7 +386,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 	defer cancel(nil)
 	c := r.sessionClock()
 	s := &ServerSession{logger: r.logger, values: context.WithoutCancel(ctx), peer: peer, scope: scope, file: file, initType: t, init: init, cancel: cancel, lastActivity: c.Now(), clock: c}
-	m := NewMessenger(observedExchange{Exchange: ex, s: s}, entry.cfg.MessageTimeout)
+	m := NewMessenger(observedExchange{Exchange: ex, s: s}, c, entry.cfg.MessageTimeout)
 	s.m = m
 	// BdxProtocol.ts:220-226: one transfer per peer and scope — the check and the
 	// session's registration are one step under mu, so two Inits cannot
@@ -497,7 +497,7 @@ func isBdxFailure(err error) bool {
 // the exchange manager's error handling (ExchangeManager.ts:438-439).
 func (r *Responder) refuse(ctx context.Context, ex Exchange, err error) {
 	if be, ok := AsError(err); ok {
-		_ = NewMessenger(ex, 0).SendError(ctx, be.Code)
+		_ = NewMessenger(ex, nil, 0).SendError(ctx, be.Code)
 		r.logger.Info("bdx.session_failed", slog.Any("err", err))
 		return
 	}

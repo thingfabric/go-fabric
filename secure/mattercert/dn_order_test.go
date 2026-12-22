@@ -5,6 +5,7 @@ package mattercert
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 )
 
@@ -49,5 +50,25 @@ func TestTBSOfAHandBuiltDNIsItsCertificates(t *testing.T) {
 	}
 	if !bytes.Equal(signed, received) {
 		t.Errorf("TBS before Encode\n%x\nafter Decode\n%x", signed, received)
+	}
+}
+
+// TestDNIDWiderThanItsAttribute: an id its attribute has no room for is
+// refused in both forms of the certificate; the X.509 form wrote a ninth digit,
+// which reads back as no CASE Authenticated Tag.
+func TestDNIDWiderThanItsAttribute(t *testing.T) {
+	t.Parallel()
+	c, err := Decode(buildTestCert(t, makeRootCertOpts()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[uint64]error{0xFFFF_FFFF: nil, 1 << 32: ErrMalformed} {
+		c.Subject = DistinguishedName{{Tag: DNCASEAuthTag, ID: id}}
+		if _, err := Encode(c); !errors.Is(err, want) {
+			t.Errorf("Encode with the tag %#x: %v, want %v", id, err, want)
+		}
+		if _, err := TBSToDER(c); !errors.Is(err, want) {
+			t.Errorf("TBSToDER with the tag %#x: %v, want %v", id, err, want)
+		}
 	}
 }

@@ -278,7 +278,7 @@ func runBdxTransfer(t *testing.T, c bdxCase) bdxRun {
 		fd = "ota/data"
 	}
 	run := bdxRun{serverStore: store}
-	m := bdx.NewMessenger(clientEnd, 0)
+	m := bdx.NewMessenger(clientEnd, nil, 0)
 	if c.sender {
 		var start uint64
 		if c.startOffset != nil {

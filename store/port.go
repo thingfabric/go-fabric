@@ -333,6 +333,9 @@ type ICD interface {
 	ReplaceICDRegistrations(ctx context.Context, fabricIndex datatype.FabricIndex, regs []ICDRegistration) error
 	// LoadICDCounter returns ok false before the first SaveICDCounter.
 	LoadICDCounter(ctx context.Context) (counter uint32, ok bool, err error)
+	// SaveICDCounter keeps counter for the next start, which goes on 1000 past
+	// it. A write that fails does not stop the device: it goes on up to that
+	// value, and then sends no Check-In until a write succeeds.
 	SaveICDCounter(ctx context.Context, counter uint32) error
 }
 

@@ -48,17 +48,13 @@ var rawTimeExceptions = map[string]rawTimeException{
 		"(SetReadDeadline): the kernel judges a deadline against the wall clock, so a " +
 		"fake clock's instant would expire it at once and spin the loop; the deadline " +
 		"only bounds a blocking read so the loop can see its done channel"},
-	"bdx/messenger.go:WithTimeoutCause":                      {1, "open: NewMessenger takes no clock; those outside the package that build one are in cluster/core, held by another unit"},
-	"cluster/core/commissioner_control.go:WithTimeout":       {2, "open: held by another unit; the host's approval and the commissioning it asks for"},
-	"cluster/core/network_commissioning_core.go:WithTimeout": {1, "open: held by another unit; the driver's connect"},
-	"cluster/core/network_commissioning_wifi.go:WithTimeout": {3, "open: held by another unit; the driver's connect and scan"},
-	"controller/dcl/certstore.go:WithTimeout":                {2, httpBound},
-	"controller/dcl/github.go:WithTimeout":                   {1, httpBound},
-	"controller/dcl/revocation.go:WithTimeout":               {2, httpBound},
-	"dcl/client.go:WithTimeout":                              {1, httpBound},
-	"dcl/ota.go:WithTimeout":                                 {1, httpBound},
-	"fabrictest/controller.go:WithTimeout":                   {2, "the bounds of a test's own: a pairing that hangs and a teardown on a clock that may stand end in real time"},
-	"fabrictest/device.go:WithTimeout":                       {3, teardownBound},
+	"controller/dcl/certstore.go:WithTimeout":  {2, httpBound},
+	"controller/dcl/github.go:WithTimeout":     {1, httpBound},
+	"controller/dcl/revocation.go:WithTimeout": {2, httpBound},
+	"dcl/client.go:WithTimeout":                {1, httpBound},
+	"dcl/ota.go:WithTimeout":                   {1, httpBound},
+	"fabrictest/controller.go:WithTimeout":     {2, "the bounds of a test's own: a pairing that hangs and a teardown on a clock that may stand end in real time"},
+	"fabrictest/device.go:WithTimeout":         {3, teardownBound},
 }
 
 // Reasons more than one entry has.
