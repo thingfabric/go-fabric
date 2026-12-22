@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/jcm"
@@ -27,9 +28,12 @@ import (
 )
 
 // runTrust runs t's stages and returns the failure and its cause.
-func runTrust(ctx context.Context, t *jcmTrust) (jcm.Failure, error) {
-	f := t.run(ctx)
-	return f, t.cause
+func runTrust(ctx context.Context, t *jcmTrust) (failure jcm.Failure, cause error) {
+	err := t.run(ctx)
+	if errors.As(err, &failure) && err.Error() == failure.Error() {
+		return failure, nil // no cause behind it
+	}
+	return failure, err
 }
 
 // TestJCMTrustEveryExit: the stage, the result and the cause of each exit,
@@ -124,7 +128,9 @@ func endedConsent(t *testing.T, ignores bool, end func(cancel context.CancelFunc
 	}
 	synctest.Test(t, func(t *testing.T) {
 		release, lapse := make(chan struct{}), make(chan error, 1)
+		returned := false
 		tr.opts.Consent = func(ctx context.Context, _ jcm.Info) (bool, error) {
+			defer func() { returned = true }()
 			if ignores {
 				<-release
 				return true, nil
@@ -142,13 +148,18 @@ func endedConsent(t *testing.T, ignores bool, end func(cancel context.CancelFunc
 			failure, cause = runTrust(ctx, tr)
 		}()
 		synctest.Wait() // the host is asked and does not answer
+		began := time.Now()
 		end(cancel, lapse)
 		<-done
+		// A Consent that honours its context has returned with the stage,
+		// one that does not is waited for no longer than the bound.
+		if waited := time.Since(began); ignores && waited != consentJoinWait || !ignores && (waited != 0 || !returned) {
+			t.Errorf("the stage ended after %v, Consent returned: %v", waited, returned)
+		}
 		if stopped != 1 {
 			t.Errorf("the re-arm ended %d times, want once", stopped)
 		}
 		close(release)
-		cancel() // a Consent told of nothing ends with the context
 	})
 	return failure, cause
 }

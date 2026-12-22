@@ -177,9 +177,11 @@ verifies the administrator's endpoint, fabric and administrator CAT, and
 verifies the vendor id: the device signs `SignVIDVerificationRequest`
 over the session's attestation challenge. Last, it asks `Consent`, which
 may take as long as the user needs: the flow keeps the fail-safe armed
-while it waits (up to the device's cumulative fail-safe limit), and when
-`ctx` ends the step fails at once; an error of `Consent` fails the step. The
-step fails with `ErrJointFabric` and a `jcm.Failure` that names the stage
+while it waits (up to the device's cumulative fail-safe limit). `Consent`
+must return when its `ctx` ends: with the commissioning's context, and when
+the fail-safe can be kept no longer. The step then fails and drops the
+answer; it waits one more second for `Consent` to return. An error of
+`Consent` fails the step. The step fails with `ErrJointFabric` and a `jcm.Failure` that names the stage
 and chip's result, for example `USER_DENIED_CONSENT`. A device whose
 administrator fabric has no ICAC, or that carries a VID Verification
 Statement, is refused. `JointFabricOptions.Progress` reports each stage.

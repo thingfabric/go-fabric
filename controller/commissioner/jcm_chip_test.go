@@ -171,7 +171,7 @@ func newTrust(t *testing.T, d *delegate) (*jcmTrust, *jfbFabric) {
 		d.lookedUp = true
 		return f.rcac, nil
 	}
-	return &jcmTrust{opts: opts, info: jcm.NewInfo(), challenge: challenge, signer: jfbSigner{f: f, challenge: challenge}}, f
+	return &jcmTrust{opts: opts, info: jcm.NewInfo(), signer: jfbSigner{f: f, challenge: challenge}}, f
 }
 
 // TestTrustVerificationStageFinishedProgressesThroughStages is :444-468.
@@ -181,33 +181,44 @@ func TestTrustVerificationStageFinishedProgressesThroughStages(t *testing.T) {
 	if err := tr.parse(f.report(t)); err != nil {
 		t.Fatal(err)
 	}
-	tr.start(t.Context(), jcm.StageIdle)
+	if err := tr.run(t.Context()); err != nil {
+		t.Fatalf("the verification: %v", err)
+	}
 	if d.progress != 5 || d.lastStage != jcm.StageComplete || d.lastResult != jcm.Success || !d.asked || !d.lookedUp || d.lastVendorID != 0xFFF1 {
 		t.Fatalf("delegate %+v", d)
 	}
-	if !tr.done || tr.failure.Result != jcm.Success {
-		t.Fatalf("completion %v %+v", tr.done, tr.failure)
-	}
 }
 
-// TestTrustVerificationStageFinishedHandlesUserConsent is :470-487.
+// TestTrustVerificationStageFinishedHandlesUserConsent is
+// TestJCMCommissioner.cpp:470-487.
 func TestTrustVerificationStageFinishedHandlesUserConsent(t *testing.T) {
 	d := &delegate{consent: false}
-	tr, _ := newTrust(t, d)
-	tr.info.AdminFabricIndex, tr.info.AdminEndpointID = 1, 1
-	tr.start(t.Context(), jcm.StagePerformingVendorIDVerification)
-	if !d.asked || d.progress != 2 || d.lastStage != jcm.StageAskingUserForConsent || d.lastResult != jcm.UserDeniedConsent {
+	tr, f := newTrust(t, d)
+	if err := tr.parse(f.report(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.run(t.Context()); err == nil {
+		t.Fatal("a refused consent verified")
+	}
+	if !d.asked || d.progress != 4 || d.lastStage != jcm.StageAskingUserForConsent || d.lastResult != jcm.UserDeniedConsent {
 		t.Fatalf("delegate %+v", d)
 	}
 }
 
-// TestTrustVerificationStageFinishedHandlesError is :489-506: without the
-// parsed information the vendor id verification fails.
+// TestTrustVerificationStageFinishedHandlesError is
+// TestJCMCommissioner.cpp:489-506: without the fabric's root the vendor id
+// verification fails.
 func TestTrustVerificationStageFinishedHandlesError(t *testing.T) {
 	d := &delegate{consent: true}
-	tr, _ := newTrust(t, d)
-	tr.start(t.Context(), jcm.StageVerifyingAdministratorInformation)
-	if d.progress != 2 || d.lastStage != jcm.StagePerformingVendorIDVerification || d.lastResult != jcm.VendorIDVerificationFailed {
+	tr, f := newTrust(t, d)
+	if err := tr.parse(f.report(t)); err != nil {
+		t.Fatal(err)
+	}
+	tr.info.AdminRCAC = nil
+	if err := tr.run(t.Context()); err == nil {
+		t.Fatal("a fabric without a root verified")
+	}
+	if d.asked || d.progress != 3 || d.lastStage != jcm.StagePerformingVendorIDVerification || d.lastResult != jcm.VendorIDVerificationFailed {
 		t.Fatalf("delegate %+v", d)
 	}
 }

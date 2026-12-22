@@ -50,17 +50,25 @@ func waitingConsent(answer <-chan bool) func(context.Context, jcm.Info) (bool, e
 	}
 }
 
+// stageEnd is what a stage returned.
+type stageEnd struct {
+	result jcm.Result
+	cause  error
+}
+
+func endOf(r jcm.Result, cause error) stageEnd { return stageEnd{r, cause} }
+
 // answerConsent gives the waiting Consent ok and returns the stage's
 // result. A stage that ended before Consent took the answer fails the test
 // with its result and cause instead of blocking the send forever.
-func answerConsent(t *testing.T, tr *jcmTrust, answer chan<- bool, ok bool, result <-chan jcm.Result) jcm.Result {
+func answerConsent(t *testing.T, answer chan<- bool, ok bool, result <-chan stageEnd) jcm.Result {
 	t.Helper()
 	select {
 	case answer <- ok:
-		return <-result
+		return (<-result).result
 	case r := <-result:
-		t.Fatalf("the consent stage ended before the host answered: %s (cause %v)", r, tr.cause)
-		return r
+		t.Fatalf("the consent stage ended before the host answered: %s (cause %v)", r.result, r.cause)
+		return r.result
 	}
 }
 
@@ -80,8 +88,8 @@ func TestConsentOutlivesTheFailSafe(t *testing.T) {
 			return false, ctx.Err()
 		}
 	})
-	result := make(chan jcm.Result, 1)
-	go func() { result <- tr.askUserForConsent(t.Context()) }()
+	result := make(chan stageEnd, 1)
+	go func() { result <- endOf(tr.askUserForConsent(t.Context())) }()
 	eventually(t, "the re-arm started", f.armIntervalRunning)
 	for range 6 { // 150 s: two and a half default fail-safes
 		armed := len(dev.armed())
@@ -91,7 +99,7 @@ func TestConsentOutlivesTheFailSafe(t *testing.T) {
 	if left := f.failSafeTimeLeft(); left <= 0 {
 		t.Fatalf("the fail-safe ran out while the host decided (%v left)", left)
 	}
-	if r := answerConsent(t, tr, answer, true, result); r != jcm.Success {
+	if r := answerConsent(t, answer, true, result); r != jcm.Success {
 		t.Fatalf("consent: %s", r)
 	}
 	if f.armIntervalRunning() {
@@ -100,8 +108,8 @@ func TestConsentOutlivesTheFailSafe(t *testing.T) {
 }
 
 // TestConsentEndsWithTheContext: Commission's context ending while the
-// host decides fails the stage at once with the context's error, even for
-// a Consent that ignores its ctx; the re-arm stops (R2-P6-fsm-1860).
+// host decides fails the stage with the context's error, even for a Consent
+// that ignores its ctx; the re-arm stops (R2-P6-fsm-1860).
 func TestConsentEndsWithTheContext(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -111,12 +119,12 @@ func TestConsentEndsWithTheContext(t *testing.T) {
 		return true, nil
 	})
 	ctx, cancel := context.WithCancel(t.Context())
-	result := make(chan jcm.Result, 1)
-	go func() { result <- tr.askUserForConsent(ctx) }()
+	result := make(chan stageEnd, 1)
+	go func() { result <- endOf(tr.askUserForConsent(ctx)) }()
 	eventually(t, "the re-arm started", f.armIntervalRunning)
 	cancel()
-	if r := receive(t, "the stage to end despite a Consent that ignores its context", result); r == jcm.Success || !errors.Is(tr.cause, context.Canceled) {
-		t.Fatalf("consent %s, cause %v; want a failure caused by the cancellation", r, tr.cause)
+	if r := receive(t, "the stage to end despite a Consent that ignores its context", result); r.result == jcm.Success || !errors.Is(r.cause, context.Canceled) {
+		t.Fatalf("consent %s, cause %v; want a failure caused by the cancellation", r.result, r.cause)
 	}
 	if f.armIntervalRunning() {
 		t.Fatal("the re-arm outlived the stage")
@@ -129,8 +137,8 @@ func TestConsentErrorFailsTheStage(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("prompt failed")
 	_, _, _, tr := consentFlow(t, func(context.Context, jcm.Info) (bool, error) { return false, boom })
-	if r := tr.askUserForConsent(t.Context()); r != jcm.InternalError || !errors.Is(tr.cause, boom) {
-		t.Fatalf("consent %s, cause %v", r, tr.cause)
+	if r := endOf(tr.askUserForConsent(t.Context())); r.result != jcm.InternalError || !errors.Is(r.cause, boom) {
+		t.Fatalf("consent %s, cause %v", r.result, r.cause)
 	}
 }
 
@@ -142,8 +150,8 @@ func TestConsentKeepsAShortFailSafe(t *testing.T) {
 	t.Parallel()
 	answer := make(chan bool)
 	f, clock, dev, tr := consentFlowWith(t, gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 10, MaxCumulativeFailsafeSeconds: 900}, false, waitingConsent(answer))
-	result := make(chan jcm.Result, 1)
-	go func() { result <- tr.askUserForConsent(t.Context()) }()
+	result := make(chan stageEnd, 1)
+	go func() { result <- endOf(tr.askUserForConsent(t.Context())) }()
 	eventually(t, "the re-arm started", f.armIntervalRunning)
 	for range 8 { // 40 s: four fail-safes
 		armed := len(dev.armed())
@@ -153,7 +161,7 @@ func TestConsentKeepsAShortFailSafe(t *testing.T) {
 			t.Fatalf("the fail-safe lapsed (%v left)", left)
 		}
 	}
-	if r := answerConsent(t, tr, answer, true, result); r != jcm.Success {
+	if r := answerConsent(t, answer, true, result); r != jcm.Success {
 		t.Fatalf("consent: %s", r)
 	}
 }
@@ -168,14 +176,14 @@ func TestConsentEndsWhenTheFailSafeCannotBeKept(t *testing.T) {
 		answer := make(chan bool)
 		defer close(answer)
 		f, clock, _, tr := consentFlowWith(t, gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 100}, false, waitingConsent(answer))
-		result := make(chan jcm.Result, 1)
-		go func() { result <- tr.askUserForConsent(t.Context()) }()
+		result := make(chan stageEnd, 1)
+		go func() { result <- endOf(tr.askUserForConsent(t.Context())) }()
 		eventually(t, "the re-arm started", f.armIntervalRunning)
 		for range 5 { // 125 s, past the 100 s limit
 			clock.Advance(BTPIdleAliveInterval)
 		}
-		if r := receive(t, "the consent wait to end with the cumulative fail-safe", result); r == jcm.Success || !errors.Is(tr.cause, ErrCommissioningTimeout) {
-			t.Fatalf("consent %s, cause %v; want the cumulative timeout", r, tr.cause)
+		if r := receive(t, "the consent wait to end with the cumulative fail-safe", result); r.result == jcm.Success || !errors.Is(r.cause, ErrCommissioningTimeout) {
+			t.Fatalf("consent %s, cause %v; want the cumulative timeout", r.result, r.cause)
 		}
 	})
 	t.Run("a refused re-arm", func(t *testing.T) {
@@ -183,16 +191,16 @@ func TestConsentEndsWhenTheFailSafeCannotBeKept(t *testing.T) {
 		answer := make(chan bool)
 		defer close(answer)
 		f, clock, dev, tr := consentFlow(t, waitingConsent(answer))
-		result := make(chan jcm.Result, 1)
-		go func() { result <- tr.askUserForConsent(t.Context()) }()
+		result := make(chan stageEnd, 1)
+		go func() { result <- endOf(tr.askUserForConsent(t.Context())) }()
 		eventually(t, "the re-arm started", f.armIntervalRunning)
 		dev.mu.Lock()
 		dev.code = gencomm.CommissioningErrorBusyWithOtherAdmin
 		dev.mu.Unlock()
 		clock.Advance(BTPIdleAliveInterval)
 		var ge *GeneralCommissioningError
-		if r := receive(t, "the consent wait to end with a refused re-arm", result); r == jcm.Success || !errors.As(tr.cause, &ge) {
-			t.Fatalf("consent %s, cause %v; want the refused re-arm", r, tr.cause)
+		if r := receive(t, "the consent wait to end with a refused re-arm", result); r.result == jcm.Success || !errors.As(r.cause, &ge) {
+			t.Fatalf("consent %s, cause %v; want the refused re-arm", r.result, r.cause)
 		}
 	})
 }
@@ -224,8 +232,8 @@ func TestConsentAwaitsAReArmInFlight(t *testing.T) {
 	}
 	tr := &jcmTrust{opts: &JointFabricOptions{Consent: waitingConsent(nil)}, info: jcm.NewInfo(), keepArmed: f.keepFailsafeArmed}
 	ctx, cancel := context.WithCancel(t.Context())
-	result := make(chan jcm.Result, 1)
-	go func() { result <- tr.askUserForConsent(ctx) }()
+	result := make(chan stageEnd, 1)
+	go func() { result <- endOf(tr.askUserForConsent(ctx)) }()
 	eventually(t, "the re-arm started", f.armIntervalRunning)
 	ai := f.currentArmInterval()
 	holding.Store(true)
@@ -252,14 +260,14 @@ func TestConsentOnBLE(t *testing.T) {
 			return wait(ctx, info)
 		})
 	f.startArmInterval(context.Background())
-	result := make(chan jcm.Result, 1)
-	go func() { result <- tr.askUserForConsent(t.Context()) }()
+	result := make(chan stageEnd, 1)
+	go func() { result <- endOf(tr.askUserForConsent(t.Context())) }()
 	// The stage holds the fail-safe and asks the host before the clock
 	// moves: advancing it while the stage still arms races the stage.
 	select {
 	case <-asked:
 	case r := <-result:
-		t.Fatalf("the consent stage ended before it asked the host: %s (cause %v)", r, tr.cause)
+		t.Fatalf("the consent stage ended before it asked the host: %s (cause %v)", r.result, r.cause)
 	}
 	for range 6 {
 		armed := len(dev.armed())
@@ -269,7 +277,7 @@ func TestConsentOnBLE(t *testing.T) {
 	if left := f.failSafeTimeLeft(); left <= 0 {
 		t.Fatalf("the fail-safe ran out while the host decided (%v left)", left)
 	}
-	if r := answerConsent(t, tr, answer, true, result); r != jcm.Success {
+	if r := answerConsent(t, answer, true, result); r != jcm.Success {
 		t.Fatalf("consent: %s", r)
 	}
 	if !f.armIntervalRunning() {
