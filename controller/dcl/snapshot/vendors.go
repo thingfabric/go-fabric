@@ -101,7 +101,7 @@ func (s *Snapshot) Vendors() []dcl.VendorInfo {
 }
 
 // Vendor is the vendor of id; false when the snapshot knows none —
-// DclVendorInfoService.infoFor (:221-224).
+// DclVendorInfoService.infoFor (DclVendorInfoService.ts:221-224).
 func (s *Snapshot) Vendor(id datatype.VendorID) (dcl.VendorInfo, bool) {
 	v, ok := s.vendors[id]
 	return v, ok

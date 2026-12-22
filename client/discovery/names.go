@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/general/src/net/dns-sd/DnssdNames.ts (matter.js) — pin lifts are followed function by function.
+
 package discovery
 
 import (
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	fabricclock "thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -149,10 +152,20 @@ type discoveredObserver struct {
 // and replayed once an SRV names that host — but only from a packet that
 // carried a relevant record, so unrelated LAN announcements cannot attach
 // addresses to a later Matter SRV target.
+//
+// The methods of a Names, and of the views built on it, may be called from
+// any goroutine. Query packets and callbacks ([Names.Watch]'s fn, a
+// [Solicitation]'s AssociatedNames) leave after the cache's lock is
+// released, one at a time and in the order the cache decided them, on the
+// goroutine whose call, packet or timer caused them or on the one that is
+// delivering already. A callback may call every method of the cache, the
+// function that stops it included, except [Names.Close], which waits for
+// the callback in progress. What such a call sends or tells follows once
+// the callback returned; one that waits for an answer from the network
+// belongs in a goroutine of its own.
 type Names struct {
 	conn   mdns.QueryConn
 	logger *slog.Logger
-	loop   *loop
 
 	clock          clock
 	random         func() uint32
@@ -169,11 +182,37 @@ type Names struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	// streams counts the AddressChanges goroutines of every service; Close
-	// waits for them. Added to on the loop only.
-	streams sync.WaitGroup
+	// workers counts the reader, the AddressChanges goroutines of every
+	// service, the resolutions of their statuses and a delivery taken over
+	// from a callback that panicked; Close waits for them. Added to with mu
+	// held and the cache open, the reader before the cache is shared.
+	workers sync.WaitGroup
 
-	// Loop-owned state below.
+	// done is closed when the cache has closed; what waits on the cache
+	// selects on it.
+	done chan struct{}
+
+	// mu guards everything the cache knows: the fields below, and every
+	// [Name], [Service] with its [Status], [Solicitor], [Scanner], watch,
+	// browse and resolution built on it, which change together in one turn
+	// ([Names.turn]). It is held for no send, no callback and no wait. Only
+	// the outbox and a search's delivery queue have a lock taken inside it.
+	mu     sync.Mutex
+	closed bool
+	// reactions and changed, the services that have yet to tell their
+	// observers, are what the turn in progress has still to do
+	// ([Names.settle]); between turns they are empty.
+	reactions []recordReaction
+	changed   []*Service
+	// outbox is what the turns have to hand to the outside — query packets
+	// and watch callbacks — in the order they decided it.
+	outbox outbox.Queue
+	// timers are the armed ones, armed how many there have been, and now
+	// the clock's elapsed reading at the start of the turn in progress.
+	timers map[*timer]struct{}
+	armed  uint64
+	now    time.Duration
+
 	names     *omap[string, *Name]
 	stagedIPs *omap[string, []stagedIP]
 	// stagedCount is the number of addresses in stagedIPs; they count
@@ -190,11 +229,9 @@ type Names struct {
 	installed         *list.List
 	resolvedInstalled *list.List
 	inResolved        map[*Record]bool
-	expiryTimer       stopper
+	expiryTimer       *timer
 	expiryAt          time.Time
-	pruneTimer        stopper
 	currentBatch      *[]*Name
-	closed            bool
 }
 
 // namesConfig carries the knobs tests turn; production uses the defaults.
@@ -227,13 +264,14 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 	n := &Names{
 		conn:           conn,
 		logger:         logger,
-		loop:           newLoop(),
 		clock:          cfg.clock,
 		random:         cfg.random,
 		interfaceName:  cfg.interfaceName,
 		evictionDelay:  DefaultEvictionDelay,
 		minTTL:         DefaultMinTTL,
 		ttlGraceFactor: DefaultTTLGraceFactor,
+		done:           make(chan struct{}),
+		timers:         make(map[*timer]struct{}),
 		names:          newOmap[string, *Name](),
 		stagedIPs:      newOmap[string, []stagedIP](),
 		expiring:       make(map[*Record]*list.Element),
@@ -254,8 +292,11 @@ func newNames(conn mdns.QueryConn, logger *slog.Logger, cfg namesConfig) *Names 
 	n.ctx, n.cancel = context.WithCancel(context.Background())
 	n.filters = append(n.filters, &ingressFilter{accept: isAdmittedServiceRecord})
 	n.solicitor = newSolicitor(n)
+	n.now = n.clock.Monotonic()
 	n.armPrune()
-	go n.run()
+	if conn != nil {
+		n.workers.Go(n.receive)
+	}
 	return n
 }
 
@@ -270,24 +311,22 @@ func interfaceNameOf(index int) string {
 	return ifi.Name
 }
 
-func (n *Names) run() {
-	defer close(n.loop.done)
-	var responses <-chan mdns.QueryResponse
-	if n.conn != nil {
-		responses = n.conn.Responses()
-	}
+// receive takes in the connection's responses, each in a turn of its own,
+// until the connection delivers no more or the cache closes. It takes the
+// next one only when all that is due after the last is handed out: whoever
+// floods the link does not fill the outbox while a callback or a send takes
+// its time.
+func (n *Names) receive() {
+	responses := n.conn.Responses()
 	for {
 		select {
-		case t := <-n.loop.ops:
-			n.loop.exec(t)
 		case r, ok := <-responses:
 			if !ok {
-				responses = nil
-				continue
+				return
 			}
-			n.loop.exec(task{fn: func() { n.handleMessage(r) }})
-		case <-n.loop.closing:
-			n.loop.exec(task{fn: n.shutdown})
+			n.turn(func() { n.handleMessage(r) })
+			n.outbox.Deliver(true)
+		case <-n.done:
 			return
 		}
 	}
@@ -298,10 +337,8 @@ func (n *Names) run() {
 // returns, the connection closes. Idempotent.
 func (n *Names) Close() error {
 	n.closeOnce.Do(func() {
-		n.cancel()
-		close(n.loop.closing)
-		<-n.loop.done
-		n.streams.Wait()
+		<-n.shutdown()
+		n.workers.Wait()
 		if n.conn != nil {
 			_ = n.conn.Close()
 		}
@@ -311,31 +348,36 @@ func (n *Names) Close() error {
 
 // Get returns the [Name] for qname (case-insensitive, without the trailing
 // dot), creating it when it does not exist. A name created here and never
-// observed stays in the cache until a record of it is deleted.
+// observed stays in the cache until a record of it is deleted. On a closed
+// cache it is a name without records.
 func (n *Names) Get(qname string) *Name {
 	var out *Name
-	if err := n.loop.call(func() { out = n.get(qname) }); err != nil {
+	if !n.turn(func() { out = n.get(qname) }) {
 		return newName(strings.TrimSuffix(qname, "."), n)
 	}
 	return out
 }
 
-// Has reports whether qname is in the cache.
+// Has reports whether qname is in the cache; false on a closed one.
 func (n *Names) Has(qname string) bool {
-	var out bool
-	_ = n.loop.call(func() { out = n.has(qname) })
-	return out
+	if !n.open() {
+		return false
+	}
+	defer n.mu.Unlock()
+	return n.has(qname)
 }
 
 // DiscoveredNames returns the names that currently hold records, in the
-// order they entered the cache.
+// order they entered the cache; none on a closed one.
 func (n *Names) DiscoveredNames() []*Name {
-	var out []*Name
-	_ = n.loop.call(func() { out = n.discoveredNames() })
-	return out
+	if !n.open() {
+		return nil
+	}
+	defer n.mu.Unlock()
+	return n.discoveredNames()
 }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
 
 func (n *Names) has(qname string) bool {
 	return n.names.has(strings.ToLower(strings.TrimSuffix(qname, ".")))
@@ -753,14 +795,9 @@ func (n *Names) pruneStagedIPs() {
 }
 
 func (n *Names) armPrune() {
-	n.pruneTimer = n.clock.AfterFunc(stagedIPPruneInterval, func() {
-		n.loop.post(func() {
-			if n.closed {
-				return
-			}
-			n.pruneStagedIPs()
-			n.armPrune()
-		})
+	n.after(stagedIPPruneInterval, func() {
+		n.pruneStagedIPs()
+		n.armPrune()
 	})
 }
 
@@ -816,24 +853,16 @@ func (n *Names) reclassify(nm *Name) {
 }
 
 func (n *Names) armExpiry(at time.Time) {
-	if n.closed {
-		return
-	}
 	if n.expiryTimer != nil {
-		n.expiryTimer.Stop()
+		n.expiryTimer.stop()
 	}
 	n.expiryAt = at
-	n.expiryTimer = n.clock.AfterFunc(max(at.Sub(n.clock.Now()), 0), func() {
-		n.loop.post(n.expireDue)
-	})
+	n.expiryTimer = n.after(max(at.Sub(n.clock.Now()), 0), n.expireDue)
 }
 
 // expireDue deletes every record whose time has come and re-arms the timer
 // for the next.
 func (n *Names) expireDue() {
-	if n.closed {
-		return
-	}
 	n.expiryTimer = nil
 	now := n.clock.Now()
 	var due []*Record
@@ -863,15 +892,22 @@ func (n *Names) expireDue() {
 	}
 }
 
-// shutdown runs on the loop when Close is called.
-func (n *Names) shutdown() {
+// jitter draws a number in [0, 1).
+func (n *Names) jitter() float64 { return float64(n.random()) / (1 << 32) }
+
+// shutdown ends the cache: every discovery, every timer and the work the
+// cache started itself, and what has not been handed out is dropped. The
+// channel it returns is closed once the output being handed out has
+// returned.
+func (n *Names) shutdown() (idle <-chan struct{}) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
 	n.closed = true
+	close(n.done)
+	n.cancel()
 	n.solicitor.close()
-	if n.expiryTimer != nil {
-		n.expiryTimer.Stop()
-	}
-	if n.pruneTimer != nil {
-		n.pruneTimer.Stop()
+	for t := range n.timers {
+		t.stop()
 	}
 	n.stagedIPs.clear()
 	n.stagedCount = 0
@@ -881,4 +917,5 @@ func (n *Names) shutdown() {
 	n.resolvedInstalled.Init()
 	n.inResolved = make(map[*Record]bool)
 	n.names.clear()
+	return n.outbox.Close()
 }

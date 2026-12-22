@@ -23,8 +23,8 @@ import (
 
 var testNow = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
-// cdSignerDER is the CSA "Certification Declaration Signing Key 001" of
-// the embedded data, a certificate the CSA CD root issued, and its key.
+// cdSignerDER is the embedded certificate of the CSA's "Certification
+// Declaration Signing Key 001", which the CSA CD root signed, and its key.
 func cdSignerDER(t *testing.T) (der []byte, skid string, key *ecdsa.PublicKey) {
 	t.Helper()
 	const id = "FE343F959947763B61EE4539131338494FE67D8E"

@@ -24,13 +24,12 @@ import "thingfabric.dev/go-fabric/tlv"
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:21 at effbe2151 (PLACEHOLDER).
 const redactedText = "(redacted)"
 
-// Redact returns n with every value model marks secret replaced by the
-// text "(redacted)", a UTF-8 string under the replaced element's tag. A
-// null stays null, whether secret or not; a member the model does not
-// define stays as it is. n is not modified: the result is a copy at every
-// struct or list that holds a secret, sharing the rest with n. Without a
-// model, or without a secret in it ([ContainsSecret]), n comes back as it
-// is.
+// Redact returns n with every value model marks secret replaced by the text
+// "(redacted)", a UTF-8 string under the replaced element's tag. A null stays
+// null, whether secret or not; a member the model does not define stays as it
+// is. Only the structs and lists around a secret are copied; the result
+// shares the rest with n, and is n itself when [ContainsSecret] finds nothing
+// to hide or model is nil.
 //
 // Redact fails closed on a shape the model does not describe: a list or
 // struct that holds a secret, whose node is another type than its model
@@ -81,10 +80,9 @@ func containsSecret(f *Field, also func(*Field) bool) bool {
 	return searchSecret(f, map[*Struct]bool{}, also)
 }
 
-// RedactEntry is [Redact] for one entry of the list list describes, such
-// as an entry a chunked list write appends: the entry is replaced as a
-// whole when the list itself is secret and the entry is not null;
-// otherwise it is redacted by the list's entry model.
+// RedactEntry is [Redact] for the entries of a chunked list write, which
+// carry no list around them: a secret list hides each of them but null, any
+// other leaves them to its entry model.
 //
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:43-48 at effbe2151
 // (redactEntry), without the Logger.redactSecrets switch.

@@ -22,13 +22,13 @@ type snapshotArgs struct {
 	overlays      overlayBounds
 }
 
-// snapshotResult is one still frame and the stream it came from, which a
-// successful call always leaves on the camera. degraded: without a target,
-// the frame has fewer pixels than the best capability the caller's bounds
-// allowed; with one, every stated side is smaller than the target and the
-// capability it selects. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:603-616 at
-// 0bd06f2.
+// snapshotResult is one still frame and its stream, which stays allocated
+// after a successful call. degraded says that a larger frame was possible:
+// without a target, the best capability within the caller's bounds has more
+// pixels; with one, every stated side is smaller than the target and the
+// capability it selects.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:603-616
+// at 0bd06f2.
 type snapshotResult struct {
 	data       []byte
 	codec      csdef.ImageCodecEnum
@@ -50,10 +50,10 @@ type captureArgs struct {
 	requestedCodecs []string
 }
 
-// snapshotFailure is the typed error of a refused snapshot; a capacity
-// refusal names every encoder holder. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2363-2393 at
-// 0bd06f2.
+// snapshotFailure is the typed error of a refused snapshot. If the camera has
+// no capacity left, the error lists all streams that hold an encoder.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2363-2393
+// at 0bd06f2.
 func snapshotFailure(st *cameraState, status contract.Status, hasStatus bool, deviceCodecs, requestedCodecs []string) error {
 	if ladderReactionOf(status, hasStatus) == reactCapacity {
 		occupied := []OccupyingStream{}
@@ -69,12 +69,11 @@ func snapshotFailure(st *cameraState, status contract.Status, hasStatus bool, de
 	return e
 }
 
-// snapshot captures one still frame from a snapshot stream the camera
-// keeps: it adopts a reported stream within the caller's bounds, whoever
-// allocated it, or allocates one and leases it. A successful call never
-// deallocates. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649 at
-// 0bd06f2.
+// snapshot captures one still frame. Its stream is one the camera reports and
+// the caller's bounds admit, no matter whose, or else a new one with a lease;
+// either stays on the camera when the call succeeds.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649
+// at 0bd06f2.
 func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotResult, error) { //nolint:gocognit,funlen // one function, as the source is: split, the order of its rungs would hide
 	t := args.t
 	return withEndpointLock(ctx, m, t, func() (*snapshotResult, error) {
@@ -95,8 +94,8 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				return nil, &IncompatibleError{Reason: ReasonFeature, Feature: featureName(sel.unsupported), Device: []string{}, Requested: requestedCodecs}
 			}
 			overlays := sel.overlays
-			// Unreported allocations count, so a stream allocated moments ago
-			// is not missed.
+			// With the allocations the camera has not reported yet: a stream
+			// can be that new.
 			selection := selectSnapshotCapabilities(st.snapshotCapabilities, snapshotOptions{
 				encodersExhausted: encodersExhausted(st.maxConcurrentEncoders,
 					known(&m.leases, t, st.video), known(&m.leases, t, st.snapshot)),
@@ -113,8 +112,8 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			}
 			candidates, bestWithin := selection.capabilities, selection.bestWithinCallerBounds
 			if len(candidates) == 0 {
-				// Only reachable when the camera advertises no snapshot
-				// capability.
+				// Reached only without any snapshot capability from the
+				// camera.
 				return nil, &IncompatibleError{Reason: ReasonCapability, Device: deviceCodecs, Requested: requestedCodecs}
 			}
 			best := candidates[0]
@@ -133,9 +132,9 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				}
 				listed = slices.DeleteFunc(listed, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == a.snapshotStreamID })
 			}
-			// The camera answers DynamicConstraintError when no
-			// SnapshotCapabilities entry matches, so the next capability is
-			// the only retry that can succeed.
+			// DynamicConstraintError says that the request fits none of the
+			// SnapshotCapabilities. Asking for the same again is useless; the
+			// next capability may do.
 			var (
 				allocated     *snapshotCapability
 				id            uint16
@@ -169,19 +168,19 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 			if allocated == nil {
 				return nil, snapshotFailure(st, lastStatus, hasLastStatus, deviceCodecs, requestedCodecs)
 			}
-			// §11.2.8.8: the camera answers a request matching one of its
-			// streams with that stream's id.
+			// The id can be that of an existing stream, if that one fits the
+			// request (§11.2.8.8).
 			if slices.ContainsFunc(listed, func(s allocatedSnapshotStream) bool { return s.snapshotStreamID == id }) {
 				cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedSnapshotStream { return st.snapshot })
 				if err != nil {
 					return nil, err
 				}
 				if cur == nil {
-					return nil, stackError("SnapshotStreamAllocate answered with stream %d, which the camera no longer lists", id)
+					return nil, stackError("SnapshotStreamAllocate returned stream %d, and the camera has no such stream now", id)
 				}
 				outside := &IncompatibleError{Reason: ReasonBounds, Device: deviceCodecs, Requested: requestedCodecs}
-				// Stated overlays only: the camera matches a stream whatever its
-				// overlays.
+				// Only overlays the caller stated: the camera does not compare
+				// overlays when it picks a stream.
 				if (args.codec != nil && cur.imageCodec != *args.codec) || !overlaysMatch(cur.overlays, args.overlays) {
 					return nil, outside
 				}
@@ -189,8 +188,8 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				if err != nil {
 					return nil, err
 				}
-				// The stream's range may exceed the ceiling, so only the frame
-				// it returned decides (§11.2.8.13.3).
+				// A range that goes beyond the ceiling is no proof against the
+				// stream; the size of the frame is what counts (§11.2.8.13.3).
 				if args.maxResolution != (resolution{}) && !captured.resolution.fitsUnder(args.maxResolution) {
 					return nil, outside
 				}
@@ -205,8 +204,8 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 				frameRate: allocated.maxFrameRate, encodedPixels: allocated.requiresEncodedPixels, hardwareEncoder: usesHardwareEncoder(*allocated),
 			}
 			lease := m.leases.allocated(t, alloc)
-			// A failed call names no stream id, so this is the stream's only
-			// way back.
+			// The caller of a failed call learns no stream id and could not
+			// release the stream, so it is undone here.
 			scope.returnOnFailure(func(ctx context.Context) error { return m.deallocate(ctx, t, lease) })
 			captured, err := m.captureSnapshot(ctx, captureArgs{t: t, state: st, streamID: id, requested: requestedResolution(allocated.resolution, args.target), deviceCodecs: deviceCodecs, requestedCodecs: requestedCodecs})
 			if err != nil {
@@ -220,8 +219,9 @@ func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotRes
 	})
 }
 
-// captureAdoptedSnapshot is captureSnapshot on an adopted stream, nil on
-// NOT_FOUND: the cached state may still list a stream deallocated since.
+// captureAdoptedSnapshot is captureSnapshot on an adopted stream. NOT_FOUND is
+// nil, not an error: the stream comes from the cached state and can be gone
+// from the camera already.
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2651-2661
 // at 0bd06f2.
 func (m *manager) captureAdoptedSnapshot(ctx context.Context, args captureArgs) (*snapshotResult, error) {
@@ -232,10 +232,10 @@ func (m *manager) captureAdoptedSnapshot(ctx context.Context, args captureArgs) 
 	return r, err
 }
 
-// captureSnapshot is CaptureSnapshot against one allocated stream, with
-// the snapshot path's own error mapping. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2663-2701 at
-// 0bd06f2.
+// captureSnapshot sends CaptureSnapshot for the stream and maps errors as
+// snapshots need it, which differs from the video path.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2663-2701
+// at 0bd06f2.
 func (m *manager) captureSnapshot(ctx context.Context, args captureArgs) (*snapshotResult, error) {
 	r, err := m.io.captureSnapshot(ctx, args.t, csdef.CaptureSnapshotRequest{
 		SnapshotStreamId: spec.Nullable[uint16]{Value: args.streamID}, RequestedResolution: wireResolution(args.requested),

@@ -160,16 +160,18 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	if !slices.Equal(h.levelSets, []uint8{40, 100}) {
 		t.Errorf("SetDefaultOpenLevel calls = %v, want [40 100]", h.levelSets)
 	}
-	// Unchanged: a no-op success, no call (chip :182).
+	// Unchanged: a no-op success, no call (chip
+	// ValveConfigurationAndControlCluster.cpp:182).
 	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenLevel, uint64(100)); err != nil || len(h.levelSets) != 2 {
 		t.Errorf("unchanged write: %v, calls %v", err, h.levelSets)
 	}
 }
 
 // TestValveOpenLevelChip ports OpenCommandFieldsValidation and the Level
-// rules of HandleOpenCommand (:312-341): an absent TargetLevel opens to
-// DefaultOpenLevel where served, else 100; a TargetLevel off the LevelStep
-// grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
+// rules of HandleOpenCommand
+// (ValveConfigurationAndControlCluster.cpp:312-341): an absent TargetLevel
+// opens to DefaultOpenLevel where served, else 100; a TargetLevel off the
+// LevelStep grid is CONSTRAINT_ERROR; without LVL a TargetLevel is refused.
 func TestValveOpenLevelChip(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -202,7 +204,8 @@ func TestValveOpenLevelChip(t *testing.T) {
 			t.Errorf("TargetLevel %d: %v", l, err)
 		}
 	}
-	// The wire payload's TargetLevel: "1 to 100" (element :62).
+	// The wire payload's TargetLevel: "1 to 100"
+	// (valve-configuration-and-control.element.ts:62).
 	if _, err := invokeWire(ctx, stepped, valvedef.CmdOpen, map[uint8]any{1: uint64(0)}); status(err) != contract.StatusConstraintError {
 		t.Errorf("tag-map TargetLevel 0 = %v, want CONSTRAINT_ERROR", err)
 	}
@@ -216,12 +219,12 @@ func TestValveOpenLevelChip(t *testing.T) {
 	}
 }
 
-// TestValveAutoCloseTimeChip ports SetAutoCloseTimeNoIntegerOverflow and
-// the TimeSync rules of OpenValve/CloseValve (:243-247, :350-354,
-// :391-413): an Open sets AutoCloseTime to the Matter time plus the
-// opening's duration (the request's, else DefaultOpenDuration) in
-// epoch-us, without overflow; a null duration or an unsynchronized time
-// leaves it null; a Close clears it.
+// TestValveAutoCloseTimeChip ports SetAutoCloseTimeNoIntegerOverflow and the
+// TimeSync rules of OpenValve/CloseValve
+// (ValveConfigurationAndControlCluster.cpp:243-247, :350-354, :391-413): an
+// Open sets AutoCloseTime to the Matter time plus the opening's duration (the
+// request's, else DefaultOpenDuration) in epoch-us, without overflow; a null
+// duration or an unsynchronized time leaves it null; a Close clears it.
 func TestValveAutoCloseTimeChip(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

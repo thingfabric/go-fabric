@@ -193,8 +193,8 @@ const (
 	demandResponseEvent = uint16(tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent)
 )
 
-// suggestionPresets is ThermostatSuggestionsTest.ts:48-59: preset A
-// matches the configured setpoints; activating preset B moves them.
+// suggestionPresets is ThermostatSuggestionsTest.ts:48-59: preset A has the
+// setpoints of the configuration, preset B others.
 func suggestionPresets() []tdef.PresetStruct {
 	return []tdef.PresetStruct{
 		newPreset(withHandle(presetA)),
@@ -769,8 +769,9 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 	})
 
 	t.Run("manual override", func(t *testing.T) {
-		// overridden follows a suggestion for preset B, then a client
-		// activates preset A (ThermostatSuggestionsTest.ts:907-914).
+		// overridden is a thermostat that followed a suggestion for preset B
+		// until a client set ActivePresetHandle to preset A
+		// (ThermostatSuggestionsTest.ts:907-914).
 		overridden := func(c *suggestCase) uint8 {
 			c.t.Helper()
 			id := c.mustAdd(presetB, nil, 0)
@@ -1003,8 +1004,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		// overriddenSuggestionId is not served; the case reads it from the
 		// store, where the server keeps it.
 
-		// overriddenBeforeRestart follows a suggestion for preset B that
-		// expires in 30 minutes, then a client activates preset A
+		// overriddenBeforeRestart is overridden with an entry of 30 minutes
 		// (ThermostatSuggestionsTest.ts:1218-1228).
 		overriddenBeforeRestart := func(r *restartable, next *uint32) uint8 {
 			r.t.Helper()
@@ -1319,9 +1319,9 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		})
 
 		t.Run("with the Occupancy feature", func(t *testing.T) {
-			// OccupancyServer (:1620): Heating, Cooling, AutoMode, Presets
-			// and Occupancy, preset A active, the unoccupied setpoints
-			// 18.00 / 28.00 °C.
+			// OccupancyServer (ThermostatSuggestionsTest.ts:1624): Heating,
+			// Cooling, AutoMode, Presets and Occupancy, preset A active, the
+			// unoccupied setpoints 18.00 / 28.00 °C.
 			occupancyOnline := func(t *testing.T, occupied bool) *thermo.ThermostatServer {
 				t.Helper()
 				cfg := thermostatConfig(5, suggestionPresets())
@@ -1454,8 +1454,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		})
 
 		t.Run("follows when one client Write writes a setpoint and ends the hold", func(t *testing.T) {
-			// Each attribute of a Write commits on its own, the setpoint
-			// first, so the setpoint write belongs to the hold.
+			// Two attributes, two commits, in the order of the Write.
 			p, _ := commissionedSuggestions(t, func(cfg *thermo.ThermostatConfig) {
 				on := tdef.TemperatureSetpointHoldSetpointHoldOn
 				cfg.TemperatureSetpointHold = &on
@@ -1653,7 +1652,7 @@ func (r *restartable) online(edit ...func(*thermo.ThermostatConfig)) *suggestCas
 }
 
 // wantOverride checks the stored override (matter.js's
-// overriddenSuggestionId, :3183): nil for none.
+// overriddenSuggestionId, ThermostatServer.ts:3156): nil for none.
 func (r *restartable) wantOverride(want *uint8) {
 	r.t.Helper()
 	_, got, _, err := store.NewThermostatSuggestionStore(r.ms, "thermostat").LoadSuggestions(context.Background())

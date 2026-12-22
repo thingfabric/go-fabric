@@ -102,9 +102,10 @@ func ipStrings(ips []net.IP) []string {
 
 // OnObserve registers fn for every announcement, goodbye, answered query
 // and interface change of the responder and returns the function that
-// removes it; several observers run in registration order. fn runs on
-// the goroutine that did the work, after the responder released its
-// lock, so it may call the responder; a panic in it is logged and
+// removes it; several observers run in registration order. The events come
+// one at a time, in the order the responder produced them, on the goroutine
+// that did the work or on the one that is telling already, and after the
+// responder released its lock, so fn may call the responder; a panic in it is logged and
 // contained, and the observers after it still run. A nil fn registers
 // nothing; calling stop more than once is safe. The node's reachability
 // recorder is one user (notes/reads/2026-12-14-fact-reachability-report.md
@@ -114,8 +115,8 @@ func (r *Responder) OnObserve(fn func(ResponderEvent)) (stop func()) {
 	return r.observers.Add(fn)
 }
 
-// maxObservedPending bounds the events one critical section collects
-// for the observers; the oldest beyond it are dropped.
+// maxObservedPending bounds the events that wait for the observers, also
+// while one of them takes its time; the oldest beyond it are dropped.
 const maxObservedPending = 256
 
 // observeLocked stamps e and keeps it for the observers, who get it once
@@ -128,12 +129,22 @@ func (r *Responder) observeLocked(e ResponderEvent) {
 	if len(r.observed) >= maxObservedPending {
 		r.observed = slices.Delete(r.observed, 0, 1)
 	}
+	if len(r.observed) == 0 {
+		r.telling.Add(r.tellObserved)
+	}
 	r.observed = append(r.observed, e)
 }
 
-// unlock releases r.mu and then hands the observers the events the
-// critical section collected, in order: no observer runs under the lock.
+// unlock releases r.mu and then has the observers told what waits for
+// them, in order: no observer runs under the lock.
 func (r *Responder) unlock() {
+	r.mu.Unlock()
+	r.telling.Deliver(false)
+}
+
+// tellObserved tells the observers every event that waits.
+func (r *Responder) tellObserved() {
+	r.mu.Lock()
 	pending := r.observed
 	r.observed = nil
 	r.mu.Unlock()

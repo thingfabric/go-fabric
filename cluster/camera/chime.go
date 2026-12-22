@@ -198,20 +198,20 @@ func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "Chime: PlayChimeSound payload %T", fields)
 	}
-	if !c.Enabled() { // :263-266
+	if !c.Enabled() {
 		return nil, nil
 	}
 	id := c.SelectedChime()
-	if req.ChimeId != nil { // :271-280
+	if req.ChimeId != nil {
 		if !c.isSupportedChimeID(ctx, *req.ChimeId) {
 			return nil, spec.Errorf(contract.StatusNotFound, "Chime: ChimeID %d is not installed", *req.ChimeId)
 		}
 		id = *req.ChimeId
 	}
-	if err := c.port.PlayChimeSound(ctx, id); err != nil { // :282
+	if err := c.port.PlayChimeSound(ctx, id); err != nil {
 		return nil, portError("PlayChimeSound", err)
 	}
-	if c.Emits(chimedef.EventChimeStartedPlaying) { // :283-287
+	if c.Emits(chimedef.EventChimeStartedPlaying) {
 		_ = c.srv.EmitEvent(ctx, chimedef.EventChimeStartedPlaying, chimedef.ChimeStartedPlayingEvent{ChimeId: id})
 	}
 	return nil, nil

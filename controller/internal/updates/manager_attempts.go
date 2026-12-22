@@ -135,8 +135,8 @@ func responderSession(p exchange.PeerAddress, r *bdx.Responder) *bdx.ServerSessi
 }
 
 // isTransferring is #isTransferring (SoftwareUpdateManager.ts:440-447 at
-// effbe2151): a retried download restarts its counter below the one
-// recorded, so any change of the counter is liveness.
+// effbe2151): a retried download counts from the start again, below what is
+// recorded, so a lower value is progress as well as a higher one.
 func isTransferring(ph *updatePhase, transferred *uint64) bool {
 	if transferred == nil {
 		return false

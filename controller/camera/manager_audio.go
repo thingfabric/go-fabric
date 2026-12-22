@@ -24,18 +24,18 @@ const (
 	trackDemanded
 )
 
-// trackOutcome is a track's stream, or why there is none; only
-// resolveTrack decides whether no stream is a failure. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:561-565
+// trackOutcome is the stream of a track or the reason it has none; whether
+// that reason is an error is up to resolveTrack.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:561-565
 // at 0bd06f2.
 type trackOutcome struct {
 	stream      *resolvedStream
 	unavailable error
 }
 
-// resolveTrack is the stream for a track, or nil: a deferred track may be
-// absent, a demanded one returns the reason instead. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1036-1057
+// resolveTrack is the stream for a track. Without one the result is nil if the
+// track was deferred, and the reason as an error if it was demanded.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1036-1057
 // at 0bd06f2.
 func (m *manager) resolveTrack(track Track, nodeID datatype.NodeID, state trackState, o trackOutcome) (*resolvedStream, error) {
 	if o.stream != nil {
@@ -82,12 +82,12 @@ func (m *manager) resolveAudioStream(ctx context.Context, req audioRequest, stat
 	})
 }
 
-// resolveAudioStreamLocked has no narrowing ladder: dead ends that still
-// allow a video-only session are unavailable, a caller-stated value the
-// camera cannot serve fails. The caller holds the endpoint lock and owns
-// the scope. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1446-1653 at
-// 0bd06f2.
+// resolveAudioStreamLocked asks once and does not try smaller requests. Where
+// a session could still do with video alone, the outcome is unavailable; a
+// value of the caller's that the camera does not have is an error. It needs
+// the endpoint's lock, and the scope is its caller's.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1446-1653
+// at 0bd06f2.
 func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest, scope *allocationScope) (trackOutcome, error) { //nolint:gocyclo,funlen // one function, as the source is: each dead end a return
 	t, usage := req.t, req.usage
 	st, err := m.requireState(ctx, t)
@@ -98,15 +98,16 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 	if req.hints != nil && req.hints.codecs != nil {
 		requested = slices.Clone(req.hints.codecs)
 	}
-	// The offer's refusal is answered before anything the camera states.
+	// A refusal in the offer comes first: it holds whatever the camera has.
 	if _, refused := mediaRefusal(req.sdp, "audio"); refused {
 		return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonOffer, Track: TrackAudio, Device: []string{}, Requested: requested}}, nil
 	}
 	mic := st.microphone
 	lacksAudio := lacksFeature(st.features, csdef.FeatureAudio)
 	if lacksAudio || mic == nil || len(mic.supportedCodecs) == 0 || len(mic.supportedSampleRates) == 0 || len(mic.supportedBitDepths) == 0 {
-		// Without the Audio feature, AudioStreamAllocate is not in the
-		// AcceptedCommandList even if MicrophoneCapabilities is reported.
+		// MicrophoneCapabilities does not prove that the command is there:
+		// without the Audio feature the camera does not accept
+		// AudioStreamAllocate.
 		e := &IncompatibleError{Reason: ReasonCapability, Track: TrackAudio, Device: []string{}, Requested: requested}
 		if lacksAudio {
 			e.Reason, e.Feature = ReasonFeature, featureName(csdef.FeatureAudio)
@@ -170,18 +171,19 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 			return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonBounds, Track: TrackAudio, Device: deviceCodecs, Requested: requested, DeviceStatus: &status}}, nil
 		}
 	}
-	// §11.2.8.1: the camera answers a request matching one of its streams
-	// with that stream's id.
+	// The id can be that of an existing stream, if that one fits the request
+	// (§11.2.8.1).
 	if slices.ContainsFunc(candidates, func(s allocatedAudioStream) bool { return s.audioStreamID == id }) {
 		cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedAudioStream { return st.audio })
 		if err != nil {
 			return trackOutcome{unavailable: err}, nil //nolint:nilerr // a failed read leaves the track without a stream; resolveTrack decides
 		}
 		if cur == nil {
-			return trackOutcome{unavailable: stackError("AudioStreamAllocate answered with stream %d, which the camera no longer lists", id)}, nil
+			return trackOutcome{unavailable: stackError("AudioStreamAllocate returned stream %d, and the camera has no such stream now", id)}, nil
 		}
-		// A reference camera matches a stream with more channels, a higher
-		// sample rate or any bit rate.
+		// That stream may have another bit rate, more channels or a higher
+		// sample rate than asked for; a reference camera takes it all the
+		// same.
 		if cur.audioCodec != env.codec || !satisfiesAudioCallerBounds(cur, &bounds) {
 			return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonBounds, Track: TrackAudio, Device: deviceCodecs, Requested: requested}}, nil
 		}

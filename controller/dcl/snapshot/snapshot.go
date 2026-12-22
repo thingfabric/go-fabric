@@ -128,16 +128,16 @@ func Embedded() (*Snapshot, error) {
 	return Load(sub)
 }
 
-// Load reads the snapshot of fsys: SOURCE, then each entry's file. No
-// SOURCE is an empty snapshot ("no snapshot"), not an error. Per entry, as
-// #consumeCertSeed (:1466-1536): a test entry is skipped (the production
-// set, fetchTestCertificates off), an expired one is skipped, one whose
-// DER does not parse as its kind or does not carry its stated key
-// identifier is skipped (#parseAndCheckSkid, :507-531), a key identifier
-// already loaded is skipped; an entry of the wrong shape, a missing file
-// or a file whose SHA-256 differs from the manifest stops that kind's load
-// with [ErrMalformed] — the snapshot returned beside the error holds the
-// entries loaded until then.
+// Load reads the snapshot of fsys: SOURCE, then each entry's file. No SOURCE
+// is an empty snapshot ("no snapshot"), not an error. Per entry, as
+// #consumeCertSeed (DclCertificateService.ts:1466-1537): a test entry is
+// skipped (the production set, fetchTestCertificates off), an expired one is
+// skipped, one whose DER does not parse as its kind or does not carry its
+// stated key identifier is skipped (#parseAndCheckSkid,
+// DclCertificateService.ts:507-531), a key identifier already loaded is
+// skipped; an entry of the wrong shape, a missing file or a file whose SHA-256
+// differs from the manifest stops that kind's load with [ErrMalformed] — the
+// snapshot returned beside the error holds the entries loaded until then.
 func Load(fsys fs.FS) (*Snapshot, error) { return load(fsys, clock.System{}.Now()) }
 
 // LoadAt is [Load] judging expiry at now instead of the system clock's

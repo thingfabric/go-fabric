@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/general/src/net/dns-sd/DnssdName.ts (matter.js) — pin lifts are followed function by function.
+
 package discovery
 
 import (
@@ -259,32 +261,46 @@ func newName(qname string, names *Names) *Name {
 // QName returns the name as first seen, without the trailing dot.
 func (n *Name) QName() string { return n.qname }
 
-// Records returns a snapshot of the name's records in installation order.
+// Records returns a snapshot of the name's records in installation order,
+// none on a closed cache.
 func (n *Name) Records() []Record {
-	var out []Record
-	_ = n.names.loop.call(func() {
-		for _, r := range n.records.values() {
-			out = append(out, *r)
-		}
-	})
-	return out
+	if !n.names.open() {
+		return nil
+	}
+	defer n.names.mu.Unlock()
+	return n.snapshot()
 }
 
-// Parameters returns the TXT parameters of the name.
+// Parameters returns the TXT parameters of the name, nil on a closed
+// cache.
 func (n *Name) Parameters() Parameters {
-	var out Parameters
-	_ = n.names.loop.call(func() { out = n.parameters() })
-	return out
+	if !n.names.open() {
+		return nil
+	}
+	defer n.names.mu.Unlock()
+	return n.parameters()
 }
 
-// IsDiscovered reports whether the name holds at least one record.
+// IsDiscovered reports whether the name holds at least one record; false
+// on a closed cache.
 func (n *Name) IsDiscovered() bool {
-	var out bool
-	_ = n.names.loop.call(func() { out = n.isDiscovered() })
-	return out
+	if !n.names.open() {
+		return false
+	}
+	defer n.names.mu.Unlock()
+	return n.isDiscovered()
 }
 
-// --- loop-side ---
+// The functions below run in a turn: the caller holds [Names]'s mu.
+
+func (n *Name) snapshot() []Record {
+	records := n.records.values()
+	out := make([]Record, len(records))
+	for i, r := range records {
+		out[i] = *r
+	}
+	return out
+}
 
 func (n *Name) isDiscovered() bool { return n.records.len() > 0 }
 
@@ -532,8 +548,11 @@ func (n *Name) deleteRecord(rec *Record) {
 }
 
 // deleteIfUnused schedules the name's removal once it has neither records
-// nor observers, re-checked after the current batch. Mirrors matter.js
-// effbe2151 DnssdName.ts:269-291.
+// nor observers, checked again at the end of the turn's changes: a name
+// that a later record or observer of the turn needs stays. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:264-291 at effbe2151) means
+// to assess it after a batch too, but its deletion runs at once
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) deleteIfUnused() bool {
 	if n.isObserved() || n.isDiscovered() {
 		return false
@@ -542,41 +561,49 @@ func (n *Name) deleteIfUnused() bool {
 		return true
 	}
 	n.maybeDeleting = true
-	n.names.loop.microtask(func() {
-		n.maybeDeleting = false
-		if n.isObserved() || n.isDiscovered() {
-			return
-		}
-		n.names.deleteName(n)
-	})
+	n.names.reactions = append(n.names.reactions, recordReaction{name: n, unused: true})
 	return true
 }
 
-// notify queues a change and emits the coalesced batch after the current
-// task. Mirrors matter.js effbe2151 DnssdName.ts:298-327.
+func (n *Name) deleteStillUnused() {
+	n.maybeDeleting = false
+	if !n.isObserved() && !n.isDiscovered() {
+		n.names.deleteName(n)
+	}
+}
+
+// notify records a change; the name's observers hear all of the turn's
+// changes in one notification, the last one per record. matter.js
+// (packages/general/src/net/dns-sd/DnssdName.ts:294-327 at effbe2151) tells
+// the first change of a tick at once and alone and coalesces the later ones
+// (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) notify(deleted bool, key string, rec *Record) {
 	n.changes.set(key, pendingChange{deleted: deleted, record: rec})
 	if n.notified {
 		return
 	}
 	n.notified = true
-	n.names.loop.microtask(func() {
-		for n.changes.len() > 0 {
-			ch := Changes{Name: n}
-			for _, c := range n.changes.values() {
-				if c.deleted {
-					ch.Deleted = append(ch.Deleted, c.record)
-				} else {
-					ch.Updated = append(ch.Updated, c.record)
-				}
-			}
-			n.changes.clear()
-			for _, o := range slices.Clone(n.observers) {
-				if o.fn != nil {
-					o.fn(ch)
-				}
+	n.names.reactions = append(n.names.reactions, recordReaction{name: n})
+}
+
+// emitChanges tells the observers what changed, again while they change
+// more.
+func (n *Name) emitChanges() {
+	for n.changes.len() > 0 {
+		ch := Changes{Name: n}
+		for _, c := range n.changes.values() {
+			if c.deleted {
+				ch.Deleted = append(ch.Deleted, c.record)
+			} else {
+				ch.Updated = append(ch.Updated, c.record)
 			}
 		}
-		n.notified = false
-	})
+		n.changes.clear()
+		for _, o := range slices.Clone(n.observers) {
+			if o.fn != nil {
+				o.fn(ch)
+			}
+		}
+	}
+	n.notified = false
 }

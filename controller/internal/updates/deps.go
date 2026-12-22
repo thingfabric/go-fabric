@@ -37,8 +37,8 @@ type deps interface {
 	// nodeBasicInformation is the node's cached Basic Information.
 	nodeBasicInformation(p exchange.PeerAddress) (basicinfo.State, bool)
 	// nodeOTARequestor is the node's OTA requestor endpoint, vendor and
-	// product: found false without a node, applicable false while the
-	// node is not applicable for updates.
+	// product: found false without a node, applicable false for a node that
+	// takes no updates now.
 	nodeOTARequestor(p exchange.PeerAddress) (endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16, found, applicable bool)
 	// announceProvider sends AnnounceOTAProvider (UpdateAvailable) to the node's
 	// requestor endpoint under ctx, the announcement's abort.

@@ -9,11 +9,6 @@ package discovery_test
 // answers, and what Close and an ended context do. They use the exported
 // methods only and run in synctest bubbles on the module's test clock, so
 // a bubble that ends also shows that no goroutine of the cache is left.
-//
-// A test named TestCharacterizationToday_* pins a behaviour that belongs
-// to the single goroutine owning the cache today and that goes with it;
-// its comment says what replaces it. Every other one must pass unchanged
-// on the next concurrency model.
 
 import (
 	"bytes"

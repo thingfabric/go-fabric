@@ -21,17 +21,17 @@
 //     change (alarm-base-server/README.md "Fixed attributes");
 //   - a Mask that is not a subset of Supported is refused; a Mask that no
 //     longer covers State clears the masked-off bits of State, ignoring the
-//     latch (SetMask :34-46);
+//     latch (SetMask, AlarmBaseCluster.cpp:34-46);
 //   - a State that is not a subset of Supported or of Mask is refused; with
 //     the Reset feature, the latched bits of the current State stay set
 //     (SetStateInternal :58-71);
 //   - a State change emits Notify with the bits that became active, those
 //     that became inactive, the new State and the Mask; an unchanged State
-//     emits nothing (:73-81, DishwasherAlarmCluster.cpp:25-37,
+//     emits nothing (AlarmBaseCluster.cpp:73-81, DishwasherAlarmCluster.cpp:25-37,
 //     RefrigeratorAlarmCluster.cpp:25-37);
 //   - Reset: alarms not a subset of Supported answer INVALID_COMMAND, a
 //     host refusal FAILURE; otherwise the alarms are cleared from State,
-//     latch or not (HandleReset :162-175, ResetLatchedAlarms :84-91);
+//     latch or not (HandleReset, AlarmBaseCluster.cpp:162-175, ResetLatchedAlarms, :84-91);
 //   - ModifyEnabledAlarms: a mask not a subset of Supported answers
 //     INVALID_COMMAND, a host refusal FAILURE; otherwise the mask is set as
 //     SetMask sets it (HandleModifyEnabledAlarms :177-190);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package discovery
 
@@ -39,10 +39,11 @@ func (s NameState) SRVTarget() string {
 // with one of suffixes, compared case-insensitively: when the name is
 // discovered (a name already discovered at once), after each coalesced
 // change of its records, and with Discovered false when its last record
-// went — until the returned stop is called. fn runs on the cache's
-// goroutine, one call at a time; it must not call back into the cache,
-// whose methods wait for that goroutine. Watch admits no record: what is
-// watched must already enter the cache (the ingress filter, a browse).
+// went — until the returned stop is called. fn runs under the rule for
+// callbacks ([Names]). stop is idempotent; once it returned no call of fn
+// starts, and one in progress on another goroutine may still finish. Watch
+// admits no record: what is watched must already enter the cache (the
+// ingress filter, a browse).
 // Mirrors the observers matter.js's border-router registry keeps on the
 // cache: one on names.discovered and one per instance name
 // (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:133-135,
@@ -53,13 +54,11 @@ func (n *Names) Watch(suffixes []string, fn func(NameState)) (stop func()) {
 		lower[i] = strings.ToLower(s)
 	}
 	w := &watch{n: n, suffixes: lower, fn: fn, names: map[*Name]*nameObserver{}}
-	if err := n.loop.call(w.start); err != nil {
-		return func() {}
-	}
-	return func() { _ = n.loop.call(w.stop) }
+	n.turn(w.start)
+	return func() { n.turn(w.stop) }
 }
 
-// watch is one [Names.Watch]; its state is the loop's.
+// watch is one [Names.Watch].
 type watch struct {
 	n        *Names
 	suffixes []string
@@ -77,9 +76,6 @@ func (w *watch) start() {
 }
 
 func (w *watch) stop() {
-	if w.stopped {
-		return
-	}
 	w.stopped = true
 	w.n.offDiscovered(w.disc)
 	for nm, o := range w.names {
@@ -101,7 +97,7 @@ func (w *watch) matches(qname string) bool {
 // discovered attaches an observer to a newly discovered name that
 // matches and reports its state.
 func (w *watch) discovered(nm *Name) {
-	if w.stopped || !w.matches(nm.qname) {
+	if !w.matches(nm.qname) {
 		return
 	}
 	if _, ok := w.names[nm]; ok {
@@ -114,28 +110,38 @@ func (w *watch) discovered(nm *Name) {
 	if !nm.notified {
 		// A name the packet in progress discovered has its change batch
 		// queued, which the observer now hears; report the others here.
-		w.fn(w.state(nm))
+		w.tell(w.state(nm))
 	}
+}
+
+// tell puts a call of fn in the outbox; it is dropped when the watch has
+// stopped by the time it is due.
+func (w *watch) tell(st NameState) {
+	w.n.outbox.Add(func() {
+		if !w.hasStopped() {
+			w.fn(st)
+		}
+	})
+}
+
+// hasStopped takes the lock.
+func (w *watch) hasStopped() bool {
+	w.n.mu.Lock()
+	defer w.n.mu.Unlock()
+	return w.stopped
 }
 
 // changed reports a watched name's change; a name that lost its last
 // record is reported once more and released.
 func (w *watch) changed(nm *Name, o *nameObserver) {
-	if w.stopped || w.names[nm] != o {
-		return
-	}
 	st := w.state(nm)
 	if !st.Discovered {
 		delete(w.names, nm)
 		nm.off(o)
 	}
-	w.fn(st)
+	w.tell(st)
 }
 
 func (w *watch) state(nm *Name) NameState {
-	st := NameState{QName: nm.qname, Parameters: maps.Clone(nm.parameters()), Discovered: nm.isDiscovered()}
-	for _, r := range nm.records.values() {
-		st.Records = append(st.Records, *r)
-	}
-	return st
+	return NameState{QName: nm.qname, Records: nm.snapshot(), Parameters: maps.Clone(nm.parameters()), Discovered: nm.isDiscovered()}
 }

@@ -304,9 +304,9 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 }
 
 // resolveWrite checks a write and resolves it, under the coupling rules, to
-// what the host is asked to apply, with the written value in its stored
-// form. A null PercentSetting or SpeedSetting leaves the value as it is
-// (resource :86-87) and resolves to nothing.
+// what the host is asked to apply, with the written value in its stored form.
+// A null PercentSetting or SpeedSetting leaves the value as it is
+// (fan-control.resource.ts:86-87) and resolves to nothing.
 func (s *Server) resolveWrite(attrID datatype.AttributeID, value any) (patch fandef.Patch, stored any, err error) {
 	if attrID == fandef.AttrFanMode {
 		m, err := s.resolveFanMode(value)
@@ -345,10 +345,10 @@ func storedForm(attrID datatype.AttributeID, v any) any {
 	return spec.Stored(fandef.Definition.Attribute(attrID).Type, v)
 }
 
-// supported refuses a RockSetting or WindSetting its Support bitmap does
-// not cover with CONSTRAINT_ERROR (resource :162-164, :186-188). Picking
-// the lowest bit of a combination the device cannot run (:166-168) needs to
-// know which it runs, so the host does that.
+// supported refuses a RockSetting or WindSetting its Support bitmap does not
+// cover with CONSTRAINT_ERROR (fan-control.resource.ts:162-164, :186-188).
+// Picking the lowest bit of a combination the device cannot run (:166-168)
+// needs to know which it runs, so the host does that.
 func supported(attrID datatype.AttributeID, setting, support uint8) error {
 	if setting&^support == 0 {
 		return nil
@@ -387,9 +387,9 @@ func nullable(v *uint8) spec.Nullable[uint8] {
 // for SpeedSetting's "max speedMax".
 func (s *Server) peer(datatype.AttributeID) (any, bool) { return s.cfg.SpeedMax, true }
 
-// supports reports whether FanMode m is one the FanModeSequence offers:
-// Off and High always, Low with the sequences 0 to 3, Medium with 0 and 2
-// (resource :48-51), Auto with the three Auto sequences.
+// supports reports whether FanMode m is one the FanModeSequence offers: Off
+// and High always, Low with the sequences 0 to 3, Medium with 0 and 2
+// (fan-control.resource.ts:48-51), Auto with the three Auto sequences.
 func (s *Server) supports(m fandef.FanModeEnum) bool {
 	switch m {
 	case fandef.FanModeOff, fandef.FanModeHigh:
@@ -406,16 +406,16 @@ func (s *Server) supports(m fandef.FanModeEnum) bool {
 }
 
 // resolveFanMode validates a written FanMode and maps the two deprecated
-// values the way connectedhomeip does: On becomes High, Smart becomes
-// Auto where the sequence offers Auto and High otherwise. Mirrors
-// connectedhomeip src/app/clusters/fan-control-server/
-// FanControlCluster.cpp:401-411 (SetFanMode) at the harness pin
-// 043d5633caf595cf69465d9fe9ae69d58b729ab9; matter.js's FanControlServer
-// adds no behaviour to the model (packages/node/src/behaviors/fan-control/
-// FanControlServer.ts). A value outside the enum, or one the sequence
-// does not offer, is CONSTRAINT_ERROR (resource :62-63; TC_FAN_3_3 and
-// TC_FAN_3_4 assert it) — connectedhomeip answers INVALID_IN_STATE for the
-// second until its cases move (:394-398, a TODO for CONSTRAINT_ERROR).
+// values the way connectedhomeip does: On becomes High, Smart becomes Auto
+// where the sequence offers Auto and High otherwise. Mirrors connectedhomeip
+// src/app/clusters/fan-control-server/FanControlCluster.cpp:401-411
+// (SetFanMode) at the harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9;
+// matter.js's FanControlServer adds no behaviour to the model
+// (packages/node/src/behaviors/fan-control/FanControlServer.ts). A value
+// outside the enum, or one the sequence does not offer, is CONSTRAINT_ERROR
+// (fan-control.resource.ts:62-63; TC_FAN_3_3 and TC_FAN_3_4 assert it) —
+// connectedhomeip answers INVALID_IN_STATE for the second until its cases
+// move (FanControlCluster.cpp:394-398, a TODO for CONSTRAINT_ERROR).
 func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 	n, ok := cluster.AsUintMax(value, uint64(fandef.FanModeSmart))
 	if !ok {
@@ -439,11 +439,11 @@ func (s *Server) resolveFanMode(value any) (fandef.FanModeEnum, error) {
 	return m, nil
 }
 
-// fanModeSettings is what a FanMode resolves to: Off sets PercentSetting
-// and SpeedSetting to 0, Auto to null (resource :82-84, :120-122). The
-// percentage Low, Medium or High means is the manufacturer's, so both stay
-// out of the patch: the device's own mapping decides, and the host reports
-// the outcome in its next State.
+// fanModeSettings is what a FanMode resolves to: Off sets PercentSetting and
+// SpeedSetting to 0, Auto to null (fan-control.resource.ts:82-84, :120-122).
+// The percentage Low, Medium or High means is the manufacturer's, so both
+// stay out of the patch: the device's own mapping decides, and the host
+// reports the outcome in its next State.
 func (s *Server) fanModeSettings(m fandef.FanModeEnum) fandef.Patch {
 	patch := fandef.Patch{FanMode: &m}
 	var both spec.Nullable[uint8]
@@ -497,13 +497,13 @@ func offAtZero(v uint8) *fandef.FanModeEnum {
 // MatterInvoke dispatches Step.
 //
 // A [fandef.Stepper] host decides what a step means. Without one the server
-// steps itself, along the axis the fan exposes: with MultiSpeed one unit
-// of SpeedSetting (0 or 1 … SpeedMax), resolved as a SpeedSetting write;
-// without it one rung of the FanModeSequence's speed modes (Off, Low,
-// Medium, High as offered), resolved as a FanMode write — the reading
-// the specification's own example gives (resource :219-224). Off is a
-// rung only with LowestOff; Wrap carries a step past either end round
-// to the other, and without it the step stops at the end.
+// steps itself, along the axis the fan exposes: with MultiSpeed one unit of
+// SpeedSetting (0 or 1 … SpeedMax), resolved as a SpeedSetting write; without
+// it one rung of the FanModeSequence's speed modes (Off, Low, Medium, High as
+// offered), resolved as a FanMode write — the reading the specification's own
+// example gives (fan-control.resource.ts:219-224). Off is a rung only with
+// LowestOff; Wrap carries a step past either end round to the other, and
+// without it the step stops at the end.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != fandef.CmdStep || !s.has(fandef.FeatureStep) {
 		return nil, im.UnsupportedCommandf("fan: unknown command 0x%02X", cmdID)
@@ -562,12 +562,11 @@ func sameFanState(a, b fandef.State) bool {
 		a.WindSetting == b.WindSetting && a.AirflowDirection == b.AirflowDirection
 }
 
-// stepValue moves current one unit along [lowest, ceiling]. An Increase
-// from below lowest (0 without LowestOff) lands on lowest, the first speed
-// above Off, as connectedhomeip's fan delegate steps 0 to 1 whatever
-// LowestOff is
-// (examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp:116-125
-// at 043d5633; TC_FAN_3_5_provisional.py:973 expects it).
+// stepValue moves current one unit along [lowest, ceiling]. An Increase from
+// below lowest (0 without LowestOff) lands on lowest, the first speed above
+// Off, as connectedhomeip's fan delegate steps 0 to 1 whatever LowestOff is
+// (LoggingFanDelegate.cpp:116-125 at 043d5633; TC_FAN_3_5_provisional.py:973
+// expects it).
 func stepValue(current uint8, req fandef.StepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)
 	if *req.LowestOff {

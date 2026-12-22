@@ -294,25 +294,23 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 		want map[uint32]int16
 	}{
 		{
-			// :110-120
 			name: "moves the cooling setpoint when the setpoints violate the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.InitialHeatingSetpoint, c.InitialCoolingSetpoint = 2100, 2200 },
 			want: map[uint32]int16{uint32(attrOccupiedHeating): 2100, uint32(attrOccupiedCooling): 2300},
 		},
 		{
-			// :122-129
 			name: "clamps a setpoint outside its limits and moves the cooling setpoint to keep the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.InitialHeatingSetpoint = 3100 },
 			want: map[uint32]int16{uint32(attrOccupiedHeating): 3000, uint32(attrOccupiedCooling): 3200},
 		},
 		{
-			// :101-108, on the absolute limit: the cool limit moves up.
+			// At the absolute limit: the cool limit moves up.
 			name: "raises the cool limit when it can keep the deadband within its absolute limits",
 			edit: func(c *thermo.ThermostatConfig) { c.AbsMinHeatSetpointLimit = 1500 },
 			want: map[uint32]int16{uint32(attrMinHeatLimit): 1500, uint32(attrMinCoolLimit): 1700},
 		},
 		{
-			// :85-99, at the default deadband: the heat limit is pulled back.
+			// At the default deadband: the heat limit is pulled back.
 			name: "pulls a heat limit back when the cool limit cannot keep the deadband",
 			edit: func(c *thermo.ThermostatConfig) { c.AbsMaxHeatSetpointLimit = 3500 },
 			want: map[uint32]int16{uint32(attrMaxCoolLimit): 3200, uint32(attrMaxHeatLimit): 3000},
@@ -354,7 +352,6 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 
 	t.Run("fails with the violated condition when the absolute limits leave no room for the deadband", func(t *testing.T) {
 		t.Parallel()
-		// :104-123
 		cfg := thermo.DefaultThermostatConfig()
 		cfg.AbsMinHeatSetpointLimit, cfg.AbsMaxCoolSetpointLimit = 2900, 3000
 		cfg.InitialHeatingSetpoint, cfg.InitialCoolingSetpoint = 2900, 3000
@@ -370,7 +367,6 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 
 	t.Run("fails for unordered absolute limits", func(t *testing.T) {
 		t.Parallel()
-		// :164-173
 		cfg := thermo.DefaultThermostatConfig()
 		cfg.AbsMinHeatSetpointLimit, cfg.AbsMaxHeatSetpointLimit = 2500, 2000
 		_, err := thermo.NewThermostat(cfg)

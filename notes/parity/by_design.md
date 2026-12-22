@@ -3679,6 +3679,29 @@ Report AE, question 1.
 
 ---
 
+### BD-Matter-DnssdNameTurn — a name's observers hear all changes of one packet at once; an unused name goes after them
+
+matter.js `packages/general/src/net/dns-sd/DnssdName.ts` at `effbe2151`
+tells the first change of a name in a tick at once and alone: `notify()`
+(`:309-323`) runs without a pause up to `await this.emit(changes)`, and `emit`
+calls its observers synchronously (`packages/general/src/util/Observable.ts:304-360`);
+only the later changes of the tick are coalesced. A name without records and
+observers is deleted at once as well: `maybeDelete` (`:278-286`) awaits
+nothing. Its comments (`:267`, `:296`) state one notification and one check
+per batch. `client/discovery` does that: a turn — one packet, one call, one
+timer — ends with one notification per name and then drops the names nothing
+needs (`client/discovery/name.go`, `notify`, `deleteIfUnused`;
+`client/discovery/turn.go`, `settle`).
+
+By design. An observer sees a packet whole and never half of its records;
+the records and names left at the end are the same. It shows to a `Names.Watch`
+callback and in the order in which a service and the scanner see one packet's
+records. Pinned by `client/discovery:TestCharacterization_WatchOncePerNameAndPacket`,
+`TestCharacterization_UnusedNameGoesAfterTheBatch` and
+`TestCharacterization_ConcurrentUse`.
+
+---
+
 ### BD-Matter-MdnsQueryNotSplit — a DNS-SD query goes out as one packet; no relevance pre-filter; U+FFFD per invalid byte
 
 matter.js `packages/general/src/net/dns-sd/MdnsSocket.ts:121-265` (at
@@ -3687,7 +3710,7 @@ matter.js `packages/general/src/net/dns-sd/MdnsSocket.ts:121-265` (at
 `MdnsRelevanceFilter.ts` drops packets that name no Matter service before
 decoding them. The first of the three no longer differs:
 `client/discovery.Solicitor` splits its query through `mdns.PackDNSQueries`
-(`client/discovery/solicitor.go:357-359`, `mdns/query_conn.go:226-235`,
+(`client/discovery/solicitor.go`, `Solicitor.query`, `mdns/query_conn.go:226-235`,
 written as the mirror of `send` and `#splitQueries`; the two were not
 compared line by line for this entry). `discovery.Names` decodes every packet and
 filters on the decoded names. A TXT value that is not valid UTF-8 decodes
@@ -10812,7 +10835,7 @@ A host's own OnOff, LevelControl or ColorControl server that does not implement 
 
 ### BD-Matter-RetryScheduleInRange — a retry schedule's base interval never shrinks below the initial one; a subscription's schedule is merged over the default per request
 
-`client/discovery` `Retries` (`DefaultRetries.merge`, `newRetrySchedule`) and `client/interaction`'s sustained schedule (`newRetries`) take an initial interval ≤ 0 as 1 s, a backoff below 1 or NaN as 1, a negative maximum interval as none and a jitter factor outside [0, 1] as its bound, so the base interval never shrinks below the initial one. matter.js `RetrySchedule` stores the configuration as given and has no lower bound on the interval (`packages/general/src/net/RetrySchedule.ts:18-21`, `:33-35`, `:48-53`, `:58`, `:114-119` at `db91886c`); a shrinking schedule without timeout or count would send a multicast query on every loop turn. Hardening beyond matter.js (review II, R3-api-3580). `SubscribeRequest.Retries` is merged field by field over the default sustained schedule (a zero field takes `DefaultSustainRetries`' field; `NoMaximumInterval` / `NoJitter` say none), as matter.js `RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule, sustainRetries)` (`packages/protocol/src/action/client/ClientInteraction.ts:266-269`; `RetrySchedule.ts:114-119`, `{ ...defaults, ...config }`) at `b25ed960`. One difference: matter.js merges by key presence, so an explicitly present `0` (e.g. `jitterFactor: 0`) replaces the default there (`RetrySchedule.ts:114-119`, and `:33` applies its default to `undefined` only); here a zero field stands for matter.js's absent key and keeps the default's field, and `NoMaximumInterval` / `NoJitter` say none. matter.js sets the schedule per `ClientInteraction` (`ClientInteraction.ts:178`, handed on `:1175`), here per subscribe request: a schedule belongs to the subscription it paces, and a client with several peers or uses needs it per subscription (owner decisions 562, 566; `DefaultSustainRetries` is deprecated). Pinned by `client/discovery:TestRetrySchedule_NeverShrinksBelowItsFirstInterval`, `client/interaction:TestSustainRetries_NeverShrinkBelowTheFirstInterval`, `TestSustainRetriesMergeOverTheDefault` and `TestSustainedRetriesMergeOverTheDefault`.
+`clock.RetrySchedule`, the schedule of `client/discovery`, `client/interaction`'s sustained subscriptions and `mdns`, takes an initial interval ≤ 0 as 1 s, a backoff below 1 or NaN as 1, a negative maximum interval as none and a jitter factor outside [0, 1] as its bound, so the base interval never shrinks below the initial one. matter.js `RetrySchedule` stores the configuration as given and has no lower bound on the interval (`packages/general/src/net/RetrySchedule.ts:18-21`, `:33-35`, `:48-53`, `:58`, `:114-119` at `db91886c`); a shrinking schedule without timeout or count would send a multicast query on every loop turn. Hardening beyond matter.js (review II, R3-api-3580). `SubscribeRequest.Retries` is merged field by field over the default sustained schedule (a zero field takes `defaultSustainRetries`' field; `NoMaximumInterval` / `NoJitter` say none), as matter.js `RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule, sustainRetries)` (`packages/protocol/src/action/client/ClientInteraction.ts:266-269`; `RetrySchedule.ts:114-119`, `{ ...defaults, ...config }`) at `b25ed960`. One difference: matter.js merges by key presence, so an explicitly present `0` (e.g. `jitterFactor: 0`) replaces the default there (`RetrySchedule.ts:114-119`, and `:33` applies its default to `undefined` only); here a zero field stands for matter.js's absent key and keeps the default's field, and `NoMaximumInterval` / `NoJitter` say none. matter.js sets the schedule per `ClientInteraction` (`ClientInteraction.ts:178`, handed on `:1175`), here per subscribe request: a schedule belongs to the subscription it paces, and a client with several peers or uses needs it per subscription (owner decisions 562, 566). Pinned by `clock:TestRetrySchedule_NeverShrinksBelowItsFirstInterval`, `client/interaction:TestSustainRetries_NeverShrinkBelowTheFirstInterval`, `TestSustainRetriesMergeOverTheDefault` and `TestSustainedRetriesMergeOverTheDefault`.
 
 ### BD-Matter-Discovery-CommissionableSearchBounded — a continuous commissionable search keeps no result, remembers at most 8192 instances and prepares at most 16 devices at once
 

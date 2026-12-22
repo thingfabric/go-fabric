@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // The CameraAvStreamManagement rules no chip case reaches, each against
-// the CameraAVStreamManagementCluster.cpp line it holds.
+// the function of CameraAVStreamManagementCluster.cpp it holds.
 package camera_test
 
 import (
@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
+// TestAvStreamConfigRules holds chip's ValidateConfiguration
+// (CameraAVStreamManagementCluster.cpp:103-220 at 043d5633).
 func TestAvStreamConfigRules(t *testing.T) {
 	m := &mockStreams{}
 	base := camera.AvStreamConfig{Video: m, Audio: m, Snapshot: m, Capture: m}
@@ -27,29 +29,29 @@ func TestAvStreamConfigRules(t *testing.T) {
 		edit func(*camera.AvStreamConfig)
 		want error
 	}{
-		{"none of VDO ADO SNP :113-119", func(c *camera.AvStreamConfig) { c.Features = csdef.FeaturePrivacy }, camera.ErrAvStreamConfig},
-		{"WMARK without VDO or SNP :121-130", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureAudio | csdef.FeatureWatermark }, camera.ErrAvStreamConfig},
-		{"SPKR without ADO :132-139", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureVideo | csdef.FeatureSpeaker }, camera.ErrAvStreamConfig},
-		{"NightVisionIllum without NV :141-150", func(c *camera.AvStreamConfig) {
+		{"none of VDO ADO SNP", func(c *camera.AvStreamConfig) { c.Features = csdef.FeaturePrivacy }, camera.ErrAvStreamConfig},
+		{"WMARK without VDO or SNP", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureAudio | csdef.FeatureWatermark }, camera.ErrAvStreamConfig},
+		{"SPKR without ADO", func(c *camera.AvStreamConfig) { c.Features = csdef.FeatureVideo | csdef.FeatureSpeaker }, camera.ErrAvStreamConfig},
+		{"NightVisionIllum without NV", func(c *camera.AvStreamConfig) {
 			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrNightVisionIllum}
 		}, camera.ErrAvStreamConfig},
-		{"MicrophoneAgcEnabled without ADO :152-159", func(c *camera.AvStreamConfig) {
+		{"MicrophoneAgcEnabled without ADO", func(c *camera.AvStreamConfig) {
 			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrMicrophoneAgcEnabled}
 		}, camera.ErrAvStreamConfig},
-		{"an image flip without ICTL :161-172", func(c *camera.AvStreamConfig) {
+		{"an image flip without ICTL", func(c *camera.AvStreamConfig) {
 			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrImageFlipVertical}
 		}, camera.ErrAvStreamConfig},
-		{"ICTL without an image attribute :174-184", func(c *camera.AvStreamConfig) {
+		{"ICTL without an image attribute", func(c *camera.AvStreamConfig) {
 			c.Features = csdef.FeatureVideo | csdef.FeatureImageControl
 		}, camera.ErrAvStreamConfig},
 		{"an attribute chip does not take", func(c *camera.AvStreamConfig) {
 			c.Features, c.Attributes = csdef.FeatureVideo, []datatype.AttributeID{csdef.AttrImageRotationDiscreteAngles}
 		}, camera.ErrAvStreamConfig},
-		{"VDO without a Viewport :187-192 at 043d5633", func(c *camera.AvStreamConfig) { c.Features, c.Initial = csdef.FeatureVideo, csdef.Patch{} }, camera.ErrAvStreamConfig},
-		{"a speaker volume below the minimum :202-208 at 043d5633", func(c *camera.AvStreamConfig) {
+		{"VDO without a Viewport", func(c *camera.AvStreamConfig) { c.Features, c.Initial = csdef.FeatureVideo, csdef.Patch{} }, camera.ErrAvStreamConfig},
+		{"a speaker volume below the minimum", func(c *camera.AvStreamConfig) {
 			c.Features, c.Initial = csdef.FeatureAudio|csdef.FeatureSpeaker, csdef.Patch{SpeakerMinLevel: new(uint8(10)), SpeakerVolumeLevel: new(uint8(5))}
 		}, camera.ErrAvStreamConfig},
-		{"a microphone volume above the maximum :210-216 at 043d5633", func(c *camera.AvStreamConfig) {
+		{"a microphone volume above the maximum", func(c *camera.AvStreamConfig) {
 			c.Features, c.Initial = csdef.FeatureAudio, csdef.Patch{MicrophoneMaxLevel: new(uint8(50)), MicrophoneVolumeLevel: new(uint8(60))}
 		}, camera.ErrAvStreamConfig},
 		{"VDO without its port", func(c *camera.AvStreamConfig) { c.Features, c.Video = csdef.FeatureVideo, nil }, camera.ErrNoStreamPort},
@@ -71,8 +73,11 @@ func TestAvStreamConfigRules(t *testing.T) {
 	}
 }
 
+// TestAvStreamCommandRules holds chip's command handlers
+// (CameraAVStreamManagementCluster.cpp:2178-2781 at 043d5633) and the
+// narrowing of a reused stream (:383-421, :494-527).
 func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per block
-	t.Run("the request's optional fields follow WMARK and OSD :2188-2193, :2303-2330", func(t *testing.T) {
+	t.Run("the request's optional fields follow WMARK and OSD", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		req := videoAllocate()
 		req.WatermarkEnabled = nil
@@ -91,7 +96,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1})
 		wantCode(t, "snapshot modify nothing", st, contract.StatusInvalidCommand)
 	})
-	t.Run("the request's constraints :2195-2228, :2377-2405, :2493-2520", func(t *testing.T) {
+	t.Run("the request's constraints", func(t *testing.T) {
 		a, _ := newChipAvStream(t)
 		for _, c := range []struct {
 			what string
@@ -112,7 +117,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		_, st := invokeStream(a, csdef.CmdCaptureSnapshot, struct{}{})
 		wantCode(t, "a foreign payload", st, contract.StatusInvalidCommand)
 	})
-	t.Run("a reused video stream narrows to the intersection :2272-2283, :383-421", func(t *testing.T) {
+	t.Run("a reused video stream narrows to the intersection", func(t *testing.T) {
 		a, m := newChipAvStream(t)
 		m.videos = -5 // room for more streams
 		_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
@@ -143,7 +148,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 			t.Fatalf("actions %v", m.allocated)
 		}
 	})
-	t.Run("a reused snapshot stream narrows its resolution :2591-2596, :494-527", func(t *testing.T) {
+	t.Run("a reused snapshot stream narrows its resolution", func(t *testing.T) {
 		a, m := newChipAvStream(t)
 		m.snapshots = -5
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
@@ -163,7 +168,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 			t.Fatalf("streams %+v", s)
 		}
 	})
-	t.Run("a reused audio stream is left as it is :2432-2443", func(t *testing.T) {
+	t.Run("a reused audio stream is left as it is", func(t *testing.T) {
 		a, m := newChipAvStream(t)
 		m.audios = -5
 		_, st := invokeStream(a, csdef.CmdAudioStreamAllocate, audioAllocate())
@@ -212,7 +217,7 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamModify, csdef.SnapshotStreamModifyRequest{SnapshotStreamId: 1, WatermarkEnabled: bptr(true)})
 		wantCode(t, "no capability", st, contract.StatusInvalidInState)
 	})
-	t.Run("the capture's bound and the port's refusal :2757-2769", func(t *testing.T) {
+	t.Run("the capture's bound and the port's refusal", func(t *testing.T) {
 		a, m := newChipAvStream(t, func(cfg *camera.AvStreamConfig) { cfg.MaxSnapshotSize = 4 })
 		_, st := invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "allocate", st, contract.StatusSuccess)
@@ -236,10 +241,9 @@ func TestAvStreamHostRules(t *testing.T) {
 	if err := a.SetAttributes(context.Background(), specbase.Values{csdef.AttrAllocatedVideoStreams: spec.List[csdef.VideoStreamStruct]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
-	// The aspect ratio (:1210-1214): 1280x960 is 4:3 on a 16:9 sensor.
-	// No area of the 1920x1080 sensor: past its edge, inverted, empty
-	// (IsValidViewport, CameraAVStreamManagementCluster.cpp:1192-1216 at
-	// 043d5633).
+	// 1280x960 is 4:3 on a 16:9 sensor. No area of the 1920x1080 sensor: past
+	// its edge, inverted, empty (IsValidViewport,
+	// CameraAVStreamManagementCluster.cpp:1192-1217 at 043d5633).
 	for _, vp := range []csdef.ViewportStruct{{X1: 640, Y1: 360, X2: 2560, Y2: 1440}, {X1: 65000, Y1: 65000, X2: 1384, Y2: 616}, {X2: 1920}} {
 		wantCode(t, "outside the sensor", writeStream(a, csdef.AttrViewport, vp), contract.StatusConstraintError)
 	}
@@ -262,7 +266,8 @@ func TestAvStreamHostRules(t *testing.T) {
 	}
 	_, st := invokeStream(a, csdef.CmdVideoStreamAllocate, videoAllocate())
 	wantCode(t, "LiveView no longer ranked", st, contract.StatusInvalidInState)
-	// The encoder budget (:2829-2868): one encoder, 248832000 pixels/s.
+	// The encoder budget (CameraAVStreamManagementCluster.cpp:2829-2868): one
+	// encoder, 248832000 pixels/s.
 	if !a.ResourceAvailable(1920*1080*30, true) {
 		t.Fatal("a first stream")
 	}

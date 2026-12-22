@@ -32,8 +32,8 @@ func sdpOffer(lines ...string) string {
 	return crlf(append(append(slices.Clone(sdpSessionHead), lines...), "")...)
 }
 
-// offerWithFmtp is a receiving video section offering one codec, with params
-// as its only a=fmtp line.
+// offerWithFmtp is an offer that receives video in one codec and has params in
+// its one a=fmtp line.
 func offerWithFmtp(codec, params string) string {
 	return sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 102", "c=IN IP4 0.0.0.0", "a=recvonly", "a=rtpmap:102 "+codec+"/90000", "a=fmtp:102 "+params)
 }
@@ -44,7 +44,7 @@ var (
 		"a=rtpmap:102 H264/90000", "a=fmtp:102 profile-level-id=42e01f;max-fs=8160;max-mbps=245760;max-br=5000")
 	offerTwoVideoLevelCaps = sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 100 102", "c=IN IP4 0.0.0.0", "a=recvonly",
 		"a=rtpmap:100 H265/90000", "a=fmtp:100 max-lps=2088960", "a=rtpmap:102 H264/90000", "a=fmtp:102 max-fs=3600")
-	// RFC 6838 §4.3 makes media type parameter names case-insensitive.
+	// Parameter names have no case (RFC 6838 §4.3).
 	offerUpperCaseFmtp = sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 102", "c=IN IP4 0.0.0.0", "a=recvonly",
 		"a=rtpmap:102 H264/90000", "a=fmtp:102 profile-level-id=42e01f;MAX-FS=3600;Max-Mbps=108000;MAX-FR=15;Max-Br=2000")
 	offerAudioSendrecv = sdpOffer("m=audio 9 UDP/TLS/RTP/SAVPF 111", "c=IN IP4 0.0.0.0", "a=sendrecv", "a=rtpmap:111 opus/48000/2")
@@ -76,8 +76,8 @@ var (
 		"m=video 9 UDP/TLS/RTP/SAVPF 102", "c=IN IP4 0.0.0.0", "a=sendonly", "a=rtpmap:102 H264/90000")
 )
 
-// bundledVideoOffer: port 0 with a=bundle-only is live on the bundle
-// transport (RFC 8843); without it port 0 refuses the section.
+// bundledVideoOffer has port 0: refused, unless a=bundle-only says that the
+// bundle has the transport (RFC 8843).
 func bundledVideoOffer(bundleOnly bool) string {
 	lines := []string{
 		"a=group:BUNDLE 0 1", "m=audio 9 UDP/TLS/RTP/SAVPF 111", "c=IN IP4 0.0.0.0", "a=mid:0", "a=recvonly", "a=rtpmap:111 opus/48000/2",
@@ -121,40 +121,39 @@ func TestParseSdpVideoConstraintsLimitsParityMatterjsServer(t *testing.T) {
 		got  selectedVideoCodecLimits
 		want selectedVideoCodecLimits
 	}{
-		// max-fs counts 16x16 macroblocks: 8160 * 256 = 2088960 pixels.
+		// 2088960 pixels are 8160 macroblocks of 256, the unit of max-fs.
 		{"converts max-fs macroblocks to a pixel ceiling for the codec that stated it", limitsOf(offerH265ThenH264, sdpH264), want(sdpH264, 2088960, 245760*256, -1, 5000*1000)},
 		{"converts max-mbps macroblocks per second to a pixel rate ceiling", limitsOf(offerH265ThenH264, sdpH264), want(sdpH264, 8160*256, 245760*256, -1, 5000*1000)},
 		{"reads max-br as kilobits per second and reports bits per second", limitsOf(offerH265ThenH264, sdpH264), want(sdpH264, 8160*256, 245760*256, -1, 5000*1000)},
 		{"reads an fmtp parameter name written in upper case", limitsOf(offerUpperCaseFmtp, sdpH264), want(sdpH264, 3600*256, 108000*256, 15, 2000*1000)},
-		// H265 states only level-id=93; the max-fs=8160 beside it belongs to
-		// H264.
+		// The max-fs=8160 is in H264's record and says nothing of H265, which
+		// has level-id=93 alone.
 		{"bounds a codec offered at a level alone by that level, not by another codec's max-fs", limitsOf(offerH265ThenH264, sdpH265), want(sdpH265, 983040, 33177600, -1, -1)},
-		// H.265 states frame size in luma samples (max-lps), H.264 in
-		// macroblocks (max-fs).
+		// The units differ: max-lps is in luma samples, H.264's max-fs in
+		// macroblocks.
 		{"keeps each codec's level cap apart instead of folding them into one", limitsOf(offerTwoVideoLevelCaps, sdpH265), want(sdpH265, 2088960, -1, -1, -1)},
 		{"keeps each codec's level cap apart instead of folding them into one", limitsOf(offerTwoVideoLevelCaps, sdpH264), want(sdpH264, 3600*256, -1, -1, -1)},
-		// The controller does not pick the profile the camera encodes in, so
-		// only the tighter bound is safe.
+		// The camera may encode in any profile, so the lower bound is taken.
 		{"takes the tighter of two payload types of the same codec", limitsOf(offerSameCodecTwo, sdpH264), want(sdpH264, 3600*256, 108000*256, -1, 14000*1000)},
-		// H.264 Table A-1, level 3.1: MaxFS 3600, MaxMBPS 108000, MaxBR 14000.
+		// Level 3.1 in H.264 Table A-1: MaxMBPS 108000, MaxFS 3600, MaxBR
+		// 14000.
 		{"reads an H.264 level as a frame size, pixel rate and bit rate ceiling", limitsOf(offerWithFmtp("H264", "profile-level-id=42e01f"), sdpH264), want(sdpH264, 3600*256, 108000*256, -1, 14000*1000)},
-		// RFC 6184 §8.1: max-fs signals a capability at or above the
-		// level's.
+		// max-fs extends the level and never lowers it (RFC 6184 §8.1).
 		{"lets an explicit max-fs raise the level's frame size", limitsOf(offerWithFmtp("H264", "profile-level-id=42e01f;max-fs=8160"), sdpH264), want(sdpH264, 8160*256, 108000*256, -1, 14000*1000)},
 		// 0x4d = Main, 0x50 sets constraint_set3.
 		{"reads constraint_set3_flag on a Baseline level_idc 11 as level 1b", limitsOf(offerWithFmtp("H264", "profile-level-id=4d500b"), sdpH264), want(sdpH264, 99*256, 1485*256, -1, 128*1000)},
 		{"reads the same level_idc without that flag as level 1.1", limitsOf(offerWithFmtp("H264", "profile-level-id=4d400b"), sdpH264), want(sdpH264, 396*256, 3000*256, -1, 192*1000)},
-		// 0x64 is High, which RFC 6184 §8.1 leaves out of the level 1b rule.
+		// 0x64, High, is not one of the profiles with a level 1b by flag (RFC
+		// 6184 §8.1).
 		{"reads constraint_set3_flag outside those three profiles as level 1.1", limitsOf(offerWithFmtp("H264", "profile-level-id=64100b"), sdpH264), want(sdpH264, 396*256, 3000*256, -1, 192*1000)},
-		// H.264 §A.3.1 gives level 1b two spellings.
+		// Level 1b as 9 and as 11 with the flag (H.264 §A.3.1).
 		{"reads level_idc 9 as level 1b, which is how the other profiles spell it", limitsOf(offerWithFmtp("H264", "profile-level-id=640009"), sdpH264), want(sdpH264, 99*256, 1485*256, -1, 128*1000)},
 		// RFC 7798 §7.1 states max-fps in frames per 100 seconds.
 		{"reads H.265 max-fps as frames per 100 seconds", limitsOf(offerWithFmtp("H265", "level-id=93;max-fps=1500"), sdpH265), want(sdpH265, 983040, 33177600, 15, -1)},
 		{"states no limits for a codec the offer never mentioned", limitsOf(offerH265ThenH264, sdpH264+99), want(sdpH264+99, -1, -1, -1, -1)},
-		// max-fs and max-fr are RFC 6184 / RFC 7741 names that H.265 does
-		// not define.
+		// H.265 has neither max-fs (RFC 6184) nor max-fr (RFC 7741).
 		{"reads no H.264 parameter name on an H.265 record", limitsOf(offerWithFmtp("H265", "level-id=93;max-fs=1000000;max-fr=60"), sdpH265), want(sdpH265, 983040, 33177600, -1, -1)},
-		// RFC 7798 §7.1 states both in luma samples, not macroblocks.
+		// H.265's units are luma samples (RFC 7798 §7.1).
 		{"reads H.265's own max-lps and max-lsr in luma samples", limitsOf(offerWithFmtp("H265", "level-id=93;max-lps=2228224;max-lsr=133693440"), sdpH265), want(sdpH265, 2228224, 133693440, -1, -1)},
 		{"reads max-fr as a frame rate ceiling for the codec that stated it", limitsOf(crlf("v=0", "o=- 0 0 IN IP4 127.0.0.1", "s=-", "t=0 0", "m=video 9 UDP/TLS/RTP/SAVPF 96", "a=rtpmap:96 H264/90000", "a=fmtp:96 max-fs=8160;max-fr=10", ""), sdpH264), want(sdpH264, 8160*256, -1, 10, -1)},
 		{"states no limits when there is no offer at all", videoCodecLimitsOf(nil, sdpH265), want(sdpH265, -1, -1, -1, -1)},
@@ -162,8 +161,8 @@ func TestParseSdpVideoConstraintsLimitsParityMatterjsServer(t *testing.T) {
 		{"refuses our video for a sendonly section, with no codecs and no limits from it", limitsOf(offerVideoSendonly, sdpH264), want(sdpH264, -1, -1, -1, -1)},
 		{"treats a section with no direction as sendrecv", limitsOf(offerVideoNoDirection, sdpH264), want(sdpH264, 3600*256, -1, -1, -1)},
 		{"ignores a sendonly section's codecs and limits while a receiving one stands", limitsOf(offerVideoSendonlyAndRecvonly, sdpAV1), want(sdpAV1, -1, -1, -1, -1)},
-		// Every codec the controller can select is dynamically mapped, so
-		// this limit belongs to none of them.
+		// Payload type without a=rtpmap: none of the codecs to choose from can
+		// be meant.
 		{"states no limit for an fmtp line whose payload type has no rtpmap", limitsOf(sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 96 98", "a=recvonly", "a=rtpmap:96 H265/90000", "a=fmtp:98 max-fs=900"), sdpH265), want(sdpH265, -1, -1, -1, -1)},
 	}
 	for _, c := range cases {
@@ -203,31 +202,30 @@ func TestParseSdpVideoConstraintsDispositionParityMatterjsServer(t *testing.T) {
 		{"ignores a rejected video section's codecs and limits while a live one stands", offerRejectedSections, ptr(receivingWith("H264")), nil, nil},
 		{"reports a rejected audio section as refused, with no codecs and no talkback", offerRejectedSections, nil, &mediaDisposition{state: mediaRefused}, ptr(false)},
 		{"reports audio codecs and talkback intent from a sendrecv audio m-line", offerAudioSendrecv, nil, ptr(receivingWith("OPUS")), ptr(true)},
-		// sdp-transform builds media.rtp from a=rtpmap lines only, so static
-		// payload types name no codec.
+		// media.rtp has the a=rtpmap lines of the section, and a static
+		// payload type has none.
 		{"separates an offered section that names no codec from one that names some", crlf("v=0", "o=- 0 0 IN IP4 127.0.0.1", "s=-", "t=0 0", "m=audio 9 RTP/AVP 0 8", "a=recvonly", ""), nil, &mediaDisposition{state: mediaReceiving}, nil},
 		{"reports talkback intent from a sendonly audio m-line", offerAudioSendonly, nil, nil, ptr(true)},
 		{"reports no talkback for an offer with no audio section", offerH265ThenH264, nil, nil, ptr(false)},
 		{"reports no talkback for a recvonly audio section", offerSessionInactive, nil, ptr(receivingWith("OPUS")), ptr(false)},
-		// RFC 4566 §6 makes it sendrecv, and sendrecv offers to send.
+		// Without a direction it is sendrecv (RFC 4566 §6), so it sends.
 		{"reads an audio section stating no direction as asking for talkback", offerAudioNoDirection, nil, ptr(receivingWith("OPUS")), ptr(true)},
 		{"applies a permissive session-level direction to a section that restates none", offerSessionSendrecv, ptr(receivingWith("H264")), ptr(receivingWith("OPUS")), ptr(true)},
 		{"treats an explicit sendrecv video section as receiving", offerVideoSendrecv, ptr(receivingWith("H264")), nil, nil},
 		{"takes one receiving audio section among several of that kind", offerTwoAudioSections, &mediaDisposition{state: mediaAbsent}, ptr(receivingWith("OPUS")), ptr(true)},
-		// Both forbid the track; the live section is the one still in the
-		// negotiation.
+		// Neither section receives; the direction is that of the one which is
+		// not refused.
 		{"reports the live statement when one section is rejected and another will not receive", offerRejectedAndSendon, ptr(notReceiving("sendonly")), nil, nil},
 		{"reports no constraints for an offer it cannot parse", "not an sdp", &mediaDisposition{state: mediaAbsent}, nil, nil},
-		// A nonzero port is not permission to send: the peer will only send
-		// on this section.
+		// The section is live, but the offer sends on it and does not receive.
 		{"refuses our video for a sendonly section, with no codecs and no limits from it", offerVideoSendonly, ptr(notReceiving("sendonly")), nil, nil},
 		{"refuses our video for an inactive section", offerVideoInactive, ptr(notReceiving("inactive")), nil, nil},
-		// RFC 4566 §6: a section with no direction attribute is sendrecv.
+		// The default direction, sendrecv, receives (RFC 4566 §6).
 		{"treats a section with no direction as sendrecv", offerVideoNoDirection, ptr(receivingWith("H264")), nil, nil},
 		{"treats a recvonly section as receiving", offerH265ThenH264, ptr(receivingWith("H265", "H264")), nil, nil},
 		{"refuses our audio for a sendonly section while still reading its talkback request", offerAudioSendonly, nil, ptr(notReceiving("sendonly")), ptr(true)},
-		// RFC 4566 §5: a session-level attribute applies to every section
-		// that does not override it.
+		// The session's direction, for a section without its own (RFC 4566
+		// §5).
 		{"applies a session-level direction to a section that restates none", offerSessionInactive, ptr(notReceiving("inactive")), ptr(receivingWith("OPUS")), nil},
 		{"ignores a sendonly section's codecs and limits while a receiving one stands", offerVideoSendonlyAndRecvonly, ptr(receivingWith("H264")), nil, nil},
 		{"states no limit for an fmtp line whose payload type has no rtpmap", sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 96 98", "a=recvonly", "a=rtpmap:96 H265/90000", "a=fmtp:98 max-fs=900"), ptr(receivingWith("H265")), nil, nil},
@@ -247,11 +245,9 @@ func TestParseSdpVideoConstraintsDispositionParityMatterjsServer(t *testing.T) {
 		})
 	}
 	unreadable := []struct{ name, codec, params string }{
-		// The parameter overrides the level, so the level is not a ceiling
-		// the peer still states.
+		// With max-fs stated, the level's frame size no longer counts.
 		{"refuses the codec when an fmtp capability value is not whole digits", "H264", "profile-level-id=42e01f;max-fs=8160px"},
-		// Reading the malformed value as absent would leave the codec
-		// unbounded.
+		// An unreadable limit is not the same as no limit.
 		{"refuses the codec when a malformed fmtp value stands beside no level at all", "H264", "max-fs=8160px"},
 		{"refuses the codec for a malformed max-br, which no level states for H.265", "H265", "level-id=93;max-br=1e6"},
 	}
@@ -278,16 +274,14 @@ func TestDecodableVideoCodecsParityMatterjsServer(t *testing.T) {
 		sdp                   string
 		decodable, unreadable []string
 	}{
-		// 0xff is not an H.264 Table A-1 level; reading it as "no limit"
-		// could exceed the peer's ceiling.
+		// Table A-1 has no level 0xff, and an unknown level is not taken for
+		// an unlimited one.
 		{"refuses a codec whose level_idc names no row of the level table", offerWithFmtp("H264", "profile-level-id=42e0ff"), nil, []string{"H264"}},
 		{"refuses a profile-level-id that is not three bytes of base16", offerWithFmtp("H264", "profile-level-id=42e0"), nil, []string{"H264"}},
-		// The third byte 0x1f is a valid level (3.1), so only the length
-		// check refuses this one.
+		// Its level byte is a good one, 0x1f; what is wrong is the length.
 		{"refuses a profile-level-id that is not three bytes of base16", offerWithFmtp("H264", "profile-level-id=42e01f0"), nil, []string{"H264"}},
 		{"refuses an H.265 level-id outside the level tables", offerWithFmtp("H265", "level-id=99"), nil, []string{"H265"}},
-		// Number("93.0") is 93, a Table A.8 row, so only the digit check
-		// refuses it.
+		// As a number 93.0 is Table A.8's 93, but a level has digits only.
 		{"refuses a level-id that is not decimal digits, where Number would still read a level", offerWithFmtp("H265", "level-id=93.0"), nil, []string{"H265"}},
 		{"keeps the codec whose level it can read beside the one it cannot", sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 100 102", "c=IN IP4 0.0.0.0", "a=recvonly",
 			"a=rtpmap:100 H265/90000", "a=fmtp:100 level-id=93", "a=rtpmap:102 H264/90000", "a=fmtp:102 profile-level-id=42e0ff"), []string{"H265"}, []string{"H264"}},
@@ -306,8 +300,8 @@ func TestDecodableVideoCodecsParityMatterjsServer(t *testing.T) {
 			t.Errorf("limits = %+v, want none", got)
 		}
 	})
-	// Static payload types name no codec; an empty decodable list would read
-	// as "decodes nothing".
+	// Without a=rtpmap lines the codecs are unknown, which is nil; an empty
+	// list means that there are none.
 	t.Run("states nothing to narrow by when the section named no codec", func(t *testing.T) {
 		if _, _, ok := decodableVideoCodecs(parsed(sdpOffer("m=video 9 UDP/TLS/RTP/SAVPF 34", "c=IN IP4 0.0.0.0", "a=recvonly"))); ok {
 			t.Error("a section naming no codec states codecs to narrow by")
@@ -414,8 +408,8 @@ func TestWithoutTalkbackParityMatterjsServer(t *testing.T) {
 			"rewrites a bundle-only audio section, which is live although its port is 0",
 			sdpOffer("m=audio 0 UDP/TLS/RTP/SAVPF 111", "a=bundle-only", "a=sendrecv"), sdpOffer("m=audio 0 UDP/TLS/RTP/SAVPF 111", "a=bundle-only", "a=recvonly"),
 		},
-		// The session line still applies to the video section, which states
-		// none.
+		// The audio section has a line of its own now; for video it is the
+		// session's.
 		{"overrides a sending session-level direction in the audio section only", offerSessionSendrecv, offerSessionSendrecv + "a=recvonly\r\n"},
 		{"overrides a sending session-level direction in the audio section only", sdpOffer("a=sendonly", "m=audio 9 UDP/TLS/RTP/SAVPF 111"), sdpOffer("a=sendonly", "m=audio 9 UDP/TLS/RTP/SAVPF 111") + "a=inactive\r\n"},
 		{"leaves an offer that asks for no talkback unchanged", sdpOffer("m=audio 9 UDP/TLS/RTP/SAVPF 111", "a=recvonly"), sdpOffer("m=audio 9 UDP/TLS/RTP/SAVPF 111", "a=recvonly")},

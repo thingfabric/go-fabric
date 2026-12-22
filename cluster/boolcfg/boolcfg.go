@@ -215,7 +215,7 @@ func (s *Server) change(ctx context.Context, f func() error) error {
 	s.mu.Lock()
 	err := f()
 	s.mu.Unlock()
-	s.told.Deliver(ctx)
+	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
 	return err
 }
 
@@ -504,7 +504,7 @@ func (s *Server) lockCommand(ctx context.Context, what string) error {
 func (s *Server) unlockCommand(ctx context.Context) {
 	s.told.Release()
 	<-s.cmd
-	s.told.Deliver(ctx)
+	s.told.Deliver(contract.SubjectOf(ctx).IsPeer())
 }
 
 // Device-side errors of the setters.

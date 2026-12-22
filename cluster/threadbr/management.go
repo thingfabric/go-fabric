@@ -25,14 +25,11 @@ import (
 	"thingfabric.dev/go-fabric/thread"
 )
 
-// Parts of this file are ported from connectedhomeip:
-//   - src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp: the dataset commands and their fail-safe.
+// Parts of this file are ported from connectedhomeip's ThreadBorderRouterManagementCluster.cpp: the dataset commands and their fail-safe.
 
-// ThreadBorderRouterManagement (0x0452) after connectedhomeip
-// src/app/clusters/thread-border-router-management-server/
-// ThreadBorderRouterManagementCluster.cpp at 043d5633, cited below by
-// line; the port after src/include/platform/ThreadBorderRouterDriver.h
-// there.
+// ThreadBorderRouterManagement (0x0452) after connectedhomeip's
+// ThreadBorderRouterManagementCluster.cpp at 043d5633; the port after
+// src/include/platform/ThreadBorderRouterDriver.h there.
 
 // BorderAgentIDLen is chip's kBorderAgentIdLength.
 const BorderAgentIDLen = 16
@@ -51,7 +48,8 @@ type ManagementConfig struct {
 	// BorderRouter is the border router the server manages; required.
 	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection: FeaturePanChange serves
-	// SetPendingDatasetRequest (:114-117).
+	// SetPendingDatasetRequest
+	// (ThreadBorderRouterManagementCluster.cpp:114-117).
 	Features tbrm.Feature
 	// Logger receives what chip logs and the
 	// refreshes that fail; slog.Default when nil. A dataset is never
@@ -110,7 +108,9 @@ type ManagementServer struct {
 	// uncommitted marks the active dataset as set by a
 	// SetActiveDatasetRequest no CommissioningComplete committed: what the
 	// fail-safe's expiry reverts. chip persists its marker and reverts at
-	// start-up too (:153-162); this one is in memory.
+	// start-up too (Startup,
+	// ThreadBorderRouterManagementCluster.cpp:153-162); this one is in
+	// memory.
 	uncommitted bool
 
 	// life owns the operations' goroutines: MatterClose cancels the
@@ -190,11 +190,11 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 func (s *ManagementServer) BorderRouter() tbrm.BorderRouter { return s.br }
 
 // AttachFailSafe wires the node's fail-safe: whether it is armed and for
-// which fabric, and the Breadcrumb an activation writes. The node calls it as the
-// endpoint joins its topology; it is the one way in, and until it the
+// which fabric, and the Breadcrumb an activation writes. The node calls it as
+// the endpoint joins its topology; it is the one way in, and until it the
 // fail-safe reads as disarmed and no Breadcrumb is written.
-// SetActiveDatasetRequest needs the fail-safe armed for the accessing
-// fabric (:242).
+// SetActiveDatasetRequest needs the fail-safe armed for the accessing fabric
+// (ThreadBorderRouterManagementCluster.cpp:242).
 func (s *ManagementServer) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -314,12 +314,13 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 }
 
 // driverStatus is the status a command answers for the port's error
-// (StatusForDriverError, :38-57): Success for nil, and of the statuses an
-// error can carry (a host's contract.StatusError or an im.StatusCodeError,
-// [specserver.StatusOf]) INVALID_COMMAND for a dataset the border router does not
-// accept, INVALID_IN_STATE for one it cannot take in its state and BUSY for
-// one it cannot take now; FAILURE for every other error. The three say that
-// the border router changed nothing.
+// (StatusForDriverError, ThreadBorderRouterManagementCluster.cpp:38-57):
+// Success for nil, and of the statuses an error can carry (a host's
+// contract.StatusError or an im.StatusCodeError, [specserver.StatusOf])
+// INVALID_COMMAND for a dataset the border router does not accept,
+// INVALID_IN_STATE for one it cannot take in its state and BUSY for one it
+// cannot take now; FAILURE for every other error. The three say that the
+// border router changed nothing.
 func driverStatus(err error) (status contract.Status, rejected bool) {
 	if err == nil {
 		return contract.StatusSuccess, false
@@ -341,10 +342,10 @@ func answer(status contract.Status, format string, args ...any) error {
 }
 
 // getDataset is GetActiveDatasetRequest and GetPendingDatasetRequest
-// (:214-236): a session that is not CASE is UNSUPPORTED_ACCESS (:182-185);
-// the border router's dataset, the empty one when it has none and for an
-// active one that is hidden (:218), FAILURE when it cannot be read
-// (:225-229).
+// (ThreadBorderRouterManagementCluster.cpp:215-236): a session that is not
+// CASE is UNSUPPORTED_ACCESS (InvokeCommand, :182-185); the border router's
+// dataset, the empty one when it has none and for an active one that is
+// hidden, FAILURE when it cannot be read.
 func (s *ManagementServer) getDataset(pending bool) specserver.CommandHandler {
 	return func(ctx context.Context, _ any) (any, error) {
 		if !isCASE(ctx) {
@@ -424,13 +425,13 @@ func (s *ManagementServer) run(ctx, run context.Context, op *operation, call fun
 }
 
 // setActiveDataset is SetActiveDatasetRequest (HandleSetActiveDataset,
-// :238-266), its answers in chip's order: a session that is not CASE is
-// UNSUPPORTED_ACCESS (:182-185), a disarmed fail-safe FAILSAFE_REQUIRED
-// (:242), a dataset that does not frame or is not complete INVALID_COMMAND
-// (:244), a configured active dataset INVALID_IN_STATE (:246), an operation in
-// flight or an active dataset that cannot be read BUSY (:247). Otherwise the
-// dataset is marked uncommitted (:249-256) and the border router activates
-// it; the request is answered when that completes
+// ThreadBorderRouterManagementCluster.cpp:239-266), its answers in chip's
+// order: a session that is not CASE is UNSUPPORTED_ACCESS (:182-185), a
+// disarmed fail-safe FAILSAFE_REQUIRED (:242), a dataset that does not frame
+// or is not complete INVALID_COMMAND, a configured active dataset
+// INVALID_IN_STATE, an operation in flight or an active dataset that cannot
+// be read BUSY. Otherwise the dataset is marked uncommitted and the border
+// router activates it; the request is answered when that completes
 // ([ManagementServer.complete]) or the fail-safe expires (TIMEOUT,
 // [ManagementServer.OnFailSafeExpired]).
 func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (any, error) {
@@ -499,12 +500,13 @@ func (s *ManagementServer) complete(ctx context.Context, op *operation, err erro
 	op.result <- status
 }
 
-// OnFailSafeExpired is the kFailSafeTimerExpired event (:381-404). It acts
-// only while a dataset is uncommitted and no revert runs yet (:384): the
-// operation in flight is cancelled and its completion ignored, its request
-// answered TIMEOUT for an activation and FAILURE for a
-// SetPendingDatasetRequest (:388, :395-399), and the border router reverts the
-// activation. A revert that fails is logged and not retried.
+// OnFailSafeExpired is the kFailSafeTimerExpired event
+// (ThreadBorderRouterManagementCluster.cpp:381-404). It acts only while a
+// dataset is uncommitted and no revert runs yet: the operation in flight is
+// cancelled and its completion ignored, its request answered TIMEOUT for an
+// activation and FAILURE for a SetPendingDatasetRequest, and the border
+// router reverts the activation. A revert that fails is logged and not
+// retried.
 func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
@@ -536,9 +538,10 @@ func (s *ManagementServer) OnFailSafeExpired(ctx context.Context, _ datatype.Fab
 	s.refreshAfter(ctx)
 }
 
-// OnCommissioningComplete is the kCommissioningComplete event (:406-413):
-// the border router commits an uncommitted active dataset; a failure is
-// logged. It does nothing during a revert, which takes that dataset away.
+// OnCommissioningComplete is the kCommissioningComplete event
+// (ThreadBorderRouterManagementCluster.cpp:406-413): the border router
+// commits an uncommitted active dataset; a failure is logged. It does nothing
+// during a revert, which takes that dataset away.
 func (s *ManagementServer) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
 	s.mu.Lock()
 	if !s.uncommitted || s.op != nil && s.op.kind == opRevert {
@@ -553,13 +556,13 @@ func (s *ManagementServer) OnCommissioningComplete(ctx context.Context, _ dataty
 }
 
 // setPendingDataset is SetPendingDatasetRequest (HandleSetPendingDataset,
-// :268-290), its answers in chip's order: a session that is not CASE is
-// UNSUPPORTED_ACCESS (:182-185), a dataset that does not frame, is not
-// complete or lacks the Pending Timestamp or the Delay Timer
-// INVALID_COMMAND (:274-277), an operation in flight or an active dataset that
-// cannot be read BUSY (:279), a border router without an active dataset
-// INVALID_IN_STATE (:280); the border router's answer otherwise
-// ([driverStatus]). The server registers it only with PanChange (:114-117).
+// ThreadBorderRouterManagementCluster.cpp:268-290), its answers in chip's
+// order: a session that is not CASE is UNSUPPORTED_ACCESS (:182-185), a
+// dataset that does not frame, is not complete or lacks the Pending Timestamp
+// or the Delay Timer INVALID_COMMAND, an operation in flight or an active
+// dataset that cannot be read BUSY, a border router without an active dataset
+// INVALID_IN_STATE; the border router's answer otherwise ([driverStatus]).
+// The server registers it only with PanChange (:114-117).
 func (s *ManagementServer) setPendingDataset(ctx context.Context, fields any) (any, error) {
 	if !isCASE(ctx) {
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "threadbr: SetPendingDatasetRequest needs a CASE session")
@@ -604,9 +607,9 @@ func validPending(blob []byte) bool {
 	return tsErr == nil && delayErr == nil
 }
 
-// isCASE reports whether a request arrived over a CASE session: chip's
-// `GetSubjectDescriptor().authMode != Access::AuthMode::kCase` (:182), the
-// module's one rule ([caseauth.IsCASE]).
+// isCASE reports whether a request arrived over a CASE session: chip's check
+// of the subject's AuthMode (ThreadBorderRouterManagementCluster.cpp:182),
+// the module's one rule ([caseauth.IsCASE]).
 func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the

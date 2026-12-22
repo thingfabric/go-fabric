@@ -100,8 +100,9 @@ func (v streamView) video(id uint16) (csdef.VideoStreamStruct, bool) {
 	return csdef.VideoStreamStruct{}, false
 }
 
-// allocated reports whether a video (ValidateVideoStreamID, :228-244) or
-// audio stream (ValidateAudioStreamID, :246-262) of the id is allocated.
+// allocated reports whether a video (ValidateVideoStreamID,
+// camera-av-stream-manager.cpp:228-244) or audio stream
+// (ValidateAudioStreamID, :246-262) of the id is allocated.
 func (v streamView) allocated(id uint16, video bool) bool {
 	if video {
 		_, ok := v.video(id)
@@ -116,10 +117,10 @@ func (v streamView) allocated(id uint16, video bool) bool {
 // allocated stream of another usage; a list with ids stays. The usage
 // must be supported (false otherwise).
 func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
-	if !v.usageSupported(usage) { // :74-81
+	if !v.usageSupported(usage) {
 		return false
 	}
-	if videos != nil && len(*videos) == 0 { // :88-103, :147-150
+	if videos != nil && len(*videos) == 0 {
 		vs := v.videos()
 		ids := make([]uint16, len(vs))
 		for i, s := range vs {
@@ -127,7 +128,7 @@ func (v streamView) autoSelect(usage uint8, videos, audios *[]uint16) bool {
 		}
 		*videos = pick(ids, func(i int) bool { return uint8(vs[i].StreamUsage) == usage })
 	}
-	if audios != nil && len(*audios) == 0 { // :117-132, :141-145
+	if audios != nil && len(*audios) == 0 {
 		as := v.audios()
 		ids := make([]uint16, len(as))
 		for i, s := range as {

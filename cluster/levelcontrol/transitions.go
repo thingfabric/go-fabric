@@ -30,17 +30,19 @@ import (
 // [LevelSource.MoveToLevel] with TransitionTime 0 and ExecuteIfOff forced
 // for every level it applies — at once, or step by step every
 // StepInterval.
+//
+// The coupling, the steps and the reactions in this file are ported from
+// matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts.
 type Transitions struct {
-	// OnOff is the On/Off cluster on the same endpoint. The server reads
-	// it for the ExecuteIfOff gate and drives it for the "with On/Off"
-	// commands, with or without the OO feature, as matter.js's dependency
-	// follows the presence of the On/Off cluster
-	// (#couplesOnOff and #optionsAllowExecution, LevelControlServer.ts:833-835,
-	// :861-863 at effbe2151). Nil means the
+	// OnOff is the endpoint's On/Off cluster. The server reads it for the
+	// ExecuteIfOff gate and drives it for the "with On/Off" commands, with or
+	// without the OO feature, as matter.js's dependency follows the presence
+	// of the On/Off cluster (#couplesOnOff and #optionsAllowExecution,
+	// LevelControlServer.ts:833-835, :861-863 at effbe2151). Nil means the
 	// endpoint has none: every command executes and none couples (matter.js
-	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports
-	// its changes ([contract.AttributeChangeNotifier]), the server reacts
-	// to them ([Server.followOnOff]).
+	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports its
+	// changes ([contract.AttributeChangeNotifier]), the server reacts to them
+	// ([Server.followOnOff]).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// which follows the level while the CoupleColorTempToLevel option is
@@ -363,7 +365,7 @@ func (s *Server) executes(options uint8) bool {
 func (s *Server) currentLevel(ctx context.Context) (uint8, error) {
 	level, known := s.src.CurrentLevel(ctx)
 	if !known {
-		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: the CurrentLevel value is null, so we cannot operate on it")
+		return 0, spec.Errorf(contract.StatusFailure, "levelcontrol: CurrentLevel is null")
 	}
 	return level, nil
 }
@@ -500,9 +502,10 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 		OnStep: func(float64) { s.stepCouple(gen, withOnOff, options, target) },
 	}
 	if s.couplesColorTemperature(options) {
-		// The coupled colour temperature reports when the level's
-		// transition ends (matter.js transition's onEnd → ColorControl
-		// transitions.reportNow("colorTemperatureMireds"), :637-642).
+		// The coupled colour temperature reports when the level's transition
+		// ends (matter.js transition's onEnd → ColorControl
+		// transitions.reportNow("colorTemperatureMireds"),
+		// LevelControlServer.ts:637-642).
 		t.OnEnd = s.ct.ReportColorTemperatureNow
 	}
 	if err := s.engine.Start(t); err != nil {
@@ -520,12 +523,10 @@ func (s *Server) nextCoupling() uint64 {
 	return s.couplingGen
 }
 
-// stepCouple is a step's coupling (matter.js transition's onStep →
-// couple): it records what the transition couples to, as [Server.couple]
-// does, and switches nothing — the command's couple switched the device on
-// once, at the start (LevelControlServer.ts:617-619 at effbe2151; couple's
-// doc :653-654, "It never turns the On/Off cluster on: {@link transition}
-// does that once, at its start.").
+// stepCouple records what a step couples to, as [Server.couple] does, but
+// switches nothing: the command's own couple has done that before the first
+// step (matter.js transition's onStep, LevelControlServer.ts:617-619,
+// :661-693 at effbe2151).
 func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target float64) {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()

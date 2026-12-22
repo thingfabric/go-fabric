@@ -112,4 +112,19 @@ func registryOnTheCache(t *testing.T) {
 	if got, ok := r.Get("aabbccddeeff0011"); !ok || got.NetworkName != "Home" {
 		t.Fatalf("Get %+v (%v)", got, ok)
 	}
+
+	// An observer may ask the cache and close the registry.
+	closed := false
+	r.OnChange(func(brdiscovery.Event) {
+		if !names.Has("Kitchen._meshcop._udp.local") {
+			t.Error("the cache does not know the instance it told")
+		}
+		r.Close()
+		closed = true
+	})
+	c.out <- mdns.QueryResponse{Msg: b}
+	synctest.Wait()
+	if !closed || len(r.List()) != 0 {
+		t.Fatalf("closed by the observer: %v, %d entries left", closed, len(r.List()))
+	}
 }

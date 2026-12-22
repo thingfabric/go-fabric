@@ -296,7 +296,7 @@ func RoundTripCommand(tb testing.TB, def *spec.Cluster, cmdID datatype.CommandID
 }
 
 // RoundTripEvent round-trips an event payload through the definition's
-// decoder for the event.
+// decoder for the event, and holds the fabric it belongs to to its field.
 func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID datatype.EventID, v spec.Encodable) {
 	tb.Helper()
 	e := def.Event(eventID)
@@ -304,6 +304,29 @@ func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID datatype.EventID, 
 		tb.Fatalf("%s: no event 0x%02X", def.Name, eventID)
 	}
 	roundTripVia(tb, def.Name+"."+e.Name, e.Decode, v)
+	scope, _ := schema.EventReadScope(def.ID, eventID)
+	checkEventFabric(tb, def.Name+"."+e.Name, scope.Sensitive, v)
+}
+
+// checkEventFabric holds the payload of a fabric-sensitive event to
+// [contract.FabricEvent]: without it the event would have no owner and be
+// read by nobody. An event every fabric reads names a fabric as data only,
+// and one whose model has no fabric index (AccountLogin's LoggedOut) has no
+// owner to state.
+func checkEventFabric(tb testing.TB, name string, sensitive bool, v any) {
+	tb.Helper()
+	field := reflect.Indirect(reflect.ValueOf(v)).FieldByName("FabricIndex")
+	e, implemented := v.(contract.FabricEvent)
+	if implemented != (sensitive && field.IsValid()) {
+		tb.Errorf("%s: fabric-sensitive %v, implements contract.FabricEvent %v", name, sensitive, implemented)
+		return
+	}
+	if !implemented {
+		return
+	}
+	if want, _ := field.Interface().(datatype.FabricIndex); e.EventFabric() != want || want == datatype.NoFabric {
+		tb.Errorf("%s belongs to fabric %d, its field says %d", name, e.EventFabric(), want)
+	}
 }
 
 // RoundTripAttribute round-trips an attribute value through the

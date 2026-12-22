@@ -34,9 +34,9 @@ const deviceTypeThermostat = 0x0301
 // presetsAttribute is preset-helpers.ts:18 PRESETS_ATTRIBUTE.
 const presetsAttribute = tdef.AttrPresets
 
-// newPreset is preset-helpers.ts:24-33: a preset the device has not seen —
-// no handle, scenario Occupied, cooling 26.00 °C, heating 20.00 °C, not
-// built in — with the case's changes.
+// newPreset is preset-helpers.ts:24-33: a preset without a handle, scenario
+// Occupied, cooling 26.00 °C, heating 20.00 °C, not built in — with the
+// case's changes.
 func newPreset(edit ...func(*tdef.PresetStruct)) tdef.PresetStruct {
 	cool, heat := int16(2600), int16(2000)
 	p := tdef.PresetStruct{

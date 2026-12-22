@@ -26,23 +26,23 @@ type IncompatibleReason string
 // The reasons of an [*IncompatibleError], spelled as matterjs-server's
 // error-102 payload spells them.
 const (
-	// ReasonCodec: the camera and the request (or its SDP offer) share no
-	// codec.
+	// ReasonCodec: no codec is both the camera's and the request's (or its SDP
+	// offer's).
 	ReasonCodec IncompatibleReason = "codec"
-	// ReasonBounds: the camera cannot meet a resolution, frame-rate or
-	// bit-rate limit; [IncompatibleError.Bound] names it when it was
-	// decided before asking the camera.
+	// ReasonBounds: a limit on resolution, frame rate or bit rate is outside
+	// of what the camera can do; [IncompatibleError.Bound] names it when it
+	// was decided before asking the camera.
 	ReasonBounds IncompatibleReason = "bounds"
-	// ReasonFeature: the camera lacks a feature the request needs;
-	// [IncompatibleError.Feature] names it.
+	// ReasonFeature: the request depends on an optional feature that the
+	// camera does not have; [IncompatibleError.Feature] names it.
 	ReasonFeature IncompatibleReason = "feature"
-	// ReasonCapability: the camera has the feature but reports nothing
-	// usable, such as an empty snapshot capability list.
+	// ReasonCapability: the feature is there, but what the camera states of it
+	// cannot be used, an empty snapshot capability list for one.
 	ReasonCapability IncompatibleReason = "capability"
-	// ReasonOffer: the SDP offer refuses the track, does not receive it, or
-	// has no media section for it.
+	// ReasonOffer: the SDP offer has no media section for the track, refuses
+	// it, or will not receive it.
 	ReasonOffer IncompatibleReason = "offer"
-	// ReasonNoMedia: no track is left, so the session would carry no media.
+	// ReasonNoMedia: with all tracks gone the session has nothing to carry.
 	ReasonNoMedia IncompatibleReason = "no_media"
 	// ReasonLevel: the decode level in the offer's a=fmtp line cannot be
 	// read.
@@ -89,36 +89,36 @@ const (
 // at 0bd06f2.
 type IncompatibleBound struct {
 	Field BoundField
-	// Requested is the value the caller stated, as text: "1920x1080" for a
-	// resolution, digits otherwise.
+	// Requested is the value of the request, as text: "1920x1080" for a
+	// resolution, a number for the others.
 	Requested string
-	// Limit is what the limit ran into, as text: the highest possible value
-	// for a range, or the camera's list of values for a sample rate.
+	// Limit is the text of what ruled the value out: a range's upper end, or,
+	// for a sample rate, all rates the camera lists.
 	Limit string
 }
 
-// IncompatibleError is error 102: the camera, the offer or the request
-// rules the stream out. Mirrors matterjs-server
-// packages/ws-controller/src/types/WebSocketMessageTypes.ts:119-145 at
-// 0bd06f2.
+// IncompatibleError is error 102: the stream cannot be had, whether the
+// camera, its request or the SDP offer is what forbids it.
+// Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:119-145
+// at 0bd06f2.
 type IncompatibleError struct {
 	Reason IncompatibleReason
 	// Track is the track that failed; "" for [ReasonNoMedia] and for
 	// commands without tracks, such as a snapshot.
 	Track Track
-	// Feature is the AVSM feature the camera does not advertise, for
+	// Feature is the AVSM feature missing in the camera's feature map, for
 	// [ReasonFeature] only.
 	Feature string
 	// Bound is the caller limit that could not be met, for [ReasonBounds]
 	// only and only when it was decided before asking the camera.
 	Bound *IncompatibleBound
-	// Device is the camera's codec names; empty when the camera did not
-	// refuse (the offer did), not "supports nothing".
+	// Device is the names of the camera's codecs. Empty means that the camera
+	// was not the one to refuse (the offer did), not "supports nothing".
 	Device []string
 	// Requested is the codec names the caller asked for.
 	Requested []string
-	// DeviceStatus is the status the camera answered with, when a device
-	// rejection produced the error.
+	// DeviceStatus is the camera's status, when it was the camera that
+	// refused.
 	DeviceStatus *contract.Status
 }
 
@@ -141,10 +141,10 @@ const (
 	StreamSnapshot StreamKind = "snapshot"
 )
 
-// OccupyingStream is a stream that holds capacity a refused request
-// needed. Its kind can differ from the request's: a refused snapshot
-// allocation reports the video streams, which hold the encoders. Mirrors
-// matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:157-174
+// OccupyingStream is a stream whose release could make room for a refused
+// request. It may be of another kind: a snapshot allocation needs an encoder,
+// so its refusal reports the video streams, the ones that occupy them.
+// Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:157-174
 // at 0bd06f2.
 type OccupyingStream struct {
 	Kind           StreamKind
@@ -152,10 +152,10 @@ type OccupyingStream struct {
 	ReferenceCount int
 }
 
-// ExhaustedError is error 103: the camera refused the allocation for lack
-// of capacity. Mirrors matterjs-server
-// packages/ws-controller/src/types/WebSocketMessageTypes.ts:185-189 at
-// 0bd06f2.
+// ExhaustedError is error 103: the camera has nothing left to allocate the
+// stream with.
+// Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:185-189
+// at 0bd06f2.
 type ExhaustedError struct {
 	Allocated []OccupyingStream
 	// MaxEncoders is the camera's MaxConcurrentEncoders, nil when it states
@@ -169,11 +169,11 @@ type ExhaustedError struct {
 // Error is matterjs-server's message for error 103.
 func (*ExhaustedError) Error() string { return "Camera has no capacity for this stream" }
 
-// ErrStreamInUse is error 104: a stream release refused because the device
-// still references the stream. Mirrors matterjs-server
-// packages/ws-controller/src/types/WebSocketMessageTypes.ts:317-324 at
-// 0bd06f2.
-var ErrStreamInUse = errors.New("camera: stream is in use and cannot be released")
+// ErrStreamInUse is error 104: the camera refused to release a stream, as a
+// reference to it remains.
+// Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:317-324
+// at 0bd06f2.
+var ErrStreamInUse = errors.New("camera: a session still uses the stream")
 
 // InUseError is the [ErrStreamInUse] of one release: the stream and, when
 // the camera's cached report states one above zero, its reference count.
@@ -215,11 +215,12 @@ type PrivacyMode string
 
 // The three privacy switches (§11.2.7.20 to §11.2.7.22).
 const (
-	// PrivacySoftRecording is SoftRecordingPrivacyModeEnabled: it blocks a
-	// session of stream usage Recording or Analysis.
+	// PrivacySoftRecording is SoftRecordingPrivacyModeEnabled: no session can
+	// start with the stream usage Recording or Analysis.
 	PrivacySoftRecording PrivacyMode = "soft_recording_mode_enabled"
-	// PrivacySoftLivestream is SoftLivestreamPrivacyModeEnabled: it blocks a
-	// session of stream usage LiveView, and every snapshot.
+	// PrivacySoftLivestream is SoftLivestreamPrivacyModeEnabled: neither a
+	// session with the stream usage LiveView can start nor a snapshot be
+	// taken.
 	PrivacySoftLivestream PrivacyMode = "soft_livestream_mode_enabled"
 	// PrivacyHard is HardPrivacyModeOn, the physical switch: it blocks every
 	// session and every snapshot.
@@ -231,8 +232,8 @@ const (
 // packages/ws-controller/src/types/WebSocketMessageTypes.ts:176-183 at
 // 0bd06f2.
 type PrivacyError struct {
-	// Modes names every switch that forbids the call, since the device
-	// answers one status for all of them.
+	// Modes is each privacy switch that is on and in the way of the call; the
+	// camera's status is the same for all.
 	Modes []PrivacyMode
 	// DeviceStatus is the status the camera answered with.
 	DeviceStatus contract.Status

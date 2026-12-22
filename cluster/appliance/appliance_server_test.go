@@ -289,14 +289,16 @@ func TestLaundryWasherControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An index past the list: CONSTRAINT_ERROR (:115-130); past "max 15"
-	// the definition answers the same.
+	// An index past the list: CONSTRAINT_ERROR
+	// (LaundryWasherControlsCluster.cpp:115-130); past "max 15" the
+	// definition answers the same.
 	for _, v := range []uint64{3, 16} {
 		if _, err := srv.MatterWrite(ctx, lwc.AttrSpinSpeedCurrent, v); status(t, err) != contract.StatusConstraintError {
 			t.Errorf("SpinSpeedCurrent %d: %v", v, err)
 		}
 	}
-	// A defined but unsupported rinse count: INVALID_IN_STATE (:132-145).
+	// A defined but unsupported rinse count: INVALID_IN_STATE
+	// (LaundryWasherControlsCluster.cpp:132-145).
 	if _, err := srv.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(lwc.NumberOfRinsesMax)); status(t, err) != contract.StatusInvalidInState {
 		t.Errorf("NumberOfRinses Max: %v", err)
 	}
@@ -383,7 +385,8 @@ func TestLaundryDryerControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Unsupported level: CONSTRAINT_ERROR (:47-53).
+	// Unsupported level: CONSTRAINT_ERROR
+	// (MicrowaveOvenControlCluster.cpp:48-51).
 	if _, err := srv.MatterWrite(ctx, ldc.AttrSelectedDrynessLevel, uint64(ldc.DrynessLevelMax)); status(t, err) != contract.StatusConstraintError {
 		t.Errorf("Max: %v", err)
 	}

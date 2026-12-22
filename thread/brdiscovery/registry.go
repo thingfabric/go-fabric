@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/ordered"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -139,9 +140,11 @@ type Registry struct {
 	evicted   map[string]uint64 // instance qnames (lower) ignored until gone → when tombstoned (seq)
 	seq       uint64            // orders instances and tombstones
 	observers observe.Listeners[Event]
-	pending   []Event
-	emitting  bool
-	closed    bool
+	// pending are the events not yet told, oldest first; outbox holds one
+	// call of tellNext for each.
+	pending []Event
+	outbox  outbox.Queue
+	closed  bool
 }
 
 // record is an entry with the instance sources that carry it.
@@ -205,6 +208,7 @@ func (r *Registry) Close() {
 	r.entries.Clear()
 	clear(r.instances)
 	r.pending = nil
+	r.outbox.Close()
 	r.mu.Unlock()
 	r.stop()
 }
@@ -223,7 +227,7 @@ func (r *Registry) List() []Entry {
 		out = append(out, rec.Entry)
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 	return out
 }
 
@@ -242,18 +246,18 @@ func (r *Registry) Get(extAddress string) (Entry, bool) {
 		e = rec.Entry
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 	return e, ok
 }
 
 // OnChange calls fn with every event until the returned function is
 // called. fn runs one call at a time, on the goroutine that caused the
-// event — the DNS-SD cache's loop for an instance, a caller of List or Get
-// for a prune; it may call List and Get, and must not block. A panic in it
-// is logged and keeps the event from no one else. The cache's loop is not
-// re-entrant (client/discovery/loop.go:75), so fn must not call [Registry.Close],
-// controller.Controller.Close or anything else that reaches the DNS-SD cache
-// ([discovery.Names]): that deadlocks the cache. On a nil *Registry (the controller's when its registry is
+// event — the one that delivers the DNS-SD cache's callbacks for an
+// instance, a caller of List or Get for a prune — or on one that is telling
+// already. It may call the registry and the DNS-SD cache, and must not
+// block; it must not close the cache or the controller that owns it, whose
+// Close waits for the callback in progress ([discovery.Names]). A panic in
+// it is logged and keeps the event from no one else. On a nil *Registry (the controller's when its registry is
 // disabled) fn is never called and unsubscribe is a no-op.
 func (r *Registry) OnChange(fn func(Event)) (unsubscribe func()) {
 	if r == nil || fn == nil {
@@ -297,26 +301,21 @@ func (r *Registry) emitLocked(kind EventKind, rec *record) {
 		}
 	}
 	r.pending = append(r.pending, Event{Kind: kind, Entry: rec.Entry})
+	r.outbox.Add(r.tellNext)
 }
 
-// deliver hands the queued events to the observers, one at a time; a
-// delivery already running (an observer's own List) takes the rest.
-func (r *Registry) deliver() {
+// tellNext tells the observers the oldest queued event, as it stands by
+// then ([Registry.emitLocked]); nothing when the registry closed meanwhile.
+func (r *Registry) tellNext() {
 	r.mu.Lock()
-	if r.emitting {
+	if len(r.pending) == 0 {
 		r.mu.Unlock()
 		return
 	}
-	r.emitting = true
-	for len(r.pending) > 0 {
-		ev := r.pending[0]
-		r.pending = r.pending[1:]
-		r.mu.Unlock()
-		r.observers.Emit(r.log, "matter.thread.brdiscovery.observer_panic", "border_router", ev)
-		r.mu.Lock()
-	}
-	r.emitting = false
+	ev := r.pending[0]
+	r.pending = r.pending[1:]
 	r.mu.Unlock()
+	r.observers.Emit(r.log, "matter.thread.brdiscovery.observer_panic", "border_router", ev)
 }
 
 // pruneLocked drops every entry no instance carries whose LastSeen is
@@ -346,7 +345,7 @@ func (r *Registry) observe(st discovery.NameState) {
 		r.observeLocked(st)
 	}
 	r.mu.Unlock()
-	r.deliver()
+	r.outbox.Deliver(false)
 }
 
 func (r *Registry) observeLocked(st discovery.NameState) {

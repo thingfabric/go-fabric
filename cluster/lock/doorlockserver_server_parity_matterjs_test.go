@@ -31,9 +31,10 @@ const (
 )
 
 func TestDoorLockServerParity(t *testing.T) {
-	// :315-338 at effbe2151: ClearCredential's onValidationError
-	// (DoorLockServer.ts:1512) answers a CredentialType the enum does not
-	// define, nested in the Credential struct, with INVALID_COMMAND.
+	// DoorLockServerTest.ts:315-338 at effbe2151: ClearCredential's
+	// onValidationError (DoorLockServer.ts:1512) answers a CredentialType
+	// that is none of the enum's, nested in the Credential struct, with
+	// INVALID_COMMAND.
 	t.Run("answers ClearCredential with a CredentialType the enum does not define with INVALID_COMMAND", func(t *testing.T) {
 		f := createLock(t, nil)
 		req := lockdef.ClearCredentialRequest{Credential: spec.ValueOf(lockdef.CredentialStruct{CredentialType: lockdef.CredentialTypeEnum(9), CredentialIndex: 1})}
@@ -44,8 +45,8 @@ func TestDoorLockServerParity(t *testing.T) {
 
 	t.Run("refuses SetCredential naming an OperationType its constraint omits", func(t *testing.T) {
 		f := createLock(t, nil)
-		// The request creates its own user, so it does not depend on a
-		// seeded record any particular fabric owns (:314).
+		// UserIndex null: SetCredential adds a user
+		// (DoorLockServerTest.ts:343).
 		req := addPin(2, "9876", noUser)
 
 		req.OperationType = lockdef.DataOperationTypeClear
@@ -141,8 +142,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		if refused.Status != statusInvalidCommand {
 			t.Errorf("refused %d, want INVALID_COMMAND", refused.Status)
 		}
-		// Nothing follows the last supported index, so there is no next
-		// index to report (:534-535).
+		// createLock supports 10 PIN users (DoorLockServerTest.ts:75-76).
 		if n := nextIndex(refused.NextCredentialIndex); n != nil || refused.NextCredentialIndex == nil {
 			t.Errorf("next %v (present %v), want null", n, refused.NextCredentialIndex != nil)
 		}
@@ -264,8 +264,7 @@ func TestDoorLockServerParity(t *testing.T) {
 	t.Run("reports DUPLICATE ahead of a malformed user field", func(t *testing.T) {
 		f := createLock(t, nil)
 		f.setCredential(addPin(1, "1234", user1))
-		// The CHIP SDK scans for duplicates before it validates the user
-		// fields (:782).
+		// Both rules are broken here (DoorLockServerTest.ts:811).
 		both := addPin(2, "1234", user1)
 		both.UserStatus = spec.ValueOf(lockdef.UserStatusOccupiedEnabled)
 		if got := f.setCredential(both); got.Status != statusDuplicate {
@@ -282,8 +281,8 @@ func TestDoorLockServerParity(t *testing.T) {
 		req := addPin(1, "1234", noUser)
 		req.UserType = spec.ValueOf(lockdef.UserTypeEnum(99))
 		_, err := f.srv.MatterInvoke(withPairFabric(), lockdef.CmdSetCredential, req)
-		if err == nil || !strings.Contains(err.Error(), "does not define the enum value 99") {
-			t.Fatalf("local SetCredential: %v, want \"does not define the enum value 99\"", err)
+		if err == nil || !strings.Contains(err.Error(), "99 is no value of") {
+			t.Fatalf("local SetCredential: %v, want \"99 is no value of\"", err)
 		}
 		var se *spec.StatusError
 		if !errors.As(err, &se) || se.Status != contract.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {

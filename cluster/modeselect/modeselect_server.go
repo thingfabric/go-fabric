@@ -213,8 +213,9 @@ func (s *Server) readFromSource(ctx context.Context, attrID datatype.AttributeID
 		// encode time instead of trusting the host's string length.
 		return tlv.BoundedString{Value: s.src.ModeDescription(ctx), MaxBytes: descriptionMaxBytes}, true
 	case msdef.AttrStandardNamespace:
-		// Quality "X F", default null (element :29-32). The datatype
-		// `namespace` is enum8 (matter.js namespace.element.ts:13).
+		// Quality "X F", default null (mode-select-cluster.element.ts:29-32).
+		// The datatype `namespace` is enum8 (matter.js
+		// namespace.element.ts:13).
 		ns, present := s.src.ModeNamespace(ctx)
 		if !present {
 			return nil, true
@@ -334,8 +335,8 @@ func changeToModeRequest(fields any) (msdef.ChangeToModeRequest, error) {
 //
 // The description's Reportable lists the attributes that change at runtime.
 // Description, StandardNamespace and SupportedModes all carry quality F
-// (fixed, element :25-40) and never report; CurrentMode carries quality
-// N (:42) and does.
+// (fixed, mode-select-cluster.element.ts:25-40) and never report; CurrentMode
+// carries quality N (:42) and does.
 func (s *Server) MatterDescribe() contract.ClusterDescription {
 	d := instance.MatterDescribe()
 	d.ID = msdef.ClusterID

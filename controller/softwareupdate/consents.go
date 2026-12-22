@@ -11,8 +11,8 @@ import (
 )
 
 // StoredConsent is a consent as a [ConsentStore] keeps it: the peer, the
-// update it is for, and when the update to its version failed — zero
-// while it did not.
+// update it is for, and the time that update failed at — zero while it did
+// not.
 type StoredConsent struct {
 	Peer     exchange.PeerAddress
 	Target   Target
