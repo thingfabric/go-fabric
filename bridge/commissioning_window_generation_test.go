@@ -35,9 +35,7 @@ func TestLateEndOfAWindowLeavesTheNextOne(t *testing.T) {
 	w.CloseFor(WindowClosedByHost)
 	second := openAdmin(t, w)
 
-	if err := w.revokeFailedOpen(t.Context(), first); err != nil {
-		t.Fatal(err)
-	}
+	w.closeFailedOpen(t.Context(), first)
 	w.closeOnly(WindowClosedFailedAttempts, first)
 	if w.setRestoreOf(first, func() { t.Error("the first window's restore ran at the second's close") }) {
 		t.Error("the first window's restore was recorded for the second")

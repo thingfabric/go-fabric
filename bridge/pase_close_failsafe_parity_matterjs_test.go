@@ -30,6 +30,9 @@ type armedFailSafe struct{ armed atomic.Bool }
 func (f *armedFailSafe) FailSafeArmed() bool                         { return f.armed.Load() }
 func (f *armedFailSafe) ExpireFailSafeArmedOverPASE(context.Context) { f.armed.Store(false) }
 func (f *armedFailSafe) ExpireFailSafeOnPASEClosed(context.Context)  { f.armed.Store(false) }
+func (f *armedFailSafe) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	f.armed.Store(false)
+}
 
 // TestPeerCloseSessionOnPASEEndsTheFailSafe: the peer's CloseSession on a
 // PASE session ends the fail-safe (matter.js

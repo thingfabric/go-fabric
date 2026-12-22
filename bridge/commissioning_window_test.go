@@ -343,6 +343,10 @@ func (f *fakeFailSafeArmerChecker) ExpireFailSafeArmedOverPASE(context.Context) 
 	f.armed.Store(false)
 }
 
+func (f *fakeFailSafeArmerChecker) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	f.armed.Store(false)
+}
+
 func (f *fakeFailSafeArmerChecker) ExpireFailSafeOnPASEClosed(context.Context) {
 	f.armed.Store(false)
 }
@@ -744,5 +748,9 @@ func (a *expiringArmer) ArmFailSafeFor(context.Context, uint32, uint8) error {
 }
 
 func (a *expiringArmer) ExpireFailSafeArmedOverPASE(context.Context) { a.expired.Add(1) }
+
+func (a *expiringArmer) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	a.expired.Add(1)
+}
 
 func (a *expiringArmer) ExpireFailSafeOnPASEClosed(context.Context) { a.expired.Add(1) }

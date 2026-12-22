@@ -88,6 +88,7 @@ type failSafeOperator interface {
 	armOnPaseSession(ctx context.Context, sessionID datatype.SessionID) error
 	expireFailSafe(ctx context.Context)
 	expireFailSafeArmedOverPASE(ctx context.Context)
+	expireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID)
 	expireFailSafeOnPASEClosed(ctx context.Context)
 	close(ctx context.Context) error
 	fabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex)
@@ -178,6 +179,16 @@ func (c *FailSafeControl) ExpireFailSafe(ctx context.Context) {
 func (c *FailSafeControl) ExpireFailSafeArmedOverPASE(ctx context.Context) {
 	if c.g != nil {
 		c.g.expireFailSafeArmedOverPASE(ctx)
+	}
+}
+
+// ExpireFailSafeOfPASESession is ExpireFailSafeArmedOverPASE for the
+// fail-safe the PASE session id armed: one another session armed stays,
+// also when id has extended it since, and so does one whose arm named no
+// session.
+func (c *FailSafeControl) ExpireFailSafeOfPASESession(ctx context.Context, id datatype.SessionID) {
+	if c.g != nil {
+		c.g.expireFailSafeOfPASESession(ctx, id)
 	}
 }
 

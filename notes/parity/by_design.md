@@ -9804,17 +9804,32 @@ matter.js's PASE server aborts the pairing in progress when it closes
 which ends the wait for the peer's next message. A pairing that has read its
 Pake3 goes on: it creates the session (`:184-202`), also after a
 RevokeCommissioning that looked for a PASE session first
-(`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:145-148`).
+(`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:144-147`).
 Here that session is closed and the fail-safe it armed ends, whichever of the
 two comes first: when the acceptor went while the Pake3 was handled, as soon
 as its handler returns (`bridge/pase_step.go`, `inPaseStep`); when the pairing
 completed after the revoke closed the open PASE sessions, once the window is
-closed (`closePASESessionOfWindow`). The commissioner gets no success report.
+closed (`closePASESessionOfWindow`). The same holds for a window whose open
+failed after it opened (`closeFailedOpen`). Only what belongs to that window
+goes: a session established in a window opened since stays, with the
+fail-safe it armed. The commissioner gets no success report.
 A session established before the window closed by its timer, by the host or by
 CommissioningComplete is not touched. Stricter than matter.js, and the same to
-a commissioner whose pairing succeeded or never got that far. Reason: a PASE
-session carries the commissioning channel's Administer access, and the revoke
-answers that it is gone. Pinned by `bridge:TestLateSessionGoesWithItsWindow`.
+a commissioner whose pairing succeeded or never got that far. Reason: Core
+§11.19.8.3 has a RevokeCommissioning end the PASE sessions that exist and the
+ones still being established, whatever the window's state (step 1(b)), and the
+fail-safe such a session holds at once (step 1(c)); a PASE session carries the
+commissioning channel's Administer access, and the revoke answers that it is
+gone. Reach: the pairing in progress is known by the end of its acceptor. On a
+host without the node facade the close of a basic window attaches no other
+acceptor, so a Pake3 in its handler when the window's timer ends it, or
+returning after the revoke has returned, keeps its session. A host's
+`PaseHandler` that is not the module's reports no session, and none is closed
+for it here. A host's `PaseSessionCloser` names no window: after a failed open
+it runs only while no other window was opened. Pinned by
+`bridge:TestLateSessionGoesWithItsWindow`,
+`bridge:TestFailedOpenLeavesTheNextWindowsSession` and
+`bridge:TestAbortedStepLeavesTheNextWindowsFailSafe`.
 Retire when matter.js closes the session of such a pairing.
 
 ### BD-Matter-Shutdown-CloseSessionKept — the node's shutdown tells each peer with a CloseSession, where matter.js ends its sessions without one

@@ -156,6 +156,11 @@ type countingFailSafeExpirer struct{ n atomic.Int32 }
 
 func (e *countingFailSafeExpirer) ExpireFailSafeArmedOverPASE(context.Context) { e.n.Add(1) }
 
+// ExpireFailSafeOfPASESession implements FailSafeExpirer.
+func (e *countingFailSafeExpirer) ExpireFailSafeOfPASESession(context.Context, datatype.SessionID) {
+	e.n.Add(1)
+}
+
 // ExpireFailSafeOnPASEClosed implements FailSafeExpirer; the lockout
 // tests count the window's expiries only.
 func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
