@@ -123,8 +123,9 @@ func newDemoBridgeSim(ctx context.Context, f *fleet) (*demoBridgeSim, error) {
 	s.sensors = []*device.TemperatureSensor{
 		sensor(f.bridged("bridgesim-temp1", "TempSensor 1")),
 		sensor(f.bridged("bridgesim-temp2", "TempSensor 2")),
-		// The composed device's sensors are its parts and carry no
-		// BridgedDeviceBasicInformation of their own (BridgeTestInstance.ts:159-167).
+		// Only the composed device is described by a
+		// BridgedDeviceBasicInformation, not its sensors
+		// (BridgeTestInstance.ts:159-167).
 		sensor(tagged(f.part("demo:bridgesim-composed:temp1"), bridgeSimNumberTag(1, "One"))),
 		sensor(tagged(f.part("demo:bridgesim-composed:temp2"), bridgeSimNumberTag(2, "Two"))),
 	}

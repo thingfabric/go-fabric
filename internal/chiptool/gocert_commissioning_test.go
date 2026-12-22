@@ -371,9 +371,9 @@ func controllerFabricOf(th *goTH, r *cadminRole) (controllerFabric, error) {
 	return controllerFabric{index: uint8(v.El.Uint), instance: r.instance()}, nil //nolint:gosec // a fabric index
 }
 
-// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616): no fabric
-// is missing and none too many, and each entry is really the controller's: its
-// operational instance name can be computed from the entry.
+// checkFabricList is checkFabricList (tc-cadmin-support.ts:576-616). Each of
+// the expected fabrics is recognised by the instance name its entry gives; one
+// left over on either side fails.
 func checkFabricList(th *goTH, reader *client.Node, who string, expected map[string]controllerFabric) error {
 	fabrics, err := fabricEntries(th, reader)
 	if err != nil {
@@ -530,7 +530,7 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 // requireRefused is requireRefused (tc-cadmin-window-support.ts:244-281) and
 // TC-CADMIN-1.1/1.2 step 11 (tc-cadmin-support.ts:1368-1407). Two things must
 // be so. The commissioner gives up within ABSENT_DEVICE_GIVE_UP
-// (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-289, over
+// (isGiveUpOrRefusedPase, tc-cadmin-support.ts:286-288, over
 // isCommissioningGiveUp, tc-dd-support.ts:1486-1496): in matter.js a
 // DiscoveryError or a DiscoveryAggregateError, here gocontroller.ErrNoDevice
 // when there was no candidate, or the PASE step reported failed when there was
@@ -1131,8 +1131,8 @@ func caseCADMIN118() goCertCase {
 				if err != nil {
 					return err
 				}
-				// removeFabricResponseFailure (tc-cadmin-support.ts:198-211): StatusCode Ok, and a
-				// fabricIndex it carries names the removed fabric.
+				// removeFabricResponseFailure (tc-cadmin-support.ts:198-211):
+				// a success that is about another fabric is none.
 				if st, ok := structField(r.Fields, 0); !ok || st.El.Uint != 0 {
 					return fmt.Errorf("RemoveFabric did not answer with success: NOCResponse statusCode is %s, not Ok", describeNode(st))
 				}

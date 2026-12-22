@@ -283,7 +283,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial []byte, issu
 		return false, cerr
 	}
 	if err != nil {
-		// The fetch logged the cause; an unreachable CRL is not-revoked
+		// Not known to be revoked; fetch logged why
 		// (DclCertificateService.ts:734-740 at effbe2151).
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}

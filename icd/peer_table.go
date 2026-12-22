@@ -94,13 +94,11 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 	}
 }
 
-// OnPeerFed registers fn for the start of a peer's registration
-// ([PeerTable.AddPeer] of an unregistered peer), the moment
-// WakefulnessFor starts returning the peer's wakefulness: a sustained
-// subscription running without one races this signal
+// OnPeerFed registers fn for a new registration. A sustained subscription that
+// began without a wakefulness learns by it that WakefulnessFor has one now
 // (FabricIcd.ts:35-42, peerFed). Observers run in the order they were
-// registered; one that panics is logged and the others still run. It
-// returns the unsubscribe function.
+// registered; one that panics is logged and the others still run. It returns
+// the unsubscribe function.
 func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe func()) {
 	return t.fed.Add(fn)
 }
@@ -125,10 +123,9 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 	}
 }
 
-// SetPendingKey sets the key a refresh offers the peer: until confirmed,
-// Check-Ins decrypt under the current key or this one, the peer may have
-// taken it without the confirmation reaching the controller
-// (FabricIcd.ts:86-88, Core §4.22.3.4, §9.16.7.1).
+// SetPendingKey lets the peer use either key while a refresh is under way:
+// whether it took the new one is not known before the confirmation, which can
+// get lost (FabricIcd.ts:86-88, Core §4.22.3.4, §9.16.7.1).
 func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -202,8 +199,8 @@ func (t *PeerTable) WakefulnessFor(peerNodeID datatype.NodeID) *PeerWakefulness 
 	return t.wakefulness[peerNodeID]
 }
 
-// DeletePeer ends the registration and keeps the peer's wakefulness,
-// suspended, for the next (FabricIcd.ts:159-163).
+// DeletePeer suspends the peer's wakefulness and keeps it, for a registration
+// that comes back (FabricIcd.ts:159-163).
 func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	_, ok := t.peers.Delete(peerNodeID)

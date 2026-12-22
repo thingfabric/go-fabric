@@ -1089,16 +1089,13 @@ func (c *demoCamera) motionTriggered(ctx context.Context) {
 		sec := func(v uint32) time.Duration { return time.Duration(v) * time.Second }
 		// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:421-530
 		// (HandleTriggerDetected) at 043d5633, whether or not the
-		// transport is Active, with the blind period of 6170af84. Its
-		// check comes first and changes nothing (pushav-transport.cpp:349-354 at
-		// 6170af84): InBlindPeriod (pushav-transport.cpp:330-342 at 6170af84) counts the whole
-		// seconds since the recording's end, truncated toward zero, and
-		// is blind for 0 <= elapsed < BlindDuration, the
-		// period starting at activation + detected — so a motion
-		// in the last second of a clip falls into it too.
+		// transport is Active. A motion in the blind period is dropped
+		// before it changes anything (pushav-transport.cpp:450-456). The
+		// period begins where the recording ends, so a motion short of
+		// that still counts for the clip (pushav-transport.cpp:403-419).
 		if !t.manual && !t.activated.IsZero() && tc.BlindDuration > 0 {
-			elapsed := int64(now.Sub(t.activated.Add(t.detected)) / time.Second)
-			if elapsed >= 0 && elapsed < int64(tc.BlindDuration) {
+			since := now.Sub(t.activated.Add(t.detected))
+			if since >= 0 && since < sec(uint32(tc.BlindDuration)) {
 				continue
 			}
 		}

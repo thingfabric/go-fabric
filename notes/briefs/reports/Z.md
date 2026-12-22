@@ -142,7 +142,7 @@ passcode commissions); it fails with the end-on-direct-open removed (checked).
 ### 3. Configuration knobs
 
 - `Config.SupportedFabrics uint8`: 0 → 5 (as before); above 254 refused by
-  `Validate` (Matter §11.18.4.4 1..254; matter.js "FabricBuilder uses 254
+  `Validate` (Matter §11.18.5.3 1..254; matter.js "FabricBuilder uses 254
   as max", `OperationalCredentialsServer.ts:85`). matter.js defaults to 254
   (`:84-88`); the facade keeps 5 per the brief.
 - `Config.DisableTimeSynchronization bool` — the zero-value-keeps-today form

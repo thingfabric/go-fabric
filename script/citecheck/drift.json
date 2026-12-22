@@ -936,7 +936,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 903,
+    "line": 902,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",

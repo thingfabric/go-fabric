@@ -173,9 +173,7 @@ func (w *PeerWakefulness) OnOperatingModeChanged(fn func(requiresAwait bool)) (u
 }
 
 // OnCheckInMissed registers fn for the moment a peer becomes unavailable by
-// silence. Changes the controller makes itself (a mode flip, a resume, a
-// teardown) do not call it, nor does anything while a subscription is held
-// (IcdPeerWakefulness.ts:82-88).
+// silence, and by nothing else (IcdPeerWakefulness.ts:82-88).
 func (w *PeerWakefulness) OnCheckInMissed(fn func()) (unsubscribe func()) {
 	return w.observe(wakeObserver{missed: fn})
 }
@@ -313,7 +311,7 @@ func (w *PeerWakefulness) NoteCheckIn(threshold *time.Duration) {
 	w.deliver(w.refreshLocked(true))
 }
 
-// NoteActive records a message from the peer or its answer
+// NoteActive is called for a message from the peer
 // (IcdPeerWakefulness.ts:153-156).
 func (w *PeerWakefulness) NoteActive() {
 	w.mu.Lock()
@@ -349,10 +347,9 @@ func (w *PeerWakefulness) HoldSubscription() (release func()) {
 	}
 }
 
-// Suspend stops awaiting the peer, while it is not registered: the timers
-// stop and awake and available are emitted true, releasing parked
-// consumers; the observed activity is kept for Resume
-// (IcdPeerWakefulness.ts:185-191).
+// Suspend is for a peer whose registration ended. Its Check-Ins mean nothing
+// now, so whoever waits for one goes on, by awake and available emitted true.
+// The schedule stays for Resume (IcdPeerWakefulness.ts:185-191).
 func (w *PeerWakefulness) Suspend() {
 	w.mu.Lock()
 	w.suspendLocked()
