@@ -19,9 +19,9 @@ import (
 func (a *CaseAdapter) sigma3PickupFailed(step *establishStep) {
 	a.mu.Lock()
 	step.refused = true
-	mine := a.step == step
+	mine := a.last == step
 	if mine {
-		a.established, a.establishedSessionID, a.step = false, 0, nil
+		a.established, a.establishedSessionID, a.last = false, 0, nil
 	}
 	a.mu.Unlock()
 	if mine {
@@ -47,8 +47,8 @@ type establishStep struct {
 // [CaseAdapter.stepInstalled] or [CaseAdapter.stepRefused]. The caller holds
 // a.mu.
 func (a *CaseAdapter) establishLocked(sessionID datatype.SessionID, peer *sessionparams.Parameters) *establishStep {
-	step := &establishStep{established: a.established, sessionID: a.establishedSessionID, peer: a.stepPeer, prev: a.step}
-	a.established, a.establishedSessionID, a.stepPeer, a.step = true, sessionID, peer, step
+	step := &establishStep{established: a.established, sessionID: a.establishedSessionID, peer: a.stepPeer, prev: a.last}
+	a.established, a.establishedSessionID, a.stepPeer, a.last = true, sessionID, peer, step
 	return step
 }
 
@@ -83,9 +83,9 @@ func (a *CaseAdapter) stepRefused(step *establishStep) (begun bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	step.refused = true
-	for a.step != nil && a.step.refused {
-		s := a.step
-		a.established, a.establishedSessionID, a.stepPeer, a.step = s.established, s.sessionID, s.peer, s.prev
+	for a.last != nil && a.last.refused {
+		s := a.last
+		a.established, a.establishedSessionID, a.stepPeer, a.last = s.established, s.sessionID, s.peer, s.prev
 	}
 	return a.established || a.lastSigma2 != nil
 }

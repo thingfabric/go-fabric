@@ -75,9 +75,9 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, outcome, taken, err := a.processSigma3(s3)
-	if err != nil || outcome != sigma3Established {
-		t.Fatalf("Sigma3: outcome %d, err %v", outcome, err)
+	taken, err := a.processSigma3(s3)
+	if err != nil || taken.outcome != stepEstablished {
+		t.Fatalf("Sigma3: outcome %d, err %v", taken.outcome, err)
 	}
 	res, ok := initiator.Result()
 	if !ok {
@@ -90,9 +90,9 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	if sigma3.Keys != res.Keys {
 		t.Error("the Sigma3's session does not carry its handshake's keys")
 	}
-	if sigma3.PeerNodeID != 0xAAAA || sigma3.PeerSessionID != 0x1001 || sigma3.SessionID != res.PeerSessionID || sigma3.SessionID != taken.sessionID {
+	if sigma3.PeerNodeID != 0xAAAA || sigma3.PeerSessionID != 0x1001 || sigma3.SessionID != res.PeerSessionID || sigma3.SessionID != taken.session {
 		t.Errorf("the Sigma3's session: peer node %#x, peer session %#x, session %#x; want 0xaaaa, 0x1001, %#x (the step's %#x)",
-			sigma3.PeerNodeID, sigma3.PeerSessionID, sigma3.SessionID, res.PeerSessionID, taken.sessionID)
+			sigma3.PeerNodeID, sigma3.PeerSessionID, sigma3.SessionID, res.PeerSessionID, taken.session)
 	}
 	if !sigma3.IdentityOK || sigma3.LocalNodeID != 0xBBBB || sigma3.Resume.Resumed || len(sigma3.PeerCATs) != 0 {
 		t.Errorf("the Sigma3's session: identity %d/%#x (%v), resumed %v, CATs %v", sigma3.FabricIndex, sigma3.LocalNodeID, sigma3.IdentityOK, sigma3.Resume.Resumed, sigma3.PeerCATs)
@@ -127,42 +127,38 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		a := NewCaseAdapter(responder)
 
 		hdr2, proto2 := r.request(mrp.SCOpcodeSigma1, 0x7002)
-		step2 := &sigma1Step{handler: a}
-		var op2 mrp.SCOpcode
-		var out2 []byte
+		var step2 stepResult
 		var err2 error
 		calls := 0
 		a.SetOnEstablished(func(sigma.Established) error {
 			calls++
 			if calls == 1 {
-				op2, out2, err2 = replyParts(processSigma1With(a, second, step2))
+				step2, err2 = a.step(caseAwaitSigma1, second)
 			}
 			return nil
 		})
 
 		hdr1, proto1 := r.request(mrp.SCOpcodeSigma1, 0x7001)
-		step1 := &sigma1Step{handler: a}
-		process1 := func(p []byte) (mrp.HandshakeReply, error) {
-			op, out, err := replyParts(processSigma1With(a, p, step1))
+		var step1 stepResult
+		process1 := func(p []byte) (stepResult, error) {
+			var err1 error
+			step1, err1 = a.step(caseAwaitSigma1, p)
 			// The second resume's goroutine settles before this one does.
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr2, proto2, nil, "sigma1",
-				func([]byte) (mrp.HandshakeReply, error) {
-					return mrp.HandshakeReply{Opcode: op2, Payload: out2}, err2
-				}, step2); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr2, proto2, nil, caseAwaitSigma1,
+				func([]byte) (stepResult, error) { return step2, err2 }); err != nil {
 				t.Errorf("handleCase (second): %v", err)
 			}
-			return mrp.HandshakeReply{Opcode: op, Payload: out}, err
+			return step1, err1
 		}
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr1, proto1, first, "sigma1", process1, step1); err != nil {
+		if err := r.b.handleCase(r.peer.LocalAddr(), hdr1, proto1, first, caseAwaitSigma1, process1); err != nil {
 			t.Fatalf("handleCase (first): %v", err)
 		}
-		if op2 != mrp.SCOpcodeSigma2Resume || err2 != nil {
-			t.Fatalf("the second resume: opcode %#x, err %v", op2, err2)
+		if step2.reply.Opcode != mrp.SCOpcodeSigma2Resume || err2 != nil {
+			t.Fatalf("the second resume: opcode %#x, err %v", step2.reply.Opcode, err2)
 		}
-		id1, ok1 := step1.establishedSession()
-		id2, ok2 := step2.establishedSession()
-		if !ok1 || !ok2 || id1 == id2 {
-			t.Fatalf("installed %#x (%v), %#x (%v); want two sessions", id1, ok1, id2, ok2)
+		id1, id2 := step1.session, step2.session
+		if id1 == 0 || id2 == 0 || id1 == id2 {
+			t.Fatalf("installed %#x, %#x; want two sessions", id1, id2)
 		}
 		if got, ok := a.takeAwaitedResume(handshakeKeyOf(hdr1, proto1.ExchangeID)); !ok || got != id1 {
 			t.Fatalf("the first resume awaits %#x (%v); want its own session %#x (the second's is %#x)", got, ok, id1, id2)
@@ -208,7 +204,8 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	var released []uint16
 	a.setDetach(func(bool) { detached++ })
 	a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
-	reply3, outcome, taken, err := a.processSigma3(s3)
+	taken, err := a.processSigma3(s3)
+	reply3 := taken.reply
 	// The sentinel branch stands before the general error branch: behind
 	// it, the retransmission would be answered with StatusReport(Failure).
 	// The step sends no message at all — no StatusReport, neither Failure
@@ -218,9 +215,9 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 			uint8(reply3.Opcode), reply3.Payload)
 	}
 	op := uint8(reply3.Opcode)
-	if !errors.Is(err, sigma.ErrSigma3Retransmitted) || outcome != sigma3Failed || op != 0 || taken.named {
-		t.Fatalf("retransmitted Sigma3 without a step value: opcode %#x, outcome %d, named %v (session %#x), err %v; want a failed step, no reply, ErrSigma3Retransmitted",
-			op, outcome, taken.named, taken.sessionID, err)
+	if !errors.Is(err, sigma.ErrSigma3Retransmitted) || taken.outcome != stepRefused || op != 0 || taken.session != 0 {
+		t.Fatalf("retransmitted Sigma3 without a step value: opcode %#x, outcome %d, session %#x, err %v; want a failed step, no reply, ErrSigma3Retransmitted",
+			op, taken.outcome, taken.session, err)
 	}
 	a.mu.RLock()
 	established, id := a.established, a.establishedSessionID

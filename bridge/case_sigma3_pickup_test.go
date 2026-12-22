@@ -91,6 +91,6 @@ func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 			a.SetOnEstablished(func(sigma.Established) error { return nil })
 		}
 	})
-	_, _, _, _ = a.processSigma3(s3)
+	_, _ = a.processSigma3(s3)
 	wg.Wait()
 }

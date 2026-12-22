@@ -463,15 +463,6 @@ func (a *PaseAdapter) paseContextLocked() []byte {
 	return h.Sum(nil)
 }
 
-// establishedSession names the PASE session the adapter's handshake
-// established, for the bridge to bind it to the connection the handshake
-// ran on.
-func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.responderSessionID, a.established
-}
-
 // ProcessPake3 checks the commissioner's key confirmation against the
 // pairing's verifier, hands the shared secret to the host
 // ([PaseAdapter.SetOnSessionEstablished]) and answers with the success
@@ -485,34 +476,51 @@ func (a *PaseAdapter) establishedSession() (datatype.SessionID, bool) {
 // effbe2151, with :102-108 and :118-120 for the failure, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251.
 func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
+	res, err := a.processPake3(payload)
+	return res.reply, err
+}
+
+// step implements [paseStepper].
+func (a *PaseAdapter) step(stage paseStage, payload []byte) (res stepResult, err error) {
+	switch stage {
+	case paseAwaitRequest:
+		res.reply, err = a.ProcessPBKDFParamRequest(payload)
+	case paseAwaitPake1:
+		res.reply, err = a.ProcessPake1(payload)
+	default:
+		res, err = a.processPake3(payload)
+	}
+	if err == nil && res.outcome == stepRefused {
+		res.outcome = stepAdvanced
+	}
+	res.peer = a.PeerSessionParams()
+	return res, err
+}
+
+// processPake3 is [PaseAdapter.ProcessPake3] with the session it established.
+func (a *PaseAdapter) processPake3(payload []byte) (res stepResult, err error) {
 	cb, sharedSecret, peerSessionID, err := a.consumePake3(payload)
 	if err != nil {
-		return mrp.HandshakeReply{}, err
+		return stepResult{}, err
 	}
-	// The pickup callback runs OUTSIDE a.mu: the daemon's production
-	// callback calls back into adapter getters (PeerSessionParams), and a
-	// non-reentrant mutex held across the callback self-deadlocks the
-	// PASE receive goroutine — the commissioner then never receives
-	// the closing StatusReport and times out after Pake3. Mirrors
-	// matter.js packages/protocol/src/session/pase/PaseServer.ts:185-202 at
-	// effbe2151, where the session is created from the initiator's session
-	// parameters after the verification, with no lock held. Running unlocked
-	// is safe: the verifier state was already torn down under the lock, and
-	// the SC router's single-active-PASE claim serialises handshakes.
+	// The host installs the session without a.mu held: it may ask the
+	// adapter, whose lock is not reentrant. The pairing is over by then, and
+	// the bridge runs one pairing at a time.
 	if cb != nil {
 		if err := cb(sharedSecret, peerSessionID); err != nil {
-			return mrp.HandshakeReply{}, fmt.Errorf("bridge: PASE session pickup: %w", err)
+			return stepResult{}, fmt.Errorf("bridge: PASE session pickup: %w", err)
 		}
 		a.mu.Lock()
 		a.established = true
+		res.session = a.responderSessionID
 		a.mu.Unlock()
 	}
-	// Per Matter §4.14.1.2 (PakeFinished) the verifier MUST close the PASE
-	// handshake with a StatusReport(SUCCESS, SESSION_ESTABLISHMENT_SUCCESS).
-	// chip-tool retransmits Pake3 until it sees this; a bare MRP
-	// StandaloneAck is not enough.
-	body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, nil
+	res.outcome = stepEstablished
+	res.reply = mrp.HandshakeReply{
+		Opcode:  mrp.SCOpcodeStatusReport,
+		Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess),
+	}
+	return res, nil
 }
 
 // consumePake3 checks the Pake3 payload and ends the pairing, either way. It
@@ -572,9 +580,9 @@ type CaseAdapter struct {
 	// resume on a finished handshake, matter.js CaseServer.ts:184 at
 	// effbe2151).
 	establishedSessionID datatype.SessionID
-	// step is the step that set established last, nil when something else
+	// last is the step that set established last, nil when something else
 	// did ([CaseAdapter.establishLocked]).
-	step *establishStep
+	last *establishStep
 	// lastSigma2 is the Sigma2 wire reply of the current handshake, so
 	// a Sigma1 that yields the same bytes is recognised as the
 	// responder's idempotent replay rather than a restart.
@@ -913,12 +921,13 @@ func (a *CaseAdapter) endedDuringStepLocked(id datatype.SessionID) bool {
 	return true
 }
 
-// endedRefusal is the reply to a Sigma1 that reached an adapter whose
-// handshake the router ended ([CaseAdapter.endHandshake]): it begins
-// nothing here and is refused as a Sigma1 the responder refuses; the
-// initiator's next Sigma1 meets a fresh adapter.
-func endedRefusal() []byte {
-	return secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
+// endedRefusal is the step of a Sigma1 that reached an adapter whose
+// handshake the router ended ([CaseAdapter.endHandshake]): it begins nothing
+// here and is refused as a Sigma1 the responder refuses; the initiator's
+// next Sigma1 meets a fresh adapter.
+// peer is what the Sigma1 stated once the responder accepted it.
+func endedRefusal(peer *sessionparams.Parameters) stepResult {
+	return stepResult{reply: mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, peer: peer}
 }
 
 // handshakeEnded reports whether the router ended the adapter's handshake
@@ -1036,7 +1045,7 @@ func (a *CaseAdapter) SetResponder(r *sigma.Responder) {
 	a.responder = r
 	a.established = false
 	a.establishedSessionID = 0
-	a.step = nil
+	a.last = nil
 	a.lastSigma2 = nil
 	a.stepPeer = nil
 	a.mu.Unlock()
@@ -1063,15 +1072,6 @@ func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 		return nil
 	}
 	return &p
-}
-
-// establishedSession names the secure session the adapter's handshake
-// established (Sigma3 or a resume), for the bridge to bind it to the
-// connection the handshake ran on.
-func (a *CaseAdapter) establishedSession() (datatype.SessionID, bool) {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.establishedSessionID, a.established
 }
 
 // SetOnEstablished installs the callback that installs every session a
@@ -1112,29 +1112,37 @@ func (a *CaseAdapter) dropEstablished(est *sigma.Established) {
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#handleSigma1.
 func (a *CaseAdapter) ProcessSigma1(payload []byte) (reply mrp.HandshakeReply, err error) {
-	reply, _, err = a.processSigma1(payload)
-	return reply, err
+	res, err := a.processSigma1(payload)
+	return res.reply, err
 }
 
-// processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call
-// took: the initiator's SessionParameters as this Sigma1 states them — only
-// when the responder accepted the Sigma1, so the StatusReport refusing one
-// keeps the default MRP timing — and,
-// when it established a session by resumption, that session's id as this
-// call set it under a.mu. The bridge binds the resumed session's route and
-// paces the reply by them: read back from the adapter afterwards either
-// could belong to another Sigma1 or a Sigma3 that ran on the adapter since
-// (R4-sec-4401, the shape of R3-sec-3404).
-func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, taken caseStepTaken, err error) {
+// step implements [caseStepper].
+func (a *CaseAdapter) step(stage caseStage, payload []byte) (res stepResult, err error) {
+	if stage == caseAwaitSigma1 {
+		res, err = a.processSigma1(payload)
+	} else {
+		res, err = a.processSigma3(payload)
+	}
+	res.adapter = a
+	return res, err
+}
+
+// processSigma1 is [CaseAdapter.ProcessSigma1] with what this one call took.
+// The initiator's SessionParameters are the ones this Sigma1 states, and
+// only once the responder accepted it: a refused Sigma1's report is paced by
+// the defaults (matter.js
+// packages/protocol/src/session/case/CaseServer.ts:145-155, called at :181
+// and :246-247 at effbe2151).
+func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 	r := a.snapshotResponder()
 	if r == nil {
-		return mrp.HandshakeReply{}, taken, errors.New("bridge: CaseAdapter without responder")
+		return stepResult{}, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.handshakeEnded() {
 		// The router ended this adapter's handshake while the Sigma1 was
 		// on its way to it: refused without a responder step. An end
 		// during the step is caught where the step commits, under a.mu.
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
+		return endedRefusal(nil), nil
 	}
 	result, err := r.ProcessSigma1(payload)
 	if err != nil {
@@ -1160,17 +1168,10 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 		if !begun {
 			a.handshakeFailed()
 		}
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}, taken, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		return stepResult{reply: mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: body}}, nil //nolint:nilerr // Sigma1 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 
-	// The initiator's timing is adopted only once the responder accepted
-	// its Sigma1 (it names a fabric of this node, or its resume MIC
-	// verified): a refused Sigma1's StatusReport is paced by the defaults
-	// (taken.peer nil). Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:#adoptPeerTimingParameters
-	// (:145-155, called at :181 after the resume MIC and at :246-247 after
-	// findFabricFromDestinationId; at effbe2151).
-	taken.peer = statedSigma1Params(payload)
+	peer := statedSigma1Params(payload)
 	if result.IsResume() {
 		// Sigma2_Resume fast path: the session is installed, the host told
 		// and the resumption record replaced before the reply is sent; the
@@ -1204,11 +1205,12 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 			// session value is dropped.
 			result.Claim.Release()
 			a.dropEstablished(result.Established)
-			return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
+			return endedRefusal(peer), nil
 		}
-		install, step := a.resumeLocked(sessionID, taken.peer)
+		install, step := a.resumeLocked(sessionID, peer)
 		onEstablished := a.establishedCallbackLocked()
 		a.mu.Unlock()
+		resumed := false
 		if !install || onEstablished == nil {
 			// No session is installed for this resume, so nobody replaces
 			// the record it presented: the claim goes back (review II,
@@ -1247,17 +1249,20 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 				if !a.stepRefused(step) {
 					a.handshakeFailed()
 				}
-				return mrp.HandshakeReply{}, taken, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
+				return stepResult{peer: peer}, fmt.Errorf("bridge: CASE resume session pickup: %w", err)
 			}
 			// The installed session travels with this step, not in a slot
 			// of the adapter a resume that lands meanwhile overwrites
 			// (R5-sec-5103).
-			taken.resumeInstalled = sessionID
+			resumed = true
 		}
 		a.stepInstalled(step)
 		a.sigma1BeganHandshake()
-		taken.sessionID, taken.named = sessionID, true
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out}, taken, nil
+		return stepResult{
+			reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2Resume, Payload: out},
+			outcome: stepEstablished, session: sessionID, resumed: resumed,
+			peer: peer, fabric: a.resolvedFabric(),
+		}, nil
 	}
 
 	// Full Sigma path — reset established so the Sigma3 completion
@@ -1275,17 +1280,20 @@ func (a *CaseAdapter) processSigma1(payload []byte) (reply mrp.HandshakeReply, t
 	a.mu.Lock()
 	if a.endedDuringStepLocked(result.Sigma2.ResponderSessionID) {
 		// No Sigma2 goes out.
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: endedRefusal()}, taken, nil
+		return endedRefusal(peer), nil
 	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
-		a.step = nil
+		a.last = nil
 		a.lastSigma2 = out
-		a.stepPeer = taken.peer
+		a.stepPeer = peer
 	}
 	a.mu.Unlock()
 	a.sigma1BeganHandshake()
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out}, taken, nil
+	return stepResult{
+		reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: out},
+		outcome: stepAdvanced, peer: peer, fabric: a.resolvedFabric(),
+	}, nil
 }
 
 // pendingOnFabric reports whether the adapter's handshake resolved
@@ -1333,46 +1341,22 @@ func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 // R2-P3-rr-dev-01, R2-P4-nv-03, R2-P4-nw-01; phase 7, decisions 284, 286;
 // [Bridge.dispatchSigma3]).
 func (a *CaseAdapter) ProcessSigma3(payload []byte) (reply mrp.HandshakeReply, err error) {
-	reply, _, _, err = a.processSigma3(payload)
-	return reply, err
+	res, err := a.processSigma3(payload)
+	return res.reply, err
 }
 
-// sigma3Outcome is what one Sigma3 did to the handshake it names.
-type sigma3Outcome uint8
-
-const (
-	// sigma3Failed: the Sigma3 ended the handshake without a session —
-	// refused, or failed with an error.
-	sigma3Failed sigma3Outcome = iota
-	// sigma3Established: this Sigma3 established the session.
-	sigma3Established
-	// sigma3OfCompleted: the handshake had established its session
-	// before; the Sigma3 changed nothing and is not answered.
-	sigma3OfCompleted
-	// sigma3OfEnded: the router had ended the handshake
-	// ([CaseAdapter.endHandshake]); the Sigma3 changed nothing and is not
-	// answered.
-	sigma3OfEnded
-)
-
-// processSigma3 is [CaseAdapter.ProcessSigma3] with the outcome of this
-// one call, the initiator's SessionParameters of the handshake it ran in
-// and, when it established the session, the session's id as this call set
-// it under a.mu — the bridge binds the session's route, records and
-// completes its establishment and paces the reply by them: read back from
-// shared state either could belong to another, concurrent Sigma3 or a
-// Sigma1 that ran on the adapter since (R3-sec-3404, R4-sec-4401,
-// R4-sec-4402).
-func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, outcome sigma3Outcome, taken caseStepTaken, err error) {
+// processSigma3 is [CaseAdapter.ProcessSigma3] with what this one call did:
+// the initiator's SessionParameters are those of the handshake it ran in.
+func (a *CaseAdapter) processSigma3(payload []byte) (res stepResult, err error) {
 	// Held across the responder's step so the check of an established
 	// handshake and the establishment itself are one step for concurrent
 	// Sigma3 datagrams; released before the callbacks.
 	a.mu.Lock()
-	taken.peer = a.stepPeer
+	res.peer = a.stepPeer
 	r := a.responder
 	if r == nil {
 		a.mu.Unlock()
-		return mrp.HandshakeReply{}, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
+		return res, errors.New("bridge: CaseAdapter without responder")
 	}
 	if a.ended {
 		// The router ended the handshake ([CaseAdapter.endHandshake]) while
@@ -1380,7 +1364,8 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// acknowledged and not answered, as a Sigma3 after the record's end
 		// is ([Bridge.dispatchSigma3]).
 		a.mu.Unlock()
-		return mrp.HandshakeReply{}, sigma3OfEnded, taken, nil
+		res.outcome = stepOfEnded
+		return res, nil
 	}
 	if a.established {
 		// Every Sigma3 after establishment is acknowledged and not
@@ -1391,7 +1376,8 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// effbe2151), and a repeat on its exchange is a duplicate that does
 		// not reach it (packages/protocol/src/protocol/MessageExchange.ts:514-524).
 		a.mu.Unlock()
-		return mrp.HandshakeReply{}, sigma3OfCompleted, taken, nil
+		res.outcome = stepOfCompleted
+		return res, nil
 	}
 	est, err := r.ProcessSigma3(payload)
 	if errors.Is(err, sigma.ErrSigma3Retransmitted) {
@@ -1404,7 +1390,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// Fable diff read).
 		a.mu.Unlock()
 		a.handshakeFailed()
-		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: Sigma3 step established no session: %w", err)
+		return res, fmt.Errorf("bridge: Sigma3 step established no session: %w", err)
 	}
 	if err != nil {
 		a.mu.Unlock()
@@ -1412,7 +1398,8 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 		// terminates the CASE exchange immediately instead of retransmitting
 		// Sigma3. Mirrors chip CASESession.cpp error-exit pattern.
 		a.handshakeFailed()
-		return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, sigma3Failed, taken, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
+		res.reply = mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}
+		return res, nil //nolint:nilerr // Sigma3 failure is converted to a StatusReport wire frame; the caller receives nil err by design
 	}
 	// onEstablished must fire EXACTLY ONCE per CASE handshake. Apple's
 	// MRP-layer retransmits Sigma3 when our StatusReport ACK is
@@ -1442,11 +1429,12 @@ func (a *CaseAdapter) processSigma3(payload []byte) (reply mrp.HandshakeReply, o
 	} else if err := onEstablished(*est); err != nil {
 		a.dropEstablished(est)
 		a.sigma3PickupFailed(step)
-		return mrp.HandshakeReply{}, sigma3Failed, taken, fmt.Errorf("bridge: CASE session pickup: %w", err)
+		return res, fmt.Errorf("bridge: CASE session pickup: %w", err)
 	}
 	a.stepInstalled(step)
-	taken.sessionID, taken.named = sessionID, true
-	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()}, sigma3Established, taken, nil
+	res.outcome, res.session = stepEstablished, sessionID
+	res.reply = mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()}
+	return res, nil
 }
 
 // caseEstablishedReport is the StatusReport(Success, SessionEstablishmentSuccess)

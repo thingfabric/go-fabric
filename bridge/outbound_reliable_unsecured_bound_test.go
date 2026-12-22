@@ -172,14 +172,14 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, 0x5001)
-			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer); err != nil {
+			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitRequest, stepOf(reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer)); err != nil {
 				t.Fatalf("handlePase: %v", err)
 			}
 			if got := r.pending(); got != 1 {
 				t.Fatalf("pending after the PBKDFParamResponse = %d, want 1", got)
 			}
 			hdr, proto = r.request(mrp.SCOpcodePake1, 0x5001)
-			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", refuse, parkedPeer); err == nil {
+			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitPake1, stepOf(refuse, parkedPeer)); err == nil {
 				t.Fatal("handlePase accepted a refused Pake1")
 			}
 			// Pake1 did not acknowledge the PBKDFParamResponse: no failure
@@ -194,11 +194,11 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5002)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer)); err != nil {
 				t.Fatalf("handleCase: %v", err)
 			}
 			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5002)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", refuse, parkedPeer); err == nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, stepOf(refuse, parkedPeer)); err == nil {
 				t.Fatal("handleCase accepted a refused Sigma3")
 			}
 			// Sigma3 did not acknowledge Sigma2: no failure report, and Sigma2
@@ -250,7 +250,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5003)
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(reply(uint8(mrp.SCOpcodeSigma2)), parkedPeer)); err != nil {
 				t.Fatalf("handleCase: %v", err)
 			}
 			// What a per-exchange provider's reaper calls for a responder
@@ -279,7 +279,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 					t.Fatal("the first PBKDFParamRequest did not get the slot")
 				}
 				hdr, proto := r.request(mrp.SCOpcodePBKDFParamRequest, 0x5004)
-				if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pbkdf_param_req", reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer); err != nil {
+				if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitRequest, stepOf(reply(uint8(mrp.SCOpcodePBKDFParamResponse)), parkedPeer)); err != nil {
 					t.Fatalf("handlePase: %v", err)
 				}
 				r.b.mu.Lock()
@@ -323,7 +323,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			hdr, proto := r.request(mrp.SCOpcodePake1, 0x5006)
-			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, "pake1", reply(uint8(mrp.SCOpcodePake2)), parkedPeer); err != nil {
+			if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitPake1, stepOf(reply(uint8(mrp.SCOpcodePake2)), parkedPeer)); err != nil {
 				t.Fatalf("handlePase: %v", err)
 			}
 			hdr, proto = r.request(mrp.SCOpcodePake3, 0x5006)
@@ -409,7 +409,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		}
 		for i := range unsecuredEntryLimit {
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x6000+uint16(i)))
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(sigma2, parkedPeer)); err != nil {
 				t.Fatalf("handleCase %d: %v", i, err)
 			}
 			r.next(t, "a Sigma2 below the bound")
@@ -419,7 +419,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		}
 		// The seventeenth reply is sent …
 		hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x6100)
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {
+		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(sigma2, parkedPeer)); err != nil {
 			t.Fatalf("the reply past the bound: %v", err)
 		}
 		if got := r.next(t, "the reply past the bound"); mrp.SCOpcode(got.Opcode) != mrp.SCOpcodeSigma2 || got.ExchangeID != 0x6100 || !got.NeedsAck {
@@ -456,7 +456,7 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 			t.Fatalf("AbandonUnsecuredExchange cleared %d entries, want 1", cleared)
 		}
 		hdr, proto = r.request(mrp.SCOpcodeSigma1, 0x6101)
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma1", sigma2, parkedPeer); err != nil {
+		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(sigma2, parkedPeer)); err != nil {
 			t.Errorf("the reply after one handshake ended: %v", err)
 		}
 		if len(evicted) != 1 {
@@ -594,7 +594,7 @@ func TestSigma1FloodDoesNotGrowTheRetransmitTable(t *testing.T) {
 			adapter := NewCaseAdapter(sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+i)))
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, datatype.ExchangeID(0x8000+i))
 			// Every reply is sent: none is refused for a full table.
-			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, sigma1, "sigma1", adapter.ProcessSigma1, adapter); err != nil {
+			if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, sigma1, caseAwaitSigma1, stepOf(adapter.ProcessSigma1, adapter)); err != nil {
 				t.Fatalf("handleCase %d: %v", i, err)
 			}
 			if p, ok := adapter.PeerSessionParams(), true; i == 0 && (!ok || p == nil || p.SessionIdleInterval != 0xFFFFFFFF) {

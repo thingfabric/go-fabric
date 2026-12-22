@@ -45,8 +45,8 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply1, taken1, err := a.processSigma1(s1)
-	op, s2 := uint8(reply1.Opcode), reply1.Payload
+	taken1, err := a.processSigma1(s1)
+	op, s2 := uint8(taken1.reply.Opcode), taken1.reply.Payload
 	if err != nil || mrp.SCOpcode(op) != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1: opcode %#x, err %v; want a Sigma2", op, err)
 	}
@@ -57,9 +57,9 @@ func TestCaseStepTakesTheStatedSessionParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, outcome, taken3, err := a.processSigma3(s3)
-	if err != nil || outcome != sigma3Established {
-		t.Fatalf("Sigma3: outcome %d, err %v; want established", outcome, err)
+	taken3, err := a.processSigma3(s3)
+	if err != nil || taken3.outcome != stepEstablished {
+		t.Fatalf("Sigma3: outcome %d, err %v; want established", taken3.outcome, err)
 	}
 	if taken3.peer == nil || *taken3.peer != stated {
 		t.Fatalf("the Sigma3 step took %+v; want the parameters of the handshake it completes, %+v", taken3.peer, stated)

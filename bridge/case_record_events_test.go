@@ -977,9 +977,9 @@ func TestCASERecordEndRaces(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			op, reply, err := replyParts(processSigma1With(a, s1, &sigma1Step{handler: a}))
-			if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
-				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", op, err)
+			res, err := a.step(caseAwaitSigma1, s1)
+			if err != nil || res.began(err) {
+				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", res.reply.Opcode, err)
 			}
 			a.mu.RLock()
 			same := bytes.Equal(a.lastSigma2, lastSigma2)
@@ -1050,14 +1050,13 @@ func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 		if !a.handshakeEnded() || c.released.Load() != 1 || c.provider.Active() != 0 {
 			t.Fatalf("ended %v, %d ids returned, %d adapters; want ended, 1, 0", a.handshakeEnded(), c.released.Load(), c.provider.Active())
 		}
-		step := &sigma3Step{handler: a}
-		op, reply, err := replyParts(processSigma3With(a, c.sigma3, step))
-		if err != nil || op != 0 || reply != nil || step.outcome != sigma3OfEnded {
-			t.Fatalf("Sigma3 on the ended adapter: opcode %#x, %d bytes, outcome %d, err %v; want nothing, sigma3OfEnded", op, len(reply), step.outcome, err)
+		res, err := a.step(caseAwaitSigma3, c.sigma3)
+		if err != nil || res.reply.Opcode != 0 || res.reply.Payload != nil || res.outcome != stepOfEnded {
+			t.Fatalf("Sigma3 on the ended adapter: %+v, err %v; want nothing, stepOfEnded", res, err)
 		}
-		op, reply, err = replyParts(processSigma1With(a, c.sigma1, &sigma1Step{handler: a}))
-		if err != nil || sigma1Began(mrp.HandshakeReply{Opcode: op, Payload: reply}, err) {
-			t.Fatalf("Sigma1 on the ended adapter: opcode %#x, err %v; want a refusal", op, err)
+		res, err = a.step(caseAwaitSigma1, c.sigma1)
+		if err != nil || res.began(err) {
+			t.Fatalf("Sigma1 on the ended adapter: opcode %#x, err %v; want a refusal", res.reply.Opcode, err)
 		}
 		if c.sessions.Load() != 0 || c.released.Load() != 1 {
 			t.Fatalf("%d sessions, %d ids returned; want 0, 1", c.sessions.Load(), c.released.Load())

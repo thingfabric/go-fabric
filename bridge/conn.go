@@ -269,15 +269,8 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 	return len(r.handshakes)
 }
 
-// establishedSessionReporter is the optional capability of a PASE or CASE
-// handler to name the secure session its handshake established
-// ([PaseAdapter], [CaseAdapter]).
-type establishedSessionReporter interface {
-	establishedSession() (sessionID datatype.SessionID, ok bool)
-}
-
 // settleHandshake follows one handshake step on exchangeID over src — the
-// handler h's answer (reply) or its error — and ends the
+// step's result or its error — and ends the
 // handshake's hold on a connection when the step ended the handshake. A
 // session it established is bound to the connection first, as matter.js
 // creates the secure session on the channel the handshake ran on
@@ -294,26 +287,15 @@ type establishedSessionReporter interface {
 // authenticated message yet still has an address for its CloseSession on
 // fabric removal or NOC rotation; the session's first authenticated
 // message rebinds it as before (receive.go). Only a connection is held.
-func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, h any, reply mrp.HandshakeReply, err error) {
-	if !isConnRoute(src) {
-		if src != nil && err == nil && establishedBy(reply) {
-			b.bindEstablishedSession(src, h)
-		}
+func (b *Bridge) settleHandshake(src net.Addr, key HandshakeKey, res stepResult, err error) {
+	if err == nil && res.outcome == stepEstablished {
+		b.bindEstablishedSession(src, res.session)
+	}
+	if !isConnRoute(src) || errors.Is(err, sigma.ErrSessionState) {
 		return
 	}
-	switch {
-	case err != nil:
-		if errors.Is(err, sigma.ErrSessionState) {
-			return
-		}
-	case reply.Opcode == mrp.SCOpcodeSigma2Resume:
-		b.bindEstablishedSession(src, h)
-	case reply.Opcode == mrp.SCOpcodeStatusReport:
-		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok && r.General == mrp.GeneralStatusSuccess {
-			b.bindEstablishedSession(src, h)
-		}
-	default:
-		return // PBKDFParamResponse, Pake2, Sigma2: the handshake goes on
+	if err == nil && res.outcome != stepEstablished && res.outcome != stepRefused {
+		return
 	}
 	b.releaseHandshake(src, key)
 }
@@ -332,17 +314,14 @@ func establishedBy(reply mrp.HandshakeReply) bool {
 	}
 }
 
-// bindEstablishedSession binds the secure session handler h established
-// to src, when h names it.
-func (b *Bridge) bindEstablishedSession(src net.Addr, h any) {
-	rep, ok := h.(establishedSessionReporter)
-	if !ok {
+// bindEstablishedSession binds the secure session a handshake established,
+// zero for none named, to src.
+func (b *Bridge) bindEstablishedSession(src net.Addr, session datatype.SessionID) {
+	if src == nil || session == 0 {
 		return
 	}
-	if sid, ok := rep.establishedSession(); ok && sid != 0 {
-		b.bindSessionRoute(sid, src)
-		b.recordSessionsOpen(b.runValues())
-	}
+	b.bindSessionRoute(session, src)
+	b.recordSessionsOpen(b.runValues())
 }
 
 // closeConnRoute closes r's connection, whose last session went; nil is

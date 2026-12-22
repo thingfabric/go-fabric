@@ -553,7 +553,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// when we are waiting for an ack`, then aborts the handshake).
 	// Once the handler established the session with the Sigma3 and
 	// before its reply is sent
-	// (processSigma3 below), so the reply to Sigma3 itself — the
+	// (the step below), so the reply to Sigma3 itself — the
 	// StatusReport that ends the handshake — stays tracked and is
 	// retransmitted until the initiator acknowledges it:
 	// matter.js sends it as an ordinary reliable message and waits for
@@ -581,57 +581,44 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	}
 	str := b.caseTraceOf(key)
 	str.event(contract.SpanEventSigma3)
-	// The session's route is bound, and its establishment recorded,
-	// for the one Sigma3 that established it ([sigma3Step]).
-	step := &sigma3Step{handler: ch}
-	processSigma3 := func(p []byte) (mrp.HandshakeReply, error) {
-		reply, err := processSigma3With(ch, p, step)
-		outcome := step.outcome
+	stepper := caseStepperOf(ch)
+	var res stepResult
+	sigma3 := func(p []byte) (stepResult, error) {
+		var err error
+		res, err = stepper.step(caseAwaitSigma3, p)
 		// A Sigma3 that fails drops nothing: an unacknowledged Sigma2
 		// goes on being retransmitted (owner decision 173).
-		if outcome == sigma3Established {
+		if res.outcome == stepEstablished {
 			b.abandonHandshakeReplies(key)
 		}
-		if outcome == sigma3OfCompleted || outcome == sigma3OfEnded {
-			// The handler had established a session before this Sigma3
-			// reached it — another handshake's, which took over a
-			// handler the provider shares between keys by resumption:
-			// the route a completed handshake completed on is the
-			// router's knowledge, not the handler's. The Sigma3 is
-			// acknowledged and not answered, as one of a completed
-			// handshake is (review II, R2-P4-nw-01, decision 284); its
-			// record stays as it is ([Bridge.sigma3Handled]).
-			return mrp.HandshakeReply{}, nil
-		}
-		return reply, err
+		return res, err
 	}
 	str.beginStep()
-	err := b.handleCase(src, requestHdr, proto, payload, "sigma3", processSigma3, step)
-	if step.outcome == sigma3Failed {
+	err := b.handleCase(src, requestHdr, proto, payload, caseAwaitSigma3, sigma3)
+	if res.outcome == stepRefused {
 		str.endStep(errOr(err, errHandshakeRefused))
 	} else {
 		str.endStep(nil)
 	}
 	// A handler's error fails the handshake as a failure report does — its
-	// outcome is sigma3Failed — and ends the record with it (review II,
+	// outcome is stepRefused — and ends the record with it (review II,
 	// R2-P4-fr-sec-02); a Sigma3 that established the session is recorded
 	// as completed even when its report could not be sent. The handshake's
 	// span ends with it: established, or failed with the handler's error.
-	tr := b.sigma3Handled(key, step.outcome)
+	tr := b.sigma3Handled(key, res.outcome)
 	// A success report that is not waiting for its acknowledgement — sent
 	// over TCP, or not sent at all — ends the completed handshake here
 	// ([Bridge.endSigma1RecordIfOver]).
 	b.endSigma1RecordIfOver(key)
-	if step.outcome != sigma3Established {
+	if res.outcome != stepEstablished {
 		tr.end(errOr(err, errHandshakeRefused))
 	} else {
-		sid, _ := step.establishedSession()
-		b.endCaseTraceEstablished(tr, sid)
+		b.endCaseTraceEstablished(tr, res.session)
 	}
 	if err != nil {
 		return err
 	}
-	if step.outcome != sigma3Established {
+	if res.outcome != stepEstablished {
 		return nil
 	}
 	// A completed Sigma3 is the moment a secure session exists. An
@@ -642,7 +629,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 		Kind:     diagevent.KindSession,
 		Severity: diagevent.SeverityInfo,
 		Message:  "A controller completed a secure-session handshake with the bridge.",
-		Detail:   b.establishedEventDetail(step, map[string]string{diagevent.DetailPeer: srcString(src)}),
+		Detail:   b.establishedEventDetail(res.session, map[string]string{diagevent.DetailPeer: srcString(src)}),
 	})
 	return nil
 }
@@ -747,16 +734,14 @@ func (b *Bridge) dispatchPase(
 		}
 		b.holdHandshake(src, key, true)
 		h := b.resolvePaseHandler(key)
-		return b.handlePase(src, requestHdr, proto, payload, "pbkdf_param_req",
-			b.inPaseStep(key, h, h.ProcessPBKDFParamRequest), h)
+		return b.handlePase(src, requestHdr, proto, payload, paseAwaitRequest, b.inPaseStep(key, paseAwaitRequest, h))
 	case mrp.SCOpcodePake1:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
 			return b.dropHandshakeNotBegun(src, proto)
 		}
 		b.paseTraceOf(key).event(contract.SpanEventPake1)
-		return b.handlePase(src, requestHdr, proto, payload, "pake1",
-			b.inPaseStep(key, h, h.ProcessPake1), h)
+		return b.handlePase(src, requestHdr, proto, payload, paseAwaitPake1, b.inPaseStep(key, paseAwaitPake1, h))
 	case mrp.SCOpcodePake3:
 		h, begun := b.resolvePaseContinuation(key)
 		if !begun {
@@ -770,15 +755,14 @@ func (b *Bridge) dispatchPase(
 		// whether the Pake2 was unacknowledged before (F-db021da0-7). A
 		// Pake3 that fails drops nothing: an unacknowledged Pake2 goes on
 		// being retransmitted (owner decision 173).
-		processPake3 := func(p []byte) (mrp.HandshakeReply, error) {
-			reply, err := h.ProcessPake3(p)
-			if err == nil && !failureReport(reply) {
+		take := b.inPaseStep(key, paseAwaitPake3, h)
+		err := b.handlePase(src, requestHdr, proto, payload, paseAwaitPake3, func(p []byte) (stepResult, error) {
+			res, err := take(p)
+			if res.outcome == stepEstablished {
 				b.abandonHandshakeReplies(key)
 			}
-			return reply, err
-		}
-		err := b.handlePase(src, requestHdr, proto, payload, "pake3",
-			b.inPaseStep(key, h, processPake3), h)
+			return res, err
+		})
 		// Pake3 terminates the handshake either way (success installs
 		// the session, failure aborts the attempt) — release the
 		// single-active-PASE claim so the next commissioner can start.
@@ -897,27 +881,28 @@ func (b *Bridge) handlePase(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	payload []byte,
-	stage string,
-	process func([]byte) (mrp.HandshakeReply, error),
-	handler any,
+	stage paseStage,
+	step func(payload []byte) (stepResult, error),
 ) error {
+	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	// Entry marker BEFORE the handler runs: a stage log with no
 	// follow-up (no reply, no pase_err) pins a stall inside the
 	// handler itself rather than in the dispatch or send path.
 	b.logger.Debug("matter.rx.sc.pase",
-		slog.String("stage", stage),
+		slog.String("stage", stage.String()),
 		slog.String("src", srcString(src)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
 	rxAt := b.clk().Now()
-	b.pairSignal(pairsignal.Event{At: rxAt, Kind: pairsignal.PASEReceived, Stage: stage, Peer: srcString(src), Transport: transportOf(src)})
+	b.pairSignal(pairsignal.Event{At: rxAt, Kind: pairsignal.PASEReceived, Stage: stage.String(), Peer: srcString(src), Transport: transportOf(src)})
 	// Read before the handler runs: a step may drop what came before it.
-	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
-	reply, err := process(payload)
+	replyUnacked := b.handshakeReplyUnacknowledged(key)
+	res, err := step(payload)
+	reply := res.reply
 	if errors.Is(err, errPairingAborted) {
-		b.pairingAborted(src, handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
+		b.pairingAborted(src, key, stage)
 		return nil
 	}
-	if stage == "pake3" && err == nil {
+	if stage == paseAwaitPake3 && err == nil {
 		// The session is established: free the single-active-PASE slot
 		// before the reply goes out. A commissioner that reads the reply
 		// may close the session and open the next PASE at once (PASE, then
@@ -929,15 +914,14 @@ func (b *Bridge) handlePase(
 		// completes (PaseServer.ts:109-116 at effbe2151), before its event
 		// loop handles the next exchange. The handshake's span ends with it:
 		// established, unless the handler answered with a failure report.
-		key := handshakeKeyOf(requestHdr, proto.ExchangeID)
-		if failureReport(reply) {
-			b.endPaseTrace(key, errHandshakeRefused)
-		} else {
+		if res.outcome == stepEstablished {
 			b.endPaseTrace(key, nil)
+		} else {
+			b.endPaseTrace(key, errHandshakeRefused)
 		}
 		b.releasePaseInFlight(key)
 	}
-	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, reply, err)
+	b.settleHandshake(src, key, res, err)
 	if err != nil {
 		// Missing-handler is a routine pre-PASE-wiring condition
 		// (commissioner pings before the daemon's PASE port is up);
@@ -950,7 +934,7 @@ func (b *Bridge) handlePase(
 			level = slog.LevelDebug
 		}
 		b.logger.Log(b.handlerContext(), level, "matter.rx.sc.pase_err",
-			slog.String("stage", stage),
+			slog.String("stage", stage.String()),
 			slog.String("src", srcString(src)),
 			slog.Any("err", err))
 
@@ -967,19 +951,19 @@ func (b *Bridge) handlePase(
 			// never rides a PASE failure. Mirrors matter.js
 			// packages/protocol/src/session/pase/PaseServer.ts:106-108,
 			// :215-220 at effbe2151 (cancelPairing → sendError(InvalidParam)).
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEFailed, Stage: stage, Cause: paseFailureCause(stage), Peer: srcString(src), Transport: transportOf(src)})
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEFailed, Stage: stage.String(), Cause: stage.failureCause(), Peer: srcString(src), Transport: transportOf(src)})
 			body := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 			if replyUnacked {
-				b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
-			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(handler, rxAt)); sendErr != nil {
+				b.endHandshakeUnreported(key, stage.String())
+			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(res.peer, rxAt)); sendErr != nil {
 				b.logger.Debug("matter.rx.sc.pase_err.status_report_send_failed",
-					slog.String("stage", stage),
+					slog.String("stage", stage.String()),
 					slog.Any("err", sendErr))
 			}
 			// Brute-force protection: a genuine pairing failure (bad Pake1
 			// decode, confirmation mismatch, …). Count it and lock PASE
 			// once too many accumulate — under the handshake's span.
-			b.recordFailedAttempt(b.paseTraceOf(handshakeKeyOf(requestHdr, proto.ExchangeID)).context(b.runValues()), attemptPASEPairing)
+			b.recordFailedAttempt(b.paseTraceOf(key).context(b.runValues()), attemptPASEPairing)
 		}
 		// The handshake is over: it died before Pake3, so the Pake3
 		// branch's release never runs and the single-active-PASE slot
@@ -988,7 +972,6 @@ func (b *Bridge) handlePase(
 		// with pase_busy for up to a minute. Mirrors matter.js
 		// PaseServer.ts:109-116 at effbe2151, where the finally block clears
 		// #pairingMessenger on every termination, not only on success.
-		key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 		b.endPaseTrace(key, err)
 		b.releasePaseInFlight(key)
 		// Its replies go on waiting for their acknowledgement (owner
@@ -1005,7 +988,7 @@ func (b *Bridge) handlePase(
 		return nil
 	}
 	if replyUnacked && failureReport(reply) {
-		b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
+		b.endHandshakeUnreported(key, stage.String())
 		return nil
 	}
 	// Reliable: PASE continuation messages (PBKDFParamResponse, Pake2)
@@ -1015,26 +998,13 @@ func (b *Bridge) handlePase(
 	// these replies reliably (MessageExchange.ts:706 at effbe2151);
 	// the Sigma3/Pake3 piggyback ack (or a standalone ack) stops the
 	// retransmit via the universal inbound Ack path (receive.go).
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(handler, rxAt), 0); err != nil {
-		debugReplyError(b.logger, "send_"+stage, src, err)
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), 0); err != nil {
+		debugReplyError(b.logger, "send_"+stage.String(), src, err)
 		return err
 	}
-	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEReplied, Stage: stage, Opcode: uint8(reply.Opcode), Peer: srcString(src), Transport: transportOf(src)})
+	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASEReplied, Stage: stage.String(), Opcode: uint8(reply.Opcode), Peer: srcString(src), Transport: transportOf(src)})
 	b.dischargeOwedReplyAck(requestHdr, proto)
 	return nil
-}
-
-// paseFailureCause is the pairing report's name for a PASE message the
-// responder refused: a PBKDFParamRequest it could not read (or that named
-// another passcode id), a Pake3 whose key confirmation did not verify.
-func paseFailureCause(stage string) string {
-	switch stage {
-	case "pbkdf_param_req":
-		return "malformed"
-	case "pake3":
-		return "confirmation"
-	}
-	return "invalid"
 }
 
 func (b *Bridge) handleCase(
@@ -1042,16 +1012,17 @@ func (b *Bridge) handleCase(
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	payload []byte,
-	stage string,
-	process func([]byte) (mrp.HandshakeReply, error),
-	handler any,
+	stage caseStage,
+	step func(payload []byte) (stepResult, error),
 ) error {
+	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	rxAt := b.clk().Now()
 	// Read before the handler runs: a Sigma3 drops the Sigma2 before its
 	// reply goes out (dispatchCase).
-	replyUnacked := b.handshakeReplyUnacknowledged(handshakeKeyOf(requestHdr, proto.ExchangeID))
-	reply, err := process(payload)
-	b.settleHandshake(src, handshakeKeyOf(requestHdr, proto.ExchangeID), handler, reply, err)
+	replyUnacked := b.handshakeReplyUnacknowledged(key)
+	res, err := step(payload)
+	reply := res.reply
+	b.settleHandshake(src, key, res, err)
 	if err != nil {
 		// Most "case_err"s on a healthy pair are MRP retransmissions of
 		// an already-processed sigma message: the per-exchange responder
@@ -1072,7 +1043,7 @@ func (b *Bridge) handleCase(
 			level = slog.LevelDebug
 		}
 		b.logger.Log(b.handlerContext(), level, "matter.rx.sc.case_err",
-			slog.String("stage", stage),
+			slog.String("stage", stage.String()),
 			slog.String("src", srcString(src)),
 			slog.Any("err", err))
 
@@ -1090,17 +1061,17 @@ func (b *Bridge) handleCase(
 			// NoSharedTrustRoots, every other failure (decode error,
 			// bad ephemeral key, signature verify) InvalidParameter —
 			// matter.js CaseServer.ts:90-96 at effbe2151.
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, Code: uint16(caseFailureProtocolCode(err)), DebugText: err.Error(), Peer: srcString(src), Transport: transportOf(src)})
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage.String(), Code: uint16(caseFailureProtocolCode(err)), DebugText: err.Error(), Peer: srcString(src), Transport: transportOf(src)})
 			body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 			// The handshake is over. While the Sigma2 still waits for its
 			// acknowledgement no report is sent and the Sigma2 goes on
 			// being retransmitted (owner decision 173); otherwise the
 			// report is sent reliably.
 			if replyUnacked {
-				b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
-			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(handler, rxAt)); sendErr != nil {
+				b.endHandshakeUnreported(key, stage.String())
+			} else if sendErr := b.sendHandshakeFailureReport(src, requestHdr, proto, body, handshakePeerTimingOf(res.peer, rxAt)); sendErr != nil {
 				b.logger.Debug("matter.rx.sc.case_err.status_report_send_failed",
-					slog.String("stage", stage),
+					slog.String("stage", stage.String()),
 					slog.Any("err", sendErr))
 			}
 		}
@@ -1110,7 +1081,7 @@ func (b *Bridge) handleCase(
 		return nil
 	}
 	if replyUnacked && failureReport(reply) {
-		b.endHandshakeUnreported(handshakeKeyOf(requestHdr, proto.ExchangeID), stage)
+		b.endHandshakeUnreported(key, stage.String())
 		return nil
 	}
 	// Reliable: Sigma2 is a CASE continuation message on the reliable
@@ -1137,33 +1108,35 @@ func (b *Bridge) handleCase(
 	// effbe2151).
 	if failureReport(reply) {
 		if r, ok := mrp.DecodeStatusReport(reply.Payload); ok {
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage, General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.CASEFailed, Stage: stage.String(), General: uint16(r.General), Code: r.Protocol, Peer: srcString(src), Transport: transportOf(src)})
 		}
 	}
-	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	var installed, tracked datatype.SessionID
-	resumer := caseAdapterOf(handler)
-	if step, ok := handler.(*sigma1Step); ok && resumer != nil && reply.Opcode == mrp.SCOpcodeSigma2Resume {
-		if installed = step.resumeInstalled; installed != 0 {
-			if !resumer.completesEstablishment() {
-				tracked = installed
-			}
-			if prev, ok := resumer.awaitResumeSuccess(key, installed); ok {
-				// A wait the Sigma1 dispatch did not end — another
-				// exchange's on a handler the provider shares between
-				// keys — is not orphaned.
-				b.failResume(resumer, prev)
-			}
-			b.armResumeDeadline(resumer, key, isConnRoute(src), true)
+	if res.resumed && res.adapter != nil {
+		installed = res.session
+		if !res.adapter.completesEstablishment() {
+			tracked = installed
 		}
+		if prev, ok := res.adapter.awaitResumeSuccess(key, installed); ok {
+			// A wait the Sigma1 dispatch did not end — another
+			// exchange's on a handler the provider shares between
+			// keys — is not orphaned.
+			b.failResume(res.adapter, prev)
+		}
+		b.armResumeDeadline(res.adapter, key, isConnRoute(src), true)
 	}
-	establisher, establishing := sigma3EstablisherOf(handler)
-	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(handler, rxAt), tracked); err != nil {
-		debugReplyError(b.logger, "send_"+stage, src, err)
+	// The adapter whose new session this Sigma3 installed establishing: the
+	// Success's send completes or closes it.
+	var establisher *CaseAdapter
+	if stage == caseAwaitSigma3 && res.outcome == stepEstablished {
+		establisher = res.adapter
+	}
+	if err := b.sendHandshakeReplyReliable(src, requestHdr, proto, reply.Opcode, reply.Payload, handshakePeerTimingOf(res.peer, rxAt), tracked); err != nil {
+		debugReplyError(b.logger, "send_"+stage.String(), src, err)
 		if installed != 0 {
 			// matter.js closes the session when the Sigma2_Resume cannot
 			// be sent (CaseServer.ts:216-219 at effbe2151).
-			if id, ok := resumer.takeAwaitedResume(key); ok && !b.failResume(resumer, id) {
+			if id, ok := res.adapter.takeAwaitedResume(key); ok && !b.failResume(res.adapter, id) {
 				b.closeUnacknowledgedResume(id)
 			}
 		}
@@ -1171,7 +1144,7 @@ func (b *Bridge) handleCase(
 			// The Success did not go out: the session, still
 			// establishing, is closed and the handshake fails (matter.js
 			// CaseServer.ts:342-346 at effbe2151).
-			establisher.completeEstablishment(establishing, false)
+			establisher.completeEstablishment(res.session, false)
 		}
 		return err
 	}
@@ -1181,10 +1154,10 @@ func (b *Bridge) handleCase(
 		// initiator may use it from now on (matter.js CaseServer.ts:339-341
 		// at effbe2151, the send's onTransmitted hook). A session closed
 		// meanwhile stays closed (:354, :377-386).
-		if !establisher.completeEstablishment(establishing, true) {
+		if !establisher.completeEstablishment(res.session, true) {
 			b.logger.Debug("matter.rx.sc.case_closed_before_established",
 				slog.String("src", srcString(src)),
-				slog.Int("session_id", int(establishing)))
+				slog.Int("session_id", int(res.session)))
 		}
 	}
 	b.dischargeOwedReplyAck(requestHdr, proto)
@@ -1259,8 +1232,8 @@ type PeerSessionParamsSource interface {
 }
 
 // handshakePeerTimingOf is the initiator's MRP timing for the reply to the
-// request received at rxAt: the intervals the handler kept from the
-// request (the spec defaults when it kept none or lacks the capability),
+// request received at rxAt: the intervals the initiator stated ([stepResult];
+// the defaults when it stated none),
 // the peer counted active from rxAt. matter.js creates the responder's
 // unsecured session with the peer active (UnsecuredSession.ts:36,
 // `setActiveTimestamp: !isInitiator`) and adopts the initiator's parameters
@@ -1276,15 +1249,12 @@ type PeerSessionParamsSource interface {
 // them for the handshake's own replies (review II, owner decision 45; the
 // controller side clamps at the same point, client/exchange). The secure
 // session the handshake establishes keeps them as stated.
-func handshakePeerTimingOf(handler any, rxAt time.Time) *handshakePeerTiming {
-	var params *sessionparams.Parameters
-	if s, ok := handler.(PeerSessionParamsSource); ok {
-		if stated := s.PeerSessionParams(); stated != nil {
-			clamped := sessionparams.ClampUnauthenticated(*stated)
-			params = &clamped
-		}
+func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *handshakePeerTiming {
+	if stated == nil {
+		return newHandshakePeerTiming(nil, rxAt)
 	}
-	return newHandshakePeerTiming(params, rxAt)
+	clamped := sessionparams.ClampUnauthenticated(*stated)
+	return newHandshakePeerTiming(&clamped, rxAt)
 }
 
 // handleSigma1 runs a Sigma1 the router recorded through the handler of
@@ -1317,24 +1287,23 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
 	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
 	ch := b.resolveCaseHandler(key)
-	begun, established := true, false
-	// A resumed session's route is bound, and the reply paced, by what
-	// this Sigma1's own step took ([sigma1Step]).
-	step := &sigma1Step{handler: ch}
-	processSigma1 := func(p []byte) (mrp.HandshakeReply, error) {
-		reply, err := processSigma1With(ch, p, step)
-		if step.fabric != 0 {
-			b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Resolved, FabricIndex: uint8(step.fabric), Peer: srcString(src)})
+	var res stepResult
+	begun := true
+	sigma1 := func(p []byte) (stepResult, error) {
+		var err error
+		res, err = caseStepperOf(ch).step(caseAwaitSigma1, p)
+		if res.fabric != 0 {
+			b.pairSignal(pairsignal.Event{Kind: pairsignal.Sigma1Resolved, FabricIndex: uint8(res.fabric), Peer: srcString(src)})
 		}
-		begun = sigma1Began(reply, err)
-		established = err == nil && establishedBy(reply)
+		begun = res.began(err)
 		if !begun && overRecord {
-			return mrp.HandshakeReply{}, errSigma1OverCompleted
+			return stepResult{}, errSigma1OverCompleted
 		}
-		return reply, err
+		return res, err
 	}
 	tr.beginStep()
-	err := b.handleCase(src, requestHdr, proto, payload, "sigma1", processSigma1, step)
+	err := b.handleCase(src, requestHdr, proto, payload, caseAwaitSigma1, sigma1)
+	established := res.outcome == stepEstablished
 	var stepErr error
 	switch {
 	case !begun && overRecord:
@@ -1356,14 +1325,14 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	if err == nil {
 		tr.event(contract.SpanEventSigma2)
 	}
-	caseTraceSigma1(tr, step.fabric, established)
+	caseTraceSigma1(tr, res.fabric, established)
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	if !b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src), tr) {
-		b.endUnrecordedHandshake(key, caseAdapterOf(step), established)
+	if !b.sigma1BeganHandshake(key, hash, overRecord, res.adapter, isConnRoute(src), tr) {
+		b.endUnrecordedHandshake(key, res.adapter, established)
 		if established {
-			b.endCaseTraceEstablished(tr, sigma1Session(step))
+			b.endCaseTraceEstablished(tr, res.session)
 		} else {
 			tr.end(errHandshakeEvicted)
 		}
@@ -1373,7 +1342,7 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 		// The record the Sigma1 made was gone or another's when the span
 		// would have joined it: nothing of the record ends the span.
 		if established {
-			b.endCaseTraceEstablished(tr, sigma1Session(step))
+			b.endCaseTraceEstablished(tr, res.session)
 		} else {
 			tr.end(errCASEEnded)
 		}
@@ -1386,35 +1355,11 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 		// acknowledgement and no session for the initiator's Success
 		// ([Bridge.endSigma1RecordIfOver]) — at once when the
 		// Sigma2_Resume could not be sent.
-		b.endCaseTraceEstablished(b.sigma3Handled(key, sigma3Established), sigma1Session(step))
+		b.endCaseTraceEstablished(b.sigma3Handled(key, stepEstablished), res.session)
 		b.endSigma1RecordIfOver(key)
 	}
 	b.boundSigma1Records(key)
 	return err
-}
-
-// sigma1Session is the session a Sigma1 established by resumption, as its
-// step took it; zero for none.
-func sigma1Session(step *sigma1Step) datatype.SessionID {
-	if sid, ok := step.establishedSession(); ok && sid != 0 {
-		return sid
-	}
-	return step.resumeInstalled
-}
-
-// sigma1Began reports whether a Sigma1's handling left a handshake in
-// progress: not when the handler failed it — unless its state refused a
-// repeated Sigma1, which leaves the handshake it already runs — nor when
-// it answered with a failure report.
-func sigma1Began(reply mrp.HandshakeReply, err error) bool {
-	if err != nil {
-		return errors.Is(err, sigma.ErrSessionState)
-	}
-	if reply.Opcode == mrp.SCOpcodeStatusReport {
-		r, ok := mrp.DecodeStatusReport(reply.Payload)
-		return ok && r.General == mrp.GeneralStatusSuccess
-	}
-	return true
 }
 
 // statedSigma1Params returns the initiator's SessionParameters a Sigma1
@@ -1426,125 +1371,4 @@ func statedSigma1Params(payload []byte) *sessionparams.Parameters {
 	}
 	p := *s1.InitiatorSessionParams
 	return &p
-}
-
-// caseStepTaken is what one CASE step took from its handler at the step
-// itself: the session it established (sessionID, when named) and the
-// initiator's SessionParameters the reply is paced by (peer, nil for none).
-// The bridge settles the step by these values, never by reading the handler
-// back afterwards: on a handler the provider shares between keys another
-// peer's Sigma1 or Sigma3 may have run on it by then, and the route binding,
-// the diagnostics event, the establishment's completion and the reply's
-// timing would follow that handshake (R3-sec-3404, R4-sec-4401, R4-sec-4402).
-type caseStepTaken struct {
-	sessionID datatype.SessionID
-	named     bool
-	peer      *sessionparams.Parameters
-	// resumeInstalled is the session this Sigma1 installed by resumption
-	// (the established-callback took it), zero for none: the router ties
-	// it to the Sigma2_Resume's retransmission entry ([Bridge.handleCase];
-	// R5-sec-5103).
-	resumeInstalled datatype.SessionID
-	// fabric is the fabric the responder resolved a Sigma1's destination
-	// identifier to, zero when it resolved none or the handler is not a
-	// [CaseAdapter]: the reachability record attributes the Sigma1 to it
-	// (no identifier of the destination is kept, only the index).
-	fabric datatype.FabricIndex
-}
-
-// establishedSession implements [establishedSessionReporter].
-func (t *caseStepTaken) establishedSession() (datatype.SessionID, bool) {
-	if !t.named {
-		return 0, false
-	}
-	return t.sessionID, true
-}
-
-// PeerSessionParams implements [PeerSessionParamsSource].
-func (t *caseStepTaken) PeerSessionParams() *sessionparams.Parameters {
-	return t.peer
-}
-
-// takeFrom fills t from a handler that is not a [CaseAdapter], asked once,
-// at once after its step: the session it names when the step established
-// one, and its SessionParameters.
-func (t *caseStepTaken) takeFrom(h CaseHandler, established bool) {
-	if established {
-		if rep, ok := h.(establishedSessionReporter); ok {
-			t.sessionID, t.named = rep.establishedSession()
-		}
-	}
-	if p, ok := h.(PeerSessionParamsSource); ok {
-		t.peer = p.PeerSessionParams()
-	}
-}
-
-// sigma1Step is the handler a Sigma1 is settled with
-// ([Bridge.settleHandshake], [Bridge.handleCase]): it names the session
-// this Sigma1 established by resumption and the SessionParameters it
-// stated, as the step took them ([processSigma1With]).
-type sigma1Step struct {
-	handler CaseHandler
-	caseStepTaken
-}
-
-// processSigma1With runs a Sigma1 through h and takes into step what it
-// established and stated: a [CaseAdapter] returns them from its own step;
-// any other handler is asked once, at once after its step (R4-sec-4401).
-func processSigma1With(h CaseHandler, payload []byte, step *sigma1Step) (reply mrp.HandshakeReply, err error) {
-	if a, ok := h.(*CaseAdapter); ok {
-		reply, step.caseStepTaken, err = a.processSigma1(payload)
-		if err == nil && reply.Opcode != mrp.SCOpcodeStatusReport {
-			step.fabric = a.resolvedFabric()
-		}
-		return reply, err
-	}
-	reply, err = h.ProcessSigma1(payload)
-	step.takeFrom(h, err == nil && establishedBy(reply))
-	return reply, err
-}
-
-// sigma3Step is the handler a Sigma3 is settled with
-// ([Bridge.settleHandshake]): it names the established session only when
-// this Sigma3 established it, so a Sigma3 of a handshake that had
-// completed already — the accepted one again included — binds no route.
-// The session and the SessionParameters are the ones the step itself took
-// ([caseStepTaken], set by [processSigma3With]).
-type sigma3Step struct {
-	handler CaseHandler
-	outcome sigma3Outcome
-	caseStepTaken
-}
-
-// establishedSession implements [establishedSessionReporter].
-func (s *sigma3Step) establishedSession() (datatype.SessionID, bool) {
-	if s.outcome != sigma3Established {
-		return 0, false
-	}
-	return s.caseStepTaken.establishedSession()
-}
-
-// processSigma3With runs a Sigma3 through h and reports what it did to the
-// handshake: a [CaseAdapter] says so itself; for any other handler a
-// success report is an establishment and everything else a failure — a
-// refusal comes back as a failure StatusReport reply, not as an error.
-// The outcome goes into step, and an establishment names its session there
-// as the step set it, beside the SessionParameters the reply is paced by: a
-// [CaseAdapter] returns them from its own step; another handler
-// ([establishedSessionReporter], [PeerSessionParamsSource]) is asked once,
-// at once after its step (R3-sec-3404, R4-sec-4401).
-func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (reply mrp.HandshakeReply, err error) {
-	if a, ok := h.(*CaseAdapter); ok {
-		reply, step.outcome, step.caseStepTaken, err = a.processSigma3(payload)
-		return reply, err
-	}
-	reply, err = h.ProcessSigma3(payload)
-	established := err == nil && establishedBy(reply)
-	step.takeFrom(h, established)
-	if established {
-		step.outcome = sigma3Established
-		return reply, nil
-	}
-	step.outcome = sigma3Failed
-	return reply, err
 }
