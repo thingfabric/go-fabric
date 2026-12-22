@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	9b41f7f3ab00	0
+CHANGELOG.md	4fbf920fbe2a	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -3149,7 +3149,7 @@ controller/commissioner/fuzz_wire_test.go	54ea61e5b8c2	0
 controller/commissioner/give_up_test.go	419610b0417f	0
 controller/commissioner/header_bytes_test.go	4e8b40e3aa12	0
 controller/commissioner/helpers_test.go	23b4ff9a18d6	0
-controller/commissioner/jcm.go	3fc3f6b5a100	0
+controller/commissioner/jcm.go	e2e2bcad7b73	0
 controller/commissioner/jcm_chip_test.go	7f3a047a1c02	0
 controller/commissioner/jcm_consent_test.go	1e114757348b	0
 controller/commissioner/jcm_exits_test.go	8439aebb48c4	0
