@@ -99,11 +99,14 @@ const (
 	stepStop
 )
 
-// step is one CommissioningStep (:184-199). Its reArmFailsafe flag, set
-// only on the network steps (:603-620), is the flow's reArmBefore set.
+// step is one step of the flow: the number, the sub-number and the name a
+// [Step] reports, and what it does. reArm re-arms the fail-safe before it. The
+// four are matter.js's CommissioningStep (ControllerCommissioningFlow.ts:200-215
+// at effbe2151).
 type step struct {
 	number, sub int
 	name        string
+	reArm       bool
 	run         func(ctx context.Context) (stepResult, error)
 }
 
@@ -153,6 +156,12 @@ type termsRequirement struct {
 	deadline   *uint32
 }
 
+// attestedProduct is BasicInformation's VendorID and ProductID.
+type attestedProduct struct {
+	vendorID  datatype.VendorID
+	productID uint16
+}
+
 // transitionFunc is the flow's transitionToCase callback (:316-319).
 type transitionFunc func(ctx context.Context, addr exchange.PeerAddress, concurrent bool) (*interaction.Interaction, error)
 
@@ -172,11 +181,8 @@ type flow struct {
 	transition transitionFunc
 	// hint hands addresses the reconnect probe learned to the running
 	// operational connection (peer.Peer.HintAddresses); nil hands none.
-	hint    func([]netip.AddrPort)
-	steps   []step
-	results map[[2]int]stepResult
-	// reArmBefore are the steps with reArmFailsafe (:196-198).
-	reArmBefore map[[2]int]bool
+	hint  func([]netip.AddrPort)
+	steps []step
 	// ble is the commissioning channel's type: BLE (Options.Channel) or IP
 	// (interaction.channelType, :596).
 	ble bool
@@ -208,9 +214,9 @@ type flow struct {
 	// goroutine only.
 	committed bool
 	dacKey    *ecdsa.PublicKey
-	// attested is the BasicInformation vendor and product id attestation
-	// validated, nil while it has not ([Result.AttestedVendorID]).
-	attested       *[2]uint16
+	// attested is the product the attestation validated, nil while it has not
+	// ([Result.AttestedVendorID]).
+	attested       *attestedProduct
 	lastBreadcrumb uint64
 	data           collectedData
 }
@@ -219,8 +225,6 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 	f := &flow{
 		c: c, log: c.logFor(opts), ia: ia, opts: opts, fabric: opts.Fabric, address: address,
 		challenge: append([]byte(nil), challenge...), transition: transition,
-		results:         map[[2]int]stepResult{},
-		reArmBefore:     map[[2]int]bool{},
 		ble:             opts.Channel != nil,
 		defaultFailSafe: DefaultFailSafeTime,
 		expiryWait:      canceledExpiryWait,
@@ -240,69 +244,61 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 	return f
 }
 
-// initializeSteps is #initializeCommissioningSteps (:536-656): the
-// NetworkCommissioning steps on a BLE channel (:595-620) — validation,
-// then Wi-Fi and Thread when their credentials are given, each re-arming
-// the failsafe first — and, unlike matter.js, also on an IP channel when
-// Wi-Fi or Thread credentials are given (a by_design candidate: the
-// steps are testable without a radio, and a device that advertises
-// neither feature skips them). The OTA provider step only comes with its
-// option, which this port does not offer (:648-655).
+// initializeSteps lists the flow's steps in the order they run, which is that
+// of their numbers: matter.js's numbers and names (ControllerCommissioningFlow.ts:565-685
+// at effbe2151), and 10.2, the Joint Commissioning of connectedhomeip (jcm.go).
+// The place of 10.2 is a security property: the device's administrator is
+// verified before the certificates step gives the device its NOC.
+//
+// matter.js runs the network steps on a BLE channel only; here Wi-Fi or Thread
+// credentials bring them on an IP channel as well, where a device with neither
+// feature skips them. Its OTA provider step has no option here.
 func (f *flow) initializeSteps() {
 	f.steps = []step{
-		{0, 1, "GetInitialData", f.getInitialData},
-		{7, 1, "GeneralCommissioning.ArmFailsafe", func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
-		{8, 1, "GeneralCommissioning.ConfigureRegulatoryInformation", f.configureRegulatoryInformation},
-		{8, 2, "TimeSynchronization.SynchronizeTime", f.synchronizeTime},
-		{8, 3, StepTermsAndConditions, f.configureTermsAndConditions},
-		{10, 1, "OperationalCredentials.DeviceAttestation", f.deviceAttestation},
-		{11, 1, "OperationalCredentials.Certificates", f.certificates},
-		{15, 1, "AccessControl", f.configureAccessControlLists},
+		{number: 0, sub: 1, name: "GetInitialData", run: f.getInitialData},
+		{number: 7, sub: 1, name: "GeneralCommissioning.ArmFailsafe", run: func(ctx context.Context) (stepResult, error) { return f.armFailsafe(ctx, 0) }},
+		{number: 8, sub: 1, name: "GeneralCommissioning.ConfigureRegulatoryInformation", run: f.configureRegulatoryInformation},
+		{number: 8, sub: 2, name: "TimeSynchronization.SynchronizeTime", run: f.synchronizeTime},
+		{number: 8, sub: 3, name: StepTermsAndConditions, run: f.configureTermsAndConditions},
+		{number: 10, sub: 1, name: "OperationalCredentials.DeviceAttestation", run: f.deviceAttestation},
 	}
-	if f.opts.JointFabric != nil { // jcm.go
-		f.steps = append(f.steps, step{10, 2, StepJointFabric, f.jointFabricTrustVerification})
+	if f.opts.JointFabric != nil {
+		f.steps = append(f.steps, step{number: 10, sub: 2, name: StepJointFabric, run: f.jointFabricTrustVerification})
 	}
+	f.steps = append(
+		f.steps,
+		step{number: 11, sub: 1, name: "OperationalCredentials.Certificates", run: f.certificates},
+		step{number: 15, sub: 1, name: "AccessControl", run: f.configureAccessControlLists},
+	)
 	if f.ble || f.opts.WiFiNetwork != nil || f.opts.ThreadNetwork != nil {
-		f.steps = append(f.steps, step{16, 1, "NetworkCommissioning.Validate", f.validateNetwork})
+		f.steps = append(f.steps, step{number: 16, sub: 1, name: "NetworkCommissioning.Validate", run: f.validateNetwork})
 		if f.opts.WiFiNetwork != nil {
-			f.steps = append(f.steps, step{16, 2, "NetworkCommissioning.Wifi", f.configureNetworkWifi})
-			f.reArmBefore[[2]int{16, 2}] = true
+			f.steps = append(f.steps, step{number: 16, sub: 2, name: "NetworkCommissioning.Wifi", reArm: true, run: f.configureNetworkWifi})
 		}
 		if f.opts.ThreadNetwork != nil {
-			f.steps = append(f.steps, step{16, 3, "NetworkCommissioning.Thread", f.configureNetworkThread})
-			f.reArmBefore[[2]int{16, 3}] = true
+			f.steps = append(f.steps, step{number: 16, sub: 3, name: "NetworkCommissioning.Thread", reArm: true, run: f.configureNetworkThread})
 		}
 	} else {
 		f.log.Info("matter.controller.commissioning.skipping_network_commissioning", slog.String("reason", "the device is already on IP network (udp)"))
 	}
-	f.steps = append(f.steps, []step{
-		{18, 1, "Reconnect", f.reconnectWithDevice},
-		{20, 1, "GeneralCommissioning.Complete", f.completeCommissioning},
-		{98, 1, "OperationalCredentials.UpdateFabricLabel", f.updateFabricLabel},
-	}...)
+	f.steps = append(
+		f.steps,
+		step{number: 18, sub: 1, name: "Reconnect", run: f.reconnectWithDevice},
+		step{number: 20, sub: 1, name: "GeneralCommissioning.Complete", run: f.completeCommissioning},
+		step{number: 98, sub: 1, name: "OperationalCredentials.UpdateFabricLabel", run: f.updateFabricLabel},
+	)
 }
 
-// sortSteps is #sortSteps (:658-663).
-func (f *flow) sortSteps() {
-	slices.SortStableFunc(f.steps, func(a, b step) int {
-		if a.number != b.number {
-			return a.number - b.number
-		}
-		return a.sub - b.sub
-	})
-}
-
-func (f *flow) now() time.Time { return f.c.ctx.Clock.Now() }
+func (f *flow) now() time.Time { return f.c.cfg.Clock.Now() }
 
 // execute is executeCommissioning. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:406-495 at
 // effbe2151: each step in order, the caller's cancel checked at its entry
 // before the re-arm (:413); a step with reArmFailsafe re-arms first
-// (:414-421); Stop ends the loop as soon as the result is recorded
-// (:425-427), before the bookkeeping; after a successful step with a
-// failsafe armed, a total past the device's maximum cumulative failsafe is
-// a CommissioningTimeoutError (:429-440) and less than half the default
-// failsafe left re-arms (:447-455). A recoverable error is logged and the
+// (:414-421); Stop ends the loop (:425-427) before the bookkeeping; after
+// a successful step with a failsafe armed, a total past the device's
+// maximum cumulative failsafe is a CommissioningTimeoutError (:429-440) and
+// less than half the default failsafe left re-arms (:447-455). A recoverable error is logged and the
 // loop continues — unless the caller canceled (:458-466). Every other
 // failure ends the fail-safe (expireFailsafe, :477); then a cancel —
 // one before the failure or one that came during the cleanup — is what
@@ -315,7 +311,6 @@ func (f *flow) now() time.Time { return f.c.ctx.Clock.Now() }
 // until CommissioningComplete is started (committed), and from there no
 // longer (requestContext).
 func (f *flow) execute(ctx context.Context) error {
-	f.sortSteps()
 	// The BLE re-arm timer ends with the flow (close, :2256-2259).
 	defer f.stopArmInterval()
 	rearmedAfterPrevious := false
@@ -334,10 +329,10 @@ func (f *flow) execute(ctx context.Context) error {
 		if f.canceled(ctx) {
 			err = cancelError(ctx)
 		}
-		// A step with reArmFailsafe re-arms first, unless the previous
+		// A step with reArm re-arms first, unless the previous
 		// step's bookkeeping just did or the BLE re-arm timer runs
 		// (:414-421).
-		if err == nil && f.reArmBefore[[2]int{s.number, s.sub}] && !rearmedAfterPrevious && !f.armIntervalRunning() {
+		if err == nil && s.reArm && !rearmedAfterPrevious && !f.armIntervalRunning() {
 			f.log.DebugContext(sctx, "matter.controller.commissioning.rearm_before_step", slog.String("name", s.name))
 			_, err = f.reArmFailsafeBetweenSteps(f.requestContext(sctx))
 		}
@@ -347,7 +342,6 @@ func (f *flow) execute(ctx context.Context) error {
 			res, err = s.run(f.requestContext(sctx))
 		}
 		if err == nil {
-			f.results[[2]int{s.number, s.sub}] = res
 			if res == stepStop {
 				f.endStep(sctx, &sp, s, phaseOf(res), nil)
 				break
@@ -641,11 +635,18 @@ func (f *flow) readValues(ctx context.Context, paths ...im.ConcreteAttributePath
 	if err != nil {
 		return nil, nil, f.channelLoss(ia, err)
 	}
-	values, ok := make([]spec.Node, len(paths)), make([]bool, len(paths))
+	values, ok := valuesAt(report, paths)
+	return values, ok, nil
+}
+
+// valuesAt are the values of paths in report, in the order of paths; one the
+// report lacks is not ok.
+func valuesAt(report *interaction.Report, paths []im.ConcreteAttributePath) (values []spec.Node, ok []bool) {
+	values, ok = make([]spec.Node, len(paths)), make([]bool, len(paths))
 	for i, p := range paths {
 		values[i], ok[i] = report.Value(p.Endpoint, p.Cluster, p.Attribute)
 	}
-	return values, ok, nil
+	return values, ok
 }
 
 func rootAttr(cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
@@ -1076,7 +1077,7 @@ func (f *flow) boundAfterCancel(ctx context.Context, end context.CancelFunc) (st
 		mu.Lock()
 		defer mu.Unlock()
 		if !stopped {
-			timer = f.c.ctx.Clock.AfterFunc(f.expiryWait, end)
+			timer = f.c.cfg.Clock.AfterFunc(f.expiryWait, end)
 		}
 	})
 	return func() {
@@ -1280,7 +1281,7 @@ func (f *flow) configureAccessControlLists(context.Context) (stepResult, error) 
 // random returns n random bytes.
 func (f *flow) random(n int) ([]byte, error) {
 	b := make([]byte, n)
-	_, err := io.ReadFull(f.c.ctx.Rand, b)
+	_, err := io.ReadFull(f.c.cfg.Rand, b)
 	return b, err
 }
 
@@ -1330,7 +1331,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	var findings []attestation.Finding
 	var baseErr error
 	result, err := f.validateAttestation(ctx,
-		attestation.Context{Challenge: f.challenge, Store: f.c.ctx.Attestation, Clock: f.c.ctx.Clock},
+		attestation.Context{Challenge: f.challenge, Store: f.c.cfg.Attestation, Clock: f.c.cfg.Clock},
 		attestation.Data{
 			DAC: chain[0], PAI: chain[1], Elements: att.elements, Signature: att.signature, Nonce: nonce,
 			VendorID: f.data.vendorID, ProductID: f.data.productID,
@@ -1367,7 +1368,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		if why, withheld := attestedPairWithheld(result); withheld {
 			f.log.InfoContext(ctx, "matter.controller.commissioning.attested_identity_not_recorded", slog.String("reason", why))
 		} else if f.data.vendorID != nil && f.data.productID != nil {
-			f.attested = &[2]uint16{uint16(*f.data.vendorID), *f.data.productID}
+			f.attested = &attestedProduct{vendorID: *f.data.vendorID, productID: *f.data.productID}
 		}
 	}
 

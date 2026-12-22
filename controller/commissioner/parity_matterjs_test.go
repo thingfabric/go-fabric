@@ -57,7 +57,6 @@ func TestParityConstants(t *testing.T) {
 func TestParityStepTable(t *testing.T) {
 	t.Parallel()
 	f, _ := newTestFlow(t, func(imRequest) (uint8, []byte, bool) { return 0, nil, false })
-	f.sortSteps()
 	want := []string{
 		"0.1 GetInitialData",
 		"7.1 GeneralCommissioning.ArmFailsafe",

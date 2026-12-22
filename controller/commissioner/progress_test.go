@@ -32,12 +32,12 @@ func TestFlowProgress(t *testing.T) {
 	}
 	status := &interaction.StatusError{Status: contract.StatusFailure}
 	f.steps = []step{
-		{0, 1, "ok", func(context.Context) (stepResult, error) { return stepSuccess, nil }},
-		{8, 2, "skip", func(context.Context) (stepResult, error) { return stepSkipped, nil }},
-		{10, 2, "recoverable", func(context.Context) (stepResult, error) { return 0, newError(errRecoverable, "continue", nil) }},
-		{11, 1, "failure", func(context.Context) (stepResult, error) { return stepFailure, nil }},
-		{15, 1, "status", func(context.Context) (stepResult, error) { return 0, status }},
-		{20, 1, "never", func(context.Context) (stepResult, error) { return stepSuccess, nil }},
+		{number: 0, sub: 1, name: "ok", run: func(context.Context) (stepResult, error) { return stepSuccess, nil }},
+		{number: 8, sub: 2, name: "skip", run: func(context.Context) (stepResult, error) { return stepSkipped, nil }},
+		{number: 10, sub: 2, name: "recoverable", run: func(context.Context) (stepResult, error) { return 0, newError(errRecoverable, "continue", nil) }},
+		{number: 11, sub: 1, name: "failure", run: func(context.Context) (stepResult, error) { return stepFailure, nil }},
+		{number: 15, sub: 1, name: "status", run: func(context.Context) (stepResult, error) { return 0, status }},
+		{number: 20, sub: 1, name: "never", run: func(context.Context) (stepResult, error) { return stepSuccess, nil }},
 	}
 	err := f.execute(context.Background())
 	want := []string{
@@ -57,7 +57,7 @@ func TestFlowProgress(t *testing.T) {
 	f, _ = newTestFlow(t, dev.handle)
 	got = nil
 	f.opts.Progress = func(_ context.Context, s Step) { got = append(got, fmt.Sprintf("%d.%d %s", s.Number, s.Sub, s.Phase)) }
-	f.steps = []step{{18, 1, "Reconnect", func(context.Context) (stepResult, error) { return stepStop, nil }}}
+	f.steps = []step{{number: 18, sub: 1, name: "Reconnect", run: func(context.Context) (stepResult, error) { return stepStop, nil }}}
 	if err := f.execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
