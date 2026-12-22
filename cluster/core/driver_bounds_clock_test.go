@@ -74,10 +74,12 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 	}
 	for name, begin := range map[string]func(t *testing.T, clk *clocktest.Fake, r stuckRadio) (call func()){
 		"Wi-Fi scan": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			w := wifi(t, clk, r)
 			return func() { invoke(t, w, netcommdef.CmdScanNetworks, netcommdef.ScanNetworksRequest{}) }
 		},
 		"Wi-Fi connect": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			w := wifi(t, clk, r)
 			invoke(t, w, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")})
 			return func() {
@@ -85,13 +87,16 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 			}
 		},
 		"Wi-Fi rejoin": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			w := wifi(t, clk, r)
 			return func() { w.joinCommitted(t.Context(), wifiNetwork{ssid: []byte("home")}) }
 		},
 		"Wi-Fi disconnect": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			return wifi(t, clk, r).disconnect
 		},
 		"Thread connect": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			n, err := NewThreadNetworkCommissioning(t.Context(), ThreadNetworkCommissioningConfig{
 				BorderRouter: stuckBorderRouter{&simBorderRouter{enabled: true}, r}, ConnectMaxTimeSeconds: 5, Clock: clk,
 			})
@@ -105,6 +110,7 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 			}
 		},
 		"approval": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			h := newCCHarness(t, func(c *CommissionerControlConfig) {
 				c.Clock, c.ApprovalTimeout = clk, 5*time.Second
 				c.Approver = approverFunc(func(ctx context.Context, _ CommissioningApprovalRequest) (bool, error) {
@@ -123,6 +129,7 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 			}
 		},
 		"commissioning": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
+			t.Helper()
 			h := newCCHarness(t, func(c *CommissionerControlConfig) {
 				c.Clock = clk
 				c.Commissioner = reverseCommissionerFunc(func(ctx context.Context, _ ReverseCommissioning) error {
