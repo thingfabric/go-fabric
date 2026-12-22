@@ -82,7 +82,7 @@ func TestRuns(t *testing.T) {
 		{"ten words", "so one two three four five six seven eight nine ten", []int{10}},
 		{"one longer stretch", sentence, []int{11}},
 		{"two stretches", sentence + " and " + other, []int{11, 10}},
-		{"parted by a citation", "one two three four five six (X.ts:12) seven eight nine ten eleven", []int{11}},
+		{"parted by a citation", "one two three four five six (X." + "ts:12) seven eight nine ten eleven", []int{11}},
 		{"parted by numbers", "one two three 1 four five six 2 seven eight nine 3 ten eleven", []int{11}},
 	} {
 		var got []int

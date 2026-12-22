@@ -52,10 +52,10 @@ func goLiterals(src []byte) []Block {
 	after := token.ILLEGAL
 	for {
 		pos, tok, lit := sc.Scan()
-		switch {
-		case tok == token.EOF:
+		switch tok {
+		case token.EOF:
 			return out
-		case tok == token.STRING:
+		case token.STRING:
 			text, err := strconv.Unquote(lit)
 			if err != nil {
 				text = lit

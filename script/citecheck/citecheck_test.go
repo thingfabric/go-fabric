@@ -1259,8 +1259,10 @@ func TestCitecheckChipTree(t *testing.T) {
 // 303 / 92 with the provenance unit: the unit test ports of im and store
 // cite the lines of TestCommandInteraction, TestReadInteraction,
 // TestWriteInteraction and TestFabricTable at the harness commit.
+// 293 / 92: the camera simulation's session descriptions cite the RFCs, no
+// file outside connectedhomeip.
 const (
-	citecheckChipHardRatchet  = 303
+	citecheckChipHardRatchet  = 293
 	citecheckChipDriftRatchet = 92
 )
 

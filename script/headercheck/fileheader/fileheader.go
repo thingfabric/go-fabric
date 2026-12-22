@@ -40,9 +40,9 @@ const (
 )
 
 // FromMatterJSAndCHIP opens a file generated from the matter.js model extract
-// that also has portions of connectedhomeip files with these notices.
-func FromMatterJSAndCHIP(notices ...string) string {
-	return strings.TrimSuffix(FromMatterJS, ".\n") + "; from connectedhomeip, Copyright " + strings.Join(notices, ", Copyright ") + ", Apache-2.0.\n"
+// that also has portions of a connectedhomeip file with this notice.
+func FromMatterJSAndCHIP(notice string) string {
+	return strings.TrimSuffix(FromMatterJS, ".\n") + "; from connectedhomeip, Copyright " + notice + ", Apache-2.0.\n"
 }
 
 // Source is a project a file can have portions of.

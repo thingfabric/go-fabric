@@ -54,9 +54,6 @@ type portDecl struct {
 	name    string   // the interface and the Declare field
 	doc     []string // the interface's doc (the field's names it)
 	methods []string // the interface's method lines
-	// chip is the copyright notice of the connectedhomeip file whose method
-	// set this is, "" for one of the module's own; the doc names the file.
-	chip string
 	// field is the Declare field when it is not named as the interface;
 	// fieldDoc, when set, replaces the field's standard doc line.
 	field    string
@@ -123,6 +120,9 @@ func (p portDecl) fieldName() string {
 // portSet is a cluster's host ports, with the types they need beyond the
 // generated ones.
 type portSet struct {
+	// chip is the copyright notice of the connectedhomeip file the method
+	// sets are from, "" for sets of the module's own; a port's doc names it.
+	chip  string
 	ports []portDecl
 	types []string
 	// imports are the packages the ports name beyond the generated ones

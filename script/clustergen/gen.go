@@ -35,19 +35,13 @@ const marker = `
 
 `
 
-// serverHeader is header with the further notices the declared ports name
-// ([portDecl].chip).
-func serverHeader(declared []portDecl) string {
-	var notices []string
-	for i := range declared {
-		if n := declared[i].chip; n != "" && !slices.Contains(notices, n) {
-			notices = append(notices, n)
-		}
-	}
-	if len(notices) == 0 {
+// serverHeader is header with the further notice the declared ports have
+// ([portSet].chip).
+func serverHeader(chip string) string {
+	if chip == "" {
 		return header
 	}
-	return fileheader.FromMatterJSAndCHIP(notices...) + marker
+	return fileheader.FromMatterJSAndCHIP(chip) + marker
 }
 
 // output is one generated cluster package.

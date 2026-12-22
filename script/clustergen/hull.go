@@ -169,7 +169,7 @@ func (g *generator) server() ([]byte, error) {
 		return g.stateOnly(fields, omitted)
 	}
 	w := &writer{}
-	w.WriteString(serverHeader(ports[c.Name].ports))
+	w.WriteString(serverHeader(ports[c.Name].chip))
 	w.p("package %s", g.pkg)
 	w.p("")
 	w.p("import (")

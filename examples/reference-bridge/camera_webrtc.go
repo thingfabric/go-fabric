@@ -462,8 +462,9 @@ func camSDP(local camLocal, groups [][]string, media []camMedia) string {
 // actpass (RFC 8842 §5.2).
 func camOfferSDP(local camLocal) string {
 	section := func(kind, direction, format, codec, parameters string) camMedia {
-		attrs := []string{"rtpmap:" + format + " " + codec, "fmtp:" + format + " " + parameters, direction, "mid:" + kind}
-		return camMedia{kind: kind, proto: "UDP/TLS/RTP/SAVPF", format: format, attrs: append(append(attrs, local.transport("actpass")...), "rtcp-mux")}
+		return camMedia{kind: kind, proto: "UDP/TLS/RTP/SAVPF", format: format, attrs: slices.Concat(
+			[]string{"rtpmap:" + format + " " + codec, "fmtp:" + format + " " + parameters, direction, "mid:" + kind},
+			local.transport("actpass"), []string{"rtcp-mux"})}
 	}
 	return camSDP(local, [][]string{{"audio", "video"}}, []camMedia{
 		section("audio", "sendrecv", "111", "opus/48000/2", "useinbandfec=1"),

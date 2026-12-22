@@ -388,10 +388,11 @@ func (t *Tree) unnamed(sentence string, have Sources) string {
 	_, classified := t.statedIn(sentence)
 	where := sentence
 	if at := firstStatement(sentence); at >= 0 {
-		where = ""
+		var joined []string
 		for _, m := range further.FindAllStringSubmatch(sentence[at:], -1) {
-			where += " " + m[1]
+			joined = append(joined, m[1])
 		}
+		where = strings.Join(joined, " ")
 	}
 	for s, re := range mentions {
 		src := Source(s) //nolint:gosec // G115: an index of the array of sources
@@ -419,7 +420,7 @@ func firstStatement(sentence string) int {
 		if !containsAny(lower, sourceHints[s]) {
 			continue
 		}
-		if m := re.FindStringIndex(sentence); m != nil && (first < 0 || m[0] < first) {
+		if m := re.FindStringIndex(sentence); len(m) > 0 && (first < 0 || m[0] < first) {
 			first = m[0]
 		}
 	}

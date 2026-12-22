@@ -69,7 +69,7 @@ var cameraPorts = map[string]portSet{
 			"PlayChimeSound(ctx context.Context, chimeID uint8) error",
 		},
 	}}},
-	"CameraAvSettingsUserLevelManagement": {ports: []portDecl{{
+	"CameraAvSettingsUserLevelManagement": {chip: "2025 Project CHIP Authors", ports: []portDecl{{
 		name: "MechanicalPTZ",
 		doc: []string{
 			"MechanicalPTZ moves the camera (MPAN, MTILT, MZOOM) to a target",
@@ -83,7 +83,6 @@ var cameraPorts = map[string]portSet{
 			"CameraAvSettingsUserLevelManagementCluster.h:84-163, shared by",
 			"[MechanicalPresets] and [DigitalPTZ].",
 		},
-		chip: "2025 Project CHIP Authors",
 		methods: []string{
 			"MptzSetPosition(ctx context.Context, target MPTZStruct) error",
 			"MptzRelativeMove(ctx context.Context, target MPTZStruct) error",
@@ -118,6 +117,7 @@ var cameraPorts = map[string]portSet{
 		},
 	}}},
 	"CameraAvStreamManagement": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "VideoStreamPort",
 			doc: []string{
@@ -136,7 +136,6 @@ var cameraPorts = map[string]portSet{
 				"CameraAVStreamManagementCluster.h:179-322, that of the audio and",
 				"snapshot ports and [StreamAllocationAction] too.",
 			},
-			chip: "2025 Project CHIP Authors",
 			methods: []string{
 				"VideoStreamAllocate(ctx context.Context, args VideoStreamStruct) (videoStreamID uint16, err error)",
 				"VideoStreamAllocated(ctx context.Context, stream VideoStreamStruct, action StreamAllocationAction)",
@@ -232,6 +231,7 @@ var cameraPorts = map[string]portSet{
 	}}},
 	// Brief 26-A3: the camera's two transports.
 	"WebRtcTransportProvider": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "ProviderPort",
 			doc: []string{
@@ -264,7 +264,6 @@ var cameraPorts = map[string]portSet{
 				"AvStream's reference counts). An error answers its status, FAILURE",
 				"without one; EndSession's ends the session too.",
 			},
-			chip: "2025 Project CHIP Authors",
 			methods: []string{
 				"SolicitOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, deferredOffer bool, err error)",
 				"ProvideOffer(ctx context.Context, args OfferArgs) (session WebRTCSessionStruct, err error)",
@@ -371,6 +370,7 @@ var cameraPorts = map[string]portSet{
 		},
 	},
 	"PushAvStreamTransport": {
+		chip: "2025 Project CHIP Authors",
 		ports: []portDecl{{
 			name: "PushTransportPort",
 			doc: []string{
@@ -410,7 +410,6 @@ var cameraPorts = map[string]portSet{
 				"ValidateBandwidthLimit(ctx context.Context, usage StreamUsageEnum, videoStreamID, audioStreamID *uint16) error",
 				"CMAFSessionNumber(ctx context.Context, connectionID uint16) (sessionNumber uint64, ok bool)",
 			},
-			chip: "2025 Project CHIP Authors",
 		}, {
 			name: "TLSEndpoints",
 			doc: []string{
