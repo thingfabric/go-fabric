@@ -175,3 +175,26 @@ func TestMulticastModelGroupSend(t *testing.T) {
 		t.Errorf("a closed socket put %d datagrams on the network", n.Sent()-sent)
 	}
 }
+
+// TestMembershipWatchersInOrder: the watchers of the group memberships run in
+// the order they were added, and one that panics does not stop the others.
+func TestMembershipWatchersInOrder(t *testing.T) {
+	t.Parallel()
+	n := newNetwork(clock.System{}, NetOptions{})
+	var got []int
+	for i := range 12 {
+		n.WatchMemberships(func(MembershipChange) {
+			got = append(got, i)
+			if i == 3 {
+				panic("a watcher's own")
+			}
+		})
+	}
+	func() {
+		defer func() { _ = recover() }()
+		n.reportMembership(MembershipChange{Host: &net.UDPAddr{}, Group: net.ParseIP("ff05::fa"), Join: true})
+	}()
+	if !slices.IsSorted(got) || len(got) != 12 {
+		t.Errorf("watchers ran in the order %v", got)
+	}
+}

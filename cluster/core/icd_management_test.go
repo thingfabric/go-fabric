@@ -535,3 +535,28 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 		t.Fatalf("registrations after the refused update = %+v, want the Ephemeral entry unchanged", got)
 	}
 }
+
+// TestICDModeObserversInOrder: the mode observers run in the order they were
+// added, outside the server's lock, and one that panics does not keep an
+// event from the others.
+func TestICDModeObserversInOrder(t *testing.T) {
+	t.Parallel()
+	s := newICDServer(t, core.ICDManagementConfig{IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: clocktest.New(icdEpoch)})
+	if err := s.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	for i := range 12 {
+		s.OnModeEvent(func(ctx context.Context, _ core.ICDModeEvent) {
+			got = append(got, i)
+			_, _ = s.MatterRead(ctx, icddef.AttrIdleModeDuration) // takes the server's lock
+			if i == 3 {
+				panic("an observer's own")
+			}
+		})
+	}
+	s.EnterIdleMode()
+	if !slices.IsSorted(got) || len(got) != 12 {
+		t.Errorf("observers ran in the order %v", got)
+	}
+}
