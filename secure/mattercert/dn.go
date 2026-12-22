@@ -85,6 +85,14 @@ func (t DNTag) matter() (matterRDN, bool) {
 	return matterRDNs[i], true
 }
 
+// fits refuses an id the attribute has no room for.
+func (m matterRDN) fits(id uint64) error {
+	if id>>(m.bits-1)>>1 != 0 {
+		return fmt.Errorf("%w: DN attribute %d: value %d exceeds %d bits", ErrMalformed, m.tag, id, m.bits)
+	}
+	return nil
+}
+
 // standard reports a tag of a standard X.520 attribute.
 func (t DNTag) standard() bool {
 	return t >= dnStandardFirst && t <= dnStandardLast || t >= dnPrintableFirst && t <= dnPrintableLast
@@ -185,15 +193,14 @@ func decodeDN(d *tlv.Decoder) (DistinguishedName, error) {
 func encodeDN(e *tlv.Encoder, tag uint8, dn DistinguishedName) error {
 	e.StartList(tlv.ContextTag(tag))
 	for _, a := range dn {
-		m, matter := a.Tag.matter()
-		switch {
-		case matter && a.ID>>(m.bits-1)>>1 != 0:
-			return fmt.Errorf("%w: DN attribute %d: value %d exceeds %d bits", ErrMalformed, a.Tag, a.ID, m.bits)
-		case matter:
+		if m, ok := a.Tag.matter(); ok {
+			if err := m.fits(a.ID); err != nil {
+				return err
+			}
 			e.PutUint(tlv.ContextTag(uint8(a.Tag)), a.ID)
-		case a.Tag.standard():
+		} else if a.Tag.standard() {
 			e.PutUTF8(tlv.ContextTag(uint8(a.Tag)), a.Text)
-		default:
+		} else {
 			return fmt.Errorf("%w: unknown DN tag %d", ErrMalformed, a.Tag)
 		}
 	}
@@ -206,6 +213,9 @@ func dnToDER(dn DistinguishedName) (asn1.RawValue, error) {
 	for _, a := range dn {
 		var attr rdnAttribute
 		if m, ok := a.Tag.matter(); ok {
+			if err := m.fits(a.ID); err != nil {
+				return asn1.RawValue{}, err
+			}
 			attr = rdnAttribute{m.oid, asn1.RawValue{Tag: asn1.TagUTF8String, Bytes: fmt.Appendf(nil, "%0*X", m.bits/4, a.ID)}}
 		} else if oid, asn1Tag, ok := standardDNAttribute(a.Tag); ok {
 			attr = rdnAttribute{oid, asn1.RawValue{Tag: asn1Tag, Bytes: []byte(a.Text)}}
