@@ -136,9 +136,11 @@
 //     SetSubscriptionPersistence (false) switches recording and
 //     re-establishment off altogether — matter.js's `persistenceEnabled`;
 //     on by default.
-//   - AttachPaseHandlerProvider — optional on purpose: it accepts PASE,
-//     so a host attaches it while a commissioning window is open and
-//     detaches it when the window closes; node does so. Without one the
+//   - AttachPaseHandlerProvider — optional on purpose: a standing PASE
+//     acceptor, for a bridge whose commissioning window has no
+//     [PaseAcceptorSource]. The host attaches it while a window is open and
+//     detaches it when the window closes; a window with a source, as
+//     node's, does both itself. Without an acceptor the
 //     noop returns ErrPaseHandlerMissing for all three PASE opcodes, so
 //     no commissioning begins.
 //
