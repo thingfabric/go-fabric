@@ -321,7 +321,7 @@ client/discovery/solicitor_test.go	896ba8162505	ported test	matter.js	packages/g
 client/discovery/status.go	6bce9687656e	parallel structure	matter.js	packages/general/src/net/dns-sd/IpServiceStatus.ts	whole	-
 client/discovery/status_w2b5_test.go	a6f307953a17	mirrors behaviour	matter.js	packages/general/src/net/dns-sd/IpServiceStatus.ts	whole	-
 client/discovery/txt_data.go	e8439b845f6e	parallel structure	matter.js	packages/protocol/src/common/Scanner.ts	whole	-
-client/discovery/watch.go	bd791c617ebb	parallel structure	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	whole	-
+client/discovery/watch.go	59cd1ce3d624	own	-	-	whole	-
 client/discovery/window_change_parity_matterjs_test.go	00b0b792e331	ported test	matter.js	packages/protocol/test/mdns/CommissionableMdnsScannerWindowChangeTest.ts	passages	-
 client/exchange/bdx.go	1e9c6e78693e	own	-	-	whole	-
 client/exchange/channel.go	d6ee13dcd0e2	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	whole	-
@@ -420,6 +420,7 @@ clock/context.go	eeff59faf5ac	own	-	-	whole	-
 clock/context_test.go	dcd2dcbe7195	own	-	-	whole	-
 clock/mattertime.go	3f43f28cbc04	own	-	-	whole	-
 clock/monotonic.go	6e4e1aae5485	mirrors behaviour	matter.js	packages/general/src/time/Time.ts	whole	-
+clock/retry.go	31ae0df1ab55	mirrors behaviour	matter.js	packages/general/src/net/RetrySchedule.ts	whole	-
 clock/sleep_ratchet_test.go	2f11086063f0	own	-	-	whole	-
 cluster/alarm/held.go	592843f7fad0	own	-	-	whole	-
 cluster/alarm/smokecoalarm_server.go	b13f8d6e1865	mirrors behaviour	matter.js	packages/model/src/standard/resources/smoke-co-alarm-cluster.resource.ts	whole	-
@@ -524,7 +525,7 @@ cluster/core/configuration_version_parity_matterjs_test.go	8411cdc19009	ported t
 cluster/core/definitions.go	f569727b822a	own	-	-	whole	-
 cluster/core/descriptor.go	e54daae34df2	mirrors behaviour	matter.js	packages/node/src/behaviors/descriptor/DescriptorServer.ts	whole	-
 cluster/core/descriptor_parity_test.go	04448530a630	ported test	matter.js	packages/node/test/behaviors/descriptor/DescriptorServerTest.ts	passages	-
-cluster/core/diagnostic_logs.go	53c0a6cfa33e	parallel structure	connectedhomeip	src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp	whole	-
+cluster/core/diagnostic_logs.go	136e17fba4ea	parallel structure	connectedhomeip	src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp	whole	-
 cluster/core/doc.go	3491869250e0	own	-	-	whole	-
 cluster/core/ecosystem_information.go	d872afea80d2	mirrors behaviour	connectedhomeip	src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp	whole	-
 cluster/core/ethernet_network_diagnostics.go	b6ef97093aef	mirrors behaviour	connectedhomeip	src/app/clusters/ethernet-network-diagnostics-server/EthernetDiagnosticsCluster.cpp	whole	-
@@ -627,7 +628,7 @@ cluster/core/test_event_triggers.go	b2dc4823076a	mirrors behaviour	connectedhome
 cluster/core/time_format_localization.go	01a6f991fa1b	mirrors behaviour	matter.js	packages/node/src/behaviors/time-format-localization/TimeFormatLocalizationServer.ts	whole	-
 cluster/core/time_synchronization.go	95e80a1ea107	mirrors behaviour	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	whole	-
 cluster/core/time_synchronization_client.go	8734435098e2	mirrors behaviour	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	whole	-
-cluster/core/time_synchronization_features.go	34542d3b49b8	parallel structure	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	whole	-
+cluster/core/time_synchronization_features.go	05fdc829229a	mirrors behaviour	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	whole	-
 cluster/core/time_synchronization_test.go	1589a078e3e4	own	-	-	whole	-
 cluster/core/unit_localization.go	ff7ac3dcd289	mirrors behaviour	matter.js	packages/node/src/behaviors/unit-localization/UnitLocalizationServer.ts	whole	-
 cluster/core/user_label.go	a7c4b7743ac6	mirrors behaviour	matter.js	packages/node/src/behaviors/user-label/UserLabelServer.ts	whole	-
@@ -926,7 +927,7 @@ cluster/switch/server_test.go	eda34fe40834	mirrors behaviour	-	-	whole	-
 cluster/switch/sources.go	24f0a6cc4f8c	own	-	-	whole	-
 cluster/switch/typed.go	ad23977a7ad5	own	-	-	whole	-
 cluster/thermo/ahead.go	495f34c11837	own	-	-	whole	-
-cluster/thermo/atomic.go	9c291f83f55e	parallel structure	matter.js	packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts	whole	-
+cluster/thermo/atomic.go	7d9629415489	parallel structure	matter.js	packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts	whole	-
 cluster/thermo/atomic_rollback_parity_matterjs_test.go	e5199c5b7f24	ported test	matter.js	packages/node/test/behaviors/thermostat/AtomicWriteHandlerTest.ts	passages	-
 cluster/thermo/events.go	3d8a39c00908	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/events_rules_test.go	96e9ad9276eb	mirrors behaviour	matter.js	packages/node/test/behaviors/thermostat/ThermostatEventsTest.ts	passages	-
@@ -943,7 +944,7 @@ cluster/thermo/schedule_helpers_parity_matterjs_test.go	8bb51acc2df5	ported test
 cluster/thermo/schedules.go	8832afee3b76	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/schedules_rules_test.go	1bf2419e0e3d	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	passages	-
 cluster/thermo/schedules_write.go	1bb72e029fbe	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
-cluster/thermo/setpoints.go	22d23a342cab	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
+cluster/thermo/setpoints.go	4e41faac7a5f	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/suggestions.go	67a322aa27af	parallel structure	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	whole	-
 cluster/thermo/suggestions_rules_test.go	b1441949c2c2	mirrors behaviour	matter.js	packages/node/src/behaviors/thermostat/ThermostatServer.ts	passages	-
 cluster/thermo/suggestions_tc_tstat_4_3_test.go	f34dbf346759	ported test	connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatSuggestionsAndHold.cpp	passages	-
@@ -1304,7 +1305,7 @@ controller/softwareupdate/images_checksum_test.go	a17b792c1440	own	-	-	whole	-
 controller/softwareupdate/modeset_test.go	60e24b39a7c4	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts	whole	-
 controller/softwareupdate/race_on_test.go	3f3b2ccafdc5	own	-	-	whole	-
 controller/softwareupdate/seam.go	1ade80b2767e	own	-	-	whole	-
-controller/softwareupdate/types.go	dd3acd19bd15	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
+controller/softwareupdate/types.go	65fe5a5d1c41	parallel structure	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/tcp.go	fcad4e79448f	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	whole	-
 controller/tcp_replaced_conn_test.go	88df5f35c2ef	own	-	-	whole	-
 controller/topology/build.go	ad56d03730af	parallel structure	matterjs-server	packages/ws-controller/src/controller/NetworkTopologyService.ts	whole	-
