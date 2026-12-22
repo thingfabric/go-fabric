@@ -24,12 +24,54 @@ import (
 // ConnectionStateFor exposes the connection-state decision to the tests.
 var ConnectionStateFor = connectionStateFor
 
-// ObserveRequests sets the test seam that sees every subscription request
-// the node hands to its interaction — the first one and each refreshed one.
-func ObserveRequests(n *Node, f func(interaction.SubscribeRequest)) {
+// testRequests stands in for a node's requests: what a case does not set
+// goes to the peer.
+type testRequests struct {
+	peerRequests
+	observe   func(interaction.SubscribeRequest)
+	intercept func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
+	remove    func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
+}
+
+func (q testRequests) subscribe(ctx context.Context, ia *interaction.Interaction, r SubscribeRequest) (*Subscription, error) {
+	if q.observe != nil {
+		refresh := r.RefreshRequest
+		r.RefreshRequest = func(x SubscribeRequest) SubscribeRequest {
+			x = refresh(x)
+			q.observe(x)
+			return x
+		}
+		q.observe(r)
+	}
+	if q.intercept != nil {
+		return q.intercept(r, func() (*Subscription, error) { return q.peerRequests.subscribe(ctx, ia, r) })
+	}
+	return q.peerRequests.subscribe(ctx, ia, r)
+}
+
+func (q testRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) (Result, error) {
+	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
+		return q.peerRequests.removeFabric(ctx, n, fabricIndex)
+	}
+	if q.remove != nil {
+		return q.remove(fabricIndex, invoke)
+	}
+	return invoke(fabricIndex)
+}
+
+// setRequests changes what stands in for n's requests.
+func setRequests(n *Node, set func(q *testRequests)) {
 	n.mu.Lock()
-	n.requestObserver = f
-	n.mu.Unlock()
+	defer n.mu.Unlock()
+	q, _ := n.requests.(testRequests)
+	set(&q)
+	n.requests = q
+}
+
+// ObserveRequests shows f every subscription request the node makes — the
+// first one and each refreshed one.
+func ObserveRequests(n *Node, f func(interaction.SubscribeRequest)) {
+	setRequests(n, func(q *testRequests) { q.observe = f })
 }
 
 // SaveRecord stores rec as node id's commissioning record.
@@ -159,30 +201,26 @@ func SetNewlyCommissioned(n *Node) {
 	n.mu.Unlock()
 }
 
-// PatchRemoveFabric makes r's decommissions call fn in place of their
+// PatchRemoveFabric makes the decommissions of r's nodes call fn in place of their
 // RemoveFabric invoke — matter.js patchRemoveFabric
 // (DecommissionTest.ts:48-58 at effbe2151), which replaces the peer's
 // OperationalCredentialsClient.removeFabric. fn gets the fabric index the
 // decommission removes and the invoke it replaces, which it may call with
 // any index. The returned restore removes the patch.
 func PatchRemoveFabric(r *Registry, fn func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)) (restore func()) {
-	r.mu.Lock()
-	r.removeFabric = fn
-	r.mu.Unlock()
-	return func() {
-		r.mu.Lock()
-		r.removeFabric = nil
-		r.mu.Unlock()
+	patch := func(fn func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error)) {
+		for _, n := range r.Nodes() {
+			setRequests(n, func(q *testRequests) { q.remove = fn })
+		}
 	}
+	patch(fn)
+	return func() { patch(nil) }
 }
 
-// SetReactionGate sets the test seam every reaction of r to a
-// BasicInformation event calls, with the node and the event id, before it
-// runs.
-func SetReactionGate(r *Registry, gate func(n *Node, event datatype.EventID)) {
-	r.mu.Lock()
-	r.reactionGate = gate
-	r.mu.Unlock()
+// LateReaction is r's reaction to the event n is just telling its observers
+// of, for the case to run whenever it likes — nil when there is none.
+func LateReaction(r *Registry, n *Node, e RecordedEvent) func() {
+	return r.reactionTo(n, e.Path.Event, e.Decoded, n.deliveryLive.Load())
 }
 
 // NoteLeaveOnLatch arms a decommission's leave latch for fabricIndex on n,
@@ -253,19 +291,28 @@ type NodeConfig struct {
 	// [RegistryConfig].MaxImageBytesPerNode sets it for a registry's.
 	MaxImageBytes int
 
+	// observe registers observers before the node reads its store, so a
+	// case sees the events of the load (ClientStructure.ts:183-232).
 	observe func(*Node)
 }
 
 // NewNode builds the node c describes without a registry: no owner and no
 // ICD client.
 func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
-	return newNode(ctx, nodeSpec{
+	n := unloadedNode(ctx, nodeSpec{
 		Config: Config{FlushInterval: c.FlushInterval, EventHistory: c.EventHistory, Logger: c.Logger, Clock: c.Clock, Rand: c.Rand},
 		ID:     c.ID, Peer: c.Peer, Interaction: c.Interaction, Store: c.Store,
 		AutoSubscribe: c.AutoSubscribe, DefaultSubscription: c.DefaultSubscription,
 		NewlyCommissioned: c.NewlyCommissioned, NoInitialRead: c.NoInitialRead,
-		observe: c.observe, maxImageBytes: c.MaxImageBytes,
+		maxImageBytes: c.MaxImageBytes,
 	})
+	if c.observe != nil {
+		c.observe(n)
+	}
+	if err := n.load(ctx); err != nil {
+		return nil, err
+	}
+	return n, nil
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the
@@ -280,12 +327,16 @@ func ApplyAsked(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID,
 	n.apply(askedFor(ep, cluster), &b.r, true)
 }
 
-// OnRegisterChecked sets the test seam Register calls once its checks
-// outside the ICD client's lock passed, before it starts the operation.
-func OnRegisterChecked(c *ICDClient, fn func()) {
-	c.mu.Lock()
-	c.registerChecked = fn
-	c.mu.Unlock()
+// RegisterChecked is [ICDClient.Register], with checked run between its
+// checks of the node and the start of its operation.
+func RegisterChecked(ctx context.Context, c *ICDClient, opts ICDRegisterOptions, checked func()) error {
+	return c.register(ctx, opts, func() error {
+		if err := c.registerPreconditions(); err != nil {
+			return err
+		}
+		checked()
+		return nil
+	})
 }
 
 // DefaultSubscriptionLatched reports whether the default subscription's

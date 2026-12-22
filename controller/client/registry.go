@@ -129,13 +129,6 @@ type Registry struct {
 	// RegistryReactions): the group the clock carries, nil outside a
 	// fabrictest site.
 	inflight *inflight.Group
-	// reactionGate is a test seam, under mu, nil in production: a
-	// reaction to a BasicInformation event (goReaction) calls it with the
-	// node and the event id before it runs, so a test can hold the
-	// reaction past the moment the node's subscription became
-	// established (issue #628).
-	reactionGate func(n *Node, event datatype.EventID)
-
 	// mu guards the registry's table: closed, held, creating, joined,
 	// nextID, timer, working and idle (held.go). Where matter.js queues its
 	// work on Peers.#mutex (Peers.ts:102), the entries of the table keep
@@ -153,11 +146,6 @@ type Registry struct {
 	idle    chan struct{}
 	timer   clock.Timer
 	closed  bool
-	// removeFabric, when set, stands between a decommission and its
-	// RemoveFabric invoke: the test seam of matter.js's patchRemoveFabric
-	// (DecommissionTest.ts:48-58 at effbe2151), set only by
-	// export_test.go's PatchRemoveFabric. Nil invokes directly.
-	removeFabric func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
 
 	// icdMu guards icdTables, the ICD state of our fabrics — matter.js
 	// Fabric.icd (FabricIcd.ts), one peer table per fabric.

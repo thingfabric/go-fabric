@@ -239,13 +239,9 @@ type ICDClient struct {
 	// outlives close (review II, R2-P6-conc-2308). reopen clears it, with a
 	// new ctx.
 	closed bool
-	// registerChecked is a test seam (export_test.go): Register calls it
-	// once its checks outside mu passed, before it starts the operation.
-	// Nil in production.
-	registerChecked func()
-	ctx             context.Context
-	cancel          context.CancelFunc
-	work            sync.WaitGroup
+	ctx    context.Context
+	cancel context.CancelFunc
+	work   sync.WaitGroup
 }
 
 // icdObservers are an ICD client's observers, one list per event.
@@ -647,9 +643,13 @@ func (n *Node) saveICD(values entryFields) error {
 // stays committed in memory and with the peer. Mirrors matter.js
 // IcdClient.ts:499-592 (register, #registerOnPeer; Core §9.16.7.1).
 func (c *ICDClient) Register(ctx context.Context, opts ICDRegisterOptions) error {
+	return c.register(ctx, opts, c.registerPreconditions)
+}
+
+// register is Register with its checks of the node, which run without mu.
+func (c *ICDClient) register(ctx context.Context, opts ICDRegisterOptions, checks func() error) error {
 	c.mu.Lock()
 	join, err := c.admitRegisterLocked(&opts)
-	checked := c.registerChecked
 	c.mu.Unlock()
 	if join != nil {
 		return join.wait(ctx)
@@ -657,11 +657,8 @@ func (c *ICDClient) Register(ctx context.Context, opts ICDRegisterOptions) error
 	if err != nil {
 		return err
 	}
-	if err := c.registerPreconditions(); err != nil {
+	if err := checks(); err != nil {
 		return err
-	}
-	if checked != nil {
-		checked()
 	}
 	// The checks above ran without mu: a registration may have started, or
 	// finished, meanwhile — the automatic one, or another call's. Admit

@@ -104,8 +104,8 @@ func TestReactionsNeedSubscription(t *testing.T) {
 // interleaving of issue #628. matter.js's #onShutdown and #onStartUp run
 // inside the report's awaited emit and see the subscription inactive by
 // construction; the Go reactions run on goroutines of their own, so each
-// needs the report's live flag. The gate holds every reaction until the
-// subscription is active.
+// needs the report's live flag. The case keeps the reactions the registry
+// has to the events and runs them once the subscription is active.
 func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -113,8 +113,10 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 		sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) { c.Logger = slog.New(logs) })
 		n := sr.reg.Get("peer1")
 		client.SetNewlyCommissioned(n)
-		release := make(chan struct{})
-		client.SetReactionGate(sr.reg, func(*client.Node, datatype.EventID) { <-release })
+		var late []func()
+		n.OnEvent(func(_ context.Context, e client.RecordedEvent) {
+			late = append(late, client.LateReaction(sr.reg, n, e))
+		})
 		if err := client.SaveSettingsAutoSubscribe(n); err != nil {
 			t.Fatal(err)
 		}
@@ -132,9 +134,14 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 		sr.reply(t, sub, im.InteractionModelProtocolID, im.OpcodeReportData, dataReport(t, 33, nil))
 		sr.reply(t, sub, im.InteractionModelProtocolID, im.OpcodeSubscribeResponse, subscribeResponse(t, 33))
 		waitUntil(t, "the subscription", n.SubscriptionActive)
-		close(release)
 		synctest.Wait()
 		client.WaitRegistry(sr.reg)
+		if len(late) != 3 {
+			t.Fatalf("%d reactions, want 3", len(late))
+		}
+		for _, react := range late {
+			react()
+		}
 		for _, want := range []string{"leave_ignored", "shutdown_ignored", "startup_ignored"} {
 			if !logs.has("matter.controller.client.registry." + want) {
 				t.Errorf("no %s", want)

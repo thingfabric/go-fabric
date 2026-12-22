@@ -229,13 +229,19 @@ func (p *icdPair) silence(silent bool) {
 // candidate 5).
 func icdReRegister(t *testing.T, p *icdPair) {
 	t.Helper()
+	icdReRegisterWith(t, p, func(ctx context.Context) error { return p.icd().Register(ctx, uncovered) })
+}
+
+// icdReRegisterWith is icdReRegister over the given Register.
+func icdReRegisterWith(t *testing.T, p *icdPair, register func(ctx context.Context) error) {
+	t.Helper()
 	const rounds = 5
 	for range rounds {
 		p.eventually(t, "no ICD registration in flight", func() bool { return !client.ICDRegistering(p.icd()) })
 		if err := p.do(t, func(ctx context.Context) error { return p.icd().Unregister(ctx) }); err != nil {
 			t.Fatal(err)
 		}
-		err := p.do(t, func(ctx context.Context) error { return p.icd().Register(ctx, uncovered) })
+		err := p.do(t, register)
 		if err == nil {
 			return
 		}
@@ -1029,7 +1035,7 @@ func forceSIT(t *testing.T, p *icdPair) {
 // options in progress"); the helper waits for it to end and replaces it
 // under the uncovered subject. The automatic registration is stood in for
 // by a Register with its options (AllowMultiAdmin, IcdClient.ts:217-272 as
-// cited in icd.go), started from the Register seam, its RegisterClient
+// cited in icd.go), started once the Register's checks passed, its RegisterClient
 // held on the way to the device until the site's clock moves.
 func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 	t.Parallel()
@@ -1046,7 +1052,7 @@ func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 	})
 	var first atomic.Bool
 	var auto atomic.Pointer[started]
-	client.OnRegisterChecked(p.icd(), func() {
+	checked := func() {
 		if !first.CompareAndSwap(false, true) {
 			return
 		}
@@ -1064,10 +1070,12 @@ func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 			}
 		}
 		hold.Store(false)
+	}
+	icdReRegisterWith(t, p, func(ctx context.Context) error {
+		return client.RegisterChecked(ctx, p.icd(), uncovered, checked)
 	})
-	icdReRegister(t, p)
 	if !first.Load() {
-		t.Fatal("the Register seam did not run")
+		t.Fatal("the Register's checks did not run")
 	}
 	p.eventually(t, "the stand-in registration's end", func() bool { return auto.Load().done.Load() })
 	r, ok := p.icd().Registration()

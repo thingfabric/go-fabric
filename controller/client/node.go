@@ -119,13 +119,8 @@ type Node struct {
 	stopObserve     func()
 	warned          map[[2]uint64]bool
 	warnedFull      bool // warned reached maxUnknownWarned, and that was logged
-	// requestObserver is a test seam: it sees each subscription request the
-	// node hands to the interaction.
-	requestObserver func(SubscribeRequest)
-	// subscribeInterceptor is a test seam: it runs each subscription
-	// request in place of the interaction's Subscribe, which subscribe
-	// performs (matter.js ClientSubscribeTest's interceptSubscribe).
-	subscribeInterceptor func(r SubscribeRequest, subscribe func() (*Subscription, error)) (*Subscription, error)
+	// requests sends the node's subscriptions and its RemoveFabric.
+	requests requests
 	// icd is the ICD client a [Registry] gives its nodes, nil otherwise;
 	// storedICD its stored registration until the registry built it.
 	icd       *ICDClient
@@ -150,7 +145,16 @@ type Node struct {
 // effbe2151), synchronous; here nothing is installed but the image. An
 // uncommissioned node is built unbound and bound when it is commissioned.
 func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
-	n := &Node{base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
+	n := unloadedNode(ctx, cfg)
+	if err := n.load(ctx); err != nil {
+		return nil, err
+	}
+	return n, nil
+}
+
+// unloadedNode is the node cfg describes, its store not read yet.
+func unloadedNode(ctx context.Context, cfg nodeSpec) *Node {
+	n := &Node{requests: peerRequests{}, base: context.WithoutCancel(ctx), cfg: cfg, log: cfg.Logger, clock: cfg.Clock, rand: cfg.Rand, store: cfg.Store, connState: Disconnected, newlyCommissioned: cfg.NewlyCommissioned, warned: map[[2]uint64]bool{}, owner: cfg.owner, all: &noRegistry}
 	if cfg.owner != nil {
 		n.all = &cfg.owner.on
 	}
@@ -174,20 +178,24 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 		io = cfg.owner.storeIO()
 	}
 	n.persist = &persister{store: n.store, io: io, nodeID: cfg.ID, interval: cfg.FlushInterval, clock: n.clock, log: n.log, image: &n.mu}
+	return n
+}
+
+// load reads the node's image and entries from the store and tells its
+// observers what the image installs.
+func (n *Node) load(ctx context.Context) error {
+	cfg := &n.cfg
 	stored, err := n.store.Load(ctx, cfg.ID)
 	if err != nil {
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	if err := n.loadEntries(ctx); err != nil {
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
-	}
-	if cfg.observe != nil {
-		cfg.observe(n)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	n.s = newStructure(&n.mu, n.log, n.persist)
 	n.s.maxImageBytes = n.cfg.maxImageBytes
 	if err := n.s.loadCache(stored); err != nil { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		return nil, fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
+		return fmt.Errorf("client: loading node %q: %w", cfg.ID, err)
 	}
 	changed := false
 	if cfg.AutoSubscribe && !n.settings.autoSubscribe {
@@ -202,7 +210,7 @@ func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 	n.s.recordedFabricFiltered = n.settings.cacheFabricFiltered
 	n.deliver(n.values(), n.s.takeEmissions(), false) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	n.backfillFabricIndexOnPeer()                     //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	return n, nil
+	return nil
 }
 
 // applyIn applies a report of an interaction that started in the epoch

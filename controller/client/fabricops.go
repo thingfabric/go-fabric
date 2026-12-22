@@ -408,18 +408,10 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 		n.warnUnsaved(kept(nil)) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		return nil, nil, err
 	}
-	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
-		return n.Invoke(ctx, 0, removeFabricRequest(fabricIndex), InvokeOptions{})
-	}
-	r.mu.Lock()
-	patch := r.removeFabric
-	r.mu.Unlock()
-	var res Result
-	if patch != nil {
-		res, err = patch(fabricIndex, invoke)
-	} else {
-		res, err = invoke(fabricIndex)
-	}
+	n.mu.RLock()
+	out := n.requests
+	n.mu.RUnlock()
+	res, err := out.removeFabric(ctx, n, fabricIndex)
 	if err == nil {
 		nr, derr := nocResponseOf(res)
 		if derr != nil {

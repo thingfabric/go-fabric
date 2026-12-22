@@ -31,9 +31,8 @@ import (
 // by the report's live flag: each acts only when the subscription was
 // active both when the report arrived and when the reaction runs.
 
-// onEvent dispatches a root BasicInformation event: StartUp, ShutDown,
-// Leave (basicinformation.EventStartUp 0, EventShutDown 1, EventLeave 2).
-// A Leave first reaches a decommission's latch
+// onEvent runs the registry's reaction to a node's event as background
+// work (goWork). A Leave first reaches a decommission's latch
 // (CommissioningClient.ts:426-437 at effbe2151). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (Node.deliveryLive).
@@ -41,33 +40,31 @@ func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster da
 	if endpoint != 0 || cluster != basicinformation.ClusterID {
 		return
 	}
-	switch event {
-	case basicinformation.EventLeave:
-		idx, ok := leaveFabricIndex(value)
-		if !ok {
-			return
-		}
+	if idx, ok := leaveFabricIndex(value); ok && event == basicinformation.EventLeave {
 		r.noteLeave(n, idx, live)
-		r.goReaction(n, event, func() { r.onLeave(n, idx, live) })
-	case basicinformation.EventShutDown:
-		r.goReaction(n, event, func() { r.onShutdown(n, live) })
-	case basicinformation.EventStartUp:
-		r.goReaction(n, event, func() { r.onStartUp(n, live) })
+	}
+	if react := r.reactionTo(n, event, value, live); react != nil {
+		r.goWork(react)
 	}
 }
 
-// goReaction runs a reaction to n's event as background work (goWork),
-// behind the test seam reactionGate when one is set.
-func (r *Registry) goReaction(n *Node, event datatype.EventID, fn func()) {
-	r.mu.Lock()
-	gate := r.reactionGate
-	r.mu.Unlock()
-	r.goWork(func() {
-		if gate != nil {
-			gate(n, event)
+// reactionTo is what the registry does about a root BasicInformation event
+// — StartUp, ShutDown, Leave (basicinformation.EventStartUp 0, EventShutDown
+// 1, EventLeave 2) — nil for another one, or a Leave without its fabric
+// index. It may run at any later time: what was true when the event arrived
+// is bound here, live among it.
+func (r *Registry) reactionTo(n *Node, event datatype.EventID, value any, live bool) func() {
+	switch event {
+	case basicinformation.EventLeave:
+		if idx, ok := leaveFabricIndex(value); ok {
+			return func() { r.onLeave(n, idx, live) }
 		}
-		fn()
-	})
+	case basicinformation.EventShutDown:
+		return func() { r.onShutdown(n, live) }
+	case basicinformation.EventStartUp:
+		return func() { r.onStartUp(n, live) }
+	}
+	return nil
 }
 
 // goWork runs fn as background work of the registry, unless it is
