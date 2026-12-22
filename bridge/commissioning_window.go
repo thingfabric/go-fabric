@@ -83,29 +83,53 @@ type PaseVerifierInstaller interface {
 	// 97-byte Matter PAKE passcode verifier (w0 || L) plus the PBKDF
 	// iterations + salt the commissioner supplied. Returns a restore
 	// closure (re-installs the prior acceptor) or an error if the verifier
-	// is malformed.
-	InstallVerifier(verifier []byte, iterations uint32, salt []byte) (restore func(), err error)
+	// is malformed. generation names the window the verifier is for
+	// ([WindowState].Generation): a host that keeps PASE sessions outside
+	// the bridge's registry records it with each session the acceptor
+	// establishes ([PaseSessionCloser]).
+	InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)
 }
 
-// PaseSessionCloser is the optional host-side hook CommissioningWindow
-// calls when it is revoked. Matter §11.19.7.3 step 1 mandates closing any
-// open PASE session regardless of window state. A window attached to a
-// bridge ([Bridge.AttachCommissioningWindow]) closes the PASE sessions of
-// the bridge's session registry by itself, by id, each with a CloseSession
-// once it is idle; the hook is for a window used without a bridge, or for
-// sessions the host keeps outside that registry. It runs at the revoke —
-// after the response when revoked over the PASE session — after the bridge
-// closed the PASE sessions idle at that moment. It must not close sessions
-// of the bridge's registry: a hook that does closes a session whose
-// graceful close is still deferred silently, and a PASE session a new
-// commissioning established meanwhile.
+// PaseSessionScope names the commissioning windows whose PASE sessions are to
+// close.
+type PaseSessionScope struct {
+	// Generation is the window that closed ([WindowState].Generation).
+	Generation uint64
+	// Earlier takes in every window before it: a revoke ends what is left
+	// of those too, the end of a failed open its own window alone.
+	Earlier bool
+}
+
+// Includes reports whether a PASE session established in the window
+// generation names is in the scope. One of a later window never is.
+func (s PaseSessionScope) Includes(generation uint64) bool {
+	return generation == s.Generation || s.Earlier && generation < s.Generation
+}
+
+// PaseSessionCloser closes the PASE sessions a host keeps outside the
+// bridge's session registry, when the commissioning window they came from is
+// revoked (Matter §11.19.8.3 step 1) or its open failed. A window attached to
+// a bridge ([Bridge.AttachCommissioningWindow]) closes the sessions of the
+// bridge's registry by itself, each with a CloseSession once it is idle: they
+// are not this port's, and a host that cannot tell which window a session
+// came from keeps its sessions there.
 //
-// Mirrors matter.js
-// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at db91886c (revokeCommissioning: `SessionManager.getPaseSession()` →
-// `paseSession.initiateClose()`).
+// The host records with each session the generation of the window whose
+// acceptor established it, which [PaseVerifierInstaller] and
+// [CommissioningWindow.Snapshot] name.
 type PaseSessionCloser interface {
-	ClosePaseSessions(ctx context.Context) error
+	// ClosePaseSessions closes exactly the sessions whose window the scope
+	// includes ([PaseSessionScope.Includes]), whatever window is open now,
+	// and returns the ids of those it closed, also beside an error. The
+	// window ends the fail-safe each of them armed; the host leaves the
+	// fail-safe alone.
+	//
+	// It is called once the window is closed — after the command's response
+	// when a RevokeCommissioning came over PASE — outside the window's lock
+	// and with a context that is not cancelled. The next window may open,
+	// and be paired, while it runs. A second call for the same scope closes
+	// nothing more.
+	ClosePaseSessions(ctx context.Context, scope PaseSessionScope) ([]datatype.SessionID, error)
 }
 
 // CommissioningWindow tracks an open enhanced-commissioning window.
@@ -230,27 +254,23 @@ type CommissioningWindow struct {
 	// not exercise the fail-safe path.
 	failSafeExpirer FailSafeExpirer
 
-	// paseSessionCloser, when non-nil, is called at the start of
-	// RevokeWindow to evict any open PASE session per Matter §11.19.7.3.
+	// paseSessionCloser, when non-nil, closes the host's own PASE sessions
+	// of a window that was revoked or whose open failed, once it is closed.
 	paseSessionCloser PaseSessionCloser
 	// sessionOwner, when non-nil, closes the PASE sessions of the bridge
-	// the window is attached to. RevokeWindow hands it the run of
-	// paseSessionCloser (hostClose), which it calls after it told the
-	// sessions' peers with a CloseSession and before it closes them
-	// itself. Set by [Bridge.AttachCommissioningWindow].
+	// the window is attached to, at the start of a revoke. Set by
+	// [Bridge.AttachCommissioningWindow].
 	sessionOwner func(ctx context.Context)
-	// lateSession, when non-nil, closes the PASE session that bridge
-	// established last, if it came from the window generation names — or,
-	// with earlier, one before it — and ends the fail-safe it armed.
+	// lateSessions, when non-nil, closes the PASE sessions that bridge
+	// established in the scope's windows and ends the fail-safe each armed.
 	// RevokeWindow and the end of a failed open call it once the window is
 	// closed.
-	lateSession func(ctx context.Context, generation uint64, earlier bool)
+	lateSessions func(ctx context.Context, scope PaseSessionScope)
 
 	// installVerifier, when non-nil, installs a window-lifetime PASE
 	// acceptor from a commissioner-supplied PAKE verifier on the Enhanced
-	// Commissioning Window path: a host's [PaseVerifierInstaller], or the
-	// node's own, which is told the window the verifier is for.
-	installVerifier verifierInstall
+	// Commissioning Window path: a host's, or the node facade's.
+	installVerifier PaseVerifierInstaller
 
 	// running counts the transitions whose hooks have not finished:
 	// taken where the state changes (transitionHooks, under mu), given back
@@ -302,11 +322,9 @@ func NewCommissioningWindow(cfg CommissioningWindowConfig) (*CommissioningWindow
 	return &CommissioningWindow{failSafeChecker: cfg.FailSafeChecker, failSafeExpirer: cfg.FailSafeExpirer}, nil
 }
 
-// SetPaseSessionCloser wires (or clears, when nil) the hook called at
-// the start of [RevokeWindow] to evict open PASE sessions per Matter
-// §11.19.7.3. On a window attached to a bridge the bridge first tells
-// each PASE session's peer with a CloseSession, then calls this hook,
-// then closes the sessions ([PaseSessionCloser]).
+// SetPaseSessionCloser wires (or clears, when nil) the hook that closes the
+// PASE sessions a host keeps outside the bridge's registry when their window
+// is revoked or its open failed ([PaseSessionCloser]).
 // Safe to call concurrently with [RevokeWindow].
 func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 	w.mu.Lock()
@@ -315,10 +333,10 @@ func (w *CommissioningWindow) SetPaseSessionCloser(c PaseSessionCloser) {
 }
 
 // setSessionOwner wires (or clears, when nil) the bridge's own close of
-// its PASE sessions; see the sessionOwner and lateSession fields.
-func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, generation uint64, earlier bool)) {
+// its PASE sessions; see the sessionOwner and lateSessions fields.
+func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context), closeLate func(ctx context.Context, scope PaseSessionScope)) {
 	w.mu.Lock()
-	w.sessionOwner, w.lateSession = closePASE, closeLate
+	w.sessionOwner, w.lateSessions = closePASE, closeLate
 	w.mu.Unlock()
 }
 
@@ -327,26 +345,8 @@ func (w *CommissioningWindow) setSessionOwner(closePASE func(ctx context.Context
 // PAKE verifier on the Enhanced Commissioning Window path (see
 // [PaseVerifierInstaller]). Safe to call concurrently with [OpenWindow].
 func (w *CommissioningWindow) SetPaseVerifierInstaller(i PaseVerifierInstaller) {
-	if i == nil {
-		w.setVerifierInstall(nil)
-		return
-	}
-	w.setVerifierInstall(func(_ uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
-		return i.InstallVerifier(verifier, iterations, salt)
-	})
-}
-
-// verifierInstall installs the PASE acceptor of the window generation
-// names ([WindowState].Generation) from an administrator's verifier, and
-// returns what ends it with that window ([PaseVerifierInstaller]).
-type verifierInstall func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)
-
-// setVerifierInstall sets the window's installer, nil for none: a host's
-// ([CommissioningWindow.SetPaseVerifierInstaller]) or the node's
-// (internal/bridgeseam).
-func (w *CommissioningWindow) setVerifierInstall(install verifierInstall) {
 	w.mu.Lock()
-	w.installVerifier = install
+	w.installVerifier = i
 	w.mu.Unlock()
 }
 
@@ -1061,10 +1061,10 @@ func (w *CommissioningWindow) installSuppliedVerifier(ctx context.Context, param
 	// w.restore). Basic windows and the REST/local passcode path carry no
 	// verifier and keep the configured acceptor untouched.
 	w.mu.RLock()
-	install, current := w.installVerifier, w.open && w.generation == generation
+	installer, current := w.installVerifier, w.open && w.generation == generation
 	w.mu.RUnlock()
-	if install != nil && current && !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0 {
-		restore, err := install(generation, params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
+	if installer != nil && current && !params.IsBasicWindow && len(params.PAKEPasscodeVerifier) > 0 {
+		restore, err := installer.InstallVerifier(generation, params.PAKEPasscodeVerifier, params.Iterations, params.Salt)
 		if err != nil {
 			// The open's hooks are not run; its transition is given back
 			// once the close below returned (the deferred give-back).
@@ -1107,12 +1107,12 @@ func (w *CommissioningWindow) setRestoreOf(generation uint64, restore func()) bo
 	return true
 }
 
-// RevokeWindow implements [core.WindowController]. Per Matter §11.19.7.3
-// step 1, any open PASE session is evicted first — by the host's
-// [PaseSessionCloser] when one is wired, and by the bridge the window is
-// attached to, which owns the sessions — regardless of whether a
-// commissioning window is open. Then the window is closed (if open) and
-// the transition hook fires.
+// RevokeWindow implements [core.WindowController]. Per Matter §11.19.8.3
+// step 1 the open PASE sessions of the bridge the window is attached to end
+// first, whether or not a commissioning window is open. Then the window is
+// closed (if open), the transition hook fires, and what a pairing completed
+// meanwhile left behind goes, with the PASE sessions a host keeps itself
+// ([PaseSessionCloser]).
 func (w *CommissioningWindow) RevokeWindow(ctx context.Context) error {
 	return w.revokeWindow(ctx, WindowClosedRevoked)
 }
@@ -1145,9 +1145,6 @@ func (w *CommissioningWindow) expireFailSafeOf(ctx context.Context, id datatype.
 // open is decided in the lock hold that closes it, before anything else is
 // touched: once it closed, nothing is, whoever's window is open now, and a
 // session of a window opened after the close stays with its fail-safe.
-//
-// The host's [PaseSessionCloser] names no window. It runs only while no
-// other one was opened.
 func (w *CommissioningWindow) closeFailedOpen(ctx context.Context, generation uint64) {
 	w.mu.Lock()
 	if !w.open || w.generation != generation {
@@ -1155,29 +1152,48 @@ func (w *CommissioningWindow) closeFailedOpen(ctx context.Context, generation ui
 		return
 	}
 	hook, restore := w.closeLocked(WindowClosedOpenFailed)
-	late := w.lateSession
 	w.mu.Unlock()
 	// Deferred: a restore or hook that panics leaves no session either.
-	defer func() {
-		if late != nil {
-			late(ctx, generation, false)
-		}
-		w.mu.RLock()
-		closer, latest := w.paseSessionCloser, w.generation == generation
-		w.mu.RUnlock()
-		if closer != nil && latest {
-			_ = closer.ClosePaseSessions(context.WithoutCancel(ctx))
-		}
-	}()
+	defer w.endSessionsOf(ctx, PaseSessionScope{Generation: generation})
 	runClose(hook, restore)
+}
+
+// endSessionsOf closes the PASE sessions established in the scope's windows,
+// none of which is open any more, the bridge's and then the host's, and ends
+// the fail-safe each of them armed. In a RevokeCommissioning over PASE the
+// host's close waits for the command's response: the session that carries it
+// may be one of them.
+func (w *CommissioningWindow) endSessionsOf(ctx context.Context, scope PaseSessionScope) {
+	w.mu.RLock()
+	late, closer := w.lateSessions, w.paseSessionCloser
+	w.mu.RUnlock()
+	if late != nil {
+		late(ctx, scope)
+	}
+	if closer == nil {
+		return
+	}
+	closeHosts := func() {
+		run := context.WithoutCancel(ctx)
+		ids, err := closer.ClosePaseSessions(run, scope)
+		if l := w.log.Load(); err != nil && l != nil {
+			l.WarnContext(run, "matter.session.pase_close_host", slog.Any("err", err))
+		}
+		for _, id := range ids {
+			w.expireFailSafeOf(run, id)
+		}
+	}
+	if !contract.SubjectOf(ctx).IsPASE() || !im.DeferAfterResponse(ctx, closeHosts) {
+		closeHosts()
+	}
 }
 
 // revokeWindow is [CommissioningWindow.RevokeWindow] closing for reason.
 func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowCloseReason) error {
-	// Matter §11.19.7.3 step 1: close any open PASE session before
+	// Matter §11.19.8.3 step 1: close any open PASE session before
 	// touching window state. Mirrors matter.js
-	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-	// at db91886c (revokeCommissioning, step 1: getPaseSession() →
+	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:144-147
+	// at effbe2151 (revokeCommissioning, step 1: getPaseSession() →
 	// paseSession.initiateClose()).
 	//
 	// The bridge the window is attached to closes each PASE session of
@@ -1187,24 +1203,15 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	// session itself, after the command's response is acknowledged
 	// (closing first left the RevokeCommissioning unanswered, TC-CADMIN-1.10
 	// step 9) — each with a CloseSession first; see
-	// [Bridge.closePASESessionsOnRevoke]. Then the host's closer runs, for
-	// sessions outside the bridge's registry: at the revoke, after the
-	// response when revoked over PASE.
+	// [Bridge.closePASESessionsOnRevoke].
 	w.mu.RLock()
-	closer := w.paseSessionCloser
 	owner := w.sessionOwner
 	w.mu.RUnlock()
 	if owner != nil {
 		owner(ctx)
 	}
-	if closer != nil {
-		hostClose := func() { _ = closer.ClosePaseSessions(context.WithoutCancel(ctx)) }
-		if !contract.SubjectOf(ctx).IsPASE() || !im.DeferAfterResponse(ctx, hostClose) {
-			hostClose()
-		}
-	}
 
-	// Matter §11.19.7.3 step 1 also expires the fail-safe the PASE
+	// Matter §11.19.8.3 step 1 also expires the fail-safe the PASE
 	// session holds, before the window-state check, with the rollback its
 	// timeout runs — an aborted commissioning's fabric does not survive
 	// the revoke (TC-CGEN-2.4) and the next OpenCommissioningWindow is not
@@ -1215,14 +1222,10 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 
 	// A pairing that completed since step 1 left a session: it goes once
 	// the window is closed and no further one can complete, with the
-	// fail-safe it armed.
+	// fail-safe it armed. The host's own PASE sessions go then too.
 	w.mu.Lock()
-	generation, late := w.generation, w.lateSession
-	defer func() {
-		if late != nil {
-			late(ctx, generation, true)
-		}
-	}()
+	scope := PaseSessionScope{Generation: w.generation, Earlier: true}
+	defer w.endSessionsOf(ctx, scope)
 	if !w.open {
 		w.mu.Unlock()
 		// Idempotent — internal Bridge.RevokeWindow is callable from

@@ -57,7 +57,7 @@ func (b *Bridge) inPaseStep(key HandshakeKey, h PaseHandler, process func([]byte
 				id = sid
 			}
 		}
-		if !b.sc.endPaseStep(step, id) {
+		if !b.sc.endPaseStep(step, id, b.listPASESessions()) {
 			return reply, err
 		}
 		if id != 0 {
@@ -99,14 +99,12 @@ func (b *Bridge) closePASESessionAndFailSafe(ctx context.Context, id datatype.Se
 	}
 }
 
-// closePASESessionOfWindow closes the PASE session established last, with
-// the fail-safe it armed, if the window it was established in is window or,
-// with earlier, one before it: what is left to do once a window is closed,
-// for a pairing that completed in it unseen — after a revoke closed the
-// sessions open at its start, or before the window's open failed.
-func (b *Bridge) closePASESessionOfWindow(ctx context.Context, window uint64, earlier bool) {
-	s := b.sc.lastPaseSession()
-	if s.id != 0 && (s.window == window || earlier && s.window < window) {
+// closePASESessionsOf closes the PASE sessions established in the scope's
+// windows, each with the fail-safe it armed: what is left to do once a window
+// is closed, for a pairing that completed in it unseen — after a revoke
+// closed the sessions open at its start, or before the window's open failed.
+func (b *Bridge) closePASESessionsOf(ctx context.Context, scope PaseSessionScope) {
+	for _, s := range b.sc.takePaseSessions(scope) {
 		b.closePASESessionAndFailSafe(ctx, s.id)
 	}
 }

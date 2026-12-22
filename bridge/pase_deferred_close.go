@@ -54,8 +54,8 @@ type paseDeferredClose struct {
 // at once, before the revoke's response. Only the sessions named here
 // close: a PASE session a new commissioning establishes while a close is
 // deferred is not this revoke's. The host's [PaseSessionCloser] is the
-// window's, at the revoke ([CommissioningWindow.RevokeWindow]), not part of
-// this close. Unlike CommissioningComplete and the fail-safe expiry (force
+// window's, once it is closed ([CommissioningWindow.RevokeWindow]), not part
+// of this close. Unlike CommissioningComplete and the fail-safe expiry (force
 // closes, [Bridge.closePASESessions]), the revoke's close is matter.js's
 // graceful one.
 //

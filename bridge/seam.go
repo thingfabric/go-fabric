@@ -71,10 +71,6 @@ func (s seamBridge) ReopenOwnWindow(ctx context.Context) error {
 	return s.br.CommissioningWindow().openOwnWindow(ctx, 0, true, nil)
 }
 
-func (s seamBridge) SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error)) {
-	s.br.CommissioningWindow().setVerifierInstall(install)
-}
-
 func (s seamBridge) CommissionableInstance() string {
 	s.br.mu.RLock()
 	defer s.br.mu.RUnlock()

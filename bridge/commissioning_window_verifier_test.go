@@ -25,14 +25,16 @@ import (
 type fakePaseVerifierInstaller struct {
 	calls      atomic.Int32
 	restored   atomic.Int32
+	generation uint64
 	verifier   []byte
 	iterations uint32
 	salt       []byte
 	err        error
 }
 
-func (f *fakePaseVerifierInstaller) InstallVerifier(verifier []byte, iterations uint32, salt []byte) (func(), error) {
+func (f *fakePaseVerifierInstaller) InstallVerifier(generation uint64, verifier []byte, iterations uint32, salt []byte) (func(), error) {
 	f.calls.Add(1)
+	f.generation = generation
 	f.verifier = verifier
 	f.iterations = iterations
 	f.salt = salt
@@ -87,6 +89,9 @@ func TestCommissioningWindow_EnhancedWindow_InstallsVerifier(t *testing.T) {
 	}
 	if !bytes.Equal(installer.verifier, verifier) {
 		t.Errorf("InstallVerifier verifier = %x, want %x", installer.verifier, verifier)
+	}
+	if want := w.Snapshot().Generation; installer.generation != want {
+		t.Errorf("InstallVerifier generation = %d, want %d", installer.generation, want)
 	}
 	if installer.iterations != iterations {
 		t.Errorf("InstallVerifier iterations = %d, want %d", installer.iterations, iterations)

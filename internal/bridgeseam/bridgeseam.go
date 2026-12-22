@@ -76,11 +76,6 @@ type Bridge interface {
 	// force: the node brings its window back after too many failed
 	// attempts closed another one.
 	ReopenOwnWindow(ctx context.Context) error
-	// SetVerifierInstaller is the attached commissioning window's
-	// SetPaseVerifierInstaller with an installer that is told the
-	// generation of the window a verifier is for, nil for none. A window
-	// is attached.
-	SetVerifierInstaller(install func(generation uint64, verifier []byte, iterations uint32, salt []byte) (restore func(), err error))
 	// CommissionableInstance is the instance name of the commissionable
 	// record the bridge published, "" for none.
 	CommissionableInstance() string

@@ -222,7 +222,7 @@ func (r *laterWindow) wantPaired(t *testing.T, id datatype.SessionID) {
 // failingInstaller fails the install of a window's verifier.
 type failingInstaller struct{ then func() }
 
-func (f failingInstaller) InstallVerifier([]byte, uint32, []byte) (restore func(), err error) {
+func (f failingInstaller) InstallVerifier(uint64, []byte, uint32, []byte) (restore func(), err error) {
 	if f.then != nil {
 		f.then()
 	}
@@ -262,9 +262,9 @@ func TestFailedOpenLeavesTheNextWindowsSession(t *testing.T) {
 		r.w.setSessionOwner(func(ctx context.Context) {
 			other()
 			r.b.closePASESessionsOnRevoke(ctx)
-		}, func(ctx context.Context, generation uint64, earlier bool) {
+		}, func(ctx context.Context, scope PaseSessionScope) {
 			other()
-			r.b.closePASESessionOfWindow(ctx, generation, earlier)
+			r.b.closePASESessionsOf(ctx, scope)
 		})
 		r.w.SetPaseVerifierInstaller(failingInstaller{})
 		r.failOpen(t)
@@ -337,5 +337,169 @@ func TestAbortedStepLeavesTheNextWindowsFailSafe(t *testing.T) {
 			t.Fatal("the late pairing established no session")
 		}
 		r.wantPaired(t, 0x22)
+	})
+}
+
+// TestFailedOpenEndsItsPairingBesideTheNextWindows: a window's open fails
+// after a pairing completed in it, and the next window's pairing completes
+// while the failed one runs its close hooks. The failed window's session
+// goes all the same; the next window keeps its own, with its fail-safe.
+func TestFailedOpenEndsItsPairingBesideTheNextWindows(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		var paired bool
+		r.w.OnTransition(func() {
+			if !paired || r.w.isOpen() {
+				return
+			}
+			paired = false
+			r.pair(t, 0x22, 2)
+		})
+		r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
+			// No fail-safe armed yet: the next open is not Busy.
+			r.b.attachSharedPaseHandler(&lastStep{id: 0x11, establish: func() error {
+				r.reg.open(0x11)
+				return nil
+			}})
+			beginPase(t, r.b, scKey(1))
+			r.pake3(t, 1)
+			paired = true
+		}})
+		r.failOpen(t)
+		r.wantPaired(t, 0x22)
+	})
+}
+
+// hostSessions is a host's own registry of PASE sessions, each with the
+// window that established it, and its PaseSessionCloser.
+type hostSessions struct {
+	sessions map[datatype.SessionID]uint64
+	scopes   []PaseSessionScope
+	err      error
+	// closing, when set, runs before the sessions are looked at.
+	closing func()
+}
+
+func (h *hostSessions) ClosePaseSessions(_ context.Context, scope PaseSessionScope) (closed []datatype.SessionID, err error) {
+	h.scopes = append(h.scopes, scope)
+	if h.closing != nil {
+		h.closing()
+	}
+	for id, window := range h.sessions {
+		if scope.Includes(window) {
+			delete(h.sessions, id)
+			closed = append(closed, id)
+		}
+	}
+	return closed, h.err
+}
+
+// TestHostsPaseSessionsOfAFailedOpen: the PASE session a host keeps itself
+// goes with the window whose open failed, and the fail-safe it armed ends,
+// also when the next window opened before the host was asked: the scope names
+// the failed window alone.
+func TestHostsPaseSessionsOfAFailedOpen(t *testing.T) {
+	t.Parallel()
+	for _, next := range []bool{false, true} {
+		inBubble(t, func(t *testing.T) {
+			r := newLaterWindow(t)
+			host := &hostSessions{sessions: map[datatype.SessionID]uint64{}, err: errors.New("one session did not close")}
+			r.w.SetPaseSessionCloser(host)
+			before := openAdmin(t, r.w)
+			host.sessions[0x10] = before
+			r.w.CloseFor(WindowClosedTimeout)
+			var failed uint64
+			var opened bool
+			if next {
+				r.w.OnTransition(func() {
+					if failed == 0 || opened || r.w.isOpen() {
+						return
+					}
+					opened = true
+					host.sessions[0x22] = openAdmin(t, r.w)
+				})
+			}
+			r.w.SetPaseVerifierInstaller(failingInstaller{then: func() {
+				failed = r.w.Snapshot().Generation
+				host.sessions[0x11] = failed
+				if !next {
+					if err := r.fs.ArmOnPaseSession(context.Background(), 0x11); err != nil {
+						t.Error(err)
+					}
+				}
+			}})
+			r.failOpen(t)
+			if want := []PaseSessionScope{{Generation: failed}}; !slices.Equal(host.scopes, want) {
+				t.Errorf("next window %v: closes for %+v, want %+v", next, host.scopes, want)
+			}
+			if _, open := host.sessions[0x11]; open || r.gc.FailSafeArmed() {
+				t.Errorf("next window %v: session open %v, fail-safe %v; want nothing left of the failed open", next, open, r.gc.FailSafeArmed())
+			}
+			if _, open := host.sessions[0x10]; !open {
+				t.Errorf("next window %v: the session of the window before was closed", next)
+			}
+			if _, open := host.sessions[0x22]; open != next {
+				t.Errorf("next window %v: its session open %v", next, open)
+			}
+		})
+	}
+}
+
+// TestHostsPaseSessionsOfARevoke: a revoke has the host close the sessions of
+// the window it closed and of every window before it, ends the fail-safe of
+// each, and leaves what the next window established while the host closes.
+func TestHostsPaseSessionsOfARevoke(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		host := &hostSessions{sessions: map[datatype.SessionID]uint64{}}
+		r.w.SetPaseSessionCloser(host)
+		host.sessions[0x10] = openAdmin(t, r.w)
+		r.w.CloseFor(WindowClosedTimeout)
+		revoked := openAdmin(t, r.w)
+		host.sessions[0x11] = revoked
+		host.closing = func() {
+			host.closing = nil
+			if r.w.isOpen() {
+				t.Error("the host was asked while the window was open")
+			}
+			host.sessions[0x22] = openAdmin(t, r.w)
+			if err := r.fs.ArmOnPaseSession(context.Background(), 0x22); err != nil {
+				t.Error(err)
+			}
+		}
+		if err := r.w.RevokeWindow(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if want := []PaseSessionScope{{Generation: revoked, Earlier: true}}; !slices.Equal(host.scopes, want) {
+			t.Errorf("closes for %+v, want %+v", host.scopes, want)
+		}
+		if _, open := host.sessions[0x22]; !open || len(host.sessions) != 1 || !r.gc.FailSafeArmed() {
+			t.Errorf("sessions %v, fail-safe %v; want session 0x22 alone with its fail-safe", host.sessions, r.gc.FailSafeArmed())
+		}
+	})
+}
+
+// TestHostsPaseSessionsFailSafe: the fail-safe armed over a host's own
+// session ends when the host reports it closed.
+func TestHostsPaseSessionsFailSafe(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		r := newLaterWindow(t)
+		host := &hostSessions{sessions: map[datatype.SessionID]uint64{}}
+		host.closing = func() {
+			if err := r.fs.ArmOnPaseSession(context.Background(), 0x11); err != nil {
+				t.Error(err)
+			}
+		}
+		r.w.SetPaseSessionCloser(host)
+		host.sessions[0x11] = openAdmin(t, r.w)
+		if err := r.w.RevokeWindow(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if r.gc.FailSafeArmed() {
+			t.Error("the fail-safe outlived the session that armed it")
+		}
 	})
 }
