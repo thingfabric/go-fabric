@@ -24,7 +24,7 @@ import (
 	"github.com/miekg/dns"
 )
 
-// The MdnsTest fixtures (:33-57).
+// The MdnsTest fixtures (MdnsTest.ts:40-65).
 const (
 	serverIPv4 = "192.168.200.1"
 	serverIPv6 = "fe80::e777:4f5e:c61e:7314"
@@ -79,7 +79,7 @@ func testCommissionerConfig(masked bool) CommissionerServiceConfig {
 	}
 }
 
-// ipRecords is IPDnsRecords (:66-86): the AAAA, and the A when the server
+// ipRecords is IPDnsRecords (MdnsTest.ts:74-94): the AAAA, and the A when the server
 // has an IPv4 address, both cache-flush.
 func ipRecords(withIPv4 bool) []dns.RR {
 	out := []dns.RR{flushed(addrRR(serverHost+".local", serverIPv6))}
@@ -154,7 +154,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 				expectSent(t, got, 1)
 				expectAnnouncement(t, got[0], want)
 				// And expire: the same set with TTL 0, the cache-flush
-				// bits kept (:354-410).
+				// bits kept (MdnsTest.ts:362-418).
 				if err := r.Withdraw(ctx, svc.InstanceName, svc.ServiceType); err != nil {
 					t.Fatal(err)
 				}
@@ -259,7 +259,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 					announced[a] = true
 				}
 				// The operational record with an empty TXT carries one
-				// zero byte (RFC 6763 §6.1, :782-783).
+				// zero byte (RFC 6763 §6.1).
 				empty := operationalFixture(port1)
 				empty.TXT = nil
 				r2, w2, _ := newWiredResponder(serverAddrs(withIPv4))
@@ -303,8 +303,8 @@ func TestMdnsAnnouncementOverflow(t *testing.T) {
 	t.Parallel()
 	t.Run("splits oversized announcements into multiple packets with all records in the answer section", func(t *testing.T) {
 		t.Parallel()
-		// Enough AAAA records to push the announcement past the
-		// maximum message size (:1002-1006).
+		// With this many addresses the announcement needs two messages
+		// (MdnsTest.ts:761-765).
 		ula := make([]string, 0, 16)
 		for i := range 16 {
 			ula = append(ula, fmt.Sprintf("fd54:23a1:c6de:1::%d", i+1))
@@ -319,8 +319,8 @@ func TestMdnsAnnouncementOverflow(t *testing.T) {
 		}
 		var addrs []string
 		for _, p := range got {
-			// Everything in the answer section (RFC 6762 §8.3); the size
-			// limit is checked by the fake wire.
+			// None of it may be an additional record (RFC 6762 §8.3); the fake
+			// wire checks the size limit.
 			if len(p.msg.Extra) != 0 || len(p.msg.Answer) == 0 {
 				t.Errorf("packet with %d answers and %d additionals", len(p.msg.Answer), len(p.msg.Extra))
 			}
@@ -333,7 +333,7 @@ func TestMdnsAnnouncementOverflow(t *testing.T) {
 				}
 			}
 		}
-		// SelectionPreference order: link-local, ULA, IPv4 (:1060-1064).
+		// SelectionPreference order: link-local, ULA, IPv4 (MdnsTest.ts:819-823).
 		want := append(append([]string{serverIPv6}, ula...), serverIPv4)
 		if strings.Join(addrs, ",") != strings.Join(want, ",") {
 			t.Errorf("addresses %v, want %v", addrs, want)

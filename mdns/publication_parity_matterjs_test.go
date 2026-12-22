@@ -349,11 +349,9 @@ func TestMdnsServerGoodbye(t *testing.T) {
 }
 
 // TestMdnsServerTransport ports the goodbye retry of
-// MdnsServerTransportTest.ts (:215-541 at effbe2151): a goodbye that did not
-// leave is sent again a second later, then at twice the interval up to a
-// minute, with only the goodbyes, until it leaves or peers dropped the
-// records (InterfaceResponder.ts #retryGoodbyes and #settleGoodbyes,
-// :512-547).
+// MdnsServerTransportTest.ts (:215-541 at effbe2151): the intervals, that a
+// retry has goodbyes and nothing else, and its two ends, success and the TTL
+// (InterfaceResponder.ts:512-547, #retryGoodbyes and #settleGoodbyes).
 func TestMdnsServerTransport(t *testing.T) {
 	t.Parallel()
 	failAll := func(*dns.Msg) Reach { return ReachFailed }

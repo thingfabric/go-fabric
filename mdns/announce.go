@@ -126,7 +126,7 @@ type broadcastRun struct {
 	sched *retrySchedule
 	timer clock.Timer
 	// stopAt ends the run at the first step at or past it; zero is none
-	// (#stopAt, :46, :67, :70-72).
+	// (#stopAt, MdnsAdvertisement.ts:46, :67, :70-72).
 	stopAt time.Time
 }
 
@@ -198,14 +198,12 @@ type pendingAnnouncement struct {
 	all      bool
 }
 
-// announceLocked joins the pending announcement, or starts one that goes
-// out once the requests of this turn are in: a timer of no delay on the
-// responder's clock, Go's form of matter.js's next macrotask. The
-// announcements of services published together — the commissionable and
-// the operational record of a starting node — share one message per
-// interface with each shared record once (MdnsServer.ts:216-221 at
-// effbe2151). An announcement is never held by the one-second rule.
-// Caller holds r.mu.
+// announceLocked collects what one turn of the program registers, by a timer
+// of no delay on the responder's clock (matter.js: the next macrotask), and
+// announces it together. A starting node has two records, commissionable and
+// operational, with most of their contents in common; like this each interface
+// gets one message. RFC 6762's rate limit does not apply to announcements
+// (MdnsServer.ts:216-221 at effbe2151). Caller holds r.mu.
 func (r *Responder) announceLocked(keys []string, all bool) {
 	p := r.pending
 	if p == nil {
@@ -225,7 +223,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 
 // sendAnnouncementLocked publishes the pending announcement on every
 // listed interface (#sendAnnouncement and #publishOnListedInterfaces,
-// :243-282 at effbe2151); nothing after Close. Caller holds r.mu.
+// MdnsServer.ts:243-282 at effbe2151); nothing after Close. Caller holds r.mu.
 func (r *Responder) sendAnnouncementLocked(p *pendingAnnouncement) {
 	if r.pending == p {
 		r.pending = nil
