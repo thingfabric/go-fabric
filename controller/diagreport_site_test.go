@@ -113,6 +113,15 @@ func TestPairingReportOnASite(t *testing.T) {
 		t.Fatalf("cancel: %v, report %+v", err, r)
 	}
 
+	// Cancelled while its PBKDFParamRequest waits for the acknowledgement,
+	// a pairing sends no failure report (client/handshake.PASE): the device
+	// may have taken the request and then refuses another pairing for a
+	// minute.
+	sctx, cancelStep := context.WithTimeout(context.Background(), time.Minute)
+	defer cancelStep()
+	if err := site.Step(sctx, time.Minute+time.Second); err != nil {
+		t.Fatal(err)
+	}
 	r, err = pairReport(t, site, c, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Accept()})
 	if err != nil || r.Outcome != diagreport.OutcomeSucceeded || !r.Compact || r.Messages != nil || r.Log != nil || r.Diagnosis.Code != "" {
 		t.Fatalf("success: %v, report outcome %s compact %v", err, r.Outcome, r.Compact)
