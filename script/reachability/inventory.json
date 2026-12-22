@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12529,
-  "initializers": 421,
+  "entry_points": 12537,
+  "initializers": 423,
   "entry_packages": [
     ".",
     "bdx",
@@ -260,11 +260,13 @@
     "internal/paritytest",
     "internal/portbind",
     "internal/reportchunk",
+    "internal/restticker",
     "internal/serialqueue",
     "internal/serverlife",
     "internal/sessionseam",
     "internal/sessionturn",
     "internal/specbase",
+    "internal/storeimage",
     "internal/tracing",
     "internal/tracing/tracetest",
     "internal/valueenc",
@@ -338,9 +340,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29751,
-    "reachable": 22801,
-    "whitelisted": 6932,
+    "total_exported": 29768,
+    "reachable": 22815,
+    "whitelisted": 6935,
     "unreachable": 18
   },
   "by_package": [
@@ -424,7 +426,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1294,
+      "line": 1295,
       "kind": "method"
     },
     {
@@ -988,6 +990,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/ackpump_test.go",
       "line": 629
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAckPump_RestsUntilARetransmission",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/ackpump_test.go",
+      "line": 799
     },
     {
       "package": "bridge",
@@ -35175,7 +35184,14 @@
       "identifier": "TestAFarStepWaitsForAWorkingGoroutine",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 201
+      "line": 202
+    },
+    {
+      "package": "fabrictest",
+      "identifier": "TestAdvance",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "fabrictest/pacing_internal_test.go",
+      "line": 277
     },
     {
       "package": "fabrictest",
@@ -35189,7 +35205,7 @@
       "identifier": "TestBuildHoldsTheClockPastTheBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 163
+      "line": 164
     },
     {
       "package": "fabrictest",
@@ -35217,14 +35233,14 @@
       "identifier": "TestCountedWorkHoldsTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 57
+      "line": 58
     },
     {
       "package": "fabrictest",
       "identifier": "TestDrainHoldsTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 122
+      "line": 123
     },
     {
       "package": "fabrictest",
@@ -35343,7 +35359,7 @@
       "identifier": "TestStoreCallsAndUnreadTimersHoldTheClock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 235
+      "line": 236
     },
     {
       "package": "fabrictest",
@@ -35357,7 +35373,7 @@
       "identifier": "TestWaitNamesTheWorkInHand",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "fabrictest/pacing_internal_test.go",
-      "line": 107
+      "line": 108
     },
     {
       "package": "groups",
@@ -38283,7 +38299,14 @@
       "identifier": "TestEngineIdlesWithoutSubscriptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/engine_idle_internal_test.go",
-      "line": 19
+      "line": 22
+    },
+    {
+      "package": "im/subscription",
+      "identifier": "TestEngineRestsUntilSomethingIsDue",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/subscription/engine_idle_internal_test.go",
+      "line": 71
     },
     {
       "package": "im/subscription",
