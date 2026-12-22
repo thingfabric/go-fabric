@@ -7,7 +7,7 @@
   "start": "2026-12-14T10:00:00Z",
   "end": "2026-12-14T10:00:30.5Z",
   "outcome": "failed",
-  "error": "commissioner: Failed to connect on any discovered server",
+  "error": "commissioner: none of the device's addresses completed PASE",
   "failure": {
     "text": "boom",
     "kinds": [
