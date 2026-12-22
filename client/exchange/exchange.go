@@ -846,7 +846,7 @@ func (x *Exchange) budgetSpentLocked(n int) bool {
 // effbe2151): the backoff of transmission n plus initial.
 func (x *Exchange) backoffForLocked(n int, initial time.Duration) time.Duration {
 	iv, active := x.session.timing()
-	d := RetransmissionIntervalPadded(n, iv, active, x.m.rand(), x.sendPad())
+	d := RetransmissionInterval(n, iv, active, x.m.rand(), x.sendPad())
 	// Saturating: d is MaxInt64 once the unbounded fallback's backoff
 	// saturated (W4-ctlnet-01); matter.js MessageExchange.ts:1310-1312 at
 	// effbe2151.
@@ -901,7 +901,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	closing := x.closed || (x.initiator && x.closing)
 	if closing || x.budgetSpentLocked(x.retransCount) {
 		if expectedProcessingTime > 0 && !closing {
-			final := MaxPeerResponseTimePadded(nil, false, IntervalsOf(x.m.local), expectedProcessingTime, x.sendPad()) - x.retransInterval
+			final := MaxPeerResponseTime(nil, false, IntervalsOf(x.m.local), expectedProcessingTime, x.sendPad()) - x.retransInterval
 			if final > 0 {
 				x.retransCount--
 				x.armRetransLocked(p, final, 0)
@@ -1172,7 +1172,7 @@ func (x *Exchange) Next(ctx context.Context, opts ReceiveOptions) (*Message, err
 			ept = DefaultExpectedProcessingTime
 		}
 		if x.session.UsesMRP() {
-			timeout = MaxPeerResponseTimePadded(nil, false, IntervalsOf(x.m.local), ept, x.sendPad())
+			timeout = MaxPeerResponseTime(nil, false, IntervalsOf(x.m.local), ept, x.sendPad())
 		} else {
 			timeout = ReliableMaxPeerResponseTime(ept)
 		}
@@ -1252,7 +1252,7 @@ func (x *Exchange) Close() {
 	var wait time.Duration
 	pad := x.sendPad()
 	for i := x.retransCount; i <= MaxTransmissions; i++ {
-		wait += RetransmissionIntervalPadded(i, iv, active, 1, pad)
+		wait += RetransmissionInterval(i, iv, active, 1, pad)
 	}
 	x.closeTimer = x.m.clock.AfterFunc(wait, func() { x.finalClose(nil) })
 	x.mu.Unlock()

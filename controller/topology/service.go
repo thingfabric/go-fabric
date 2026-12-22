@@ -20,6 +20,7 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 )
 
@@ -157,8 +158,7 @@ type Service struct {
 	burst     time.Time // the first change the pending debounce collects
 	periodic  clock.Timer
 	inflight  *flight
-	observers map[int]func(context.Context, Topology)
-	nextObs   int
+	observers observe.ContextListeners[Topology]
 	sources   []Source
 	unwatchBR func()
 	// unwatchNodes stops observing the members' changes; nil without.
@@ -250,7 +250,7 @@ func newService(members func() []member, watch func(changed func()) (stop func()
 	if cfg.RefreshConcurrency <= 0 {
 		cfg.RefreshConcurrency = DefaultRefreshConcurrency
 	}
-	s := &Service{members: members, cfg: cfg, clk: clock.Or(cfg.Clock), observers: map[int]func(context.Context, Topology){}}
+	s := &Service{members: members, cfg: cfg, clk: clock.Or(cfg.Clock)}
 	s.values = context.Background()
 	if cfg.Context != nil {
 		s.values = context.WithoutCancel(cfg.Context)
@@ -409,22 +409,10 @@ func (s *Service) Snapshot() Topology { return s.emitBuilt() }
 // goroutine of a [Service.Snapshot] call; it must not call
 // [Service.Refresh], which waits for that goroutine, nor
 // [Service.Snapshot], nor [Service.Close], which waits for the observers.
-// ctx is [Config].Context without its cancellation, whatever caused the
-// rebuild.
+// A panic in fn is logged and keeps the graph from no one else. ctx is
+// [Config].Context without its cancellation, whatever caused the rebuild.
 func (s *Service) OnChanged(fn func(ctx context.Context, t Topology)) (unsubscribe func()) {
-	s.mu.Lock()
-	id := s.nextObs
-	s.nextObs++
-	s.observers[id] = fn
-	s.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			s.mu.Lock()
-			delete(s.observers, id)
-			s.mu.Unlock()
-		})
-	}
+	return s.observers.Add(fn)
 }
 
 // Refresh re-reads the network diagnostics of every available Thread and
@@ -617,33 +605,18 @@ func (s *Service) emitBuilt() Topology {
 	defer s.emitMu.Unlock()
 	t := s.Topology()
 	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
 		return t
 	}
-	obs := make([]func(context.Context, Topology), 0, len(s.observers))
-	for _, id := range sortedKeys(s.observers) {
-		obs = append(obs, s.observers[id])
-	}
-	s.mu.Unlock()
 	h := hashTopology(t)
 	if h == s.lastHash {
 		return t
 	}
 	s.lastHash = h
-	for _, fn := range obs {
-		fn(s.values, t)
-	}
+	s.observers.Emit(s.values, s.cfg.Logger, "matter.controller.topology.observer_panic", "topology_changed", t)
 	return t
-}
-
-func sortedKeys(m map[int]func(context.Context, Topology)) []int {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }
 
 // Close stops the timers, cancels the reads of a refresh in flight, drops

@@ -49,7 +49,7 @@ func TestSessionProvider(t *testing.T) {
 		t.Fatal("Bind")
 	}
 	local := exchange.IntervalsOf(s.mgr.LocalParameters())
-	if got, want := c.MaximumPeerResponseTime(0, false), exchange.MaxPeerResponseTime(nil, false, local, exchange.DefaultExpectedProcessingTime); got != want {
+	if got, want := c.MaximumPeerResponseTime(0, false), exchange.MaxPeerResponseTime(nil, false, local, exchange.DefaultExpectedProcessingTime, exchange.Pad{}); got != want {
 		t.Fatalf("MaximumPeerResponseTime = %v, want %v", got, want)
 	}
 	if c.MaximumPeerResponseTime(time.Second, true) <= c.MaximumPeerResponseTime(time.Second, false) {
@@ -180,10 +180,10 @@ func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 	local := exchange.IntervalsOf(m.LocalParameters())
 	pad := exchange.Pad{Additional: time.Second, Fixed: 200 * time.Millisecond}
 	got := c.MaximumPeerResponseTime(interaction.SubscriptionProcessingTime, false)
-	if want := exchange.MaxPeerResponseTimePadded(nil, false, local, interaction.SubscriptionProcessingTime, pad); got != want {
+	if want := exchange.MaxPeerResponseTime(nil, false, local, interaction.SubscriptionProcessingTime, pad); got != want {
 		t.Fatalf("MaximumPeerResponseTime = %v, want the padded %v", got, want)
 	}
-	if got <= exchange.MaxPeerResponseTime(nil, false, local, interaction.SubscriptionProcessingTime) {
+	if got <= exchange.MaxPeerResponseTime(nil, false, local, interaction.SubscriptionProcessingTime, exchange.Pad{}) {
 		t.Fatal("the local pad does not lengthen the wait")
 	}
 }

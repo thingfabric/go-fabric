@@ -35,6 +35,8 @@ type refresh struct {
 	// retries are the turns of entries a refused whole-list write is not
 	// to blame on; they run once the refresh ended.
 	retries []*turn
+	// groups are the memberships whose key set the node gets first.
+	groups []nodeSync
 }
 
 // RefreshNode reconciles a node's lists with what the node holds, through
@@ -223,7 +225,10 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 }
 
 // refreshGroups merges the endpoints' groups and syncs the memberships that
-// are not Committed (:667-857).
+// are not Committed (:667-857). An add whose key set the node still lacks
+// waits for the key set step (refresh.groups): the node refuses such a group
+// for good, and the next refresh would drop the membership. connectedhomeip
+// sends it here, before the key set (:766-845, :1181-).
 func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
 	for _, ep := range endpoints {
 		groups, err := d.sync.FetchEndpointGroupList(ctx, rf.node, ep)
@@ -248,6 +253,10 @@ func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []
 			if removing(e) {
 				requestRemoval(e)
 			}
+			if ks := d.owedKeySetLocked(e); ks != nil {
+				rf.groups = append(rf.groups, d.groupSyncOf(rf.node, e.EndpointId, e.GroupId, ks, true))
+				continue
+			}
 			syncs = append(syncs, d.groupSyncOf(rf.node, e.EndpointId, e.GroupId, nil, true))
 		}
 		d.markLocked(dsdef.AttrEndpointGroupIdList)
@@ -255,6 +264,20 @@ func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []
 		return err
 	}
 	return rf.step(ctx, syncs)
+}
+
+// owedKeySetLocked is the key set of an added membership's group while the
+// node's entry of it is not Committed, nil for none.
+func (d *Datastore) owedKeySetLocked(e *groupEntry) *uint16 {
+	gi := d.groupIndexLocked(e.GroupId)
+	if removing(e) || gi < 0 || d.t.Groups[gi].GroupKeySetId.Null {
+		return nil
+	}
+	ks := d.t.Groups[gi].GroupKeySetId.Value
+	if held := find(d.t.NodeKeySets, keySetAt(e.NodeId, ks)); held == nil || held.StatusEntry.State == stateCommitted {
+		return nil
+	}
+	return &ks
 }
 
 // mergeGroupsLocked merges the endpoint's fetched groups into its
@@ -451,7 +474,8 @@ func (d *Datastore) writeRefused(ctx context.Context, rf *refresh, attr datatype
 
 // refreshKeySets reconciles the node's key set entries with the key sets it
 // lists: a removal of one it does not have is done, any other is sent; then
-// the key sets it lacks are written (:1071-1364). Other nodes' entries are
+// the key sets it lacks are written (:1071-1364), and the memberships that
+// waited for them. Other nodes' entries are
 // their own refreshes'.
 func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 	ids, err := d.sync.FetchGroupKeySetList(ctx, rf.node)
@@ -498,7 +522,7 @@ func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 	}); err != nil {
 		return err
 	}
-	return rf.step(ctx, writes)
+	return rf.step(ctx, append(writes, rf.groups...))
 }
 
 // keySetRemovalsLocked brings back the tombstones of key sets the node

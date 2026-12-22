@@ -12,10 +12,11 @@
 // packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at effbe2151:
 // the read-only endpoints under /node and /diagnostics, the key-casing
 // detection of OtbrRestCapability.ts (pascal on older builds, camel after
-// 2024) and caseNormalizer.ts, the parse helpers of parseHexBytes.ts and
-// the error classification of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts
-// and [Translate] the subset of translation.ts the diagnostics server
-// reads. Standard library only (net/http).
+// 2024), the parse helpers of parseHexBytes.ts and the error classification
+// of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts, and
+// [Client.Diagnostics] reads the subset of translation.ts the diagnostics
+// server needs. A key reads alike in both casings, so no answer is
+// rewritten first. Standard library only (net/http).
 //
 // The REST link is plaintext HTTP — ot-br-posix serves no TLS, and
 // matter.js builds http:// URLs the same way — so the operational dataset

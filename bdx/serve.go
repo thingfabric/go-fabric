@@ -151,7 +151,7 @@ func determineAccept(m *Messenger, modes []DriverMode, opts ServeOptions) (tc Tr
 // serveSender is the sender-and-responder branch (bdx-session-initiator.ts:
 // 70-110).
 func serveSender(ctx context.Context, m *Messenger, modes []DriverMode, opts ServeOptions) (Result, error) {
-	f := &outboundFlow{m: m, counter: -1}
+	f := &outboundFlow{flow: flow{m: m}}
 	defer f.closeBlob()
 	if err := m.cancelled(); err != nil { // BdxSession.ts:176-179
 		return Result{}, f.fail(ctx, err)
@@ -222,19 +222,16 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 	// effbe2151).
 	f.blockSize = capBlockSizeToTransport(f.m, int(blockSize))
 	dataLength := size - startOffset
+	f.total = &dataLength
 	if length != nil {
-		dataLength = *length
-		f.negotiate(*length)
-	} else {
-		dl := dataLength
-		f.dataLength = &dl
+		f.setLength(*length)
 	}
-	f.data = io.NewSectionReader(blob, int64(startOffset), int64(dataLength)) //nolint:gosec // bounded by maxSafeInteger
+	f.data = io.NewSectionReader(blob, int64(startOffset), int64(*f.total)) //nolint:gosec // bounded by maxSafeInteger
 	mode := ReceiverDrive
 	if tc.SenderDrive {
 		mode = SenderDrive
 	}
-	return Result{Length: f.dataLength, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, nil //nolint:gosec // capped above
+	return Result{Length: f.total, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, nil //nolint:gosec // capped above
 }
 
 // serveReceiver is the receiver-and-responder branch
@@ -244,7 +241,7 @@ func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts S
 	if opts.Sink == nil && opts.createSink == nil {
 		return Result{}, errors.New("bdx: serving a SendInit needs a sink")
 	}
-	f := &inboundFlow{m: m, sink: opts.Sink, counter: -1, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
+	f := &inboundFlow{flow: flow{m: m}, sink: opts.Sink, maxTransferSize: maxTransferSize(opts.MaxTransferSize)}
 	if f.sink == nil {
 		f.sink = discardSink{}
 	}
@@ -292,7 +289,7 @@ func negotiateReceiver(ctx context.Context, f *inboundFlow, modes []DriverMode, 
 		return Result{}, err
 	}
 	if length != nil {
-		f.setDataLength(*length)
+		f.setLength(*length)
 	}
 	f.blockSize = int(blockSize)
 	if opts.createSink != nil {
@@ -309,5 +306,5 @@ func negotiateReceiver(ctx context.Context, f *inboundFlow, modes []DriverMode, 
 	if tc.SenderDrive {
 		mode = SenderDrive
 	}
-	return Result{Length: f.dataLength, Mode: mode, BlockSize: blockSize}, nil
+	return Result{Length: f.total, Mode: mode, BlockSize: blockSize}, nil
 }

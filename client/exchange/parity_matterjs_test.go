@@ -69,7 +69,7 @@ func TestParityRetransmissionInterval(t *testing.T) {
 		{5, false, 1, 4505},    // 550·6.5536·1.25 = 4505.6
 		{1, false, 0.999, 687}, // 550·1.24975 = 687.36
 	} {
-		if got := RetransmissionInterval(c.n, defaults, c.active, c.r); got != c.want*time.Millisecond {
+		if got := RetransmissionInterval(c.n, defaults, c.active, c.r, Pad{}); got != c.want*time.Millisecond {
 			t.Errorf("RetransmissionInterval(%d, active=%v, r=%v) = %v, want %vms", c.n, c.active, c.r, got, c.want)
 		}
 	}
@@ -82,17 +82,17 @@ func TestParityMaxPeerResponseTime(t *testing.T) {
 	t.Parallel()
 	local := IntervalsOf(DefaultLocalParameters())
 	// Local, active throughout: 412 + 412 + 660 + 1056 + 1689 = 4229.
-	if got := MaxPeerResponseTime(nil, false, local, DefaultExpectedProcessingTime); got != 11229*time.Millisecond {
+	if got := MaxPeerResponseTime(nil, false, local, DefaultExpectedProcessingTime, Pad{}); got != 11229*time.Millisecond {
 		t.Errorf("without peer = %v, want 11229ms", got)
 	}
 	// An idle peer with the defaults: 687 + 687 + 1100 + 1760 + 2816 = 7050.
-	if got := MaxPeerResponseTime(&local, false, local, DefaultExpectedProcessingTime); got != 18279*time.Millisecond {
+	if got := MaxPeerResponseTime(&local, false, local, DefaultExpectedProcessingTime, Pad{}); got != 18279*time.Millisecond {
 		t.Errorf("with idle peer = %v, want 18279ms", got)
 	}
 	// A peer with a 500 ms active threshold: 412, 412 (412 ≤ 500), then
 	// idle from the third transmission (824 > 500): 1100 + 1760 + 2816.
 	short := Intervals{Idle: 500 * time.Millisecond, Active: 300 * time.Millisecond, ActiveThreshold: 500 * time.Millisecond}
-	if got := MaxPeerResponseTime(&short, true, local, 0); got != (6500+4229+5000)*time.Millisecond {
+	if got := MaxPeerResponseTime(&short, true, local, 0, Pad{}); got != (6500+4229+5000)*time.Millisecond {
 		t.Errorf("active peer turning idle = %v, want 15729ms", got)
 	}
 }

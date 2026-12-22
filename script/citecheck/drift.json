@@ -9,15 +9,6 @@
     "occurrences": 1
   },
   {
-    "file": "bdx/outbound.go",
-    "line": 72,
-    "citation": "OutboundFlow.ts:93-110",
-    "resolved": "packages/protocol/src/bdx/flow/OutboundFlow.ts",
-    "identifier": "readDataChunk",
-    "nearest": 70,
-    "occurrences": 1
-  },
-  {
     "file": "bdx/send_serve_test.go",
     "line": 80,
     "citation": "bdx-session-initiator.ts:131-158",
@@ -28,7 +19,7 @@
   },
   {
     "file": "bdx/session.go",
-    "line": 204,
+    "line": 187,
     "citation": "bdx-session-initiator.ts:160-183",
     "resolved": "packages/protocol/src/bdx/bdx-session-initiator.ts",
     "identifier": "buildInitMessage",
@@ -915,7 +906,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 819,
+    "line": 810,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",

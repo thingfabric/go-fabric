@@ -172,7 +172,7 @@ func TestMdnsServerGoodbyeDeferredAnswer(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		logs := withLogs(r)
-		failAll := func(*dns.Msg) reach { return reachFailed }
+		failAll := func(*dns.Msg) Reach { return ReachFailed }
 		gbQuery(t, r, winSRV)
 		w.setFail(failAll)
 		for range 2 {

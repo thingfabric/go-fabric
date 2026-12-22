@@ -360,11 +360,11 @@ func hostRecords(rrs []dns.RR) []dns.RR {
 
 func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 	t.Parallel()
-	goodbyes := func(m *dns.Msg) reach {
+	goodbyes := func(m *dns.Msg) Reach {
 		if hasGoodbye(m) {
-			return reachFailed
+			return ReachFailed
 		}
-		return reachAll
+		return ReachAll
 	}
 	t.Run("notices failed goodbyes once per outage of the interface", func(t *testing.T) {
 		t.Parallel()
@@ -398,12 +398,12 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		r, w, _ := newGoodbyeFixture(t)
 		logs := withLogs(r)
 		var attempted atomic.Bool
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if hasGoodbye(m) {
 				attempted.Store(true)
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		if err := r.Close(); err != nil {
 			t.Fatal(err)
@@ -422,21 +422,21 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		logs := withLogs(r)
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if hasPositive(m) {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		for range 2 {
 			gbQuery(t, r, gbQ{name: gbOperational, qtype: dns.TypeSRV})
 			clk.Advance(2 * time.Second)
 		}
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if slices.ContainsFunc(m.Answer, func(rr dns.RR) bool { return rr.Header().Name == gbOperational }) {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		gbQuery(t, r, gbQ{name: gbOperational, qtype: dns.TypeSRV}, gbQ{name: gbWindow, qtype: dns.TypeSRV})
 		clk.Advance(200 * time.Millisecond)
@@ -452,7 +452,7 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		gbQuery(t, r, gbQ{name: gbWindow, qtype: dns.TypeSRV})
 		w.take()
 		clk.Advance(time.Second)
-		failAll := func(*dns.Msg) reach { return reachFailed }
+		failAll := func(*dns.Msg) Reach { return ReachFailed }
 		w.mu.Lock()
 		w.failUnicast = failAll
 		w.mu.Unlock()
@@ -476,11 +476,11 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newGoodbyeFixture(t)
 		logs := withLogs(r)
-		w.setFail(func(m *dns.Msg) reach {
+		w.setFail(func(m *dns.Msg) Reach {
 			if slices.ContainsFunc(m.Answer, func(rr dns.RR) bool { return rr.Header().Name == gbOperational }) {
-				return reachFailed
+				return ReachFailed
 			}
-			return reachAll
+			return ReachAll
 		})
 		broadcastKey(r)
 		expectSent(t, w.take(), 0)
@@ -492,7 +492,7 @@ func TestMdnsServerGoodbyeSendFailures(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newGoodbyeFixture(t)
 		withLogs(r)
-		w.setFail(func(*dns.Msg) reach { return reachFailed })
+		w.setFail(func(*dns.Msg) Reach { return ReachFailed })
 		gbQuery(t, r, gbQ{name: gbWindow, qtype: dns.TypeSRV})
 		clk.Advance(100 * time.Millisecond)
 		w.setFail(nil)

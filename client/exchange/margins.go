@@ -6,8 +6,6 @@ package exchange
 import (
 	"math"
 	"time"
-
-	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // Margins are the additive MRP retransmission margins of a network, by
@@ -46,20 +44,6 @@ type Pad struct {
 	Fixed time.Duration
 }
 
-// RetransmissionIntervalPadded is [RetransmissionInterval] with the pad:
-// matter.js retransmissionIntervalOf with additionalDelay and fixedBackoff
-// (MRP.ts:162-190); both apply to the maximum (rand01 = 1) too, so a timer
-// sized from it upper-bounds the real padded schedule. A zero pad is the
-// bare spec interval.
-func RetransmissionIntervalPadded(n int, p Intervals, peerActive bool, rand01 float64, pad Pad) time.Duration {
-	base := p.Idle
-	if peerActive {
-		base = p.Active
-	}
-	d := mrp.BackoffDuration(base+pad.Additional, n, func() float64 { return rand01 })
-	return satAdd(d, pad.Fixed).Truncate(time.Millisecond)
-}
-
 // satAdd is a + b saturating at the Duration bounds. [mrp.BackoffDuration]
 // saturates at MaxInt64 for an unbounded attempt, and the pads added after
 // it — the fixed backoff here, InitialRetransmissionTime in backoffLocked —
@@ -76,30 +60,4 @@ func satAdd(a, b time.Duration) time.Duration {
 		return math.MinInt64
 	}
 	return a + b
-}
-
-// maxResponseTimePadded is maxResponseTime with the sender-side pad on
-// every transmission: matter.js maxResponseTimeOf's pad (MRP.ts:198-224),
-// which only the local direction — our own retransmissions — carries.
-func maxResponseTimePadded(p Intervals, peerActive bool, pad Pad) time.Duration {
-	var total time.Duration
-	for i := range MaxTransmissions {
-		if peerActive && total > p.ActiveThreshold {
-			peerActive = false
-		}
-		total += RetransmissionIntervalPadded(i, p, peerActive, 1, pad)
-	}
-	return total
-}
-
-// MaxPeerResponseTimePadded is [MaxPeerResponseTime] with the local
-// direction padded — matter.js maxPeerResponseTimeOf's localAdditionalDelay
-// and localFixedBackoff (MRP.ts:79-120, the "udp" case): our own
-// retransmissions carry our sender-side pad, the peer's direction does not.
-func MaxPeerResponseTimePadded(peer *Intervals, peerActive bool, local Intervals, expectedProcessingTime time.Duration, pad Pad) time.Duration {
-	var d time.Duration
-	if peer != nil {
-		d = maxResponseTime(*peer, peerActive)
-	}
-	return d + maxResponseTimePadded(local, true, pad) + expectedProcessingTime + peerResponseTimeBuffer
 }

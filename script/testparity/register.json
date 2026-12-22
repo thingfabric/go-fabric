@@ -4736,7 +4736,7 @@
         "cluster/switch:TestSwitchServerMSMSRNotMSLMSM",
         "cluster/switch:TestSwitchServerResetState"
       ],
-      "reason": "All 69 cases in the ten describes are ported one to one onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState with the switch state lock.",
+      "reason": "All 69 cases in the ten describes are ported one to one onto cluster/switch on a clocktest.Fake: the validators, debounce, the latching switch, the momentary switch with and without release, long press and multi press, the action switch, and resetState. The Go server applies an input when it decides it, so no case holds the switch state lock; two resetState cases expect what follows from that (BD-Matter-Switch-LockAsMutexAndOutbox).",
       "snapshotSha": "2d2fce0f4c31c1f2382221e0f30e9033d1babefd"
     },
     {
@@ -9656,7 +9656,7 @@
       "go": [
         "icd:TestIcdCounter"
       ],
-      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, and the refused advance as ErrCounterAdvance; the fractional and NaN advances are not representable in the Go signature, so the refusal holds the two ends of the range (icd/counter_parity_matterjs_test.go).",
+      "reason": "The boot bump, the change callback on increment and advance, the wrap at 2^32, ported to icd/counter_parity_matterjs_test.go. The refused advance has no subject: the Go method takes a uint32, which is an integer from 0 to 0xffffffff.",
       "snapshotSha": "2bb80a11d7cdce1a0fc21e256b5f2ded6c168250"
     },
     {
@@ -10889,11 +10889,10 @@
       "path": "packages/thread-br-client/test/CaseNormalizerTest.ts",
       "status": "ported",
       "go": [
-        "thread/otbr:TestNormalizeKeysIrregularAndFirstLetter",
-        "thread/otbr:TestNormalizeKeysStructure",
+        "thread/otbr:TestTranslateReadsBothKeyCasings",
         "thread/otbr:TestDetectKeyFormat"
       ],
-      "reason": "All 11 cases run against otbr.NormalizeKeys: the irregular keys, the first letter, idempotence, nesting, arrays, primitives, empty containers; detectKeyFormat is added.",
+      "reason": "By meaning: a record reads alike in both key casings, the irregular acronyms, nested objects and arrays included. No keys are rewritten, so idempotence, primitives and empty containers have nothing to hold; detectKeyFormat is added.",
       "snapshotSha": "639b81fe415c699db2118cb65c1c0ff5c36db521"
     },
     {
@@ -11297,7 +11296,7 @@
         "parseIpv6 throws on multiple :: occurrences",
         "treats parentPriority -1 as low, +1 as high, 0 as medium"
       ],
-      "reason": "otbr.Translate covers the records the ThreadNetworkDiagnostics server reads; the missing cases test records it does not translate (IPv6 addresses, connectivity, unknown TLVs).",
+      "reason": "The translation covers the records the ThreadNetworkDiagnostics server reads; the missing cases test records it does not translate (IPv6 addresses, connectivity, unknown TLVs).",
       "snapshotSha": "f9e5320e15e7a52e3587ddf45e47ec678c946c11"
     },
     {
@@ -11318,91 +11317,91 @@
       "path": "packages/thread-br-client/test/diag/ChildIpv6AddressListTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "bc65aaa7650457c39fe5133f39a83fe60f39fea4"
     },
     {
       "path": "packages/thread-br-client/test/diag/ChildTableTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "4a0e514063855a72de4b686cb85fed826f4ac927"
     },
     {
       "path": "packages/thread-br-client/test/diag/ConnectivityTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "c7b0fd8c1c0d5e0ab7e44ad81ef5a9bbcf2ce5ef"
     },
     {
       "path": "packages/thread-br-client/test/diag/Ipv6AddressListTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "af26de1c5c35031718147b660ec9c70c8b84280f"
     },
     {
       "path": "packages/thread-br-client/test/diag/LeaderDataTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "c427782d9bfc88d25e8a4000c0e37449d1380341"
     },
     {
       "path": "packages/thread-br-client/test/diag/MacCountersTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "2f8f4cc45c85ff525d49b7364cac38d3272e6235"
     },
     {
       "path": "packages/thread-br-client/test/diag/MleCountersTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "98473c9be221d0eee95758894b13086b5fcbf053"
     },
     {
       "path": "packages/thread-br-client/test/diag/ModeTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "4d0fc7e78dc7933dab22c94a393f3a2675e559bc"
     },
     {
       "path": "packages/thread-br-client/test/diag/PrimitivesTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "5ae49bec6fa3081ec0cd7179dea37e386540c645"
     },
     {
       "path": "packages/thread-br-client/test/diag/Route64Test.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "9d6d75dc010881c518cc9766e27b723dcf4477a1"
     },
     {
       "path": "packages/thread-br-client/test/diag/RouterNeighborTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "7ffe7eb3a97d01ffea6bdf50181ce62fcb0f6fa2"
     },
     {
       "path": "packages/thread-br-client/test/diag/TimeoutTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "cd2b04aca476a5ef6abef8dfd7fbbf574298d7f8"
     },
     {
       "path": "packages/thread-br-client/test/diag/VendorInfoTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Translate), and MeshCoP stays out of the module (ADR 0027 decision 5).",
+      "reason": "A MeshCoP network-diagnostic TLV codec: the REST surface carries these records as JSON (otbr.Client.Diagnostics), and MeshCoP stays out of the module (ADR 0027 decision 5).",
       "snapshotSha": "dcf6f2c7040133a60e72e3de6b2d86fbc512e468"
     },
     {

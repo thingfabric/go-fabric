@@ -58,10 +58,10 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 	iv := exchange.IntervalsOf(s.Parameters())
 	var budget time.Duration
 	for i := range exchange.MaxTransmissions {
-		budget += max(exchange.RetransmissionIntervalPadded(i, iv, true, 1, pad), exchange.RetransmissionIntervalPadded(i, iv, false, 1, pad))
+		budget += max(exchange.RetransmissionInterval(i, iv, true, 1, pad), exchange.RetransmissionInterval(i, iv, false, 1, pad))
 	}
 	local := exchange.IntervalsOf(exchange.DefaultLocalParameters())
-	return budget + exchange.MaxPeerResponseTimePadded(nil, false, local, exchange.DefaultExpectedProcessingTime, pad)
+	return budget + exchange.MaxPeerResponseTime(nil, false, local, exchange.DefaultExpectedProcessingTime, pad)
 }
 
 // TestControllerRecoversFromASilentRestart: a device that restarts without

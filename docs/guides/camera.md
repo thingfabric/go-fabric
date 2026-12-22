@@ -539,7 +539,7 @@ number it can report the end of a transport that was deallocated or
 expired meanwhile. A removed fabric's transports are set inactive and
 deallocated through the port and leave CurrentConnections. Each transport
 counts on its TLS endpoint, which the TLS server then does not remove
-(`EndpointInUse`); `ModifyPushTransport` checks the endpoint again and
+(`INVALID_IN_STATE`); `ModifyPushTransport` checks the endpoint again and
 hands the port its certificates.
 
 **TLS provisioning.** A controller provisions a root certificate
@@ -551,8 +551,10 @@ with node-wide ids, refuses a duplicate (`ALREADY_EXISTS`), a full
 fabric (`RESOURCE_EXHAUSTED`) and a certificate the port judges invalid
 (`DYNAMIC_CONSTRAINT_ERROR`), and keeps a certificate an endpoint names
 (`INVALID_IN_STATE`); an endpoint a user counts (`MutateEndpointReferenceCount`,
-as each push transport does) is not removed (EndpointInUse), and a second
-`ProvisionEndpoint` of it keeps the count. A peer reads the certificate lists with
+as each push transport does) is not removed (`INVALID_IN_STATE`), and a second
+`ProvisionEndpoint` of it keeps the count. The counts start at 0 with the
+process: push transports count themselves again when the node hands their
+server the TLS servers, and a host's own user of an endpoint does the same. A peer reads the certificate lists with
 the certificates only over a session that carries Large Messages (TCP);
 over UDP or BLE each entry carries its id and fabric alone, as the
 specification requires and chip encodes it

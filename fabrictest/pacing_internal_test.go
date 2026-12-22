@@ -193,3 +193,38 @@ func TestBuildHoldsTheClockPastTheBudget(t *testing.T) {
 		t.Fatal("drain returned with another host's build in hand")
 	}
 }
+
+// TestAFarStepWaitsForAWorkingGoroutine: while a goroutine of the process
+// works, a step to a far deadline waits longer than one to a near deadline,
+// so what the goroutine arms meanwhile fires first; an idle process steps to
+// the far one at once.
+func TestAFarStepWaitsForAWorkingGoroutine(t *testing.T) { //nolint:paralleltest // it reads the process's goroutine states, which another test's work would change
+	site := NewSite(t, Options{Logger: slog.New(slog.DiscardHandler)})
+	const far = time.Minute // a grace of 12 s
+	start := site.Fake().Now()
+	reached := func(at time.Duration) func() bool {
+		return func() bool { return site.Fake().Now().Sub(start) >= at }
+	}
+	site.Fake().AfterFunc(far, func() {})
+	near := make(chan time.Duration, 1)
+	go func() {
+		for began := time.Now(); time.Since(began) < 4*busyGrace; { //nolint:revive // it works
+		}
+		site.Fake().AfterFunc(time.Second, func() { near <- site.Fake().Now().Sub(start) })
+	}()
+	began := time.Now()
+	if err := site.Eventually(pacingCtx(t), "the far deadline", reached(far)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case at := <-near:
+		if at != time.Second {
+			t.Errorf("the working goroutine's timer of 1 s fired at %v", at)
+		}
+	default:
+		t.Error("the site stepped past the working goroutine to the far deadline")
+	}
+	if d := time.Since(began); d >= far/busyRate {
+		t.Errorf("the idle process waited %v for the far step", d)
+	}
+}

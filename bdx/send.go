@@ -102,7 +102,7 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 	if len(modes) == 0 {
 		modes = []DriverMode{SenderDrive, ReceiverDrive}
 	}
-	f := &outboundFlow{m: m, data: opts.Data, counter: -1}
+	f := &outboundFlow{flow: flow{m: m}, data: opts.Data}
 	// A messenger cancelled before the transfer starts ends it with the
 	// StatusReport of the reason, without a SendInit (cancelReason,
 	// BdxSession.ts:176-179 at effbe2151).
@@ -170,7 +170,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	}
 	f.blockSize = int(accept.MaxBlockSize)
 	if maxLength != nil && *maxLength != 0 {
-		f.negotiate(*maxLength)
+		f.setLength(*maxLength)
 	}
 	mode := ReceiverDrive
 	if accept.TransferControl.SenderDrive {
@@ -180,17 +180,8 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 		f: f,
 		// :258: the sender drives exactly when the accept says senderDrive.
 		isDriver: accept.TransferControl.SenderDrive,
-		res:      Result{Length: f.dataLength, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
+		res:      Result{Length: f.total, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
 	}, nil
-}
-
-// negotiate records the length the transfer must meet (Flow.ts:30-31).
-func (f *outboundFlow) negotiate(length uint64) {
-	l := length
-	f.negotiatedLength = &l
-	f.dataLength = &l
-	left := int64(l) //nolint:gosec // bounded by maxSafeInteger or the transfer limit
-	f.bytesLeft = &left
 }
 
 // Run is the second half of [Send]: the blocks until the peer's

@@ -43,7 +43,6 @@ func logger() *slog.Logger {
 // schema-layer enforcement.
 type Encoder struct {
 	buf            []byte
-	openCont       int
 	containerStack []ElementType
 }
 
@@ -61,15 +60,14 @@ func NewEncoder() *Encoder { return &Encoder{} }
 // whatever the retained reference writes lands in that value's stream.
 func (e *Encoder) Reset() {
 	e.buf = e.buf[:0]
-	e.openCont = 0
 	e.containerStack = e.containerStack[:0]
 }
 
 // Bytes returns the accumulated wire payload. Returns
 // [ErrUnbalancedContainer] when one or more containers are still open.
 func (e *Encoder) Bytes() ([]byte, error) {
-	if e.openCont != 0 {
-		return nil, fmt.Errorf("%w: %d container(s) still open", ErrUnbalancedContainer, e.openCont)
+	if len(e.containerStack) != 0 {
+		return nil, fmt.Errorf("%w: %d container(s) still open", ErrUnbalancedContainer, len(e.containerStack))
 	}
 	out := make([]byte, len(e.buf))
 	copy(out, e.buf)
@@ -272,32 +270,6 @@ func (e *Encoder) PutUTF8(tag Tag, s string) {
 		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
 }
 
-// PutUTF8WithMax writes a UTF-8 string element, enforcing a caller-supplied
-// byte-length ceiling. When the encoded byte length of s exceeds maxBytes,
-// the string is trimmed to fit (trimming preserves valid UTF-8 rune boundaries)
-// and each time a warning is logged, so operators can diagnose over-length strings
-// without losing the write. maxBytes ≤ 0 skips validation (equivalent to
-// calling PutUTF8 directly).
-func (e *Encoder) PutUTF8WithMax(tag Tag, s string, maxBytes int) {
-	s = validUTF8(s)
-	if maxBytes > 0 && len(s) > maxBytes {
-		// Trim to a valid UTF-8 boundary at or below maxBytes.
-		trimmed := s[:maxBytes]
-		for trimmed != "" && !utf8.ValidString(trimmed) {
-			trimmed = trimmed[:len(trimmed)-1]
-		}
-		logger().Warn(
-			"tlv.utf8_trimmed",
-			slog.Int("original_bytes", len(s)),
-			slog.Int("max_bytes", maxBytes),
-			slog.Int("trimmed_bytes", len(trimmed)),
-		)
-		s = trimmed
-	}
-	e.writeStringLike(tag, []byte(s),
-		TypeUTF8Str1, TypeUTF8Str2, TypeUTF8Str4, TypeUTF8Str8)
-}
-
 // PutOctets writes an octet-string element.
 func (e *Encoder) PutOctets(tag Tag, b []byte) {
 	e.writeStringLike(tag, b,
@@ -306,37 +278,33 @@ func (e *Encoder) PutOctets(tag Tag, b []byte) {
 
 // StartStruct opens a Structure container.
 func (e *Encoder) StartStruct(tag Tag) {
-	e.writeControlAndTag(TypeStructure, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeStructure)
+	e.open(TypeStructure, tag)
 }
 
 // StartArray opens an Array container. Inner elements must be
 // anonymous-tagged; context-tagged writes inside this container are
 // rejected by [Encoder.writeControlAndTag].
 func (e *Encoder) StartArray(tag Tag) {
-	e.writeControlAndTag(TypeArray, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeArray)
+	e.open(TypeArray, tag)
 }
 
 // StartList opens a List container.
 func (e *Encoder) StartList(tag Tag) {
-	e.writeControlAndTag(TypeList, tag)
-	e.openCont++
-	e.containerStack = append(e.containerStack, TypeList)
+	e.open(TypeList, tag)
+}
+
+func (e *Encoder) open(container ElementType, tag Tag) {
+	e.writeControlAndTag(container, tag)
+	e.containerStack = append(e.containerStack, container)
 }
 
 // EndContainer closes the most recently opened container. Returns
 // [ErrUnbalancedContainer] when no container is open.
 func (e *Encoder) EndContainer() error {
-	if e.openCont == 0 {
+	if len(e.containerStack) == 0 {
 		return ErrUnbalancedContainer
 	}
-	e.openCont--
-	if len(e.containerStack) > 0 {
-		e.containerStack = e.containerStack[:len(e.containerStack)-1]
-	}
+	e.containerStack = e.containerStack[:len(e.containerStack)-1]
 	// End-of-container has no tag (always anonymous).
 	e.buf = append(e.buf, byte(TypeEndContainer))
 	return nil
@@ -359,7 +327,7 @@ func (e *Encoder) EndContainer() error {
 // For Location (exact=2) callers validate length separately and should
 // not rely on trimming.
 //
-// maxBytes ≤ 0 imposes no bound, as [Encoder.PutUTF8WithMax]: the value
+// maxBytes ≤ 0 imposes no bound: the value
 // comes from a [BoundedString] any cluster server — a host's behind
 // contract/ included — may return, and a negative one must not panic the
 // encoder. matter.js refuses a negative maxLength once, at schema
