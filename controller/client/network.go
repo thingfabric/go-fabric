@@ -738,29 +738,12 @@ func (n *Node) recompute() {
 	changed := st != n.connState
 	n.connState = st
 	if changed {
-		n.pendingStates = append(n.pendingStates, st)
+		n.states.Add(func() {
+			fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, st)
+		})
 	}
-	if n.draining || len(n.pendingStates) == 0 {
-		n.mu.Unlock()
-		return
-	}
-	n.draining = true
 	n.mu.Unlock()
-	// Deliver the queued transitions in order, mu released around each
-	// hook; a transition that arrives meanwhile — from another goroutine or
-	// from the hook itself — joins the queue and is delivered here.
-	for {
-		n.mu.Lock()
-		if len(n.pendingStates) == 0 {
-			n.draining = false
-			n.mu.Unlock()
-			return
-		}
-		next := n.pendingStates[0]
-		n.pendingStates = n.pendingStates[1:]
-		n.mu.Unlock()
-		fire(n.values(), n, "connection_state_changed", &n.on.connectionStateChanged, &n.all.connectionStateChanged, next)
-	}
+	n.states.Deliver(false)
 }
 
 // connectionStateFor is the decision of NetworkClient.ts:383-396 at

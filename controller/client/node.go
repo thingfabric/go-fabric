@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -81,15 +82,10 @@ type Node struct {
 	// the disabled mark is set; a Start in that window is refused.
 	disabling int
 	connState ConnectionState
-	// pendingStates are the connection-state transitions whose
-	// ConnectionStateChanged hook has not run yet, in transition order;
-	// draining marks the one recompute that delivers them. In matter.js a
-	// transition and its emit are one synchronous step
-	// (ClientNodeLifecycle.ts:104-110); here the hook runs with mu
-	// released, so the queue keeps the order and a hook that re-enters the
-	// node cannot deadlock.
-	pendingStates []ConnectionState
-	draining      bool
+	// states carries the ConnectionStateChanged announcements, one added
+	// with each transition under mu: they are told in the order the state
+	// moved, and an observer may call the node.
+	states outbox.Queue
 	// props are the physical properties, nil until computed after a change;
 	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:100-133).
 	props  *Properties
