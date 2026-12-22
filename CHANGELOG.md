@@ -44,6 +44,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- `cluster/core`: the OTA requestor no longer reports UpdateStateProgress at the start of a query when it was null already; a subscriber heard an unchanged null.
 - `controller`: error, log and notice texts of the camera, DCL, BLE and software-update parts are worded anew; error values, codes and log keys are unchanged. A host that compares such a text compares the error value instead (`errors.Is`).
 - **Break:** `dcl`: the source of an update is a `dcl.Source`: `SourceLocal`, `SourceProduction` and `SourceTest` are of it, and so are `OTAUpdate.Source`, `softwareupdate.UpdateInfo.Source` and `softwareupdate.SoftwareUpdateInfo.Source`; all were strings, and the values are the same. Migration: compare with the constants, or convert with `string(…)`.
 - **Break:** `dcl`: `OTAVersions.CheckForUpdate` has no target argument; `OTAVersions.CheckForVersion(ctx, vid, pid, current, version)` checks one version. `OTAVersions.CheckVersion` and `OTAVersions.IsApplicable` are removed. Migration: drop the `nil`, or call `CheckForVersion`, which answers for one version what `CheckVersion` answered for one ledger.
