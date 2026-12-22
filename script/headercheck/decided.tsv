@@ -39,7 +39,6 @@ contract/wifi.go	15235cd19a4c8e10	the port named is a host interface or a networ
 controller/client/peer_address_failed_node_test.go	1344ae885eb9cfef	names a port that is in another file or register
 controller/tcp.go	cda4650cbb7a586e	the port named is a host interface or a network port
 endpoint/materialize_edges_test.go	6d5d9a2bd195122f	the verb is about a value at run time or in a test, not about code
-examples/reference-bridge/camera_webrtc.go	b3267e5fc14e9cc3	the verb is about a value at run time or in a test, not about code
 examples/reference-bridge/secrets.go	df754cf1bbb48b82	the verb is about a value at run time or in a test, not about code
 examples/reference-bridge/thermostat_suggestions_test.go	aec338aa7c0dadba	the verb is about a value at run time or in a test, not about code
 groups/sender_test.go	7b97b724dd131ec4	the port named is a host interface or a network port

@@ -154,8 +154,8 @@ func (p *Provider) IceCandidates(ctx context.Context, sessionID uint16, candidat
 // returned (:999-1000); its CurrentSessions entry goes when the peer
 // connection reports Failed or Closed (webrtc-libdatachannel.cpp:342-348
 // at 6170af84 → OnConnectionStateChanged :1157-1187, RemoveSession
-// :1183), not through the End's response. That
-// libdatachannel's close() raises the Closed callback is inferred, not
+// :1183), not through the End's response. That the camera app's own close
+// of the connection reports Closed there as well is inferred, not
 // read. Where the requestor cannot be reached, chip's
 // OnDeviceConnectionFailure (:1014-1019) only logs and keeps the session;
 // this one removes it — a divergence from chip (decision 663).
