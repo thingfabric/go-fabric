@@ -131,9 +131,9 @@ var cameraFieldRanges = func() cameraRanges {
 	}
 }()
 
-// iceLimits are the bounds of an ICE server list (§11.4.5.3 ICEServerStruct,
-// §11.5.6.3 ProvideOffer). They hold for SolicitOffer too, whose list has the
-// same maximum length.
+// iceLimits are the bounds of an ICE server list, for both offer commands
+// (§11.4.5.3 ICEServerStruct, §11.5.6.3 ProvideOffer).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:107-125
 // at 0bd06f2.
 type iceLimits struct {

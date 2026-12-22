@@ -179,9 +179,8 @@ func newWatchFixture() (*watchFixture, *sessionWatch, *clocktest.Fake, func() []
 	}
 }
 
-// pastFirstBatch ends the run's first batch, in which all provider endpoints
-// are reported (WebRtcProviderSessionWatchTest.ts:69-73, matterjs-server at
-// 0bd06f2).
+// pastFirstBatch gets the reports of the first batch out of a test's way
+// (WebRtcProviderSessionWatchTest.ts:69-73, matterjs-server at 0bd06f2).
 func pastFirstBatch(f *watchFixture, w *sessionWatch) {
 	w.reportCompleted(datatype.NodeID(wCamera))
 	w.wait()
@@ -457,7 +456,6 @@ func TestSessionWatchParityMatterjsServer(t *testing.T) {
 		w.reportCompleted(datatype.NodeID(wCamera))
 		w.wait()
 		wantEnded(t, f)
-		// Its return means that the requestor has the session.
 		f.mu.Lock()
 		f.requestor[7] = true
 		f.mu.Unlock()

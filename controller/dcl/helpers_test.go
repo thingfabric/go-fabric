@@ -465,10 +465,10 @@ func csaKey001(t *testing.T) testCert {
 // futureSKID names the stand-in for a future CSA CD signing key.
 const futureSKID = "C0FFEE00C0FFEE00C0FFEE00C0FFEE00C0FFEE00"
 
-// csaFutureSigner plays a CSA signing key that is not built in
-// (DclCertificateServiceTest.ts:1758-1777 at effbe2151): the certificate of
-// signing key 001 with a subject key identifier of its own. The root's
-// signature does not cover that change, so standInCSA accepts exactly its DER.
+// csaFutureSigner is a CD signer this build does not know
+// (DclCertificateServiceTest.ts:1758-1777 at effbe2151). It is made from
+// signing key 001 by changing the subject key identifier, which breaks the
+// root's signature; standInCSA lets exactly this DER pass.
 func csaFutureSigner(t *testing.T) testCert {
 	t.Helper()
 	k := csaKey001(t)

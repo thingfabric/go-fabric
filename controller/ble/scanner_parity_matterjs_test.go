@@ -1209,8 +1209,6 @@ func TestBleScannerOverlapping(t *testing.T) {
 		}
 		c.discover(addrA, serviceDataA)
 		want(t, recv(t, res).devices, addrA)
-		// After a start that failed the radio may be on, so there is a stop
-		// right away.
 		wantCalls(t, &c.mockClient, "start", "stop", "start", "stop")
 		if c.isScanning() {
 			t.Fatal("still scanning")
@@ -1266,8 +1264,6 @@ func TestBleScannerOverlapping(t *testing.T) {
 		settle(t, s, 2)
 		c.setStartErr(errors.New("restart failed"))
 		end()
-		// The first discovery ends without an error: the scan that does not
-		// start again is the other one's.
 		if r := recv(t, ended); r.err != nil || len(r.devices) != 0 {
 			t.Fatalf("ended: %v, %v", r.devices, r.err)
 		}
@@ -1381,7 +1377,6 @@ func TestBleScannerOverlapping(t *testing.T) {
 		eventually(t, s, func() bool { return len(c.scanCalls()) == 2 }, "the stop")
 		second := goFindContinuously(bg, s, sd7, nil, 0)
 		yield(s)
-		// One call at a time: until the stop returns there is no new start.
 		wantCalls(t, &c.mockClient, "start", "stop")
 		c.releaseStop()
 		recv(t, first)
@@ -1499,8 +1494,6 @@ func TestBleScannerClose(t *testing.T) {
 		s := NewScanner(c, ScannerOptions{Clock: newFakeClock()})
 		res := goFindContinuously(bg, s, d1737, nil, 0)
 		settle(t, s, 1)
-		// Close sends the stop, so its caller gets the error; the discovery
-		// returns without one.
 		if err := s.Close(bg); err == nil || !strings.Contains(err.Error(), "stop failed") {
 			t.Fatalf("Close: %v", err)
 		}

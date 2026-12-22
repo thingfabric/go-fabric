@@ -50,8 +50,8 @@ type StartRequest struct {
 	ICEServers         []wpdef.ICEServerStruct
 	ICETransportPolicy ICETransportPolicy
 	MetadataEnabled    bool
-	// AllowEviction lets the start deallocate a stream nobody uses when the
-	// camera is full; nil allows it.
+	// AllowEviction false protects other controllers' idle streams on a full
+	// camera, at the price of a refusal or a lesser stream. nil is true.
 	AllowEviction *bool
 	// Talkback forwards the offer's sending audio sections unchanged;
 	// without it they are rewritten not to send. It needs an Offer.
@@ -231,9 +231,9 @@ type Session struct {
 	Streams []Lease
 	// Evicted are the video streams the start deallocated to make room.
 	Evicted []uint16
-	// Talkback: the camera can play the host's audio. The host asked for it,
-	// the offer has audio to send, the camera is half or full duplex, and an
-	// audio stream is part of the session.
+	// Talkback: the host's audio is played. False although asked for means the
+	// offer sends none, the camera has no two-way talk or the session got no
+	// audio stream.
 	Talkback bool
 	// SessionRef is the start's owner and key.
 	SessionRef
@@ -878,9 +878,10 @@ type Snapshot struct {
 	Provenance Provenance
 }
 
-// Snapshot captures one still frame. Its stream stays on the camera; it is an
-// existing one within the request's bounds, or a new one. After Close it is
-// [ErrClosed] and allocates nothing (review II, R2-P1-cam-b-04).
+// Snapshot returns one picture. The first call may allocate a stream for it,
+// which later calls find again and [Service.ReleaseStream] frees. After Close
+// it is [ErrClosed] and allocates nothing (review II, R2-P1-cam-b-04).
+//
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649
 // at 0bd06f2.
 func (s *Service) Snapshot(ctx context.Context, req SnapshotRequest) (*Snapshot, error) {

@@ -221,10 +221,9 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 	return nil
 }
 
-// announceOtaProvider sends AnnounceOTAProvider to the node's requestor
-// endpoint under ctx, the caller's abort. An error means that the command did
-// not get through or was refused, or that ctx ended first; what follows for
-// the update is up to the caller (SoftwareUpdateManager's #announce).
+// announceOtaProvider invokes AnnounceOTAProvider on the node's requestor
+// endpoint. It leaves the queue entry alone; its caller reads the error, which
+// can be the network's, the node's or ctx's.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272
 // at effbe2151 (announceOtaProvider).

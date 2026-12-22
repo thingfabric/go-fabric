@@ -62,10 +62,10 @@ type deviceIO interface {
 // sessionLayer is what the manager needs of the WebRTC sessions this
 // controller holds with cameras (providerSessions).
 type sessionLayer interface {
-	// establish sends the offer and answers with the camera's. registered
-	// hears the session's id first; only then does the local requestor hold
-	// the session and pass on its End. It returns the identity it registered
-	// under the id.
+	// establish opens a session with the offer. registered is called in
+	// between, when the id is known and nobody else has it: what it returns is
+	// stored under the id with the local requestor.
+	//
 	// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:481-496
 	// at 0bd06f2.
 	establish(ctx context.Context, t target, o offer, registered func(sessionID uint16) *lifecycle) (offerAnswer, error)

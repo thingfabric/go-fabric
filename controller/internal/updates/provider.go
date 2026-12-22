@@ -195,8 +195,8 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 	if running != nil {
 		m.attempts.EndAttempt(running)
 	}
-	// Cancelling takes time, in which the node's entry can have been dropped
-	// (SoftwareUpdateManager.ts:1887-1895 at effbe2151).
+	// Read again after the cancel (SoftwareUpdateManager.ts:1887-1895 at
+	// effbe2151).
 	if ad.NodeRestarted && m.indexOfLocked(p) >= 0 {
 		m.startUpSuppress[p] = sessionID
 		m.touchLocked(p)
@@ -253,9 +253,9 @@ func (s providerPorts) OfferUpdate(_ context.Context, a *mattercore.OTAUpdateAtt
 	return s.m.attempts.OfferUpdate(a, token, version)
 }
 
-// OfferAnswered implements mattercore.OTAUpdateManager: the attempt is
-// answered, ends the node's attempts it replaces, and is linked to the node's
-// queued update if the version offered is that update's.
+// OfferAnswered implements mattercore.OTAUpdateManager. From here the attempt
+// is the node's current one, and the queue follows it if it is about the
+// queued version.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1763-1780
 // at effbe2151 (offerAnswered).

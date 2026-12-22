@@ -134,9 +134,9 @@ func responderSession(p exchange.PeerAddress, r *bdx.Responder) *bdx.ServerSessi
 	return r.SessionFor(bdx.Peer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}, "ota")
 }
 
-// isTransferring is #isTransferring (SoftwareUpdateManager.ts:440-447 at
-// effbe2151): a retried download counts from the start again, below what is
-// recorded, so a lower value is progress as well as a higher one.
+// isTransferring compares for a difference, not for growth: a second download
+// of the node counts from 0 (#isTransferring, SoftwareUpdateManager.ts:440-447
+// at effbe2151).
 func isTransferring(ph *updatePhase, transferred *uint64) bool {
 	if transferred == nil {
 		return false

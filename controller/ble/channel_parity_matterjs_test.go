@@ -218,8 +218,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if got := ch.Conn().Session().FragmentSize(); got != btp.MinimumATTMTU {
 				t.Fatalf("renegotiated fragment size %d", got)
 			}
-			// The peer puts the message together from segments of the new size
-			// only.
 			select {
 			case got := <-peer.got:
 				if !bytes.Equal(got, message) {
@@ -246,8 +244,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if err := <-parked; err != nil {
 				t.Fatalf("the held send = %v", err)
 			}
-			// The replay goes out first, in order, and only then the message
-			// that waited for a session.
 			var got [][]byte
 			for len(peer.got) > 0 {
 				got = append(got, <-peer.got)
@@ -296,8 +292,6 @@ func TestNobleBleChannelRenegotiation(t *testing.T) {
 			if isClosed(ch.Closed()) {
 				t.Fatal("the channel closed before the renegotiated session timed out")
 			}
-			// The acknowledgement timeout of the renegotiated session: there
-			// is no second renegotiation, the channel ends.
 			clock.Advance(btp.AckTimeout)
 			synctest.Wait()
 			if !isClosed(ch.Closed()) {
@@ -325,8 +319,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			stall(t, clock, ch, peer, message)
 			parked := parkSend(ch, small)
 			synctest.Wait()
-			// The suspended session's flow error does not tell a caller that
-			// the channel is lost.
 			if err := <-parked; !errors.Is(err, btp.ErrDisconnected) {
 				t.Fatalf("the parked send = %v", err)
 			}
@@ -350,8 +342,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 				t.Fatal(err)
 			}
 			synctest.Wait()
-			// A ConnRspTimeout still armed here is the timer of a handshake
-			// the abort did not reach.
 			if slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
 				t.Fatal(noHandshakeTimer)
 			}
@@ -437,8 +427,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if !isClosed(ch.Closed()) {
 				t.Fatal("the channel stayed open")
 			}
-			// Two unsubscribes: of the stalled session, then of the handshake
-			// that got no answer.
 			if n := peer.p.Observed().Unsubscribes; n != 2 {
 				t.Fatalf("unsubscribes %d, want 2", n)
 			}
@@ -518,8 +506,6 @@ func TestNobleBleChannelRenegotiationLoss(t *testing.T) {
 			if err := <-errc; !errors.Is(err, context.Canceled) {
 				t.Fatalf("Dial = %v", err)
 			}
-			// The virtual clock stands still, so no timeout ended the
-			// handshake: the abort did.
 			if slices.Contains(clock.Armed(), btp.ConnRspTimeout) {
 				t.Fatal(noHandshakeTimer)
 			}
