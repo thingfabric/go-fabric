@@ -493,7 +493,7 @@ func TestSameName(t *testing.T) {
 	if !sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "x")) || sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "y")) {
 		t.Fatal("non-string attributes")
 	}
-	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || sameNameHex("zz", "00") || sameNameHex("0", "0") {
+	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) || queryIssuer("zz").name != nil || queryIssuer("0").name != nil {
 		t.Fatal("malformed names match")
 	}
 	// A BIT STRING attribute value compares by its content as DerCodec's
@@ -526,13 +526,13 @@ func TestDownloadCRLBounded(t *testing.T) {
 	s := &CertificateStore{}
 	s.opts.Client = f.client()
 	ctx := context.Background()
-	if _, err := s.downloadCRL(ctx, f.url("/big.crl"), 0); !isRejected(err) {
+	if _, err := newRevocationCache(s).downloadCRL(ctx, f.url("/big.crl"), 0); !isRejected(err) {
 		t.Errorf("a body past maxCRLSize: %v, want a rejection", err)
 	}
-	if b, err := s.downloadCRL(ctx, f.url("/small.crl"), 50); err != nil || len(b) != 51 {
+	if b, err := newRevocationCache(s).downloadCRL(ctx, f.url("/small.crl"), 50); err != nil || len(b) != 51 {
 		t.Errorf("a body past DataFileSize: %d bytes, %v; want DataFileSize+1", len(b), err)
 	}
-	if b, err := s.downloadCRL(ctx, f.url("/small.crl"), 100); err != nil || len(b) != 100 {
+	if b, err := newRevocationCache(s).downloadCRL(ctx, f.url("/small.crl"), 100); err != nil || len(b) != 100 {
 		t.Errorf("a body of DataFileSize: %d bytes, %v", len(b), err)
 	}
 }

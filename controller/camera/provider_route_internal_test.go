@@ -29,11 +29,11 @@ type rawSends struct {
 }
 
 func (r *rawSends) attach(s *Service) {
-	s.io = &clientIO{svc: s, send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
+	s.io = &clientIO{link: &scriptedLink{send: func(_ context.Context, _ target, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 		r.commands = append(r.commands, command)
 		r.fields = append(r.fields, fields)
 		return nil, nil
-	}}
+	}}}
 }
 
 // TestProviderTypedCommands: each provider command is its own typed

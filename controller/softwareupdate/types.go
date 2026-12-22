@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // ProgressTimeout is how long an update may go without a status change or
@@ -77,8 +78,7 @@ type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUp
 	SoftwareVersionString string
 	ReleaseNotesURL       string
 	SpecificationVersion  uint32
-	// Source is dcl.SourceLocal, dcl.SourceProduction or dcl.SourceTest.
-	Source string
+	Source                dcl.Source
 }
 
 // PeerUpdate is a node with an update, as [Manager.QueryUpdates] returns it.

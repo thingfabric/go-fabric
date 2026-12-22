@@ -235,20 +235,7 @@ func canonicalName(name []byte) ([]string, error) {
 	return out, nil
 }
 
-// sameNameHex is :215-218: sameName for Names as hex; a value that is not
-// hex names nothing.
-func sameNameHex(a, b string) bool {
-	da, ok := decodeHex(a)
-	if !ok {
-		return false
-	}
-	db, ok := decodeHex(b)
-	if !ok {
-		return false
-	}
-	return sameName(da, db)
-}
-
+// decodeHex reads an even number of hex digits of either case.
 func decodeHex(s string) ([]byte, bool) {
 	if len(s)%2 != 0 {
 		return nil, false

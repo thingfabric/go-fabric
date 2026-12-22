@@ -20,9 +20,9 @@ import (
 // SHA-256 of img, base64, as the ledger states it.
 func withChecksum(info UpdateInfo, img []byte) UpdateInfo {
 	sum := sha256.Sum256(img)
-	v := *info.ledger
+	v := info.record.SoftwareVersion
 	v.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
-	info.ledger = &v
+	info.record = &imageRecord{SoftwareVersion: v}
 	return info
 }
 

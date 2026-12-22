@@ -447,6 +447,7 @@ func TestCommandsErrorsToWireCapabilitiesParityMatterjsServer(t *testing.T) {
 	t.Run("includes a stated sensor and viewport rather than omitting them", func(t *testing.T) {
 		hdr := 15
 		c := cmdErrCapabilities(t, &cameraState{
+			features:    csdef.FeatureHighDynamicRange,
 			sensor:      &sensorParams{width: 2560, height: 1440, maxFPS: 30, maxHDRFPS: &hdr, hdrCapable: true},
 			minViewport: &resolution{640, 360},
 		})

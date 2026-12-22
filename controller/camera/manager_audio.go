@@ -129,9 +129,9 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 	if req.hints != nil {
 		bounds = *req.hints
 	}
-	known := append(slices.Clone(st.audio), m.unreportedAudioStreams(t, st.audio)...)
+	candidates := known(&m.leases, t, st.audio)
 	var existing []allocatedAudioStream
-	for _, s := range known {
+	for _, s := range candidates {
 		if satisfiesAudioCallerBounds(&s, &bounds) && s.audioCodec == env.codec && s.channelCount == env.channelCount && s.sampleRate == env.sampleRate {
 			existing = append(existing, s)
 		}
@@ -142,14 +142,17 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 	if len(existing) > 0 {
 		s := existing[0]
 		e := envelopeOfAudioStream(s)
-		return trackOutcome{stream: &resolvedStream{streamID: s.audioStreamID, audio: &e, provenance: existingStreamProvenance(m.leaseReusedAudioStream(t, s))}}, nil
+		return trackOutcome{stream: &resolvedStream{streamID: s.audioStreamID, audio: &e, provenance: existingStreamProvenance(m.leases.reused(t, s))}}, nil
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdAudioStreamAllocate, fields: csdef.AudioStreamAllocateRequest{
+	id, err := m.io.allocateAudio(ctx, t, csdef.AudioStreamAllocateRequest{
 		StreamUsage: usage, AudioCodec: env.codec,
 		ChannelCount: uint8(env.channelCount), SampleRate: uint32(env.sampleRate), //nolint:gosec // G115: from the camera's own lists
 		BitRate: uint32(env.bitRate), BitDepth: uint8(env.bitDepth), //nolint:gosec // G115: from the camera's own lists
-	}})
+	})
 	if err != nil {
+		if isUnanswered(err) {
+			return trackOutcome{unavailable: err}, nil
+		}
 		if isTyped(err) {
 			return trackOutcome{}, err
 		}
@@ -167,15 +170,10 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 			return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonBounds, Track: TrackAudio, Device: deviceCodecs, Requested: requested, DeviceStatus: &status}}, nil
 		}
 	}
-	r, ok := resp.(csdef.AudioStreamAllocateResponse)
-	if !ok {
-		return trackOutcome{unavailable: stackError("AudioStreamAllocate returned no AudioStreamID")}, nil
-	}
-	id := r.AudioStreamId
 	// §11.2.8.1: the camera answers a request matching one of its streams
 	// with that stream's id.
-	if slices.ContainsFunc(known, func(s allocatedAudioStream) bool { return s.audioStreamID == id }) {
-		cur, err := m.audioStreamAfterAllocate(ctx, t, id)
+	if slices.ContainsFunc(candidates, func(s allocatedAudioStream) bool { return s.audioStreamID == id }) {
+		cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedAudioStream { return st.audio })
 		if err != nil {
 			return trackOutcome{unavailable: err}, nil //nolint:nilerr // a failed read leaves the track without a stream; resolveTrack decides
 		}
@@ -188,26 +186,10 @@ func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest
 			return trackOutcome{unavailable: &IncompatibleError{Reason: ReasonBounds, Track: TrackAudio, Device: deviceCodecs, Requested: requested}}, nil
 		}
 		e := envelopeOfAudioStream(*cur)
-		return trackOutcome{stream: &resolvedStream{streamID: id, audio: &e, provenance: existingStreamProvenance(m.leaseReusedAudioStream(t, *cur))}}, nil
+		return trackOutcome{stream: &resolvedStream{streamID: id, audio: &e, provenance: existingStreamProvenance(m.leases.reused(t, *cur))}}, nil
 	}
 	alloc := allocatedAudioStream{audioStreamID: id, streamUsage: usage, audioCodec: env.codec, channelCount: env.channelCount, sampleRate: env.sampleRate, bitRate: env.bitRate, bitDepth: env.bitDepth}
-	lease := m.recordAllocation(t, streamLease{kind: StreamAudio, streamID: id, allocatedByUs: true, audio: &alloc})
+	lease := m.leases.allocated(t, alloc)
 	scope.returnOnFailure(func(ctx context.Context) error { return m.deallocate(ctx, t, lease) })
 	return trackOutcome{stream: &resolvedStream{streamID: id, audio: &env, provenance: ProvenanceAllocated}}, nil
-}
-
-// audioStreamAfterAllocate is videoStreamAfterAllocate for audio. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:834-846
-// at 0bd06f2.
-func (m *manager) audioStreamAfterAllocate(ctx context.Context, t target, id uint16) (*allocatedAudioStream, error) {
-	st, err := m.io.readCameraState(ctx, t)
-	if err != nil || st == nil {
-		return nil, err
-	}
-	for _, s := range append(slices.Clone(st.audio), m.unreportedAudioStreams(t, st.audio)...) {
-		if s.audioStreamID == id {
-			return &s, nil
-		}
-	}
-	return nil, nil
 }

@@ -199,7 +199,7 @@ func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
 	}
 	opts := softwareupdate.FindOptions{}
 	if len(versions) == 0 {
-		opts.Mode = softwareupdate.ModeTest
+		opts.Modes = softwareupdate.ModesOf(softwareupdate.ModeTest)
 	}
 	for _, st := range m.cfg.Images.Find(ctx, opts) {
 		if st.Mode == softwareupdate.ModeLocal {
@@ -361,10 +361,12 @@ func (m *Manager) suppressed() bool {
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
 func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32, targets []prepared, includeStored bool) ([]exchange.PeerAddress, error) {
-	opts := softwareupdate.CheckOptions{IncludeStored: includeStored, StoredModes: m.storedModes()}
+	var opts softwareupdate.CheckOptions
+	if includeStored {
+		opts.Stored = m.storedModes()
+	}
 	if !m.cfg.AllowTestImages {
-		yes := true
-		opts.IsProduction = &yes
+		opts.Ledgers = softwareupdate.ProductionLedger
 	}
 	started := m.clock.Now()
 	info, err := m.cfg.Images.CheckForUpdate(ctx, vid, pid, version, opts)
@@ -387,7 +389,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		return nil, err
 	}
 	details := softwareupdate.SoftwareUpdateInfo{
-		VendorID: datatype.VendorID(info.VendorID), ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
+		VendorID: info.VendorID, ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
 		SoftwareVersionString: info.SoftwareVersionString, ReleaseNotesURL: info.ReleaseNotesURL,
 		SpecificationVersion: info.SpecificationVersion, Source: info.Source,
 	}

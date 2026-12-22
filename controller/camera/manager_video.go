@@ -225,15 +225,15 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	// snapshot streams count, because the report lags a snapshot followed
 	// by a start.
 	liveStreams := slices.Clone(st.video)
-	liveSnapshots := append(slices.Clone(st.snapshot), m.unreportedSnapshotStreams(t, st.snapshot)...)
+	liveSnapshots := known(&m.leases, t, st.snapshot)
 	// Never freed or listed as occupying: only the camera can state their
 	// reference counts.
-	unreported := m.unreportedVideoStreams(t, liveStreams)
+	unlisted := unreported(&m.leases, t, liveStreams)
 	bounds := newVideoCallerBounds(req.limits, req.hints)
-	known := func() []allocatedVideoStream { return append(slices.Clone(liveStreams), unreported...) }
+	candidates := func() []allocatedVideoStream { return append(slices.Clone(liveStreams), unlisted...) }
 	fitsBudget := func(without *allocatedVideoStream) func(videoEnvelope) bool {
 		return func(window videoEnvelope) bool {
-			streams := slices.DeleteFunc(known(), func(s allocatedVideoStream) bool {
+			streams := slices.DeleteFunc(candidates(), func(s allocatedVideoStream) bool {
 				return without != nil && s.videoStreamID == without.videoStreamID
 			})
 			free, ok := freeEncodedPixelRate(videoPixelRateBudget{maxEncodedPixelRate: st.maxEncodedPixelRate, videoStreams: streams, snapshotStreams: liveSnapshots})
@@ -241,20 +241,20 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 		}
 	}
 	preferred := preferredUsage{usage: usage, set: true}
-	if reused := findReusableVideoStream(known(), plan, &bounds, func(c *allocatedVideoStream) (int, bool) {
+	if reused := findReusableVideoStream(candidates(), plan, &bounds, func(c *allocatedVideoStream) (int, bool) {
 		w, ok := firstVideoWindow(plan, fitsBudget(c))
 		return w.maxFrameRate, ok
 	}, preferred); reused != nil {
 		r := *reused
 		env := envelopeOfVideoStream(r)
-		return &resolvedStream{streamID: r.videoStreamID, video: &env, provenance: existingStreamProvenance(m.leaseReusedVideoStream(t, r))}, nil
+		return &resolvedStream{streamID: r.videoStreamID, video: &env, provenance: existingStreamProvenance(m.leases.reused(t, r))}, nil
 	}
 
 	search := newVideoWindowSearch(plan, fitsBudget(nil), 0)
 	// Another controller's stream the degraded rung could hand out is
 	// never evicted for the same request; each candidate is tried once.
 	videoCandidates := slices.DeleteFunc(slices.Clone(liveStreams), func(s allocatedVideoStream) bool {
-		return !m.ownsStream(t, StreamVideo, s.videoStreamID) && satisfiesVideoCallerBounds(&s, &bounds)
+		return !m.leases.owns(t, s.ref()) && satisfiesVideoCallerBounds(&s, &bounds)
 	})
 	snapshotCandidates := slices.Clone(liveSnapshots)
 
@@ -293,7 +293,7 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	freeVideo := func(ours, servable bool) bool {
 		for {
 			group := slices.DeleteFunc(slices.Clone(videoCandidates), func(s allocatedVideoStream) bool {
-				return m.ownsStream(t, StreamVideo, s.videoStreamID) != ours || satisfiesVideoCallerBounds(&s, &bounds) != servable
+				return m.leases.owns(t, s.ref()) != ours || satisfiesVideoCallerBounds(&s, &bounds) != servable
 			})
 			room := m.freeAnUnreferencedVideoStream(ctx, t, group, st.streamUsagePriorities, scope)
 			if room == nil {
@@ -336,7 +336,7 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			continue
 		}
 		window := move.window
-		resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: videoAllocateRequest(usage, window)})
+		id, err := m.io.allocateVideo(ctx, t, videoAllocateRequest(usage, window))
 		if err != nil {
 			if isTyped(err) {
 				return nil, err
@@ -357,16 +357,10 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			}
 			continue
 		}
-		r, ok := resp.(csdef.VideoStreamAllocateResponse)
-		if !ok {
-			// Without the id the stream cannot be given back.
-			return nil, stackError("VideoStreamAllocate returned no VideoStreamID")
-		}
-		id := r.VideoStreamId
 		// §11.2.8.4: the camera answers a request matching one of its
 		// streams with that stream's id.
-		if slices.ContainsFunc(known(), func(s allocatedVideoStream) bool { return s.videoStreamID == id }) {
-			cur, err := m.videoStreamAfterAllocate(ctx, t, id)
+		if slices.ContainsFunc(candidates(), func(s allocatedVideoStream) bool { return s.videoStreamID == id }) {
+			cur, err := streamAfterAllocate(ctx, m, t, id, func(st *cameraState) []allocatedVideoStream { return st.video })
 			if err != nil {
 				return nil, err
 			}
@@ -381,10 +375,10 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 			}
 			within := findReusableVideoStream([]allocatedVideoStream{*cur}, plan, &bounds, func(*allocatedVideoStream) (int, bool) { return window.maxFrameRate, true }, preferredUsage{}) != nil
 			env := envelopeOfVideoStream(*cur)
-			return reporting(&resolvedStream{streamID: id, video: &env, degraded: !within, provenance: existingStreamProvenance(m.leaseReusedVideoStream(t, *cur))}), nil
+			return reporting(&resolvedStream{streamID: id, video: &env, degraded: !within, provenance: existingStreamProvenance(m.leases.reused(t, *cur))}), nil
 		}
 		alloc := allocatedVideoStreamOf(id, usage, window)
-		lease := m.recordAllocation(t, streamLease{kind: StreamVideo, streamID: id, allocatedByUs: true, video: &alloc})
+		lease := m.leases.allocated(t, alloc)
 		scope.returnOnFailure(func(ctx context.Context) error { return m.deallocate(ctx, t, lease) })
 		for _, spend := range freed {
 			spend()
@@ -397,12 +391,12 @@ func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest
 	}
 
 	// Last rung: gives up the computed envelope, never the caller's bounds.
-	if d := findDegradedVideoStream(slices.DeleteFunc(known(), func(s allocatedVideoStream) bool {
+	if d := findDegradedVideoStream(slices.DeleteFunc(candidates(), func(s allocatedVideoStream) bool {
 		return answeredOutside != nil && s.videoStreamID == *answeredOutside
 	}), &bounds, preferred); d != nil {
 		s := *d
 		env := envelopeOfVideoStream(s)
-		return reporting(&resolvedStream{streamID: s.videoStreamID, video: &env, degraded: true, provenance: existingStreamProvenance(m.leaseReusedVideoStream(t, s))}), nil
+		return reporting(&resolvedStream{streamID: s.videoStreamID, video: &env, degraded: true, provenance: existingStreamProvenance(m.leases.reused(t, s))}), nil
 	}
 	// The request freed a stream the degraded rung would have handed out;
 	// its equivalent serves instead.
@@ -441,17 +435,18 @@ type freedVideo struct {
 	restore func(context.Context) *allocatedVideoStream
 }
 
-// videoStreamAfterAllocate is the stream as the camera lists it after an
-// allocate it answered with that existing stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:818-833 at
+// streamAfterAllocate is the stream as the camera lists it after an
+// allocate it answered with that existing stream, nil when it no longer
+// lists it. Mirrors matterjs-server
+// packages/ws-controller/src/camera/CameraStreamManager.ts:818-859 at
 // 0bd06f2.
-func (m *manager) videoStreamAfterAllocate(ctx context.Context, t target, id uint16) (*allocatedVideoStream, error) {
+func streamAfterAllocate[S allocatedStream](ctx context.Context, m *manager, t target, id uint16, listed func(*cameraState) []S) (*S, error) {
 	st, err := m.io.readCameraState(ctx, t)
 	if err != nil || st == nil {
 		return nil, err
 	}
-	for _, s := range append(slices.Clone(st.video), m.unreportedVideoStreams(t, st.video)...) {
-		if s.videoStreamID == id {
+	for _, s := range known(&m.leases, t, listed(st)) {
+		if s.ref().id == id {
 			return &s, nil
 		}
 	}
@@ -465,7 +460,7 @@ func (m *manager) videoStreamAfterAllocate(ctx context.Context, t target, id uin
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1655-1714
 // at 0bd06f2.
 func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, scope *allocationScope) *freedRoom {
-	ours := func(s *allocatedVideoStream) bool { return m.ownsStream(t, StreamVideo, s.videoStreamID) }
+	ours := func(s *allocatedVideoStream) bool { return m.leases.owns(t, s.ref()) }
 	v := chooseEvictionVictim(streams, priorities, ours)
 	if v == nil {
 		return nil
@@ -474,13 +469,10 @@ func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, s
 	if !ours(&victim) {
 		m.log.InfoContext(ctx, "camera.video.evict_foreign", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("stream_id", int(victim.videoStreamID)))
 	}
-	if _, err := m.io.invoke(ctx, deallocateCall(t, StreamVideo, victim.videoStreamID)); err != nil {
+	if err := m.io.deallocate(ctx, t, StreamVideo, victim.videoStreamID); err != nil {
 		return m.deallocateFailed(t, StreamVideo, victim.videoStreamID, err)
 	}
-	m.dropLease(t, StreamVideo, victim.videoStreamID)
-	if m.onEvicted != nil {
-		m.onEvicted(StreamEvicted{NodeID: t.nodeID, Endpoint: t.endpointID, Kind: StreamVideo, StreamID: victim.videoStreamID})
-	}
+	m.evicted(t, victim.ref())
 	var (
 		once     sync.Once
 		restored *allocatedVideoStream
@@ -500,6 +492,13 @@ func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, s
 	return &freedRoom{streamID: victim.videoStreamID, outcome: roomEvicted, spend: spend, restore: restore}
 }
 
+// evicted records that the camera freed a stream to make room: its lease
+// goes, and the eviction is announced.
+func (m *manager) evicted(t target, ref streamRef) {
+	m.leases.drop(t, ref)
+	m.events.streamEvicted(StreamEvicted{NodeID: t.nodeID, Endpoint: t.endpointID, Kind: ref.kind, StreamID: ref.id})
+}
+
 // deallocateFailed: only NOT_FOUND proves the stream gone; any other
 // status keeps the lease. A stream already gone was not evicted by this
 // request, so nothing is announced or restored. Mirrors matterjs-server
@@ -507,7 +506,7 @@ func (m *manager) freeAnUnreferencedVideoStream(ctx context.Context, t target, s
 // 0bd06f2.
 func (m *manager) deallocateFailed(t target, kind StreamKind, id uint16, err error) *freedRoom {
 	if statusIs(err, contract.StatusNotFound) {
-		m.dropLease(t, kind, id)
+		m.leases.drop(t, streamRef{kind, id})
 		return &freedRoom{streamID: id, outcome: roomGone}
 	}
 	m.log.Info("camera.deallocate.refused", slog.String("kind", string(kind)), slog.Int("stream_id", int(id)), slog.Any("err", err))
@@ -525,13 +524,10 @@ func (m *manager) freeSnapshotStream(ctx context.Context, t target, streams []al
 		return nil
 	}
 	victim := *v
-	if _, err := m.io.invoke(ctx, deallocateCall(t, StreamSnapshot, victim.snapshotStreamID)); err != nil {
+	if err := m.io.deallocate(ctx, t, StreamSnapshot, victim.snapshotStreamID); err != nil {
 		return m.deallocateFailed(t, StreamSnapshot, victim.snapshotStreamID, err)
 	}
-	m.dropLease(t, StreamSnapshot, victim.snapshotStreamID)
-	if m.onEvicted != nil {
-		m.onEvicted(StreamEvicted{NodeID: t.nodeID, Endpoint: t.endpointID, Kind: StreamSnapshot, StreamID: victim.snapshotStreamID})
-	}
+	m.evicted(t, victim.ref())
 	spend := scope.returnUnlessSpent(func(ctx context.Context) error {
 		if err := m.restoreFreedSnapshotStream(ctx, t, victim); err != nil {
 			m.log.WarnContext(ctx, "camera.snapshot.restore_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("stream_id", int(victim.snapshotStreamID)), slog.Any("err", err))
@@ -542,20 +538,14 @@ func (m *manager) freeSnapshotStream(ctx context.Context, t target, streams []al
 }
 
 // ownsSnapshotStream reports whether a reported snapshot stream is one
-// this controller allocated; stricter than ownsStream, the reported
+// this controller allocated; stricter than leases.owns, the reported
 // parameters must match the lease, since a reissued id alone can name
 // another controller's stream. Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:1779-1801 at
 // 0bd06f2.
 func (m *manager) ownsSnapshotStream(t target, reported allocatedSnapshotStream) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	l := m.leaseForLocked(t, StreamSnapshot, reported.snapshotStreamID)
-	if l == nil || !l.allocatedByUs || l.snapshot == nil {
-		return false
-	}
-	a := l.snapshot
-	return a.imageCodec == reported.imageCodec && a.minResolution == reported.minResolution && a.maxResolution == reported.maxResolution
+	a, ok := m.leases.own(t, reported.ref()).(allocatedSnapshotStream)
+	return ok && a.imageCodec == reported.imageCodec && a.minResolution == reported.minResolution && a.maxResolution == reported.maxResolution
 }
 
 // reportedStreamIDs are the ids the camera reports now; read before a
@@ -572,13 +562,9 @@ func (m *manager) reportedStreamIDs(ctx context.Context, t target, kind StreamKi
 	if st == nil {
 		return out, nil
 	}
-	if kind == StreamVideo {
-		for _, s := range st.video {
-			out[s.videoStreamID] = true
-		}
-	} else {
-		for _, s := range st.snapshot {
-			out[s.snapshotStreamID] = true
+	for s := range st.allocated() {
+		if ref := s.ref(); ref.kind == kind {
+			out[ref.id] = true
 		}
 	}
 	return out, nil
@@ -593,25 +579,21 @@ func (m *manager) restoreFreedSnapshotStream(ctx context.Context, t target, free
 	if err != nil {
 		return err
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdSnapshotStreamAllocate, fields: csdef.SnapshotStreamAllocateRequest{
+	id, err := m.io.allocateSnapshot(ctx, t, csdef.SnapshotStreamAllocateRequest{
 		ImageCodec: freed.imageCodec, MaxFrameRate: uint16(freed.frameRate), //nolint:gosec // G115: reported as uint16
 		MinResolution: wireResolution(freed.minResolution), MaxResolution: wireResolution(freed.maxResolution),
 		Quality:          uint8(freed.quality), //nolint:gosec // G115: reported as uint8
 		WatermarkEnabled: wireFlag(freed.overlays.watermark), OsdEnabled: wireFlag(freed.overlays.osd),
-	}})
+	})
 	if err != nil {
 		return err
 	}
-	r, ok := resp.(csdef.SnapshotStreamAllocateResponse)
-	if !ok {
-		return stackError("SnapshotStreamAllocate returned no SnapshotStreamID")
-	}
-	if known[r.SnapshotStreamId] {
+	if known[id] {
 		return nil
 	}
 	alloc := freed
-	alloc.snapshotStreamID, alloc.referenceCount = r.SnapshotStreamId, 0
-	m.recordAllocation(t, streamLease{kind: StreamSnapshot, streamID: r.SnapshotStreamId, allocatedByUs: true, snapshot: &alloc})
+	alloc.snapshotStreamID, alloc.referenceCount = id, 0
+	m.leases.allocated(t, alloc)
 	return nil
 }
 
@@ -628,18 +610,14 @@ func (m *manager) restoreFreedVideoStream(ctx context.Context, t target, freed a
 	if err != nil {
 		return nil, err
 	}
-	resp, err := m.io.invoke(ctx, deviceCall{target: t, cluster: clusterAVSM, command: cmdVideoStreamAllocate, fields: videoAllocateRequest(freed.streamUsage, env)})
+	id, err := m.io.allocateVideo(ctx, t, videoAllocateRequest(freed.streamUsage, env))
 	if err != nil {
 		return nil, err
 	}
-	r, ok := resp.(csdef.VideoStreamAllocateResponse)
-	if !ok {
-		return nil, stackError("VideoStreamAllocate returned no VideoStreamID")
-	}
-	if known[r.VideoStreamId] {
+	if known[id] {
 		return nil, nil
 	}
-	alloc := allocatedVideoStreamOf(r.VideoStreamId, freed.streamUsage, env)
-	m.recordAllocation(t, streamLease{kind: StreamVideo, streamID: r.VideoStreamId, allocatedByUs: true, video: &alloc})
+	alloc := allocatedVideoStreamOf(id, freed.streamUsage, env)
+	m.leases.allocated(t, alloc)
 	return &alloc, nil
 }

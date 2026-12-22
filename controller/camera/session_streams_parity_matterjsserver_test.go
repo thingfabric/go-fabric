@@ -56,7 +56,7 @@ func TestSessionStreamsResolveParityMatterjsServer(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := resolveWebRTCSessionStreams(c.list, c.request, c.response); !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
+			if got := (offeredStreams{c.list, c.request}).resolve(c.response); !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -73,15 +73,15 @@ func TestSessionStreamsSelectParityMatterjsServer(t *testing.T) {
 	}
 	selected := func(t *testing.T, r wpdef.ProvideOfferRequest, revision uint16, known bool) wpdef.ProvideOfferRequest {
 		t.Helper()
-		got, err := selectWebRTCStreamFields(r, revision, known)
+		got, err := selectWebRTCStreamFields(provideOffer(r), revision, known)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got.(wpdef.ProvideOfferRequest)
+		return got.request().(wpdef.ProvideOfferRequest)
 	}
 	refused := func(t *testing.T, r wpdef.ProvideOfferRequest, revision uint16, known bool, want string) {
 		t.Helper()
-		_, err := selectWebRTCStreamFields(r, revision, known)
+		_, err := selectWebRTCStreamFields(provideOffer(r), revision, known)
 		if !errors.Is(err, ErrInvalidArgument) || !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want %q", err, want)
 		}
@@ -205,7 +205,7 @@ func (f *ssFixture) providerRevision(target) (revision uint16, known bool, err e
 	return f.revision, f.known, nil
 }
 
-func (f *ssFixture) invokeProvider(ctx context.Context, _ target, command string, fields spec.Encodable) (any, error) {
+func (f *ssFixture) invoke(ctx context.Context, command string, fields spec.Encodable) (any, error) {
 	f.step(command)
 	f.mu.Lock()
 	f.invokes = append(f.invokes, fields)
@@ -219,14 +219,20 @@ func (f *ssFixture) invokeProvider(ctx context.Context, _ target, command string
 	return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
 }
 
-// invokeEstablishing hands the response to arrived at its arrival, as the
-// client stack's queue notifier does.
-func (f *ssFixture) invokeEstablishing(ctx context.Context, t target, command string, fields spec.Encodable, arrived func(any)) (any, error) {
-	resp, err := f.invokeProvider(ctx, t, command, fields)
-	if err == nil && arrived != nil {
-		arrived(resp)
+// sendOffer hands the answer to arrived at its arrival, as the client
+// stack's queue notifier does.
+func (f *ssFixture) sendOffer(ctx context.Context, _ target, o offer, arrived func(offerAnswer)) (*offerAnswer, error) {
+	resp, err := f.invoke(ctx, offerCommand(o), o.request())
+	a := answerOf(resp)
+	if err == nil && a != nil && arrived != nil {
+		arrived(*a)
 	}
-	return resp, err
+	return a, err
+}
+
+func (f *ssFixture) sendEndSession(ctx context.Context, k sessionKey, reason uint8) error {
+	_, err := f.invoke(ctx, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason})
+	return err
 }
 
 func (f *ssFixture) syncTime(context.Context, datatype.NodeID) error { return nil }
@@ -258,13 +264,12 @@ func (f *ssFixture) remove(context.Context, wrdef.SessionKey) {}
 
 func newSSFixture() *ssFixture {
 	f := &ssFixture{revision: 2, known: true, clk: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))}
-	m := newManager(&fakeIO{}, f.clk, nil)
-	f.ps = &providerSessions{nodes: f, requestor: f, fabricIndex: 1, log: slog.New(slog.DiscardHandler), cleanup: m.cleanupContext, offers: map[providerKey]*sentOffer{}}
+	f.ps = newProviderSessions(context.Background(), f, f, 1, nil, f.clk, slog.New(slog.DiscardHandler))
 	return f
 }
 
-func (f *ssFixture) establish(req spec.Encodable, establishing func(uint16)) (any, error) {
-	return f.ps.establish(context.Background(), target{5, 1}, req, establishing)
+func (f *ssFixture) establish(req spec.Encodable, establishing func(uint16)) (offerAnswer, error) {
+	return f.ps.establish(context.Background(), target{5, 1}, offerOf(req), unregistered(establishing))
 }
 
 func (f *ssFixture) offered(id uint16) bool {
@@ -418,7 +423,7 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 		f.respond = func(context.Context, string) (any, error) { return wpdef.ProvideOfferResponse{WebRtcSessionId: 7}, nil }
 		var established []uint16
 		resp, err := f.establish(ssReOffer(func(r *wpdef.ProvideOfferRequest) { r.WebRtcSessionId.Value = 7 }), func(id uint16) { established = append(established, id) })
-		if err != nil || resp.(wpdef.ProvideOfferResponse).WebRtcSessionId != 7 {
+		if err != nil || resp.sessionID != 7 {
 			t.Fatalf("%v %v", resp, err)
 		}
 		if !slices.Equal(f.commands(), []string{callProvideOffer}) || slices.Contains(f.steps, "upsert") || len(established) != 0 {
@@ -454,7 +459,7 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 		resp, err := f.establish(ssReOffer(func(r *wpdef.ProvideOfferRequest) {
 			r.WebRtcSessionId.Value, r.StreamUsage, r.AudioStreams = 7, &usage, ssList(2)
 		}), nil)
-		if err != nil || resp.(wpdef.ProvideOfferResponse).WebRtcSessionId != 7 || !slices.Equal(f.commands(), []string{callProvideOffer}) {
+		if err != nil || resp.sessionID != 7 || !slices.Equal(f.commands(), []string{callProvideOffer}) {
 			t.Errorf("%v %v %v", resp, err, f.commands())
 		}
 	})
@@ -603,14 +608,18 @@ func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
 	session := func(id uint16, peer uint64, ep datatype.EndpointNumber, fabric datatype.FabricIndex) wrdef.WebRTCSessionStruct {
 		return wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: datatype.NodeID(peer), PeerEndpointId: ep, StreamUsage: 3, VideoStreams: ssList(1), FabricIndex: fabric}
 	}
-	keyA := func(id uint16) providerKey { return providerKey{id: id, fabricIndex: 1, peerNodeID: 5, peerEP: 1} }
+	named := func(entries ...wrdef.WebRTCSessionStruct) (wrdef.WebRTCSessionStruct, bool) {
+		f := newSSFixture()
+		f.held = entries
+		return f.ps.entry(sessionKey{target{5, 1}, 1})
+	}
 	t.Run("names the session the given camera issued", func(t *testing.T) {
-		if got, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{session(1, 5, 1, 1)}, keyA(1)); !ok || got.PeerNodeId != 5 {
+		if got, ok := named(session(1, 5, 1, 1)); !ok || got.PeerNodeId != 5 {
 			t.Errorf("%+v %v", got, ok)
 		}
 	})
 	t.Run("names each camera's own session when two cameras issued the same id", func(t *testing.T) {
-		if got, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{session(1, 6, 1, 1), session(1, 5, 1, 1)}, keyA(1)); !ok || got.PeerNodeId != 5 {
+		if got, ok := named(session(1, 6, 1, 1), session(1, 5, 1, 1)); !ok || got.PeerNodeId != 5 {
 			t.Errorf("%+v %v", got, ok)
 		}
 	})
@@ -624,7 +633,7 @@ func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
 		{"reports nothing for an id no entry carries", session(2, 5, 1, 1)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, ok := trackedSessionOf([]wrdef.WebRTCSessionStruct{c.session}, keyA(1)); ok {
+			if _, ok := named(c.session); ok {
 				t.Error("named it")
 			}
 		})

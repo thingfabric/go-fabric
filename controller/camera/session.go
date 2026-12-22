@@ -271,8 +271,7 @@ func (s *Session) ProvideAnswer(ctx context.Context, sdp string) error {
 	if err := CheckProviderRequest(req); err != nil {
 		return err
 	}
-	_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideAnswer, req)
-	return err
+	return s.svc.io.command(ctx, s.t, req)
 }
 
 // ProvideICECandidates sends the host's candidates, in order, in as many
@@ -291,8 +290,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 		return err
 	}
 	return provideCandidates(ctx, candidates, func(ctx context.Context, send []wpdef.ICECandidateStruct) error {
-		_, err := s.svc.io.invokeProvider(ctx, s.t, callProvideIceCandidates, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
-		return err
+		return s.svc.io.command(ctx, s.t, wpdef.ProvideIceCandidatesRequest{WebRtcSessionId: s.ID, IceCandidates: send})
 	})
 }
 
@@ -611,7 +609,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 	sess := &Session{Node: req.Node, Endpoint: req.Endpoint, SessionRef: req.SessionRef, svc: s, t: args.t, box: newMailbox(s.life, s.m.clk)} //nolint:contextcheck // the mailbox lives as long as the service, not the call
 	var registered *sessionKey
 	args.establishing = func(id uint16, life *lifecycle) {
-		k := sessionKey{args.t.nodeID, args.t.endpointID, id}
+		k := sessionKey{args.t, id}
 		registered = &k
 		s.diag.bind(k, rec, life)
 		sess.ID = id
@@ -636,7 +634,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 		s.diag.failed(registered, rec, err, req.Node != nil && req.Node.ConnectionState() == client.Connected)
 		return nil, err
 	}
-	s.diag.started(sessionKey{args.t.nodeID, args.t.endpointID, res.sessionID}, rec, res)
+	s.diag.started(sessionKey{args.t, res.sessionID}, rec, res)
 	sess.ID, sess.Mode, sess.Talkback = res.sessionID, res.mode, res.talkback
 	if res.video != nil {
 		sess.Streams = append(sess.Streams, leaseOf(StreamVideo, res.video))

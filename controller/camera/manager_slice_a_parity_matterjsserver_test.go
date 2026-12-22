@@ -140,7 +140,7 @@ func sliceAAlways(err error) func(*recordedInvoke) (any, error) {
 func sliceAEvictions(m *manager) func() []StreamEvicted {
 	var mu sync.Mutex
 	var seen []StreamEvicted
-	m.onEvicted = func(e StreamEvicted) { mu.Lock(); seen = append(seen, e); mu.Unlock() }
+	heard(m).onEvicted = func(e StreamEvicted) { mu.Lock(); seen = append(seen, e); mu.Unlock() }
 	return func() []StreamEvicted {
 		mu.Lock()
 		defer mu.Unlock()

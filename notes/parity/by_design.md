@@ -6802,7 +6802,7 @@ of the files to delete, but reads it only together with a mode: a call with
 to the vendor branch and deletes every file of the vendor
 (`packages/protocol/src/dcl/DclOtaUpdateService.ts:1226-1243`, `:1245-1274`
 at `862ad75f`). `controller/softwareupdate.Images.Delete` applies
-`DeleteOptions.ProductID` with or without a mode, so that call deletes the
+`DeleteOptions.Products` with or without a mode, so that call deletes the
 product's images only (pinned by `TestImagesDeleteParity`). Reasoning: the
 documented contract, not a fall-through that deletes other products' images.
 

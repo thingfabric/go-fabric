@@ -176,14 +176,14 @@ func (d *devSite) startService() {
 	var mu sync.Mutex
 	var reports []string
 	var signals []controller.CameraSignal
-	record := func(_ datatype.NodeID, ep datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
+	record := func(at target, present map[uint16]bool, restarted bool) {
 		ids := make([]int, 0, len(present))
 		for id := range present {
 			ids = append(ids, int(id))
 		}
 		sort.Ints(ids)
 		mu.Lock()
-		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", ep, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
+		reports = append(reports, fmt.Sprintf("%d [%s] restarted=%v", at.endpointID, strings.Trim(fmt.Sprint(ids), "[]"), restarted))
 		mu.Unlock()
 	}
 	// The recorder is installed by the constructor, before the session

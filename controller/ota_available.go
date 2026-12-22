@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -34,7 +35,7 @@ type otaAvailableRecord struct {
 	SoftwareVersionString string               `json:"softwareVersionString"`
 	ReleaseNotesURL       string               `json:"releaseNotesUrl,omitempty"`
 	SpecificationVersion  uint32               `json:"specificationVersion,omitempty"`
-	Source                string               `json:"source"`
+	Source                dcl.Source           `json:"source"`
 	NodeSoftwareVersion   uint32               `json:"nodeSoftwareVersion"`
 	CheckedAt             time.Time            `json:"checkedAt"`
 	CheckFailedAt         time.Time            `json:"checkFailedAt,omitzero"`

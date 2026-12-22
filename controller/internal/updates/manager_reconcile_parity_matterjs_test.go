@@ -167,7 +167,7 @@ func TestManagerOfferParity(t *testing.T) {
 // updateAvailable's softwareVersion and source).
 type offered struct {
 	version uint32
-	source  string
+	source  dcl.Source
 }
 
 // selectionRig is a serving rig that records the updates the check

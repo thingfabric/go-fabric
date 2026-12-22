@@ -41,7 +41,7 @@ func TestConcurrentStartsWithOneClientSessionKey(t *testing.T) {
 		}
 		keyed := 0
 		for _, s := range m.sessions.trackedSessions() {
-			if s.scope().clientSessionKey == "k" {
+			if s.scope.clientSessionKey == "k" {
 				keyed++
 			}
 		}
