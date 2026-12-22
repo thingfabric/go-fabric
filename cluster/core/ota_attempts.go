@@ -575,7 +575,7 @@ func (s *OTAUpdateAttempts) AdmitQuery(peer OTAPeer, sessionID datatype.SessionI
 		if transfer == nil {
 			return OTAAdmission{Admitted: true}
 		}
-		// The orphaned row (:1840-1846): the transfer of the same session
+		// The orphaned row (SoftwareUpdateManager.ts:1840-1846): the transfer of the same session
 		// is as recent as the query's, never older.
 		restarted := transfer.Peer().SessionID != sessionID && transferOlder(transfer, sessionID, activity, now)
 		return OTAAdmission{CancelTransfer: true, NodeRestarted: restarted}

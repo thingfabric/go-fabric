@@ -184,7 +184,7 @@ func readQuality(srv *core.TimeSynchronization) (gran, src any) {
 // DefaultTimeSyncDelegate gives MixedNTP with milliseconds while the clock
 // reads a real time (DefaultTimeSyncDelegate.cpp:42-58), so Start asks
 // no peer and emits nothing; before the Matter epoch there is no time and
-// UTCTime is null (:255-267).
+// UTCTime is null (TimeSynchronizationCluster.cpp:255-267).
 func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 	t.Parallel()
 	peer := &fakePeer{utc: peerAt(tsNow.Add(time.Hour)), gran: uintNode(3)}
@@ -215,8 +215,8 @@ func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 
 // Without a platform time the node reads UTCTime and Granularity from the
 // trusted time source's root over the peer reader at Start
-// (:527-541, :401-428) and adopts the time with TimeSource
-// NodeTimeCluster (:481) and chip's conservative granularity (:470-479).
+// (TimeSynchronizationCluster.cpp:527-541, TimeSynchronizationCluster.cpp:401-428) and adopts the time with TimeSource
+// NodeTimeCluster (TimeSynchronizationCluster.cpp:481) and chip's conservative granularity (TimeSynchronizationCluster.cpp:470-479).
 func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 	t.Parallel()
 	peerNow := tsNow.Add(36 * time.Hour)
@@ -259,9 +259,9 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 	}
 }
 
-// A failed or useless read goes to the NTP fallback (:430-434, :488-491);
+// A failed or useless read goes to the NTP fallback (TimeSynchronizationCluster.cpp:430-434, TimeSynchronizationCluster.cpp:488-491);
 // without DefaultNTP or an NTPClient, or with a failing one, the node
-// emits TimeFailure (:384-397, :521-524).
+// emits TimeFailure (TimeSynchronizationCluster.cpp:384-397, TimeSynchronizationCluster.cpp:521-524).
 func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 	t.Parallel()
 	ntpAt := tsNow.Add(-2 * time.Hour)
@@ -327,7 +327,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 }
 
 // A trusted time source set while the node has no time starts an attempt
-// (:586-589), once the server is started; before Start nothing runs and
+// (TimeSynchronizationCluster.cpp:586-589), once the server is started; before Start nothing runs and
 // Start makes the attempt.
 func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	t.Parallel()
@@ -340,7 +340,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	if r := peer.took(); len(r) != 0 {
 		t.Fatalf("reads %v before Start, want none", r)
 	}
-	// Started without a source: TimeFailure (:537, :384-388).
+	// Started without a source: TimeFailure (TimeSynchronizationCluster.cpp:537, TimeSynchronizationCluster.cpp:384-388).
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTrustedTimeSource, tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.NullOf[tsdef.FabricScopedTrustedTimeSourceStruct]()}); err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	if gran, src := readQuality(srv); gran != uint8(tsdef.GranularityMinutesGranularity) || src != uint8(tsdef.TimeSourceNodeTimeCluster) {
 		t.Errorf("Granularity %v TimeSource %v, want Minutes NodeTimeCluster", gran, src)
 	}
-	// With a time, a new source starts no read (:586).
+	// With a time, a new source starts no read (TimeSynchronizationCluster.cpp:586).
 	setTrusted(t, srv, 0x43)
 	srv.Stop()
 	if r := peer.took(); len(r) != 1 {
@@ -367,10 +367,10 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	}
 }
 
-// SetUTCTime sets the node's UTC (:858-875): on a node without time any
-// granularity but NoTimeGranularity is accepted (:1130-1132), then one at
+// SetUTCTime sets the node's UTC (TimeSynchronizationCluster.cpp:858-875): on a node without time any
+// granularity but NoTimeGranularity is accepted (TimeSynchronizationCluster.cpp:1130-1132), then one at
 // least as fine as the current; a time past epoch-s is TimeNotAccepted
-// (UpdateUTCTime, :74-86). GeneralDiagnostics' TimeSnapshot follows.
+// (UpdateUTCTime, TimeSynchronizationCluster.cpp:74-86). GeneralDiagnostics' TimeSnapshot follows.
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
 	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")

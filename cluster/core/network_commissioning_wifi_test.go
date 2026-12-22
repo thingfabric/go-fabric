@@ -321,12 +321,12 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		resp, _ := r.(netcommdef.NetworkConfigResponse)
 		return resp, err
 	}
-	// No failsafe: FailsafeRequired (:155-163).
+	// No failsafe: FailsafeRequired (NetworkCommissioningCluster.cpp:155-163).
 	if _, err := add("lab", "secret12", nil); wifiStatusOf(t, err) != contract.StatusFailsafeRequired {
 		t.Fatal("added without a failsafe")
 	}
 	armed = true
-	// The SSID and credential rules (:382-431).
+	// The SSID and credential rules (NetworkCommissioningCluster.cpp:382-431).
 	for _, c := range [][2]string{{"", "secret12"}, {strings.Repeat("s", 33), "secret12"}, {"lab", "1234"}, {"lab", strings.Repeat("x", 64)}} {
 		if _, err := add(c[0], c[1], nil); wifiStatusOf(t, err) != contract.StatusConstraintError {
 			t.Errorf("add(%q, %q) not refused", c[0], c[1])
@@ -340,7 +340,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if r, _ := add("lab", strings.Repeat("a1", 32), nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusSuccess || *r.NetworkIndex != 0 {
 		t.Fatalf("update = %+v", r)
 	}
-	// A second SSID on a one-network list: BoundsExceeded (driver :191).
+	// A second SSID on a one-network list: BoundsExceeded (driver NetworkCommissioningWiFiDriver.cpp:191).
 	if r, _ := add("other", "", nil); r.NetworkingStatus != netcommdef.NetworkCommissioningStatusBoundsExceeded || r.NetworkIndex != nil {
 		t.Fatalf("second network = %+v", r)
 	}
@@ -365,7 +365,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if len(d.connects) != 1 || string(d.connects[0]) != "lab" {
 		t.Fatalf("driver connects %q", d.connects)
 	}
-	// A refused connect records the error value (OnResult :876-880).
+	// A refused connect records the error value (OnResult NetworkCommissioningCluster.cpp:876-880).
 	d.connStatus = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
 	r, _ = w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("lab")})
 	if cr := r.(netcommdef.ConnectNetworkResponse); cr.NetworkingStatus != netcommdef.NetworkCommissioningStatusAuthFailure || cr.ErrorValue.Value != -7 {
@@ -377,7 +377,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	if _, err := w.MatterInvoke(ctx, netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: make([]byte, 33)}); wifiStatusOf(t, err) != contract.StatusConstraintError {
 		t.Fatal("overlong network id")
 	}
-	// Reorder (:712-730): unknown, out of range, in place.
+	// Reorder (NetworkCommissioningCluster.cpp:712-730): unknown, out of range, in place.
 	for _, c := range []struct {
 		id   string
 		idx  uint8
@@ -432,8 +432,8 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 	}
 }
 
-// TestWiFiNetworkCommissioningScan: HandleScanNetworks (:309-371) and
-// OnFinished (:935-966).
+// TestWiFiNetworkCommissioningScan: HandleScanNetworks (NetworkCommissioningCluster.cpp:309-371) and
+// OnFinished (NetworkCommissioningCluster.cpp:935-966).
 func TestWiFiNetworkCommissioningScan(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	armed := false

@@ -323,10 +323,10 @@ func (p presentWithBareOption) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // the response options of PresentMessagesRequest are held: in the generated
 // decoder, before the server sees the request (review II, W3-clucore-09).
 // chip src/app/clusters/messages-server/MessagesCluster.cpp at 043d5633:
-// more than four options CONSTRAINT_ERROR (:365-367), an option without id
-// or label INVALID_COMMAND (:375-377), a MessageResponseID below 1
-// CONSTRAINT_ERROR (:379-381), a label above 32 CONSTRAINT_ERROR
-// (:383-385). None of them reaches the presenter.
+// more than four options CONSTRAINT_ERROR (MessagesCluster.cpp:365-367), an option without id
+// or label INVALID_COMMAND (MessagesCluster.cpp:375-377), a MessageResponseID below 1
+// CONSTRAINT_ERROR (MessagesCluster.cpp:379-381), a label above 32 CONSTRAINT_ERROR
+// (MessagesCluster.cpp:383-385). None of them reaches the presenter.
 func TestMessagesResponseOptionRules(t *testing.T) {
 	t.Parallel()
 	m, d, _ := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse)

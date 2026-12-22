@@ -79,7 +79,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		return srv
 	}
 
-	// :71-77.
+	// UnitLocalizationServerTest.ts:71-77.
 	t.Run("accepts a controller write of a unit in SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.UnitLocalizationConfig{})
@@ -91,7 +91,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :79-86. matter.js names the failed constraint "2 to 3"; the Go
+	// UnitLocalizationServerTest.ts:79-86. matter.js names the failed constraint "2 to 3"; the Go
 	// constructor refuses the list as a value outside its constraint.
 	t.Run("refuses a SupportedTemperatureUnits list with a single entry", func(t *testing.T) {
 		t.Parallel()
@@ -101,7 +101,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :113-125. Refused with ErrLocalizationConfig before the hybrid start
+	// UnitLocalizationServerTest.ts:113-125. Refused with ErrLocalizationConfig before the hybrid start
 	// (decision 289).
 	t.Run("starts with a supported unit when Celsius is not in the configured SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
@@ -115,7 +115,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :127-134.
+	// UnitLocalizationServerTest.ts:127-134.
 	t.Run("keeps Celsius as the default when it is in the configured SupportedTemperatureUnits but not first", func(t *testing.T) {
 		t.Parallel()
 		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius}})
@@ -124,7 +124,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :136-151.
+	// UnitLocalizationServerTest.ts:136-151.
 	t.Run("keeps a written TemperatureUnit across a restart", func(t *testing.T) {
 		t.Parallel()
 		var stored *unitdef.TempUnitEnum
@@ -161,7 +161,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 
 	// Go's own (BD-Matter-Localization-ConfiguredStartValueRefused): a
 	// configured unit the configured list lacks is refused, where
-	// matter.js replaces it (:88-100).
+	// matter.js replaces it (UnitLocalizationServerTest.ts:88-100).
 	t.Run("refuses a configured TemperatureUnit that is not in the configured SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
 		kelvin := unitdef.TempUnitKelvin

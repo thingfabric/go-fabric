@@ -369,7 +369,7 @@ const (
 // src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:141-146
 // at 043d5633; matter.js packages/protocol/src/common/FailsafeContext.ts:318
 // at effbe2151). The DataVersion advances when that or the terms moved, as
-// matter.js's does; connectedhomeip advances it always (:377-381).
+// matter.js's does; connectedhomeip advances it always (GeneralCommissioningCluster.cpp:377-381).
 func (g *GeneralCommissioning) endFailSafeLocked(e failSafeEnd) (after func(ctx context.Context)) {
 	signal, rollback := g.failSafeEndSignalLocked(e.cause), func(context.Context) {}
 	if e.kind == failSafeRolledBack {

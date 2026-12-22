@@ -878,7 +878,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	if err := g.store.ReplaceGroupKeyMappings(ctx, fabric, mappings); err != nil {
 		// FAILURE whatever the store's error carries (R2-P6-err-1027): chip
 		// returns a failed SetGroupKeyAt's error
-		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, :223
+		// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:202-203, GroupKeyManagementCluster.cpp:223
 		// at 043d5633), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
 		return nil, spec.Errorf(contract.StatusFailure, "core: GroupKeyMap write: %w", storeFailure(err))
@@ -946,7 +946,7 @@ func checkMappedKeySet(id uint16) error {
 // #acceptEntry), before the groupKeyMap$Changing reactor
 // (GroupKeyManagementServer.ts:236); connectedhomeip refuses it the same
 // way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200
-// and :213-214 at 043d5633.
+// and GroupKeyManagementCluster.cpp:213-214 at 043d5633.
 func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct) error {
 	for _, m := range list {
 		if err := checkMappedKeySet(m.GroupKeySetId); err != nil {

@@ -2276,7 +2276,7 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// below carries this subject, and chip reaches the same rejection one
 	// step later, when that entry fails AccessControl::Entry validation
 	// (chip src/access/AccessControl.cpp:76-88 IsValidCaseNodeId →
-	// GetCASEAuthTagVersion != 0, enforced at :736). A version-0 CAT
+	// GetCASEAuthTagVersion != 0, enforced at AccessControl.cpp:736). A version-0 CAT
 	// accepted here would be persisted as an Administer entry that no
 	// controller can ever rewrite, because every round-trip of the ACL
 	// attribute rejects it.
@@ -2419,7 +2419,7 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	if err := o.store.UpsertGroupKeySet(ctx, ipkRec); err != nil {
 		// Follows connectedhomeip
 		// src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:528-529
-		// and :572-584 at 043d5633: a failed write of the IPK key set fails
+		// and OperationalCredentialsCluster.cpp:572-584 at 043d5633: a failed write of the IPK key set fails
 		// AddNOC, and the pending operational certificates, the fabric's group
 		// keys and its ACL entries are reverted; the trusted root stays. matter.js
 		// keeps the IPK in the fabric

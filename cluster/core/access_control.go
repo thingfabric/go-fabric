@@ -1142,7 +1142,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 		// and NO_MEMORY (ResourceExhausted) on this write and returns
 		// every other error unchanged
 		// (src/app/clusters/access-control-server/access-control-cluster.cpp:376-401
-		// at 043d5633, applied in WriteAttribute :529-535), and an error that is no IM status is FAILURE
+		// at 043d5633, applied in WriteAttribute access-control-cluster.cpp:529-535), and an error that is no IM status is FAILURE
 		// (src/protocols/interaction_model/StatusCode.cpp:41-63).
 		return nil, false, spec.Errorf(contract.StatusFailure, "core: AccessControl.ACL write: %w", storeFailure(err))
 	}
@@ -1465,7 +1465,7 @@ func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 // ReadPrivilege: ACL (0x0000), Extension (0x0001) and AuxiliaryACL
 // require Administer (5) per Matter §9.10.6. Mirrors chip
 // zzz_generated/app-common/clusters/AccessControl/Metadata.h:24-33 at
-// 043d5633 (kMetadataEntry of Acl and Extension; AuxiliaryACL :66-69), and
+// 043d5633 (kMetadataEntry of Acl and Extension; AuxiliaryACL Metadata.h:66-69), and
 // matter.js packages/model/src/standard/elements/access-control.element.ts:31,35,66
 // at effbe2151 (access "RW F A", "R F A").
 //

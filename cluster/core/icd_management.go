@@ -482,7 +482,7 @@ func (s *ICDManagement) loadCounter(ctx context.Context) (*icd.Counter, error) {
 	existing := s.counter
 	s.mu.Unlock()
 	if existing != nil {
-		return existing, nil // online re-fires across stop/start: once only (:259-260)
+		return existing, nil // online re-fires across stop/start: once only (IcdManagementServer.ts:259-260)
 	}
 	var persisted uint32
 	if st := s.cfg.Store; st != nil {
@@ -798,12 +798,12 @@ func (s *ICDManagement) activeEntered() {
 // background; while a pass is still sending, a wake has none. So the message
 // that woke the device is served with the new ICDCounter: connectedhomeip wakes, and advances
 // the counter, before it hands the message on
-// (src/messaging/ExchangeContext.cpp:600, :624 and
-// src/app/icd/server/ICDManager.cpp:716-728, :551-554, :227-235 at 043d5633),
+// (src/messaging/ExchangeContext.cpp:600, ExchangeContext.cpp:624 and
+// src/app/icd/server/ICDManager.cpp:716-728, ICDManager.cpp:551-554, ICDManager.cpp:227-235 at 043d5633),
 // matter.js as the message's activity begins
 // (packages/node/src/node/server/InteractionServer.ts:259,
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:300-304,
-// :404-439 at effbe2151). The store and the network are the pass's: the wake
+// IcdManagementServer.ts:404-439 at effbe2151). The store and the network are the pass's: the wake
 // runs on the receive path.
 //
 // The pass is counted work of the host (internal/inflight), from where it

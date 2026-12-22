@@ -163,8 +163,8 @@ func statusesEqual(a, b []OTAUpdateStatus) bool {
 	return true
 }
 
-// TestOTAProvider_NotAvailable: no image, NotAvailable alone (OP:174-179; OP
-// is matter.js OtaSoftwareUpdateProviderServer.ts at effbe2151).
+// TestOTAProvider_NotAvailable: no image, NotAvailable alone (OtaSoftwareUpdateProviderServer.ts:174-179
+// at effbe2151).
 func TestOTAProvider_NotAvailable(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -176,8 +176,8 @@ func TestOTAProvider_NotAvailable(t *testing.T) {
 }
 
 // TestOTAProvider_UpdateAvailable: the image over BDX — a 32-byte random
-// token (OP:42, :197-198), the URI bdx://<own node id, 16 upper-case hex>/
-// ota/<file> (OP:307, SoftwareUpdateManager.ts:711), the version, no
+// token (OtaSoftwareUpdateProviderServer.ts:42, OtaSoftwareUpdateProviderServer.ts:197-198), the URI bdx://<own node id, 16 upper-case hex>/
+// ota/<file> (OtaSoftwareUpdateProviderServer.ts:307, SoftwareUpdateManager.ts:711), the version, no
 // consent asked; the peer is enabled for the "ota" scope; the update is
 // Querying.
 func TestOTAProvider_UpdateAvailable(t *testing.T) {
@@ -201,7 +201,7 @@ func TestOTAProvider_UpdateAvailable(t *testing.T) {
 	}
 	r2 := f.query(t, 7, bdxQuery())
 	if r2.Status != provdef.StatusUpdateAvailable || bytes.Equal(*r2.UpdateToken, *r.UpdateToken) {
-		t.Fatal("a second query without a running transfer is a fresh update (OP:194-196)")
+		t.Fatal("a second query without a running transfer is a fresh update (OtaSoftwareUpdateProviderServer.ts:194-196)")
 	}
 }
 
@@ -284,8 +284,8 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID datatype.SessionID, u
 }
 
 // TestOTAProvider_BusyWhileDownloading: a query while the peer's transfer
-// runs on the same session is Busy with a two-minute retry (OP:189-195);
-// the transfer moves the update to Downloading (OP:281-287).
+// runs on the same session is Busy with a two-minute retry (OtaSoftwareUpdateProviderServer.ts:189-195);
+// the transfer moves the update to Downloading (OtaSoftwareUpdateProviderServer.ts:281-287).
 func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -331,8 +331,8 @@ func TestOTAProvider_RebootDetected(t *testing.T) {
 
 // TestOTAProvider_DownloadToApply: the transfer moves the update to
 // Downloading and WaitForApply; ApplyUpdateRequest answers Proceed at once
-// (OP:353-369, applyDelay 0) — the image source stated the consent — and
-// NotifyUpdateApplied ends it (OP:386).
+// (OtaSoftwareUpdateProviderServer.ts:353-369, applyDelay 0) — the image source stated the consent — and
+// NotifyUpdateApplied ends it (OtaSoftwareUpdateProviderServer.ts:386).
 func TestOTAProvider_DownloadToApply(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -379,7 +379,7 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 }
 
 // TestOTAProvider_DelayedActionTime: the apply delay goes out in whole
-// seconds rounded up and at most a day (OP:353-358).
+// seconds rounded up and at most a day (OtaSoftwareUpdateProviderServer.ts:353-358).
 func TestOTAProvider_DelayedActionTime(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -403,11 +403,11 @@ func (f otaConsentFunc) RequestConsent(context.Context, OTAPeer, provdef.QueryIm
 }
 
 // TestOTAProvider_Consent: an image that needs a consent the requestor
-// cannot give is asked for (OP:200-232): without a consent port (Unknown,
-// OP:399) and when denied it is NotAvailable, while obtaining it is Busy
-// after the port's delay or 120 s (OP:206, :219-223), granted it is
+// cannot give is asked for (OtaSoftwareUpdateProviderServer.ts:200-232): without a consent port (Unknown,
+// OtaSoftwareUpdateProviderServer.ts:399) and when denied it is NotAvailable, while obtaining it is Busy
+// after the port's delay or 120 s (OtaSoftwareUpdateProviderServer.ts:206, OtaSoftwareUpdateProviderServer.ts:219-223), granted it is
 // offered. A requestor that can consent gets it without asking, with
-// UserConsentNeeded (OP:319: only a delegated consent).
+// UserConsentNeeded (OtaSoftwareUpdateProviderServer.ts:319: only a delegated consent).
 func TestOTAProvider_Consent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -470,8 +470,8 @@ func TestOTAProvider_DirectConsentApply(t *testing.T) {
 }
 
 // TestOTAProvider_Protocols: HTTPS when the requestor supports only that
-// and the image has a URI (OP:237-240), else DownloadProtocolNotSupported
-// (OP:241-245).
+// and the image has a URI (OtaSoftwareUpdateProviderServer.ts:237-240), else DownloadProtocolNotSupported
+// (OtaSoftwareUpdateProviderServer.ts:241-245).
 func TestOTAProvider_Protocols(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -496,9 +496,9 @@ func (admitAllManager) AdmitQuery(context.Context, OTAPeer, datatype.SessionID, 
 
 // TestOTAProvider_BDXNotEnabled: BDX already enabled for the peer with
 // another configuration while a transfer runs is Busy for five minutes
-// (OP:264-272 at effbe2151). The admission is bypassed: ending the
+// (OtaSoftwareUpdateProviderServer.ts:264-272 at effbe2151). The admission is bypassed: ending the
 // attempts to pass it would release their registration and cancel the
-// transfer (OP:300-303).
+// transfer (OtaSoftwareUpdateProviderServer.ts:300-303).
 func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -518,7 +518,7 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 }
 
 // TestOTAProvider_NeedsACASEPeer: the commands need a remote actor on a
-// node session (OP:150-152).
+// node session (OtaSoftwareUpdateProviderServer.ts:150-152).
 func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
@@ -572,7 +572,7 @@ func TestOTAProvider_ApplyWhileTheTransferCloses(t *testing.T) {
 }
 
 // TestOTAProvider_ClosedTransferCancelsOnlyUnsettled: the transfer
-// session's closed listener (OP:288-297 at effbe2151) cancels an attempt
+// session's closed listener (OtaSoftwareUpdateProviderServer.ts:288-297 at effbe2151) cancels an attempt
 // that is querying or downloading and leaves one that waits for its apply
 // or applies; the manager decides and writes under one hold of its lock
 // (ReportAttemptStatus's unless), so an apply between the two is not

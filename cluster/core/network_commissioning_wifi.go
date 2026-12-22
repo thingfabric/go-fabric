@@ -140,13 +140,13 @@ type WiFiNetworkCommissioningConfig struct {
 	// driver's 10 (NetworkCommissioningDriver.h:89) and 30,
 	// kWiFiConnectNetworkTimeoutSeconds, which connectedhomeip advertises
 	// as ConnectMaxTimeSeconds and enforces as the connect deadline
-	// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, :90 at
+	// (src/platform/Linux/NetworkCommissioningDriver.h:60-61, NetworkCommissioningDriver.h:90 at
 	// 043d5633; matter.js's NetworkCommissioningServer does not model it).
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
 	// Store keeps the committed networks — SSID and credentials — across
 	// restarts, as chip's Linux driver keeps its network in the KVS
 	// (CommitConfiguration, Init: src/platform/Linux/
-	// NetworkCommissioningWiFiDriver.cpp:135-168, :77-128 at 043d5633);
+	// NetworkCommissioningWiFiDriver.cpp:135-168, NetworkCommissioningWiFiDriver.cpp:77-128 at 043d5633);
 	// nil keeps them in memory.
 	Store store.Settings
 	// Logger logs a store failure; nil is slog.Default().
@@ -221,7 +221,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 	return w, nil
 }
 
-// loadCommitted reads the stored committed networks (Init, :77-128): none
+// loadCommitted reads the stored committed networks (Init, NetworkCommissioningWiFiDriver.cpp:77-128): none
 // without a store, a stored value or one that decodes; at most
 // MaxNetworks of them. A store that cannot read the setting — a sealed
 // value that does not open (store.ErrUnseal), a store without the sealer
@@ -348,7 +348,7 @@ const (
 // unless InterfaceEnabled is false: while it is, no rejoin runs.
 // chip's Linux driver loads its network at Init
 // (NetworkCommissioningWiFiDriver.cpp:77-128 at 043d5633) and the link,
-// which the committed configuration brings back up (CommitConfig, :167),
+// which the committed configuration brings back up (CommitConfig, NetworkCommissioningWiFiDriver.cpp:167),
 // reports itself through OnNetworkingStatusChange
 // (NetworkCommissioningCluster.cpp:283-307): the network id
 // becomes LastNetworkID and the status LastNetworkingStatus. Here the
@@ -367,7 +367,7 @@ const (
 // cancels it and runs once it ended ([WiFiNetworkCommissioning.MatterInvoke]),
 // and a fail-safe expiry does not release it. chip
 // leaves the reconnect to wpa_supplicant, which holds the network it
-// saved (CommitConfig, :1265-1282 of
+// saved (CommitConfig, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1265-1282 of
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp); this
 // module saves none there (BD-chip-WpaSupplicantDriver), so the retry is
 // the cluster's (review II, R2-P3-net-01).
@@ -912,7 +912,7 @@ func (w *WiFiNetworkCommissioning) indexLocked(id []byte) int {
 // the number of access points in range (review II, R2-P3-net-04).
 const maxNetworksInScanResponse = 15
 
-// scan implements netcommBackend: HandleScanNetworks (:309-371) and OnFinished (:935-966):
+// scan implements netcommBackend: HandleScanNetworks (NetworkCommissioningCluster.cpp:309-371) and OnFinished (NetworkCommissioningCluster.cpp:935-966):
 // an SSID longer than 32 bytes is a ConstraintError (and UnknownError the
 // last status); an empty one is a scan of every network; a directed scan
 // without results is NetworkNotFound; the status is the last networking
