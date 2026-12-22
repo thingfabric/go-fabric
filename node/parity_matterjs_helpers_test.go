@@ -42,42 +42,43 @@ func parityCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// siteSlots runs the package's fabrictest sites one at a time. A fake site
-// clock moves only while the whole test process is quiet (fabrictest
-// Site.Run, the docs' "Limits"), so busy sites in parallel starve each
-// other's clocks — under the race detector past parityCtx's budget; one at
-// a time, every site reaches its quiet points at once. The slot belongs to
-// a test and its subtests: a test that builds several sites, or a parent
-// whose subtests build their own, takes it once.
+// maxSites is how many of the package's fabrictest sites run beside each other.
+// A site's own work holds its clock by its counters, but while another one works
+// the check of the process's goroutines makes each step wait (fabrictest, the
+// docs' "Limits"): more sites than this gain no time and starve each other's
+// clocks under the race detector.
+const maxSites = 2
+
+// siteSlots holds the package's sites to maxSites. A slot belongs to a test and
+// its subtests: a test that builds several sites, or a parent whose subtests
+// build their own, takes one.
 var siteSlots = struct {
-	mu     sync.Mutex
-	free   *sync.Cond
-	holder string
-}{}
+	mu      sync.Mutex
+	free    *sync.Cond
+	holders map[string]bool
+}{holders: map[string]bool{}}
 
 func init() { siteSlots.free = sync.NewCond(&siteSlots.mu) }
 
-// holdSite takes the package's site slot until the test ends; a test inside
-// the holder's tree goes ahead.
+// holdSite takes one of the package's site slots until the test ends; a test
+// inside a holder's tree goes ahead.
 func holdSite(t *testing.T) {
 	t.Helper()
 	name := t.Name()
 	siteSlots.mu.Lock()
 	defer siteSlots.mu.Unlock()
-	inTree := func() bool {
-		h := siteSlots.holder
-		return name == h || strings.HasPrefix(name, h+"/")
+	for h := range siteSlots.holders {
+		if name == h || strings.HasPrefix(name, h+"/") {
+			return
+		}
 	}
-	for siteSlots.holder != "" && !inTree() {
+	for len(siteSlots.holders) >= maxSites {
 		siteSlots.free.Wait()
 	}
-	if siteSlots.holder != "" {
-		return
-	}
-	siteSlots.holder = name
+	siteSlots.holders[name] = true
 	t.Cleanup(func() {
 		siteSlots.mu.Lock()
-		siteSlots.holder = ""
+		delete(siteSlots.holders, name)
 		siteSlots.mu.Unlock()
 		siteSlots.free.Broadcast()
 	})

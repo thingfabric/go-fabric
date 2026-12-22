@@ -18,6 +18,7 @@ package client_test
 
 import (
 	"testing"
+	"time"
 )
 
 // deviceFabricLabel is the device's label of its one fabric.
@@ -71,7 +72,7 @@ func TestFabricLabelReconciliationParityMatterJS(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		before := cp.deviceFabricLabel(t)
 		cp.reconcile(t, "", func() bool { return true })
-		cp.advance(t, 10*advanceStep)
+		cp.advance(t, 20*time.Second)
 		if got := cp.deviceFabricLabel(t); got != before {
 			t.Errorf("device label %q, want %q untouched", got, before)
 		}
