@@ -123,3 +123,13 @@ func TestCompared(t *testing.T) {
 		t.Errorf("a table edited by hand: %q, %v", wrong, err)
 	}
 }
+
+// TestFilesOfKeepsAPathWithAnd: "and" between two files separates them, "and"
+// inside a directory's name does not.
+func TestFilesOfKeepsAPathWithAnd(t *testing.T) {
+	const dir = "src/app/clusters/valve-configuration-and-control-server/"
+	got := filesOf(dir + "a.cpp and " + dir + "b.h")
+	if len(got) != 2 || got[0] != dir+"a.cpp" || got[1] != dir+"b.h" {
+		t.Fatalf("filesOf = %q", got)
+	}
+}

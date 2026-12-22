@@ -969,3 +969,12 @@ func TestRegexpLiteral(t *testing.T) {
 		}
 	}
 }
+
+// TestLayoutNamesAnAppendix: an appendix section is a section number, too.
+func TestLayoutNamesAnAppendix(t *testing.T) {
+	for what, want := range map[string]bool{"Core §A.7": true, "Core §4.14.2.3": true, "RFC 1035 §4.1.1": true, "the message of step 7": false} {
+		if got := layoutOf.MatchString(what); got != want {
+			t.Errorf("layoutOf(%q) = %v, want %v", what, got, want)
+		}
+	}
+}
