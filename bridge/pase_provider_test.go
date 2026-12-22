@@ -135,7 +135,6 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 	})
 }
 
-// TestPerExchangePaseProvider_ReapBefore_EvictsStale verifies that
 // TestPerExchangePaseProviderEndsWithThePairingsMinute: an adapter goes when
 // the minute the bridge's claim runs for ran out, counted from its first
 // Resolve, and gives its staked id back. The minute is matter.js's

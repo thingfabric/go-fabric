@@ -279,7 +279,7 @@ func (h *commissioningHost) publishUnlocked(ctx, bleCtx context.Context, window 
 // advertised CM=1 under discriminator (see [Node.OpenBasicWindow]).
 func (h *commissioningHost) openBasic(ctx context.Context, creds paseCredentials, discriminator uint16, codes pairingCodePair, timeout time.Duration) error {
 	acceptor := h.newWindowPASE(creds, &basicWindow{host: h, discriminator: discriminator, codes: codes})
-	return h.br.CommissioningWindow().OpenOwnWindowOn(ctx, timeout, acceptor)
+	return h.br.CommissioningWindow().OpenOwnWindowWith(ctx, timeout, acceptor)
 }
 
 // advertisement is the node's commissionable record, its device type

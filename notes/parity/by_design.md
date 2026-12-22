@@ -8527,12 +8527,11 @@ overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
 the port states no rule that a store does not keep the slice. The
 bridge's PASE adapter closes the verifier its factory made at every end of a
-pairing (`bridge/handlers.go`, `endHandshakeLocked`). The CASE adapter clears its copy
+pairing it sees (`bridge/handlers.go`, `endHandshakeLocked`), and at the
+latest when its provider lets it go. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
 that installs no session, a resume or Sigma3 whose `CaseConfig.OnEstablished`
-refuses it, a Sigma3 with no callback, and one handed to the
-deprecated `CaseSessionEstablished` callback, which receives only the keys
-and the peer session id; a value a host's `SetOnEstablished` callback
+refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
@@ -9918,16 +9917,15 @@ a commissioner whose pairing succeeded or never got that far. Reason: Core
 ones still being established, whatever the window's state (step 1(b)), and the
 fail-safe such a session holds at once (step 1(c)); a PASE session carries the
 commissioning channel's Administer access, and the revoke answers that it is
-gone. Reach: the pairing in progress is known by the end of its acceptor. On a
-host without the node facade the close of a basic window attaches no other
-acceptor, so a Pake3 in its handler when the window's timer ends it, or
-returning after the revoke has returned, keeps its session. A host's
-`PaseHandler` that is not the module's reports no session, and none is closed
-for it here. A session a host keeps outside the bridge's registry goes the same
+gone. Reach: the pairing in progress is known by the end of its acceptor. A
+window without a `PaseAcceptorSource` attaches and detaches none, so on such a
+bridge a Pake3 in its handler when the window's timer ends it, or returning
+after the revoke has returned, keeps its session. A host's `PaseHandler` that
+is not the module's names no session: those that appeared while its step ran
+are closed. A session a host keeps outside the bridge's registry goes the same
 way through its `PaseSessionCloser`, which is told the window that closed.
 Pinned by `bridge:TestLateSessionGoesWithItsWindow`,
-`bridge:TestFailedOpenLeavesTheNextWindowsSession`,
-`bridge:TestFailedOpenEndsItsPairingBesideTheNextWindows`,
+`bridge:TestWindowOpenNotVisibleBeforeItsAcceptor`,
 `bridge:TestHostsPaseSessionsOfARevoke` and
 `bridge:TestAbortedStepLeavesTheNextWindowsFailSafe`.
 Retire when matter.js closes the session of such a pairing.

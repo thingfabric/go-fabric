@@ -126,6 +126,10 @@ func (h resumedBetweenHandler) establishedSession() (datatype.SessionID, bool) {
 	return h.other, true
 }
 
+func (h resumedBetweenHandler) step(stage caseStage, payload []byte) (stepResult, error) {
+	return namingCaseStep(h, stage, payload)
+}
+
 // TestSigma3EventNamesTheSessionItsStepEstablished (R3-sec-3404): the
 // route binding and the diagnostics event of a completed Sigma3 use the
 // session id the Sigma3 step established, not one read back from the

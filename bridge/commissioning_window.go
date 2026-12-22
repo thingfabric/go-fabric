@@ -408,14 +408,14 @@ func (w *CommissioningWindow) OpenOwnWindow(ctx context.Context, timeout time.Du
 	return w.openOwnWindow(ctx, timeout, nil, false)
 }
 
-// OpenOwnWindowOn is [CommissioningWindow.OpenOwnWindow] with acceptor in
+// OpenOwnWindowWith is [CommissioningWindow.OpenOwnWindow] with acceptor in
 // place of the source's: a window of the node with credentials of its own,
 // for a host whose window has a [PaseAcceptorSource].
-func (w *CommissioningWindow) OpenOwnWindowOn(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor) error {
+func (w *CommissioningWindow) OpenOwnWindowWith(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor) error {
 	return w.openOwnWindow(ctx, timeout, acceptor, false)
 }
 
-// openOwnWindow is [CommissioningWindow.OpenOwnWindowOn], acceptor nil for
+// openOwnWindow is [CommissioningWindow.OpenOwnWindowWith], acceptor nil for
 // the source's. keepLockout: the node brings its window back after the attempt
 // cap closed another one, which leaves the lockout of those attempts in force.
 func (w *CommissioningWindow) openOwnWindow(ctx context.Context, timeout time.Duration, acceptor PaseAcceptor, keepLockout bool) error {

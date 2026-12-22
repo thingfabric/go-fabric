@@ -800,7 +800,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 		ResponderSessionID: r.sessionID,
 		// Propagate the responder's MRP tuning hints so the resuming peer
 		// can align its retransmit budget. Mirrors matter.js CaseServer.ts:186-191.
-		SessionParams: r.cfg.SessionParameters,
+		SessionParams: r.SessionParameters(),
 	}
 	return Sigma1ProcessResult{
 		Sigma2Resume: &s2r,
@@ -1044,7 +1044,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		ResponderSessionID: sessionID,
 		ResponderEphPubKey: ephPubBytes,
 		Encrypted2:         enc2,
-		SessionParams:      r.cfg.SessionParameters,
+		SessionParams:      r.SessionParameters(),
 	}
 	// Pre-compute the full Sigma2 wire bytes once for both the S3K
 	// salt (next step) and the secure-session salt (after Sigma3).

@@ -184,10 +184,11 @@
 //     commissionable record does not depend on it:
 //     [Bridge.AnnounceCommissioning] publishes it from its own argument.
 //     The window by itself gates no PASE: the bridge refuses a
-//     PASE handshake only while no PASE acceptor is attached, so a host
-//     without the node facade detaches its acceptor when its window
-//     closes, or PASE stays open after the window (review II,
-//     R2-P6-doc-0311).
+//     PASE handshake only while no PASE acceptor is attached. A host
+//     without the node facade gives its window a [PaseAcceptorSource], and
+//     the acceptor comes and goes with the window; a standing acceptor
+//     ([Bridge.AttachPaseHandlerProvider]) keeps PASE open after it
+//     (review II, R2-P6-doc-0311).
 //     The window is attached once: the same window again is a no-op,
 //     another one or nil is refused, and from Start on the call returns
 //     ErrRequiredPortFixed.
