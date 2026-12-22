@@ -215,7 +215,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 		if sub.CurrentSessionID() != 4 || sub.IsClosed() {
 			t.Fatalf("subscription on %d, closed %v; want on session 4, open", sub.CurrentSessionID(), sub.IsClosed())
 		}
-		if n := sub.failedUpdateCount(); n != 0 {
+		if n := sub.failedRequeueCount(); n != 0 {
 			t.Fatalf("%d failed updates counted; want none", n)
 		}
 	})

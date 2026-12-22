@@ -762,12 +762,12 @@ func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
 		if !match(sub) || sub.IsClosed() || sub.isPriming() {
 			continue
 		}
-		failed := sub.failedUpdateCount()
+		failed := sub.failedRequeueCount()
 		claimed, waited := m.claimReport(ctx, sub)
 		if !claimed {
 			continue
 		}
-		if waited && sub.failedUpdateCount() != failed {
+		if waited && sub.failedRequeueCount() != failed {
 			// The report the flush waited for failed: nothing more is
 			// sent, as matter.js returns from a closed subscription's
 			// failed update without a further report

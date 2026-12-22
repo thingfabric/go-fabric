@@ -104,11 +104,12 @@ type Subscription struct {
 	// ([Subscription.RequeueAttributes]): owed to the next report, which
 	// they do not ask for (review II, F-db021da0-3).
 	owedPaths map[im.ConcreteAttributePath]struct{}
-	// failedUpdates counts the requeues of failed updates: a flush that
+	// failedRequeues moves with every requeue of a failed update, twice for one
+	// that carried events; the count of failed updates is the sender's. A flush that
 	// waited for a report in flight sees whether it failed. An aborted
 	// report's requeue ([Subscription.RequeueAbortedAttributes],
 	// [Subscription.RequeueAbortedEvents]) does not count.
-	failedUpdates uint64
+	failedRequeues uint64
 	// The events the subscription owes are one number, not a queue: the
 	// lowest unreported event number (eventsMin, valid while
 	// eventsPending) and whether one of them asks for a report
@@ -725,7 +726,7 @@ func (s *Subscription) RequeueEvents(fromNumber datatype.EventNumber) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueEventsLocked(fromNumber)
 }
 
@@ -761,11 +762,11 @@ func (s *Subscription) requeueEventsLocked(fromNumber datatype.EventNumber) {
 	}
 }
 
-// failedUpdateCount is the number of failed updates requeued so far.
-func (s *Subscription) failedUpdateCount() uint64 {
+// failedRequeueCount is how often data of a failed update was requeued so far.
+func (s *Subscription) failedRequeueCount() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.failedUpdates
+	return s.failedRequeues
 }
 
 // RequeueAttributes owes paths to the next report again: the reporter
@@ -782,7 +783,7 @@ func (s *Subscription) RequeueAttributes(paths []im.ConcreteAttributePath) {
 	if s.closed {
 		return
 	}
-	s.failedUpdates++
+	s.failedRequeues++
 	s.requeueAttributesLocked(paths)
 }
 
