@@ -144,8 +144,10 @@ func TestManagementGetDatasetFailure(t *testing.T) {
 	}
 }
 
-// ThreadBorderRouterManagementCluster.cpp:114-117, ThreadBorderRouterManagementCluster.cpp:38-57: without PanChange SetPendingDatasetRequest is not
-// accepted; the border router's refusal answers with its status.
+// Without PanChange SetPendingDatasetRequest is not accepted
+// (mSupportsSetPendingDataset, ThreadBorderRouterManagementCluster.cpp:114-117). The
+// border router's refusal answers with its status (StatusForDriverError,
+// ThreadBorderRouterManagementCluster.cpp:38-57).
 func TestManagementSetPendingDataset(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)

@@ -6,7 +6,8 @@
 // TestCameraAvSettingsUserLevelManagementCluster.cpp by meaning, the
 // line numbers at 043d5633. chip's
 // fixture (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature with five presets on a delegate that
-// accepts everything (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106, mockPTZ); chip's
+// accepts everything (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
+// MockCameraAvSettingsUserLevelManagementDelegate, here mockPTZ); chip's
 // HandleMPTZ… calls are the server's MatterInvoke, chip's
 // OnPhysicalMovementComplete the server's PhysicalMovementComplete, and a
 // Shutdown and Startup over the same storage a new server built from the

@@ -118,7 +118,7 @@ const (
 // subject's and issuer's RCAC-IDs, where chip compares the whole subject and
 // issuer DN (CHIPCert.cpp:1133); a root subject with a firmware-signing-id is admitted,
 // as matter.js admits it, where chip's certificate-type test refuses it; and
-// the key usage needs keyCertSign only, as chip (CHIPCert.cpp:1143), where matter.js's
+// the key usage needs keyCertSign only, as chip has it (kKeyCertSign, CHIPCert.cpp:1143), where matter.js's
 // Rcac.ts:100-105 refuses a key usage other than 0x0060 or 0x0061. An
 // extendedKeyUsage extension is refused, as matter.js's Rcac.ts:107-110
 // refuses it, where chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads
@@ -514,8 +514,8 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // clientAuth beside serverAuth is as good as serverAuth alone; clientAuth
 // alone is not.
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts at
-// effbe2151 (validateFields and verify; Noc.ts:148-154 for the purposes, where
-// it follows chip).
+// effbe2151 (validateFields and verify). The purposes are
+// checked as chip checks them (Noc.ts:148-154).
 func checkNOCShape(c *Certificate) error {
 	// The issuer names an ICAC or a root (matter.js Noc.ts:46-48 at effbe2151).
 	// connectedhomeip looks the issuer up by its whole name, and takes only a CA

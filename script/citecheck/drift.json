@@ -1235,7 +1235,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 542,
+    "line": 541,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",

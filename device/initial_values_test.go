@@ -111,7 +111,7 @@ var initialValues = map[string][]Declaration{
 		abdef.AttrApplicationVersion: "1",
 	})},
 	// Test input, no reference value (no DeviceEnergyManagement in the
-	// corpus, StandardDeviceTypeCorpusTest.ts:366-384).
+	// corpus, unimplementedMandatoryServers, StandardDeviceTypeCorpusTest.ts:366-384).
 	"DeviceEnergyManagement": {withInitial(demdef.ClusterID, map[datatype.AttributeID]any{demdef.AttrEsaType: demdef.ESATypeEvse, demdef.AttrEsaState: demdef.ESAStateOffline})},
 	"Dishwasher":             {operationalStateStopped}, // StandardDeviceTypeCorpusTest.ts:193
 	"ElectricalMeter":        {electricalPowerState, electricalEnergyState},

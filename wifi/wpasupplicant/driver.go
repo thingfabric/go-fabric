@@ -508,7 +508,7 @@ func (d *Driver) handle(s *dbus.Signal) {
 // done, each one's properties, a directed scan filtered by SSID at
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1718-1723) at 043d5633. The wait for ScanDone is armed before the Scan
 // call, as connectedhomeip sets its scan callback first
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420): a
+// (SetOneShotScanCallback, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1419-1420): a
 // ScanDone sent right behind the call's reply ends it ([Driver.run]); a
 // Scan call that fails disarms it. A scan that does not end within the
 // timeout or the call's context is UnknownError — also one whose hand-over
@@ -608,7 +608,7 @@ var _ contract.WiFiLinkReporter = (*Driver)(nil)
 // WpaSupplicantClient::GetConfiguredNetwork reads it
 // (src/platform/Linux/WpaSupplicantClient.cpp:380-427 at 043d5633). A
 // CurrentNetwork of "/" is no network
-// (WpaSupplicantClient.cpp:397-403). known is false when a
+// (GetCurrentNetworkPath, WpaSupplicantClient.cpp:397-403). known is false when a
 // read fails or the SSID is not a quoted string: wpa_supplicant's form of
 // an SSID it does not quote is not decoded here. Each read is bounded by
 // removeTimeout, as the put-back's calls are.
@@ -646,9 +646,9 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // at a time, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1007-1008;
 // the network {ssid, psk, key_mgmt "SAE WPA-PSK"},
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1012-1016) and
-// _ConnectWiFiNetworkAsync
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:871-927): AddNetwork
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:880,
+// _ConnectWiFiNetworkAsync (IsWiFiInterfaceEnabled and WriteNetwork first,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:871-927): AddNetwork
+// (WriteNetwork, ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:880,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1099-1100),
 // Disconnect with its errors ignored
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:891-894) and
@@ -668,10 +668,12 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:298-304,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:409-411);
 // "completed" after it is Success
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-437);
+// (OnAssociationCompleted, OnConnectResult,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-437);
 // "disconnected" after it fails with the
 // interface's DisconnectReason as errorValue
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:305-307,
+// (`wpa_supplicant_1_interface_get_disconnect_reason`,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:305-307,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:395) — unless
 // AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the
 // network again

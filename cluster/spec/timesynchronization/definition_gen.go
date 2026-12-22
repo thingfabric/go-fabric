@@ -399,7 +399,7 @@ func (v SetTimeZoneRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SetTimeZoneRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SetTimeZone",
-		// TimeZone: the constraint "1 to 2" is the server's to judge (connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 at 043d5633 (BD-chip-TimeSynchronization-Features)).
+		// TimeZone: the constraint "1 to 2" is the server's to judge (connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)).
 		spec.Bind(0, "TimeZone", true, &v.TimeZone, spec.DecodeList(spec.DecodeStruct[TimeZoneStruct])),
 	)
 }
@@ -816,7 +816,7 @@ var Definition = &spec.Cluster{
 			Conformance: spec.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}, Relaxed: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 at 043d5633 (BD-chip-TimeSynchronization-Features)"},
+				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}, Relaxed: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)"},
 			},
 			Decode: decodeSetTimeZoneRequest,
 		},

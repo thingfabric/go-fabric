@@ -162,8 +162,8 @@ func enumListAdmits(t spec.Type, c spec.Constraint, v uint64) bool {
 // at effbe2151 (the gate bound to each command of the per-endpoint cluster
 // state, reached only from
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:316 and
-// CommandInvokeResponse.ts:358) and ProtocolService.ts:664-698
-// (invokeCommand's gate).
+// CommandInvokeResponse.ts:358) and ProtocolService.ts:634-698
+// (invokeCommand with its gate).
 func CheckRequest(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, fields any, peers Siblings) error {
 	if def == nil {
 		return nil

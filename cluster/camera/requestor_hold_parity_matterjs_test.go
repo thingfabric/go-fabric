@@ -172,7 +172,7 @@ func (r *recorder) refused() []refusal {
 // TestParityMatterJS_RequestorHoldUnknownSignals is "holdUnknownSignals"
 // (WebRtcTransportRequestorServerTest.ts:712-1038).
 func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:gocognit,gocyclo,funlen,maintidx // one subtest per matter.js case
-	for _, c := range commandCases { // WebRtcTransportRequestorServerTest.ts:823-841
+	for _, c := range commandCases { // signalCases, WebRtcTransportRequestorServerTest.ts:823-841
 		t.Run("delivers "+c.name+" that arrives before the session is registered", func(t *testing.T) { // WebRtcTransportRequestorServerTest.ts:824
 			f := newHoldFixture(t)
 			f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
@@ -375,7 +375,7 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 // told after the lock is released, as matter.js runs its post-commit
 // handlers after the transaction released its locks
 // (packages/general/src/transaction/Tx.ts at effbe2151: #executeCommit
-// finalizes Tx.ts:768, #reset releases the locks Tx.ts:592-597, then succeeded runs
+// finalizes (#finalize, Tx.ts:768), #reset releases the locks Tx.ts:592-597, then succeeded runs
 // the post-commit executor Tx.ts:738-743). entered is closed when the change
 // waits.
 func blockNextChange(r *camera.Requestor) (entered <-chan struct{}, release func()) {

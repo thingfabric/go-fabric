@@ -440,10 +440,8 @@ func certificatesRecodeCases(t *testing.T, sets []certificatesSet) {
 // (CertificatesTest.ts:438-448, :462-488 at effbe2151; matter.js
 // Noc.ts:119-128): a root that carries a matter-fabric-id binds the NOC to
 // it, and a root whose fabric id differs refuses the chain
-// 
 // (FabricId in the NOC). matter.js builds new Rcac and Icac objects with the
-// subject changed (CertificatesTest.ts:442-446); the Go
-// verifier takes the root as a decoded certificate
+// subject changed (CertificatesTest.ts:442-446); the Go verifier takes the root as a decoded certificate
 // ([NewVerifierFromCertificate]) and still verifies the ICAC's signature,
 // so only the root's subject is edited here — the ICAC's own fabric id,
 // where a set's ICAC carries one, already equals the NOC's ("in all

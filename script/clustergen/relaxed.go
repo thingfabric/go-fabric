@@ -166,7 +166,7 @@ var serverRelaxations = []struct {
 		// for an empty list, which TC-TIMESYNC-2.4 step 16 expects
 		// (TC_TIMESYNC_2_4.py:154-162). The server's check is
 		// cluster/core/time_synchronization_features.go's setTimeZoneLocked.
-		{kind: relaxRequestField, key: "TimeSynchronization.SetTimeZone.TimeZone", ref: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 at 043d5633 (BD-chip-TimeSynchronization-Features)"},
+		{kind: relaxRequestField, key: "TimeSynchronization.SetTimeZone.TimeZone", ref: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)"},
 	}},
 	{"cluster/energy EvseServer", []relaxation{
 		// matter.js answers more than ten targets with the model's "max 10"

@@ -60,9 +60,9 @@ type FabricScope struct {
 // (createProxy filters a fabric-scoped list for a remote reader when the
 // read is fabric-filtered, or for every remote read of a fabric-sensitive
 // list) and the field mask of StructManager.ts:63, StructManager.ts:77-79, StructManager.ts:109-112 (an
-// entry's owning fabric is its fabricIndex) with StructManager.ts:303-306 and StructManager.ts:373-378
-// (a member access.mayRead refuses reads undefined, its parent stays
-// visible): packages/protocol/src/action/server/AccessControl.ts:342-356
+// entry's owning fabric is its fabricIndex). A member that `mayRead` refuses reads undefined, its
+// parent stays visible (StructManager.ts:303-306, StructManager.ts:373-378);
+// packages/protocol/src/action/server/AccessControl.ts:342-356
 // refuses a fabric-sensitive member without session.fabric or when the
 // owning fabric differs, whatever session.fabricFiltered says, and the
 // encoder leaves the undefined member out

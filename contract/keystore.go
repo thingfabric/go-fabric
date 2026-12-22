@@ -24,8 +24,8 @@ import (
 // The method set and its semantics follow connectedhomeip's
 // OperationalKeystore (src/crypto/OperationalKeystore.h at 043d5633): there is
 // one pending key at most (OperationalKeystore.h:67); a pending key is usable for signing only
-// after Activate (OperationalKeystore.h:62-63), which serves AddNOC and UpdateNOC so the key is
-// used for CASE before it is committed to permanent storage (OperationalKeystore.h:87-88); Commit,
+// after Activate (ActivateOpKeypairForFabric, OperationalKeystore.h:62-63), which serves AddNOC and UpdateNOC so the key is
+// used for CASE before it is committed to permanent storage (NewOpKeypairForFabric, OperationalKeystore.h:87-88); Commit,
 // when CommissioningComplete is received, replaces an earlier committed key
 // (OperationalKeystore.h:105-109); RevertPending cannot fail (OperationalKeystore.h:184-186), after it the earlier
 // committed key signs again (OperationalKeystore.h:179-180); a signature uses the activated pending

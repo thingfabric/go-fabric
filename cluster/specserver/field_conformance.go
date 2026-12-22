@@ -859,12 +859,12 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
 // (createStructValidator: each member's validator in turn, its error
-// rejected ValueValidator.ts:422-426, then the choices
-// ValueValidator.ts:429-449) over conformance.ts:20-58
+// rejected state/validation/ValueValidator.ts:422-426, then the choices
+// state/validation/ValueValidator.ts:429-449) over conformance.ts:20-58
 // (createConformanceValidator: the member's conformance, its error
 // rejected conformance.ts:44-52, then its value conformance.ts:54-56) at
 // effbe2151 — with one difference: matter.js throws a choice error
-// (ValueValidator.ts:432-438, ValueValidator.ts:441-448), so
+// (state/validation/ValueValidator.ts:432-438, state/validation/ValueValidator.ts:441-448), so
 // the first failing choice group ends the struct's check even with a
 // collector, while a collecting scope here records every failing group,
 // by name. The status is the same: the choices come after every field in

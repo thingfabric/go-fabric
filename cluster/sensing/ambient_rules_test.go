@@ -22,8 +22,10 @@ import (
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
-// TestAmbientContextConfigRefusals: no detection feature (AmbientContextSensingCluster.cpp:52-54), a
-// SimultaneousDetectionLimit outside 1..10 (AmbientContextSensingCluster.cpp:409, the model's "1 to 10"),
+// TestAmbientContextConfigRefusals: no detection feature
+// (kHumanActivity and the others, AmbientContextSensingCluster.cpp:52-54), a
+// SimultaneousDetectionLimit outside 1..10
+// (kMaxSimultaneousDetectionLimit, AmbientContextSensingCluster.cpp:409, the model's "1 to 10"),
 // a supported list chip's check refuses, and a persisted ObjectCountConfig
 // without the label its MfgCode needs.
 func TestAmbientContextConfigRefusals(t *testing.T) {
@@ -74,8 +76,11 @@ func TestAmbientContextConfigValues(t *testing.T) {
 }
 
 // TestAmbientContextEvents: a new detection emits DetectStarted with its
-// tags (AmbientContextSensingCluster.cpp:305-308, AmbientContextSensingCluster.cpp:578-584), the same one again does not, its expiry emits
-// DetectEnded with the start as posix-ms and systime-ms (AmbientContextSensingCluster.cpp:604-611, AmbientContextSensingCluster.cpp:827);
+// tags (SendDetectStartEvent, AmbientContextSensingCluster.cpp:305-308 and
+// SendDetectStartEvent, AmbientContextSensingCluster.cpp:578-584), the same one again does not, its expiry emits
+// DetectEnded with the start as posix-ms and systime-ms (SendDetectEndEvent,
+// AmbientContextSensingCluster.cpp:604-611, and SendDetectEndEvent,
+// AmbientContextSensingCluster.cpp:827);
 // an object count emits DetectStarted with the counting tag, the reached
 // flag and the count (AmbientContextSensingCluster.cpp:586-602) and DetectEnded when it expires (AmbientContextSensingCluster.cpp:832-839).
 func TestAmbientContextEvents(t *testing.T) {
